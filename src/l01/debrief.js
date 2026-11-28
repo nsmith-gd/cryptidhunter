@@ -24,24 +24,26 @@ export const L01_DEBRIEF = Object.freeze({
  * null. paid: [{ kind: 'photo'|'fur'|…, label, cents }] the settled lines. total: cents paid.
  * freeRetry: the career says your next attempt costs nothing (the clear rule), if it says.
  */
-export function debriefModel({ best = null, paid = [], total = 0, freeRetry = null } = {}) {
+export function debriefModel({ best = null, paid = [], total = 0, freeRetry = null, accepted: given = null, why: whyGiven = null } = {}) {
   const D = L01_DEBRIEF;
   const g = best ? gradeOf(best.quality.Q) : null;
-  const accepted = !!g && g.grade >= D.minGrade;
+  // accepted: the career's verdict when it gives one (#162: grade 2+ AND it shows the creature's head);
+  // otherwise grade 2+ alone.
+  const accepted = given ?? (!!g && g.grade >= D.minGrade);
   const photoLine = paid.find((p) => p.kind === 'photo') ?? null;
   const traces = paid.filter((p) => p.kind !== 'photo');
-  const why = best?.quality?.reasons?.[0] ?? best?.quality?.problems?.[0] ?? null;
+  const why = whyGiven ?? best?.quality?.reasons?.[0] ?? best?.quality?.problems?.[0] ?? null;
   let verdict;
   if (!best) verdict = 'No photograph? Then I\'ve got nothing to print.';
   else if (accepted) verdict = g.grade >= 3 ? 'Now THAT is a photograph. Sharp enough that nobody can call it a raccoon.' : 'It\'s not pretty, but it\'s something. I can print this.';
-  else verdict = `I can't print this.${why ? ` ${capital(why)}.` : ''} Nobody would believe it's anything.`;
+  else verdict = `I can't print this.${why ? ` ${capital(why)}.` : ''} Nobody would believe it's anything.`;   // includes a sharp frame that never shows its head
   return {
     photo: best ? { grade: g.grade, gradeName: g.name, Q: best.quality.Q, reason: why, thumb: best.thumb ?? null, cents: photoLine?.cents ?? 0, accepted } : null,
     traces: traces.map((t) => ({ label: t.label, cents: t.cents })),
     total, accepted, verdict,
     lead: accepted ? { ...D.lead, text: `A reader in ${D.lead.place} wrote in about a thing on the hillsides that only ever walks one way round. Interested?` } : null,
     retry: accepted ? null : {
-      text: `Go back down and get me a clear one: well lit, close enough to see, and steady. Grade ${D.minGrade} (${GRADES[D.minGrade].name}) or better.`,
+      text: `Go back down and get me a clear one: well lit, close enough to see, steady, with its head in the shot. Grade ${D.minGrade} (${GRADES[D.minGrade].name}) or better.`,
       free: freeRetry,
     },
   };
@@ -77,7 +79,7 @@ export function renderDebrief(m, { via = 'the ladder', time = '' } = {}) {
     <div class="l01-deb-where">THE CRIER'S OFFICE · next morning <small>(you came up ${via}${time ? `, ${time} underground` : ''})</small></div>
     <div class="l01-deb-photo">${p?.thumb ? `<img src="${p.thumb}" alt="Your photo">` : `<div class="l01-deb-nophoto">${p ? 'your photo' : 'no photo'}</div>`}
       <div class="l01-deb-verdict"><b>${D.editor}</b>, editor, holds it up to the window.<br>“${m.verdict}”
-      ${p ? `<div class="l01-deb-grade">VERIFIED · grade ${p.grade} of 4 · ${p.gradeName}${p.reason && !p.accepted ? ` · ${p.reason}` : ''}</div>` : ''}</div></div>
+      ${p ? `<div class="l01-deb-grade">VERIFIED · grade ${p.grade} of 4 · ${p.gradeName}${p.accepted ? ' · Documented: the proof' : p.reason ? ` · ${p.reason}` : ''}</div>` : ''}</div></div>
     <table class="l01-deb-pay">${rows.join('')}</table>
     ${m.lead ? `<div class="l01-deb-lead"><b>THE LEAD</b> · “${m.lead.text}”<br>Next trip unlocked: <b>${m.lead.name}</b> (${m.lead.place}).</div>`
       : `<div class="l01-deb-retry"><b>NOT ACCEPTED</b> · “${m.retry.text}”<br>${m.retry.free === true ? 'Your next trip down the tunnels is free.' : m.retry.free === false ? 'The next trip down costs the usual fee.' : 'Head back down when you\'re ready.'} No new lead until she has a photo she can print.</div>`}

@@ -678,38 +678,81 @@ export function bigfootFace2Texture() {
   }, { seed: 311 });
 }
 
-// --- Chupacabra (#93) ------------------------------------------------------------------------
-// Hairless, leathery hide, 32 x 32: grey-green with darker olive mottling, pebbled scale dots
-// and a few pale old scars. variant 1 is the paler, pinker underbelly with visible rib creases.
-const CHUPA_HIDE = ['#141611', '#1f231a', '#2b3024', '#373d2e', '#454b38', '#566048', '#6b7558'];
-const CHUPA_BELLY = ['#2a1f1c', '#3d2e29', '#523e36', '#665044', '#7a6252', '#8e7462'];
+// --- Chupacabra (#93, #158) ----------------------------------------------------------------
+// Hairless, leathery hide, 48 x 48: grey-green with darker olive mottling, wrinkle folds that
+// follow the body (lit top edge, dark crease under), pebbled scale dots, raised veins and a few
+// pale old scars. variant 1 is the paler, pinker underbelly with rib creases.
+const CHUPA_HIDE = ['#121410', '#1c2018', '#272c21', '#33392b', '#404736', '#515a44', '#677056', '#808a6a'];
+const CHUPA_BELLY = ['#241b19', '#362925', '#4a3830', '#5e4a3e', '#72594a', '#876c5a', '#9c806a'];
 export function chupaHideTexture(variant = 0) {
-  return pixelTexture(`chupaHide${variant}`, 32, 32, (g, px, r, w, h) => {
+  return pixelTexture(`chupaHide2-${variant}`, 48, 48, (g, px, r, w, h) => {
     const pal = variant === 1 ? CHUPA_BELLY : CHUPA_HIDE;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, pal[2 + Math.floor(r() * 1.6)]);
-    for (let b = 0; b < 9; b++) {                               // dark mottled blotches
-      const cx = r() * w, cy = r() * h, rr = 2 + r() * 3;
-      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < rr * rr * (0.7 + r() * 0.5)) px(Math.round(cx + x), Math.round(cy + y), pal[1]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, pal[3 + (r() < 0.35 ? 1 : 0) - (r() < 0.12 ? 1 : 0)]);
+    for (let b = 0; b < 12; b++) {                              // dark mottled blotches
+      const cx = r() * w, cy = r() * h, rr = 2 + r() * 4;
+      for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y < rr * rr * (0.6 + r() * 0.5)) px(Math.round(cx + x), Math.round(cy + y), pal[2]);
     }
-    for (let i = 0; i < 70; i++) {                              // pebbled scales: lit top, dark under
+    for (let k = 0; k < 9; k++) {                               // wrinkle folds: wavy, lit above, creased below
+      let x = r() * w, y = r() * h; const len = 8 + r() * 12;
+      for (let i = 0; i < len; i++) { x += 1; y += Math.sin(i * 0.6 + k) * 0.5; px(Math.round(x), Math.round(y) - 1, pal[5]); px(Math.round(x), Math.round(y), pal[0]); }
+    }
+    for (let i = 0; i < 110; i++) {                             // pebbled scales: lit top, dark under
       const x = Math.floor(r() * w), y = Math.floor(r() * h);
-      px(x, y, pal[4]); px(x, y + 1, pal[0]);
+      px(x, y, pal[5]); px(x, y + 1, pal[1]);
     }
-    if (variant === 1) for (let y = 3; y < h; y += 6) for (let x = 0; x < w; x++) if (r() < 0.8) px(x, y, pal[0]);   // rib creases
-    for (let s = 0; s < 2; s++) {                               // old scars
+    for (let k = 0; k < 3; k++) {                               // raised veins
+      let x = r() * w, y = r() * h, a = r() * 6.28;
+      for (let i = 0; i < 14; i++) { a += (r() - 0.5) * 0.8; x += Math.cos(a); y += Math.sin(a); px(Math.round(x), Math.round(y), variant === 1 ? '#5a3a44' : pal[2]); px(Math.round(x), Math.round(y) - 1, pal[4]); }
+    }
+    if (variant === 1) for (let y = 3; y < h; y += 7) for (let x = 0; x < w; x++) if (r() < 0.75) { px(x, y, pal[0]); px(x, y - 1, pal[5]); }   // rib creases
+    for (let s = 0; s < 3; s++) {                               // old scars, pale and puckered
       let x = Math.floor(r() * w), y = Math.floor(r() * h);
-      for (let k = 0; k < 7; k++) { px(x, y, pal[5]); x++; if (r() < 0.5) y++; }
+      for (let k = 0; k < 9; k++) { px(x, y, pal[7] ?? pal[6]); px(x, y + 1, pal[1]); x++; if (r() < 0.5) y++; }
     }
   }, { seed: 931 + variant });
 }
-// Head, 32 x 32: darker hide, deep sockets and a lip line of bare pink gum. Projected per facet.
+// Head, 48 x 48: darker hide, tight wrinkle folds (brow and muzzle), scale dots and scars.
 export function chupaHeadTexture() {
-  return pixelTexture('chupaHead', 32, 32, (g, px, r, w, h) => {
+  return pixelTexture('chupaHead2', 48, 48, (g, px, r, w, h) => {
     const pal = CHUPA_HIDE;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, pal[2 + Math.floor(r() * 2)]);
-    for (let i = 0; i < 50; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); px(x, y, pal[5]); px(x, y + 1, pal[0]); }
-    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x++) if (r() < 0.35) px(x, y, pal[0]);   // wrinkled brow folds
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, pal[2 + (r() < 0.45 ? 1 : 0)]);
+    for (let y = 2; y < h; y += 4) {                            // close wrinkle folds
+      let off = r() * 6;
+      for (let x = 0; x < w; x++) { const yy = Math.round(y + Math.sin(x * 0.4 + off) * 0.8); if (r() < 0.85) { px(x, yy, pal[0]); px(x, yy - 1, pal[4]); } }
+    }
+    for (let i = 0; i < 70; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); px(x, y, pal[5]); px(x, y + 1, pal[0]); }
+    for (let s = 0; s < 2; s++) { let x = Math.floor(r() * w), y = Math.floor(r() * h); for (let k = 0; k < 6; k++) { px(x, y, pal[6]); x++; y += r() < 0.5 ? 1 : 0; } }
   }, { seed: 951 });
+}
+// Gums and lips, 16 x 16: wet dark red with black-red pits and a pale glint.
+export function chupaGumTexture() {
+  return pixelTexture('chupaGum', 16, 16, (g, px, r, w, h) => {
+    const pal = ['#1e0606', '#3a0c0a', '#5a1612', '#7a2a22', '#a04a3a'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, pal[1 + Math.floor(r() * 2.4)]);
+    for (let i = 0; i < 10; i++) px(Math.floor(r() * w), Math.floor(r() * h), pal[0]);
+    for (let i = 0; i < 5; i++) px(Math.floor(r() * w), Math.floor(r() * h), pal[4]);
+  }, { seed: 971 });
+}
+// Ear membrane, 16 x 16: thin pinkish-grey skin with dark branching veins.
+export function chupaEarTexture() {
+  return pixelTexture('chupaEar', 16, 16, (g, px, r, w, h) => {
+    const pal = ['#2a1c1c', '#4a3230', '#644440', '#7a5650', '#8e6a60'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, pal[2 + (r() < 0.4 ? 1 : 0)]);
+    for (let k = 0; k < 3; k++) { let x = 2 + k * 5, y = h - 1; while (y > 0) { px(Math.round(x), y, pal[0]); x += (r() - 0.5) * 1.2; y--; } }
+  }, { seed: 972 });
+}
+// Eye, 16 x 16 (on a disc): a glowing amber core going to blood red at the rim, a black vertical
+// slit pupil and a one-pixel wet glint.
+export function chupaEyeTexture() {
+  return pixelTexture('chupaEye', 16, 16, (g, px, r, w, h) => {
+    const pal = ['#3a0604', '#7a1008', '#c02a10', '#f05a18', '#ff9a2a', '#ffd25a'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5) / 8;
+      px(x, y, pal[Math.max(0, Math.min(5, Math.round(5 - d * 5.6 + (r() - 0.5) * 0.6)))]);
+    }
+    for (let y = 2; y < 14; y++) { const wd = y < 4 || y > 11 ? 0 : 1; for (let x = 7 - wd; x <= 8 + (wd ? 0 : -1); x++) px(x, y, '#060202'); }
+    px(10, 4, '#fff4d8'); px(11, 4, '#ffe0a0');
+  }, { seed: 973 });
 }
 // Spines and claws, 8 x 16: bone-pale at the base going to dried-blood red-black at the tip.
 export function chupaSpineTexture() {

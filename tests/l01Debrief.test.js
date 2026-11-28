@@ -37,15 +37,21 @@ test('fur only: no photo, so the editor asks for a better one; no lead; the retr
   assert.match(renderDebrief(debriefModel({ best: null, freeRetry: true })), /next trip down the tunnels is free/);
 });
 
-test('the career only clears and unlocks L02 when the photo is accepted', () => {
+test('the debrief follows the career (#162): fur only is not accepted (free retry); a grade-3 photo showing its head is', () => {
   const a = career();
-  const r1 = a.escape([{ kind: 'fur', eventId: 'f1' }], 'ladder', { clears: false });
-  assert.equal(r1.cleared, false); assert.equal(r1.unlocked, null); assert.ok(!a.s.unlocked.includes('L02'));
-  assert.equal(r1.settlement.gross, 3000, 'the fur still pays');
-  assert.ok(a.entranceCollapses, 'still the tutorial');
+  const r1 = a.escape([{ kind: 'fur', eventId: 'f1' }], 'ladder');
+  assert.equal(r1.cleared, false); assert.equal(r1.freeRetry, true); assert.ok(!a.s.unlocked.includes('L02'));
+  const m1 = debriefModel({ best: null, paid: [{ kind: 'fur', label: 'Fur', cents: 3000 }], total: 3000, accepted: !!r1.documented, freeRetry: r1.freeRetry });
+  assert.ok(!m1.lead && m1.retry.free === true);
+  assert.match(renderDebrief(m1), /next trip down the tunnels is free/);
   const b = career();
-  const r2 = b.escape([{ kind: 'photo', eventId: 's1', cents: 7000 }], 'ladder', { clears: true });
-  assert.ok(r2.cleared && r2.firstClear && b.s.unlocked.includes('L02'));
+  const r2 = b.escape([{ kind: 'photo', eventId: 's1', cents: 7000, grade: { grade: 3 }, diagnostic: true }], 'ladder');
+  assert.ok(r2.cleared && r2.documented && b.s.unlocked.includes('L02'));
+  const m2 = debriefModel({ best: photo(68), accepted: !!r2.documented });
+  assert.ok(m2.lead && /Documented/.test(renderDebrief(m2)));
+  // A sharp frame that never shows its head: grade 2+, but the career won't accept it.
+  const m3 = debriefModel({ best: photo(65), accepted: false, why: 'it never shows its head: nothing in it says what it is' });
+  assert.ok(!m3.accepted && !m3.lead && /never shows its head/.test(m3.verdict));
 });
 
 test('the set-up card shows the newsletter, the sighting and the editor\'s offer', () => {

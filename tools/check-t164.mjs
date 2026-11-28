@@ -43,7 +43,7 @@ async function attempt({ Q = null, fur = false, name, setupShot = false }) {
       const m = L.creature.ai.mesh, p = L.player.position, dir = { x: -Math.sin(L.player.yaw), z: -Math.cos(L.player.yaw) };
       m.visible = true; m.position.set(p.x + dir.x * (Q >= 60 ? 5 : 14), 0, p.z + dir.z * (Q >= 60 ? 5 : 14)); m.rotation.y = L.player.yaw;
       L.sim.frame(0);
-      L.photo.records.push({ kind: 'creature', eventId: `sighting:t164:${Q}`, time: L.simTime, quality: { Q, reasons: Q >= 60 ? ['clear and complete'] : ['too dark', 'too small or far to make out'] }, thumb: L.photo.thumbnail() });
+      L.photo.records.push({ kind: 'creature', eventId: `sighting:t164:${Q}`, time: L.simTime, quality: { Q, diagnostic: Q >= 60, reasons: Q >= 60 ? ['clear and complete'] : ['too dark', 'too small or far to make out'] }, thumb: L.photo.thumbnail() });
     }
     if (fur) L.pack.furSample = { kind: 'fur', eventId: 'fur-t164' };
     L.escape('the maintenance ladder');

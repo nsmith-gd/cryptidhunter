@@ -265,23 +265,29 @@ function escape(via) {
   // round(T × 0.01 × 35 × M) with T = $250 at L01. A grade-0 frame is no evidence.
   const best = photo.records.filter((x) => x.kind === 'creature').sort((a, b) => b.quality.Q - a.quality.Q)[0];
   const g = best && gradeOf(best.quality.Q);
-  if (best && g.M > 0) evidence.push({ kind: 'photo', eventId: best.eventId, cents: Math.round(250 * 0.01 * 35 * g.M) * 100, label: `Creature photo (${g.name}, quality ${best.quality.Q})`, grade: g, Q: best.quality.Q });
-  // The editor accepts only a grade ≥ 2 photo (#164): that clears the tutorial and passes on the lead.
-  const accepted = !!g && g.grade >= L01_DEBRIEF.minGrade;
-  const r = career.escape(evidence, via, { clears: accepted });
+  if (best && g.M > 0) evidence.push({ kind: 'photo', eventId: best.eventId, cents: Math.round(250 * 0.01 * 35 * g.M) * 100, label: `Creature photo (${g.name}, quality ${best.quality.Q})`, grade: g, Q: best.quality.Q, diagnostic: !!best.quality.diagnostic });
+  const r = career.escape(evidence, via);
   saveCareer();
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
   const st = r.settlement, paid = st.gross;
   document.exitPointerLock?.();
   // The debrief (#164): the editor verifies the photo, pays by grade and traces separately, then
-  // passes on the lead (accepted photo) or asks for a better one.
+  // passes on the lead (an accepted photo: the #162 clear rule, grade 2+ showing its head) or asks for
+  // a better one and points you back down for the free retry.
   const paidLines = evidence.map((e) => ({ kind: e.kind, label: e.label ?? L01.evidence[e.kind]?.label ?? e.kind,
     cents: st.records?.find((x) => x.id === `L01:${e.kind}:${e.eventId}`)?.cents ?? Math.min(e.cents ?? L01.evidence[e.kind]?.cents ?? 0, L01.ceilingCents) }));
-  debrief = debriefModel({ best, paid: paidLines, total: paidLines.reduce((a, x) => a + x.cents, 0), freeRetry: r.freeRetry ?? null });
-  log('debrief', { accepted: debrief.accepted, grade: debrief.photo?.grade ?? null, paid: debrief.total, lead: !!debrief.lead });
-  endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}<br>` +
+  const noHead = best && g.grade >= 2 && !best.quality.diagnostic ? 'it never shows its head: nothing in it says what it is' : null;
+  debrief = debriefModel({ best, paid: paidLines, total: paid ?? paidLines.reduce((a, x) => a + x.cents, 0), freeRetry: r.freeRetry ?? null, accepted: !!r.documented, why: noHead });
+  log('debrief', { accepted: debrief.accepted, grade: debrief.photo?.grade ?? null, paid: debrief.total, lead: !!debrief.lead, freeRetry: !!r.freeRetry });
+  const retryLine = r.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, the same kit, <b>no new trip fee</b>.` : '';
+  endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}${retryLine}<br>` +
     `<small>Trip cost ${formatCAD(-st.expense)} · cash now <b>${formatCAD(career.ledger.cash)}</b> · ` +
-    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>' : debrief.accepted ? '<a href="./" style="color:#9cf">Back to base</a>' : 'Reload to go back down the tunnels · <a href="./" style="color:#9cf">base</a>'}</small></div>`;
+    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (r.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : debrief.lead ? '<a href="./" style="color:#9cf">Back to base</a>' : '<a href="./" style="color:#9cf">Back to base</a>'}</small></div>`;
+  if (r.freeRetry) {
+    endScreen.classList.remove('hidden');
+    endScreen.onclick = () => location.reload();   // the same attempt, resumed free (#162, tutorialCareer.enter)
+    return;
+  }
   endScreen.classList.remove('hidden');
   if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
 }
