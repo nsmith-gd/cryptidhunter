@@ -95,7 +95,9 @@ export function creatureQuality({ shot, light, steadiness, committed = true }) {
   if (shot.visible / Math.max(1, shot.samples) < PHOTO_EVIDENCE.coverBelow) problems.push('Partly hidden or cut off: get a clear view of all of it');
   if ((shot.screenSize ?? 0) < PHOTO_EVIDENCE.smallBelow) problems.push('Too small in the frame: get closer or zoom in');
   else if (!shot.headVisible) problems.push('Head not in the shot: features are hard to make out');
-  return { ...comp, integrity: 1, Q: qualityScore(comp), light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), problems };
+  // Diagnostic (#162): a feature that identifies it is actually readable (the head in the shot and lit).
+  const diagnostic = !!shot.headVisible && readable >= 0.5 && (shot.screenSize ?? 0) >= PHOTO_EVIDENCE.smallBelow;
+  return { ...comp, integrity: 1, Q: qualityScore(comp), light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), problems, diagnostic };
 }
 
 /**
