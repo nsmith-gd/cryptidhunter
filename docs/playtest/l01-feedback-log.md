@@ -17,7 +17,7 @@ the steps are in [l01-checklist.md](l01-checklist.md).
 
 | Step | Result | Notes |
 |---|---|---|
-| C1 Reach the tunnel | **Fail** | The Level 1 link is about 2,470 px down the main menu, below the prep, base camp and bounty boards (L01-001). The briefing itself is clear. |
+| C1 Reach the tunnel | **Fail** → Partial | On `71e504b` the Level 1 link was about 2,470 px down the main menu (L01-001). Re-checked after #160 merged (`907df07`): a "▶ PLAY LEVEL 1" button is now first on screen. The debug readouts and the Bigfoot prep still crowd the menu (L01-002). |
 | C2 The start | Partial | The collapse comes 4.5 s in with a rumble and a message. The pack line says the lunch is lost before the collapse happens (L01-009). |
 | C3 Follow the trail | **Fail** | The landmarks are found and noted, but there's no creature trail to follow (L01-003). The junction sign is cut off and the heron mural can't be seen (L01-007). |
 | C4 Light and torch | Partial | F works and the beam is clear. Outside it everything is pure black (L01-007). The torch scares the creature off from 28–30 m (L01-012). |
@@ -29,7 +29,7 @@ the steps are in [l01-checklist.md](l01-checklist.md).
 
 | ID | Step | What happened | Where | Severity | Suggested fix | Capture |
 |---|---|---|---|---|---|---|
-| L01-001 | C1 | The way into Level 1 is a small link at the very bottom of the main menu, about 2,470 px down, under the Bigfoot "test range" prep, the base camp panel and the bounty board. A new player sees a Bigfoot expedition first. | Main menu | Major | Make Level 1 the first thing on the main menu for a new career: a big "Play Level 1: Cabbagetown Tunnels" button at the top. (A dev launch path is in progress in #160; this is the player-facing menu.) | c1-main-menu.png |
+| L01-001 | C1 | The way into Level 1 is a small link at the very bottom of the main menu, about 2,470 px down, under the Bigfoot "test range" prep, the base camp panel and the bounty board. A new player sees a Bigfoot expedition first. | Main menu | Major | Make Level 1 the first thing on the main menu for a new career: a big "Play Level 1: Cabbagetown Tunnels" button at the top. **Fixed by #160** (re-checked on `907df07`: the button is at the top of the first screen). | c1-main-menu.png, c1-main-menu-after-160.png |
 | L01-002 | C1 | Developer readouts show behind the main menu on first load: the AI debug panel ("ROAM", hear/see/aware numbers), Bigfoot's distance, the walk speed line. It looks broken and adds to the menu confusion the director reported. | Main menu | Major | Debug panels off by default, on only with a dev key or `?debug`. | c1-main-menu.png |
 | L01-003 | C3 | There's no trail of creature signs. The only evidence is one fur tuft in the optional flooded side drain. Nothing teaches "find signs, follow them to where it shows", which is the director's Level 1 focus. | Whole route | Major | Add 4–6 examinable signs along the main route: prints in silt, claw scratches on brick, a gnawed bone, droppings by a vent. Each one gets a field-note line that points toward the creature's vantage. | c5-the-flooded-culvert-fur-trace.png |
 | L01-004 | C6 | The creature "showed" four times in 10 minutes but was in clear view only once, 7.5 minutes in, 44 m away. Three times it lingered 26–56 m off around corners where the player couldn't see it, then slipped away after 7 s. In the first several minutes it's effectively invisible. | Pump passage, alcove passage | Major | Choose vantages that are in line of sight of the player's path. Make the first showing come within about 2 minutes, in clear view, 12–20 m away, in a lit spot. | c6-looking-for-the-creature.png |
@@ -50,7 +50,7 @@ the steps are in [l01-checklist.md](l01-checklist.md).
 - The photo feedback lines ("something in the way", "light, focus and framing look good") are specific.
 
 ### Board tasks (proposed from run 1)
-1. `[gameplay] L01: make Level 1 the obvious first choice on the main menu` (L01-001, L01-002)
+1. `[gameplay] L01: clear the main menu around Play Level 1: debug readouts off, Bigfoot prep out of the way` (L01-002; L01-001 already fixed by #160)
 2. `[gameplay] L01: add a trail of creature signs that leads to the photo spot` (L01-003, L01-008)
 3. `[gameplay] L01: creature shows in clear view early and close enough to photograph` (L01-004, L01-012)
 4. `[gameplay] L01: make the photo advice match the rules, and say how close is close enough` (L01-005, L01-006)

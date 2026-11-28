@@ -31,7 +31,8 @@ await page.goto(`http://localhost:${PORT}/`);
 await page.waitForTimeout(4000);
 await page.screenshot({ path: `${out}/c1-main-menu.png` });
 const menu = await page.evaluate(() => {
-  const a = [...document.querySelectorAll('a')].find((x) => /tunnel\.html/.test(x.getAttribute('href') ?? ''));
+  const play = [...document.querySelectorAll('a,button')].find((x) => /play level 1/i.test(x.textContent));   // #160's button
+  const a = play ?? [...document.querySelectorAll('a')].find((x) => /tunnel\.html/.test(x.getAttribute('href') ?? ''));
   if (!a) return { link: false };
   const r = a.getBoundingClientRect();
   return { link: true, text: a.textContent.trim(), visible: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight, top: Math.round(r.top), viewport: innerHeight,
