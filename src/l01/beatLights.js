@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+import { PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
+
+// L01 beat lighting (#165): one strong, motivated light source per story beat, judged against the
+// reference shots in docs/art/l01-reference-shots/. The scene's lights use physical units (the torch is
+// ~46); the beat lights from the first greybox were at 3–9 and read as black in every reference frame.
+// Each beat gets one key light that leads the eye, and the fog is lifted off pure black to a cold haze
+// so tunnel depth reads as murk rather than void.
+//
+//   descent        amber street light spilling down the entrance stair (only while the stair is open)
+//   heron mural    a dying caged service bulb over the mural (the first signs)
+//   the cold       a cold blue shaft from a storm drain in the culvert roof, onto the black water
+//   pump room      a work lamp on the wall behind the great wheel: whatever stands before it is a silhouette
+//   grate          the amber streetlight through the iron grate, strong enough to light the floor beneath
+//   exit           cold blue night air down the ladder shaft from the street hatch
+
+export const BEAT_FOG = { color: 0x1a1f28, near: 2, far: 34 };
+
+export function addBeatLights(scene, map) {
+  const root = new THREE.Group(); root.name = 'l01:beat-lights';
+  scene.add(root);
+  const find = (name) => scene.getObjectByName(name);
+  const W = (c) => cellToWorld(c);
+  const bulb = (color, size = 0.12) => new THREE.Mesh(new THREE.SphereGeometry(size, 6, 4), new THREE.MeshBasicMaterial({ color }));
+  const lights = {};
+
+  // Fog: a cold haze, not a void.
+  if (scene.fog) { scene.fog.color.set(BEAT_FOG.color); scene.fog.near = BEAT_FOG.near; scene.fog.far = BEAT_FOG.far; }
+  if (scene.background?.isColor) scene.background.set(BEAT_FOG.color);
+
+  // Descent: the street light down the stair (the stair's own light, made strong and amber).
+  const day = map.props.entrance?.daylight;
+  if (day) {
+    day.color.set(0xffc27a); day.distance = 16; day.decay = 1.3;
+    day.userData.open = 38;                           // the collapse turns it off (map.collapse sets 0)
+    if (day.intensity > 0) day.intensity = day.userData.open;
+    lights.descent = day;
+  }
+
+  // Heron mural: a caged service bulb over the painting.
+  const mural = find('landmark:mural');
+  if (mural) {
+    const p = mural.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(mural.getWorldQuaternion(new THREE.Quaternion()));
+    const l = new THREE.PointLight(0xffc887, 26, 9, 1.6);
+    l.position.copy(p).addScaledVector(n, 0.9); l.position.y = CEILING - 0.35;
+    const b = bulb(0xfff0c0); b.position.copy(l.position);
+    root.add(l, b); lights.mural = l;
+  }
+
+  // The cold: a storm-drain shaft in the culvert roof over the deep stretch.
+  {
+    const c = W({ x: 23, y: 36 });
+    const l = new THREE.SpotLight(0x9cb8e0, 160, 14, 0.55, 0.5, 1.3);
+    l.position.set(c.x, CEILING - 0.05, c.z); l.target.position.set(c.x - 1, 0, c.z);
+    const drain = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x3a4a66 }));
+    drain.rotation.x = Math.PI / 2; drain.position.set(c.x, CEILING - 0.02, c.z); drain.name = 'culvert:storm-drain';
+    // A faint shaft of cold air-light under the drain (additive, like the grate's), so it reads at a glance.
+    const shaft = new THREE.Mesh(new THREE.ConeGeometry(0.9, CEILING, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x9cb8e0, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    shaft.position.set(c.x, CEILING / 2, c.z); shaft.name = 'culvert:drain-shaft';
+    root.add(l, l.target, drain, shaft); lights.cold = l;
+  }
+
+  // Pump room: a work lamp on the wall behind the wheel (it backlights the wheel and anything before it).
+  const wheel = find('landmark:pump-wheel');
+  if (wheel) {
+    const p = wheel.getWorldPosition(new THREE.Vector3()), room = W(PLACES.pumpRoom);
+    const toWall = new THREE.Vector3(p.x - room.x, 0, p.z - room.z).normalize();   // from the room's middle out to the wheel's wall
+    const l = new THREE.PointLight(0xffa24a, 48, 10, 1.5);
+    l.position.copy(p).addScaledVector(toWall, 0.35); l.position.y = 2.2;
+    const b = bulb(0xffd890, 0.14); b.position.copy(l.position);
+    const cage = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0x2a2018, wireframe: true })); cage.position.copy(l.position);
+    root.add(l, b, cage); lights.pump = l;
+  }
+
+  // Grate: the streetlight shaft, strong enough to make a lit stage on the floor.
+  const spots = []; scene.traverse((o) => { if (o.isSpotLight) spots.push(o); });
+  const grateLamp = spots.find((o) => o.color.getHex() === 0xffb066);
+  if (grateLamp) { grateLamp.intensity = 140; grateLamp.distance = 30; grateLamp.decay = 1.2; lights.grate = grateLamp; }
+  const beam = find('landmark:grate-beam');
+  if (beam?.material) { beam.material.opacity = Math.max(beam.material.opacity ?? 0, 0.16); beam.material.transparent = true; }
+
+  // Exit: night air down the shaft.
+  const sky = spots.find((o) => o.color.getHex() === 0x9fb8ff);
+  if (sky) { sky.intensity = 90; sky.distance = 24; sky.decay = 1.2; lights.exit = sky; }
+
+  return lights;
+}
