@@ -811,7 +811,7 @@ const cine = mapId === 'forest' && !new URLSearchParams(location.search).has('no
   ? new CinematicLighting({ scene, camera, renderer, night, flashlight, map }) : null;
 const pixels = new PixelPipeline({ renderer, camera });
 // Swamp water: pixelated reflections, texel-snapped ripples and a moon sheen (art/pixelWater.js).
-const water = mapId === 'swamp' ? new PixelWater({ renderer, scene, camera, height: map.waterHeight ?? 0.3,
+const water = (mapId === 'swamp' || mapId === 'simcoe') ? new PixelWater({ renderer, scene, camera, height: map.waterHeight ?? 0.3,
   moonDir: night?.moonDir, moonColor: night ? new THREE.Color(night.cfg.moonColor) : undefined }) : null;
 water?.applyToScene();
 // In VR (#74) the headset gives the view: the rig sits at the player's feet (floor-relative space adds
