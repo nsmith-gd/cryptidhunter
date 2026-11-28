@@ -192,6 +192,7 @@ export class Perception {
 
     // The beam itself: being lit up gets noticed whichever way it's facing.
     this.beamLevel = 0;
+    this.camera?.updateMatrixWorld?.();   // the sim can step without a render: read where the camera points NOW
     if (this.flashlight?.on && this.camera && dist < 30) {
       const cam = this.camera.position;
       this.camera.getWorldDirection(_v);

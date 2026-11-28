@@ -38,6 +38,7 @@ const HELPERS = () => {
   window.__face = (x, z, y = 1.0) => { const p = g.player, e = g.camera.position; p.yaw = Math.atan2(-(x - p.position.x), -(z - p.position.z)); p.pitch = Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z)); };
   window.__ev = (t) => g.trace.filter((e) => e.type === `creature-${t}`);
   // Walk the route with W; stop early (returning why) when the creature is out where you can see it.
+  let seen = 0;   // showings already dealt with: stop only for a NEW one
   window.__walk = (maxS = 60, stopOn = ['reveal', 'linger']) => {
     torch(true);
     let t = 0;
@@ -46,19 +47,28 @@ const HELPERS = () => {
       if (Math.hypot(c.x - p.position.x, c.z - p.position.z) < 0.8) { i++; continue; }
       g.input.keys.add('KeyW'); p.yaw = Math.atan2(-(c.x - p.position.x), -(c.z - p.position.z)); p.pitch = 0;
       g.sim.step(); t += 1 / 60;
-      if (stopOn.includes(g.creature.state) && g.creature.mesh.visible) { g.input.keys.delete('KeyW'); return { stop: g.creature.state, leg: i }; }
+      const n = g.trace.filter((e) => e.type === 'creature-showing' || e.type === 'creature-reveal').length;
+      if (n > seen && stopOn.includes(g.creature.state) && g.creature.mesh.visible) { seen = n; g.input.keys.delete('KeyW'); return { stop: g.creature.state, leg: i }; }
     }
     g.input.keys.delete('KeyW');
     return { stop: i >= ROUTE.length ? 'route-end' : 'time', leg: i };
   };
   // Shine the torch right on it until it bolts (a scare).
   window.__scare = () => {
-    const m = g.creature.mesh; torch(true); let t = 0;
-    while (t < 6 && g.creature.mesh.visible && !['startled', 'withdraw', 'den', 'hidden'].includes(g.creature.state)) { __face(m.position.x, m.position.z, 0.8); g.sim.step(); t += 1 / 60; }
+    // Torch straight on it, walking at it until it bolts (light held on it, or you get too close).
+    const m = g.creature.mesh, p = g.player; torch(true); let t = 0;
+    while (t < 20 && g.creature.mesh.visible && !['startled', 'withdraw', 'den', 'hidden'].includes(g.creature.state)) {
+      __face(m.position.x, m.position.z, 0.8);
+      if (Math.hypot(m.position.x - p.position.x, m.position.z - p.position.z) > 12) g.input.keys.add('KeyW'); else g.input.keys.delete('KeyW');
+      g.sim.step(); t += 1 / 60;
+    }
+    g.input.keys.delete('KeyW');
     return g.creature.state;
   };
   // Stand still in the dark (torch off) and wait for it to show: the guaranteed windows come back.
-  window.__waitDark = (s) => { torch(false); let t = 0; while (t < s && !(g.creature.state === 'linger' && g.creature.mesh.visible)) { g.sim.step(); t += 1 / 60; } return g.creature.state; };
+  window.__waitDark = (s) => { torch(false); let t = 0; const n0 = g.trace.filter((e) => e.type === 'creature-showing').length;
+    while (t < s && !(g.trace.filter((e) => e.type === 'creature-showing').length > n0 && g.creature.mesh.visible)) { g.sim.step(); t += 1 / 60; }
+    seen = g.trace.filter((e) => e.type === 'creature-showing' || e.type === 'creature-reveal').length; return g.creature.state; };
   window.__routeLeg = () => i;
 };
 
