@@ -74,6 +74,7 @@ export const GUARANTEE = {
   restCap: 14,            // s: until the guarantee is met, scares never make it rest longer than this
   windowRange: [10, 35],  // m: a guaranteed window is close enough to photograph (and to scare)
   plan: ['east-gallery', 'lower-junction', 'alcove-passage'],   // the seeded pick for the non-grate window
+  patience: [8, 30],      // s it holds out for the planned spot before showing somewhere else in range
 };
 
 export const TUNNEL_PROFILE = makeProfile({
@@ -152,7 +153,11 @@ export function tunnelMonsterBrain(c) {
       if (G.grate && !c.grateShown && grate) return grate;
       if (G.grate && !c.grateShown && c.windows >= G.windows - 1) return null;   // the last slot is the grate's
       const others = inRange.filter((vp) => vp.key !== 'grate');
-      return others.find((vp) => vp.key === c.plan) ?? others.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null;
+      const planned = others.find((vp) => vp.key === c.plan);
+      if (planned) return planned;
+      // Holding out for this attempt's planned spot (seeded patience); then anywhere else in range.
+      if (others.length && (c.planWait = (c.planWait ?? 0) + 1.5) < c.patience) return null;
+      return others.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null;
     }
     const heading = Math.hypot(v.x, v.z) > 0.3 ? { x: v.x, z: v.z } : { x: -Math.sin(pl.yaw ?? 0), z: -Math.cos(pl.yaw ?? 0) };
     const score = (vp) => {
@@ -190,6 +195,7 @@ export function tunnelMonsterBrain(c) {
       act('silhouette against the wheel', () => {
         c.revealed = true;
         c.plan = G.plan[Math.floor(c.rand() * G.plan.length)];   // seeded per attempt: where it favours showing next
+        c.patience = G.patience[0] + c.rand() * (G.patience[1] - G.patience[0]);   // ...and how long it holds out for it
         c.agent.x = R().at.x; c.agent.z = R().at.z; c.agent.path = null; c.agent.stop?.();
         c.mesh.visible = true; c.revealLeft = G.revealTime;
         c.setState('reveal', 'you walked in on it');
@@ -245,7 +251,8 @@ export function tunnelMonsterBrain(c) {
         c.faceToward(P().x, P().z, c.dt, 3);
         // Perfectly still and dark: it edges a step closer (curious), never nearer than `closest`.
         const still = Math.hypot(pc().player.velocity.x, pc().player.velocity.z) < 0.2 && (pc().beamLevel ?? 0) <= 0;
-        if (still && c.playerDistance > T.closest && !c.agent.hasPath) {
+        // (Only from a dark vantage: at a lamp or the streetlight it holds its place in the light, where you can frame it.)
+        if (still && c.vantage?.light === 'dark' && c.playerDistance > T.closest && !c.agent.hasPath) {
           const k = T.edgeCloser * c.dt / c.playerDistance;
           const nx = c.agent.x + (P().x - c.agent.x) * k, nz = c.agent.z + (P().z - c.agent.z) * k;
           const s = c.agent.grid.sample(nx, nz, 0.5); if (s) { c.agent.x = s.x; c.agent.z = s.z; }
