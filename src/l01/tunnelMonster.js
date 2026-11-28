@@ -62,6 +62,7 @@ export const TUNNEL_MONSTER = {
   rush: 2.4,              // m/s toward it that startles it
   edgeCloser: 0.35,       // m/s it edges toward you while you're perfectly still and dark
   closest: 9,             // m: it never edges closer than this
+  emergeFrom: 12,         // m: it never comes out of a den closer to you than this
 };
 
 // #163: the guaranteed beats.
@@ -131,7 +132,10 @@ export function tunnelMonsterBrain(c) {
   const owed = () => c.windows < G.windows || (G.grate && !c.grateShown);   // guaranteed showings still due
   const startle = (why) => {
     c.scares++;
-    const den = c.vantage?.den ?? nearestDen(c.agent);
+    // It bolts AWAY from you: the nearest den on the far side from you (its own den if that is).
+    const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
+    const own = c.vantage?.den;
+    const den = own && away(own) ? own : [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? own ?? nearestDen(c.agent);
     log('startled', { why, scares: c.scares, distance: +c.playerDistance.toFixed(1) });
     goTo(den, c.profile.fleeSpeed, 'startled', why);
     c.restLeft = T.rest[1] + T.restPerScare * c.scares;
@@ -286,10 +290,12 @@ export function tunnelMonsterBrain(c) {
       if ((c.restLeft -= c.dt) > 0) return RUN;
       const vp = pickVantage();
       if (!vp) { c.restLeft = 1.5; return RUN; }
-      c.vantage = vp; c.lastVantage = vp.key; c.shown = false;
-      c.mesh.visible = true;
       // It comes out from the vantage's own den side, so it emerges from the dark.
       const from = c.agent.grid.sample(vp.den.x, vp.den.z, 2) ?? vp.den;
+      // Never step out of the dark right beside you: if you're by that den, it waits.
+      if (Math.hypot(from.x - P().x, from.z - P().z) < T.emergeFrom) { c.restLeft = 1.5; return RUN; }
+      c.vantage = vp; c.lastVantage = vp.key; c.shown = false;
+      c.mesh.visible = true;
       c.agent.x = from.x; c.agent.z = from.z; c.agent.path = null;
       goTo(vp, c.profile.roamSpeed * 0.8, 'creep', `heading for ${vp.key}`);
       log('emerging', { vantage: vp.key });
