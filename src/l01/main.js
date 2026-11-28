@@ -16,6 +16,7 @@ import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
+import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 
 // L01 Cabbagetown tunnels: the tutorial expedition, and the G01 tunnel gym (?gym).
 // GDD 1.5 L01, 2.10, 5.4, 6.1, 6.6 #1, 9 (tutorial death), 12.2, 13.x (HUD), 15.2 G01.
@@ -112,7 +113,7 @@ const EXPOSURE = { atCore: THERMO.floor + 0.15, drain: 1.6, recover: 4 };
 let health = 100;
 const pack = { lunch: false, furSample: null, dryClothes: true };
 const found = new Set();
-let collapsed = false, ended = false;
+let collapsed = false, ended = false, debrief = null;   // debrief: the editor's verdict after you climb out (#164)
 
 // ---- the creature ----------------------------------------------------------------------------
 const audio = makeAudio();
@@ -155,6 +156,7 @@ css.textContent = `
 #l01-notes { position: fixed; right: 12px; top: 40px; font: 12px monospace; color: #d6d0c0; background: #000b; padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
+css.textContent += DEBRIEF_CSS;
 document.head.append(css);
 const el = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; document.body.append(e); return e; };
 const hud = el('l01-hud'), warnEl = el('l01-warn'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), packEl = el('l01-pack'), notesEl = el('l01-notes');
@@ -269,29 +271,23 @@ function escape(via) {
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
   const st = r.settlement, paid = st.gross;
   document.exitPointerLock?.();
-  if (!r.cleared) {
-    // #162: out, but without the right photograph. Traces are paid; Level 1 isn't done; retry is free.
-    const why = best ? (g.grade < 2 ? `Your best photo of it was only "${g.name}" (quality ${best.quality.Q}): ${best.quality.problems?.[0] ?? 'not clear enough'}.`
-      : 'Your photo of it never showed its head: nothing in it identifies the creature.') : 'You never got a photo of it.';
-    endScreen.innerHTML = `<div><b class="t">YOU GOT OUT · BUT NOT THE PHOTO</b><br><i>Up ${via}, into the cold night air. ${fmtTime(simTime)} underground.</i><br><br>` +
-      `${why}<br>Nobody will believe you without a clear photograph: <b>Suggestive or better, with its head in the shot.</b><br><br>` +
-      (pack.furSample ? `Fur sample: ${paid ? `+${formatCAD(paid)}` : 'already sold before: $0'}<br>` : '') +
-      `Cash: <b>${formatCAD(career.ledger.cash)}</b> · Level 1 not cleared yet.<br><br>` +
-      `<b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to try again</b>: back down the same stair, same kit, <b>no new trip fee</b>.` +
-      `${PLAY ? '<br><small>Play test: F9 or Shift+Backspace starts a brand-new run instead</small>' : ''}</div>`;
+  // The debrief (#164): the editor verifies the photo, pays by grade and traces separately, then
+  // passes on the lead (an accepted photo: the #162 clear rule, grade 2+ showing its head) or asks for
+  // a better one and points you back down for the free retry.
+  const paidLines = evidence.map((e) => ({ kind: e.kind, label: e.label ?? L01.evidence[e.kind]?.label ?? e.kind,
+    cents: st.records?.find((x) => x.id === `L01:${e.kind}:${e.eventId}`)?.cents ?? Math.min(e.cents ?? L01.evidence[e.kind]?.cents ?? 0, L01.ceilingCents) }));
+  const noHead = best && g.grade >= 2 && !best.quality.diagnostic ? 'it never shows its head: nothing in it says what it is' : null;
+  debrief = debriefModel({ best, paid: paidLines, total: paid ?? paidLines.reduce((a, x) => a + x.cents, 0), freeRetry: r.freeRetry ?? null, accepted: !!r.documented, why: noHead });
+  log('debrief', { accepted: debrief.accepted, grade: debrief.photo?.grade ?? null, paid: debrief.total, lead: !!debrief.lead, freeRetry: !!r.freeRetry });
+  const retryLine = r.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, the same kit, <b>no new trip fee</b>.` : '';
+  endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}${retryLine}<br>` +
+    `<small>Trip cost ${formatCAD(-st.expense)} · cash now <b>${formatCAD(career.ledger.cash)}</b> · ` +
+    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (r.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : debrief.lead ? '<a href="./" style="color:#9cf">Back to base</a>' : '<a href="./" style="color:#9cf">Back to base</a>'}</small></div>`;
+  if (r.freeRetry) {
     endScreen.classList.remove('hidden');
-    endScreen.onclick = () => location.reload();   // the same attempt, resumed free (tutorialCareer.enter)
+    endScreen.onclick = () => location.reload();   // the same attempt, resumed free (#162, tutorialCareer.enter)
     return;
   }
-  endScreen.innerHTML = `<div><b class="t">YOU GOT OUT</b><br><i>Up ${via}, into the cold night air. ${fmtTime(simTime)} underground.</i><br><br>` +
-    (r.documented ? `<b>Documented.</b> That photo is the proof: it clearly shows the creature.<br>` : '') +
-    `Trip cost: ${formatCAD(-st.expense)}<br>` +
-    (pack.furSample ? `Fur sample (compelling physical trace)<br>` : '') +
-    (evidence.find((x) => x.kind === 'photo') ? `${evidence.find((x) => x.kind === 'photo').label}<br>` : best ? `Your best photo of it was too poor to count (${best.quality.problems?.[0] ?? 'grade 0'})<br>` : '') +
-    (evidence.length ? `Evidence paid: ${paid ? `+${formatCAD(paid)}` : 'already sold before: $0'}<br>` : 'No evidence brought out: that\'s fine. Getting out was the job.<br>') +
-    `Cash now: <b>${formatCAD(career.ledger.cash)}</b><br><br>` +
-    (r.firstClear ? `<b>Tutorial cleared.</b> Next trip unlocked: <b>${r.unlocked.name}</b> (${r.unlocked.place}).<br>` : `Next trip available: <b>${r.unlocked.name}</b>.<br>`) +
-    `<br><small>${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>' : '<a href="./" style="color:#9cf">Back to base</a> · or reload to go down the tunnels again'}</small></div>`;
   endScreen.classList.remove('hidden');
   if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
 }
@@ -313,7 +309,7 @@ function die() {
 const overlay = screen('l01-overlay');
 overlay.classList.remove('hidden');
 overlay.style.cursor = 'pointer';
-overlay.innerHTML = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><i>Toronto · ${entry.resumed && career.s.open?.retries ? 'second try' : 'late evening'}</i><br><br>` +
+const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><i>Toronto · ${entry.resumed && career.s.open?.retries ? 'second try' : 'late evening'}</i><br><br>` +
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br><br>` +
@@ -322,7 +318,14 @@ overlay.innerHTML = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
   `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a></small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
-overlay.addEventListener('click', () => { if (entry.ok && !ended) input.requestLock(); });
+// The set-up beat (#164): a fresh attempt opens on the newsletter with the blurry sighting and the
+// editor's offer; one click turns to the briefing, the next starts.
+let overlayStage = entry.ok && !entry.resumed && !career.cleared ? 'setup' : 'brief';
+overlay.innerHTML = overlayStage === 'setup' ? renderSetup({ sightingImg: blurrySighting() }) : briefingHtml;
+overlay.addEventListener('click', () => {
+  if (overlayStage === 'setup') { overlayStage = 'brief'; overlay.innerHTML = briefingHtml; log('setup-read', {}); return; }
+  if (entry.ok && !ended) input.requestLock();
+});
 document.addEventListener('pointerlockchange', () => {
   overlay.classList.toggle('hidden', input.locked || ended);
   if (input.locked && !started) { started = true; log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
@@ -428,4 +431,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry };
+  get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };

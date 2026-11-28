@@ -40,7 +40,7 @@ const load = async (fresh) => {
   await page.waitForFunction(() => window.__l01, null, { timeout: 60000 });
   await page.evaluate(HELPERS);
 };
-const start = async () => { await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
+const start = async () => { await page.evaluate(() => { if (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
 // Stand at the exit ladder and climb it with the real E key.
 const climbOut = async () => {
   await page.evaluate(() => { const e = __w({ x: 58, y: 43 }); __l01.player.position.set(e.x, 0, e.z - 0.5); __face(e.x, e.z + 2); __l01.sim.step(); });
@@ -62,7 +62,7 @@ await climbOut();
 const s1 = await status();
 await page.screenshot({ path: `${out}/01-out-with-only-the-fur.png` });
 check('leaving by the ladder with only the fur: Level 1 stays uncleared (no L02), the exit screen says it needs the right photo and offers to try again',
-  !s1.cleared && !s1.unlocked.includes('L02') && /NOT THE PHOTO/.test(s1.text) && /try again/i.test(s1.text) && /no new trip fee/.test(s1.text), { cleared: s1.cleared, unlocked: s1.unlocked, text: s1.text.slice(0, 160) });
+  !s1.cleared && !s1.unlocked.includes('L02') && /NOT ACCEPTED/.test(s1.text) && /go back down/i.test(s1.text)   /* the editor's debrief (#164) */ && /no new trip fee/.test(s1.text), { cleared: s1.cleared, unlocked: s1.unlocked, text: s1.text.slice(0, 160) });
 check('the fur still pays once ($30); nothing else changes', s1.cash === before + 3000, { before: before / 100, after: s1.cash / 100 });
 
 // 2) Try again: same attempt, no new fee, the stair collapses again.

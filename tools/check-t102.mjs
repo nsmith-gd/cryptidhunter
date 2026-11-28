@@ -56,7 +56,7 @@ const load = async (query, { fresh = false } = {}) => {
   await page.waitForFunction(() => window.__l01, null, { timeout: 60000 });
   await page.evaluate(HELPERS);
 };
-const start = async () => { await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
+const start = async () => { await page.evaluate(() => { if (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
 
 // ---- 1. a fresh G01 run: start, cost, engaged systems --------------------------------------
 await page.goto(`http://localhost:${PORT}/tunnel.html?gym`);
@@ -191,7 +191,7 @@ await page.waitForTimeout(400);
 await shot('08-escaped-without-the-photo');
 const esc = await page.evaluate(() => ({ text: document.getElementById('l01-end').innerText, cash: __l01.career.ledger.cash, cleared: __l01.career.s.cleared, unlocked: __l01.career.s.unlocked, ev: __events('escaped')[0], creature: { state: __l01.creature.state, closest: __l01.creature.closest }, creatureEvents: __l01.trace.filter((e) => e.type.startsWith('creature')).map((e) => e.type) }));
 // #162: getting out with only the fur doesn't clear L01 (it needs the right photo); the retry is free.
-check('climbing the ladder escapes; without the right photo the tutorial is NOT cleared and a free retry is offered (#162)', /ladder/.test(exitPrompt) && !esc.cleared && !esc.unlocked.includes('L02') && /NOT THE PHOTO/.test(esc.text) && /no new trip fee/.test(esc.text), { prompt: exitPrompt, unlocked: esc.unlocked });
+check('climbing the ladder escapes; without the right photo the tutorial is NOT cleared and a free retry is offered (#162)', /ladder/.test(exitPrompt) && !esc.cleared && !esc.unlocked.includes('L02') && /NOT ACCEPTED/.test(esc.text) && /no new trip fee/.test(esc.text)   /* the editor's debrief (#164) */, { prompt: exitPrompt, unlocked: esc.unlocked });
 check('the optional fur pays its trace value once ($30): cash $255', esc.cash === 25500, { cash: esc.cash / 100 });
 check('the creature only watched and fled: never closer than 6 m, no damage', (esc.creature.closest >= 6 || esc.creature.state === 'hidden') && route.health === 100, { ...esc.creature, events: esc.creatureEvents, health: route.health });
 

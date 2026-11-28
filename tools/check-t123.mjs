@@ -33,7 +33,7 @@ const load = async () => {
   await page.evaluate(() => sessionStorage.clear()).catch(() => {});
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=101`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 90000 });
-  await page.click('#l01-overlay');
+  await page.evaluate(() => { if (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 });
   await page.evaluate(() => {
     const g = __l01, CELL = 4;
@@ -130,8 +130,9 @@ const careless = await page.evaluate(() => {
 check('careless: torch on and walking at it scares it off (it bolts, with a reason)', careless.why.length >= 1 && careless.why.every(Boolean), careless);
 check('careless: scared off enough times, it stays hidden for good', careless.gone && careless.state === 'hidden', { scares: careless.scares, state: careless.state });
 check('careless: the level carries on (not ended), and it never hurt you', !careless.ended && careless.health === careless.health0, { ended: careless.ended, health: careless.health });
-const end2 = await page.evaluate(() => { const g = __l01; g.escape('the maintenance ladder'); return { escaped: g.trace.some((e) => e.type === 'escaped'), cleared: g.career.s.cleared }; });
-check('careless: you can still get out and clear the level', end2.escaped && end2.cleared, end2);
+const end2 = await page.evaluate(() => { const g = __l01; g.escape('the maintenance ladder'); const best = Math.max(0, ...g.photo.records.filter((r) => r.kind === 'creature').map((r) => r.quality.Q)); return { escaped: g.trace.some((e) => e.type === 'escaped'), cleared: g.career.s.cleared, bestQ: best, accepted: g.debrief?.accepted }; });
+// Since #164 the level clears only with an accepted (grade ≥ 2, Q ≥ 40) photo: a careless run still gets out, and clears only if its photo was good enough.
+check('careless: you can still get out; it clears only if the editor accepts the photo', end2.escaped && end2.cleared === (end2.bestQ >= 40) && end2.accepted === (end2.bestQ >= 40), end2);
 const trace = await page.evaluate(() => __l01.trace.filter((e) => e.type.startsWith('creature-')));
 writeFileSync(`${out}/runs.json`, JSON.stringify({ careful1, shot1, shot2, end1, careless, end2, carelessCreatureEvents: trace }, null, 2));
 
