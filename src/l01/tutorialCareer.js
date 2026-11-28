@@ -75,7 +75,7 @@ export class TutorialCareer {
    * You climbed out. evidence: [{ kind: 'fur', eventId }] recovered. Settles the attempt once:
    * pays each evidence event once, clears the tutorial and unlocks the next trip.
    */
-  escape(evidence = [], via = 'ladder') {
+  escape(evidence = [], via = 'ladder', { clears = true } = {}) {   // clears: false = no accepted photo yet (#164): paid, but no clear and no lead
     const o = this.s.open;
     if (!o) return null;
     let room = L01.ceilingCents;
@@ -86,11 +86,13 @@ export class TutorialCareer {
       return { id: `L01:${e.kind}:${e.eventId}`, cents: v, memo: e.label ?? L01.evidence[e.kind]?.label ?? e.kind };
     });
     const settlement = this.ledger.settleAttempt(o.id, { records });
-    const firstClear = !this.s.cleared;
-    this.s.cleared = true;
-    if (!this.s.unlocked.includes(L01.next.id)) this.s.unlocked.push(L01.next.id);
-    this.s.history.push({ id: o.id, outcome: 'escaped', via, evidence: evidence.map((e) => e.kind) });
+    const firstClear = clears && !this.s.cleared;
+    if (clears) {
+      this.s.cleared = true;
+      if (!this.s.unlocked.includes(L01.next.id)) this.s.unlocked.push(L01.next.id);
+    }
+    this.s.history.push({ id: o.id, outcome: clears ? 'escaped' : 'escaped (no accepted photo)', via, evidence: evidence.map((e) => e.kind) });
     this.s.open = null;
-    return { settlement, firstClear, unlocked: L01.next };
+    return { settlement, firstClear, cleared: this.s.cleared, unlocked: this.s.cleared ? L01.next : null };
   }
 }
