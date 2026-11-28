@@ -5,7 +5,7 @@ import { registerBrain, registerModel } from '../cryptids/species.js';
 import { NavGrid } from '../nav/navGrid.js';
 import { sel, seq, when, act, Brain, OK, RUN, FAIL } from '../cryptids/brains/bt.js';
 import { furTexture } from '../art/pixelTex.js';
-import { cellToWorld } from './tunnelLayout.js';
+import { cellToWorld, PLACES } from './tunnelLayout.js';
 
 // The Cabbagetown Tunnel Monster (task #123; GDD 1.5 L01, 5.1, 5.4, 12.2), on the shared cryptid
 // framework: CryptidAI + Perception (it really sees your light and hears your steps) + a behaviour
@@ -27,6 +27,15 @@ import { cellToWorld } from './tunnelLayout.js';
 //             The level never ends because of it: escaping is still the goal.
 // The flinch is deliberate: your beam on it gives you about a second before it bolts. A careful
 // player approaches in the dark and photographs it in the lamp or streetlight (or uses the flinch).
+//
+// Authored beats (#163, GDD 11.2 reveal and "the right photo", the L01 exception to "no guaranteed
+// sighting"): the first time you step into the pump room it is ALWAYS there: a hunched silhouette
+// against the rusted wheel, lit from behind, head turning to you; then it is gone into the dark.
+// After that it shows itself at least twice more this attempt (GUARANTEE.windows), one of them at
+// the streetlight grate where the ambient light lets you frame it without your torch. Scaring it
+// can only make it hide for good once those windows are delivered. Which vantages and when are
+// seeded per attempt; each showing is its own sighting event (one entitlement per event ID); the
+// photo grade is never guaranteed.
 
 export const TUNNEL_MONSTER = {
   // Dens: side chambers and dead ends, out of sight of the main tunnels (cells).
@@ -53,6 +62,16 @@ export const TUNNEL_MONSTER = {
   rush: 2.4,              // m/s toward it that startles it
   edgeCloser: 0.35,       // m/s it edges toward you while you're perfectly still and dark
   closest: 9,             // m: it never edges closer than this
+};
+
+// #163: the guaranteed beats.
+export const GUARANTEE = {
+  revealRadius: 8,        // m: entering the pump room this close triggers the reveal (once per attempt)
+  revealTime: 2.6,        // s it holds still against the wheel before it's gone
+  revealBolt: 4,          // m: rush it and it goes at once
+  windows: 2,             // later showings guaranteed after the reveal...
+  grate: true,            // ...one of them at the streetlight grate
+  restCap: 14,            // s: until the guarantee is met, scares never make it rest longer than this
 };
 
 export const TUNNEL_PROFILE = makeProfile({
@@ -103,12 +122,16 @@ export function tunnelMonsterBrain(c) {
   c.scares ??= 0;
   const goTo = (pt, speed, state, why) => { c.setState(state, why); c.agent.speed = speed; c.goal = pt; c.agent.setDestination(pt.x, pt.z); };
   const nearestDen = (from) => [...c.tunnel.dens].sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0];
+  const G = GUARANTEE;
+  c.windows ??= 0; c.grateShown ??= false;
+  const owed = () => c.windows < G.windows || (G.grate && !c.grateShown);   // guaranteed showings still due
   const startle = (why) => {
     c.scares++;
     const den = c.vantage?.den ?? nearestDen(c.agent);
     log('startled', { why, scares: c.scares, distance: +c.playerDistance.toFixed(1) });
     goTo(den, c.profile.fleeSpeed, 'startled', why);
     c.restLeft = T.rest[1] + T.restPerScare * c.scares;
+    if (owed()) c.restLeft = Math.min(c.restLeft, G.restCap);   // it will come back: the windows are guaranteed
     return RUN;
   };
   const careful = () => {
@@ -123,7 +146,9 @@ export function tunnelMonsterBrain(c) {
       const dx = vp.x - p.x, dz = vp.z - p.z, d = Math.hypot(dx, dz);
       if (d < T.showRange[0] || d > T.showRange[1] || vp.key === c.lastVantage) return -Infinity;
       const ahead = (dx * heading.x + dz * heading.z) / (d * (Math.hypot(heading.x, heading.z) || 1));
-      return ahead * 10 - d * 0.1 + (vp.light !== 'dark' ? 3 : 0);
+      // The streetlight grate is owed a showing: once you're within range of it, that's where it goes.
+      const grateOwed = G.grate && !c.grateShown && vp.key === 'grate' ? 100 : 0;
+      return ahead * 10 - d * 0.1 + (vp.light !== 'dark' ? 3 : 0) + grateOwed + c.rand() * 2;
     };
     const pick = [...c.tunnel.vantages].sort((a, b) => score(b) - score(a)).find((vp) => score(vp) > -Infinity);
     if (pick) return pick;
@@ -133,9 +158,31 @@ export function tunnelMonsterBrain(c) {
     return d >= T.showRange[0] && d <= T.showRange[1] ? last : null;
   };
 
+  const R = () => c.tunnel?.reveal;   // set after the brain is built
   const root = sel('Tunnel creature',
-    // Gone for good after too many scares: it stays deep in its den.
-    seq('Hiding for good', when('scared off too often', () => c.scares >= T.maxScares && c.state !== 'startled'),
+    // #163 The reveal: the first time you come into the pump room it is there, against the wheel.
+    seq('Reveal', when('you entered the pump room', () => R() && !c.revealed && Math.hypot(P().x - R().room.x, P().z - R().room.z) < G.revealRadius),
+      act('silhouette against the wheel', () => {
+        c.revealed = true;
+        c.agent.x = R().at.x; c.agent.z = R().at.z; c.agent.path = null; c.agent.stop?.();
+        c.mesh.visible = true; c.revealLeft = G.revealTime;
+        c.setState('reveal', 'you walked in on it');
+        log('reveal', { distance: +c.playerDistance.toFixed(1) });
+        return RUN;
+      })),
+    seq('Revealed', when('revealing', () => c.state === 'reveal'),
+      act('hold, then gone', () => {
+        c.faceToward(P().x, P().z, c.dt, 3);
+        c.revealLeft -= c.dt;
+        if (c.revealLeft <= 0 || c.playerDistance < G.revealBolt || (pc().beamLevel ?? 0) > 0 && c.revealLeft < G.revealTime - T.flinch) {
+          log('reveal-gone', {});
+          goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
+          c.restLeft = T.rest[0];
+        }
+        return RUN;
+      })),
+    // Gone for good after too many scares: it stays deep in its den (never before the guaranteed windows).
+    seq('Hiding for good', when('scared off too often', () => c.scares >= T.maxScares && !owed() && c.state !== 'startled'),
       act('stay hidden', () => { if (c.state !== 'hidden') { c.setState('hidden', 'scared off for good'); c.mesh.visible = false; log('gone', { scares: c.scares }); } return RUN; })),
     // Running for a den: see it through, then rest out of sight.
     seq('Going home', when('startled or withdrawing', () => c.state === 'startled' || c.state === 'withdraw'),
@@ -187,7 +234,8 @@ export function tunnelMonsterBrain(c) {
         if (c.agent.hasPath && c.agent.remainingDistance > 0.5) return RUN;
         c.setState('linger', `watching from ${c.vantage.key}`);
         c.lingerLeft = T.linger; c.lingerTime = 0;
-        log('showing', { vantage: c.vantage.key, light: c.vantage.light, distance: +c.playerDistance.toFixed(1) });
+        if (c.revealed) { c.windows++; if (c.vantage.key === 'grate') c.grateShown = true; }
+        log('showing', { vantage: c.vantage.key, light: c.vantage.light, distance: +c.playerDistance.toFixed(1), window: c.revealed ? c.windows : 0 });
         return RUN;
       })),
     // In a den: rest, then come out to a vantage ahead of you.
@@ -227,7 +275,20 @@ export class TunnelMonster {
     const d0 = this.dens[0];
     this.ai = new CryptidAI({ scene, grid: this.grid, profile: TUNNEL_PROFILE, x: d0.x, z: d0.z, getPlayerPosition: () => senses.player.position,
       senses, rand, onEvent: (type, data) => onEvent(type, data) });
-    this.ai.tunnel = { dens: this.dens, vantages: this.vantages };
+    // #163: the reveal spot, just in front of the pump room's rusted wheel, lit faintly from behind.
+    const wheel = scene.getObjectByName('landmark:pump-wheel');
+    const room = cellToWorld(PLACES.pumpRoom);
+    let reveal = null;
+    if (wheel) {
+      const w = wheel.getWorldPosition(new THREE.Vector3());
+      const dx = room.x - w.x, dz = room.z - w.z, d = Math.hypot(dx, dz) || 1;
+      const at = this.grid.sample(w.x + (dx / d) * 1.1, w.z + (dz / d) * 1.1, 1.5) ?? { x: w.x + dx / d, z: w.z + dz / d };
+      reveal = { room, at, den: cellToWorld({ x: 20, y: 28 }) };
+      const glow = new THREE.PointLight(0xc0582a, 2.2, 7, 1.6);   // a dying emergency lamp behind the wheel: the silhouette's backlight
+      glow.position.set(w.x - (dx / d) * 0.4, 1.4, w.z - (dz / d) * 0.4); glow.name = 'pump-room-backlight';
+      scene.add(glow);
+    }
+    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal };
     this.ai.mesh.visible = false;
     this.closest = Infinity;
   }
