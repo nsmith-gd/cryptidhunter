@@ -263,13 +263,28 @@ function escape(via) {
   // round(T × 0.01 × 35 × M) with T = $250 at L01. A grade-0 frame is no evidence.
   const best = photo.records.filter((x) => x.kind === 'creature').sort((a, b) => b.quality.Q - a.quality.Q)[0];
   const g = best && gradeOf(best.quality.Q);
-  if (best && g.M > 0) evidence.push({ kind: 'photo', eventId: best.eventId, cents: Math.round(250 * 0.01 * 35 * g.M) * 100, label: `Creature photo (${g.name}, quality ${best.quality.Q})`, grade: g, Q: best.quality.Q });
+  if (best && g.M > 0) evidence.push({ kind: 'photo', eventId: best.eventId, cents: Math.round(250 * 0.01 * 35 * g.M) * 100, label: `Creature photo (${g.name}, quality ${best.quality.Q})`, grade: g, Q: best.quality.Q, diagnostic: !!best.quality.diagnostic });
   const r = career.escape(evidence, via);
   saveCareer();
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
   const st = r.settlement, paid = st.gross;
   document.exitPointerLock?.();
+  if (!r.cleared) {
+    // #162: out, but without the right photograph. Traces are paid; Level 1 isn't done; retry is free.
+    const why = best ? (g.grade < 2 ? `Your best photo of it was only "${g.name}" (quality ${best.quality.Q}): ${best.quality.problems?.[0] ?? 'not clear enough'}.`
+      : 'Your photo of it never showed its head: nothing in it identifies the creature.') : 'You never got a photo of it.';
+    endScreen.innerHTML = `<div><b class="t">YOU GOT OUT · BUT NOT THE PHOTO</b><br><i>Up ${via}, into the cold night air. ${fmtTime(simTime)} underground.</i><br><br>` +
+      `${why}<br>Nobody will believe you without a clear photograph: <b>Suggestive or better, with its head in the shot.</b><br><br>` +
+      (pack.furSample ? `Fur sample: ${paid ? `+${formatCAD(paid)}` : 'already sold before: $0'}<br>` : '') +
+      `Cash: <b>${formatCAD(career.ledger.cash)}</b> · Level 1 not cleared yet.<br><br>` +
+      `<b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to try again</b>: back down the same stair, same kit, <b>no new trip fee</b>.` +
+      `${PLAY ? '<br><small>Play test: F9 or Shift+Backspace starts a brand-new run instead</small>' : ''}</div>`;
+    endScreen.classList.remove('hidden');
+    endScreen.onclick = () => location.reload();   // the same attempt, resumed free (tutorialCareer.enter)
+    return;
+  }
   endScreen.innerHTML = `<div><b class="t">YOU GOT OUT</b><br><i>Up ${via}, into the cold night air. ${fmtTime(simTime)} underground.</i><br><br>` +
+    (r.documented ? `<b>Documented.</b> That photo is the proof: it clearly shows the creature.<br>` : '') +
     `Trip cost: ${formatCAD(-st.expense)}<br>` +
     (pack.furSample ? `Fur sample (compelling physical trace)<br>` : '') +
     (evidence.find((x) => x.kind === 'photo') ? `${evidence.find((x) => x.kind === 'photo').label}<br>` : best ? `Your best photo of it was too poor to count (${best.quality.problems?.[0] ?? 'grade 0'})<br>` : '') +

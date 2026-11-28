@@ -5,8 +5,12 @@
 //   First attempt        the entrance stair collapses behind you (until the tutorial is cleared).
 //   Tutorial death       restarts at the tunnel entry with the same kit and the same post-entry
 //                        cash: the same attempt is resumed, so no second entry fee is charged.
-//   Escape               settles the attempt once. Escaping with no evidence is enough: it clears
-//                        the tutorial and unlocks the next trip (L02 Sidehill Gouger).
+//   Escape               settles what you brought out once (each evidence event pays once, ever).
+//   The right photo      (#162, GDD 6.1, 11.2) L01 clears, unlocks L02 and banks the Documented
+//                        milestone only when the escape carries an accepted creature photo (EV03)
+//                        of grade 2+ that shows a diagnostic feature. Any other exit pays its traces
+//                        but leaves L01 uncleared (the collapse stays), and the next entry is a free
+//                        retry of the same attempt with the starting kit: no second $25.
 //   Optional evidence    a recovered trace pays its provisional L01 value (GDD 4.x example:
 //                        compelling physical trace $30) once per evidence event, inside the $250
 //                        per-attempt ceiling.
@@ -42,8 +46,8 @@ export class TutorialCareer {
    */
   enter() {
     const o = this.s.open;
-    if (o && o.died && !this.s.cleared) {
-      o.died = false; o.retries = (o.retries ?? 0) + 1;
+    if (o && (o.died || o.freeRetry) && !this.s.cleared) {
+      o.died = false; o.freeRetry = false; o.retries = (o.retries ?? 0) + 1;
       return { ok: true, attemptId: o.id, resumed: true, charged: 0, cash: this.ledger.cash };
     }
     if (o && !o.died) return { ok: true, attemptId: o.id, resumed: true, charged: 0, cash: this.ledger.cash };   // reload mid-attempt
@@ -78,6 +82,10 @@ export class TutorialCareer {
   escape(evidence = [], via = 'ladder') {
     const o = this.s.open;
     if (!o) return null;
+    // Each exit from the same attempt settles under its own ID (the first is the attempt itself), so
+    // the trip is charged once, each exit settles once, and evidence events still pay only once.
+    const settleId = o.exits ? `${o.id}:exit${o.exits + 1}` : o.id;
+    o.exits = (o.exits ?? 0) + 1;
     let room = L01.ceilingCents;
     const records = evidence.map((e) => {
       // A graded photo (#123) brings its own offer (cents, label); traces use the fixed L01 values.
@@ -85,12 +93,27 @@ export class TutorialCareer {
       room -= v;
       return { id: `L01:${e.kind}:${e.eventId}`, cents: v, memo: e.label ?? L01.evidence[e.kind]?.label ?? e.kind };
     });
-    const settlement = this.ledger.settleAttempt(o.id, { records });
+    const settlement = this.ledger.settleAttempt(settleId, { records });
+    const photo = evidence.find((e) => documents(e));
+    if (!photo && !this.s.cleared) {
+      // Out, but without the right photo: traces are paid, the tutorial isn't cleared, and the next
+      // trip down is a free retry of this attempt (same kit, the stair still collapses).
+      o.freeRetry = true;
+      this.s.history.push({ id: o.id, outcome: 'escaped without the photo (free retry)', via, evidence: evidence.map((e) => e.kind) });
+      return { settlement, firstClear: false, documented: false, cleared: false, freeRetry: true, unlocked: null };
+    }
     const firstClear = !this.s.cleared;
     this.s.cleared = true;
     if (!this.s.unlocked.includes(L01.next.id)) this.s.unlocked.push(L01.next.id);
+    this.s.milestones ??= [];
+    if (photo && !this.s.milestones.includes('documented')) this.s.milestones.push('documented');
     this.s.history.push({ id: o.id, outcome: 'escaped', via, evidence: evidence.map((e) => e.kind) });
     this.s.open = null;
-    return { settlement, firstClear, unlocked: L01.next };
+    return { settlement, firstClear, documented: !!photo, cleared: true, freeRetry: false, unlocked: L01.next };
   }
+}
+
+/** An accepted creature photo (EV03) of grade 2+ showing a diagnostic feature: it documents the creature. */
+export function documents(e) {
+  return e?.kind === 'photo' && (e.grade?.grade ?? 0) >= 2 && !!e.diagnostic && (e.cents ?? 0) > 0;
 }

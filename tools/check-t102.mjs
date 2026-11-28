@@ -188,9 +188,10 @@ const exitPrompt = await page.evaluate(() => document.getElementById('l01-prompt
 await page.keyboard.press('KeyE');
 await page.waitForFunction(() => __l01.ended, null, { timeout: 5000 });
 await page.waitForTimeout(400);
-await shot('08-escaped-tutorial-cleared');
+await shot('08-escaped-without-the-photo');
 const esc = await page.evaluate(() => ({ text: document.getElementById('l01-end').innerText, cash: __l01.career.ledger.cash, cleared: __l01.career.s.cleared, unlocked: __l01.career.s.unlocked, ev: __events('escaped')[0], creature: { state: __l01.creature.state, closest: __l01.creature.closest }, creatureEvents: __l01.trace.filter((e) => e.type.startsWith('creature')).map((e) => e.type) }));
-check('climbing the ladder escapes: tutorial cleared, next trip (L02) unlocked', /ladder/.test(exitPrompt) && esc.cleared && esc.unlocked.includes('L02') && /Tutorial cleared/.test(esc.text), { prompt: exitPrompt, unlocked: esc.unlocked });
+// #162: getting out with only the fur doesn't clear L01 (it needs the right photo); the retry is free.
+check('climbing the ladder escapes; without the right photo the tutorial is NOT cleared and a free retry is offered (#162)', /ladder/.test(exitPrompt) && !esc.cleared && !esc.unlocked.includes('L02') && /NOT THE PHOTO/.test(esc.text) && /no new trip fee/.test(esc.text), { prompt: exitPrompt, unlocked: esc.unlocked });
 check('the optional fur pays its trace value once ($30): cash $255', esc.cash === 25500, { cash: esc.cash / 100 });
 check('the creature only watched and fled: never closer than 6 m, no damage', (esc.creature.closest >= 6 || esc.creature.state === 'hidden') && route.health === 100, { ...esc.creature, events: esc.creatureEvents, health: route.health });
 
@@ -205,7 +206,7 @@ const empty = await page.evaluate(() => {
   return { routeS: +t.toFixed(1), cash: g.career.ledger.cash, cleared: g.career.s.cleared, unlocked: g.career.s.unlocked, closest: +g.creature.closest.toFixed(1), creature: g.creature.state, health: g.health,
     hunger: g.nutrition.band, core: +g.thermo.core.toFixed(2) };
 });
-check('escaping with NO evidence still clears the tutorial and unlocks the next trip', empty.cleared && empty.unlocked.includes('L02') && empty.cash === 22500, empty);
+check('escaping with NO evidence does not clear the tutorial (#162); cash unchanged', !empty.cleared && !empty.unlocked.includes('L02') && empty.cash === 22500, empty);
 check('bot escape along the shortest dry route (the east gallery) passes the creature with no contact', (empty.closest >= 6 || empty.creature === 'hidden') && empty.health === 100, { closest: empty.closest, creature: empty.creature });
 const minS = empty.routeS;
 check('a tester can escape in 15-25 min: the shortest route walks in ~3-4 min; exploring the side tunnels, eating and warming fill the rest',
@@ -215,7 +216,7 @@ const traceFile = JSON.parse(readFileSync(await download.path(), 'utf8'));
 check('G01 event trace exports (seed, layout audit, events)', traceFile.gym === 'G01' && traceFile.seed === 101 && traceFile.trace.some((e) => e.type === 'attempt-start') && traceFile.trace.some((e) => e.type === 'escaped'), { events: traceFile.trace.length, types: [...new Set(traceFile.trace.map((e) => e.type))] });
 
 // ---- 9. replay after clearing: the entrance stays open, a normal $25 trip ---------------------
-await load('?gym');
+await load('?gym&cleared', { fresh: true });   // a career that already cleared L01 (with the photo)
 await start();
 const replay = await page.evaluate(() => { const g = __l01, s = __w({ x: 32, y: 3 }); __walkTo(s.x, s.z + 9); return { collapsed: g.collapsed, entry: g.entry, cash: g.career.ledger.cash }; });
 check('after clearing, the stair stays open (no collapse) and a new trip costs $25', !replay.collapsed && replay.entry.charged === 2500, replay);
