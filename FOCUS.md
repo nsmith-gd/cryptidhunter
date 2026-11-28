@@ -29,6 +29,7 @@ Every agent picking up work: read this first. Until the Level 1 play test cycle 
 Also parked by the same directive: other levels and gyms (Oro-Medonte, Point Pleasant, Pine Barrens, Lake Timiskaming, the Ozarks and the G02–G09 gyms). They stay in the repo and keep building, but don't add to them now.
 
 ## Where Level 1 lives
+- Play test it: `npm run play` (opens `/tunnel.html?play`), or the **PLAY LEVEL 1** button at the top of the main start screen. Fresh default kit, no HQ, never touches the saved career; **F9** (or Shift+Backspace) restarts the level from scratch.
 - Page: `tunnel.html` (`src/l01/`). `npm run dev`, then open `/tunnel.html`. `?gym` is the G01 tunnel gym with a fixed seed.
 - Design: GDD section 1.5 (level 01), 5.4 row 01, 6.2 row 01, the tutorial rules in 2.2 and 6.1.
 - Status per GDD section: `docs/gap-list.md`.

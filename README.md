@@ -12,6 +12,7 @@ First-person cryptid-hunting game. Three.js + Vite (web), rendered at low intern
 ```
 npm install
 npm run dev        # open the printed URL, click to play
+npm run play       # Level 1 play test: opens the Cabbagetown tunnels straight away (fresh kit, no HQ); F9 restarts
 npm run build      # production build into dist/
 ```
 
