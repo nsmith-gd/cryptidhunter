@@ -70,6 +70,14 @@ const HELPERS = () => {
     while (t < s && !(g.trace.filter((e) => e.type === 'creature-showing').length > n0 && g.creature.mesh.visible)) { g.sim.step(); t += 1 / 60; }
     seen = g.trace.filter((e) => e.type === 'creature-showing' || e.type === 'creature-reveal').length; return g.creature.state; };
   window.__routeLeg = () => i;
+  // Follow the hint toast back toward the streetlight grate: stop 20 m short of it, in the dark, facing it.
+  window.__backToGrate = () => {
+    const back = [{ x: 52, y: 40 }, { x: 52, y: 32 }, { x: 40, y: 32 }, { x: 40, y: 20 }, { x: 54, y: 20 }]; let j = 0, t = 0;
+    while (j < back.length && t < 120) { const c = w(back[j]), p = g.player;
+      if (Math.hypot(c.x - p.position.x, c.z - p.position.z) < 0.8) { j++; continue; }
+      g.input.keys.add('KeyW'); p.yaw = Math.atan2(-(c.x - p.position.x), -(c.z - p.position.z)); p.pitch = 0; g.sim.step(); t += 1 / 60; }
+    g.input.keys.delete('KeyW'); const gr = w({ x: 59, y: 21 }); __face(gr.x, gr.z, 0.9); return j;
+  };
 };
 
 const stats = [];
@@ -83,11 +91,20 @@ for (const [k, seed] of [[1, 211], [2, 322], [3, 433]].map(([n, s]) => [n, s])) 
   await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 });
   let scares = 0, photoAtGrate = null, revealShot = false;
   for (let leg = 0; leg < 40; leg++) {
-    const r = await page.evaluate(() => __walk(60));
+    let r = await page.evaluate(() => __walk(60));
     if (r.stop === 'reveal') {
       if (!revealShot && k === 1) { await page.evaluate(() => { const m = __l01.creature.mesh; __face(m.position.x, m.position.z, 0.9); __l01.sim.frame?.(0); }); await page.waitForTimeout(300); await page.screenshot({ path: `${out}/01-reveal-against-the-wheel.png` }); revealShot = true; }
       await page.evaluate(() => __scare()); scares++;
       continue;
+    }
+    if (r.stop === 'route-end') {
+      // Still owed a window? Do what the toast says: go back toward the streetlight grate and wait in the dark.
+      const owed = await page.evaluate(() => { const c = __l01.creature.ai; return c.windows < 2 || !c.grateShown; });
+      if (!owed) break;
+      await page.evaluate(() => __backToGrate());
+      const st = await page.evaluate(() => __waitDark(120));
+      if (st !== 'linger') break;
+      r.stop = 'linger';
     }
     if (r.stop === 'linger') {
       const atGrate = await page.evaluate(() => __ev('showing').at(-1)?.vantage === 'grate');
@@ -106,15 +123,8 @@ for (const [k, seed] of [[1, 211], [2, 322], [3, 433]].map(([n, s]) => [n, s])) 
       await page.evaluate(() => __scare()); scares++;
       continue;
     }
-    if (r.stop === 'route-end') {
-      // Still owed a window? Wait in the dark near the exit route for it (it comes back).
-      const owed = await page.evaluate(() => { const c = __l01.creature.ai; return c.windows < 2 || !c.grateShown; });
-      if (!owed) break;
-      const st = await page.evaluate(() => __waitDark(90));
-      if (st !== 'linger') break;
-    }
   }
-  const s = await page.evaluate(() => { const g = __l01, c = g.creature.ai; return { reveal: __ev('reveal').length, windows: c.windows, grate: c.grateShown, showings: __ev('showing').map((e) => e.vantage),
+  const s = await page.evaluate(() => { const g = __l01, c = g.creature.ai; return { reveal: __ev('reveal').length, windows: c.windows, grate: c.grateShown, showings: __ev('showing').map((e) => e.vantage), when: __ev('showing').map((e) => `${e.vantage}@${Math.round(e.t)}`), plan: __ev('reveal')[0]?.plan,
     events: [...new Set(g.photo.records.filter((x) => x.kind === 'creature').map((x) => x.eventId))].length, closest: +g.creature.closest.toFixed(1), health: g.health, startled: __ev('startled').length, gone: __ev('gone').length }; });
   stats.push({ seed, scares, ...s, photoAtGrate });
   check(`seed ${seed}: the pump-room reveal, then at least two later windows (one at the streetlight grate) even though it was scared ${s.startled} times`,
@@ -122,7 +132,7 @@ for (const [k, seed] of [[1, 211], [2, 322], [3, 433]].map(([n, s]) => [n, s])) 
 }
 const g1 = stats[0].photoAtGrate;
 check('at the grate the streetlight lets you frame it with the torch OFF: the photo records it (grade not guaranteed)', !!g1 && g1.torch === false && g1.light > 0.1, g1);
-check('the windows differ between seeds (seeded per attempt)', new Set(stats.map((s) => s.showings.join(','))).size >= 2, stats.map((s) => s.showings));
+check('the windows differ between seeds (seeded per attempt: where and when)', new Set(stats.map((s) => s.when.join(','))).size >= 2, stats.map((s) => s.when));
 check('it never touches you: no damage in any attempt', stats.every((s) => s.health === 100), stats.map((s) => s.closest));
 
 check('no page errors', errors.length === 0, errors);

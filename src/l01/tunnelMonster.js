@@ -191,7 +191,7 @@ export function tunnelMonsterBrain(c) {
         if (c.revealLeft <= 0 || c.playerDistance < G.revealBolt || (pc().beamLevel ?? 0) > 0 && c.revealLeft < G.revealTime - T.flinch) {
           log('reveal-gone', {});
           goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
-          c.restLeft = T.rest[0];
+          c.restLeft = T.rest[0] + c.rand() * (T.rest[1] - T.rest[0]);   // seeded: when it next shows differs per attempt
         }
         return RUN;
       })),
