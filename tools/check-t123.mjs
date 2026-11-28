@@ -41,7 +41,7 @@ const load = async () => {
     window.__aim = (x, y, z) => { const p = g.player, e = p.position.y + p.eyeHeight; p.yaw = Math.atan2(-(x - p.position.x), -(z - p.position.z)); p.pitch = Math.atan2(y - e, Math.hypot(x - p.position.x, z - p.position.z)); };
     window.__steps = (n) => { for (let i = 0; i < n; i++) g.sim.step(); };
     // #163: nobody sees it before the pump room. Walk in on the reveal first (it's gone a moment later).
-    window.__revealFirst = () => { const r = __w(14, 24); g.player.position.set(r.x, 0, r.z + 2); for (let t = 0; t < 8 * 60 && !g.creature.events.some((e) => e.type === 'reveal-gone'); t++) g.sim.step(); return g.creature.events.some((e) => e.type === 'reveal'); };
+    window.__revealFirst = () => { const r = __w(14, 24); g.player.position.set(r.x, 0, r.z - 7);   /* stepping in from the north tunnel */ for (let t = 0; t < 8 * 60 && !g.creature.events.some((e) => e.type === 'reveal-gone'); t++) g.sim.step(); return g.creature.events.some((e) => e.type === 'reveal'); };
     window.__untilEvent = (type, maxS) => { const c = g.creature; for (let t = 0; t < maxS * 60; t++) { g.sim.step(); if (c.events.some((e) => e.type === type && !e.seen)) { const e = c.events.find((x) => x.type === type && !x.seen); e.seen = true; return e; } } return null; };
   });
 };

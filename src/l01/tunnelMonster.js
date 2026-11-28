@@ -66,9 +66,10 @@ export const TUNNEL_MONSTER = {
 
 // #163: the guaranteed beats.
 export const GUARANTEE = {
-  revealRadius: 8,        // m: entering the pump room this close triggers the reveal (once per attempt)
+  revealRadius: 10,       // m: entering the pump room this close triggers the reveal (once per attempt)...
+  revealFrom: 7,          // m: ...while you're still at least this far from the wheel (it never appears in your face)
   revealTime: 2.6,        // s it holds still against the wheel before it's gone
-  revealBolt: 4,          // m: rush it and it goes at once
+  revealBolt: 6,          // m: come this close and it's gone at once (it never gets nearer you than this)
   windows: 2,             // later showings guaranteed after the reveal...
   grate: true,            // ...one of them at the streetlight grate
   restCap: 14,            // s: until the guarantee is met, scares never make it rest longer than this
@@ -146,13 +147,12 @@ export function tunnelMonsterBrain(c) {
     const p = P(), pl = pc().player, v = pl.velocity;
     if (c.revealed && owed()) {
       // A guaranteed window: only somewhere close enough to photograph. The grate as soon as you're in
-      // range of it; otherwise this attempt's planned spot first, then any other in range (never the
-      // grate's slot used up by somewhere else).
+      // range of it; otherwise this attempt's planned spot first, after a seeded wait any other in
+      // range, or back to where it last showed. The grate stays owed until it has shown there.
       const near = c.tunnel.vantages.filter((vp) => { const d = Math.hypot(vp.x - p.x, vp.z - p.z); return d >= G.windowRange[0] && d <= G.windowRange[1] && vp.key !== 'pump-passage'; });   // later windows are away from the reveal room
       const inRange = near.filter((vp) => vp.key !== c.lastVantage);
       const grate = inRange.find((vp) => vp.key === 'grate');
       if (G.grate && !c.grateShown && grate) return grate;
-      if (G.grate && !c.grateShown && c.windows >= G.windows - 1) return null;   // the last slot is the grate's
       const others = inRange.filter((vp) => vp.key !== 'grate');
       const planned = others.find((vp) => vp.key === c.plan);
       if (planned) return planned;
@@ -193,7 +193,8 @@ export function tunnelMonsterBrain(c) {
       return FAIL;
     }),
     // #163 The reveal: the first time you come into the pump room it is there, against the wheel.
-    seq('Reveal', when('you entered the pump room', () => R() && !c.revealed && Math.hypot(P().x - R().room.x, P().z - R().room.z) < G.revealRadius),
+    seq('Reveal', when('you entered the pump room', () => R() && !c.revealed && Math.hypot(P().x - R().room.x, P().z - R().room.z) < G.revealRadius
+      && Math.hypot(P().x - R().at.x, P().z - R().at.z) >= G.revealFrom),
       act('silhouette against the wheel', () => {
         c.revealed = true;
         c.plan = G.plan[Math.floor(c.rand() * G.plan.length)];   // seeded per attempt: where it favours showing next
