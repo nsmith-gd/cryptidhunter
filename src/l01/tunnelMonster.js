@@ -43,7 +43,7 @@ export const TUNNEL_MONSTER = {
   // Vantage points (cells): where it shows itself, the cell it watches down, and whether a work lamp
   // was added there (the grate already has its streetlight; the alcove passage its steam glow).
   vantages: [
-    { key: 'grate', at: { x: 59, y: 21 }, light: 'streetlight', den: { x: 62, y: 20 } },
+    { key: 'grate', at: { x: 58, y: 20 }, light: 'streetlight', den: { x: 62, y: 20 } },   // in the streetlight's pool, under the grate
     { key: 'east-gallery', at: { x: 47, y: 10 }, light: 'work lamp', den: { x: 50, y: 5 } },
     { key: 'pump-passage', at: { x: 18, y: 24 }, light: 'work lamp', den: { x: 20, y: 28 } },
     { key: 'lower-junction', at: { x: 40, y: 23 }, light: 'dark', den: { x: 44, y: 15 } },
@@ -172,7 +172,19 @@ export function tunnelMonsterBrain(c) {
   };
 
   const R = () => c.tunnel?.reveal;   // set after the brain is built
+  // One showing per emergence: it counts the moment you actually see it (or it settles at its vantage),
+  // so a window you spend scaring it off is still a window you had.
+  const showWindow = (how) => {
+    c.shown = true;
+    if (c.revealed) { c.windows++; if (c.vantage.key === 'grate') c.grateShown = true; }
+    log('showing', { vantage: c.vantage.key, light: c.vantage.light, how, distance: +c.playerDistance.toFixed(1), window: c.revealed ? c.windows : 0 });
+  };
   const root = sel('Tunnel creature',
+    act('note when you first see it out', () => {
+      if (!c.shown && c.vantage && (c.state === 'creep' || c.state === 'flinch') && c.mesh.visible
+        && (pc().observed || (pc().beamLevel ?? 0) > 0) && c.playerDistance <= G.windowRange[1] + 5) showWindow('coming out');
+      return FAIL;
+    }),
     // #163 The reveal: the first time you come into the pump room it is there, against the wheel.
     seq('Reveal', when('you entered the pump room', () => R() && !c.revealed && Math.hypot(P().x - R().room.x, P().z - R().room.z) < G.revealRadius),
       act('silhouette against the wheel', () => {
@@ -248,8 +260,7 @@ export function tunnelMonsterBrain(c) {
         if (c.agent.hasPath && c.agent.remainingDistance > 0.5) return RUN;
         c.setState('linger', `watching from ${c.vantage.key}`);
         c.lingerLeft = T.linger; c.lingerTime = 0;
-        if (c.revealed) { c.windows++; if (c.vantage.key === 'grate') c.grateShown = true; }
-        log('showing', { vantage: c.vantage.key, light: c.vantage.light, distance: +c.playerDistance.toFixed(1), window: c.revealed ? c.windows : 0 });
+        if (!c.shown) showWindow('at its vantage');
         return RUN;
       })),
     // In a den: rest, then come out to a vantage ahead of you.
@@ -259,7 +270,7 @@ export function tunnelMonsterBrain(c) {
       if ((c.restLeft -= c.dt) > 0) return RUN;
       const vp = pickVantage();
       if (!vp) { c.restLeft = 1.5; return RUN; }
-      c.vantage = vp; c.lastVantage = vp.key;
+      c.vantage = vp; c.lastVantage = vp.key; c.shown = false;
       c.mesh.visible = true;
       // It comes out from the vantage's own den side, so it emerges from the dark.
       const from = c.agent.grid.sample(vp.den.x, vp.den.z, 2) ?? vp.den;

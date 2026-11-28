@@ -39,7 +39,7 @@ const HELPERS = () => {
   window.__ev = (t) => g.trace.filter((e) => e.type === `creature-${t}`);
   // Walk the route with W; stop early (returning why) when the creature is out where you can see it.
   let seen = 0;   // showings already dealt with: stop only for a NEW one
-  window.__walk = (maxS = 60, stopOn = ['reveal', 'linger']) => {
+  window.__walk = (maxS = 60, stopOn = ['reveal', 'linger', 'creep', 'flinch']) => {
     torch(true);
     let t = 0;
     while (t < maxS && i < ROUTE.length && !g.ended) {
@@ -76,12 +76,13 @@ const HELPERS = () => {
     while (j < back.length && t < 120) { const c = w(back[j]), p = g.player;
       if (Math.hypot(c.x - p.position.x, c.z - p.position.z) < 0.8) { j++; continue; }
       g.input.keys.add('KeyW'); p.yaw = Math.atan2(-(c.x - p.position.x), -(c.z - p.position.z)); p.pitch = 0; g.sim.step(); t += 1 / 60; }
-    g.input.keys.delete('KeyW'); const gr = w({ x: 59, y: 21 }); __face(gr.x, gr.z, 0.9); return j;
+    g.input.keys.delete('KeyW'); torch(false); const gr = w({ x: 58, y: 20 }); __face(gr.x, gr.z, 0.9); return j;
   };
 };
 
 const stats = [];
-for (const [k, seed] of [[1, 211], [2, 322], [3, 433]].map(([n, s]) => [n, s])) {
+const SEEDS = (process.env.SEEDS ?? '211,322,433').split(',').map(Number);
+for (const [k, seed] of SEEDS.map((s, n) => [n + 1, s])) {
   await page.goto(`http://localhost:${PORT}/tunnel.html`);
   await page.evaluate(() => sessionStorage.clear());
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=${seed}`);
@@ -103,19 +104,21 @@ for (const [k, seed] of [[1, 211], [2, 322], [3, 433]].map(([n, s]) => [n, s])) 
       if (!owed) break;
       await page.evaluate(() => __backToGrate());
       const st = await page.evaluate(() => __waitDark(120));
-      if (st !== 'linger') break;
+      if (!['linger', 'creep', 'flinch'].includes(st)) break;
       r.stop = 'linger';
     }
-    if (r.stop === 'linger') {
+    if (['linger', 'creep', 'flinch'].includes(r.stop)) {
       const atGrate = await page.evaluate(() => __ev('showing').at(-1)?.vantage === 'grate');
       if (atGrate && k === 1 && !photoAtGrate) {
         // Torch off, frame it in the streetlight and take a real photo.
-        await page.evaluate(() => { const g = __l01, m = g.creature.mesh; if (g.flashlight.on) g.flashlight.toggle(); __face(m.position.x, m.position.z, 0.9); });
+        // Torch off and still: let it settle in the streetlight (it holds while you're careful).
+        await page.evaluate(() => { const g = __l01, m = g.creature.mesh; if (g.flashlight.on) g.flashlight.toggle(); for (let t = 0; t < 12 && g.creature.state !== 'linger' && m.visible; t += 1 / 60) { __face(m.position.x, m.position.z, 0.9); g.sim.step(); } __face(m.position.x, m.position.z, 0.9); });
         await page.mouse.move(450, 270);
         await page.evaluate(() => { const m = __l01.creature.mesh; __face(m.position.x, m.position.z, 0.9); });
         await page.mouse.down({ button: 'right' }); await page.evaluate(() => { for (let i = 0; i < 30; i++) __l01.sim.step(); });
         await page.mouse.down({ button: 'left' }); await page.mouse.up({ button: 'left' });
-        await page.evaluate(() => { for (let i = 0; i < 5; i++) __l01.sim.step(); });
+        await page.evaluate(() => { for (let i = 0; i < 5; i++) __l01.sim.step(); __l01.sim.frame?.(0); });
+        await page.waitForTimeout(300);
         await page.screenshot({ path: `${out}/02-grate-window-in-the-streetlight.png` });
         await page.mouse.up({ button: 'right' });
         photoAtGrate = await page.evaluate(() => { const r = __l01.photo.records.filter((x) => x.kind === 'creature').at(-1); return r ? { Q: r.quality.Q, light: r.quality.light, torch: __l01.flashlight.on, event: r.eventId } : null; });
@@ -124,9 +127,9 @@ for (const [k, seed] of [[1, 211], [2, 322], [3, 433]].map(([n, s]) => [n, s])) 
       continue;
     }
   }
-  const s = await page.evaluate(() => { const g = __l01, c = g.creature.ai; return { reveal: __ev('reveal').length, windows: c.windows, grate: c.grateShown, showings: __ev('showing').map((e) => e.vantage), when: __ev('showing').map((e) => `${e.vantage}@${Math.round(e.t)}`), plan: __ev('reveal')[0]?.plan,
-    events: [...new Set(g.photo.records.filter((x) => x.kind === 'creature').map((x) => x.eventId))].length, closest: +g.creature.closest.toFixed(1), health: g.health, startled: __ev('startled').length, gone: __ev('gone').length }; });
-  stats.push({ seed, scares, ...s, photoAtGrate });
+  const s = await page.evaluate((LOG) => { const process = { env: { T163_LOG: LOG } }; const g = __l01, c = g.creature.ai; return { reveal: __ev('reveal').length, windows: c.windows, grate: c.grateShown, showings: __ev('showing').map((e) => e.vantage), when: __ev('showing').map((e) => `${e.vantage}@${Math.round(e.t)}`), plan: __ev('reveal')[0]?.plan, log: process.env.T163_LOG ? g.trace.filter((e) => /^creature-(emerging|showing|startled|slipped|reveal)/.test(e.type)).map((e) => `${Math.round(e.t)} ${e.type.slice(9)} ${e.vantage ?? e.why ?? ''} ${e.distance ?? ''}`) : undefined,
+    events: [...new Set(g.photo.records.filter((x) => x.kind === 'creature').map((x) => x.eventId))].length, closest: +g.creature.closest.toFixed(1), health: g.health, startled: __ev('startled').length, gone: __ev('gone').length }; }, process.env.T163_LOG ?? '');
+  stats.push({ seed, scares, ...s, photoAtGrate }); if (s.log) console.log(s.log.join('\n'));
   check(`seed ${seed}: the pump-room reveal, then at least two later windows (one at the streetlight grate) even though it was scared ${s.startled} times`,
     s.reveal === 1 && s.windows >= 2 && s.grate && s.startled >= 2 && s.health === 100, { scares, ...s });
 }
