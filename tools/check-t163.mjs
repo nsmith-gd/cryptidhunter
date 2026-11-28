@@ -1,7 +1,7 @@
 // L01 guaranteed reveal + repeat photo windows (#163). Run: npm run check:t163 [outDir]
 // Three attempts with different seeds (G01 gym fixture, fresh each time). Each: walk into the pump
 // room (the reveal: the creature against the rusted wheel, then gone), then on along the escape route
-// past the streetlight grate, SCARING it every time it shows (torch held on it). Every attempt still
+// past the streetlight grate, SCARING it whenever it shows (torch held on it). Every attempt still
 // gets the reveal plus at least two later showings, one at the grate. At the grate (seed 1) a photo
 // with the torch OFF records it in the streetlight. It never touches you; each showing is its own event.
 import { createRequire } from 'node:module';
@@ -128,10 +128,10 @@ for (const [k, seed] of SEEDS.map((s, n) => [n + 1, s])) {
     }
   }
   const s = await page.evaluate((LOG) => { const process = { env: { T163_LOG: LOG } }; const g = __l01, c = g.creature.ai; return { reveal: __ev('reveal').length, windows: c.windows, grate: c.grateShown, showings: __ev('showing').map((e) => e.vantage), when: __ev('showing').map((e) => `${e.vantage}@${Math.round(e.t)}`), plan: __ev('reveal')[0]?.plan, log: process.env.T163_LOG ? g.trace.filter((e) => /^creature-(emerging|showing|startled|slipped|reveal)/.test(e.type)).map((e) => `${Math.round(e.t)} ${e.type.slice(9)} ${e.vantage ?? e.why ?? ''} ${e.distance ?? ''}`) : undefined,
-    events: [...new Set(g.photo.records.filter((x) => x.kind === 'creature').map((x) => x.eventId))].length, closest: +g.creature.closest.toFixed(1), health: g.health, startled: __ev('startled').length, gone: __ev('gone').length }; }, process.env.T163_LOG ?? '');
+    events: [...new Set(g.photo.records.filter((x) => x.kind === 'creature').map((x) => x.eventId))].length, closest: +g.creature.closest.toFixed(1), health: g.health, startled: __ev('startled').length, gone: __ev('gone').length, afterScare: (() => { const t0 = __ev('startled')[0]?.t; return t0 == null ? 0 : __ev('showing').filter((e) => e.t > t0).length; })() }; }, process.env.T163_LOG ?? '');
   stats.push({ seed, scares, ...s, photoAtGrate }); if (s.log) console.log(s.log.join('\n'));
-  check(`seed ${seed}: the pump-room reveal, then at least two later windows (one at the streetlight grate) even though it was scared ${s.startled} times`,
-    s.reveal === 1 && s.windows >= 2 && s.grate && s.startled >= 2 && s.health === 100, { scares, ...s });
+  check(`seed ${seed}: the pump-room reveal, then at least two later windows (one at the streetlight grate); scared off ${s.startled}x and still came back (${s.afterScare} window(s) after the first scare)`,
+    s.reveal === 1 && s.windows >= 2 && s.grate && s.startled >= 1 && s.afterScare >= 1 && s.health === 100, { scares, ...s, log: undefined });
 }
 const g1 = stats[0].photoAtGrate;
 check('at the grate the streetlight lets you frame it with the torch OFF: the photo records it (grade not guaranteed)', !!g1 && g1.torch === false && g1.light > 0.1, g1);

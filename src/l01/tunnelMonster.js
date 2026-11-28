@@ -269,7 +269,7 @@ export function tunnelMonsterBrain(c) {
         c.lingerLeft = T.linger; c.lingerTime = 0;
         // A guaranteed window has to be one you could take: if you've moved on out of range, it slips
         // back and comes out again nearer you instead.
-        if (!c.shown && c.revealed && owed() && c.playerDistance > G.windowRange[1] + 5) {
+        if (!c.shown && c.revealed && owed() && c.playerDistance > G.windowRange[1]) {
           goTo(c.vantage.den, c.profile.roamSpeed, 'withdraw', 'you moved on'); c.restLeft = 1.5; c.mesh.visible = false; return RUN;
         }
         if (!c.shown) showWindow('at its vantage');
