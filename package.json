@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "check:t163": "vite build && node tools/check-t163.mjs",
     "check:t162": "vite build && node tools/check-t162.mjs",
     "check:t160": "vite build && node tools/check-t160.mjs",
     "check:t148": "vite build && node tools/check-t148.mjs",
