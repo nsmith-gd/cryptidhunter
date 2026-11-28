@@ -126,12 +126,15 @@ const audio = makeAudio();
 const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'),
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging'].includes(type)) return;
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
     log(`creature-${type}`, data);
     if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
+    if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); }
+    if (type === 'reveal-gone') toast('And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.', 4);
+    if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).

@@ -40,6 +40,8 @@ const load = async () => {
     window.__w = (cx, cy) => ({ x: (cx - 32 + 0.5) * CELL, z: (cy - 24 + 0.5) * CELL });
     window.__aim = (x, y, z) => { const p = g.player, e = p.position.y + p.eyeHeight; p.yaw = Math.atan2(-(x - p.position.x), -(z - p.position.z)); p.pitch = Math.atan2(y - e, Math.hypot(x - p.position.x, z - p.position.z)); };
     window.__steps = (n) => { for (let i = 0; i < n; i++) g.sim.step(); };
+    // #163: nobody sees it before the pump room. Walk in on the reveal first (it's gone a moment later).
+    window.__revealFirst = () => { const r = __w(14, 24); g.player.position.set(r.x, 0, r.z - 7);   /* stepping in from the north tunnel */ for (let t = 0; t < 8 * 60 && !g.creature.events.some((e) => e.type === 'reveal-gone'); t++) g.sim.step(); return g.creature.events.some((e) => e.type === 'reveal'); };
     window.__untilEvent = (type, maxS) => { const c = g.creature; for (let t = 0; t < maxS * 60; t++) { g.sim.step(); if (c.events.some((e) => e.type === type && !e.seen)) { const e = c.events.find((x) => x.type === type && !x.seen); e.seen = true; return e; } } return null; };
   });
 };
@@ -48,6 +50,7 @@ const load = async () => {
 await load();
 const careful1 = await page.evaluate(() => {
   const g = __l01, c = g.creature, p = __w(38, 10);
+  __revealFirst();
   g.player.position.set(p.x, 0, p.z); g.player.yaw = -Math.PI / 2; g.player.pitch = 0;
   if (g.flashlight.on) g.flashlight.toggle();
   const health0 = g.health;
@@ -107,6 +110,7 @@ await load();
 const careless = await page.evaluate(() => {
   const g = __l01, c = g.creature;
   const home = __w(38, 10);
+  __revealFirst();
   g.player.position.set(home.x, 0, home.z); g.player.yaw = -Math.PI / 2;
   if (!g.flashlight.on) g.flashlight.toggle();
   const health0 = g.health;
@@ -125,10 +129,13 @@ const careless = await page.evaluate(() => {
   }
   __steps(60);
   const why = c.events.filter((e) => e.type === 'startled').map((e) => e.why);
-  return { why, scares: c.ai.scares, state: c.state, gone: c.events.some((e) => e.type === 'gone'), flinches: c.events.filter((e) => e.type === 'flinch').length, ended: g.ended, health0, health: g.health };
+  return { why, scares: c.ai.scares, state: c.state, gone: c.events.some((e) => e.type === 'gone'), emerged: c.events.filter((e) => e.type === 'emerging').length, owed: c.ai.windows < 2 || !c.ai.grateShown, flinches: c.events.filter((e) => e.type === 'flinch').length, ended: g.ended, health0, health: g.health };
 });
 check('careless: torch on and walking at it scares it off (it bolts, with a reason)', careless.why.length >= 1 && careless.why.every(Boolean), careless);
-check('careless: scared off enough times, it stays hidden for good', careless.gone && careless.state === 'hidden', { scares: careless.scares, state: careless.state });
+// #163: until its guaranteed windows (two, one at the streetlight grate) are delivered, scaring it never
+// makes it hide for good: it comes back. After that, enough scares and it stays hidden.
+check('careless: scared off again and again, it keeps coming back while its guaranteed windows are owed (hidden for good only after them)',
+  careless.scares >= 2 && careless.emerged > careless.scares - 1 && (careless.owed ? !careless.gone : careless.gone && careless.state === 'hidden'), { scares: careless.scares, emerged: careless.emerged, owed: careless.owed, state: careless.state });
 check('careless: the level carries on (not ended), and it never hurt you', !careless.ended && careless.health === careless.health0, { ended: careless.ended, health: careless.health });
 const end2 = await page.evaluate(() => { const g = __l01; g.escape('the maintenance ladder'); const best = Math.max(0, ...g.photo.records.filter((r) => r.kind === 'creature').map((r) => r.quality.Q)); return { escaped: g.trace.some((e) => e.type === 'escaped'), cleared: g.career.s.cleared, bestQ: best, accepted: g.debrief?.accepted }; });
 // Since #164 the level clears only with an accepted (grade ≥ 2, Q ≥ 40) photo: a careless run still gets out, and clears only if its photo was good enough.
