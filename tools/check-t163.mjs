@@ -88,6 +88,7 @@ for (const [k, seed] of SEEDS.map((s, n) => [n + 1, s])) {
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=${seed}`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 60000 });
   await page.evaluate(HELPERS);
+  if (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // #164: the newsletter first
   await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 });
   let scares = 0, photoAtGrate = null, revealShot = false;
