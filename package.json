@@ -3,11 +3,13 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "check:t160": "vite build && node tools/check-t160.mjs",
     "check:t148": "vite build && node tools/check-t148.mjs",
     "check:t147": "vite build && node tools/check-t147.mjs",
     "check:t130": "vite build && node tools/check-t130.mjs",
     "check:t129": "vite build && node tools/check-t129.mjs",
     "dev": "vite",
+    "play": "vite --open /tunnel.html?play",
     "build": "vite build",
     "preview": "vite preview",
     "check:t1": "vite build && node tools/check-t1.mjs",
@@ -110,7 +112,8 @@
     "check:t139": "node tools/check-t139.mjs",
     "check:t140": "node tools/check-t140.mjs",
     "check:t141": "node tools/check-t141.mjs",
-    "check:t142": "node tools/check-t142.mjs"
+    "check:t142": "node tools/check-t142.mjs",
+    "playtest:l01": "node tools/playtest-l01.mjs"
   },
   "repository": {
     "type": "git",

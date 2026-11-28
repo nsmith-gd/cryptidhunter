@@ -1060,3 +1060,7 @@ if (GYM_RUNS[map.gym]) {
     runCommitted: () => runG09Committed(window.__game, gymHarness), runDeath: () => runG09Death(window.__game, gymHarness) };   // G09's other halves (#155)
   gymHarness.onRun = () => { const r = window.__gym.run(); console.info('[gym]', r); };
 }
+
+// #160: the one-step "Play Level 1" button stays first on the start screen, above the panels
+// (prep, camp, shop...) that are added to the top of it while the game boots.
+{ const pl = document.getElementById('play-level1'); pl?.parentElement?.prepend(pl); }

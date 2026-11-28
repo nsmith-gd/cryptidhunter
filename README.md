@@ -1,5 +1,7 @@
 # Cryptid Hunter
 
+> **Current focus: Level 1, the Cabbagetown underground.** Build only that until the play test cycle is running. In-scope and parked work: [`FOCUS.md`](FOCUS.md).
+
 **Design source of truth:** [`docs/Cryptozoology_GDD_v1.1.md`](docs/Cryptozoology_GDD_v1.1.md). Appendix A lists where it disagrees with what's built and the open questions.
 
 **What to build next:** [`docs/gap-list.md`](docs/gap-list.md) gives each GDD section its status (built / partial / missing) and the next concrete piece to pick up.
@@ -10,6 +12,7 @@ First-person cryptid-hunting game. Three.js + Vite (web), rendered at low intern
 ```
 npm install
 npm run dev        # open the printed URL, click to play
+npm run play       # Level 1 play test: opens the Cabbagetown tunnels straight away (fresh kit, no HQ); F9 restarts
 npm run build      # production build into dist/
 ```
 
