@@ -12,6 +12,7 @@ import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, cellToWorld } from './tunnelLayout.js';
 import { buildTunnelMap } from './tunnelMap.js';
+import { addBeatLights } from './beatLights.js';
 import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -89,6 +90,7 @@ scene.add(new THREE.HemisphereLight(0x46506a, 0x120c08, 0.22));   // just enough
 const map = buildTunnelMap(scene, layout, { collapsed: false });
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
+const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons
 setGroundHeight(map.heightAt);
 
 const input = new Input(renderer.domElement);
@@ -431,4 +433,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
+  beatLights, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };

@@ -1,0 +1,193 @@
+{
+  "beats": [
+    {
+      "id": "01-descent",
+      "title": "Descent",
+      "lead": "Up the stair you came down: the last of the street light spilling down the steps, the stairwell edges and handrail cut out black against it. The way home, about to close.",
+      "placement": {
+        "cam": {
+          "x": 2,
+          "z": -79.6
+        },
+        "look": {
+          "x": 2,
+          "z": -90
+        },
+        "creature": null
+      }
+    },
+    {
+      "id": "02-first-signs-heron-mural",
+      "title": "First signs at the heron mural",
+      "lead": "The torch pool on the faded heron, the painted arrows either side; fog swallowing the three tunnel mouths. Your light is the only light: the wall it finds is the clue.",
+      "placement": {
+        "cam": {
+          "x": 8,
+          "z": -55.4
+        },
+        "look": {
+          "x": 8,
+          "z": -52.04
+        },
+        "creature": null
+      }
+    },
+    {
+      "id": "03-the-cold",
+      "title": "The cold",
+      "lead": "Down into the flooded culvert: the torch skimming black water, breath-cold fog low on the surface, the deep stretch fading into nothing. The water reads as danger before the HUD says so.",
+      "placement": {
+        "cam": {
+          "x": -49.2,
+          "z": 50
+        },
+        "look": {
+          "x": -33.2,
+          "z": 50
+        },
+        "creature": null
+      }
+    },
+    {
+      "id": "04-pump-room-reveal",
+      "title": "The pump-room reveal",
+      "lead": "The creature in silhouette against the great rusted wheel, lit from behind by the pump room's work lamp: shape and eyes only, no detail. The first real look at it.",
+      "placement": {
+        "cam": {
+          "x": -61.2,
+          "z": 2
+        },
+        "look": {
+          "x": -75.6,
+          "z": 2
+        },
+        "creature": {
+          "x": -70.4,
+          "z": 2.4000000000000057
+        }
+      }
+    },
+    {
+      "id": "05-grate-photo-window",
+      "title": "The streetlight-grate photo window",
+      "lead": "The amber shaft of streetlight falling through the grate, dust in it; the creature stepping into the edge of the light. The photo window: lit, framed, close enough.",
+      "placement": {
+        "cam": {
+          "x": 94,
+          "z": -14
+        },
+        "look": {
+          "x": 106,
+          "z": -14
+        },
+        "creature": {
+          "x": 104,
+          "z": -13
+        }
+      }
+    },
+    {
+      "id": "06-exit",
+      "title": "The exit",
+      "lead": "The ladder up the maintenance shaft into cold blue night air from the street hatch: the rungs silhouetted against the sky light. Relief: the light is outside.",
+      "placement": {
+        "cam": {
+          "x": 106,
+          "z": 71.6
+        },
+        "look": {
+          "x": 106,
+          "z": 79.6
+        },
+        "creature": null
+      }
+    }
+  ],
+  "metrics": {
+    "01-descent-desktop": {
+      "mean": 8,
+      "p50": 1.2,
+      "p95": 49.3,
+      "p99": 76.2,
+      "crushedBlack": 0.79
+    },
+    "01-descent-xr": {
+      "mean": 11.8,
+      "p50": 3.3,
+      "p95": 46.2,
+      "p99": 71.2,
+      "crushedBlack": 0.67
+    },
+    "02-first-signs-heron-mural-desktop": {
+      "mean": 37,
+      "p50": 1.2,
+      "p95": 157.3,
+      "p99": 254.3,
+      "crushedBlack": 0.56
+    },
+    "02-first-signs-heron-mural-xr": {
+      "mean": 58.2,
+      "p50": 61.7,
+      "p95": 162.5,
+      "p99": 253.8,
+      "crushedBlack": 0.36
+    },
+    "03-the-cold-desktop": {
+      "mean": 3.5,
+      "p50": 0.3,
+      "p95": 24.4,
+      "p99": 35.4,
+      "crushedBlack": 0.86
+    },
+    "03-the-cold-xr": {
+      "mean": 2.9,
+      "p50": 0.2,
+      "p95": 22.4,
+      "p99": 34.4,
+      "crushedBlack": 0.88
+    },
+    "04-pump-room-reveal-desktop": {
+      "mean": 4,
+      "p50": 0.8,
+      "p95": 22.7,
+      "p99": 54.2,
+      "crushedBlack": 0.84
+    },
+    "04-pump-room-reveal-xr": {
+      "mean": 4.6,
+      "p50": 1.1,
+      "p95": 29.8,
+      "p99": 58.6,
+      "crushedBlack": 0.87
+    },
+    "05-grate-photo-window-desktop": {
+      "mean": 3.6,
+      "p50": 0.2,
+      "p95": 15.7,
+      "p99": 78.3,
+      "crushedBlack": 0.93
+    },
+    "05-grate-photo-window-xr": {
+      "mean": 3.2,
+      "p50": 0.4,
+      "p95": 12.9,
+      "p99": 77.5,
+      "crushedBlack": 0.94
+    },
+    "06-exit-desktop": {
+      "mean": 5,
+      "p50": 0.2,
+      "p95": 40,
+      "p99": 80.8,
+      "crushedBlack": 0.91
+    },
+    "06-exit-xr": {
+      "mean": 14,
+      "p50": 0.1,
+      "p95": 78,
+      "p99": 80.8,
+      "crushedBlack": 0.79
+    }
+  },
+  "errors": []
+}
