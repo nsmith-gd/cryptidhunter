@@ -27,29 +27,33 @@ import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 // cold turns critical and you black out; on the tutorial you restart at the entry, no new fee.
 //
 // URL: ?gym (G01 gym: fixed seed, in-session fixture career, F9 reset, F7 export the event trace)
+//      ?play (#160 play test: a fresh session career with the default L01 kit, no HQ, never touches
+//             the real save; F9 or Shift+Backspace restarts the level from scratch. `npm run play`)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
 const GYM = q.has('gym');
-const KEY_FIXTURE = 'l01-gym-fixture';
+const PLAY = !GYM && q.has('play');                 // #160: one-step play test of Level 1
+const FIXTURED = GYM || PLAY;                       // both run on a throwaway in-session career
+const KEY_FIXTURE = PLAY ? 'l01-play-fixture' : 'l01-gym-fixture';
 
 // ---- career: the real save, or the gym's fixture (never touches the real save) --------------
 let camp = null, career, fixture = null;
-if (GYM) {
+if (FIXTURED) {
   try { fixture = JSON.parse(sessionStorage.getItem(KEY_FIXTURE) ?? 'null'); } catch { fixture = null; }
   if (!fixture) {
     fixture = { ledger: new Ledger().toJSON(), l01: freshL01(), seq: 0 };
     if (q.has('cleared')) fixture.l01.cleared = true;
   }
   const ledger = Ledger.fromJSON(fixture.ledger) ?? new Ledger();
-  career = new TutorialCareer({ ledger, state: fixture.l01, newId: () => `G01-A${++fixture.seq}` });
+  career = new TutorialCareer({ ledger, state: fixture.l01, newId: () => `${PLAY ? 'PLAY' : 'G01'}-A${++fixture.seq}` });
 } else {
   camp = new Camp();
   camp.state.l01 ??= freshL01();
   career = new TutorialCareer({ ledger: camp.ledger, state: camp.state.l01, newId: () => camp.newAttemptId() });
 }
 const saveCareer = () => {
-  if (GYM) { fixture.ledger = career.ledger.toJSON(); try { sessionStorage.setItem(KEY_FIXTURE, JSON.stringify(fixture)); } catch { /* private mode */ } }
+  if (FIXTURED) { fixture.ledger = career.ledger.toJSON(); try { sessionStorage.setItem(KEY_FIXTURE, JSON.stringify(fixture)); } catch { /* private mode */ } }
   else camp.save();
 };
 
@@ -272,8 +276,9 @@ function escape(via) {
     (evidence.length ? `Evidence paid: ${paid ? `+${formatCAD(paid)}` : 'already sold before: $0'}<br>` : 'No evidence brought out: that\'s fine. Getting out was the job.<br>') +
     `Cash now: <b>${formatCAD(career.ledger.cash)}</b><br><br>` +
     (r.firstClear ? `<b>Tutorial cleared.</b> Next trip unlocked: <b>${r.unlocked.name}</b> (${r.unlocked.place}).<br>` : `Next trip available: <b>${r.unlocked.name}</b>.<br>`) +
-    `<br><small>${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : '<a href="./" style="color:#9cf">Back to base</a> · or reload to go down the tunnels again'}</small></div>`;
+    `<br><small>${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>' : '<a href="./" style="color:#9cf">Back to base</a> · or reload to go down the tunnels again'}</small></div>`;
   endScreen.classList.remove('hidden');
+  if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
 }
 function die() {
   if (ended) return;
@@ -299,7 +304,8 @@ overlay.innerHTML = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br><br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
   `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
-  `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}</div>`
+  `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
+  `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a></small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
 overlay.addEventListener('click', () => { if (entry.ok && !ended) input.requestLock(); });
 document.addEventListener('pointerlockchange', () => {
@@ -313,7 +319,9 @@ const gymPanel = GYM ? (() => {
   const p = el('l01-gym');
   return { render() { p.textContent = `G01 TUNNEL GYM · seed ${seed}\nt ${fmtTime(simTime)} · ${trace.length} events · last: ${trace.at(-1)?.type ?? '-'}\nF9 reset · F7 export trace`; } };
 })() : null;
+// Restart the level (#160): F9 (gym and play test) or Shift+Backspace (play test): a brand-new attempt.
 addEventListener('keydown', (e) => {
+  if (PLAY && (e.code === 'F9' || (e.code === 'Backspace' && e.shiftKey))) { e.preventDefault(); resetGym(); return; }
   if (!GYM) return;
   if (e.code === 'F9') { e.preventDefault(); resetGym(); }
   if (e.code === 'F7') { e.preventDefault(); exportTrace(); }
