@@ -3,17 +3,26 @@ import {
   SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, TRAILS, ROAD, PARKING, EXIT,
   planTrees, planRocks, distToPolyline, visibilityReport,
 } from './simcoeLayout.js';
+import { ForestKit } from '../art/forestKit.js';
+import { TerrainPainter } from './terrainPainter.js';
+import { leafLitterTexture, grassTexture, dirtTexture } from '../art/forestTex.js';
+import { needleLitterTexture } from '../art/forestKitTex.js';
+import { sandTexture, graniteTexture, signTexture, mapBoardTexture, addShorePrototypes } from '../art/shoreArt.js';
+import { pixelMaterial, plankTexture, rng as seeded } from '../art/pixelTex.js';
+import { ramp } from '../art/palette.js';
 
-// Lake Simcoe shore — greybox (L0) for L03, the Igopogo (GDD §1.5, §12.2). Built from the pure
-// layout in simcoeLayout.js: flat-coloured terrain (beach sand, grass, worn trails, gravel road),
-// a dark lake plane, cylinder-and-cone trees, box rocks, and plain markers for the camp spots,
-// observation points and road exit. The lake has an invisible wall where it gets too deep to wade.
+// Lake Simcoe shore for L03, the Igopogo (GDD §1.5, §12.2). Built from the pure layout in
+// simcoeLayout.js. Art pass #157 (the director's review of #135 asked for much better assets):
+//  · painted ground: a splat picks beach sand, granite, grass, woods litter or trail dirt per
+//    world texel (32/m) with dithered edges;
+//  · the forest kit's real pines, cedars made from its columnar pines, birch clumps with
+//    chalk-white bark, reed beds and dry beach grass at the waterline, driftwood, ferns, logs;
+//  · shore granite: the Point's bluff, the east ridge and boulders are kit rocks with moss;
+//  · pixel water (main.js turns on reflections and the moon sheen on the lake);
+//  · practical light: a sodium lamp over the parking pull-off, cottage lights and a radio-tower
+//    beacon on the far shore across the lake, burnt-name signboards and a trailhead map board.
+// Colliders are exactly the greybox's (trees, ridge, wade limit), so line of sight is unchanged.
 // Open with ?map=simcoe.
-
-const COL = {
-  sand: new THREE.Color(0x8a7a5a), grass: new THREE.Color(0x3c4a30), forest: new THREE.Color(0x2c3424),
-  trail: new THREE.Color(0x6a5640), road: new THREE.Color(0x6e6a64), bed: new THREE.Color(0x3a3a30), rock: new THREE.Color(0x77736c),
-};
 
 export function buildSimcoeMap(scene) {
   const H = SIMCOE.half;
@@ -22,125 +31,313 @@ export function buildSimcoeMap(scene) {
   scene.add(root);
   const colliders = [];
   const solid = (x0, z0, x1, z1, y0, y1) => colliders.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
+  const rng = seeded(1357);
+  const rnd = (a, b) => a + rng() * (b - a);
+  const trees = planTrees(), rocks = planRocks();
+  const trails = [...Object.values(TRAILS)];
 
-  // ---- terrain: one displaced grid, vertex-coloured by what's underfoot --------------------
+  // ---- terrain: displaced grid, painted per texel ---------------------------------------------
+  const paint = new TerrainPainter({ half: H, res: 512, seed: 157 });
+  // Channels: grass, moss (= granite here), bank (= beach sand), dirt (= trails, road, camp pads).
+  // The base layer (woods litter) shows wherever nothing else is painted.
+  for (let j = 0; j < paint.res; j++) for (let i = 0; i < paint.res; i++) {
+    const x = -H + (i + 0.5) * paint.m, z = -H + (j + 0.5) * paint.m;
+    const d = z - shoreZ(x), h = heightAt(x, z), wob = paint.noise(x, z, 0.3) * 2.5;
+    const sand = 1 - Math.min(1, Math.max(0, (d + wob - 8) / 3));                       // the beach band (and the lake bed)
+    const grass = d + wob < 24 ? 1 - Math.min(1, Math.max(0, (d + wob - 18) / 5)) : 0;   // a grassy strip behind the beach
+    const pointRock = Math.exp(-(((x - 6) / 6.5) ** 2)) * (d > 1 && d < 24 ? 1 : 0);
+    const slope = Math.abs(heightAt(x + 0.5, z) - heightAt(x - 0.5, z)) + Math.abs(heightAt(x, z + 0.5) - heightAt(x, z - 0.5));
+    const granite = Math.max(pointRock > 0.35 && h > 2.2 ? 1 : 0, slope > 0.55 && h > 1 ? 1 : 0);
+    paint.put(i, j, 'grass', grass * (0.75 + 0.25 * paint.noise(x + 9, z, 0.6)));
+    paint.put(i, j, 'bank', sand);
+    if (granite) paint.put(i, j, 'moss', pointRock > 0.35 ? 1 : Math.min(1, 0.75 + 0.5 * paint.noise(x, z + 4, 0.8)));
+  }
+  for (const t of [...trails, ROAD]) paint.paintPath(t, 'dirt', { width: t === ROAD ? 4.2 : 1.6, edge: 0.4, wobble: 0.35 });
+  paint.paintDisc(PARKING, 7, 'dirt', { edge: 1, wobble: 0.8 });
+  for (const cp of CAMPS) paint.paintDisc(cp, 3.2, 'dirt', { edge: 0.8, wobble: 0.7 });
   const seg = 180;
   const geo = new THREE.PlaneGeometry(2 * H, 2 * H, seg, seg);
   geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const trails = [...Object.values(TRAILS)];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), h = heightAt(x, z), d = z - shoreZ(x);
-    pos.setY(i, h);
-    if (h < -0.05) c.copy(COL.bed);
-    else if (distToPolyline(x, z, ROAD) < 2.2 || Math.hypot(x - PARKING.x, z - PARKING.z) < 7) c.copy(COL.road);
-    else if (trails.some((t) => distToPolyline(x, z, t) < 1.1)) c.copy(COL.trail);
-    else if (d < 9) c.copy(COL.sand);
-    else if (h > 3.5 && Math.abs(x - 6) < 12) c.copy(COL.rock);
-    else c.copy(d < 20 ? COL.grass : COL.forest);
-    c.offsetHSL(0, 0, ((Math.sin(x * 1.7) * Math.cos(z * 1.3)) * 0.5) * 0.03);   // a little variation
-    cols.set([c.r, c.g, c.b], i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const groundMat = paint.material({
+    base: { map: leafLitterTexture(), tile: 2 }, grass: { map: grassTexture(), tile: 2 }, moss: { map: graniteTexture(), tile: 2 },
+    bank: { map: sandTexture(), tile: 2 }, dirt: { map: dirtTexture(), tile: 2 },
+  });
+  // The painter's material also shades carved trail ruts by height; this ground has real relief
+  // (the bluff is 6 m up), so drop that term and keep only the texture pick.
+  const pickOnly = groundMat.onBeforeCompile;
+  groundMat.onBeforeCompile = (shader) => {
+    pickOnly(shader);
+    shader.fragmentShader = shader.fragmentShader.replace(/float rd = -vTerrainW\.y;[\s\S]*?max\(vTerrainW\.y, 0\.0\)\)\);/, '')
+      // The bluff top faces the moon square-on: keep its granite a few values down so it doesn't glare.
+      .replace('col = texture2D(uMoss, wp / uTiles.y);', 'col = texture2D(uMoss, wp / uTiles.y) * vec4(0.62, 0.6, 0.6, 1.0);');
+  };
+  groundMat.customProgramCacheKey = () => 'terrainSplatShore';
+  const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true; ground.name = 'simcoe-ground';
   root.add(ground);
 
-  // ---- lake ---------------------------------------------------------------------------------
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2 * H + 200, 2 * H + 200),
-    new THREE.MeshStandardMaterial({ color: 0x14283a, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.88 }));
-  water.rotation.x = -Math.PI / 2; water.position.set(0, SIMCOE.waterY, -60); water.name = 'simcoe-lake';
+  // ---- lake -------------------------------------------------------------------------------------
+  // Named 'water-deep' so the pixel-water pass (reflections, ripples, moon sheen) picks it up.
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2 * H + 260, 2 * H + 200),
+    new THREE.MeshStandardMaterial({ color: 0x14283a, roughness: 0.3, metalness: 0, transparent: true, opacity: 0.9 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(0, SIMCOE.waterY, -90); water.name = 'water-deep';
+  water.userData.lake = 'simcoe';
   root.add(water);
-  // Too deep to wade: a wall where the lake bed drops past the wade limit (you watch from shore).
+  // Too deep to wade: a low wall where the lake bed drops past the wade limit (you watch from
+  // shore). Low, so it never blocks the view across the lake (#134).
   const off = SIMCOE.wadeLimit / 0.22;
   for (let x = -H; x < H; x += 3) {
     const z = Math.max(shoreZ(x), shoreZ(x + 3)) - off;
-    solid(x, z - 1.5, x + 3, z, -5, 0.6);   // low: stops wading, never blocks the view across the lake (#134)
+    solid(x, z - 1.5, x + 3, z, -5, 0.6);
   }
   // Boundary walls (the woods carry on beyond them as a tree line).
   solid(-H, H, H, H + 1, -5, 8); solid(-H - 1, -H, -H, H, -5, 8); solid(H, -H, H + 1, H, -5, 8);
 
-  // ---- trees --------------------------------------------------------------------------------
-  const trees = planTrees();
-  const trunk = new THREE.CylinderGeometry(1, 1, 1, 6); trunk.translate(0, 0.5, 0);
-  const cone = new THREE.ConeGeometry(1, 1, 7); cone.translate(0, 0.5, 0);
-  const blob = new THREE.IcosahedronGeometry(1, 0);
-  const mats = {
-    bark: new THREE.MeshLambertMaterial({ color: 0x3a2e24, flatShading: true }), birchBark: new THREE.MeshLambertMaterial({ color: 0xb8b2a2, flatShading: true }),
-    pine: new THREE.MeshLambertMaterial({ color: 0x1f3324, flatShading: true }), cedar: new THREE.MeshLambertMaterial({ color: 0x24402a, flatShading: true }),
-    birch: new THREE.MeshLambertMaterial({ color: 0x4a5a2e, flatShading: true }),
-  };
-  const inst = (g, m, n) => { const im = new THREE.InstancedMesh(g, m, n); im.castShadow = true; im.receiveShadow = true; root.add(im); return im; };
-  const groups = { trunk: [], birchTrunk: [], pine: [], cedar: [], birch: [] };
-  const M4 = (x, y, z, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
+  // ---- the far shore: a low black tree line across the bay with cottage lights ----------------
+  // Past the fog, so these ignore it: a silhouette a shade darker than the horizon haze.
+  {
+    const farZ = -230, pts = [];
+    for (let x = -360; x <= 360; x += 6) pts.push(x, 6 + 4 * Math.sin(x / 41) + 3 * Math.sin(x / 13) + 2 * Math.sin(x / 5.3) * (Math.sin(x / 70) > 0 ? 1 : 0.4));
+    const sil = [];
+    for (let k = 0; k < pts.length - 2; k += 2) {
+      const [x0, y0, x1, y1] = [pts[k], pts[k + 1], pts[k + 2], pts[k + 3]];
+      sil.push(x0, -1, farZ, x1, -1, farZ, x1, y1, farZ, x0, -1, farZ, x1, y1, farZ, x0, y0, farZ);
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sil, 3));
+    const farShore = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x0a121c, fog: false }));
+    farShore.name = 'simcoe-far-shore';
+    root.add(farShore);
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xffc070, fog: false });
+    const glints = [];
+    for (let k = 0; k < 14; k++) {
+      const x = -300 + rng() * 600, w = rng() < 0.3 ? 1.6 : 0.9;
+      glints.push(new THREE.PlaneGeometry(w, 0.8).translate(x, 1 + rng() * 2.5, farZ + 1));
+      // Its streak on the water: a long, thin, broken reflection toward the shore.
+      for (let s = 0; s < 6; s++) glints.push(new THREE.PlaneGeometry(w * (0.9 - s * 0.1), 0.25).rotateX(-Math.PI / 2).translate(x + (rng() - 0.5) * 0.6, 0.03, farZ + 6 + s * 7 + rng() * 3));
+    }
+    const gl = new THREE.Mesh(mergeAll(glints), new THREE.MeshBasicMaterial({ color: 0xd89a50, fog: false, transparent: true, opacity: 0.85 }));
+    gl.name = 'simcoe-cottage-lights';
+    root.add(gl);
+    lightMat.dispose();
+    const beacon = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ color: 0xff3020, fog: false, transparent: true }));
+    beacon.position.set(120, 26, farZ + 1); beacon.name = 'simcoe-tower-beacon';
+    const mast = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 26), new THREE.MeshBasicMaterial({ color: 0x0c141e, fog: false }));
+    mast.position.set(120, 13, farZ + 0.5);
+    root.add(mast, beacon);
+    beacon.onBeforeRender = () => { beacon.material.opacity = (performance.now() % 2400) < 900 ? 1 : 0.08; };
+  }
+
+  // ---- trees, undergrowth and rocks: the forest kit -----------------------------------------
+  const kit = new ForestKit(1357);
+  addShorePrototypes(kit);
+  const pineKeys = kit.variants('pine'), youngKeys = kit.variants('youngPine'), birchKeys = kit.variants('birch');
+  const columnar = [pineKeys[1], pineKeys[5], pineKeys[9]].filter(Boolean);
+  const pick = (a) => a[Math.floor(rng() * a.length)];
   for (const t of trees) {
-    const y = heightAt(t.x, t.z) - 0.2;
-    (t.kind === 'birch' ? groups.birchTrunk : groups.trunk).push(M4(t.x, y, t.z, t.r, t.h * 0.8, t.r));
-    if (t.kind === 'pine') groups.pine.push(M4(t.x, y + t.h * 0.3, t.z, 1.8, t.h * 0.75, 1.8));
-    else if (t.kind === 'cedar') groups.cedar.push(M4(t.x, y, t.z, 1.8, t.h, 1.8));
-    else groups.birch.push(M4(t.x, y + t.h * 0.75, t.z, 1.4, 1.8, 1.4));
+    const y = heightAt(t.x, t.z) - 0.15;
+    if (t.kind === 'pine') {
+      const v = rnd(0.72, 1), warm = rnd(-0.05, 0.08);
+      kit.add(pick(pineKeys), t.x, y, t.z, rng() * 6.28, [t.h * rnd(0.85, 1.1), t.h, t.h * rnd(0.85, 1.1)],
+        { x: rnd(-0.04, 0.04), z: rnd(-0.04, 0.04) }, new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
+    } else if (t.kind === 'cedar') {
+      // Cedars: dense, narrow and dark blue-green, bushy right down to the ground.
+      kit.add(pick(columnar), t.x, y - 0.6, t.z, rng() * 6.28, [t.h * 1.1, t.h * 1.25, t.h * 1.1], null, new THREE.Color(0.62, 0.8, 0.72));
+      kit.add(pick(youngKeys), t.x + rnd(-0.8, 0.8), y, t.z + rnd(-0.8, 0.8), rng() * 6.28, [3.2, rnd(2.6, 3.4), 3.2], null, new THREE.Color(0.6, 0.78, 0.7));   // skirt to the ground
+    } else {
+      const v = rnd(0.85, 1.1);
+      kit.add(pick(birchKeys), t.x, y, t.z, rng() * 6.28, [t.h * 0.95, t.h * 1.05, t.h * 0.95], null, new THREE.Color(v * 1.15, v * 1.1, v * 0.7));
+    }
     solid(t.x - t.r, t.z - t.r, t.x + t.r, t.z + t.r, y, y + t.h);
   }
-  for (const [k, g, m] of [['trunk', trunk, mats.bark], ['birchTrunk', trunk, mats.birchBark], ['pine', cone, mats.pine], ['cedar', cone, mats.cedar], ['birch', blob, mats.birch]]) {
-    if (!groups[k].length) continue;
-    const im = inst(g, m, groups[k].length); im.name = `simcoe-${k}`;
-    groups[k].forEach((mm, i) => im.setMatrixAt(i, mm));
-  }
-  // Tree line outside the boundary so the edge reads as woods.
-  const edge = [];
-  for (let i = 0; i < 90; i++) {
-    const side = i % 3, t = -H + ((i * 37) % 180);
-    const [x, z] = side === 0 ? [t, H + 4 + (i % 5)] : side === 1 ? [-H - 4 - (i % 5), t] : [H + 4 + (i % 5), t];
+  // A dark tree line beyond the boundary so the edge reads as woods.
+  for (let i = 0; i < 140; i++) {
+    const side = i % 3, t = -H + ((i * 37) % 180) + rng() * 3;
+    const [x, z] = side === 0 ? [t, H + 3 + rng() * 6] : side === 1 ? [-H - 3 - rng() * 6, t] : [H + 3 + rng() * 6, t];
     if (z < shoreZ(x) + 15) continue;
-    edge.push(M4(x, heightAt(Math.max(-H, Math.min(H, x)), Math.max(-H, Math.min(H, z))) + 2, z, 2.2, 12, 2.2));
+    const y = heightAt(Math.max(-H, Math.min(H, x)), Math.max(-H, Math.min(H, z)));
+    const h = rnd(11, 18);
+    kit.add(pick(pineKeys), x, y, z, rng() * 6.28, [h, h, h], null, new THREE.Color(0.7, 0.72, 0.75));
   }
-  const em = inst(cone, mats.pine, edge.length); edge.forEach((mm, i) => em.setMatrixAt(i, mm));
-
-  // ---- rocks ----------------------------------------------------------------------------------
-  const rockMat = new THREE.MeshLambertMaterial({ color: 0x6e6a64, flatShading: true });
-  for (const b of planRocks()) {
+  const nearTrail = (x, z, pad) => [...trails, ROAD].some((t) => distToPolyline(x, z, t) < pad);
+  const nearPlace = (x, z, pad) => CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < pad) || OBSERVATION.some((o) => Math.hypot(x - o.x, z - o.z) < pad - 1)
+    || Math.hypot(x - PARKING.x, z - PARKING.z) < pad + 3;
+  const inLand = (x, z) => z - shoreZ(x);
+  // Understory in the woods: young pines, snags, ferns, bushes, fallen logs (all decorative).
+  for (let i = 0, n = 0; i < 5000 && n < 260; i++) {
+    const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
+    if (inLand(x, z) < 24 || nearTrail(x, z, 2.2) || nearPlace(x, z, 6)) continue;
+    if (Math.abs(x - 6) < 10 && inLand(x, z) < 30) continue;
+    kit.add(pick(youngKeys), x, heightAt(x, z) - 0.1, z, rng() * 6.28, rnd(2.2, 5));
+    n++;
+  }
+  for (let i = 0, n = 0; i < 9000 && n < 1500; i++) {
+    const x = rnd(-H + 2, H - 2), z = rnd(-H + 2, H - 2), d = inLand(x, z);
+    if (d < 16 || nearTrail(x, z, 1.3) || nearPlace(x, z, 4)) continue;
+    const key = d < 26 ? (rng() < 0.6 ? 'grass:1' : 'bush:1') : rng() < 0.45 ? `fern:${Math.floor(rng() * 3)}` : rng() < 0.5 ? `bush:${Math.floor(rng() * 3)}` : 'grass:0';
+    kit.add(key, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.5));
+    n++;
+  }
+  for (let i = 0, n = 0; i < 2000 && n < 26; i++) {
+    const x = rnd(-H + 6, H - 6), z = rnd(-H + 6, H - 6);
+    if (inLand(x, z) < 26 || nearTrail(x, z, 3) || nearPlace(x, z, 7)) continue;
+    kit.add(`log:${Math.floor(rng() * 4)}`, x, heightAt(x, z) + 0.15, z, rng() * 6.28, [rnd(3, 6), rnd(0.35, 0.55), rnd(0.35, 0.55)]);
+    n++;
+  }
+  for (let i = 0, n = 0; i < 400 && n < 12; i++) {
+    const x = rnd(-H + 6, H - 6), z = rnd(-H + 6, H - 6);
+    if (inLand(x, z) < 30 || nearTrail(x, z, 3) || nearPlace(x, z, 7)) continue;
+    const h = rnd(8, 13); kit.add(rng() < 0.5 ? 'snag:0' : 'snag:1', x, heightAt(x, z), z, rng() * 6.28, [h, h, h]);
+    n++;
+  }
+  // The shore: reed beds in the shallows, dry beach grass at the dune line, bleached driftwood
+  // and wave-rounded stones at the waterline.
+  for (let x = -H + 2; x < H - 2; x += rnd(1.2, 3.2)) {
+    if (Math.abs(x - 6) < 12) continue;                                    // the Point is bare rock
+    const z = shoreZ(x) - rnd(0.3, 2.6);
+    if (rng() < 0.55) kit.add(`reed:${rng() < 0.7 ? 1 : 0}`, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.3));
+  }
+  for (let i = 0, n = 0; i < 4000 && n < 420; i++) {
+    const x = rnd(-H + 2, H - 2), d = rnd(4, 14), z = shoreZ(x) + d;
+    if (nearTrail(x, z, 1.1) || nearPlace(x, z, 4) || (Math.abs(x - 6) < 9 && d < 22)) continue;
+    kit.add('grass:1', x, heightAt(x, z), z, rng() * 6.28, rnd(0.7, 1.3), null, new THREE.Color(1.25, 1.12, 0.8));
+    n++;
+  }
+  for (let i = 0, n = 0; i < 400 && n < 14; i++) {
+    const x = rnd(-H + 6, H - 6), z = shoreZ(x) + rnd(1.5, 6);
+    if (nearTrail(x, z, 1.4) || nearPlace(x, z, 5) || Math.abs(x - 6) < 10) continue;
+    kit.add(rng() < 0.6 ? 'log:0' : 'log:2', x, heightAt(x, z) + 0.12, z, rng() * 6.28, [rnd(1.6, 4), rnd(0.22, 0.4), rnd(0.22, 0.4)], { x: 0, z: rnd(-0.05, 0.05) }, new THREE.Color(1.5, 1.45, 1.35));
+    n++;
+  }
+  for (let i = 0, n = 0; i < 600 && n < 120; i++) {
+    const x = rnd(-H + 2, H - 2), z = shoreZ(x) + rnd(-2.5, 1.5);
+    if (nearPlace(x, z, 3)) continue;
+    kit.add('rock:4', x, heightAt(x, z), z, rng() * 6.28, rnd(0.35, 0.9));
+    n++;
+  }
+  // Granite: the ridge blocks and boulders (their colliders stay the greybox boxes, so line of
+  // sight is unchanged) as clusters of kit boulders filling each box.
+  for (const b of rocks) {
     const y = heightAt(b.x, b.z);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h + 0.4, b.d), rockMat);
-    m.position.set(b.x, y + (b.h - 0.4) / 2, b.z); m.castShadow = m.receiveShadow = true; m.name = `simcoe-${b.name}`;
-    root.add(m);
+    const n = Math.max(1, Math.round((b.w * b.d) / 4));
+    for (let k = 0; k < n; k++) {
+      const fx = n === 1 ? 0 : (k / (n - 1) - 0.5) * (b.w - 1.4), fz = (rng() - 0.5) * (b.d - 1);
+      const s = Math.min(b.d * 1.05, b.h * 1.3) * rnd(0.85, 1.15);
+      kit.add(`rock:${rng() < 0.5 ? 0 : 1}`, b.x + fx, y - 0.2, b.z + fz, rng() * 6.28, [s * 1.3, b.h * rnd(1.15, 1.45), s]);
+    }
     solid(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, y - 0.4, y + b.h);
   }
+  // The Point: granite slabs breaking through the bluff's flanks and tumbled into the water.
+  for (let k = 0; k < 26; k++) {
+    const a = rnd(-Math.PI, 0.25), x = 6 + Math.cos(a) * rnd(5, 9), z = shoreZ(6) + 12 + Math.sin(a) * rnd(8, 15);
+    if (OBSERVATION.some((o) => Math.hypot(x - o.x, z - o.z) < 3.5) || nearTrail(x, z, 1.5)) continue;
+    const s = rnd(0.9, 2.2);
+    kit.add(`rock:${[0, 1, 2][Math.floor(rng() * 3)]}`, x, heightAt(x, z) - 0.25, z, rng() * 6.28, [s * 1.2, s * rnd(0.7, 1.1), s]);
+  }
+  for (let k = 0; k < 10; k++) {                                            // half-drowned boulders off the Point
+    const x = 6 + rnd(-7, 7), z = shoreZ(6) + rnd(-4, 0.5), s = rnd(0.8, 1.8);
+    kit.add('rock:0', x, heightAt(x, z) - 0.2, z, rng() * 6.28, [s * 1.2, s, s]);
+  }
+  const kitGroup = kit.build(root);
+  const swayer = kitGroup.children.find((c) => c.name.startsWith('kit-reed')) ?? kitGroup.children[0];
+  if (swayer) swayer.onBeforeRender = () => { kit.wind.value = performance.now() / 1000; };
 
-  // ---- markers: camp spots, observation points, road exit ---------------------------------------
-  const post = (x, z, color, h = 1.4) => {
+  // ---- built things: signs, camp rings, benches, the trailhead and its lamp ---------------------
+  const plank = pixelMaterial(plankTexture(1));
+  const wood = pixelMaterial(plankTexture(0));
+  const stoneMat = new THREE.MeshLambertMaterial({ map: graniteTexture(), color: 0xc8c4bc, flatShading: true });
+  const add = (m, name) => { m.castShadow = m.receiveShadow = true; if (name) m.name = name; root.add(m); return m; };
+  const signpost = (x, z, text, rotY = 0) => {
     const y = heightAt(x, z);
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, h, 0.12), new THREE.MeshLambertMaterial({ color: 0x5a4632 }));
-    p.position.set(x, y + h / 2, z);
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.05), new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.15 }));
-    sign.position.set(x, y + h - 0.1, z);
-    root.add(p, sign);
-    return y;
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.12), wood)).position.set(x, y + 0.75, z);
+    const board = add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.28, 0.05), [plank, plank, plank, plank,
+      new THREE.MeshLambertMaterial({ map: signTexture(text) }), new THREE.MeshLambertMaterial({ map: signTexture(text) })]));
+    board.position.set(x, y + 1.32, z); board.rotation.y = rotY;
   };
+  const faceLake = (x, z) => Math.atan2(0, 1) + (x > 0 ? 0.3 : -0.3);
   for (const cp of CAMPS) {
     const y = heightAt(cp.x, cp.z);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(5, 0.06, 5), new THREE.MeshLambertMaterial({ color: cp.sheltered ? 0x5a4a34 : 0x7a6a4a }));
-    pad.position.set(cp.x, y + 0.03, cp.z); pad.receiveShadow = true; pad.name = `camp-${cp.id}`;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.12, 4, 10), rockMat);   // stone fire ring
-    ring.rotation.x = Math.PI / 2; ring.position.set(cp.x + 1.4, y + 0.1, cp.z + 1.4);
-    root.add(pad, ring);
-    post(cp.x - 2.8, cp.z + 2.8, cp.sheltered ? 0x3a7a4a : 0xb08a3a);
-  }
-  for (const o of OBSERVATION) {
-    const y = heightAt(o.x, o.z);
-    for (let k = 0; k < 3; k++) {                       // a small cairn
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.7 - k * 0.2, 0.3, 0.6 - k * 0.15), rockMat);
-      s.position.set(o.x + 1.6, y + 0.15 + k * 0.3, o.z + 0.6); s.rotation.y = k * 0.7;
-      root.add(s);
+    const pad = new THREE.Object3D(); pad.position.set(cp.x, y, cp.z); pad.name = `camp-${cp.id}`; root.add(pad);
+    // Fire ring: a circle of blackened fieldstones round a bed of old ash and charcoal.
+    const fx = cp.x + 1.4, fz = cp.z + 1.4, fy = heightAt(fx, fz);
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + rng() * 0.2, s = rnd(0.2, 0.3);
+      const st = add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), stoneMat));
+      st.position.set(fx + Math.cos(a) * 0.6, fy + s * 0.45, fz + Math.sin(a) * 0.6); st.rotation.set(rng() * 3, rng() * 3, rng() * 3); st.scale.y = 0.7;
     }
-    post(o.x - 1.4, o.z + 1.2, 0x4a6a9a);
+    const ash = add(new THREE.Mesh(new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x24201e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })));
+    ash.position.set(fx, fy + 0.01, fz); ash.receiveShadow = true; ash.castShadow = false;
+    for (let k = 0; k < 3; k++) {                                            // charred ends of old logs
+      const c = add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.6, 5).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x1a1412 })));
+      c.position.set(fx, fy + 0.06, fz); c.rotation.y = k * 2.1 + rng();
+    }
+    // A log bench beside the ring.
+    const bench = add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.2, 8).rotateZ(Math.PI / 2), pixelMaterial(plankTexture(2))));
+    bench.position.set(fx + 0.2, heightAt(fx, fz + 1.6) + 0.2, fz + 1.6); bench.rotation.y = rng() * 0.4;
+    signpost(cp.x - 2.8, cp.z + 2.8, cp.name, faceLake(cp.x, cp.z));
   }
-  post(EXIT.x + 3, EXIT.z - 3, 0xc8b040, 2);
+  // Observation points: a stone cairn and a name board (the Point also gets a weathered bench).
+  for (const o of OBSERVATION) {
+    const y = heightAt(o.x + 1.6, o.z + 0.6) - 0.05;
+    for (let k = 0; k < 4; k++) {
+      const s = 0.36 - k * 0.07;
+      const st = add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), stoneMat));
+      st.position.set(o.x + 1.6, y + 0.15 + k * 0.32, o.z + 0.6); st.scale.y = 0.6; st.rotation.y = k * 0.9;
+    }
+    signpost(o.x - 1.4, o.z + 1.2, o.name.replace(/^the /, ''));
+  }
+  {
+    // A weathered bench on the Point, off to the east side of the lookout, facing the bay.
+    const o = OBSERVATION[0], bx = o.x - 1.2, bz = o.z + 2.6, y = heightAt(bx, bz);
+    const bench = new THREE.Group(); bench.position.set(bx, y, bz); bench.rotation.y = 0.15; root.add(bench);
+    const part = (g, m, px, py, pz, rx = 0) => { const mm = new THREE.Mesh(g, m); mm.position.set(px, py, pz); mm.rotation.x = rx; mm.castShadow = mm.receiveShadow = true; bench.add(mm); };
+    part(new THREE.BoxGeometry(1.8, 0.07, 0.4), plank, 0, 0.45, 0);
+    part(new THREE.BoxGeometry(1.8, 0.3, 0.06), plank, 0, 0.75, 0.2, -0.15);
+    for (const dx of [-0.75, 0.75]) part(new THREE.BoxGeometry(0.08, 0.45, 0.35), wood, dx, 0.22, 0);
+    solid(bx - 1, bz - 0.4, bx + 1, bz + 0.4, y, y + 0.5);
+  }
+  // Parking pull-off: log barriers round the gravel, a trailhead map board and a sodium lamp.
+  {
+    const P = PARKING, y = heightAt(P.x, P.z);
+    for (let k = 0; k < 10; k++) {
+      const a = -0.6 + (k / 9) * 3.6, x = P.x + Math.cos(a) * 7.8, z = P.z - Math.sin(a) * 7.8;
+      if (distToPolyline(x, z, ROAD) < 3 || trails.some((t) => distToPolyline(x, z, t) < 1.5)) continue;
+      const l = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 2.2, 7).rotateZ(Math.PI / 2), pixelMaterial(plankTexture(2))));
+      l.position.set(x, heightAt(x, z) + 0.18, z); l.rotation.y = -a + Math.PI / 2;
+    }
+    const bx = P.x - 5, bz = P.z - 4, by = heightAt(bx, bz);
+    // The board faces into the lot (toward the lamp), so it is the first thing you read.
+    const kiosk = new THREE.Group(); kiosk.position.set(bx, by, bz); kiosk.rotation.y = Math.atan2(P.x - bx, P.z - bz); root.add(kiosk);
+    const kp = (g, m, x, y, z, rx = 0) => { const mm = new THREE.Mesh(g, m); mm.position.set(x, y, z); mm.rotation.x = rx; mm.castShadow = mm.receiveShadow = true; kiosk.add(mm); return mm; };
+    for (const dx of [-0.9, 0.9]) kp(new THREE.BoxGeometry(0.14, 2.2, 0.14), wood, dx, 1.1, 0);
+    kp(new THREE.BoxGeometry(1.8, 1.2, 0.08), [plank, plank, plank, plank, new THREE.MeshLambertMaterial({ map: mapBoardTexture() }), plank], 0, 1.45, 0).name = 'simcoe-trailhead-board';
+    kp(new THREE.BoxGeometry(2.2, 0.06, 0.7), pixelMaterial(plankTexture(2)), 0, 2.25, 0.1, 0.25);
+    solid(bx - 1, bz - 0.15, bx + 1, bz + 0.15, by, by + 2.2);
+    // Sodium lamp on a creosote pole: a warm pool on the gravel, the one bright thing on the shore.
+    const lx = P.x + 5.5, lz = P.z + 3, ly = heightAt(lx, lz);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 7, 7), new THREE.MeshLambertMaterial({ color: 0x2a2220 }))).position.set(lx, ly + 3.5, lz);
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.08), new THREE.MeshLambertMaterial({ color: 0x2a2220 }))).position.set(lx - 0.8, ly + 6.8, lz);
+    const head = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.26), new THREE.MeshLambertMaterial({ color: 0x3a3634 })));
+    head.position.set(lx - 1.5, ly + 6.72, lz);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: ramp('warm', 4) }));
+    glow.position.set(lx - 1.5, ly + 6.63, lz); glow.name = 'simcoe-lamp-glow'; root.add(glow);
+    const lamp = new THREE.PointLight(0xff9a40, 60, 30, 1.6);
+    lamp.position.set(lx - 1.5, ly + 6.3, lz); lamp.name = 'simcoe-sodium-lamp';
+    root.add(lamp);
+    solid(lx - 0.15, lz - 0.15, lx + 0.15, lz + 0.15, ly, ly + 7);
+    // A rusted oil-drum bin by the board.
+    const drum = add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 10), new THREE.MeshLambertMaterial({ color: ramp('rust', 3) })));
+    drum.position.set(bx + 1.6, by + 0.45, bz + 0.3);
+    void y;
+  }
+  signpost(EXIT.x + 3, EXIT.z - 3, 'Road out', -0.6);
   // Faint rings on the water where it surfaces (greybox aid, hidden with ?nozones).
   if (!new URLSearchParams(globalThis.location?.search ?? '').has('nozones')) {
     for (const s of SURFACING) {
-      const r = new THREE.Mesh(new THREE.RingGeometry(s.r - 0.15, s.r, 40), new THREE.MeshBasicMaterial({ color: 0x5a7a8a, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
-      r.rotation.x = -Math.PI / 2; r.position.set(s.x, SIMCOE.waterY + 0.02, s.z); r.name = `surfacing-${s.id}`;
+      const r = new THREE.Mesh(new THREE.RingGeometry(s.r - 0.15, s.r, 40), new THREE.MeshBasicMaterial({ color: 0x5a7a8a, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+      r.rotation.x = -Math.PI / 2; r.position.set(s.x, SIMCOE.waterY + 0.04, s.z); r.name = `surfacing-${s.id}`;
       root.add(r);
     }
   }
@@ -167,6 +364,7 @@ export function buildSimcoeMap(scene) {
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,
     camps: CAMPS, observation: OBSERVATION, surfacing: SURFACING,
+    forestKit: kit.stats,
     // For the paper field map (nav/fieldMap.js): trail lines and named places ('trailhead' is home).
     trails: [...Object.values(TRAILS), ROAD],
     places: [{ id: 'trailhead', name: 'Parking', x: PARKING.x, z: PARKING.z }, ...CAMPS.map((c) => ({ id: c.id, name: c.name, x: c.x, z: c.z })),
@@ -180,10 +378,21 @@ export function buildSimcoeMap(scene) {
     environment: {
       background: 0x0b1420, fog: { color: 0x0e1824, near: 20, far: 130 }, lightLevel: 0.06, airTemp: 9,
       night: {
-        moonColor: 0xc0d0e8, moonIntensity: 0.9, moonDir: [0.2, 0.45, -1],
-        ambientSky: 0x2a3a50, ambientGround: 0x0a0c0e, ambientIntensity: 0.75,
-        fogColor: 0x101a26, fogDensity: 0.012, skyHorizon: 0x1c2a3c, skyZenith: 0x04070c, moonGlow: 0x4a6080,
+        moonColor: 0xc0d0e8, moonIntensity: 1.0, moonDir: [0.2, 0.45, -1],
+        ambientSky: 0x2a3a50, ambientGround: 0x0a0c0e, ambientIntensity: 0.8,
+        fogColor: 0x101a26, fogDensity: 0.011, skyHorizon: 0x1c2a3c, skyZenith: 0x04070c, moonGlow: 0x4a6080,
       },
     },
   };
+}
+
+function mergeAll(geos) {
+  const pos = [];
+  for (const g of geos) {
+    const n = g.index ? g.toNonIndexed() : g;
+    pos.push(...n.attributes.position.array);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return out;
 }
