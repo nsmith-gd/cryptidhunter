@@ -57,7 +57,7 @@ export const TUNNEL_MONSTER = {
   carefulRate: 0.15,      // while you're careful its linger clock runs at this rate (~45 s)
   maxLinger: 60,          // s: it never stays longer than this at one vantage
   flinch: 1.1,            // s your beam can rest on it before it bolts (the photo window)
-  boltInside: 6,          // m: closer than this and it bolts whatever you do
+  boltInside: 6.5,        // m: closer than this and it bolts whatever you do (so it's gone before you're within 6 m)
   loud: 0.45,             // hearing level that startles it
   rush: 2.4,              // m/s toward it that startles it
   edgeCloser: 0.35,       // m/s it edges toward you while you're perfectly still and dark
@@ -227,6 +227,8 @@ export function tunnelMonsterBrain(c) {
     // Running for a den: see it through, then rest out of sight.
     seq('Going home', when('startled or withdrawing', () => c.state === 'startled' || c.state === 'withdraw'),
       act('scuttle to its den', () => {
+        // Its way home runs past you in a narrow tunnel: it drops out of sight (a side drain, the dark) rather than brush by you.
+        if (c.mesh.visible && c.playerDistance < T.boltInside + 1) c.mesh.visible = false;
         if (c.agent.hasPath && c.agent.remainingDistance > 0.6) return RUN;
         c.setState('den', 'safe in its den'); c.mesh.visible = false; return OK;
       })),
