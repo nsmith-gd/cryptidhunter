@@ -189,7 +189,7 @@ await page.keyboard.press('KeyE');
 await page.waitForFunction(() => __l01.ended, null, { timeout: 5000 });
 await page.waitForTimeout(400);
 await shot('08-escaped-without-the-photo');
-const esc = await page.evaluate(() => ({ text: document.getElementById('l01-end').innerText, cash: __l01.career.ledger.cash, cleared: __l01.career.s.cleared, unlocked: __l01.career.s.unlocked, ev: __events('escaped')[0], creature: { state: __l01.creature.state, closest: __l01.creature.closest }, creatureEvents: __l01.trace.filter((e) => e.type.startsWith('creature')).map((e) => e.type) }));
+const esc = await page.evaluate(() => ({ text: document.getElementById('l01-end').innerText, cash: __l01.career.ledger.cash, cleared: __l01.career.s.cleared, unlocked: __l01.career.s.unlocked, ev: __events('escaped')[0], creature: { state: __l01.creature.state, closest: __l01.creature.closest, when: __l01.creature.closestWhen }, creatureEvents: __l01.trace.filter((e) => e.type.startsWith('creature')).map((e) => e.type) }));
 // #162: getting out with only the fur doesn't clear L01 (it needs the right photo); the retry is free.
 check('climbing the ladder escapes; without the right photo the tutorial is NOT cleared and a free retry is offered (#162)', /ladder/.test(exitPrompt) && !esc.cleared && !esc.unlocked.includes('L02') && /NOT THE PHOTO/.test(esc.text) && /no new trip fee/.test(esc.text), { prompt: exitPrompt, unlocked: esc.unlocked });
 check('the optional fur pays its trace value once ($30): cash $255', esc.cash === 25500, { cash: esc.cash / 100 });

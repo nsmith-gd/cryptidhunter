@@ -72,7 +72,7 @@ export const GUARANTEE = {
   windows: 2,             // later showings guaranteed after the reveal...
   grate: true,            // ...one of them at the streetlight grate
   restCap: 14,            // s: until the guarantee is met, scares never make it rest longer than this
-  windowRange: [10, 35],  // m: a guaranteed window is close enough to photograph (and to scare)
+  windowRange: [10, 40],  // m: a guaranteed window is close enough to photograph (and to scare)
   plan: ['east-gallery', 'lower-junction', 'alcove-passage'],   // the seeded pick for the non-grate window
   patience: [8, 30],      // s it holds out for the planned spot before showing somewhere else in range
 };
@@ -148,7 +148,8 @@ export function tunnelMonsterBrain(c) {
       // A guaranteed window: only somewhere close enough to photograph. The grate as soon as you're in
       // range of it; otherwise this attempt's planned spot first, then any other in range (never the
       // grate's slot used up by somewhere else).
-      const inRange = c.tunnel.vantages.filter((vp) => { const d = Math.hypot(vp.x - p.x, vp.z - p.z); return d >= G.windowRange[0] && d <= G.windowRange[1] && vp.key !== c.lastVantage && vp.key !== 'pump-passage'; });   // later windows are away from the reveal room
+      const near = c.tunnel.vantages.filter((vp) => { const d = Math.hypot(vp.x - p.x, vp.z - p.z); return d >= G.windowRange[0] && d <= G.windowRange[1] && vp.key !== 'pump-passage'; });   // later windows are away from the reveal room
+      const inRange = near.filter((vp) => vp.key !== c.lastVantage);
       const grate = inRange.find((vp) => vp.key === 'grate');
       if (G.grate && !c.grateShown && grate) return grate;
       if (G.grate && !c.grateShown && c.windows >= G.windows - 1) return null;   // the last slot is the grate's
@@ -156,8 +157,9 @@ export function tunnelMonsterBrain(c) {
       const planned = others.find((vp) => vp.key === c.plan);
       if (planned) return planned;
       // Holding out for this attempt's planned spot (seeded patience); then anywhere else in range.
-      if (others.length && (c.planWait = (c.planWait ?? 0) + 1.5) < c.patience) return null;
-      return others.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null;
+      if ((c.planWait = (c.planWait ?? 0) + 1.5) < c.patience) return null;
+      // Patience spent: the nearest other spot in range, or failing that, back to where it last showed.
+      return others.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? near.find((vp) => vp.key === c.lastVantage) ?? null;
     }
     const heading = Math.hypot(v.x, v.z) > 0.3 ? { x: v.x, z: v.z } : { x: -Math.sin(pl.yaw ?? 0), z: -Math.cos(pl.yaw ?? 0) };
     const score = (vp) => {
@@ -209,6 +211,7 @@ export function tunnelMonsterBrain(c) {
         if (c.revealLeft <= 0 || c.playerDistance < G.revealBolt || (pc().beamLevel ?? 0) > 0 && c.revealLeft < G.revealTime - T.flinch) {
           log('reveal-gone', {});
           goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
+          c.mesh.visible = false;   // one blink and the wheel stands alone: it's gone into the dark behind it
           c.restLeft = T.rest[0] + c.rand() * (T.rest[1] - T.rest[0]);   // seeded: when it next shows differs per attempt
         }
         return RUN;
@@ -337,7 +340,7 @@ export class TunnelMonster {
 
   update(dt) {
     this.ai.update(dt);
-    if (this.ai.mesh.visible) this.closest = Math.min(this.closest, this.ai.playerDistance);
+    if (this.ai.mesh.visible && this.ai.playerDistance < this.closest) { this.closest = this.ai.playerDistance; this.closestWhen = { state: this.ai.state, t: +this.ai.clock.toFixed(1), vantage: this.ai.vantage?.key ?? null }; }
   }
 
   /** For the camera: the creature as a photo subject while it's out. */
