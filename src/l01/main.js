@@ -16,6 +16,7 @@ import { addBeatLights } from './beatLights.js';
 import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
 import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
+import { Fear, FEAR } from '../hunt/fear.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
@@ -147,13 +148,42 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
   evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
   onPhoto: (r) => log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score }) });
 
+// ---- fear (#168) ------------------------------------------------------------------------------
+// The shared Fear meter (hunt/fear.js): it climbs in the dark (torch off, away from the beat lights),
+// faster while the creature is showing itself close by, and jumps when the stair caves in. It falls
+// with the torch on, faster standing in a beat light (the grate's streetlight, the warm steam alcove,
+// the mural bulb, the pump-room lamp, the exit shaft). Above 35 the view sways (the photo feels it).
+// The lamps here are pools on the floor, not the Fear class's point-light scan: the grate and exit
+// are spotlights from high above, and the alcove's warmth is a heat source.
+const LIGHT_POOLS = (() => {
+  const pools = [];
+  const w = (k, r) => { const c = cellToWorld(PLACES[k]); pools.push({ name: k, x: c.x, z: c.z, r }); };
+  w('grate', 3.2); w('alcove', 3.6); w('pumpRoom', 3.5);
+  const L = beatLights ?? {};
+  if (L.mural) pools.push({ name: 'mural', x: L.mural.position.x, z: L.mural.position.z, r: 3 });
+  if (L.exit) { const t = L.exit.target.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'exit', x: t.x, z: t.z, r: 2.8 }); }
+  if (L.descent) { const d = L.descent.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'descent', x: d.x, z: d.z, r: 3, open: () => !collapsed }); }
+  return pools;
+})();
+const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
+  getThreats: () => (creature.mesh.visible ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+fear.lampLight = () => {
+  const p = player.position;
+  let best = 0;
+  for (const l of LIGHT_POOLS) if (!l.open || l.open()) best = Math.max(best, 1 - Math.hypot(l.x - p.x, l.z - p.z) / l.r);
+  return Math.max(0, Math.min(1, best * 1.6));        // most of the pool counts as fully lit
+};
+const FEAR_COLLAPSE = 35;                              // the stair caving in behind you
+const fearBand = (v) => (v < FEAR.swayStart ? 'calm' : v < 70 ? 'uneasy' : 'terrified');
+let lastFearBand = 'calm';
+
 // ---- HUD ---------------------------------------------------------------------------------------
 const css = document.createElement('style');
 css.textContent = `
 #l01-hud { position: fixed; left: 10px; top: 10px; color: #d6d0c0; font: 12px monospace; text-shadow: 0 0 3px #000; line-height: 1.5; pointer-events: none; }
 #l01-hud .bar { display: inline-block; width: 90px; height: 7px; background: #0008; border: 1px solid #fff3; vertical-align: middle; margin: 0 6px; }
 #l01-hud .bar i { display: block; height: 100%; }
-#l01-warn { position: fixed; left: 10px; top: 92px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
+#l01-warn { position: fixed; left: 10px; top: 110px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
 #l01-warn .n2 { color: #ff8a6a; }
 #l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: 13px monospace; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; }
 #l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: 13px monospace; color: #f2ead2; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
@@ -177,7 +207,9 @@ function toast(text, secs = 4) { toastEl.textContent = text; toastEl.style.opaci
 function renderHud() {
   const e = nutrition.energy, core = thermo.core;
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
-  let h = `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
+  const fv = fear.value;
+  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}<br>`;
+  h += `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
   if (thermo.wetness > 1) h += `WET&nbsp;&nbsp;&nbsp; ${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
   if (health < 100) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}<br>`;
@@ -264,6 +296,7 @@ function maybeCollapse() {
   map.collapse();
   shake = 0.9;
   audio.rumble();
+  fear.scare(FEAR_COLLAPSE, 'the stair caved in');
   toast('With a roar, the stairway behind you caves in. Dust everywhere. You\'ll have to find another way out.', 7);
   log('entrance-collapsed', {});
 }
@@ -383,6 +416,9 @@ function simulate(dt) {
   else if (thermo.inWater === 'dry') health = Math.min(100, health + EXPOSURE.recover * dt * (thermo.nearHeat ? 2 : 1));
   if (health <= 0) { die(); return; }
   creature.update(dt);
+  fear.update(dt);
+  fear.applySway(dt);                                  // after the player sets the view (screen share only)
+  if (fearBand(fear.value) !== lastFearBand) { lastFearBand = fearBand(fear.value); log('fear', { band: lastFearBand, value: Math.round(fear.value), why: fear.reasons?.join(', ') ?? '' }); }
   photo.update(dt);
   maybeCollapse();
   // Landmarks and places (S04 navigation: they go in your field notes).
@@ -446,4 +482,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
+  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
