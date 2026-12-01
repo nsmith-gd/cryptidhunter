@@ -86,6 +86,15 @@ export class Hydration {
     return { ok: true, src, unsafe, text: `Drank from the ${src}${unsafe ? ' (untreated water…)' : ''}` };
   }
 
+  /** Drink from a source you don't carry (a tap, a spring, #167): `litres` absorbed like a swallow. */
+  drinkSource(name, litres = HYDRATION.sip) {
+    if (!this.enabled) return { ok: false, gain: 0 };
+    const gain = litres * HYDRATION.perLitre;
+    this.absorbing.push({ left: gain, rate: gain / HYDRATION.absorbTime });
+    this.log.push({ t: +this.time.toFixed(1), what: 'drink', src: name, unsafe: false });
+    return { ok: true, gain };
+  }
+
   refill() {
     const c = this.canteen;
     c.litres = HYDRATION.canteenL;
