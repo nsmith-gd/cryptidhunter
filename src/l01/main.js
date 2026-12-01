@@ -19,6 +19,7 @@ import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
+import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
@@ -35,6 +36,7 @@ import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, 
 // URL: ?gym (G01 gym: fixed seed, in-session fixture career, F9 reset, F7 export the event trace)
 //      ?play (#160 play test: a fresh session career with the default L01 kit, no HQ, never touches
 //             the real save; F9 or Shift+Backspace restarts the level from scratch. `npm run play`)
+//      ?survival=fast (#169 test option: hunger (and thirst) run to empty in about a minute, health drains faster)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
@@ -113,7 +115,13 @@ const pixels = new PixelPipeline({ renderer, camera });
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
-const nutrition = new Nutrition({ player, food: { packedLunch: 0, trailSnack: 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72 });
+// Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
+const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
+const nutrition = new Nutrition({ player, food: { packedLunch: 0, trailSnack: 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
+deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
+  fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
+// Thirst (#167) joins the same way once its meter lands:
+//   deprivation.add({ id: 'thirst', cause: 'thirst', label: 'Parched', value: () => <thirst reserve 0..100>, fix: () => 'Drink something' });
 // Food along the route (#166): a trail snack in the junction locker, a chocolate bar in the pump room.
 const foodProps = buildFoodPickups(scene);
 for (const f of Object.values(foodProps)) if (f.collider) map.colliders.push(f.collider);
@@ -221,7 +229,7 @@ function renderHud() {
   { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
   if (thermo.wetness > 1) h += `WET&nbsp;&nbsp;&nbsp; ${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
-  if (health < 100) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}<br>`;
+  if (health < 100 || draining) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
   hud.innerHTML = h;
   // Warnings name their cause (GDD 2.11).
   const w = [...thermo.warnings(), ...nutrition.warnings().map((x) => ({ ...x, text: x.text.replace('stamina recovers slower', 'you tire and slow down').replace('stamina recovers much slower', 'you are slow and weak') }))];
@@ -231,6 +239,7 @@ function renderHud() {
     const fix = (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the dripping standpipe in the pump room (E)';
     w.push({ id: 'thirst', level: hydration.value <= 25 ? 2 : 1, text: `${hydration.value <= 25 ? 'Dehydrated: you are slow and weak' : 'Thirsty: you tire and slow down'}. ${fix}` });
   }
+  w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
   const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `packed lunch${pack.lunch ? ` ×${nutrition.food.packedLunch}` : ' (lost!)'}`, `trail snack ×${nutrition.food.trailSnack ?? 0}`, `chocolate bar ×${nutrition.food.chocolateBar ?? 0}`, pack.dryClothes ? 'dry clothes (X)' : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
@@ -378,14 +387,21 @@ function escape(via) {
   endScreen.classList.remove('hidden');
   if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
 }
-function die() {
+// Blackout causes (#169): the end screen names what did it.
+const BLACKOUT = {
+  cold: { career: 'hypothermia', log: 'hypothermia (critical cold in the deep culvert)', line: 'The cold water took everything you had.' },
+  hunger: { career: 'starvation', log: 'hunger (no food left in you)', line: 'You ran out of food. Your legs gave out in the dark.' },
+  thirst: { career: 'dehydration', log: 'thirst (no water left in you)', line: 'You ran out of water. Your head swam and the tunnel went black.' },
+};
+function die(cause = 'cold') {
   if (ended) return;
   ended = true;
-  const r = career.die('hypothermia');
+  const B = BLACKOUT[cause] ?? BLACKOUT.cold;
+  const r = career.die(B.career);
   saveCareer();
-  log('death', { cause: 'hypothermia (critical cold in the deep culvert)', tutorialRetry: r?.tutorialRetry });
+  log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
   document.exitPointerLock?.();
-  endScreen.innerHTML = `<div><b class="t">YOU BLACKED OUT</b><br><i>The cold water took everything you had.</i><br><br>` +
+  endScreen.innerHTML = `<div><b class="t">YOU BLACKED OUT</b><br><i>${B.line}</i><br>Cause: ${cause === 'cold' ? 'cold' : cause}.<br><br>` +
     (r?.tutorialRetry ? `This is the tutorial: you'll start again at the tunnel entry with the same kit.<br>No extra trip fee. Cash: ${formatCAD(career.ledger.cash)}.` : `The attempt is over. Cash: ${formatCAD(career.ledger.cash)}.`) +
     `<br><br><b id="l01-retry" style="cursor:pointer">Click to go back down</b></div>`;
   endScreen.classList.remove('hidden');
@@ -438,7 +454,7 @@ function exportTrace() {
 }
 
 // ---- simulation ----------------------------------------------------------------------------------
-let wasExposed = false, warnedVeryCold = false;
+let wasExposed = false, warnedVeryCold = false, wasDeprived = false, draining = false, coldDebt = 0;
 let lastBand = thermo.band, lastSurface = 'dry', lastHeat = null;
 function simulate(dt) {
   if (ended || !input.locked) return;
@@ -452,9 +468,18 @@ function simulate(dt) {
   if (exposed() && !wasExposed) log('exposure', { core: +thermo.core.toFixed(2), surface: thermo.inWater });
   if (thermo.band === 'very cold' && !warnedVeryCold) { warnedVeryCold = true; log('warning', { text: 'very cold' }); }
   wasExposed = exposed();
-  if (exposed()) health = Math.max(0, health - EXPOSURE.drain * dt);
-  else if (thermo.inWater === 'dry') health = Math.min(100, health + EXPOSURE.recover * dt * (thermo.nearHeat ? 2 : 1));
-  if (health <= 0) { die(); return; }
+  // Health (shared path): critical cold in the water, and empty food/water reserves (#169), drain it.
+  // Health the cold took comes back quickly once you're out of the water (as before); health hunger or
+  // thirst took comes back slowly, and only once you're fed and watered.
+  const dep = deprivation.step(dt, { hurtElsewhere: exposed() });
+  draining = exposed() || dep.delta < 0;
+  if (exposed()) { const d = Math.min(health, EXPOSURE.drain * dt); health -= d; coldDebt += d; }
+  else if (thermo.inWater === 'dry' && coldDebt > 0) { const r = Math.min(coldDebt, 100 - health, EXPOSURE.recover * dt * (thermo.nearHeat ? 2 : 1)); health += r; coldDebt -= r; }
+  health = Math.max(0, Math.min(100, health + dep.delta));
+  if (dep.causes.length && !wasDeprived) log('deprived', { causes: dep.causes, health: Math.round(health) });
+  if (!dep.causes.length && wasDeprived) log('deprivation-ended', { health: Math.round(health) });
+  wasDeprived = dep.causes.length > 0;
+  if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   creature.update(dt);
   fear.update(dt);
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
@@ -522,5 +547,5 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 
 // Test / gym hooks.
 window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
-  get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
+  deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
