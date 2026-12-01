@@ -66,7 +66,8 @@ await start();
 const s1 = await page.evaluate(() => ({ cash: __l01.career.ledger.cash, entry: __l01.entry, seed: __l01.seed, audit: __l01.layoutAudit, hud: document.getElementById('l01-hud').innerText }));
 check('a new career has $250 and the trip costs $25 (cash $225 after entering)', s1.entry.charged === 2500 && s1.cash === 22500, { cash: s1.cash / 100, charged: s1.entry.charged / 100 });
 check('G01 gym: fixed seed by default', s1.seed === 101, { seed: s1.seed });
-check('HUD shows only hunger and body temperature (no stamina, thirst, sleep, health or battery)', /HUNGER/.test(s1.hud) && /BODY/.test(s1.hud) && !/STAMINA|THIRST|SLEEP|HEALTH|BATTERY/i.test(s1.hud), s1.hud.replace(/\n/g, ' | '));
+// Since #167 Level 1 has thirst too (the cold-water L0 item).
+check('HUD shows hunger, thirst and body temperature (no stamina, sleep, health or battery)', /HUNGER/.test(s1.hud) && /THIRST/.test(s1.hud) && /BODY/.test(s1.hud) && !/STAMINA|SLEEP|HEALTH|BATTERY/i.test(s1.hud), s1.hud.replace(/\n/g, ' | '));
 
 // ---- 2. the first-attempt collapse ----------------------------------------------------------
 const collapse = await page.evaluate(() => {

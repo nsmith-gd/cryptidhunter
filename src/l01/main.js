@@ -251,14 +251,15 @@ const interactables = () => {
   if (!pack.lunch) list.push({ id: 'lunch', obj: map.props.lunch, text: 'E · pick up your packed lunch' });
   if (pack.waterL == null) list.push({ id: 'bottle', obj: water.bottle, text: 'E · pick up the sealed water bottle', reach: 2.2 });
   list.push({ id: 'standpipe', pos: water.spout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });
-  if (thermo.inWater !== 'dry') {
-    const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
-    list.push({ id: 'foul', pos: new THREE.Vector3(player.position.x + f.x * 1.1, 0, player.position.z + f.z * 1.1), text: 'E · drink the culvert water' });
-  }
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
   if (!collapsed && !career.entranceCollapses) list.push({ id: 'stair', pos: map.props.entrance.position, text: 'E · climb back up the stair to the street', reach: 3 });
+  // Last, so anything real in the water (the fur on its grate) wins the prompt: the foul culvert water (#167).
+  if (thermo.inWater !== 'dry') {
+    const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
+    list.push({ id: 'foul', pos: new THREE.Vector3(player.position.x + f.x * 1.1, 0, player.position.z + f.z * 1.1), text: 'E · drink the culvert water' });
+  }
   return list;
 };
 let target = null;
