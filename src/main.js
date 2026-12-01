@@ -42,7 +42,7 @@ import { setGroundHeight, groundAt } from './maps/ground.js';
 import { NightLighting } from './maps/nightLighting.js';
 import { PixelWater } from './art/pixelWater.js';
 import { Atmosphere, timeOfDayConfig } from './maps/atmosphere.js';
-import { Flashlight } from './flashlight.js';
+import { Flashlight, torchIndicator } from './flashlight.js';
 import { CryptidManager } from './cryptids/cryptidManager.js';
 import { PROFILES } from './cryptids/profiles.js';
 import { AIDebug } from './cryptids/aiDebug.js';
@@ -277,6 +277,7 @@ showMapPicker({ current: mapId, ctx: unlockContext(camp), onPick: (id) => {
 } });
 scene.add(camera); // camera carries the flashlight
 const flashlight = new Flashlight(camera, input);
+const torchBadge = torchIndicator(flashlight, { style: 'left:auto;bottom:auto;right:10px;top:8px;' });   // always on screen: on/off/dead and the key (#113)
 // Outdoor maps can opt into the night lighting baseline (moon, haze, ambient, sky).
 // ?time=dusk|night|dawn picks a palette grade for the sky, fog and light (outdoor maps).
 const timeOfDay = new URLSearchParams(location.search).get('time');
@@ -987,6 +988,7 @@ function present(dt) {
     (clueTrails.debug ? `\nDEBUG PATH ON (F3)  clues: ${clues.clues.length}` : '');
   bars.showNoise = noiseRing.enabled;   // the noise readout is a debug aid (N)
   bars.update();
+  torchBadge.update();
   noiseRing.update();
   clueFinder.update();
   journalUI.update(dt);

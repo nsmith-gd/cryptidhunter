@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Input } from '../input.js';
 import { Player } from '../player.js';
-import { Flashlight } from '../flashlight.js';
+import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { FixedStepLoop } from '../core/simLoop.js';
 import { setSeed, stream, randomSeed } from '../core/rng.js';
@@ -111,6 +111,10 @@ const flashlight = new Flashlight(camera, input);
 flashlight.batteryLife = Infinity;      // the torch is not a meter in the tutorial (GDD 5.3)
 flashlight.baseIntensity = 46;          // close brick walls soak up light: a stronger throw down here
 flashlight.light.angle = THREE.MathUtils.degToRad(30);
+const torchSlot = document.createElement('div');   // filled into the HUD column below the meters
+const torchBadge = torchIndicator(flashlight, { parent: torchSlot });   // always on screen: on/off and the key (#113)
+let torchOffHinted = false;
+flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Torch off. Press F to turn it back on.', 3); } };
 const pixels = new PixelPipeline({ renderer, camera });
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
@@ -199,7 +203,7 @@ css.textContent = `
 #l01-hud { position: fixed; left: 10px; top: 10px; color: #d6d0c0; font: 12px monospace; text-shadow: 0 0 3px #000; line-height: 1.5; pointer-events: none; }
 #l01-hud .bar { display: inline-block; width: 90px; height: 7px; background: #0008; border: 1px solid #fff3; vertical-align: middle; margin: 0 6px; }
 #l01-hud .bar i { display: block; height: 100%; }
-#l01-warn { position: fixed; left: 10px; top: 110px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
+#l01-warn { position: fixed; left: 10px; top: 136px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
 #l01-warn .n2 { color: #ff8a6a; }
 #l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: 13px monospace; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; }
 #l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: 13px monospace; color: #f2ead2; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
@@ -230,7 +234,7 @@ function renderHud() {
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
   if (thermo.wetness > 1) h += `WET&nbsp;&nbsp;&nbsp; ${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
   if (health < 100 || draining) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
-  hud.innerHTML = h;
+  hud.innerHTML = h; hud.appendChild(torchSlot);   // the torch badge rides under the meters (#113)
   // Warnings name their cause (GDD 2.11).
   const w = [...thermo.warnings(), ...nutrition.warnings().map((x) => ({ ...x, text: x.text.replace('stamina recovers slower', 'you tire and slow down').replace('stamina recovers much slower', 'you are slow and weak') }))];
   if (thermo.warnings().some((x) => x.id === 'cold')) w.forEach((x) => { if (x.id === 'cold') x.text = x.text.replace('stamina recovers slower', 'you move slower').replace('find a fire', 'find somewhere warm'); });
@@ -505,6 +509,7 @@ function simulate(dt) {
 let lastHunger = nutrition.band;
 function present(dt) {
   flashlight.update(dt);
+  torchBadge.update();
   water.update(dt);              // the standpipe's drip
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
