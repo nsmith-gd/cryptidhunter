@@ -117,6 +117,7 @@
     "check:t142": "node tools/check-t142.mjs",
     "playtest:l01": "node tools/playtest-l01.mjs",
     "check:t164": "node tools/check-t164.mjs",
+    "check:t166": "node tools/check-t166.mjs",
     "check:t168": "node tools/check-t168.mjs",
     "check:t169": "node tools/check-t169.mjs"
   },

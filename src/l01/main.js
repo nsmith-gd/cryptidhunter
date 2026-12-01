@@ -7,12 +7,13 @@ import { FixedStepLoop } from '../core/simLoop.js';
 import { setSeed, stream, randomSeed } from '../core/rng.js';
 import { setGroundHeight } from '../maps/ground.js';
 import { Thermoregulation, THERMO } from '../survival/thermoregulation.js';
-import { Nutrition } from '../survival/nutrition.js';
+import { Nutrition, NUTRITION } from '../survival/nutrition.js';
 import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, cellToWorld } from './tunnelLayout.js';
 import { buildTunnelMap } from './tunnelMap.js';
 import { addBeatLights } from './beatLights.js';
+import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
 import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
@@ -113,11 +114,15 @@ const pixels = new PixelPipeline({ renderer, camera });
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
 // Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
 const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
-const nutrition = new Nutrition({ player, food: { packedLunch: 0, trailSnack: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
+const nutrition = new Nutrition({ player, food: { packedLunch: 0, trailSnack: 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
 deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
-  fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat' : 'Find your dropped lunch near the stair') });
+  fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
 // Thirst (#167) joins the same way once its meter lands:
 //   deprivation.add({ id: 'thirst', cause: 'thirst', label: 'Parched', value: () => <thirst reserve 0..100>, fix: () => 'Drink something' });
+// Food along the route (#166): a trail snack in the junction locker, a chocolate bar in the pump room.
+const foodProps = buildFoodPickups(scene);
+for (const f of Object.values(foodProps)) if (f.collider) map.colliders.push(f.collider);
+const foundFood = new Set();
 // Critical cold (shared health path, GDD 9): only reached by staying in the deep culvert at the
 // edge of hypothermia. Health shows only once it starts to fall (GDD 13 HUD).
 const EXPOSURE = { atCore: THERMO.floor + 0.15, drain: 1.6, recover: 4 };
@@ -223,7 +228,7 @@ function renderHud() {
   w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
-  const kit = [`packed lunch${pack.lunch ? ` ×${nutrition.food.packedLunch}` : ' (lost!)'}`, pack.dryClothes ? 'dry clothes (X)' : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
+  const kit = [`packed lunch${pack.lunch ? ` ×${nutrition.food.packedLunch}` : ' (lost!)'}`, `trail snack ×${nutrition.food.trailSnack ?? 0}`, `chocolate bar ×${nutrition.food.chocolateBar ?? 0}`, pack.dryClothes ? 'dry clothes (X)' : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
   packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Tab notes`;
 }
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
@@ -239,6 +244,7 @@ function renderNotes() {
 const interactables = () => {
   const list = [];
   if (!pack.lunch) list.push({ id: 'lunch', obj: map.props.lunch, text: 'E · pick up your packed lunch' });
+  for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
   if (!collapsed && !career.entranceCollapses) list.push({ id: 'stair', pos: map.props.entrance.position, text: 'E · climb back up the stair to the street', reach: 3 });
@@ -263,6 +269,10 @@ function interact() {
   if (target.id === 'lunch') {
     pack.lunch = true; nutrition.food.packedLunch = 1; map.props.lunch.visible = false;
     toast('Your packed lunch. It must have flown out of your pack when the stair went. (Z to eat)'); log('pickup', { item: 'packed lunch' });
+  } else if (target.id.startsWith('food:')) {
+    const f = L01_FOODS.find((x) => `food:${x.id}` === target.id);
+    foundFood.add(f.id); nutrition.food[f.kind] = (nutrition.food[f.kind] ?? 0) + 1; foodProps[f.id].obj.visible = false;
+    toast(f.toast); log('pickup', { item: f.name, where: f.where });
   } else if (target.id === 'fur') {
     pack.furSample = { kind: 'fur', eventId: `fur-${seed}-${layout.trace.x}-${layout.trace.y}` }; map.props.fur.visible = false;
     toast('A tuft of coarse, oily fur, caught on the grate. Not a raccoon. Into the sample pouch.'); log('pickup', { item: 'fur sample', optionalEvidence: true });
@@ -274,8 +284,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyZ') {
     const r = nutrition.eat();
-    toast(r ? `You eat your ${r.name.toLowerCase()}. Better. (+${r.energy} energy)` : pack.lunch ? 'Nothing left to eat.' : 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.');
-    if (r) log('eat', { food: r.name });
+    toast(r ? `You eat your ${r.name.toLowerCase()}. +${r.energy} HUNGER back over the next ${NUTRITION.absorbTime} seconds.` : nutrition.foodLeft === 0 && !pack.lunch ? 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.' : 'Nothing left to eat.', 5);
+    if (r) log('eat', { food: r.name, energy: r.energy, before: Math.round(nutrition.energy) });
   }
   if (e.code === 'KeyX') {
     if (!pack.dryClothes) toast('You already changed into your dry clothes.');
