@@ -116,7 +116,8 @@
     "check:t141": "node tools/check-t141.mjs",
     "check:t142": "node tools/check-t142.mjs",
     "playtest:l01": "node tools/playtest-l01.mjs",
-    "check:t164": "node tools/check-t164.mjs"
+    "check:t164": "node tools/check-t164.mjs",
+    "check:t117": "vite build && node tools/check-t117.mjs"
   },
   "repository": {
     "type": "git",
