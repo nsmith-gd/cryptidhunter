@@ -8,6 +8,9 @@ export const FLASHLIGHT = {
 };
 
 // Handheld flashlight: a spotlight parented to the camera. F toggles it, R swaps in a spare battery.
+// Feedback (#113): every press clicks (a bright tick on, a lower tick off, a dull clack when the
+// battery is flat), and torchIndicator() shows the state and the key on screen at all times.
+// F always gets the light back if it can: with a flat battery and a spare, F swaps the spare in.
 export class Flashlight {
   constructor(camera, input) {
     this.light = new THREE.SpotLight(0xfff1d6, FLASHLIGHT.intensity, 30, THREE.MathUtils.degToRad(24), 0.45, 1.6);
@@ -29,15 +32,31 @@ export class Flashlight {
     addEventListener('keydown', (e) => {
       if (!input.locked || e.repeat) return;
       if (e.code === 'KeyF') this.toggle();
-      if (e.code === 'KeyR') this.swapBattery();
+      if (e.code === 'KeyR') { const dead = this.battery <= 0; if (this.swapBattery()) { if (dead) { this.on = true; this.light.visible = true; } clickSound('swap'); this.changed(); } }
     });
   }
 
   toggle() {
-    if (!this.on && this.battery <= 0) { this.on = false; return; } // dead: clicks but nothing happens
+    if (!this.on && this.battery <= 0) {
+      // Flat battery: F swaps in a spare if you have one, so the light always comes back on.
+      if (this.swapBattery()) { this.swappedByF = true; this.on = true; this.light.visible = true; clickSound('swap'); this.changed(); return; }
+      clickSound('dead'); this.changed('dead'); return;   // dead and no spare: a dull clack, nothing happens
+    }
     this.on = !this.on;
     this.light.visible = this.on;
+    clickSound(this.on ? 'on' : 'off');
+    this.changed();
   }
+
+  /** What the player should know about the torch right now (for the on-screen indicator). */
+  get status() {
+    if (this.on) return this.battery < FLASHLIGHT.lowLevel ? 'low' : 'on';
+    return this.battery <= 0 ? (this.spares > 0 ? 'dead-spare' : 'dead') : 'off';
+  }
+
+  get clicks() { return clicks; }   // the clicks played so far (checks)
+
+  changed(why = null) { this.lastChange = { at: performance.now(), why }; this.onChange?.(this.status, why); }
 
   swapBattery() {
     if (this.spares <= 0 || this.battery >= 1) return false;
@@ -52,7 +71,7 @@ export class Flashlight {
     this.t += dt;
     if (this.on) {
       this.battery = Math.max(0, this.battery - dt / this.batteryLife);
-      if (this.battery === 0) { this.on = false; }
+      if (this.battery === 0) { this.on = false; clickSound('dead'); this.changed('ran-out'); }
     }
     this.light.visible = this.on;
     // Low battery: beam dims and stutters so the player knows to swap.
@@ -67,4 +86,63 @@ export class Flashlight {
     if (out < 0.66 && Math.sin(this.t * 17) * Math.sin(this.t * 5.1) > 0.9) k *= 0.4;
     this.light.intensity = this.baseIntensity * k * (this.dreadDim ?? 1);   // dread (#114): the torch stutters at the worst of it
   }
+}
+
+// ---- the click (WebAudio, no files) -------------------------------------------------------------
+let ctx = null;
+export const clicks = [];   // what was played (for checks): 'on' | 'off' | 'swap' | 'dead'
+export function clickSound(kind) {
+  clicks.push(kind); if (clicks.length > 50) clicks.shift();
+  try { ctx ??= new AudioContext(); } catch { return; }
+  if (!ctx) return;
+  ctx.resume?.();
+  playClick(ctx, kind, ctx.currentTime);
+  if (kind === 'swap') setTimeout(() => { clicks.push('on'); playClick(ctx, 'on', ctx.currentTime); }, 180);
+}
+/** The click itself, on any audio context at time t (also renders offline for captures). */
+export function playClick(ctx, kind, t) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+  // A switch: a short square tick through a band-pass. On = higher and brighter, off = lower,
+  // dead = a dull low clack, swap = the battery cap clunk then the on tick.
+  const pitch = { on: 2200, off: 1300, dead: 380, swap: 900 }[kind] ?? 1500;
+  o.type = 'square'; o.frequency.setValueAtTime(pitch, t);
+  f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = 3;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(kind === 'dead' ? 0.5 : 0.35, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 'dead' ? 0.09 : 0.035));
+  o.connect(f).connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.12);
+}
+
+// ---- the on-screen indicator --------------------------------------------------------------------
+const LABEL = {
+  on: ['TORCH ON', 'F: off', '#ffe9a8'],
+  low: ['TORCH ON · BATTERY LOW', 'R: spare', '#ffb060'],
+  off: ['TORCH OFF', 'press F to turn it on', '#9fb4c8'],
+  'dead-spare': ['TORCH DEAD', 'press F or R: put in a spare', '#ff8a6a'],
+  dead: ['TORCH DEAD', 'no spare battery', '#ff6a5a'],
+};
+/**
+ * A small badge that always shows whether the torch is on and which key works it. Off and dead
+ * states are louder (a dark pill with a pulsing key hint) so you never wonder how to get light back.
+ */
+export function torchIndicator(flashlight, { parent = document.body, style = '' } = {}) {
+  const el = document.createElement('div');
+  el.id = 'torch-indicator';
+  el.style.cssText = (parent === document.body ? 'position:fixed;left:10px;bottom:34px;z-index:5;' : 'display:inline-block;margin-top:4px;') +
+    'font:12px monospace;padding:2px 8px;border-radius:3px;pointer-events:none;color:#d6d0c0;' +
+    'text-shadow:0 0 3px #000;border:1px solid #fff3;background:#0007;' + style;
+  const css = document.createElement('style');
+  css.textContent = '@keyframes torch-hint{0%,100%{opacity:1}50%{opacity:.45}} #torch-indicator .k{margin-left:8px;opacity:.85} #torch-indicator.alert .k{animation:torch-hint 1.1s ease-in-out infinite;opacity:1;font-weight:bold}';
+  parent.appendChild(css); parent.appendChild(el);
+  let last = '';
+  const render = () => {
+    const st = flashlight.status, [name, key, color] = LABEL[st];
+    const html = `<span style="color:${color}">${st === 'on' || st === 'low' ? '\u25CF' : '\u25CB'} ${name}</span><span class="k">${key}</span>`;
+    if (html === last) return;
+    last = html; el.innerHTML = html;
+    el.className = st === 'on' ? '' : 'alert';
+    el.style.borderColor = st === 'on' ? '#fff3' : color;
+    el.dataset.state = st;
+  };
+  render();
+  return { el, update: render };
 }
