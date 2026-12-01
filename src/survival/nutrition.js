@@ -13,12 +13,17 @@ export const NUTRITION = {
   foods: {
     packedLunch: { name: 'Packed lunch', energy: 40 },   // A01 (L01 starter kit)
     trailSnack: { name: 'Trail snack', energy: 15 },     // A02
+    chocolateBar: { name: 'Chocolate bar', energy: 22 }, // found in the L01 pump room (#166)
   },
 };
 
 export class Nutrition {
-  /** food: { packedLunch: n, trailSnack: n } carried. getCold: () => 0..1 cold deficit from S02. */
-  constructor({ player, food = { packedLunch: 1, trailSnack: 2 }, getCold = () => 0, start = NUTRITION.start }) {
+  /** food: { packedLunch: n, trailSnack: n } carried. getCold: () => 0..1 cold deficit from S02.
+   *  floor: lowest the reserve goes (the tutorial floor by default; Level 1 passes 0, #169).
+   *  drainMul: test speed-up for the metabolic drain (?survival=fast). */
+  constructor({ player, food = { packedLunch: 1, trailSnack: 2 }, getCold = () => 0, start = NUTRITION.start, floor = NUTRITION.floor, drainMul = 1 }) {
+    this.floor = floor;
+    this.drainMul = drainMul;
     this.player = player;
     this.food = { ...food };
     this.getCold = getCold;
@@ -29,17 +34,18 @@ export class Nutrition {
 
   get band() {
     const e = this.energy;
+    if (e <= 0.01) return 'starving';
     if (e > 50) return 'fed';
     if (e > 25) return 'hungry';
     return 'very hungry';
   }
 
   /** 0 when fed (>50), rising to 1 at the floor (stamina recovery reads this). */
-  get hungerDeficit() { return Math.max(0, Math.min(1, (50 - this.energy) / (50 - NUTRITION.floor))); }
+  get hungerDeficit() { return Math.max(0, Math.min(1, (50 - this.energy) / (50 - this.floor))); }
 
   /** Eat the best food for the moment (biggest meal when hungry, a snack otherwise). */
   eat(kind = null) {
-    const order = kind ? [kind] : (this.energy < 60 ? ['packedLunch', 'trailSnack'] : ['trailSnack', 'packedLunch']);
+    const order = kind ? [kind] : (this.energy < 60 ? ['packedLunch', 'chocolateBar', 'trailSnack'] : ['trailSnack', 'chocolateBar', 'packedLunch']);
     const k = order.find((f) => (this.food[f] ?? 0) > 0);
     if (!k) return null;
     this.food[k]--;
@@ -53,10 +59,10 @@ export class Nutrition {
 
   update(dt) {
     const mul = (this.player.sprinting ? NUTRITION.sprintMul : 1) * (1 + (NUTRITION.coldMul - 1) * this.getCold());
-    this.energy -= NUTRITION.baseDrain * mul * dt;
+    this.energy -= NUTRITION.baseDrain * mul * this.drainMul * dt;
     for (const d of this.digesting) { const a = Math.min(d.left, d.rate * dt); d.left -= a; this.energy += a; }
     this.digesting = this.digesting.filter((d) => d.left > 1e-6);
-    this.energy = Math.max(NUTRITION.floor, Math.min(100, this.energy));
+    this.energy = Math.max(this.floor, Math.min(100, this.energy));
   }
 
   warnings() {

@@ -100,7 +100,8 @@ export class Player {
     this.terrainFactor = this.speedFactor >= 1 ? 1 : 1 + (1 - this.speedFactor) * 1.5;
     // Sprint only while moving forward, not crouched and not slowed.
     // Stamina gates sprinting; emptying it locks sprint until it partly refills.
-    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= 1 && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted;
+    // sprintFloor: the speed factor of ordinary dry ground on this map (L01's tunnel floor is slower than 1, #167).
+    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= (this.sprintFloor ?? 1) && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted;
     this.updateStamina(dt, wish.lengthSq() > 0);
     // Carried load (#69, GDD 2.8): movement_speed = action_speed * max(0.45, 1 - load_penalty).
     // GDD 2.8: movement_speed = speed * max(0.45, 1 - load - injury - thermal) (one combined floor).

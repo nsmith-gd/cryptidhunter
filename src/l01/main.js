@@ -7,14 +7,19 @@ import { FixedStepLoop } from '../core/simLoop.js';
 import { setSeed, stream, randomSeed } from '../core/rng.js';
 import { setGroundHeight } from '../maps/ground.js';
 import { Thermoregulation, THERMO } from '../survival/thermoregulation.js';
-import { Nutrition } from '../survival/nutrition.js';
+import { Nutrition, NUTRITION } from '../survival/nutrition.js';
 import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, cellToWorld } from './tunnelLayout.js';
 import { buildTunnelMap } from './tunnelMap.js';
 import { addBeatLights } from './beatLights.js';
+import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
+import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
+import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
+import { Fear, FEAR } from '../hunt/fear.js';
+import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
@@ -31,6 +36,7 @@ import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, 
 // URL: ?gym (G01 gym: fixed seed, in-session fixture career, F9 reset, F7 export the event trace)
 //      ?play (#160 play test: a fresh session career with the default L01 kit, no HQ, never touches
 //             the real save; F9 or Shift+Backspace restarts the level from scratch. `npm run play`)
+//      ?survival=fast (#169 test option: hunger (and thirst) run to empty in about a minute, health drains faster)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
@@ -96,6 +102,7 @@ setGroundHeight(map.heightAt);
 const input = new Input(renderer.domElement);
 const player = new Player(camera, input, map.colliders);
 player.speedAt = map.speedAt;
+player.sprintFloor = map.speedAt(map.playerStart.x, map.playerStart.z);   // the dry tunnel floor: Shift hurries here, not in the water (#167)
 player.position.set(map.playerStart.x, 0, map.playerStart.z);
 player.yaw = map.playerStart.yaw;
 // No stamina in the tutorial (GDD 2.10): sprinting never runs out (it just burns food faster).
@@ -108,12 +115,27 @@ const pixels = new PixelPipeline({ renderer, camera });
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
-const nutrition = new Nutrition({ player, food: { packedLunch: 0, trailSnack: 0 }, getCold: () => thermo.coldDeficit, start: 72 });
+// Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
+const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
+const nutrition = new Nutrition({ player, food: { packedLunch: 0, trailSnack: 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
+deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
+  fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
+// Thirst (#167) joins the same way once its meter lands:
+//   deprivation.add({ id: 'thirst', cause: 'thirst', label: 'Parched', value: () => <thirst reserve 0..100>, fix: () => 'Drink something' });
+// Food along the route (#166): a trail snack in the junction locker, a chocolate bar in the pump room.
+const foodProps = buildFoodPickups(scene);
+for (const f of Object.values(foodProps)) if (f.collider) map.colliders.push(f.collider);
+const foundFood = new Set();
 // Critical cold (shared health path, GDD 9): only reached by staying in the deep culvert at the
 // edge of hypothermia. Health shows only once it starts to fall (GDD 13 HUD).
 const EXPOSURE = { atCore: THERMO.floor + 0.15, drain: 1.6, recover: 4 };
 let health = 100;
-const pack = { lunch: false, furSample: null, dryClothes: true };
+const pack = { lunch: false, furSample: null, dryClothes: true, waterL: null };   // waterL: litres in the sealed bottle (null = not picked up yet)
+// Thirst (#167): the shared S07 hydration reserve. It drains as you go (faster when you sprint or
+// are warm); Q drinks from the bottle, E at the pump-room standpipe drinks as much as you like.
+const hydration = new Hydration({ player, bottles: { get: () => pack.waterL ?? 0, set: (n) => { pack.waterL = n; } }, lethal: false, start: 70,
+  getWarm: () => !!thermo.nearHeat });
+const water = buildWaterSources(scene);
 const found = new Set();
 let collapsed = false, ended = false, debrief = null;   // debrief: the editor's verdict after you climb out (#164)
 
@@ -142,13 +164,42 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
   evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
   onPhoto: (r) => log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score }) });
 
+// ---- fear (#168) ------------------------------------------------------------------------------
+// The shared Fear meter (hunt/fear.js): it climbs in the dark (torch off, away from the beat lights),
+// faster while the creature is showing itself close by, and jumps when the stair caves in. It falls
+// with the torch on, faster standing in a beat light (the grate's streetlight, the warm steam alcove,
+// the mural bulb, the pump-room lamp, the exit shaft). Above 35 the view sways (the photo feels it).
+// The lamps here are pools on the floor, not the Fear class's point-light scan: the grate and exit
+// are spotlights from high above, and the alcove's warmth is a heat source.
+const LIGHT_POOLS = (() => {
+  const pools = [];
+  const w = (k, r) => { const c = cellToWorld(PLACES[k]); pools.push({ name: k, x: c.x, z: c.z, r }); };
+  w('grate', 3.2); w('alcove', 3.6); w('pumpRoom', 3.5);
+  const L = beatLights ?? {};
+  if (L.mural) pools.push({ name: 'mural', x: L.mural.position.x, z: L.mural.position.z, r: 3 });
+  if (L.exit) { const t = L.exit.target.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'exit', x: t.x, z: t.z, r: 2.8 }); }
+  if (L.descent) { const d = L.descent.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'descent', x: d.x, z: d.z, r: 3, open: () => !collapsed }); }
+  return pools;
+})();
+const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
+  getThreats: () => (creature.mesh.visible ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+fear.lampLight = () => {
+  const p = player.position;
+  let best = 0;
+  for (const l of LIGHT_POOLS) if (!l.open || l.open()) best = Math.max(best, 1 - Math.hypot(l.x - p.x, l.z - p.z) / l.r);
+  return Math.max(0, Math.min(1, best * 1.6));        // most of the pool counts as fully lit
+};
+const FEAR_COLLAPSE = 35;                              // the stair caving in behind you
+const fearBand = (v) => (v < FEAR.swayStart ? 'calm' : v < 70 ? 'uneasy' : 'terrified');
+let lastFearBand = 'calm';
+
 // ---- HUD ---------------------------------------------------------------------------------------
 const css = document.createElement('style');
 css.textContent = `
 #l01-hud { position: fixed; left: 10px; top: 10px; color: #d6d0c0; font: 12px monospace; text-shadow: 0 0 3px #000; line-height: 1.5; pointer-events: none; }
 #l01-hud .bar { display: inline-block; width: 90px; height: 7px; background: #0008; border: 1px solid #fff3; vertical-align: middle; margin: 0 6px; }
 #l01-hud .bar i { display: block; height: 100%; }
-#l01-warn { position: fixed; left: 10px; top: 92px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
+#l01-warn { position: fixed; left: 10px; top: 110px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
 #l01-warn .n2 { color: #ff8a6a; }
 #l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: 13px monospace; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; }
 #l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: 13px monospace; color: #f2ead2; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
@@ -172,18 +223,27 @@ function toast(text, secs = 4) { toastEl.textContent = text; toastEl.style.opaci
 function renderHud() {
   const e = nutrition.energy, core = thermo.core;
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
-  let h = `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
+  const fv = fear.value;
+  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}<br>`;
+  h += `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
+  { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
   if (thermo.wetness > 1) h += `WET&nbsp;&nbsp;&nbsp; ${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
-  if (health < 100) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}<br>`;
+  if (health < 100 || draining) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
   hud.innerHTML = h;
   // Warnings name their cause (GDD 2.11).
   const w = [...thermo.warnings(), ...nutrition.warnings().map((x) => ({ ...x, text: x.text.replace('stamina recovers slower', 'you tire and slow down').replace('stamina recovers much slower', 'you are slow and weak') }))];
   if (thermo.warnings().some((x) => x.id === 'cold')) w.forEach((x) => { if (x.id === 'cold') x.text = x.text.replace('stamina recovers slower', 'you move slower').replace('find a fire', 'find somewhere warm'); });
+  // Thirst (#167), in Level 1's words: the cause and the fix (Q from the bottle, or the clean standpipe).
+  if (hydration.value <= 50) {
+    const fix = (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the dripping standpipe in the pump room (E)';
+    w.push({ id: 'thirst', level: hydration.value <= 25 ? 2 : 1, text: `${hydration.value <= 25 ? 'Dehydrated: you are slow and weak' : 'Thirsty: you tire and slow down'}. ${fix}` });
+  }
+  w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
-  const kit = [`packed lunch${pack.lunch ? ` ×${nutrition.food.packedLunch}` : ' (lost!)'}`, pack.dryClothes ? 'dry clothes (X)' : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
-  packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Tab notes`;
+  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `packed lunch${pack.lunch ? ` ×${nutrition.food.packedLunch}` : ' (lost!)'}`, `trail snack ×${nutrition.food.trailSnack ?? 0}`, `chocolate bar ×${nutrition.food.chocolateBar ?? 0}`, pack.dryClothes ? 'dry clothes (X)' : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
+  packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
 }
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
 
@@ -198,9 +258,17 @@ function renderNotes() {
 const interactables = () => {
   const list = [];
   if (!pack.lunch) list.push({ id: 'lunch', obj: map.props.lunch, text: 'E · pick up your packed lunch' });
+  if (pack.waterL == null) list.push({ id: 'bottle', obj: water.bottle, text: 'E · pick up the sealed water bottle', reach: 2.2 });
+  list.push({ id: 'standpipe', pos: water.spout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });
+  for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
   if (!collapsed && !career.entranceCollapses) list.push({ id: 'stair', pos: map.props.entrance.position, text: 'E · climb back up the stair to the street', reach: 3 });
+  // Last, so anything real in the water (the fur on its grate) wins the prompt: the foul culvert water (#167).
+  if (thermo.inWater !== 'dry') {
+    const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
+    list.push({ id: 'foul', pos: new THREE.Vector3(player.position.x + f.x * 1.1, 0, player.position.z + f.z * 1.1), text: 'E · drink the culvert water' });
+  }
   return list;
 };
 let target = null;
@@ -222,6 +290,20 @@ function interact() {
   if (target.id === 'lunch') {
     pack.lunch = true; nutrition.food.packedLunch = 1; map.props.lunch.visible = false;
     toast('Your packed lunch. It must have flown out of your pack when the stair went. (Z to eat)'); log('pickup', { item: 'packed lunch' });
+  } else if (target.id.startsWith('food:')) {
+    const f = L01_FOODS.find((x) => `food:${x.id}` === target.id);
+    foundFood.add(f.id); nutrition.food[f.kind] = (nutrition.food[f.kind] ?? 0) + 1; foodProps[f.id].obj.visible = false;
+    toast(f.toast); log('pickup', { item: f.name, where: f.where });
+  } else if (target.id === 'bottle') {
+    pack.waterL = L01_WATER.bottleL; water.bottle.visible = false;
+    toast(`A sealed bottle of water, ${L01_WATER.bottleL} L. Into the pack. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottleL });
+  } else if (target.id === 'standpipe') {
+    const r = hydration.drinkSource('standpipe', L01_WATER.standpipeGulp);
+    toast(`You cup your hands under the tap and drink. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
+    log('drink', { src: 'standpipe', gain: r.gain, before: Math.round(hydration.value) });
+  } else if (target.id === 'foul') {
+    toast('Too foul to drink: oily, stagnant culvert water. Find clean water: the standpipe in the pump room drips clean.', 5);
+    log('refused-water', { src: 'culvert' });
   } else if (target.id === 'fur') {
     pack.furSample = { kind: 'fur', eventId: `fur-${seed}-${layout.trace.x}-${layout.trace.y}` }; map.props.fur.visible = false;
     toast('A tuft of coarse, oily fur, caught on the grate. Not a raccoon. Into the sample pouch.'); log('pickup', { item: 'fur sample', optionalEvidence: true });
@@ -233,8 +315,16 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyZ') {
     const r = nutrition.eat();
-    toast(r ? `You eat your ${r.name.toLowerCase()}. Better. (+${r.energy} energy)` : pack.lunch ? 'Nothing left to eat.' : 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.');
-    if (r) log('eat', { food: r.name });
+    toast(r ? `You eat your ${r.name.toLowerCase()}. +${r.energy} HUNGER back over the next ${NUTRITION.absorbTime} seconds.` : nutrition.foodLeft === 0 && !pack.lunch ? 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.' : 'Nothing left to eat.', 5);
+    if (r) log('eat', { food: r.name, energy: r.energy, before: Math.round(nutrition.energy) });
+  }
+  if (e.code === 'KeyQ') {
+    if (pack.waterL == null) toast('No water on you: your bottle is by the stair. The pump-room standpipe is clean (E).');
+    else {
+      const r = hydration.drink();
+      toast(r.ok ? `A swallow of cold water. +${Math.round(HYDRATION.sip * HYDRATION.perLitre)} THIRST back over ${HYDRATION.absorbTime} s. ${pack.waterL.toFixed(2)} L left.` : 'The bottle is empty. The pump-room standpipe is clean (E).', 4);
+      if (r.ok) log('drink', { src: 'bottle', left: pack.waterL, before: Math.round(hydration.value) });
+    }
   }
   if (e.code === 'KeyX') {
     if (!pack.dryClothes) toast('You already changed into your dry clothes.');
@@ -254,6 +344,7 @@ function maybeCollapse() {
   map.collapse();
   shake = 0.9;
   audio.rumble();
+  fear.scare(FEAR_COLLAPSE, 'the stair caved in');
   toast('With a roar, the stairway behind you caves in. Dust everywhere. You\'ll have to find another way out.', 7);
   log('entrance-collapsed', {});
 }
@@ -296,14 +387,21 @@ function escape(via) {
   endScreen.classList.remove('hidden');
   if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
 }
-function die() {
+// Blackout causes (#169): the end screen names what did it.
+const BLACKOUT = {
+  cold: { career: 'hypothermia', log: 'hypothermia (critical cold in the deep culvert)', line: 'The cold water took everything you had.' },
+  hunger: { career: 'starvation', log: 'hunger (no food left in you)', line: 'You ran out of food. Your legs gave out in the dark.' },
+  thirst: { career: 'dehydration', log: 'thirst (no water left in you)', line: 'You ran out of water. Your head swam and the tunnel went black.' },
+};
+function die(cause = 'cold') {
   if (ended) return;
   ended = true;
-  const r = career.die('hypothermia');
+  const B = BLACKOUT[cause] ?? BLACKOUT.cold;
+  const r = career.die(B.career);
   saveCareer();
-  log('death', { cause: 'hypothermia (critical cold in the deep culvert)', tutorialRetry: r?.tutorialRetry });
+  log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
   document.exitPointerLock?.();
-  endScreen.innerHTML = `<div><b class="t">YOU BLACKED OUT</b><br><i>The cold water took everything you had.</i><br><br>` +
+  endScreen.innerHTML = `<div><b class="t">YOU BLACKED OUT</b><br><i>${B.line}</i><br>Cause: ${cause === 'cold' ? 'cold' : cause}.<br><br>` +
     (r?.tutorialRetry ? `This is the tutorial: you'll start again at the tunnel entry with the same kit.<br>No extra trip fee. Cash: ${formatCAD(career.ledger.cash)}.` : `The attempt is over. Cash: ${formatCAD(career.ledger.cash)}.`) +
     `<br><br><b id="l01-retry" style="cursor:pointer">Click to go back down</b></div>`;
   endScreen.classList.remove('hidden');
@@ -319,7 +417,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br><br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
-  `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
+  `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
   `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a></small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
@@ -356,23 +454,36 @@ function exportTrace() {
 }
 
 // ---- simulation ----------------------------------------------------------------------------------
-let wasExposed = false, warnedVeryCold = false;
+let wasExposed = false, warnedVeryCold = false, wasDeprived = false, draining = false, coldDebt = 0;
 let lastBand = thermo.band, lastSurface = 'dry', lastHeat = null;
 function simulate(dt) {
   if (ended || !input.locked) return;
   simTime += dt;
   player.update(dt);
   thermo.update(dt);
+  hydration.update(dt);
   nutrition.update(dt);
   // Hunger and cold slow you a little (capability; the GDD's floor still applies in the player).
-  player.thermalPenalty = thermo.coldDeficit * 0.25 + nutrition.hungerDeficit * 0.15;
+  player.thermalPenalty = thermo.coldDeficit * 0.25 + nutrition.hungerDeficit * 0.15 + hydration.thirstDeficit * 0.15;   // thirst slows you too (#167)
   if (exposed() && !wasExposed) log('exposure', { core: +thermo.core.toFixed(2), surface: thermo.inWater });
   if (thermo.band === 'very cold' && !warnedVeryCold) { warnedVeryCold = true; log('warning', { text: 'very cold' }); }
   wasExposed = exposed();
-  if (exposed()) health = Math.max(0, health - EXPOSURE.drain * dt);
-  else if (thermo.inWater === 'dry') health = Math.min(100, health + EXPOSURE.recover * dt * (thermo.nearHeat ? 2 : 1));
-  if (health <= 0) { die(); return; }
+  // Health (shared path): critical cold in the water, and empty food/water reserves (#169), drain it.
+  // Health the cold took comes back quickly once you're out of the water (as before); health hunger or
+  // thirst took comes back slowly, and only once you're fed and watered.
+  const dep = deprivation.step(dt, { hurtElsewhere: exposed() });
+  draining = exposed() || dep.delta < 0;
+  if (exposed()) { const d = Math.min(health, EXPOSURE.drain * dt); health -= d; coldDebt += d; }
+  else if (thermo.inWater === 'dry' && coldDebt > 0) { const r = Math.min(coldDebt, 100 - health, EXPOSURE.recover * dt * (thermo.nearHeat ? 2 : 1)); health += r; coldDebt -= r; }
+  health = Math.max(0, Math.min(100, health + dep.delta));
+  if (dep.causes.length && !wasDeprived) log('deprived', { causes: dep.causes, health: Math.round(health) });
+  if (!dep.causes.length && wasDeprived) log('deprivation-ended', { health: Math.round(health) });
+  wasDeprived = dep.causes.length > 0;
+  if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   creature.update(dt);
+  fear.update(dt);
+  fear.applySway(dt);                                  // after the player sets the view (screen share only)
+  if (fearBand(fear.value) !== lastFearBand) { lastFearBand = fearBand(fear.value); log('fear', { band: lastFearBand, value: Math.round(fear.value), why: fear.reasons?.join(', ') ?? '' }); }
   photo.update(dt);
   maybeCollapse();
   // Landmarks and places (S04 navigation: they go in your field notes).
@@ -394,6 +505,7 @@ function simulate(dt) {
 let lastHunger = nutrition.band;
 function present(dt) {
   flashlight.update(dt);
+  water.update(dt);              // the standpipe's drip
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
   pickTarget();
@@ -435,6 +547,6 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
-  get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
+window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+  deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
+  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
