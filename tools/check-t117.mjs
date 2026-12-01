@@ -5,7 +5,7 @@
 //  2. walking, then sprinting, into a tunnel wall: no snap on contact, then perfectly still;
 //  3. sliding along the wall at an angle: no snaps;
 //  4. stepping up onto something low (if the level has one): the eye glides up, no jump.
-// Writes a chart of per-frame camera movement (drawn vs raw sim) and a screenshot at the wall.
+// Writes a chart of per-frame camera movement (drawn vs raw sim).
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -80,9 +80,14 @@ const wall = await page.evaluate(() => { const yaw = -Math.PI / 2; return { yaw,
 const walkIn = await page.evaluate((yaw) => __play(432, ['KeyW'], yaw), wall.yaw);
 const sprintIn = await page.evaluate((yaw) => __play(288, ['KeyW', 'ShiftLeft'], yaw), wall.yaw);
 const tail = sprintIn.drawn.slice(-200);
-await page.evaluate(() => { __l01.sim.present(0, 0); });
-await page.evaluate(() => { const g = __l01; g.renderer.render(g.scene, g.camera); });
-await page.screenshot({ path: `${out}/01-pressed-against-a-tunnel-wall.png` });
+// What you SEE when pressed against it: the nearest visible surface straight ahead vs the wall you're touching.
+const seen = await page.evaluate(() => {
+  const g = __l01, T = g.THREE; g.camera.updateMatrixWorld();
+  const cam = g.camera.position.clone(), dir = new T.Vector3(); g.camera.getWorldDirection(dir);
+  const hit = new T.Raycaster(cam, dir, 0, 50).intersectObjects(g.scene.children, true).find((h) => h.object.isMesh && h.object.visible && !/photo-camera/.test(h.object.name));
+  return { touching: +__wallAhead(g.player.yaw).toFixed(2), visibleAt: hit ? +hit.distance.toFixed(2) : null, surface: hit?.object.name ?? null, cam: cam.toArray().map((v) => +v.toFixed(2)) };
+});
+check('pressed against the wall you SEE the wall right in front of you (the view never clips through it)', seen.visibleAt != null && seen.visibleAt <= seen.touching + 0.05 && seen.visibleAt > 0.1, seen);
 check('walking, then sprinting, straight into a tunnel wall: no snap on contact (no frame moves more than a stride) and the view then stays perfectly still',
   Math.max(...walkIn.drawn, ...sprintIn.drawn) <= 6.0 / 144 * 1.1 && Math.max(...tail) < 1e-5, { wallWasM: +wall.dist.toFixed(2), maxStepWalk: +Math.max(...walkIn.drawn).toFixed(4), maxStepSprint: +Math.max(...sprintIn.drawn).toFixed(4), stillAfter: Math.max(...tail) });
 
@@ -119,7 +124,7 @@ await page.evaluate(({ free, walkIn }) => {
   x.fillStyle = '#ddd'; x.fillText('Walking, then sprinting, into a tunnel wall: smooth stop, then still (no snap)', 40, 270);
   plot(walkIn.drawn, 280, 170, '#5e5', 170 / Math.max(...walkIn.drawn));
 }, { free, walkIn });
-await page.screenshot({ path: `${out}/02-camera-motion-chart.png` });
+await page.screenshot({ path: `${out}/01-camera-motion-chart.png` });
 
 check('no page errors', errors.length === 0, errors);
 await browser.close();
