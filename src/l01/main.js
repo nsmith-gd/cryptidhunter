@@ -513,7 +513,8 @@ function present(dt) {
   if (gymPanel && Math.floor(simTime * 4) !== Math.floor((simTime - dt) * 4)) gymPanel.render();
   pixels.frame(() => renderer.render(scene, camera));
 }
-const sim = new FixedStepLoop({ simulate, present, tracked: () => [player] });
+// The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
+const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => sim.frame(clock.getDelta()));
 gymPanel?.render();

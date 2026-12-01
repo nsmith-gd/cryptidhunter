@@ -13,6 +13,7 @@ export const PLAYER = {
   accel: 14,             // ground acceleration toward target speed
   gravity: 20,
   crouchLerp: 10,        // how fast the camera drops/rises
+  stepEase: 14,          // how fast the eye catches up after stepping up onto a ledge (no snap, #117)
   stepHeight: 0.36,      // ledges up to this tall (boardwalks, stairs) are stepped onto
   mouseSens: 0.0022,
   // Stamina (0..1).
@@ -44,6 +45,7 @@ export class Player {
     this.pitch = 0;
     this.height = PLAYER.standHeight;   // current collision height
     this.eyeHeight = PLAYER.standHeight - PLAYER.eyeOffset; // smoothed camera height
+    this.stepLag = 0;          // eye offset after a step-up, easing back to 0 (the body steps, the view glides)
     this.crouching = false;
     this.sprinting = false;
     this.grounded = true;
@@ -114,6 +116,7 @@ export class Player {
 
     this.moveAxis('x', this.velocity.x * dt);
     this.moveAxis('z', this.velocity.z * dt);
+    this.depenetrate(dt);
     const wasOnTerrain = this.onTerrain;
     this.grounded = false;
     this.moveAxis('y', this.velocity.y * dt);
@@ -129,7 +132,9 @@ export class Player {
     // Camera.
     const targetEye = this.eyeOverride ?? (this.height - PLAYER.eyeOffset);   // eyeOverride: swimming / sitting in a boat (#139)
     this.eyeHeight += (targetEye - this.eyeHeight) * (1 - Math.exp(-PLAYER.crouchLerp * dt));
-    this.camera.position.set(this.position.x, this.position.y + this.eyeHeight, this.position.z);
+    this.stepLag *= Math.exp(-PLAYER.stepEase * dt);
+    if (Math.abs(this.stepLag) < 1e-4) this.stepLag = 0;
+    this.camera.position.set(this.position.x, this.position.y + this.eyeHeight + this.stepLag, this.position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
   }
 
@@ -196,21 +201,49 @@ export class Player {
     if (rise <= 0 || rise > PLAYER.stepHeight || this.velocity.y > 0.5) return false;
     const lifted = this.bodyBox(new THREE.Vector3(this.position.x, c.max.y + 1e-3, this.position.z));
     if (this.colliders.some((o) => o.intersectsBox(lifted))) return false;
+    this.stepLag -= c.max.y + 1e-3 - this.position.y;   // the eye stays put this frame and eases up
     this.position.y = c.max.y + 1e-3;
     this.velocity.y = 0;
     return true;
   }
 
+  // Already inside something (see moveAxis): ease out sideways along the shallower way, at most
+  // `rate` m/s, so the view never jumps.
+  depenetrate(dt, rate = 2) {
+    const box = this.bodyBox(); box.min.y += 0.01;
+    for (const c of this.colliders) {
+      if (!c.intersectsBox(box)) continue;
+      const px = Math.min(box.max.x - c.min.x, c.max.x - box.min.x), pz = Math.min(box.max.z - c.min.z, c.max.z - box.min.z);
+      const axis = px <= pz ? 'x' : 'z', pen = Math.min(px, pz);
+      const cc = (c.min[axis] + c.max[axis]) / 2, me = this.position[axis];
+      this.position[axis] += Math.sign(me - cc || 1) * Math.min(pen + 1e-3, rate * dt);
+      this.bodyBox(this.position, this.height, box); box.min.y += 0.01;
+    }
+  }
+
   // Move along one axis, then push out of any overlapping collider along that axis.
+  // A collider you were ALREADY inside before this move (spawned into it, stood up under it, a prop
+  // placed on you) never shoves you: pushing out along this axis could fling you across it, or up
+  // onto it, in one frame. Moving deeper into it is refused, moving out is allowed, and depenetrate()
+  // eases you clear (#117).
   moveAxis(axis, delta) {
     if (delta === 0) return;
+    const eps = 1e-4;
+    const shrink = (b) => { for (const a of ['x', 'y', 'z']) if (a !== axis) { b.min[a] += eps; b.max[a] -= eps; } return b; };
+    const before = shrink(this.bodyBox());
     this.position[axis] += delta;
     const box = this.bodyBox();
-    // Shrink slightly on the other axes so touching faces don't count as overlap.
-    const eps = 1e-4;
+    const depth = (bb, c) => Math.min(bb.max[axis] - c.min[axis], c.max[axis] - bb.min[axis]);
     for (const c of this.colliders) {
-      const b = box.clone();
-      for (const a of ['x', 'y', 'z']) if (a !== axis) { b.min[a] += eps; b.max[a] -= eps; }
+      if (c.intersectsBox(before)) {
+        const now = shrink(box.clone());
+        if (c.intersectsBox(now) && depth(now, c) > depth(before, c) + 1e-9) {
+          this.position[axis] -= delta; this.velocity[axis] = 0; this.bodyBox(this.position, this.height, box);
+        }
+        continue;
+      }
+      // Shrink slightly on the other axes so touching faces don't count as overlap.
+      const b = shrink(box.clone());
       if (!c.intersectsBox(b)) continue;
       if (axis !== 'y' && this.tryStepUp(c)) { this.bodyBox(this.position, this.height, box); continue; }
       if (delta > 0) this.position[axis] -= (b.max[axis] + eps) - c.min[axis];
