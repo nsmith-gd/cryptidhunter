@@ -50,8 +50,8 @@ await page.goto(BASE);
 await page.waitForSelector('#main-menu');
 const m0 = await atMenu();
 await page.screenshot({ path: `${out}/01-main-menu.png` });
-check('the menu: one obvious PLAY LEVEL 1 button on screen, then a labelled list of 3 test areas (gyms); nothing else to click, no outdoor game behind it',
-  m0.play && /PLAY LEVEL 1/.test(m0.playText) && m0.gyms.length === 3 && m0.gyms.every((g) => g.visible) && m0.clickable === 4 && !m0.outdoorGame && !m0.hud, m0);
+check('the menu: NEW CAREER and a PLAY LEVEL 1 quick test on screen, then a labelled list of 3 test areas (gyms); nothing else to click, no outdoor game behind it',
+  m0.play && /PLAY LEVEL 1/.test(m0.playText) && m0.gyms.length === 3 && m0.gyms.every((g) => g.visible) && m0.clickable === 5   /* + NEW CAREER (#176) */ && !m0.outdoorGame && !m0.hud, m0);
 
 // 2) PLAY reaches Level 1, Esc shows the way back, and it works.
 await Promise.all([page.waitForNavigation(), page.click('#play-level1')]);

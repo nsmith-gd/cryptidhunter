@@ -1,14 +1,16 @@
-import { savedCareer } from './save/careerSummary.js';
-
 // Main menu (#111): the first screen at the site root. One obvious way to start a hunt, the test
 // areas (gyms) set apart and labelled in plain words, and every place links back here.
 // The outdoor prototype (the old Pine Hollow hunt and its maps) loads only when chosen (?outdoor or
 // any ?map=...), so the menu itself is instant and never shows the outdoor HUD behind it.
 
+import { Camp } from './hunt/camp.js';
+import { hasCareer, startNewCareer, careerLine } from './career/newCareer.js';
+import { savedCareer } from './save/careerSummary.js';
+
 export const MENU_ITEMS = {
-  // #178: resume the saved career (the real save) in the Level 1 tunnels; disabled until one exists.
-  continue: { id: 'continue-career', href: 'tunnel.html?continue', label: 'CONTINUE', none: 'no career yet' },
-  play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1', sub: 'Cabbagetown Tunnels · your first hunt: get out alive, and get the photo' },
+  // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
+  continue: { id: 'continue-career', href: 'tunnel.html?continue', label: 'CONTINUE CAREER', none: 'no career yet' },
+  play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1 · quick test', sub: 'a throwaway run of the Cabbagetown tunnels · never touches your career' },
   gyms: [
     { id: 'gym-level1', href: 'tunnel.html?gym', label: 'Level 1 tunnel gym', sub: 'the same tunnels on a fixed layout, with a test readout (F9 resets)' },
     { id: 'gym-creature', href: 'gyms/creature.html', label: 'Creature gym', sub: 'look at the tunnel monster designs up close' },
@@ -22,14 +24,20 @@ const CSS = `
 #main-menu .box { width: min(560px, calc(100vw - 32px)); padding: 24px 0; }
 #main-menu h1 { font-size: 30px; letter-spacing: 6px; margin: 0 0 4px; color: #f2ead2; }
 #main-menu .tag { color: #998f78; margin-bottom: 28px; }
-#main-menu a.play { display: block; padding: 16px; background: #ffd88a; color: #1a140c; font: bold 20px monospace; letter-spacing: 3px; text-decoration: none; border: 1px solid #7a6440; }
-#main-menu a.play:hover, #main-menu a.play:focus { background: #ffe7b0; outline: 2px solid #fff; }
-#main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
-#main-menu a.cont { display: block; margin-top: 10px; padding: 10px; background: #2a241a; color: #ffe7b0; font: bold 16px monospace; letter-spacing: 3px; text-decoration: none; border: 1px solid #7a6440; }
-#main-menu a.cont:hover, #main-menu a.cont:focus { background: #3a3122; outline: 2px solid #fff; }
-#main-menu a.cont small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 2px; color: #d8c8a0; }
-#main-menu a.cont.disabled { background: #151412; color: #5a554c; border-color: #2e2b26; cursor: not-allowed; pointer-events: none; }
-#main-menu a.cont.disabled small { color: #5a554c; }
+#main-menu .big { display: block; width: 100%; box-sizing: border-box; padding: 16px; background: #ffd88a; color: #1a140c; font: bold 20px monospace; letter-spacing: 3px; text-decoration: none; border: 1px solid #7a6440; cursor: pointer; margin-bottom: 10px; }
+#main-menu .big:hover, #main-menu .big:focus { background: #ffe7b0; outline: 2px solid #fff; }
+#main-menu .big small, #main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
+#main-menu .big.alt { background: #cfe0b8; border-color: #5a6a40; }
+#main-menu .big.disabled { background: #1a1914; color: #5a554c; border-color: #2e2b26; cursor: not-allowed; pointer-events: none; }
+#main-menu .big.disabled small { color: #5a554c; }
+#main-menu a.play { display: block; padding: 10px; color: #ffd88a; font: bold 15px monospace; letter-spacing: 2px; text-decoration: none; border: 1px solid #7a644088; }
+#main-menu a.play:hover, #main-menu a.play:focus { border-color: #ffd88a; outline: none; }
+#ch-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: #000d; color: #ddd; font: 15px monospace; line-height: 1.7; text-align: center; }
+#ch-modal .card { width: min(560px, calc(100vw - 32px)); padding: 24px; border: 1px solid #7a6440; background: #120f0a; }
+#ch-modal .card b.t { font-size: 22px; letter-spacing: 5px; color: #f2ead2; }
+#ch-modal button { font: bold 15px monospace; padding: 8px 18px; margin: 14px 8px 0; cursor: pointer; border: 1px solid #7a6440; background: #2a2418; color: #eee; }
+#ch-modal button.go { background: #ffd88a; color: #1a140c; }
+#ch-modal .next { color: #998f78; font-size: 12px; margin-top: 14px; }
 #main-menu .how { color: #aaa; font-size: 12px; margin: 12px 0 30px; }
 #main-menu h2 { font-size: 13px; letter-spacing: 3px; color: #8fa8b8; margin: 0 0 2px; font-weight: normal; }
 #main-menu .gymnote { color: #777; font-size: 12px; margin-bottom: 8px; }
@@ -38,20 +46,21 @@ const CSS = `
 #main-menu a.gym small { color: #8a9aa6; }
 `;
 
-/** The Continue button: active with the saved career's cash and place, or greyed with 'no career yet'. */
+/** The Continue button (#178): active with the saved career's cash and place, or greyed with 'no career yet'. */
 export function continueHtml(career) {
   const c = MENU_ITEMS.continue;
-  if (!career) return `<a class="cont disabled" id="${c.id}" aria-disabled="true" tabindex="-1">${c.label}<small>${c.none}</small></a>`;
-  return `<a class="cont" id="${c.id}" href="${c.href}">${c.label}<small>${career.cashText} · ${career.where}</small></a>`;
+  if (!career) return `<a class="big alt disabled" id="${c.id}" aria-disabled="true" tabindex="-1">${c.label}<small>${c.none}</small></a>`;
+  return `<a class="big alt" id="${c.id}" href="${c.href}">${c.label}<small>${career.cashText} · ${career.where}</small></a>`;
 }
 
-/** The menu markup (pure, for tests). career: savedCareer() or null. */
+/** The menu markup (pure, for tests). career: savedCareer() (save/careerSummary.js) or null. */
 export function menuHtml({ career = null } = {}) {
   const p = MENU_ITEMS.play;
   return `<div class="box"><h1>CRYPTID HUNTER</h1><div class="tag">Toronto. Something lives under the park.</div>` +
-    `<a class="play" id="${p.id}" href="${p.href}">${p.label}<small>${p.sub}</small></a>` +
+    `<button class="big" id="new-career">NEW CAREER<small>$250 in savings, a hand-me-down kit, and the Cabbagetown tunnels</small></button>` +
     continueHtml(career) +
-    `<div class="how">Click the button, read the note, click again to start. Mouse to look, WASD to move.<br>Esc pauses; the pause screen has a link back here.</div>` +
+    `<a class="play" id="${p.id}" href="${p.href}">${p.label}<small>${p.sub}</small></a>` +
+    `<div class="how">Click, read, click again to start. Mouse to look, WASD to move.<br>Esc pauses; the pause screen has a link back here.</div>` +
     `<h2>TEST AREAS (GYMS)</h2><div class="gymnote">Rooms for testing pieces of the game. Each one has a ◀ Main menu link to come back.</div>` +
     MENU_ITEMS.gyms.map((g) => `<a class="gym" id="${g.id}" href="${g.href}">${g.label} <small>· ${g.sub}</small></a>`).join('') +
     `</div>`;
@@ -61,13 +70,38 @@ export function showMainMenu() {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
+  const camp = new Camp();   // the real save
   const m = document.createElement('div');
   m.id = 'main-menu';
-  m.innerHTML = menuHtml({ career: savedCareer() });
+  const career = savedCareer();      // null when missing or unreadable: Continue stays greyed out (#178)
+  m.innerHTML = menuHtml({ career });
   document.body.append(m);
   document.title = 'Cryptid Hunter';
-  m.querySelector('#play-level1').focus();
+  m.querySelector('#new-career').onclick = () => newCareerFlow(camp);
+  window.__menu = { camp, get cash() { return camp.ledger.cash; } };   // for the checks
+  (career ? m.querySelector('#continue-career') : m.querySelector('#new-career')).focus();
   return m;
+}
+
+// ---- New Career (#176): confirm (if a career exists), reset the save, then the tunnels ----
+// The premise cards are shown in the tunnels themselves (#177: four cards on a new career's first trip,
+// then the briefing), so New Career goes straight there rather than showing a second set here.
+function modal(html) {
+  document.getElementById('ch-modal')?.remove();
+  const d = document.createElement('div');
+  d.id = 'ch-modal';
+  d.innerHTML = `<div class="card">${html}</div>`;
+  document.body.append(d);
+  return d;
+}
+export function newCareerFlow(camp, { go = (href) => location.assign(href) } = {}) {
+  const begin = () => { startNewCareer(camp); document.getElementById('ch-modal')?.remove(); go('tunnel.html'); };
+  if (!hasCareer(camp)) { begin(); return; }
+  const d = modal(`<b class="t">NEW CAREER?</b><br><br>Start a new career? Your current career will be lost.<br><small>(${careerLine(camp)})</small><br>` +
+    `<button id="nc-cancel">Cancel</button><button id="nc-start" class="go">Start</button>`);
+  d.querySelector('#nc-cancel').onclick = () => d.remove();
+  d.querySelector('#nc-start').onclick = begin;
+  d.querySelector('#nc-cancel').focus();
 }
 
 /** A small fixed "◀ Main menu" link for every other page. */

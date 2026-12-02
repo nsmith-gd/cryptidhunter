@@ -2,8 +2,7 @@
 // once a career exists it resumes the saved career in the L01 tunnels with the same cash and L01 state,
 // no premise cards and no second $25 for a resumed attempt (also after a reload, after a blackout, and
 // with the collapse gone once Level 1 is cleared). A missing or corrupt save leaves Continue disabled
-// and nothing throws. A career is started the way New Career will start one (#176): straight into the
-// tunnels on the real save. Run: npm run build && node tools/check-t178.mjs [outDir]
+// and nothing throws. The career is started with the menu's NEW CAREER (#176). Run: npm run build && node tools/check-t178.mjs [outDir]
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -38,8 +37,8 @@ const fresh = await menu();
 await page.screenshot({ path: `${out}/01-fresh-save-continue-greyed-out.png` });
 check('fresh save: Continue is greyed out and says "no career yet"', fresh.disabled && !fresh.href && /no career yet/.test(fresh.text), fresh);
 
-// 2. Start a career (New Career's path: the real save, straight into the tunnels), walk a little.
-await page.goto(`${root}tunnel.html`);
+// 2. NEW CAREER (#176): the real save, straight into the tunnels; walk a little.
+await Promise.all([page.waitForURL(/tunnel\.html/), page.click('#new-career')]);
 const started = await inTunnel();
 await page.evaluate(() => { while (__l01.overlayStage === 'setup') document.querySelector('#l01-overlay').click();
   const L = __l01; L.renderer.setAnimationLoop(null); L.input.locked = true; document.querySelector('#l01-overlay').classList.add('hidden');
