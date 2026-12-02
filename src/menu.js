@@ -5,8 +5,11 @@
 
 import { Camp } from './hunt/camp.js';
 import { hasCareer, startNewCareer, careerLine } from './career/newCareer.js';
+import { savedCareer } from './save/careerSummary.js';
 
 export const MENU_ITEMS = {
+  // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
+  continue: { id: 'continue-career', href: 'tunnel.html?continue', label: 'CONTINUE CAREER', none: 'no career yet' },
   play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1 · quick test', sub: 'a throwaway run of the Cabbagetown tunnels · never touches your career' },
   gyms: [
     { id: 'gym-level1', href: 'tunnel.html?gym', label: 'Level 1 tunnel gym', sub: 'the same tunnels on a fixed layout, with a test readout (F9 resets)' },
@@ -25,6 +28,8 @@ const CSS = `
 #main-menu .big:hover, #main-menu .big:focus { background: #ffe7b0; outline: 2px solid #fff; }
 #main-menu .big small, #main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
 #main-menu .big.alt { background: #cfe0b8; border-color: #5a6a40; }
+#main-menu .big.disabled { background: #1a1914; color: #5a554c; border-color: #2e2b26; cursor: not-allowed; pointer-events: none; }
+#main-menu .big.disabled small { color: #5a554c; }
 #main-menu a.play { display: block; padding: 10px; color: #ffd88a; font: bold 15px monospace; letter-spacing: 2px; text-decoration: none; border: 1px solid #7a644088; }
 #main-menu a.play:hover, #main-menu a.play:focus { border-color: #ffd88a; outline: none; }
 #ch-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: #000d; color: #ddd; font: 15px monospace; line-height: 1.7; text-align: center; }
@@ -41,12 +46,19 @@ const CSS = `
 #main-menu a.gym small { color: #8a9aa6; }
 `;
 
-/** The menu markup (pure, for tests). career: null, or { line } when a career is on the save. */
+/** The Continue button (#178): active with the saved career's cash and place, or greyed with 'no career yet'. */
+export function continueHtml(career) {
+  const c = MENU_ITEMS.continue;
+  if (!career) return `<a class="big alt disabled" id="${c.id}" aria-disabled="true" tabindex="-1">${c.label}<small>${c.none}</small></a>`;
+  return `<a class="big alt" id="${c.id}" href="${c.href}">${c.label}<small>${career.cashText} · ${career.where}</small></a>`;
+}
+
+/** The menu markup (pure, for tests). career: savedCareer() (save/careerSummary.js) or null. */
 export function menuHtml({ career = null } = {}) {
   const p = MENU_ITEMS.play;
   return `<div class="box"><h1>CRYPTID HUNTER</h1><div class="tag">Toronto. Something lives under the park.</div>` +
     `<button class="big" id="new-career">NEW CAREER<small>$250 in savings, a hand-me-down kit, and the Cabbagetown tunnels</small></button>` +
-    (career ? `<a class="big alt" id="continue-career" href="tunnel.html">CONTINUE CAREER<small>${career.line}</small></a>` : '') +
+    continueHtml(career) +
     `<a class="play" id="${p.id}" href="${p.href}">${p.label}<small>${p.sub}</small></a>` +
     `<div class="how">Click, read, click again to start. Mouse to look, WASD to move.<br>Esc pauses; the pause screen has a link back here.</div>` +
     `<h2>TEST AREAS (GYMS)</h2><div class="gymnote">Rooms for testing pieces of the game. Each one has a ◀ Main menu link to come back.</div>` +
@@ -61,12 +73,13 @@ export function showMainMenu() {
   const camp = new Camp();   // the real save
   const m = document.createElement('div');
   m.id = 'main-menu';
-  m.innerHTML = menuHtml({ career: hasCareer(camp) ? { line: careerLine(camp) } : null });
+  const career = savedCareer();      // null when missing or unreadable: Continue stays greyed out (#178)
+  m.innerHTML = menuHtml({ career });
   document.body.append(m);
   document.title = 'Cryptid Hunter';
   m.querySelector('#new-career').onclick = () => newCareerFlow(camp);
   window.__menu = { camp, get cash() { return camp.ledger.cash; } };   // for the checks
-  (m.querySelector('#continue-career') ?? m.querySelector('#new-career')).focus();
+  (career ? m.querySelector('#continue-career') : m.querySelector('#new-career')).focus();
   return m;
 }
 

@@ -43,6 +43,7 @@ import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 //             the real save; F9 or Shift+Backspace restarts the level from scratch. `npm run play`)
 //      ?survival=fast (#169 test option: hunger (and thirst) run to empty in about a minute, health drains faster)
 //      ?creature=a|b|c|proxy (#174: the creature's look; default a, the proposed favourite)
+//      ?continue (#178: the main menu's Continue: the saved career, straight to the briefing)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
@@ -472,7 +473,8 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
 // story cards (the neighbour's sighting, the Crier's offer, $250 and the hand-me-down kit, the job);
 // Click / Space / E advances, the last hands over to the briefing, the next click starts. A Continue,
 // a reload mid-attempt and a retry after a blackout go straight to the briefing.
-let overlayStage = showPremise({ entry, career }) ? 'setup' : 'brief';
+const CONTINUE = !FIXTURED && q.has('continue');     // #178: resumed from the menu's Continue: never the premise
+let overlayStage = !CONTINUE && showPremise({ entry, career }) ? 'setup' : 'brief';
 let premiseCard = 0;
 const premiseArgs = { sightingImg: blurrySighting(), cash: career.ledger.cash + (entry.charged ?? 0) };
 overlay.innerHTML = overlayStage === 'setup' ? renderPremise(0, premiseArgs) : briefingHtml;

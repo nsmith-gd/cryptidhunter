@@ -55,7 +55,7 @@ await page.goto(BASE);
 await page.waitForSelector('#main-menu');
 const m0 = await menuState();
 await page.screenshot({ path: `${out}/01-menu-fresh-save.png` });
-check('fresh save: the menu offers NEW CAREER (no Continue yet)', m0.cont === null && await page.isVisible('#new-career'), m0);
+check('fresh save: the menu offers NEW CAREER (Continue greyed out: no career yet, #178)', /no career yet/.test(m0.cont ?? '') && await page.isVisible('#new-career'), m0);
 const t1 = await toTunnel('#new-career', true);
 check('NEW CAREER on a fresh save goes straight (no question) into the tunnels on the real save (no ?play/?gym), opening on the premise cards',
   t1.cards.length >= 1 && t1.url === '/tunnel.html' && t1.setup === 'setup', { cards: t1.cards, url: t1.url, setup: t1.setup });
