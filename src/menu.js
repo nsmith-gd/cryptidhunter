@@ -3,8 +3,11 @@
 // The outdoor prototype (the old Pine Hollow hunt and its maps) loads only when chosen (?outdoor or
 // any ?map=...), so the menu itself is instant and never shows the outdoor HUD behind it.
 
+import { Camp } from './hunt/camp.js';
+import { hasCareer, startNewCareer, careerLine, PREMISE_CARDS } from './career/newCareer.js';
+
 export const MENU_ITEMS = {
-  play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1', sub: 'Cabbagetown Tunnels · your first hunt: get out alive, and get the photo' },
+  play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1 · quick test', sub: 'a throwaway run of the Cabbagetown tunnels · never touches your career' },
   gyms: [
     { id: 'gym-level1', href: 'tunnel.html?gym', label: 'Level 1 tunnel gym', sub: 'the same tunnels on a fixed layout, with a test readout (F9 resets)' },
     { id: 'gym-creature', href: 'gyms/creature.html', label: 'Creature gym', sub: 'look at the tunnel monster designs up close' },
@@ -18,9 +21,18 @@ const CSS = `
 #main-menu .box { width: min(560px, calc(100vw - 32px)); padding: 24px 0; }
 #main-menu h1 { font-size: 30px; letter-spacing: 6px; margin: 0 0 4px; color: #f2ead2; }
 #main-menu .tag { color: #998f78; margin-bottom: 28px; }
-#main-menu a.play { display: block; padding: 16px; background: #ffd88a; color: #1a140c; font: bold 20px monospace; letter-spacing: 3px; text-decoration: none; border: 1px solid #7a6440; }
-#main-menu a.play:hover, #main-menu a.play:focus { background: #ffe7b0; outline: 2px solid #fff; }
-#main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
+#main-menu .big { display: block; width: 100%; box-sizing: border-box; padding: 16px; background: #ffd88a; color: #1a140c; font: bold 20px monospace; letter-spacing: 3px; text-decoration: none; border: 1px solid #7a6440; cursor: pointer; margin-bottom: 10px; }
+#main-menu .big:hover, #main-menu .big:focus { background: #ffe7b0; outline: 2px solid #fff; }
+#main-menu .big small, #main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
+#main-menu .big.alt { background: #cfe0b8; border-color: #5a6a40; }
+#main-menu a.play { display: block; padding: 10px; color: #ffd88a; font: bold 15px monospace; letter-spacing: 2px; text-decoration: none; border: 1px solid #7a644088; }
+#main-menu a.play:hover, #main-menu a.play:focus { border-color: #ffd88a; outline: none; }
+#ch-modal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: #000d; color: #ddd; font: 15px monospace; line-height: 1.7; text-align: center; }
+#ch-modal .card { width: min(560px, calc(100vw - 32px)); padding: 24px; border: 1px solid #7a6440; background: #120f0a; }
+#ch-modal .card b.t { font-size: 22px; letter-spacing: 5px; color: #f2ead2; }
+#ch-modal button { font: bold 15px monospace; padding: 8px 18px; margin: 14px 8px 0; cursor: pointer; border: 1px solid #7a6440; background: #2a2418; color: #eee; }
+#ch-modal button.go { background: #ffd88a; color: #1a140c; }
+#ch-modal .next { color: #998f78; font-size: 12px; margin-top: 14px; }
 #main-menu .how { color: #aaa; font-size: 12px; margin: 12px 0 30px; }
 #main-menu h2 { font-size: 13px; letter-spacing: 3px; color: #8fa8b8; margin: 0 0 2px; font-weight: normal; }
 #main-menu .gymnote { color: #777; font-size: 12px; margin-bottom: 8px; }
@@ -29,12 +41,14 @@ const CSS = `
 #main-menu a.gym small { color: #8a9aa6; }
 `;
 
-/** The menu markup (pure, for tests). */
-export function menuHtml() {
+/** The menu markup (pure, for tests). career: null, or { line } when a career is on the save. */
+export function menuHtml({ career = null } = {}) {
   const p = MENU_ITEMS.play;
   return `<div class="box"><h1>CRYPTID HUNTER</h1><div class="tag">Toronto. Something lives under the park.</div>` +
+    `<button class="big" id="new-career">NEW CAREER<small>$250 in savings, a hand-me-down kit, and the Cabbagetown tunnels</small></button>` +
+    (career ? `<a class="big alt" id="continue-career" href="tunnel.html">CONTINUE CAREER<small>${career.line}</small></a>` : '') +
     `<a class="play" id="${p.id}" href="${p.href}">${p.label}<small>${p.sub}</small></a>` +
-    `<div class="how">Click the button, read the note, click again to start. Mouse to look, WASD to move.<br>Esc pauses; the pause screen has a link back here.</div>` +
+    `<div class="how">Click, read, click again to start. Mouse to look, WASD to move.<br>Esc pauses; the pause screen has a link back here.</div>` +
     `<h2>TEST AREAS (GYMS)</h2><div class="gymnote">Rooms for testing pieces of the game. Each one has a ◀ Main menu link to come back.</div>` +
     MENU_ITEMS.gyms.map((g) => `<a class="gym" id="${g.id}" href="${g.href}">${g.label} <small>· ${g.sub}</small></a>`).join('') +
     `</div>`;
@@ -44,13 +58,45 @@ export function showMainMenu() {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
+  const camp = new Camp();   // the real save
   const m = document.createElement('div');
   m.id = 'main-menu';
-  m.innerHTML = menuHtml();
+  m.innerHTML = menuHtml({ career: hasCareer(camp) ? { line: careerLine(camp) } : null });
   document.body.append(m);
   document.title = 'Cryptid Hunter';
-  m.querySelector('#play-level1').focus();
+  m.querySelector('#new-career').onclick = () => newCareerFlow(camp);
+  window.__menu = { camp, get cash() { return camp.ledger.cash; } };   // for the checks
+  (m.querySelector('#continue-career') ?? m.querySelector('#new-career')).focus();
   return m;
+}
+
+// ---- New Career (#176): confirm (if a career exists), reset the save, the premise cards, the tunnels ----
+function modal(html) {
+  document.getElementById('ch-modal')?.remove();
+  const d = document.createElement('div');
+  d.id = 'ch-modal';
+  d.innerHTML = `<div class="card">${html}</div>`;
+  document.body.append(d);
+  return d;
+}
+export function newCareerFlow(camp, { go = (href) => location.assign(href) } = {}) {
+  const begin = () => { startNewCareer(camp); showPremise(0, go); };
+  if (!hasCareer(camp)) { begin(); return; }
+  const d = modal(`<b class="t">NEW CAREER?</b><br><br>Start a new career? Your current career will be lost.<br><small>(${careerLine(camp)})</small><br>` +
+    `<button id="nc-cancel">Cancel</button><button id="nc-start" class="go">Start</button>`);
+  d.querySelector('#nc-cancel').onclick = () => d.remove();
+  d.querySelector('#nc-start').onclick = begin;
+  d.querySelector('#nc-cancel').focus();
+}
+function showPremise(i, go) {
+  const c = PREMISE_CARDS[i];
+  if (!c) { document.getElementById('ch-modal')?.remove(); go('tunnel.html'); return; }
+  const last = i === PREMISE_CARDS.length - 1;
+  const d = modal(`<b class="t">${c.title}</b><br><br>${c.body.map((x) => `<p>${x}</p>`).join('')}` +
+    `<button id="premise-next" class="go">${last ? 'Go down the stair' : 'Continue'}</button><div class="next">${i + 1} / ${PREMISE_CARDS.length} · click, Space or Enter</div>`);
+  d.dataset.card = String(i);
+  d.querySelector('#premise-next').onclick = (e) => { e.stopPropagation(); showPremise(i + 1, go); };
+  d.querySelector('#premise-next').focus();   // focused, so Space or Enter press it too
 }
 
 /** A small fixed "◀ Main menu" link for every other page. */

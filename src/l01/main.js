@@ -267,7 +267,7 @@ function renderNotes() {
   const places = [...found];
   notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? places.join(', ') : 'none yet'}<br>` +
     `Cash: ${formatCAD(career.ledger.cash)} · trip cost ${formatCAD(L01.tripCents)} (attempt ${career.s.open?.id ?? '-'})<br>` +
-    `Kit: ${L01.kit.join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
+    `Kit: ${(camp?.state.kit ?? L01.kit).join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
 }
 
 // ---- interactions -----------------------------------------------------------------------------
