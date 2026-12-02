@@ -22,6 +22,7 @@ import { Fear, FEAR } from '../hunt/fear.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
+import { backToMenuLink } from '../menu.js';   // #111
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
 import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 
@@ -391,7 +392,7 @@ function escape(via) {
     (backHome.lunch || backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
   endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}${retryLine}${homeLine}<br>` +
     `<small>Trip cost ${formatCAD(-st.expense)} · cash now <b>${formatCAD(career.ledger.cash)}</b> · ` +
-    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (r.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : debrief.lead ? '<a href="./" style="color:#9cf">Back to base</a>' : '<a href="./" style="color:#9cf">Back to base</a>'}</small></div>`;
+    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (r.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" style="color:#9cf">Main menu</a>'}</small></div>`;
   endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); openCamp(r.freeRetry); };
   if (r.freeRetry) {
     endScreen.classList.remove('hidden');
@@ -458,7 +459,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
   `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
-  `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a></small>` : ''}</div>`
+  `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch</small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
 // The set-up beat (#164): a fresh attempt opens on the newsletter with the blurry sighting and the
 // editor's offer; one click turns to the briefing, the next starts.
@@ -468,7 +469,11 @@ overlay.addEventListener('click', () => {
   if (overlayStage === 'setup') { overlayStage = 'brief'; overlay.innerHTML = briefingHtml; log('setup-read', {}); return; }
   if (entry.ok && !ended) input.requestLock();
 });
+// Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
+const menuLink = backToMenuLink();
+document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
+  menuLink.style.display = input.locked ? 'none' : '';
   overlay.classList.toggle('hidden', input.locked || ended);
   if (input.locked && !started) { started = true; log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
 });

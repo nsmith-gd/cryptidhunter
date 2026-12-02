@@ -71,7 +71,7 @@ check('the badge stays on screen with the camera raised', b3?.visible && b3.stat
 // ---- the outdoor game: battery runs flat ------------------------------------------------------------
 await page.goto(`http://localhost:${PORT}/`);
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-await page.goto(`http://localhost:${PORT}/`);
+await page.goto(`http://localhost:${PORT}/?outdoor`);   // the outdoor prototype is a menu choice since #111
 await page.waitForFunction(() => window.__game?.flashlight || window.__game, null, { timeout: 240000 });
 const hasFl = await page.evaluate(() => !!window.__game?.flashlight);
 if (hasFl) {
