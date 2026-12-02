@@ -40,7 +40,7 @@ const load = async (fresh) => {
   await page.waitForFunction(() => window.__l01, null, { timeout: 60000 });
   await page.evaluate(HELPERS);
 };
-const start = async () => { await page.evaluate(() => { if (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
+const start = async () => { await page.evaluate(() => { while (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
 // Stand at the exit ladder and climb it with the real E key.
 const climbOut = async () => {
   await page.evaluate(() => { const e = __w({ x: 58, y: 43 }); __l01.player.position.set(e.x, 0, e.z - 0.5); __face(e.x, e.z + 2); __l01.sim.step(); });

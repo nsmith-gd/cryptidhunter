@@ -56,7 +56,7 @@ const load = async (query, { fresh = false } = {}) => {
   await page.waitForFunction(() => window.__l01, null, { timeout: 60000 });
   await page.evaluate(HELPERS);
 };
-const start = async () => { await page.evaluate(() => { if (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
+const start = async () => { await page.evaluate(() => { while (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 }); };
 
 // ---- 1. a fresh G01 run: start, cost, engaged systems --------------------------------------
 await page.goto(`http://localhost:${PORT}/tunnel.html?gym`);

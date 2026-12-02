@@ -24,7 +24,8 @@ import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { backToMenuLink } from '../menu.js';   // #111
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
-import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
+import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
+import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';   // the New Career premise cards (#177)
 
 // L01 Cabbagetown tunnels: the tutorial expedition, and the G01 tunnel gym (?gym).
 // GDD 1.5 L01, 2.10, 5.4, 6.1, 6.6 #1, 9 (tutorial death), 12.2, 13.x (HUD), 15.2 G01.
@@ -226,7 +227,7 @@ css.textContent = `
 #l01-notes { position: fixed; right: 12px; top: 40px; font: 12px monospace; color: #d6d0c0; background: #000b; padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
-css.textContent += DEBRIEF_CSS + CAMP_CSS;
+css.textContent += DEBRIEF_CSS + CAMP_CSS + PREMISE_CSS;
 document.head.append(css);
 const el = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; document.body.append(e); return e; };
 const hud = el('l01-hud'), warnEl = el('l01-warn'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), packEl = el('l01-pack'), notesEl = el('l01-notes');
@@ -465,13 +466,27 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
   `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch</small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
-// The set-up beat (#164): a fresh attempt opens on the newsletter with the blurry sighting and the
-// editor's offer; one click turns to the briefing, the next starts.
-let overlayStage = entry.ok && !entry.resumed && !career.cleared ? 'setup' : 'brief';
-overlay.innerHTML = overlayStage === 'setup' ? renderSetup({ sightingImg: blurrySighting() }) : briefingHtml;
+// The premise (#177, replacing #164's single newsletter card): a New Career's first trip opens on four
+// story cards (the neighbour's sighting, the Crier's offer, $250 and the hand-me-down kit, the job);
+// Click / Space / E advances, the last hands over to the briefing, the next click starts. A Continue,
+// a reload mid-attempt and a retry after a blackout go straight to the briefing.
+let overlayStage = showPremise({ entry, career }) ? 'setup' : 'brief';
+let premiseCard = 0;
+const premiseArgs = { sightingImg: blurrySighting(), cash: career.ledger.cash + (entry.charged ?? 0) };
+overlay.innerHTML = overlayStage === 'setup' ? renderPremise(0, premiseArgs) : briefingHtml;
+function advancePremise() {
+  log('premise-card-read', { card: premiseCard + 1 });
+  premiseCard++;
+  if (premiseCard < PREMISE.cards) { overlay.innerHTML = renderPremise(premiseCard, premiseArgs); return; }
+  overlayStage = 'brief'; overlay.innerHTML = briefingHtml; log('setup-read', {});
+}
 overlay.addEventListener('click', () => {
-  if (overlayStage === 'setup') { overlayStage = 'brief'; overlay.innerHTML = briefingHtml; log('setup-read', {}); return; }
+  if (overlayStage === 'setup') { advancePremise(); return; }
   if (entry.ok && !ended) input.requestLock();
+});
+addEventListener('keydown', (e) => {
+  if (overlayStage !== 'setup' || input.locked || e.repeat) return;
+  if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); advancePremise(); }
 });
 // Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
 const menuLink = backToMenuLink();
@@ -598,4 +613,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
+  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };

@@ -35,7 +35,7 @@ await page.addInitScript(() => {
 });
 const ready = () => page.waitForFunction(() => window.__l01, null, { timeout: 90000 });
 const start = async () => {
-  if (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
+  while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
   const brief = await page.evaluate(() => document.getElementById('l01-overlay').innerText);
   await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked, null, { timeout: 20000 });
