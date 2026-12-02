@@ -56,7 +56,7 @@ check('the menu: one obvious PLAY LEVEL 1 button on screen, then a labelled list
 // 2) PLAY reaches Level 1, Esc shows the way back, and it works.
 await Promise.all([page.waitForNavigation(), page.click('#play-level1')]);
 await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
-if (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
+while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
 await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked, null, { timeout: 30000 });
 const inGame = await page.evaluate(() => ({ locked: __l01.input.locked, link: getComputedStyle(document.getElementById('back-to-menu')).display }));
