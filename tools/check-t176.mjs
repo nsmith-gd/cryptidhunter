@@ -44,7 +44,7 @@ async function cardsToTunnel(shots) {
   }
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
   const setup = await page.evaluate(() => __l01.overlayStage);
-  if (setup === 'setup') await page.click('#l01-overlay');   // the newsletter (#164)
+  while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // the newsletter (#164, #177)
   const t = await page.evaluate(() => ({ url: location.pathname + location.search, brief: document.getElementById('l01-overlay').innerText.replace(/\s+/g, ' '),
     cash: __l01.career.ledger.cash, entry: __l01.entry, collapses: __l01.career.entranceCollapses, trips: __l01.career.ledger.tx.filter((x) => x.kind === 'trip').length,
     saved: JSON.parse(localStorage.getItem('cryptidhunter.camp.v1') ?? '{}').kit ?? null }));

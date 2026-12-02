@@ -93,7 +93,7 @@ await page.addInitScript(() => {
 });
 await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=101`);
 await page.waitForFunction(() => window.__l01, null, { timeout: 90000 });
-await page.evaluate(() => { if (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay');
+await page.evaluate(() => { while (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 });
 await page.evaluate(HELPERS);
 const l01 = await page.evaluate(() => {
