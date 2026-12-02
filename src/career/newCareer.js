@@ -33,5 +33,3 @@ export function careerLine(camp) {
   const where = l.cleared ? 'Level 1 cleared' : (l.attempts ?? 0) > 0 ? 'in the Cabbagetown tunnels' : 'about to go down the tunnels';
   return `$${(camp.ledger.cash / 100).toFixed(0)} · ${where}`;
 }
-
-// The premise: shown in the tunnels on a new career's first trip (l01/premise.js, #177), straight after New Career.

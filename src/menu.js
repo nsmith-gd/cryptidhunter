@@ -83,9 +83,8 @@ export function showMainMenu() {
   return m;
 }
 
-// ---- New Career (#176): confirm (if a career exists), reset the save, then the tunnels ----
-// The premise cards are shown in the tunnels themselves (#177: four cards on a new career's first trip,
-// then the briefing), so New Career goes straight there rather than showing a second set here.
+// ---- New Career (#176): confirm (if a career exists), reset the save, then the tunnels (whose first
+// attempt opens on the premise cards, #177) ----
 function modal(html) {
   document.getElementById('ch-modal')?.remove();
   const d = document.createElement('div');
@@ -95,7 +94,7 @@ function modal(html) {
   return d;
 }
 export function newCareerFlow(camp, { go = (href) => location.assign(href) } = {}) {
-  const begin = () => { startNewCareer(camp); document.getElementById('ch-modal')?.remove(); go('tunnel.html'); };
+  const begin = () => { startNewCareer(camp); go('tunnel.html'); };
   if (!hasCareer(camp)) { begin(); return; }
   const d = modal(`<b class="t">NEW CAREER?</b><br><br>Start a new career? Your current career will be lost.<br><small>(${careerLine(camp)})</small><br>` +
     `<button id="nc-cancel">Cancel</button><button id="nc-start" class="go">Start</button>`);
