@@ -33,16 +33,3 @@ export function careerLine(camp) {
   const where = l.cleared ? 'Level 1 cleared' : (l.attempts ?? 0) > 0 ? 'in the Cabbagetown tunnels' : 'about to go down the tunnels';
   return `$${(camp.ledger.cash / 100).toFixed(0)} · ${where}`;
 }
-
-// The premise (#176): two short cards between the menu and the tunnels. GDD 11.1: "An ordinary Toronto
-// resident pursues a strange local sighting." The newsletter in Level 1 then makes the editor's offer.
-export const PREMISE_CARDS = [
-  { title: 'TORONTO', body: [
-    'You are nobody in particular: a spare room in Cabbagetown, $250 in savings and a shelf of hand-me-down gear.',
-    'For years you\'ve read every sighting report in the city. You\'ve never seen anything yourself.',
-  ] },
-  { title: 'TONIGHT', body: [
-    'A neighbour swears something lives in the old service tunnels under the park: eyes in the dark, a smell like wet fur.',
-    'You pack what you own, set aside $25 for the night\'s costs, and go down the maintenance stair to see for yourself.',
-  ] },
-];
