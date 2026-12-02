@@ -122,7 +122,16 @@
     "check:t167": "node tools/check-t167.mjs",
     "check:t169": "node tools/check-t169.mjs",
     "check:t117": "vite build && node tools/check-t117.mjs",
-    "check:t113": "vite build && node tools/check-t113.mjs"
+    "check:t113": "vite build && node tools/check-t113.mjs",
+    "check:t88:level1": "vite build && node tools/check-t88-level1.mjs",
+    "turnaround:t172": "node tools/turnaround-t172.mjs",
+    "check:t173": "node tools/check-t173.mjs",
+    "check:t174": "node tools/check-t174.mjs",
+    "check:t111": "vite build && node tools/check-t111.mjs",
+    "check:t177": "node tools/check-t177.mjs",
+    "check:t112": "vite build && node tools/check-t112.mjs",
+    "check:t178": "node tools/check-t178.mjs",
+    "check:t176": "vite build && node tools/check-t176.mjs"
   },
   "repository": {
     "type": "git",

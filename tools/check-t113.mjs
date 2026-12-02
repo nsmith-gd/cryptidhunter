@@ -37,7 +37,7 @@ await page.goto(`http://localhost:${PORT}/tunnel.html?play`);
 await page.evaluate(() => sessionStorage.clear());
 await page.goto(`http://localhost:${PORT}/tunnel.html?play`);
 await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
-if (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
+while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
 await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked, null, { timeout: 30000 });
 await page.waitForTimeout(800);
@@ -71,7 +71,7 @@ check('the badge stays on screen with the camera raised', b3?.visible && b3.stat
 // ---- the outdoor game: battery runs flat ------------------------------------------------------------
 await page.goto(`http://localhost:${PORT}/`);
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-await page.goto(`http://localhost:${PORT}/`);
+await page.goto(`http://localhost:${PORT}/?outdoor`);   // the outdoor prototype is a menu choice since #111
 await page.waitForFunction(() => window.__game?.flashlight || window.__game, null, { timeout: 240000 });
 const hasFl = await page.evaluate(() => !!window.__game?.flashlight);
 if (hasFl) {

@@ -1,4 +1,5 @@
 // Keyboard + mouse state. Uses event.code so layouts don't matter.
+import { requestLockSafely } from './core/crashGuard.js';
 export class Input {
   constructor(element) {
     this.keys = new Set();
@@ -26,7 +27,8 @@ export class Input {
     });
   }
 
-  requestLock() { this.element.requestPointerLock?.(); }
+  // The browser can refuse the mouse just after Esc: say "click again" instead of throwing (#112).
+  requestLock() { requestLockSafely(this.element); }
 
   down(...codes) { return codes.some((c) => this.keys.has(c)); }
 

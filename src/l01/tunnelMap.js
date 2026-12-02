@@ -11,7 +11,7 @@ const FLOOR = { 1: 0, 2: -0.3, 3: -0.6 };          // floor height per cell kind
 const WATER_Y = -0.02;                              // flooded culvert surface
 
 // ---- textures --------------------------------------------------------------------------------
-function brickTexture() {
+export function brickTexture() {
   return pixelTexture('l01-brick', 32, 32, (g, px, r, w, h) => {
     const mortar = '#3a3530', pal = ['#7a4030', '#874a36', '#6a3a2c', '#95563d', '#553226'];
     g.fillStyle = mortar; g.fillRect(0, 0, w, h);
@@ -47,8 +47,8 @@ function concreteTexture(name, seed, base) {
     }
   }, { seed });
 }
-const floorTexture = () => concreteTexture('l01-floor', 7, ['#55524c', '#5f5c55', '#6a665e', '#34322d', '#9c988c']);
-const vaultTexture = () => concreteTexture('l01-vault', 9, ['#403e3a', '#4a4743', '#55514c', '#2a2826', '#7a4c2c']);
+export const floorTexture = () => concreteTexture('l01-floor', 7, ['#55524c', '#5f5c55', '#6a665e', '#34322d', '#9c988c']);
+export const vaultTexture = () => concreteTexture('l01-vault', 9, ['#403e3a', '#4a4743', '#55514c', '#2a2826', '#7a4c2c']);
 
 function signTexture(text) {
   const c = document.createElement('canvas');

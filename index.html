@@ -20,7 +20,8 @@
   <div id="hud"></div>
   <div id="overlay">
     <div style="max-width:560px">
-      <a id="play-level1" href="tunnel.html?play" onclick="event.stopPropagation()" style="display:block;margin:0 auto 14px;padding:10px 14px;background:#ffd88a;color:#1a140c;font:bold 15px monospace;letter-spacing:2px;text-decoration:none;border:1px solid #7a6440">&#9654; PLAY LEVEL 1 · CABBAGETOWN TUNNELS</a>
+      <a id="back-to-menu" href="./" onclick="event.stopPropagation()" style="display:inline-block;margin:0 auto 12px;padding:4px 12px;color:#9cf;border:1px solid #9cf5;text-decoration:none">&#9664; Main menu</a><br />
+      <small style="color:#998f78">OUTDOOR PROTOTYPE (test area)</small><br />
       <b style="font-size:20px;letter-spacing:3px">CRYPTID HUNTER</b><br />
       <i>Pine Hollow · 11:00 PM</i><br /><br />
       Something big has been seen in these woods. Find <b>Bigfoot</b>, get a photo,
@@ -31,9 +32,18 @@
       F flashlight · V night vision · Right mouse raise camera, left click snap · R swap battery · G drop bait · T trail camera · L audio lure · K knock on a tree · J journal · Esc pause<br />
       <small>Debug: N noise readout · F3 cryptid path · ?map=swamp · ?sandbox</small><br /><br />
       <b>Click to start</b>
-      <br /><br /><a href="tunnel.html" onclick="event.stopPropagation()" style="color:#9cf">New here? Start with 01 · Cabbagetown Tunnels (tutorial) &rarr;</a>
     </div>
   </div>
-  <script type="module" src="/src/main.js"></script>
+  <!-- #111: the bare site root is the main menu; the outdoor prototype loads only when asked for
+       (?outdoor, or any ?map=... and the other test options). -->
+  <script type="module">
+    import { showMainMenu } from '/src/menu.js';
+    import { installCrashGuard } from '/src/core/crashGuard.js';
+    installCrashGuard();   // #112: an error or lost graphics shows a message, never a silent freeze
+    if (!location.search) {
+      for (const id of ['overlay', 'crosshair', 'hud']) document.getElementById(id)?.remove();
+      showMainMenu();
+    } else import('/src/main.js');
+  </script>
 </body>
 </html>
