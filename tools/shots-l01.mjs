@@ -58,7 +58,8 @@ for (const beat of BEATS) {
     P.yaw = Math.atan2(-(look.x - cam.x), -(look.z - cam.z));
     P.pitch = Math.atan2(b.look.h - b.cam.h, Math.hypot(look.x - cam.x, look.z - cam.z));
     if (L.flashlight.on !== b.torch) L.flashlight.toggle();
-    L.sim.step(); L.camera.updateMatrixWorld();
+    for (let i = 0; i < 30; i++) { P.position.set(cam.x, 0, cam.z); L.sim.step(); }   // the camera eases after a teleport since #117
+    L.camera.updateMatrixWorld();
     // Place the creature after the step (its own update would put it back in its den).
     const mesh = L.creature.ai.mesh;
     if (b.creature) {
