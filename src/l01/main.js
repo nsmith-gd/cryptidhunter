@@ -22,6 +22,7 @@ import { Fear, FEAR } from '../hunt/fear.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
+import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
 import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 
 // L01 Cabbagetown tunnels: the tutorial expedition, and the G01 tunnel gym (?gym).
@@ -70,6 +71,9 @@ const entry = career.enter();
 if (career.s.open && career.s.open.seed == null) career.s.open.seed = GYM ? (Number(q.get('seed')) || 101) : (Number(q.get('seed')) || randomSeed());
 saveCareer();
 const seed = career.s.open?.seed ?? (Number(q.get('seed')) || 101);
+// What you bought at home (#88): supplies packed for this trip (once per trip, not per page load), gear you own.
+const kitFromHome = entry.ok ? packForTrip(career.s, `${career.s.open?.id}#${career.s.open?.retries ?? 0}`) : null;
+saveCareer();
 setSeed(seed);
 const layout = layoutFor(stream('l01-layout'));
 const layoutAudit = audit(layout);
@@ -119,9 +123,10 @@ const pixels = new PixelPipeline({ renderer, camera });
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
+thermo.waterResist = kitFromHome?.waterResist ?? 0;   // hiking boots bought at home (#88)
 // Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
 const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
-const nutrition = new Nutrition({ player, food: { packedLunch: 0, trailSnack: 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
+const nutrition = new Nutrition({ player, food: { packedLunch: kitFromHome?.food.packedLunch ?? 0, trailSnack: kitFromHome?.food.trailSnack ?? 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
 deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
   fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
 // Thirst (#167) joins the same way once its meter lands:
@@ -134,7 +139,7 @@ const foundFood = new Set();
 // edge of hypothermia. Health shows only once it starts to fall (GDD 13 HUD).
 const EXPOSURE = { atCore: THERMO.floor + 0.15, drain: 1.6, recover: 4 };
 let health = 100;
-const pack = { lunch: false, furSample: null, dryClothes: true, waterL: null };   // waterL: litres in the sealed bottle (null = not picked up yet)
+const pack = { lunch: false, furSample: null, dryClothes: true, dryChanges: kitFromHome?.dryChanges ?? 1, waterL: null };   // dryChanges: sets of dry clothes (a spare bought at home: 2); waterL: litres in the sealed bottle (null = not picked up yet)
 // Thirst (#167): the shared S07 hydration reserve. It drains as you go (faster when you sprint or
 // are warm); Q drinks from the bottle, E at the pump-room standpipe drinks as much as you like.
 const hydration = new Hydration({ player, bottles: { get: () => pack.waterL ?? 0, set: (n) => { pack.waterL = n; } }, lethal: false, start: 70,
@@ -216,7 +221,7 @@ css.textContent = `
 #l01-notes { position: fixed; right: 12px; top: 40px; font: 12px monospace; color: #d6d0c0; background: #000b; padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
-css.textContent += DEBRIEF_CSS;
+css.textContent += DEBRIEF_CSS + CAMP_CSS;
 document.head.append(css);
 const el = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; document.body.append(e); return e; };
 const hud = el('l01-hud'), warnEl = el('l01-warn'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), packEl = el('l01-pack'), notesEl = el('l01-notes');
@@ -246,7 +251,7 @@ function renderHud() {
   w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
-  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `packed lunch${pack.lunch ? ` ×${nutrition.food.packedLunch}` : ' (lost!)'}`, `trail snack ×${nutrition.food.trailSnack ?? 0}`, `chocolate bar ×${nutrition.food.chocolateBar ?? 0}`, pack.dryClothes ? 'dry clothes (X)' : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
+  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `packed lunch ×${nutrition.food.packedLunch}${pack.lunch ? '' : ' (one dropped by the stair!)'}`, `trail snack ×${nutrition.food.trailSnack ?? 0}`, `chocolate bar ×${nutrition.food.chocolateBar ?? 0}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
   packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
 }
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
@@ -292,7 +297,7 @@ function pickTarget() {
 function interact() {
   if (!target || ended) return;
   if (target.id === 'lunch') {
-    pack.lunch = true; nutrition.food.packedLunch = 1; map.props.lunch.visible = false;
+    pack.lunch = true; nutrition.food.packedLunch = (nutrition.food.packedLunch ?? 0) + 1; map.props.lunch.visible = false;
     toast('Your packed lunch. It must have flown out of your pack when the stair went. (Z to eat)'); log('pickup', { item: 'packed lunch' });
   } else if (target.id.startsWith('food:')) {
     const f = L01_FOODS.find((x) => `food:${x.id}` === target.id);
@@ -331,9 +336,9 @@ addEventListener('keydown', (e) => {
     }
   }
   if (e.code === 'KeyX') {
-    if (!pack.dryClothes) toast('You already changed into your dry clothes.');
+    if (!pack.dryChanges) toast('You already changed into your dry clothes.');
     else if (thermo.inWater !== 'dry') toast('Not while you\'re standing in water.');
-    else { pack.dryClothes = false; const was = thermo.wetness; thermo.wetness = 0; toast(was > 10 ? 'You change into your dry clothes. Much better.' : 'You change into your dry clothes (you were barely damp).'); log('dry-clothes', { wetnessBefore: Math.round(was) }); }
+    else { pack.dryChanges--; pack.dryClothes = pack.dryChanges > 0; const was = thermo.wetness; thermo.wetness = 0; toast(was > 10 ? 'You change into your dry clothes. Much better.' : 'You change into your dry clothes (you were barely damp).'); log('dry-clothes', { wetnessBefore: Math.round(was) }); }
   }
   if (e.code === 'Tab') { e.preventDefault(); renderNotes(); notesEl.style.display = notesEl.style.display === 'block' ? 'none' : 'block'; }
 });
@@ -367,6 +372,7 @@ function escape(via) {
   const g = best && gradeOf(best.quality.Q);
   if (best && g.M > 0) evidence.push({ kind: 'photo', eventId: best.eventId, cents: Math.round(250 * 0.01 * 35 * g.M) * 100, label: `Creature photo (${g.name}, quality ${best.quality.Q})`, grade: g, Q: best.quality.Q, diagnostic: !!best.quality.diagnostic });
   const r = career.escape(evidence, via);
+  const backHome = unpack(career.s, nutrition.food);   // uneaten supplies from home come back (#88)
   saveCareer();
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
   const st = r.settlement, paid = st.gross;
@@ -379,10 +385,14 @@ function escape(via) {
   const noHead = best && g.grade >= 2 && !best.quality.diagnostic ? 'it never shows its head: nothing in it says what it is' : null;
   debrief = debriefModel({ best, paid: paidLines, total: paid ?? paidLines.reduce((a, x) => a + x.cents, 0), freeRetry: r.freeRetry ?? null, accepted: !!r.documented, why: noHead });
   log('debrief', { accepted: debrief.accepted, grade: debrief.photo?.grade ?? null, paid: debrief.total, lead: !!debrief.lead, freeRetry: !!r.freeRetry });
-  const retryLine = r.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, the same kit, <b>no new trip fee</b>.` : '';
-  endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}${retryLine}<br>` +
+  const retryLine = r.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, your kit, <b>no new trip fee</b>.` : '';
+  // Home first (#88): spend what you earned at the apartment, then go back down with it.
+  const homeLine = `<br><button id="l01-to-camp" style="font:15px monospace;margin-top:8px;padding:5px 14px;cursor:pointer;background:#3a4a2a;color:#eee;border:1px solid #6a8">Go home: spend your earnings at the apartment</button>` +
+    (backHome.lunch || backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
+  endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}${retryLine}${homeLine}<br>` +
     `<small>Trip cost ${formatCAD(-st.expense)} · cash now <b>${formatCAD(career.ledger.cash)}</b> · ` +
     `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (r.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : debrief.lead ? '<a href="./" style="color:#9cf">Back to base</a>' : '<a href="./" style="color:#9cf">Back to base</a>'}</small></div>`;
+  endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); openCamp(r.freeRetry); };
   if (r.freeRetry) {
     endScreen.classList.remove('hidden');
     endScreen.onclick = () => location.reload();   // the same attempt, resumed free (#162, tutorialCareer.enter)
@@ -390,6 +400,29 @@ function escape(via) {
   }
   endScreen.classList.remove('hidden');
   if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
+}
+// ---- home: the apartment between trips (#88) ---------------------------------------------------------
+// Spend your earnings on supplies and gear; "go back down" starts the next trip with them (a free retry
+// if Level 1 isn't cleared yet, otherwise a new $25 trip). Purchases persist in the career (the real
+// save, or the play/gym session fixture).
+const campScreen = screen('l01-camp');
+function openCamp(freeRetry) {
+  endScreen.classList.add('hidden');
+  const goLabel = freeRetry ? 'Go back down (free retry)' : `Go back down (trip ${formatCAD(L01.tripCents)})`;
+  const draw = (note = '') => {
+    campScreen.innerHTML = renderCamp({ state: career.s, cash: career.ledger.cash, note, goLabel });
+    campScreen.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = (e) => {
+      e.stopPropagation();
+      const res = campBuy(career.ledger, career.s, b.dataset.buy);
+      if (res.ok) saveCareer();
+      log('camp-buy', { item: b.dataset.buy, ok: res.ok, reason: res.reason ?? null, cash: career.ledger.cash });
+      draw(res.ok ? `Bought: ${res.item.name}. It goes down with you next trip.` : `Can't buy that: ${res.reason}.`);
+    }; });
+    campScreen.querySelector('#camp-go').onclick = (e) => { e.stopPropagation(); log('camp-leave', { cash: career.ledger.cash }); location.reload(); };
+  };
+  draw();
+  log('camp-open', { cash: career.ledger.cash });
+  campScreen.classList.remove('hidden');
 }
 // Blackout causes (#169): the end screen names what did it.
 const BLACKOUT = {
@@ -402,6 +435,7 @@ function die(cause = 'cold') {
   ended = true;
   const B = BLACKOUT[cause] ?? BLACKOUT.cold;
   const r = career.die(B.career);
+  unpack(career.s, nutrition.food);   // uneaten supplies from home go back on the shelf (#88)
   saveCareer();
   log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
   document.exitPointerLock?.();
@@ -419,7 +453,8 @@ overlay.style.cursor = 'pointer';
 const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><i>Toronto · ${entry.resumed && career.s.open?.retries ? 'second try' : 'late evening'}</i><br><br>` +
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
-  `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br><br>` +
+  `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
+  `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
   `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
@@ -554,4 +589,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };
+  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; } };

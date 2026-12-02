@@ -46,6 +46,7 @@ export class Thermoregulation {
     this.heatSources = heatSources;
     this.surfaceAt = surfaceAt;
     this.insulation = insulation;
+    this.waterResist = 0;           // 0..1: footwear that keeps wading water out (#88: hiking boots 0.5)
     this.core = THERMO.target;      // °C
     this.wetness = 0;               // 0..100
     this.nearHeat = null;           // name of the heat source warming you, if any
@@ -79,7 +80,7 @@ export class Thermoregulation {
     this.submerged = this.inWater === 'deep' && this.isSubmerged();
     if (this.submerged) this.wetness = 100;                          // under: soaked through at once
     else if (this.inWater === 'deep') this.wetness += THERMO.wetDeep * dt;
-    else if (this.inWater === 'shallow') this.wetness += THERMO.wetShallow * dt;
+    else if (this.inWater === 'shallow') this.wetness += THERMO.wetShallow * (1 - this.waterResist) * dt;   // better footwear (B05 boots) keeps wading out
     else {
       this.rainExposure = this.rain();
       if (this.rainExposure > 0) this.wetness += THERMO.wetRain * this.rainExposure * dt;   // out in the rain: soaking
