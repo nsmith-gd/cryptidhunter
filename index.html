@@ -38,6 +38,8 @@
        (?outdoor, or any ?map=... and the other test options). -->
   <script type="module">
     import { showMainMenu } from '/src/menu.js';
+    import { installCrashGuard } from '/src/core/crashGuard.js';
+    installCrashGuard();   // #112: an error or lost graphics shows a message, never a silent freeze
     if (!location.search) {
       for (const id of ['overlay', 'crosshair', 'hud']) document.getElementById(id)?.remove();
       showMainMenu();
