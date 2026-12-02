@@ -126,11 +126,8 @@
     "check:t88:level1": "vite build && node tools/check-t88-level1.mjs",
     "turnaround:t172": "node tools/turnaround-t172.mjs",
     "check:t173": "node tools/check-t173.mjs",
-<<<<<<< HEAD
-    "check:t174": "node tools/check-t174.mjs"
-=======
+    "check:t174": "node tools/check-t174.mjs",
     "check:t111": "vite build && node tools/check-t111.mjs"
->>>>>>> origin/main
   },
   "repository": {
     "type": "git",
