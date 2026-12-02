@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>creature turnarounds (#172)</title>
+<style>html,body{margin:0;background:#000}canvas{display:block;image-rendering:pixelated}</style></head>
+<body><script type="module">
+// Turnaround renders for the creature candidates (#172): dev-server only (not in the build).
+// window.shot(id, view, light, pose) renders one frame into the canvas (320 x 320, upscaled by the capture).
+import * as THREE from 'three';
+import { buildCandidate, CANDIDATES } from '/src/l01/creatureCandidates.js';
+const R = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+R.setPixelRatio(1); R.setSize(320, 320); R.shadowMap.enabled = true;
+document.body.append(R.domElement);
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
+scene.add(cam);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 1 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+// Neutral: a soft key, a fill and a sky/ground hemisphere on a mid grey.
+const neutral = new THREE.Group();
+const hemi = new THREE.HemisphereLight(0xc8d0dc, 0x504840, 3.0);
+const key = new THREE.DirectionalLight(0xfff2e0, 4.0); key.position.set(-2, 4, -3); key.castShadow = true;
+const fill = new THREE.DirectionalLight(0xc0d0ff, 1.6); fill.position.set(3, 2, 2);
+neutral.add(hemi, key, fill); scene.add(neutral);
+// Torch: one spotlight from the camera, nothing else (as in the tunnel), with a cold haze.
+const torch = new THREE.SpotLight(0xfff0d8, 46, 30, THREE.MathUtils.degToRad(30), 0.45, 1.6); torch.castShadow = true;
+cam.add(torch); torch.position.set(0.15, -0.1, 0); cam.add(torch.target); torch.target.position.set(0, 0, -5);
+const models = {};
+for (const id of Object.keys(CANDIDATES)) { const m = buildCandidate(id); m.visible = false; scene.add(m); models[id] = m; }
+const VIEWS = { front: 0, threeQuarter: Math.PI * 0.25, side: Math.PI * 0.5, back: Math.PI };
+window.info = () => Object.fromEntries(Object.entries(models).map(([id, m]) => [id, { label: m.userData.label, tris: m.userData.tris, features: m.userData.features.map((f) => f.name) }]));
+window.shot = (id, view, light, pose) => {
+  for (const [k, m] of Object.entries(models)) m.visible = k === id;
+  const m = models[id]; m.userData.setPose(pose);
+  const a = VIEWS[view], d = light === 'torch' ? 3.2 : 3.0;
+  // The model faces -Z; 'front' looks at its face from -Z.
+  cam.position.set(Math.sin(a) * -d * -1 * (view === 'side' ? 1 : 1) * 1, 1.0, -Math.cos(a) * d);
+  cam.position.x = -Math.sin(a) * d;
+  cam.lookAt(0, pose === 'flee' ? 0.45 : 0.62, 0);
+  const neu = light === 'neutral';
+  neutral.visible = neu; torch.visible = !neu;
+  scene.background = new THREE.Color(neu ? 0x5a5f66 : 0x07080a);
+  scene.fog = neu ? null : new THREE.Fog(0x0e1014, 2, 14);
+  R.render(scene, cam);
+};
+window.ready = true;
+</script></body></html>
