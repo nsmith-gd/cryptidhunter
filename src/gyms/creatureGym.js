@@ -1,3 +1,4 @@
+import { requestLockSafely, installCrashGuard } from '../core/crashGuard.js';   // #112
 import * as THREE from 'three';
 import { pixelMaterial, metalTexture } from '../art/pixelTex.js';
 import { Flashlight } from '../flashlight.js';
@@ -196,7 +197,8 @@ addEventListener('keydown', (e) => {
 
 // ---- mouse-look at eye height -------------------------------------------------------------------------
 let yaw = 0, pitch = -0.04;
-renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock?.());
+installCrashGuard();
+renderer.domElement.addEventListener('click', () => requestLockSafely(renderer.domElement));   // never throws when refused (#112)
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
   yaw -= e.movementX * 0.0022; pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.0022));
