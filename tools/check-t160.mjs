@@ -36,7 +36,7 @@ const state = () => page.evaluate(() => ({ url: location.pathname + location.sea
 await page.goto(`http://localhost:${PORT}/`);
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
 await page.waitForFunction(() => document.getElementById('play-level1'), null, { timeout: 240000 });
-await page.evaluate(() => { __game?.camp && (__game.camp.state.money = 777, __game.camp.save()); });
+await page.evaluate(() => { window.__game?.camp && (__game.camp.state.money = 777, __game.camp.save()); });   // the menu (#111) no longer boots the outdoor game
 const saveBefore = await page.evaluate(() => localStorage.getItem('cryptidhunter.save.json'));
 await page.screenshot({ path: `${out}/01-main-menu-play-level-1.png` });
 
