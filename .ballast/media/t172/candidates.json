@@ -1,0 +1,28 @@
+{
+  "a": {
+    "label": "A · The Knuckler (sewer primate)",
+    "tris": 1112,
+    "features": [
+      "pale bare face",
+      "long-fingered hands",
+      "mane ridge"
+    ]
+  },
+  "b": {
+    "label": "B · The Gnawer (giant rat)",
+    "tris": 1194,
+    "features": [
+      "orange incisors",
+      "naked ringed tail",
+      "round bare ears"
+    ]
+  },
+  "c": {
+    "label": "C · The Delver (mole-thing)",
+    "tris": 866,
+    "features": [
+      "spade claws",
+      "star-nose feelers"
+    ]
+  }
+}
