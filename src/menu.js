@@ -4,7 +4,7 @@
 // any ?map=...), so the menu itself is instant and never shows the outdoor HUD behind it.
 
 import { Camp } from './hunt/camp.js';
-import { hasCareer, startNewCareer, careerLine, PREMISE_CARDS } from './career/newCareer.js';
+import { hasCareer, startNewCareer, careerLine } from './career/newCareer.js';
 
 export const MENU_ITEMS = {
   play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1 · quick test', sub: 'a throwaway run of the Cabbagetown tunnels · never touches your career' },
@@ -70,7 +70,8 @@ export function showMainMenu() {
   return m;
 }
 
-// ---- New Career (#176): confirm (if a career exists), reset the save, the premise cards, the tunnels ----
+// ---- New Career (#176): confirm (if a career exists), reset the save, then the tunnels (whose first
+// attempt opens on the premise cards, #177) ----
 function modal(html) {
   document.getElementById('ch-modal')?.remove();
   const d = document.createElement('div');
@@ -80,23 +81,13 @@ function modal(html) {
   return d;
 }
 export function newCareerFlow(camp, { go = (href) => location.assign(href) } = {}) {
-  const begin = () => { startNewCareer(camp); showPremise(0, go); };
+  const begin = () => { startNewCareer(camp); go('tunnel.html'); };
   if (!hasCareer(camp)) { begin(); return; }
   const d = modal(`<b class="t">NEW CAREER?</b><br><br>Start a new career? Your current career will be lost.<br><small>(${careerLine(camp)})</small><br>` +
     `<button id="nc-cancel">Cancel</button><button id="nc-start" class="go">Start</button>`);
   d.querySelector('#nc-cancel').onclick = () => d.remove();
   d.querySelector('#nc-start').onclick = begin;
   d.querySelector('#nc-cancel').focus();
-}
-function showPremise(i, go) {
-  const c = PREMISE_CARDS[i];
-  if (!c) { document.getElementById('ch-modal')?.remove(); go('tunnel.html'); return; }
-  const last = i === PREMISE_CARDS.length - 1;
-  const d = modal(`<b class="t">${c.title}</b><br><br>${c.body.map((x) => `<p>${x}</p>`).join('')}` +
-    `<button id="premise-next" class="go">${last ? 'Go down the stair' : 'Continue'}</button><div class="next">${i + 1} / ${PREMISE_CARDS.length} · click, Space or Enter</div>`);
-  d.dataset.card = String(i);
-  d.querySelector('#premise-next').onclick = (e) => { e.stopPropagation(); showPremise(i + 1, go); };
-  d.querySelector('#premise-next').focus();   // focused, so Space or Enter press it too
 }
 
 /** A small fixed "◀ Main menu" link for every other page. */
