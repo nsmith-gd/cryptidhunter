@@ -62,7 +62,7 @@ function countTris(root) {
 function finish(g, { name, label, body, head, poses, features, bob = 0.06 }) {
   g.name = `creature-candidate-${name}`;
   const joints = {};
-  g.traverse((o) => { if (o.name && !o.isMesh) joints[o.name] = o; });
+  g.traverse((o) => { if (o !== g && o.name && !o.isMesh) joints[o.name] = o; });   // never the root: it is placed by whoever owns it
   const rest = new Map();
   for (const j of Object.values(joints)) rest.set(j, { p: j.position.clone(), r: j.rotation.clone() });
   let pose = 'idle', t = 0;
