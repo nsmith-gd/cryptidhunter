@@ -41,6 +41,7 @@ import { debriefModel, renderDebrief, renderSetup, blurrySighting, DEBRIEF_CSS, 
 //      ?play (#160 play test: a fresh session career with the default L01 kit, no HQ, never touches
 //             the real save; F9 or Shift+Backspace restarts the level from scratch. `npm run play`)
 //      ?survival=fast (#169 test option: hunger (and thirst) run to empty in about a minute, health drains faster)
+//      ?creature=a|b|c|proxy (#174: the creature's look; default a, the proposed favourite)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
@@ -157,7 +158,10 @@ const audio = makeAudio();
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
 // the more careful you are), flinches from your torch and bolts from noise, rushing or closeness.
 // It never attacks; scare it off often enough and it stays hidden; the level goes on either way.
-const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'),
+// The creature's look (#174, art only): ?creature=a|b|c picks a #172 design candidate, ?creature=proxy the
+// old sphere body for before/after; the default is the proposed favourite, A (the Knuckler).
+const CREATURE_LOOK = ['a', 'b', 'c', 'proxy'].includes(q.get('creature')) ? q.get('creature') : 'a';
+const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'), look: CREATURE_LOOK,
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
   onEvent: (type, d) => {
     if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone'].includes(type)) return;
