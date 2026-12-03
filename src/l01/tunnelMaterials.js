@@ -67,34 +67,91 @@ function grime(px, r, w, h, n, { color = P.grime, lowBias = 2.2, cover = 0.8, ro
  * keep the bond continuous. shade(x, fy, v) may shift a texel's value (damp, soot); where it does, the band
  * edge is Bayer-dithered, and only there.
  */
-export const BRICK_RAMP = ['#1e1420', '#3a2a1a', '#4e2a1c', '#6a2a1a', '#7a3424', '#8a4030'];
-export const BRICK_HIGHLIGHT = '#a04a30';
+// #276 (critic r8: lit brick ran #b04030-#c86a38 and blanketed half of every frame): the ramp pulled down a step,
+// #3a1a20 shadow -> #6a2a1a -> #8a3a24 at the top; the 1-texel highlight #9a4a30, so a lit face only nears
+// #a05a3a inside a warm pool. The darkest band leans violet so cold-lit brick falls to violet-brown.
+export const BRICK_RAMP = ['#1c1426', '#2e1a24', '#3a1a20', '#4e2220', '#6a2a1a', '#8a3a24'];
+export const BRICK_HIGHLIGHT = '#9a4a30';
 const BRICK_GRIME = '#20160e';   // wet soot-brown, not violet (#226)
-export function paintBrick(px, r, w, h, { course0 = 0, base = 0.62, spread = 0.18, shade = null, ramp = BRICK_RAMP, spall = 0, highlight = BRICK_HIGHLIGHT, variant = 0, mortar = P.mortar } = {}) {
-  const n = ramp.length;
+// #278 (director r9, refs lowpol pix3/pix4 and ex): every brick reads as its own chunky, bevelled block. The
+// mortar is a deep night line, each face has rounded corners, a lit top edge and left side with a pale
+// 1-2 texel highlight, and a shadowed bottom and right end. Bricks are drawn from three hue families
+// (brick red, plum-grey clinker, umber) so a wall is a painterly mix of tones, not one red field.
+export const BRICK_FAMILIES = [
+  BRICK_RAMP,
+  ['#1c1426', '#2a2032', '#36293e', '#463850', '#5a4a62', '#6e6078'],   // plum-grey clinker
+  ['#1c1426', '#2a1c18', '#3a2a1a', '#4a3420', '#5e4226', '#7a5630'],   // umber, a step under fur mid
+];
+const BRICK_HI = [BRICK_HIGHLIGHT, '#8a7c92', '#8e6a3c'];
+const MORTAR_BED = '#110e20', MORTAR_JOINT = '#18142a';
+// #279 (critic r10: bricks vanished in shadow, the bond drifted, clinker read as checkerboard): the big wall brick
+// is a strict running bond, 16 x 8 texels (50 x 25 cm), half-brick offset per course, a continuous 1-texel
+// #0c0b1e bed and perpends. Each brick is flat bands only: a lit lip along its top, its face tone, a face
+// shadow row along the bottom, and the odd 1-2 texel chip. Three families: brick (face #3a1a2a-#5a2a2a, lip
+// #7a3a28), clinker (#4a3a5a, lip #6a5a80) and umber (#3a2a1a / #4a3420, lip #6a4a28). No dither in the face.
+// #280 (critic r11: the lit lips rendered ~#c04830 as 1-2 texel random-length streaks; clinker read as #6a5a80
+// slabs): every brick is a whole 16 x 8 block in a 1-texel #141a40 mortar, its face flat #3a1a2a-#52262c with one
+// continuous 1-texel #6a2a1a lip along the top. No chips (they cut the lips into dashes). At most one clinker brick
+// in 6-8 (#4a3a5a, lip a step up, never #6a5a80), a few umber. The lit lip is held on screen by the brick cap
+// (lampRhythm.js litCap): about #7a3a28 outside the warm pools, up to #a04a30 inside a lamp's #c89a20 ring.
+const RUN = [
+  { face: ['#3a1a2a', '#46202e', '#52262c'], low: '#3a1a2a', lip: '#6a2a1a' },
+  { face: ['#42344e', '#4a3a5a', '#4a3a5a'], low: '#3a2e48', lip: '#54446a' },
+  { face: ['#3a2a1a', '#46321e', '#46321e'], low: '#33261a', lip: '#5e4226' },
+];
+export const MORTAR_NIGHT = '#141a40';
+/** Running bond, strict 16 x 8 bricks. family(hf): 1 clinker under 0.13 (about 1 in 7-8), 2 umber to 0.2, else brick. */
+export const runFamily = (hf) => (hf < 0.13 ? 1 : hf < 0.2 ? 2 : 0);
+function paintRunningBond(px, r, w, h, { course0 = 0, variant = 0, damp = 0, soot = 0 } = {}) {
+  const C = 8, L = 16;
   for (let fy = 0; fy < h; fy++) {
-    const k = course0 + Math.floor(fy / 4), ry = fy % 4;           // course, row within it (0 = mortar bed, 3 = top)
-    const stretcher = k % 2 === 0, len = stretcher ? 8 : 4, off = stretcher ? (k % 4 === 0 ? 0 : 4) : 2;
+    const k = course0 + Math.floor(fy / C), ry = fy % C, off = (k & 1) * (L / 2);
+    for (let x = 0; x < w; x++) {
+      const bx = ((x - off) % L + L) % L, brick = Math.floor((x - off) / L) + k * 31, y = h - 1 - fy;
+      if (ry === 0 || bx === L - 1) { px(x, y, MORTAR_NIGHT); continue; }
+      const hsh = Math.abs(Math.sin(brick * 12.9898 + k * 78.233 + variant * 7.31) * 43758.5453) % 1;
+      const hf = Math.abs(Math.sin(brick * 4.1414 + k * 17.17 + variant * 3.7) * 9631.77) % 1;
+      const F = RUN[runFamily(hf)];
+      let t = hsh < 0.3 ? 0 : hsh < 0.75 ? 1 : 2;
+      if ((damp && fy < damp) || (soot && fy >= h - soot)) t = 0;
+      if (ry === C - 1) px(x, y, F.lip);
+      else if (ry === 1) px(x, y, F.low);
+      else px(x, y, F.face[t]);
+    }
+  }
+}
+export function paintBrick(px, r, w, h, { course0 = 0, base = 0.62, spread = 0.18, shade = null, ramp = null, spall = 0, highlight = null, variant = 0, mortar = null, course = 4 } = {}) {
+  const C = course, top = C - 1, L = C * 2;                        // course height; a stretcher is 2 courses long
+  for (let fy = 0; fy < h; fy++) {
+    const k = course0 + Math.floor(fy / C), ry = fy % C;           // course, row within it (0 = mortar bed, top = lit edge)
+    const stretcher = k % 2 === 0, len = stretcher ? L : C, off = stretcher ? (k % 4 === 0 ? 0 : C) : C >> 1;
     for (let x = 0; x < w; x++) {
       const bx = ((x - off) % len + len) % len, brick = Math.floor((x - off) / len) + k * 31;
       const y = h - 1 - fy;
-      if (ry === 0) { px(x, y, mortar[0]); continue; }            // bed joint: in shadow under the brick above
-      if (bx === len - 1) { px(x, y, mortar[ry === 3 ? 1 : 0]); continue; }   // perpend
-      // Per-brick value from a hash (stable across the brick); a few burnt (dark) ones. #270: `variant` reseeds it.
+      if (ry === 0) { px(x, y, mortar ? mortar[0] : MORTAR_BED); continue; }
+      if (bx === len - 1) { px(x, y, mortar ? mortar[0] : MORTAR_JOINT); continue; }
+      // Rounded corners: the face's four corner texels sink into the joint.
+      if ((ry === top || ry === 1) && (bx === 0 || bx === len - 2)) { px(x, y, mortar ? mortar[1] : MORTAR_JOINT); continue; }
       const hsh = Math.abs(Math.sin(brick * 12.9898 + k * 78.233 + variant * 7.31) * 43758.5453) % 1;
+      const hf = Math.abs(Math.sin(brick * 4.1414 + k * 17.17 + variant * 3.7) * 9631.77) % 1;
+      const fam = ramp ? 0 : hf < 0.2 ? 1 : hf < 0.3 ? 2 : 0;
+      const R = ramp || BRICK_FAMILIES[fam], n = R.length;
       let v = base + (hsh - 0.5) * spread * 2 - (hsh > 0.9 ? 0.2 : 0);
+      if (C > 4) v += ((((x * 7 + fy * 13 + brick * 5) % 11) < 2) ? -0.06 : 0);   // a few pits in the bigger faces
       if (shade) v = shade(x, fy, v);
-      // The brick's band, dithered only where shade() moves the value across a band edge.
       let i = Math.max(1, Math.min(n - 2, Math.floor(v * (n - 1) + (shade ? (bayer(x, fy) - 0.5) * 0.5 : 0))));
-      if (ry === 3) i = Math.min(n - 1, i + 1);                    // lit top row
-      else if (ry === 1 || bx === len - 2) i = Math.max(1, i - 1); // underside and right end roll into shadow
-      px(x, y, ry === 3 && bx < (len > 4 ? 2 : 1) && i >= n - 2 ? highlight : ramp[i]);   // 1-texel top-edge highlight
+      const lit = ry === top || (bx === 0 && ry > 1), dark = ry === 1 || bx === len - 2 || (C > 4 && (ry === 2 || bx === len - 3) && ((x + fy) & 1));
+      if (lit) i = Math.min(n - 1, i + 1);
+      else if (dark) i = Math.max(1, i - 2);
+      const hi = ry === top && bx >= 1 && bx <= (len > C ? Math.max(2, C >> 1) : 1) && i >= n - 2;
+      px(x, y, hi ? (highlight || BRICK_HI[fam]) : R[i]);
     }
   }
+  const ramp0 = BRICK_RAMP, n = ramp0.length;
   // Spalled bricks: the face broken away, the darker core showing, a lit lip along the break.
   for (let i = 0; i < spall; i++) {
     const cx = 2 + Math.floor(r() * (w - 4)), cy = 2 + Math.floor(r() * (h - 4)), rw = 2 + Math.floor(r() * 2);
-    for (let dx = -rw; dx <= rw; dx++) { px(cx + dx, cy, ramp[1]); px(cx + dx, cy + 1, ramp[0]); px(cx + dx, cy - 1, ramp[n - 2]); }
+    for (let dx = -rw; dx <= rw; dx++) { px(cx + dx, cy, ramp0[1]); px(cx + dx, cy + 1, ramp0[0]); px(cx + dx, cy - 1, ramp0[n - 2]); }
   }
 }
 
@@ -102,7 +159,7 @@ export function paintBrick(px, r, w, h, { course0 = 0, base = 0.62, spread = 0.1
 // by a hash of the wall's position, so no two neighbouring runs repeat. Each carries 15-30% blocky grime and
 // damp (2-6 texel patches) gathered low and in the band under the pipe runs, salt efflorescence along joints,
 // and its own focal detail. Tones: soot-brown grime, a damp brick a band darker, pale salt held to mid value.
-const DAMP = '#2e1c18', SALT_BLOOM = ['#3e3438', '#4e4448'];   // salt held to a dull mid: pale texels read as stars
+const DAMP = '#2e1c18', SALT_BLOOM = ['#4e4448', '#6a5e66'];   // #276: a step paler so the blooms read at 5-10 m   // salt held to a dull mid: pale texels read as stars
 /** Blocky stains over about `cover` of the rows [fy0, fy1) (measured up from the bottom), denser toward fy0. */
 function stains(px, r, w, h, { fy0 = 0, fy1 = h, cover = 0.2, colors = [BRICK_GRIME, DAMP], bias = 1.6 } = {}) {
   const area = w * (fy1 - fy0) * cover, per = 4.5 * 3.5 * 0.85;   // a patch averages ~4.5 x 3.5 texels, 85% filled
@@ -127,62 +184,51 @@ function rustDrip(px, r, h, x, fy, len) {
   for (let k = 0; k < len; k++) { const c = k < len * 0.45 ? P.rust[2] : P.rust[1]; px(x, h - 1 - (fy - k), c); if (k > 2 && r() < 0.35) px(x + 1, h - 1 - (fy - k), P.rust[1]); }
 }
 
-/** Wall, bottom 1.25 m (64 x 40 texels at 32/m): brick from the floor up, damp at the foot, tide line, grime low. */
+/** Wall, bottom 1.25 m (64 x 40 texels at 32/m): brick from the floor up, damp at the foot, tide line, grime low.
+ *  #280 (critic r11: grime covered ~50% with black pocks): grime is held to the bottom 30% of the wall (this
+ *  texture's lower rows), damp-brown and dark brick, never near-black; one focal per tile, on variant 0 only. */
+const GRIME_SOFT = ['#2e1c18', '#2a1624'];   // damp brown and a shadow-brick violet: dark, but never a black pock
 export function wallLowTexture(variant = 0) {
-  return pixelTexture(`t270-wall-low-${variant}`, 64, 40, (g, px, r, w, h) => {
-    paintBrick(px, r, w, h, { course0: 0, spall: 1 + variant, variant, shade: (x, fy, v) => v - (fy < 11 ? 0.2 : fy < 13 ? 0.1 : 0) });   // damp darkens the bottom ~35 cm
-    for (let x = 0; x < w; x++) if ((x * 7 + variant * 3) % 13 < 5) px(x, h - 1 - 11, P.brick[0]);                    // the tide line
-    salt(px, r, w, h, { fy0: 10, fy1: 22, clusters: 3 });                                                            // salt bloom along it
-    stains(px, r, w, h, { fy0: 0, fy1: 40, cover: 0.24, bias: 1.8 });                                                // ~24%, gathered at the foot
+  return pixelTexture(`t280-wall-low-${variant}`, 64, 40, (g, px, r, w, h) => {
+    paintRunningBond(px, r, w, h, { course0: 0, variant, damp: 8 });   // damp darkens the bottom 25 cm
+    for (let x = 0; x < w; x++) if ((x * 7 + variant * 3) % 13 < 4) px(x, h - 1 - 10, P.brick[1]);                   // the tide line
+    salt(px, r, w, h, { fy0: 10, fy1: 18, clusters: 2 });                                                            // salt along it
+    stains(px, r, w, h, { fy0: 0, fy1: 22, cover: 0.14, colors: GRIME_SOFT, bias: 1.8 });                           // gathered at the foot
     if (variant === 0) {   // focal: a weep hole (a missing header) with rust and silt washed out below it
       const wx = 42, wy = 17;
-      for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) px(wx + dx, h - 1 - (wy + dy), dy === 2 ? P.mortar[0] : P.night);
-      rustDrip(px, r, h, wx + 1, wy - 1, 13);
-    } else {               // focal: a drain pipe stub through the wall, its rust apron spreading below
-      const wx = 18, wy = 22;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5) px(wx + dx, h - 1 - (wy + dy), dx * dx + dy * dy <= 1 ? P.night : dy > 0 ? P.rust[3] : P.rust[1]);
-      for (let k = 0; k < 4; k++) rustDrip(px, r, h, wx - 2 + Math.floor(r() * 5), wy - 3, 6 + Math.floor(r() * 10));
+      for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) px(wx + dx, h - 1 - (wy + dy), dy === 2 ? '#2a2448' : MORTAR_NIGHT);
+      rustDrip(px, r, h, wx + 1, wy - 1, 12);
     }
   }, { seed: 2061 + variant * 101 });
 }
 
-/** Wall, 1.25 m to the vault spring (64 x 64 texels at 32/m, tiles every 2 m). Variants: 0 a rust streak from a
- *  bolt, 1 a patched panel of newer brick, 2 a salt-white efflorescence bloom under a leaking joint. */
+/** Wall, 1.25 m to the vault spring (64 x 64 texels at 32/m, tiles every 2 m). #280: clean brick above the bottom
+ *  30%: rust only under the pipe-bracket fixings (rows ~30, where the conduit runs), soot as a darker face tone at the
+ *  top. One focal, on variant 1 only (a patched panel of newer brick), so a 4 m run carries 1-2 focal details. */
 export function wallHighTexture(variant = 0) {
-  return pixelTexture(`t270-wall-high-${variant}`, 64, 64, (g, px, r, w, h) => {
-    paintBrick(px, r, w, h, { course0: 10, spall: 1 + variant, variant: variant + 1, shade: (x, fy, v) => v - (fy > 56 ? 0.12 : 0) });   // soot creeping down from the vault
-    // Grime and damp in the band under the pipe runs (2.1-2.4 m, i.e. rows 28-37) and down from it, plus soot at the top.
-    stains(px, r, w, h, { fy0: 4, fy1: 28, cover: 0.2, bias: 0.6 });
-    stains(px, r, w, h, { fy0: 56, fy1: 64, cover: 0.35, colors: [BRICK_GRIME] });
-    stains(px, r, w, h, { fy0: 0, fy1: 8, cover: 0.25 });
-    // Rust drips under the bracket fixings (the pipe brackets sit at 0.1 and 0.6 of a 4 m run: x 13 and 38 here).
-    for (const bx of [13, 38]) for (let k = 0; k < 2; k++) rustDrip(px, r, h, bx + k * 2, 30, 10 + Math.floor(r() * 14));
-    if (variant === 0) {          // focal: a bracket bolt high on the wall with a long rust streak
-      const sx = 20, sy = 50;
-      px(sx, h - 1 - sy, P.concrete[3]); px(sx + 1, h - 1 - sy, P.concrete[2]);
-      rustDrip(px, r, h, sx, sy - 1, 38);
-    } else if (variant === 1) {   // focal: a patched panel of newer, paler, even brick in clean mortar
+  return pixelTexture(`t280-wall-high-${variant}`, 64, 64, (g, px, r, w, h) => {
+    paintRunningBond(px, r, w, h, { course0: 5, variant: variant + 1, soot: 6 });   // soot creeping down from the vault
+    // Rust under the bracket fixings (the pipe brackets sit at 0.1 and 0.6 of a 4 m run: x 13 and 38 here).
+    for (const bx of variant === 2 ? [13] : [13, 38]) rustDrip(px, r, h, bx, 30, 8 + Math.floor(r() * 8));
+    if (variant === 1) {          // focal: a patched panel of newer, paler, even brick in clean mortar
       const x0 = 30, fy0 = 12, pw = 20, ph = 16;
       for (let fy = 0; fy < ph; fy++) for (let x = 0; x < pw; x++) {
         const ry = fy % 4, off = (Math.floor(fy / 4) % 2) * 4, bx = (x + off) % 8;
-        px(x0 + x, h - 1 - (fy0 + fy), ry === 0 || bx === 7 ? P.mortar[2] : ry === 3 ? BRICK_RAMP[5] : BRICK_RAMP[4]);
+        px(x0 + x, h - 1 - (fy0 + fy), ry === 0 || bx === 7 ? '#2a2448' : ry === 3 ? '#6a2a1a' : '#52262c');
       }
-      for (let x = -1; x <= pw; x++) { px(x0 + x, h - 1 - (fy0 - 1), P.mortar[0]); px(x0 + x, h - 1 - (fy0 + ph), P.mortar[0]); }
-      for (let fy = -1; fy <= ph; fy++) { px(x0 - 1, h - 1 - (fy0 + fy), P.mortar[0]); px(x0 + pw, h - 1 - (fy0 + fy), P.mortar[0]); }
-    } else {                      // focal: efflorescence bloom spreading under a leaking joint
-      salt(px, r, w, h, { fy0: 30, fy1: 52, clusters: 4 });
-      for (let k = 0; k < 6; k++) { const x = 10 + Math.floor(r() * 16); for (let j = 0; j < 4 + Math.floor(r() * 8); j++) px(x, h - 1 - (48 - j), SALT_BLOOM[j < 2 ? 1 : 0]); }
+      for (let x = -1; x <= pw; x++) { px(x0 + x, h - 1 - (fy0 - 1), MORTAR_NIGHT); px(x0 + x, h - 1 - (fy0 + ph), MORTAR_NIGHT); }
+      for (let fy = -1; fy <= ph; fy++) { px(x0 - 1, h - 1 - (fy0 + fy), MORTAR_NIGHT); px(x0 + pw, h - 1 - (fy0 + fy), MORTAR_NIGHT); }
     }
   }, { seed: 2062 + variant * 101 });
 }
 
 /** Floor, 64 x 64 texels (2 m at 32/m): concrete slabs, joints, cracks, puddles with glints, silt drifts. */
 export function floorTexture() {
-  return pixelTexture('t236-floor', 64, 64, (g, px, r, w, h) => paintFloor(px, r, w, h, false), { seed: 2063 });
+  return pixelTexture('t280-floor', 64, 64, (g, px, r, w, h) => paintFloor(px, r, w, h, false), { seed: 2063 });
 }
 /** Roughness for the floor: puddles are wet (0.35), concrete dry (0.92). Same painting, same seed. */
 export function floorRoughness() {
-  const t = pixelTexture('t236-floor-rough', 64, 64, (g, px, r, w, h) => paintFloor(px, r, w, h, true), { seed: 2063 });
+  const t = pixelTexture('t280-floor-rough', 64, 64, (g, px, r, w, h) => paintFloor(px, r, w, h, true), { seed: 2063 });
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
@@ -220,6 +266,12 @@ function paintFloor(px, r, w, h, rough) {
     for (let k = 0; k < Math.min(3, rx - 1); k++) put(cx - 2 + k, cy - 1, P.glint, true);
     put(cx + 2, cy + 1, P.glint, true);
   }
+  // #280 (critic r11: the culvert and grate floors were a near-void): wet strips along the flags, a band darker
+  // and glossy (roughness map), each with 1-3 texel #8090d0 glints, so the flags read in value steps toward a light.
+  for (const [x0, y0, len] of [[4, 8, 18], [36, 24, 14], [10, 54, 22], [40, 46, 12], [22, 30, 10]]) {
+    for (let k = 0; k < len; k++) { put(x0 + k, y0, C[1], true); put(x0 + k, y0 + 1, C[1], true); }
+    for (let k = 2; k < len - 1; k += 5 + (k & 3)) { put(x0 + k, y0, P.glint, true); if (k & 1) put(x0 + k + 1, y0, P.glint, true); }
+  }
   // Focal: a rust ring where an old pump stood, its four bolt stubs.
   for (let a = 0; a < 24; a++) { const t = (a / 24) * Math.PI * 2; put(Math.round(49 + Math.cos(t) * 5), Math.round(49 + Math.sin(t) * 5), a % 3 ? P.rust[2] : P.rust[1]); }
   for (const [dx, dy] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) put(49 + dx, 49 + dy, P.rust[3]);
@@ -227,23 +279,49 @@ function paintFloor(px, r, w, h, rough) {
 
 /** Vault, 64 x 64 texels (2 m at 32/m): brick, darker, soot blooms, calcite drip stains, an iron hook (focal). */
 export function vaultTexture() {
-  return pixelTexture('t236-vault', 64, 64, (g, px, r, w, h) => {
-    // #270 (critic r7: the receding vaults strobed into a red/navy stipple): lower contrast overhead, mortar
-    // a band under the brick instead of night-dark, so far courses average out instead of aliasing.
-    paintBrick(px, r, w, h, { course0: 3, base: 0.46, spread: 0.07, spall: 1, mortar: ['#2a1a1c', '#33201e'], highlight: BRICK_RAMP[4] });
-    // Soot blooms: wide blocky dark patches (old lamps and fires), on a 2-texel grid.
-    for (let i = 0; i < 5; i++) {
-      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rx = 4 + Math.floor(r() * 6), ry = 3 + Math.floor(r() * 4);
-      for (let y = -ry; y <= ry; y += 2) for (let x = -rx; x <= rx; x += 2) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) < 1 - r() * 0.4) for (let k = 0; k < 4; k++) px((cx + x + (k & 1) + w) % w, (cy + y + (k >> 1) + h) % h, BRICK_GRIME);
+  // #276 (critic r8: brick ceilings put high-frequency red noise over the top 35-45% of the frame): the vault is
+  // dark lime render (#1a1838 -> #2a2440) in quiet 2-6 texel patches, with one brick rib band across each 2 m tile
+  // (6 texels, the dark end of the brick ramp), soot round the old lamp hook and a few calcite runs. A Zellers-quiet top third.
+  const RENDER = ['#141228', '#1a1838', '#221e3c', '#2a2440'];
+  return pixelTexture('t280-vault', 64, 64, (g, px, r, w, h) => {
+    g.fillStyle = RENDER[1]; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) {
+      const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h), bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 4), c = RENDER[r() < 0.45 ? 2 : r() < 0.6 ? 0 : 3];
+      for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (r() < 0.85) px((x0 + x) % w, (y0 + y) % h, c);
     }
-    // Calcite: lime drips along a few bed joints, 2-3 texels, held to mid value (single pale texels read as stars).
-    for (let i = 0; i < 6; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 16) * 4; for (let k = 0; k < 3; k++) px(x, (y + k) % h, k ? P.mortar[2] : P.mortar[3]); }
-    // Focal: an iron hook (a lamp hanger) with rust bled down the bricks.
-    const hx = 35, hy = 30;
+    // #279 (critic r10: the ceilings were dead flat #12123a): two brick ribs per 2 m tile (every metre), 6 texels
+    // deep in running bond, each with a #5a5ab0 lit edge that catches the cold fill and a night shadow edge.
+    for (const y0 of [12, 44]) for (let x = 0; x < w; x++) {
+      px(x, y0 - 1, '#0c0b1e'); px(x, y0 + 6, '#2a1a2a');   // #280: no painted outline; the lower lip's bevel is vaultEdgeTexture()
+      for (let y = y0; y < y0 + 6; y++) { const k = y < y0 + 3 ? 0 : 1, bx = (x + k * 4) % 8; px(x, y, bx === 7 || y === y0 + 3 ? '#0c0b1e' : y === y0 + 2 || y === y0 + 5 ? '#4a2230' : '#3a1a2a'); }
+    }
+    // ...and the cross ribs, so the vault reads as brick coffers whichever way a corridor runs.
+    for (const x0 of [12, 44]) for (let y = 0; y < h; y++) {
+      if ((y >= 11 && y <= 19) || (y >= 43 && y <= 51)) continue;
+      px(x0 - 1, y, '#0c0b1e'); px(x0 + 6, y, '#2a1a2a');
+      for (let x = x0; x < x0 + 6; x++) { const k = x < x0 + 3 ? 0 : 1, by = (y + k * 4) % 8; px(x, y, by === 7 || x === x0 + 3 ? '#0c0b1e' : x === x0 + 2 || x === x0 + 5 ? '#4a2230' : '#3a1a2a'); }
+    }
+    // Calcite runs from a few cracks, held to mid value.
+    for (let i = 0; i < 4; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 24) + (r() < 0.5 ? 0 : 38); for (let k = 0; k < 3 + Math.floor(r() * 3); k++) px(x, (y + k) % h, k ? '#3e3448' : P.mortar[3]); }
+    // Focal: the iron lamp hook, soot bloomed round it, rust bled down.
+    const hx = 46, hy = 14;
+    for (let y = -4; y <= 4; y++) for (let x = -6; x <= 6; x++) if ((x * x) / 36 + (y * y) / 16 < 1 - r() * 0.4) px(hx + x, hy + y, RENDER[0]);
     for (let k = 0; k < 3; k++) px(hx, hy + k, P.rust[3]);
     px(hx + 1, hy + 2, P.rust[2]);
-    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y * 0.6 < 7 && r() < 0.45) px(hx + x, hy + y, P.rust[1]);
-  }, { seed: 2064 });
+  }, { seed: 2764 });
+}
+
+/** #280 (critic r11: the vault ribs' #2a3ad0 edges read as an outline shader): the ribs' lower-lip bevel as a mask,
+ *  one texel under each rib (the same 64 x 64 tile as vaultTexture). lampRhythm.js lights it as a #5a5ab0
+ *  highlight that fades out between 8 and 12 m, so the far ceiling carries no lines. */
+export function vaultEdgeTexture() {
+  const t = pixelTexture('t280-vault-edge', 64, 64, (g, px, r, w, h) => {
+    g.fillStyle = '#000000'; g.fillRect(0, 0, w, h);
+    for (const y0 of [12, 44]) for (let x = 0; x < w; x++) px(x, y0 + 6, '#ffffff');
+    for (const x0 of [12, 44]) for (let y = 0; y < h; y++) if (!((y >= 11 && y <= 19) || (y >= 43 && y <= 51))) px(x0 + 6, y, '#ffffff');
+  }, { seed: 2801 });
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
 }
 
 /** The culvert's stone lining, bottom 1.25 m of walls in water cells (128 x 80): wet ashlar, slime low. */
@@ -259,7 +337,6 @@ export function wetStoneTexture() {
         let v = 0.36 + (hsh - 0.5) * 0.24 - (fy < 40 ? 0.16 * (1 - fy / 40) : 0);   // wetter, darker toward the water
         if (ry === 15 && bx < 22) v += 0.18;                                       // lit top arris
         if (bx === 0) v += 0.08;
-        if (r() < 0.05) v -= 0.12;
         px(x, y, S[band(clamp01(v), 5, x, fy, 0.12)]);
         if (ry === 15 && fy < 50 && r() < 0.06) px(x, y, P.glint);                 // hard wet glints on the arrises
       }
@@ -524,18 +601,28 @@ export function signTexture(text) {
 let cached = null;
 /** The tunnel material set (built once). All rough and non-metallic (the bible); wet and metal
  *  surfaces a little glossier: the floor's puddles via a roughness map, rusted iron at 0.7. */
+export const BRICK_SELF = 0.07;
+// #280 (critic r11: culvert and grate floors near-void, #10122a over a third of the frame): a cold #2a1a6a-leaning
+// fill on the floor and the culvert water, carried by their own texture (emissiveMap = map) so the flags, joints and
+// wet strips keep their steps: in the dark a mid flag lands near #2a2a58, a joint near the #101028 floor of the
+// grade, a lit arris and the wet glints a step or two above. Linear emissive colours, tuned on the captures.
+export const COLD_FILL = { floor: [0.09, 0.07, 0.15], water: [0.45, 0.34, 0.85] };
+export const coldFill = (k) => new THREE.Color().setRGB(...COLD_FILL[k]);
 export function tunnelMaterials() {
   if (cached) return cached;
   const mat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0, ...o });
+  // #279 (critic r10: away from the pools the brick face and mortar both fell to ~#1a1838): the walls carry a faint
+  // self-light from their own texture, so mortar (#0c0b1e) stays night and every face keeps its tone in shadow.
+  const brick = (map) => { const m = mat(map, { side: THREE.DoubleSide, emissiveMap: map, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: BRICK_SELF }); m.userData.litCap = true; return m; };   // #280 cap, lampRhythm.js
   cached = {
-    wallLow: mat(wallLowTexture(0), { side: THREE.DoubleSide }),
-    wallLowB: mat(wallLowTexture(1), { side: THREE.DoubleSide }),
-    wallHigh: mat(wallHighTexture(0), { side: THREE.DoubleSide }),
-    wallHighB: mat(wallHighTexture(1), { side: THREE.DoubleSide }),
-    wallHighC: mat(wallHighTexture(2), { side: THREE.DoubleSide }),
+    wallLow: brick(wallLowTexture(0)),
+    wallLowB: brick(wallLowTexture(1)),
+    wallHigh: brick(wallHighTexture(0)),
+    wallHighB: brick(wallHighTexture(1)),
+    wallHighC: brick(wallHighTexture(2)),
     wetStone: mat(wetStoneTexture(), { roughness: 0.55, side: THREE.DoubleSide }),
-    floor: mat(floorTexture(), { roughness: 1, roughnessMap: floorRoughness() }),   // puddles 0.4 x 1 (#270)
-    vault: mat(vaultTexture(), { roughness: 0.95 }),
+    floor: (() => { const t = floorTexture(); return mat(t, { roughness: 1, roughnessMap: floorRoughness(), emissiveMap: t, emissive: coldFill('floor'), emissiveIntensity: 1 }); })(),   // puddles 0.4 x 1 (#270); #280 cold fill
+    vault: (() => { const t = vaultTexture(); const m = mat(t, { roughness: 0.95, emissiveMap: t, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: BRICK_SELF * 0.4 }); m.userData.ribEdge = true; return m; })(),
     waterline: mat(waterlineTexture(), { roughness: 0.5, alphaTest: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     rubble: mat(rubbleTexture(), { roughness: 1, flatShading: true }),
     rust: mat(rustTexture(), { roughness: 0.7 }),
@@ -573,16 +660,19 @@ export function materialSheetEntries() {
  *  patches a step lighter and a few 1-3 texel glints, no ripple dashes. Neutral and dark, so the sodium
  *  lamp's pool on it reads as amber (#8a6010 -> #c89a20), not green. Deep water is a step darker. */
 export function culvertWaterTexture(deep = false) {
-  return pixelTexture(deep ? 't236-water-deep' : 't236-water', 96, 96, (g, px, r, w, h) => {
+  return pixelTexture(deep ? 't280-water-deep' : 't280-water', 96, 96, (g, px, r, w, h) => {
     const pal = deep ? ['#0a0e12', '#10161a', '#1a2226'] : ['#0e1214', '#161c1e', '#222a2c'];
     g.fillStyle = pal[1]; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 9; i++) {                         // wet patches: flat, blocky, a step lighter or darker
       const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rx = 3 + Math.floor(r() * 6), ry = 2 + Math.floor(r() * 3), c = i % 3 ? pal[0] : pal[2];
       for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) < 1) px((cx + x + w) % w, (cy + y + h) % h, c);
     }
-    for (let i = 0; i < 10; i++) {                        // glints: 1-3 texels, hard
-      const x = Math.floor(r() * w), y = Math.floor(r() * h), len = 1 + Math.floor(r() * 3);
-      for (let k = 0; k < len; k++) px((x + k) % w, y, k === 1 ? '#8090a0' : '#5a6670');
+    // #280 (critic r11: a near-void floor): long wet strips a step lighter, running with the flow, each with
+    // 1-3 texel #8090d0 glints, so the surface reads in two or three value steps.
+    for (let i = 0; i < 9; i++) {
+      const x = Math.floor(r() * w), y = Math.floor(r() * h), len = 8 + Math.floor(r() * 18);
+      for (let k = 0; k < len; k++) px((x + k) % w, y, pal[2]);
+      for (let k = 2; k < len; k += 6 + Math.floor(r() * 5)) { const n = 1 + Math.floor(r() * 3); for (let j = 0; j < n; j++) px((x + k + j) % w, y, '#8090d0'); }
     }
   }, { seed: deep ? 2367 : 2366 });
 }

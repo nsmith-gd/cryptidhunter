@@ -76,8 +76,8 @@ export class SurvivalTeacher {
     if (s.energy <= c.hunger && !this.shown.hunger) return this.once('hunger', s.food > 0 ? 'Your stomach growls. Eat something from your pack (Z): HUNGER refills over a few seconds.' : 'Your stomach growls and your pack has no food. Look for food on the way: the junction locker, the pump room.');
     if (s.wetness >= c.wet && !this.shown.wet) return this.once('wet', 'Soaked through. Wet clothes steal your warmth: get out of the water and change into dry clothes (X).');
     if (s.core <= c.cold && !this.shown.cold) return this.once('cold', 'You\'re getting cold. Warm up by the steam main in the warm alcove, and stay out of the water.');
-    if (s.battery <= c.torchHalf && !this.shown.torchHalf) return this.once('torchHalf', 'Torch battery half spent. It only drains while on: under the wall lamps you can see without it (F off), but the dark beyond them is where it watches you.');
-    if (s.battery <= c.torchLow && !this.shown.torchLow) return this.once('torchLow', s.spares > 0 ? 'Your torch is dimming. Swap in your spare battery (R).' : 'Your torch is dimming and you have no spare. Save it: walk the lamp-lit stretches with it off (F).');
+    if (s.battery <= c.torchHalf && !this.shown.torchHalf) return this.once('torchHalf', 'Flashlight battery half spent. It only drains while on: under the wall lamps you can see without it (F off), but the dark beyond them is where it watches you.');
+    if (s.battery <= c.torchLow && !this.shown.torchLow) return this.once('torchLow', s.spares > 0 ? 'Your flashlight is dimming. Swap in your spare battery (R).' : 'Your flashlight is dimming and you have no spare. Save it: walk the lamp-lit stretches with it off (F).');
     if (s.packRatio >= TEACH126.pack.nearlyFull && !this.shown.pack) return this.once('pack', 'Your pack is nearly full. Eating and drinking free up space; there is no room for much more.');
     const n = s.nearestFound;
     if (!s.atExit && n && this.sincePlace >= c.lostAfter && n.dist >= c.lostFrom && !this.shown.lost) {

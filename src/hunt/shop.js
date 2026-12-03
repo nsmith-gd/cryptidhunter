@@ -13,7 +13,7 @@ import { cents, formatCAD } from '../economy/ledger.js';
 export const SHOP = Object.freeze({
   gear: {
     bait: { name: 'Bait', price: 15, note: 'Lures a cryptid in (G)' },
-    spareBatteries: { name: 'Spare battery', price: 25, note: 'A full battery for the torch / goggles (R)' },
+    spareBatteries: { name: 'Spare battery', price: 25, note: 'A full battery for the flashlight / goggles (R)' },
     trailCamera: { name: 'Trail camera', price: 60, note: 'Snaps whatever walks past (T)' },
     audioLure: { name: 'Audio lure', price: 40, note: 'Plays a call to draw it in (L)' },
     // Field kit (#87, GDD 3.2 prices). Durable items are bought once.

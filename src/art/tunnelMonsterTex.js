@@ -300,55 +300,42 @@ function furClump(px, r, x0, y0, width, { minLen = 7, maxLen = 12, lean = 0 } = 
 /** Body fur, 32 x 64, opaque: worn at about 64 texels/m. Shingled rows of clumps over #0c0b1e roots: each
  *  row of clumps tucks its roots under the locks of the row above, offset half a clump. */
 export function tmFurBaseTexture() {
-  // #263 (look critic: the coat rendered as a navy speckle with random amber pixels): quiet #3a2814 between the
-  // clumps (not night-floor), clumps 6-12 texels wide with 2-4 texel quiet gaps, a one-texel #0c0b1e line only
-  // under each clump's roots, and the #a07a48 tips at the END of each lock (a lit run of 2 texels), so the coat
-  // reads as vertical strand clumps of brown: #3a2814 roots, #6a4a28 bodies, #a07a48 tips.
-  return pixelTexture('tmFurBase11', 32, 64, (g, px, r, w, h) => {
+  // #271 (look critic: the coat read as stacked rectangular blocks, the brick's shape language): no rows and no
+  // clumps any more. Single strands 2 texels wide (the odd 3) and 9-15 long, scattered at random heights so no
+  // horizontal edge lines up, each tapering to a 1-texel point; #3a2814 root, #6a4a28 / #62442a body by turn,
+  // an #a07a48 tip on its lit side, and a #0c0b1e parting texel beside a few. Quiet #3a2814 between them.
+  return pixelTexture('tmFurBase12', 32, 64, (g, px, r, w, h) => {
     g.fillStyle = TM_FUR.root2; g.fillRect(0, 0, w, h);
     const wrap = (xx, yy, c) => px(((xx % w) + w) % w, ((yy % h) + h) % h, c);
-    for (let row = 0; row < 6; row++) {
-      let x = (row & 1) * 5 + Math.floor(r() * 3);
-      while (x < (row & 1) * 5 + w) {
-        const cw = 6 + Math.floor(r() * 7), y0 = row * 11 + Math.floor(r() * 3);
-        for (let k = 0; k < cw; k++) wrap(x + k, y0 - 1, TM_FUR.root);       // the shadow line under the roots
-        let lx = x, i = 0;
-        while (lx < x + cw) {
-          const lw = r() < 0.5 ? 2 : 3, len = 6 + Math.floor(r() * 7), lean = (r() - 0.5) * 0.12;
-          for (let y = 0; y < len; y++) for (let k = 0; k < lw; k++) {
-            if (y === len - 1 && k !== Math.floor((lw - 1) / 2)) continue;
-            const c = y < 2 ? TM_FUR.root2 : y >= len - 2 && k === 0 ? TM_FUR.tip : k === lw - 1 ? TM_FUR.root2 : i & 1 ? TM_FUR.body2 : TM_FUR.body;
-            wrap(lx + k + Math.round(y * lean), y0 + y, c);
-          }
-          lx += lw; i++;
-        }
-        x += cw + 2 + Math.floor(r() * 3);                                     // a quiet gap before the next clump
-      }
+    for (let i = 0; i < 120; i++) furStrand(wrap, r, Math.floor(r() * w), Math.floor(r() * h), r() < 0.8 ? 2 : 3, 9 + Math.floor(r() * 7), i & 1);
+    for (let i = 0; i < 26; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); for (let k = 0; k < 3 + Math.floor(r() * 4); k++) wrap(x, y + k, TM_FUR.root); }
+  }, { seed: 2712 });
+}
+
+/** One hanging strand from (x0, y0): `cw` texels wide tapering to 1, `len` long, with a slight drift. */
+function furStrand(px, r, x0, y0, cw, len, alt = 0, { tipCold = null } = {}) {
+  const F = TM_FUR, body = alt ? F.body2 : F.body, drift = (r() - 0.5) * 0.16;
+  for (let y = 0; y < len; y++) {
+    const u = y / len, wNow = u > 0.75 ? 1 : u > 0.45 ? Math.max(1, cw - 1) : cw, xs = x0 + Math.round(y * drift);
+    for (let k = 0; k < wNow; k++) {
+      let c = u < 0.15 ? F.root2 : k === wNow - 1 && wNow > 1 ? F.root2 : body;
+      if (u >= 0.75 && k === 0) c = F.tip;                     // the lit tip, the last quarter
+      if (tipCold && y === len - 1) c = tipCold;
+      px(xs + k, y0 + y, c);
     }
-  }, { seed: 2631 });
+  }
 }
 
-/** The clump layout every shell shares: one set of spots, so shell k's clumps sit on top of shell k-1's and the
- *  outline is connected clumps growing out of the body, not floating slivers. */
-function shellTufts(r, w, h) {
-  const out = [];
-  for (let i = 0; i < 12; i++) out.push({ x: Math.floor(r() * w), y: Math.floor(r() * h), width: 8 + Math.floor(r() * 7), lean: (r() - 0.5) * 0.15 });
-  return out;
-}
-
-/** Fur shell, 32 x 64 with alpha: shell `k` of `n` pushed out along the body's normals, alpha-cut. #248: whole
- *  clumps of locks, narrowing outward (the last shell keeps each clump's middle few locks), so a shell seen
- *  edge-on is a ragged lock fringe attached to the coat, never specks. */
+/** Fur shell, 32 x 64 with alpha: shell `k` of `n` pushed out along the body's normals, alpha-cut. #271: scattered
+ *  single strands (thinner and fewer on the outer shells), so a shell seen edge-on is a fringe of hair, not tiles. */
 export function tmFurShellTexture(k = 1, n = 3) {
-  return pixelTexture(`tmFurShell9-${k}-${n}`, 32, 64, (g, px, r, w, h) => {
+  return pixelTexture(`tmFurShell12-${k}-${n}`, 32, 64, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     const t = (k - 1) / Math.max(1, n - 1);
     const wrap = (x, y, c) => px(((x % w) + w) % w, ((y % h) + h) % h, c);
-    for (const c of shellTufts(r, w, h)) {
-      const width = Math.max(5, Math.round(c.width * (1 - t * 0.45)));
-      furClump(wrap, r, c.x + Math.round((c.width - width) / 2), c.y, width, { minLen: Math.round(9 - t * 2), maxLen: 12, lean: c.lean });
-    }
-  }, { seed: 2490 + n, alpha: true });
+    const count = Math.round(70 - t * 35);
+    for (let i = 0; i < count; i++) furStrand(wrap, r, Math.floor(r() * w), Math.floor(r() * h), t > 0.6 ? 1 : 2, 8 + Math.floor(r() * 8), i & 1);
+  }, { seed: 2712 + n * 7 + k, alpha: true });
 }
 
 /** Ear, 20 x 16 (#232): wrapped round a five-sided cone, 4 texels a facet: violet-black hide with a one-texel
@@ -364,16 +351,24 @@ export function tmEarTexture() {
  *  four or five overlapping strand clumps 2-3 texels wide and 6-12 long on the fur ramp, hanging to ragged
  *  #a07a48 tips. Alpha-cut at 0.5, so the outline is hard pixel strands, connected at the root. */
 export function tmFurCardTexture() {
-  return pixelTexture('tmFurCard9', 16, 32, (g, px, r, w, h) => {
+  // #271: a lock of 5-7 thin hanging strands (1-2 texels) of different lengths from one root, ending ragged, so the
+  // card's outline is hair and its rectangle never shows.
+  return pixelTexture('tmFurCard12', 16, 32, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
-    for (let y = 0; y < 3; y++) for (let x = 2; x < w - 2; x++) px(x, y, TM_FUR.root);         // the root, buried in the coat
-    // #248: one clump, locks end to end down the card (three tiers), each tier a texel narrower.
-    for (let tier = 0, y = 1; tier < 3 && y < h - 6; tier++) {
-      const width = 13 - tier * 3, x0 = Math.floor((w - width) / 2) + Math.floor(r() * 2);
-      furClump(px, r, x0, y, width, { minLen: 8, maxLen: 12 });
-      y += 9;
-    }
-  }, { seed: 2481, alpha: true });
+    for (let x = 3; x < w - 3; x++) px(x, 0, TM_FUR.root2);
+    const n = 5 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) furStrand(px, r, 3 + Math.round(i * (w - 7) / (n - 1)), 0, r() < 0.6 ? 2 : 1, 14 + Math.floor(r() * 17), i & 1);
+  }, { seed: 2713, alpha: true });
+}
+
+/** #271 drape: a long drooping lock, 8 x 48 with alpha, for the shoulders, forearms and back: three or four strands
+ *  1-2 texels wide, 26-46 long, wavering, so the silhouette hangs ragged like Toronto Tunnel 4. */
+export function tmFurDrapeTexture() {
+  return pixelTexture('tmFurDrape12', 8, 48, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const n = 3 + Math.floor(r() * 2);
+    for (let i = 0; i < n; i++) furStrand(px, r, 1 + i * 2, Math.floor(r() * 3), r() < 0.5 ? 2 : 1, 26 + Math.floor(r() * 21), i & 1);
+  }, { seed: 2714, alpha: true });
 }
 
 /** Round 10 (#249, Toronto Tunnel 4's halo of wispy grey hair): a long wisp card, 8 x 32 with alpha. Two or three
@@ -381,16 +376,18 @@ export function tmFurCardTexture() {
  *  head and shoulders carry a ragged grey fringe against the dark while the coat stays black-brown. */
 // #263 (look critic: the halo was thin dark spikes lost in the night): #3a2814 at the root, greying through
 // #8a88a8 to #b0a8e0 tips that catch the cold rim; strands two texels wide over most of their length.
-export const TM_WISP = ['#3a2814', '#5a5058', '#8a88a8', '#b0a8e0'];
+// #271 (look critic: lavender quills read as crystals, brighter than the face): the mane is fur, #3a2814 root to
+// #a07a48, and only the last texel of each strand takes a cold rim (#8090d0 at most).
+export const TM_WISP = ['#3a2814', '#6a4a28', '#a07a48', '#8090d0'];
 export function tmWispTexture() {
-  return pixelTexture('tmWisp11', 8, 32, (g, px, r, w, h) => {
+  return pixelTexture('tmWisp12', 8, 32, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     for (let k = 0; k < 3; k++) {
       let fx = 2 + k * 2 + Math.floor(r() * 2);
       const len = h - Math.floor(r() * 10), wide = 2;
       for (let y = 0; y < len; y++) {
         fx += (r() - 0.5) * 0.5;
-        const t = y / len, c = t < 0.25 ? TM_WISP[0] : t < 0.45 ? TM_WISP[1] : t < 0.7 ? TM_WISP[2] : TM_WISP[3];
+        const t = y / len, c = y === len - 1 ? TM_WISP[3] : t < 0.3 ? TM_WISP[0] : t < 0.75 ? TM_WISP[1] : TM_WISP[2];
         for (let x = 0; x < (t > 0.85 ? 1 : wide); x++) px(Math.max(0, Math.min(w - 1, Math.round(fx) + x)), y, c);
       }
     }

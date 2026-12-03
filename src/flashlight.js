@@ -125,11 +125,11 @@ export function playClick(ctx, kind, t) {
 
 // ---- the on-screen indicator --------------------------------------------------------------------
 const LABEL = {
-  on: ['TORCH ON', 'F: off', '#ffe9a8'],
-  low: ['TORCH ON · BATTERY LOW', 'R: spare', '#ffb060'],
-  off: ['TORCH OFF', 'press F to turn it on', '#9fb4c8'],
-  'dead-spare': ['TORCH DEAD', 'press F or R: put in a spare', '#ff8a6a'],
-  dead: ['TORCH DEAD', 'no spare battery', '#ff6a5a'],
+  on: ['FLASHLIGHT ON', 'F: off', '#ffe9a8'],
+  low: ['FLASHLIGHT ON · BATTERY LOW', 'R: spare', '#ffb060'],
+  off: ['FLASHLIGHT OFF', 'press F to turn it on', '#9fb4c8'],
+  'dead-spare': ['FLASHLIGHT DEAD', 'press F or R: put in a spare', '#ff8a6a'],
+  dead: ['FLASHLIGHT DEAD', 'no spare battery', '#ff6a5a'],
 };
 /**
  * A small badge that always shows whether the torch is on and which key works it. Off and dead

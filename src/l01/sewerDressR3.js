@@ -33,6 +33,14 @@ function haunchTexture() {
 }
 
 /** Pipe, 16 x 16: painted metal round 8 facets, a 1-texel lit top edge, rust along the underside. */
+/** #276 (critic r8: pipes and brackets read as flat black slabs): a chamfered iron face, 16 x 16: a 1-texel lit top edge
+ *  (#5a5ab0, the cold rim; warm pools turn it toward #c89a20), a 3-value body ramp and a dark bottom chamfer. */
+function slabTexture(key, ramp = ['#141a40', '#2a2a48', '#3a3a58', '#46445e']) {
+  return pixelTexture(key, 16, 16, (g, px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, y === 0 ? '#5a5ab0' : y === 1 ? ramp[3] : y === 15 ? ramp[0] : y > 11 ? ramp[1] : ramp[2]);
+    for (let i = 0; i < 4; i++) { const x = Math.floor(r() * 14), y = 3 + Math.floor(r() * 8); px(x, y, '#6a2a1a'); px(x + 1, y + 1, '#4a0e14'); }   // rust blooms
+  }, { seed: 2761 + key.length });
+}
 function pipeTexture(key, base) {
   return pixelTexture(key, 16, 16, (g, px, r) => {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, base[(x >> 1) % 2]);
@@ -146,12 +154,14 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
   inst('pipeA', pipe(0.09, 10), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-a-r3', ['#2a2a48', '#34324e', '#5a5878']) })));
   inst('pipeB', pipe(0.05, 10), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-b-r3', ['#3a2a1a', '#4a3424', '#a07a48']) })));
   inst('pipeC', pipe(0.035, 8), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-c-r3', ['#4a1a28', '#5a2230', '#8a3c28']) })));
-  inst('bracket', new THREE.BoxGeometry(0.06, 0.42, 0.34), lookMaterial({ kind: 'metal', color: '#3a3a48' }));
-  const valveGeo = new THREE.TorusGeometry(0.13, 0.018, 4, 10); const spoke = new THREE.BoxGeometry(0.24, 0.02, 0.02);
-  inst('valve', valveGeo, lookMaterial({ kind: 'metal', color: '#7a2018' }));
-  inst('valve', spoke, lookMaterial({ kind: 'metal', color: '#4a0e14' }));
-  const tray = new THREE.BoxGeometry(cell, 0.05, 0.3); inst('tray', tray, hardMetal(lookMaterial({ kind: 'metal', color: '#46445e' })));
-  inst('cable', pipe(0.05, 6), lookMaterial({ color: '#1c1828' }));
+  inst('bracket', new THREE.BoxGeometry(0.06, 0.42, 0.34), hardMetal(lookMaterial({ kind: 'metal', color: '#c8c4d8', map: slabTexture('sewer-bracket-r9') })));   // #276
+  // #276 (critic r8: red octagon rings read as floating hollow wireframes, a purposeless red accent): solid cast-iron
+  // wheels, a thick rim, chunky spokes and a hub, in iron, so the #7a2018 red stays for gear and clues.
+  const valveGeo = new THREE.TorusGeometry(0.13, 0.03, 6, 10); const spoke = new THREE.BoxGeometry(0.24, 0.04, 0.035);
+  inst('valve', valveGeo, hardMetal(lookMaterial({ kind: 'metal', color: '#5a5870' })));
+  inst('valve', spoke, lookMaterial({ kind: 'metal', color: '#3a3a48' }));
+  const tray = new THREE.BoxGeometry(cell, 0.05, 0.3); inst('tray', tray, hardMetal(lookMaterial({ kind: 'metal', color: '#c8c4d8', map: slabTexture('sewer-tray-r9') })));   // #276
+  inst('cable', pipe(0.05, 8), lookMaterial({ color: '#c8c4d8', map: pipeTexture('sewer-cable-r9', ['#1c1828', '#2a2a40', '#46445e']) }));   // #276: 8 facets, a lit line, a 3-value ramp
   const rustMat = lookMaterial({ color: '#ffffff', map: rustTexture() }); rustMat.transparent = false; rustMat.alphaTest = 0.5; rustMat.polygonOffset = true; rustMat.polygonOffsetFactor = -2; rustMat.polygonOffsetUnits = -4;
   inst('rust', new THREE.PlaneGeometry(0.12, 0.6), rustMat);
   const chunk = new THREE.BoxGeometry(1, 1, 1);   // scaled per instance; flat-shaded, so each face catches its own band

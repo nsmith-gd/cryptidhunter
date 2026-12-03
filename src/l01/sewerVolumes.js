@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hazeVolume } from '../art/bandedLights.js';
+import { hazeVolume, fadingBandedVolume, preExposure } from '../art/bandedLights.js';
 
 /**
  * Visible light volumes on the tunnel's lights (#216, look bible). #236 (critic, round 5): the cones read as
@@ -20,7 +20,8 @@ export function addSewerVolumes(scene, beat) {
   const add = (light, { length, top, bottom, sides = 12, alpha = VOLUMES.alpha }) => {
     const p = light.getWorldPosition(new THREE.Vector3());
     const warm = light.color.r > light.color.b * 1.3;
-    const v = hazeVolume({ color: warm ? VOLUMES.warm : VOLUMES.cold, alpha, length, radiusTop: top, radiusBottom: bottom, sides }, VOLUMES.bands);
+    // #276 (critic r8: the grate's cold shaft was a near-solid lavender column): cold volumes at 0.1, inside the bible's 0.10-0.25.
+    const v = hazeVolume({ color: warm ? VOLUMES.warm : VOLUMES.cold, alpha: warm ? alpha : Math.min(alpha, 0.1), length, radiusTop: top, radiusBottom: bottom, sides }, VOLUMES.bands);
     v.position.copy(p); v.name = `sewer:volume:${light.name || 'light'}`;
     scene.add(v);
   };
@@ -34,8 +35,12 @@ export function addSewerVolumes(scene, beat) {
     if (l === beat.mural) { add(l, { length: p.y - 0.4, top: 0.1, bottom: 0.75, sides: 10, alpha: 0.2 }); continue; }
     // Shafts from above (grate, exit hatch): straight-sided, no wider than the shaft they fall through, to the floor.
     // #244 (critic r5): the culvert lamp is a Zellers cone: sodium gold at 0.22, straight hard sides, down into the water.
-    if (l.name === 'sewer:culvert-sodium') { add(l, { length: p.y + 0.5, top: 0.18, bottom: 1.4, sides: 10, alpha: 0.3 }); continue; }
+    // #279 (critic r10: the cone body read grey-beige over the blue haze): a saturated sodium body, #c89a20 fading to #8a6010.
+    if (l.name === 'sewer:culvert-sodium') {
+      const v = fadingBandedVolume({ color: preExposure('#5a3a04', 2.8), colorEnd: preExposure('#2a1802', 2.8), opacity: 1, length: p.y + 0.5, radiusTop: 0.18, radiusBottom: 1.4, sides: 10 }, 5);
+      v.position.copy(p); v.name = 'sewer:volume:culvert'; scene.add(v); continue;
+    }
     if (l.isSpotLight) add(l, { length: Math.min(12, p.y), top: Math.min(1.2, 0.25 + Math.tan(l.angle) * 0.5), bottom: Math.min(1.6, Math.tan(l.angle) * Math.min(12, p.y)), sides: 8 });
-    else if (p.y > 2.2) add(l, { length: p.y, top: 0.12, bottom: 1.5 });   // ceiling bulbs and lamps: a cone to the floor
+    else if (p.y > 2.2) add(l, { length: p.y, top: 0.12, bottom: 0.95, sides: 10 });   // #276: narrower, so wall lamps' cones stay off the brick   // ceiling bulbs and lamps: a cone to the floor
   }
 }

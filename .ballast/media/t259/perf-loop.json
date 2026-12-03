@@ -1,0 +1,74 @@
+{
+ "drip-crack-before": {
+  "calls": 136,
+  "tris": 173230,
+  "avgMs": 386.1,
+  "worstMs": 421.8
+ },
+ "drip-stalactite-before": {
+  "calls": 122,
+  "tris": 174884,
+  "avgMs": 338.7,
+  "worstMs": 349.5
+ },
+ "drip-pipe-before": {
+  "calls": 186,
+  "tris": 174546,
+  "avgMs": 360.8,
+  "worstMs": 375.4
+ },
+ "route-gallery-before": {
+  "calls": 112,
+  "tris": 167490,
+  "avgMs": 317.6,
+  "worstMs": 346.5
+ },
+ "route-west-before": {
+  "calls": 225,
+  "tris": 176724,
+  "avgMs": 340.9,
+  "worstMs": 376.8
+ },
+ "route-exit-turn-before": {
+  "calls": 159,
+  "tris": 168234,
+  "avgMs": 296.6,
+  "worstMs": 314.8
+ },
+ "drip-crack-after": {
+  "calls": 152,
+  "tris": 181766,
+  "avgMs": 440.7,
+  "worstMs": 476.1
+ },
+ "drip-stalactite-after": {
+  "calls": 135,
+  "tris": 182170,
+  "avgMs": 351.1,
+  "worstMs": 376.5
+ },
+ "drip-pipe-after": {
+  "calls": 205,
+  "tris": 183366,
+  "avgMs": 365.1,
+  "worstMs": 424.7
+ },
+ "route-gallery-after": {
+  "calls": 129,
+  "tris": 176206,
+  "avgMs": 332.5,
+  "worstMs": 374
+ },
+ "route-west-after": {
+  "calls": 243,
+  "tris": 185484,
+  "avgMs": 361.6,
+  "worstMs": 380.2
+ },
+ "route-exit-turn-after": {
+  "calls": 173,
+  "tris": 176594,
+  "avgMs": 315.2,
+  "worstMs": 345.2
+ }
+}

@@ -170,7 +170,9 @@ rigs.dark.userData.place = () => {};
     const tubeMat = new THREE.MeshBasicMaterial({ toneMapped: false }); tubeMat.color.setRGB(...throughPost('#d8e4ff', 3.6));   // #248 (look critic: the tube clipped near-white): lands on #d8e4ff after the post
     const tube = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.2), tubeMat); tube.position.set(-0.9, CEIL - 0.06, dz);
     const fix = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 1.3), new THREE.MeshStandardMaterial({ color: P.lavenderAppliance.hex, roughness: 0.9 })); fix.position.set(-0.9, CEIL - 0.02, dz);
-    const light = new THREE.PointLight(P.coldFill.hex, power, 7, 2); light.position.set(-0.9, CEIL - 0.3, dz);
+    // #271 (look critic: the tube read as a 40-60 px soft blob): the light hangs 0.9 m under the tube at half the power,
+    // so it lights the floor and walls below, not a bright patch of vault round the tube; the tube stays a hard bar.
+    const light = new THREE.PointLight(P.coldFill.hex, power * 0.5, 7, 2); light.position.set(-0.9, CEIL - 0.9, dz);
     const shaft = lightVolume({ color: P.moonShaft.hex, length: CEIL - 0.08, radiusTop: 0.42, radiusBottom: 0.48, opacity: 0.12, sides: 4 });
     shaft.rotation.y = Math.PI / 4; shaft.scale.set(0.35, 1, 1.6); shaft.position.set(-0.9, CEIL - 0.08, dz);
     tubes.add(tube, fix, light, shaft);
@@ -259,11 +261,11 @@ Pose <span id="cg-p">${POSES.map((p) => `<button data-p="${p}">${p}</button>`).j
 Face <span id="cg-fc">${FACES.map((f) => `<button data-fc="${f}">${f}</button>`).join('')}</span><br>
 Distance <input id="cg-d" type="range" min="3" max="25" step="0.5"> <span id="cg-dv"></span><br>
 Fog <input id="cg-f" type="range" min="0" max="0.12" step="0.005"> <span id="cg-fv"></span><br>
-<label><input id="cg-x" type="checkbox"> pixel-art filter</label> · <label><input id="cg-t" type="checkbox"> torch (F)</label>`;
+<label><input id="cg-x" type="checkbox"> pixel-art filter</label> · <label><input id="cg-t" type="checkbox"> flashlight (F)</label>`;
 document.body.append(panel);
 const readEl = document.createElement('div'); readEl.id = 'cg-read'; document.body.append(readEl);
 const help = document.createElement('div'); help.id = 'cg-help';
-help.textContent = '1/2/3 candidate · P pose · L lighting · F torch · X pixel filter · click the view to look around (Esc releases) · [ ] distance';
+help.textContent = '1/2/3 candidate · P pose · L lighting · F flashlight · X pixel filter · click the view to look around (Esc releases) · [ ] distance';
 document.body.append(help);
 const cross = document.createElement('div'); cross.id = 'cg-cross'; document.body.append(cross);
 const $ = (id) => document.getElementById(id);
@@ -318,7 +320,7 @@ function frame() {
   if (MOVING.has(state.pose) || creature().userData.motion) creature().userData.animate(dt, POSE_SPEED[state.pose] ?? 0, state.pose);
   pixels.frame(() => (state.light === 'sheet' ? look.render(scene, camera) : renderer.render(scene, camera)));
   const r = readout();
-  readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.face ? ` · face ${r.face}` : ''}${r.torch ? ' · torch on' : ''}\n` +
+  readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.face ? ` · face ${r.face}` : ''}${r.torch ? ' · flashlight on' : ''}\n` +
     r.features.map((f) => `<span class="${f.visible ? 'y' : 'n'}">${f.visible ? '✔' : '✘'} ${f.name}</span>  ${f.visible ? `${f.partsSeen} parts · ${f.px} px` : 'not visible'}`).join('\n');
 }
 if (state.light !== 'dark' && state.light !== 'sheet' && !q.has('torch')) flashlight.toggle();     // judge the lit setups by their own light

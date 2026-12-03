@@ -26,7 +26,7 @@ export const CATALOGUE = Object.freeze({
   B09: { id: 'B09', name: 'Insulating midlayer', price: 55, kg: 0.5, wear: 'torso',
     does: 'Keeps your core warm on a cold night.', cost: 'Much less use once it\'s wet.' },
   C05: { id: 'C05', name: 'Headlamp', price: 45, kg: 0.1, wear: 'head',
-    does: 'A wide, hands-free beam that lights the trail around you.', cost: 'Shorter throw than a focused torch.' },
+    does: 'A wide, hands-free beam that lights the trail around you.', cost: 'Shorter throw than a focused flashlight.' },
   F08: { id: 'F08', name: 'Telephoto camera', price: 650, kg: 1.3, replacesKg: 0.9, wear: 'camera', rentFee: 95,
     does: 'Long lens: sharp, close-up photos of things far away.', cost: 'Heavy, and expensive to lose.' },
 });

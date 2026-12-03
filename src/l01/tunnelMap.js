@@ -2,7 +2,7 @@ import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, metalTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, SIGN_Y, cellToWorld, worldToCell } from './tunnelLayout.js';
-import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
+import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, sewerMuralTextureR9, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
 import { dressSewersR8 } from './sewerR8.js';
 import * as TM from './tunnelMaterials.js';
@@ -238,7 +238,11 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     dressSewersR8(root, {
       walls: wallSegs.filter(offMural), floors: floorCells, ceiling: CEILING, waterY: WATER_Y,
       shafts: [{ ...cw(33.9, 10.15), floor: 0 }, { ...cw(23.6, 36.3), floor: WATER_Y }, { ...cw(56.3, 20.3), floor: 0 }],
-      exitLamp: { x: exit.x + 0.55, z: exit.z, y: CEILING - 0.12, wallZ: (44 - H / 2) * CELL },
+      exitLamp: { x: exit.x + 0.55, z: exit.z, y: CEILING - 0.12, wallZ: (44 - H / 2) * CELL, sideX: [x0(58), x0(59)] },
+      // #276 (critic: the grate's gameplay pool was a pinkish beige with no cone): sodium rings where its streetlight lands.
+      warmPools: [{ ...cellToWorld(PLACES.grate), dx: -0.3, dz: 0.2 },
+        // #279 (critic r10: the culvert pool was small and muddy): a clear 4-ring sodium ellipse on the water, with cold glints.
+        { ...cw(21, 36), y: WATER_Y, scale: 1.25, scaleZ: 0.8, alphas: [0.42, 0.34, 0.26, 0.2], glints: 14 }],
     });
   }   // #220: haunches, pipe bundles, trays, signs, valves, rust
 
@@ -250,7 +254,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     const ax = x0(cx), az = z0(cy), bx = ax + CELL, bz = az + CELL, b = k === 3 ? wDeep : wShallow;
     b.quad([ax, WATER_Y, bz], [bx, WATER_Y, bz], [bx, WATER_Y, az], [ax, WATER_Y, az], [0, 1, 0], [[ax / 3, bz / 3], [bx / 3, bz / 3], [bx / 3, az / 3], [ax / 3, az / 3]]);
   }
-  const waterMat = (deep) => new THREE.MeshStandardMaterial({ map: TM.culvertWaterTexture(deep), roughness: 0.12, metalness: 0.25, transparent: true, opacity: deep ? 0.92 : 0.8, depthWrite: false });
+  const waterMat = (deep) => { const t = TM.culvertWaterTexture(deep); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.12, metalness: 0.25, transparent: true, opacity: deep ? 0.92 : 0.8, depthWrite: false, emissiveMap: t, emissive: TM.coldFill('water'), emissiveIntensity: 1 }); };   // #280 cold fill
   root.add(wShallow.mesh(waterMat(false), 'l01-water'), wDeep.mesh(waterMat(true), 'l01-water-deep'));
 
   // ---- props helpers ----
@@ -290,7 +294,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   // Landmark 1: the painted junction (a faded heron mural on the wall you face as you arrive).
   {
     const c = { x: 33, y: 10 }, { p, rotY } = wallPoint(c, rockSide(c, 'S'), 1.5);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ map: sewerMuralTexture(), color: '#8a8280', alphaTest: 0.5, roughness: 1 })   /* #218: repainted at 32 texels/m */);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshBasicMaterial({ map: sewerMuralTextureR9(), alphaTest: 0.5, toneMapped: false })   /* #276: painted in its lit state, drawn unlit (sewerArt.js) */);
     m.position.copy(p); m.position.x += 2; m.rotation.y = rotY; m.name = 'landmark:mural';
     root.add(m);
   }

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { LOOK, lookMaterial } from '../art/look.js';
 import { pixelTexture } from '../art/pixelTex.js';
+import { throughPost } from './tunnelMonsterRim.js';
+import { vaultEdgeTexture } from './tunnelMaterials.js';
 
 // Cabbagetown Sewers, round 3 (#220): a row of caged service lamps along the tunnels, one every 6-10 m on
 // alternating walls, so a corridor has rhythm and steps back in depth. Each lamp lays a posterised sodium
@@ -51,10 +53,19 @@ function cageTexture() {
   }, { seed: 2201, alpha: true });
 }
 
+// The brick cap's on-screen ceilings, as linear pre-exposure colours (run back through exposure and ACES).
+export const CAP = {
+  lo: new THREE.Color().setRGB(...throughPost('#7a3a28')),
+  hi: new THREE.Color().setRGB(...throughPost('#a04a30')),
+};
+
+const EDGE_C = new THREE.Color().setRGB(...throughPost('#5a5ab0'));
+
 /** Patch a MeshStandardMaterial so the lamps' rings shade it. Shares one uniform block across materials. */
 function patchMaterial(mat, U) {
   if (mat.userData.lampRings) return;
   mat.userData.lampRings = true;
+  const cap = !!mat.userData.litCap, edge = !!mat.userData.ribEdge && !!mat.map;
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
@@ -62,6 +73,8 @@ function patchMaterial(mat, U) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform int uLampN; uniform vec4 uLamps[${LAMPS.max}]; uniform vec3 uRing[3]; uniform vec3 uRingC[3]; uniform float uLampK;
+float lampWarmRing = -1.0;${cap ? `
+uniform vec3 uCapLo; uniform vec3 uCapHi;` : ''}
 float lampBayer(vec2 p) { int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); int i = x + y * 4;
   float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.;
   for (int k = 0; k < 16; k++) if (k == i) return (b[k] + 0.5) / 16.0; return 0.5; }`)
@@ -76,15 +89,35 @@ float lampBayer(vec2 p) { int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); in
   if (best > 0.0) {
     float ring = floor(best * 3.0 + (lampBayer(gl_FragCoord.xy) - 0.5) * 0.7);   // 0..2: posterised, dithered edges
     if (ring >= 0.0) {
+      if (cold < 0.5) lampWarmRing = ring;
       vec3 rc = cold > 0.5 ? (ring >= 2.0 ? uRingC[2] : ring >= 1.0 ? uRingC[1] : uRingC[0]) : (ring >= 2.0 ? uRing[2] : ring >= 1.0 ? uRing[1] : uRing[0]);
       float f = facing > 0.35 ? 1.0 : facing > -0.05 ? 0.55 : 0.25;           // faces turned toward the lamp warm most
       reflectedLight.directDiffuse += diffuseColor.rgb * rc * uLampK * f * (ring >= 2.0 ? 1.0 : ring >= 1.0 ? 0.5 : 0.22);   // hard steps
     }
   }
 }`);
+    // #280 (critic r11: lit brick lips rendered ~#c04830): on brick walls (userData.litCap) the lit colour is held
+    // to the brightness of #7a3a28 on screen, and of #a04a30 inside a warm lamp's #c89a20 ring or nearer.
+    // #280: the vault ribs' lower-lip bevel, a 1-texel #5a5ab0 highlight that fades out between 8 and 12 m.
+    if (edge) {
+      sh.uniforms.uEdge = { value: vaultEdgeTexture() }; sh.uniforms.uEdgeC = { value: EDGE_C };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uEdge; uniform vec3 uEdgeC;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += uEdgeC * texture2D(uEdge, vMapUv).r * (1.0 - smoothstep(8.0, 12.0, length(vViewPosition)));`);
+    }
+    if (cap) {
+      sh.uniforms.uCapLo = { value: CAP.lo }; sh.uniforms.uCapHi = { value: CAP.hi };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
+  vec3 capC = lampWarmRing >= 1.0 ? uCapHi : uCapLo;
+  float capL = dot(capC, vec3(0.2126, 0.7152, 0.0722)), litL = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+  if (litL > capL) outgoingLight *= capL / litL;
+}
+#include <opaque_fragment>`);
+    }
   };
   const key = mat.customProgramCacheKey?.bind(mat);
-  mat.customProgramCacheKey = () => `${key ? key() : ''}lamp-rings-${LAMPS.max}`;
+  mat.customProgramCacheKey = () => `${key ? key() : ''}lamp-rings-${LAMPS.max}${cap ? '-cap' : ''}${edge ? '-edge' : ''}`;
   mat.needsUpdate = true;
 }
 

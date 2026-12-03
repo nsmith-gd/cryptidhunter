@@ -260,7 +260,9 @@ const OFF = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
  * avoid: [{x,z}] spots litter keeps clear of (pickups, clues, water).
  * Returns { group, items(), use(id, ctx), update(dt, ctx), lamps(), parts }.
  */
-export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCtx = () => null, dest = () => null, avoid = [] } = {}) {
+export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCtx = () => null, dest = () => null, avoid = [], gate = null } = {}) {
+  // #273 gate: the calm-in. The dripping pipe and the tarp's rustle (the ones that sound by themselves) wait for it.
+  const calmOk = () => !gate || gate.allow(), calmGain = () => (gate ? gate.gain() : 1);
   const g = layout.grid, rand = makeRng(242);
   const kind = (x, y) => open(g, x, y);
   const group = new THREE.Group(); group.name = 'l01:lived-in';
@@ -403,13 +405,13 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
       update(dt, ctx) {
         if (s.shake > 0) { s.shake -= dt; obj.position.y = y + Math.sin(s.shake * 90) * 0.006 * s.shake; } else obj.position.y = y;
         if (s.fall < 0 && (s.next -= dt) <= 0) {
-          s.fall = 0; s.vy = 0; drop.visible = true;
+          s.fall = 0; s.vy = 0; drop.visible = true; s.mine = s.burst > 0;   // #273 a drip you caused (rapped it) is never held
           if (s.burst > 0) { s.burst--; s.next = 0.22; } else s.next = 1.3 + rand() * 1.1;
         }
         if (s.fall >= 0) {
           s.vy += 9.8 * dt; s.fall += s.vy * dt;
           drop.position.set(obj.position.x, y - 0.16 - s.fall, obj.position.z);
-          if (y - 0.16 - s.fall <= 0.01) { s.fall = -1; drop.visible = false; s.ringT = 0; sfx.play('drip', { dist: ctx.dist }); }
+          if (y - 0.16 - s.fall <= 0.01) { s.fall = -1; drop.visible = false; s.ringT = 0; if (s.mine || calmOk()) sfx.play('drip', { dist: ctx.dist, gain: s.mine ? 1 : calmGain() }); }
         }
         if (s.ringT < 1) { s.ringT = Math.min(1, s.ringT + dt * 2.2); ring.scale.setScalar(0.04 + s.ringT * 0.22); ringMat.opacity = 0.5 * (1 - s.ringT); }
       },
@@ -449,7 +451,7 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
       use(ctx) { s.gust = 1; sfx.play('rustle', { dist: ctx.dist }); return 'lifted'; },
       update(dt, ctx) {
         s.t += dt; s.frame++;
-        if ((s.gustT -= dt) <= 0) { s.gustT = 5 + rand() * 6; s.gust = Math.max(s.gust, 0.18); if (ctx.dist < 8) sfx.play('rustle', { dist: ctx.dist, gain: 0.25 }); }
+        if ((s.gustT -= dt) <= 0) { s.gustT = 5 + rand() * 6; s.gust = Math.max(s.gust, 0.18); if (ctx.dist < 8 && calmOk()) sfx.play('rustle', { dist: ctx.dist, gain: 0.25 * calmGain() }); }
         s.gust = Math.max(0, s.gust - dt * 0.45);
         if (ctx.dist > 14 && s.gust < 0.01) return;    // far off and still: skip the vertex work
         const amp = 0.008 + s.gust * 0.11, t = s.t;

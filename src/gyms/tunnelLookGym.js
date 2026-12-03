@@ -100,7 +100,7 @@ const fauna = new Fauna({ scene, grid: layout.grid, rand: stream('l01-fauna'), a
 let faunaLog = 'none yet';
 
 // ---- the torch (the game's flashlight, set up as in Level 1) --------------------------------------------
-const flashlight = new Flashlight(camera, { locked: false })   // the gym owns F (torch on/off via the Torch slider state);
+const flashlight = new Flashlight(camera, { locked: false })   // the gym owns F (torch on/off via the Flashlight slider state);
 flashlight.batteryLife = Infinity; flashlight.baseIntensity = TORCH_LOOK.beam.intensity;
 torchDrawLook(flashlight.light);   // #258 the same torch look as Level 1's draw (torchLook.js)
 const torchDust = buildTorchDust(camera);   // #258 dust caught in the beam
@@ -198,7 +198,7 @@ Camera <button data-cam="1">1</button><button data-cam="2">2</button><button dat
 Render scale <button data-rows="360">360</button><button data-rows="540">540</button><button data-rows="720">720</button><br>
 Texel density <button data-texel="32">32 px/m</button><button data-texel="64">64 px/m</button><br>
 ${slider('tl-fog', 'Fog density', 0, 0.12, 0.005)}Fog colour <input id="tl-fogc" type="color"><br>
-${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}<b>Camera</b> (#239)<br>${slider('tl-fov', 'Field of view°', 60, 90, 1)}${slider('tl-bob', 'Head bob ×', 0, 2, 0.1)}Beam cookie <button data-cookie="oldtorch">old torch</button><button data-cookie="reflector">reflector</button><button data-cookie="plain">plain</button><br>
+${slider('tl-torch', 'Flashlight', 0, 120, 1)}${slider('tl-cone', 'Flashlight cone°', 10, 45, 1)}<b>Camera</b> (#239)<br>${slider('tl-fov', 'Field of view°', 60, 90, 1)}${slider('tl-bob', 'Head bob ×', 0, 2, 0.1)}Beam cookie <button data-cookie="oldtorch">old flashlight</button><button data-cookie="reflector">reflector</button><button data-cookie="plain">plain</button><br>
 <label><input id="tl-lamp" type="checkbox"> work lamp</label><br>
 ${slider('tl-exp', 'Exposure', 0.5, 6, 0.1)}<b>Rats &amp; bats</b> (#243)<br>
 <button id="tl-rats">Spawn rats</button><button id="tl-bats">Trigger bats</button><button id="tl-fauna-reset">Reset</button><br>
@@ -208,7 +208,7 @@ ${slider('tl-wet', 'Wetness', 0, 2, 0.05)}${slider('tl-refl', 'Reflection', 0, 2
 document.body.append(panel);
 const readEl = document.createElement('div'); readEl.id = 'tl-read'; document.body.append(readEl);
 const help = document.createElement('div'); help.id = 'tl-help';
-help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F torch · click to look, WASD to walk (Shift: sprint)';
+help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F flashlight · click to look, WASD to walk (Shift: sprint)';
 document.body.append(help);
 document.body.append(backToMenuLink({ href: '../' }));
 addBuildStamp({ corner: { left: '8px', bottom: '22px' } });   // #258 clear of the help line
