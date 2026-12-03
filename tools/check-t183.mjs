@@ -29,8 +29,8 @@ const check = (name, ok, s) => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name} $
 const doc = readFileSync('docs/audio/l01-tunnel-priorities.md', 'utf8');
 const docRows = [...doc.matchAll(/^\|\s*(\d+)\s*\|\s*(must|should|could)\s*\|\s*([^|]+?)\s*\|/gm)].map((m) => ({ n: +m[1], tier: m[2], title: m[3] }));
 
-await page.goto(BASE);
-await page.waitForSelector('#main-menu');
+await page.goto(`${BASE}developer.html`);   // #221: the gyms are on the Developer page
+await page.waitForSelector('#developer');
 await Promise.all([page.waitForNavigation(), page.click('#gym-audio')]);
 await page.waitForFunction(() => window.__audio);
 const rows = await page.evaluate(() => [...document.querySelectorAll('.row')].map((r) => ({
