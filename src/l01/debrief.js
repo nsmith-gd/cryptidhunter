@@ -1,4 +1,5 @@
 import { gradeOf, GRADES } from '../evidence/quality.js';
+import { titlePhoto } from '../ui/titleArt.js';
 import { formatCAD } from '../economy/ledger.js';
 
 // L01 set-up and debrief beats (GDD 11.2; task #164). The apartment side of the Cabbagetown attempt.
@@ -89,6 +90,7 @@ export function renderDebrief(m, { via = 'the ladder', time = '' } = {}) {
 /** A deliberately bad photo for the newsletter: a dark smeared tunnel with two pale eye glints. */
 export function blurrySighting(w = 220, h = 140) {
   if (typeof document === 'undefined') return '';
+  try { const p = titlePhoto(w, h); if (p) return p; } catch { /* fall back to the old sketch */ }   // #255 the title's stair mouth, as the neighbour's photo
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
   const grd = g.createRadialGradient(w * 0.45, h * 0.55, 4, w * 0.45, h * 0.55, w * 0.7);
   grd.addColorStop(0, '#5a5040'); grd.addColorStop(0.35, '#2a241c'); grd.addColorStop(1, '#070605');
