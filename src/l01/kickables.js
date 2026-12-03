@@ -13,7 +13,7 @@ export const KICK = {
   // length (m), mass: how hard it is to shove (1 = an empty can), snd: which hit sound.
   names: {
     'sewer:tin':           { shape: 'can', r: 0.06, h: 0.055, mass: 1.2, snd: 'tin' },
-    'sewer:pool-tin':      { shape: 'can', r: 0.1, h: 0.09, mass: 2.2, snd: 'paint' },
+    'sewer:pool-tin':      { shape: 'can', r: 0.1, h: 0.09, mass: 1.7, snd: 'paint' },
     'lived:litter-can':    { shape: 'can', r: 0.05, h: 0.03, mass: 0.7, snd: 'tin' },
     'lived:litter-redcan': { shape: 'can', r: 0.05, h: 0.055, mass: 0.8, snd: 'tin' },
     'lived:litter-bottle': { shape: 'can', r: 0.05, h: 0.11, mass: 1.4, snd: 'glass' },
@@ -30,7 +30,7 @@ export const KICK = {
   tipSpeed: 0.7,      // m/s: an upright tin hit harder than this tips over
   hop: 0.09,          // upward kick (m/s) per m/s of your speed, for light pieces
   rollDecel: 1.3,     // m/s^2 a can rolling across its axis loses (it rolls a long way)
-  skidDecel: 4.5,     // m/s^2 sliding along its axis or upright
+  skidDecel: 3.0,     // m/s^2 sliding along its axis or upright
   ballDecel: 1.6,     // m/s^2 balled paper
   sheetDecel: 3.2,    // m/s^2 flat paper on the floor
   wetDrag: 6,         // 1/s extra drag in water
@@ -92,7 +92,13 @@ export function stepPiece(pc, dt, env, cfg = KICK) {
       pc.vx = along * ax + acx; pc.vz = along * az + acz;
       pc.roll += (ac2 / pc.r) * dt * Math.sign(acx * az - acz * ax || 1);
       // A rolling can on a skew slowly turns to roll square (its axis swings across the motion).
-      if (Math.abs(along) > 0.05) pc.yaw += Math.sign(along * (acx * az - acz * ax)) * dt * 0.6;
+      // A can sliding end-on is unstable: it slews round until it rolls across its axis (the faster, the sooner).
+      if (Math.abs(along) > 0.05) {
+        const perp = Math.atan2(pc.vx, pc.vz) + Math.PI / 2;   // the yaw at which it would roll square
+        let d = ((perp - pc.yaw) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2;   // nearest way round (axis is two-ended)
+        const step = dt * Math.min(5, 1 + Math.abs(along) * 2);
+        pc.yaw += Math.abs(d) < step ? d : Math.sign(d) * step;
+      }
     } else {
       const d = pc.shape === 'ball' ? cfg.ballDecel : pc.shape === 'sheet' ? cfg.sheetDecel : cfg.skidDecel;
       const s2 = Math.max(0, sp - d * dt), f = s2 / sp; pc.vx *= f; pc.vz *= f;
