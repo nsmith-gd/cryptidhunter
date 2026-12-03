@@ -771,8 +771,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); advancePremise(); }
 });
 // Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
-const menuLink = backToMenuLink(CREATURE_GYM ? { href: '../' } : {});
-menuLink.addEventListener('click', () => { if (ended) dismissDebrief('main menu'); });   // #195
+// #222 'Quit to title': before leaving, write the trip state so the save holds your cash and place (Continue resumes it).
+const menuLink = backToMenuLink({ ...(CREATURE_GYM ? { href: '../' } : {}), label: '◀ Quit to title' });
+menuLink.addEventListener('click', () => {
+  if (ended) { dismissDebrief('main menu'); return; }   // #195
+  log('quit-to-title', { at: +simTime.toFixed(1) });
+  checkpoint('quit to title');   // no-op outside a career trip (quick test, gyms)
+});
 document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
   if (input.locked) footsteps.load();   // #211 decode the footstep clips on the first click (a user gesture)
