@@ -69,9 +69,10 @@ export const LOOK = Object.freeze({
     fov: 70, near: 0.1, eye: 1.65, eyeCrouch: 1.0,
     bloom: { threshold: 0.9, radius: 3, intensity: 0.4 },
     vignette: { start: 0.6, corner: 0.82 },
-    // The darkest value the post pass lets through, on the 5-bit grid (8, 8, 32): above the
-    // bible's floor check (max channel >= 12, blue >= 30) and as close to #0c0b1e as the grid allows.
-    floorRGB: [8, 8, 32],
+    // The darkest value the post pass lets through, on the 5-bit grid. #234 (look critic): (8, 8, 32) put red
+    // and green under the bible's "every channel >= 10"; (16, 16, 32) is the nearest grid value to #0c0b1e
+    // that passes (every channel >= 10, blue >= 30, blue >= red).
+    floorRGB: [16, 16, 32],
   }),
   light: Object.freeze({
     // Intensities in three.js physical units, tuned in the look-dev scene so night frames meet the

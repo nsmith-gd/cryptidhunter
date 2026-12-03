@@ -93,13 +93,15 @@ export function tmChestTexture() {
  *  wings round the grin. Each crease is one texel of #5a3a2a with a lit lip on its upper side.
  *  Layout (row = (0.222 - y) / 0.398 * 56): brow ridge ~row 15, eyes row 22, nose tip row 31, grin row 38. */
 // #230: the round 3 layout repainted in the black leather ramp (the creases are near the night floor).
-export const TM_FACE_BANDS = ['#2a2030', '#382c3a', '#463846', '#564654'];
+// #234 (look critic: the lit face read flat lavender, a mask): a pale leathery ramp, warm-grey not violet, so
+// lit planes land near #b0a8a0 under cold light and #d0b098 under the sodium lamp.
+export const TM_FACE_BANDS = ['#3a2e28', '#5a4a40', '#7a6454', '#988070'];
 export const TM_CREASE = '#100c18';
 // #232: socket paint, deepest at the centre under the brow: #0c0b1e to #1a1030.
 export const TM_SOCKET = ['#0c0b1e', '#140e26', '#1a1030'];
 export function tmFaceTexture() {
   return pixelTexture('tmFace5', 48, 56, (g, px, r, w, h) => {
-    const B = TM_FACE_BANDS, C = TM_CREASE, LIP = '#64525e', DEEP = '#2a0c14';
+    const B = TM_FACE_BANDS, C = TM_CREASE, LIP = '#5a3a2a', DEEP = '#2a0c14';
     const cx = 23.5;
     // Base: lit from above, rolling off at the temples and under the cheekbones, in 4 hard bands.
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -117,7 +119,7 @@ export function tmFaceTexture() {
     // #232: no forehead stripes (they read as a knitted beanie); the brow ridge is modelled instead.
     // Glabella: vertical frown lines converging down to the root of the nose.
     line(21, 8, 22.5, 18, 0); line(26, 8, 24.5, 18, 0); line(23.5, 11, 23.5, 16, 0);
-    for (let y = 9; y < 18; y++) { px(20, y, LIP); px(27, y, LIP); }
+    // (#234: the two straight lip lines either side of the glabella went: on the paler face they read as a mask seam.)
     // Sockets: almond hollows shading from #7a5a48 to the crease colour under the brow; no dark ring.
     for (const sx of [15, 32]) {
       for (let y = 17; y < 27; y++) for (let x = sx - 7; x <= sx + 7; x++) {
@@ -245,20 +247,27 @@ export function tmEyeTexture() {
   }, { seed: 1930 });
 }
 
-/** Round 5 (#232, look critic): the fur ramp. Three bands per clump from one violet ramp, root -> body -> tip;
- *  violet, not saturated blue, so the cold key can't turn the coat into blue static. */
-export const TM_FUR = { root: '#0c0b1e', body: '#1e1a44', tip: '#4a4088' };
+/** Round 5 (#232, look critic): the fur ramp. Three bands per clump from one violet ramp, root -> body -> tip.
+ *  Round 6 (#234, look critic: saturation above 0.7 broke the accent budget and the cold key turned the coat
+ *  into blue static): the creature's own desaturated ramp, after Toronto Tunnel 3 and 4's grey coat. Roots
+ *  night floor / ultramarine shadow, a violet-grey body in two tones, pale concrete-cold tips; under sodium
+ *  the tips go warm (the light and the rim pass do that, not the paint). */
+// The rig's cold key and violet ambient tint everything blue, so the paint leans warm-grey to land on the critic's
+// screen values (body #3a3858-#4a4868, tips #8a88a8) under cold light instead of saturated blue.
+export const TM_FUR = { root: '#0c0b1e', root2: '#1c1a28', body: '#4a443e', body2: '#58504a', tip: '#8e8478' };
 
 /** One strand clump, painted down from (x0, y0): `cw` texels wide (2-3), `len` long (6-12), leaning a
- *  texel or so over its length; three bands (root third, body, tip third) and the last row ragged. */
-function strandClump(px, x0, y0, cw, len, lean) {
-  const F = TM_FUR;
+ *  texel or so over its length; bands root (two tones) -> body -> tip and the last row ragged. `alt` picks the
+ *  body tone, so neighbouring clumps alternate. */
+function strandClump(px, x0, y0, cw, len, lean, alt = 0) {
+  const F = TM_FUR, body = alt ? F.body2 : F.body;
   for (let y = 0; y < len; y++) {
     const u = y / len, xs = x0 + Math.round(y * lean);
-    const c = u < 0.3 ? F.root : u < 0.78 ? F.body : F.tip;
+    const c = u < 0.15 ? F.root : u < 0.3 ? F.root2 : u < 0.8 ? body : F.tip;
     for (let x = 0; x < cw; x++) {
       if (y === len - 1 && x !== 1) continue;                                    // a tapered tip, one texel
-      px(xs + x, y0 + y, x === cw - 1 && u >= 0.3 ? F.root : c);                  // the clump's shaded edge
+      if (u >= 0.8 && cw > 1 && x !== 1) { px(xs + x, y0 + y, body); continue; }   // #234: the tip is one strand wide, not a pale blotch
+      px(xs + x, y0 + y, x === cw - 1 && u >= 0.3 && u < 0.8 ? F.root2 : c);      // the clump's shaded edge
     }
   }
 }
@@ -267,33 +276,44 @@ function strandClump(px, x0, y0, cw, len, lean) {
  *  2-3 texels wide and 6-12 long, overlapping like shingles over a root-dark base: each clump reads as a
  *  whole shape at render resolution instead of single-texel speckle. */
 export function tmFurBaseTexture() {
-  return pixelTexture('tmFurBase5', 32, 64, (g, px, r, w, h) => {
-    g.fillStyle = TM_FUR.root; g.fillRect(0, 0, w, h);
+  return pixelTexture('tmFurBase6', 32, 64, (g, px, r, w, h) => {
+    g.fillStyle = TM_FUR.root2; g.fillRect(0, 0, w, h);
     // Rows of clumps, each row's roots tucked under the tips of the row above (shingled).
     for (let row = 0; row < 9; row++) for (let x = 0; x < w; x += 3) {
       const cw = r() < 0.5 ? 2 : 3, len = 6 + Math.floor(r() * 7);
-      strandClump(px, x + Math.floor(r() * 2), row * 7 + Math.floor(r() * 3) - 2, cw, len, (r() - 0.5) * 0.15);
+      strandClump(px, x + Math.floor(r() * 2), row * 7 + Math.floor(r() * 3) - 2, cw, len, (r() - 0.5) * 0.15, (x / 3 + row) & 1);
     }
   }, { seed: 2321 });
 }
 
-/** Fur shell, 32 x 64 with alpha (#232): shell `k` of `n` pushed out from the body along its normals.
- *  The same strand clumps, sparser on each outer shell, with fully opaque or fully clear texels (alpha-cut
- *  at 0.5, so every edge pixel is a whole render pixel). The outer shells carry more tip colour. */
+/** The tuft layout every shell shares (#234): one set of clump spots, so shell k's tufts sit on top of shell
+ *  k-1's and the outline is connected tufts growing out of the body, not floating slivers. */
+function shellTufts(r, w, h) {
+  const out = [];
+  for (let i = 0; i < 40; i++) out.push({ x: Math.floor(r() * w), y: Math.floor(r() * h), len: 7 + Math.floor(r() * 6), lean: (r() - 0.5) * 0.2, alt: i & 1 });
+  return out;
+}
+
+/** Fur shell, 32 x 64 with alpha (#232): shell `k` of `n` pushed out from the body along its normals,
+ *  fully opaque or fully clear texels (alpha-cut at 0.5). #234: every shell draws the same tufts, narrowing
+ *  and shortening outward (3 texels wide on the first shell, the centre strand on the last), each a single
+ *  connected 6-12 texel shape, so a tuft seen edge-on is one ragged lock attached to the coat below it. */
 export function tmFurShellTexture(k = 1, n = 3) {
-  return pixelTexture(`tmFurShell5-${k}-${n}`, 32, 64, (g, px, r, w, h) => {
+  return pixelTexture(`tmFurShell6-${k}-${n}`, 32, 64, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
-    const t = k / n, clumps = Math.round(46 - t * 22);
-    for (let i = 0; i < clumps; i++) {
-      strandClump(px, Math.floor(r() * w), Math.floor(r() * h), r() < 0.5 ? 2 : 3, 6 + Math.floor(r() * 7), (r() - 0.5) * 0.2);
+    const t = (k - 1) / Math.max(1, n - 1);
+    for (const c of shellTufts(r, w, h)) {
+      const cw = t < 0.34 ? 3 : t < 0.67 ? 2 : 1, len = Math.max(6, Math.round(c.len * (1 - t * 0.35)));
+      const wrap = (x) => ((x % w) + w) % w;
+      strandClump((x, y, col) => px(wrap(x), ((y % h) + h) % h, col), c.x + (cw === 1 ? 1 : 0), c.y, cw, len, c.lean, c.alt);
     }
-  }, { seed: 2330 + k * 11, alpha: true });
+  }, { seed: 2330 + n, alpha: true });
 }
 
 /** Ear, 20 x 16 (#232): wrapped round a five-sided cone, 4 texels a facet: violet-black hide with a one-texel
  *  #4a4088 bevel highlight on each facet's leading edge, so the ear is a faceted low-poly shape, not a stud. */
 export function tmEarTexture() {
   return pixelTexture('tmEar5', 20, 16, (g, px, r, w, h) => {
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, x % 4 === 0 ? TM_FUR.tip : x % 4 === 3 ? TM_FUR.root : dith(x, y, 0.4, '#1a1426', TM_FUR.body));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, x % 4 === 0 ? TM_FUR.tip : x % 4 === 3 ? TM_FUR.root : dith(x, y, 0.4, TM_FUR.root2, TM_FUR.body));
   }, { seed: 2325 });
 }
