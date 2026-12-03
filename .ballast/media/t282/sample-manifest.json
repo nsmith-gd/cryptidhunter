@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "mx86huii-3xo6",
+  "zip_name": "cryptozoology_build-589-ab8b4b5-2026-12-03-23-17-utc_l01_tunnel_desktop_101_mx86huii-3xo6.zip",
+  "complete": true,
+  "files": [
+    {
+      "name": "summary.json",
+      "records": 1,
+      "bytes": 45868
+    },
+    {
+      "name": "events.jsonl",
+      "records": 22,
+      "bytes": 3536
+    },
+    {
+      "name": "manifest.json",
+      "records": 1
+    }
+  ],
+  "record_counts": {
+    "frames_recorded": 165,
+    "frames_kept": 165,
+    "events": 22,
+    "stalls": 165,
+    "transitions": 3,
+    "long_tasks": 163
+  },
+  "truncation": {
+    "frames": 0,
+    "events": 0,
+    "stalls": 0,
+    "long_tasks": 0
+  }
+}

@@ -123,7 +123,7 @@ export const GUARANTEE = {
   revealRadius: 10,       // m: entering the pump room this close triggers the reveal (once per attempt)...
   revealFrom: 7,          // m: ...while you're still at least this far from the wheel (it never appears in your face)
   revealTime: 6,          // s it holds still against the wheel before it's gone (#188: was 2.6, long enough to raise the camera)
-  revealFlinchHold: 2,    // s: your torch on it during the reveal makes it flinch, then it holds at least this long (#188)
+  revealFlinch: 0.6,      // s: your torch on it during the reveal: eyes flare, it flinches this long, then bolts to its den (#286)
   revealBolt: 6,          // m: come this close and it's gone at once (it never gets nearer you than this)
   windows: 2,             // later showings guaranteed after the reveal...
   grate: true,            // ...one of them at the streetlight grate
@@ -230,10 +230,11 @@ export function buildTunnelMonsterModel() {
     const u = g.userData;
     u.t = (u.t ?? 0) + dt;
     if (state !== u.last) { u.last = state; u.inState = 0; } else u.inState = (u.inState ?? 0) + dt;
+    const flinchR = state === 'reveal' && !!u.revealFlinch;   // #286: your beam caught it at the reveal
     const t = u.t, warn = state === 'warn', charge = state === 'charge' || state === 'lunge', swipe = state === 'swipe', duck = state === 'duck';
     head.rotation.set(warn ? 0.5 : charge ? -0.2 : 0, duck ? 1.0 : 0, state === 'linger' ? Math.sin(t * 2.2) * 0.25 : 0);
     head.position.set(0, warn ? 1.42 : charge ? 0.8 : duck ? 0.62 : 1.12, charge ? -0.62 : -0.42);
-    body.scale.y = warn ? 1.5 : state === 'flinch' ? 1.3 : charge || duck ? 0.85 : 1.15;
+    body.scale.y = warn ? 1.5 : state === 'flinch' || flinchR ? 1.3 : charge || duck ? 0.85 : 1.15;
     body.rotation.set(charge ? -0.5 : 0, duck ? 1.0 : 0, warn ? Math.sin(t * 38) * 0.03 : 0);
     body.position.y = (warn ? 0.85 : charge || duck ? 0.5 : 0.72) + (speed > 2 || charge ? Math.abs(Math.sin(t * 16)) * 0.06 : 0);
     const k = Math.min(1, (u.inState ?? 0) / 0.4), sweep = k * k * (3 - 2 * k);
@@ -244,7 +245,7 @@ export function buildTunnelMonsterModel() {
       else if (charge) { a.position.set(s * 0.35, 0.35, -0.7); a.rotation.set(1.2, 0, 0); }
       else { a.position.set(s * 0.42, duck ? 0.3 : 0.42, -0.3); a.rotation.set(0.4, 0, 0); }
     });
-    const flare = warn ? 1 : swipe ? 0.8 : charge ? 0.5 : 0;
+    const flare = warn || flinchR ? 1 : swipe ? 0.8 : charge ? 0.5 : 0;
     for (const e of eyes) e.scale.setScalar(1 + 0.8 * flare);
     if (eyeMat) eyeMat.color.setHex(flare ? 0xfff0b0 : 0xffd27a);
   };
@@ -483,14 +484,16 @@ export function tunnelMonsterBrain(c) {
       act('hold, then gone', () => {
         c.faceToward(P().x, P().z, c.dt, 3);
         c.revealLeft -= c.dt;
-        // #188: your torch on it makes it flinch (eyes flare) and hold at least revealFlinchHold more,
-        // never vanish on contact; it goes when its time is up or you come right up to it.
+        // #286: your torch on it: its eyes flare, it flinches for revealFlinch, then it bolts to its den.
+        // Torch off, it holds the full revealTime. Either way the guaranteed windows stay owed.
         if ((pc().beamLevel ?? 0) > 0 && !c.revealFlinched) {
-          c.revealFlinched = true; c.revealLeft = Math.max(c.revealLeft, G.revealFlinchHold);
+          c.revealFlinched = true; c.revealLeft = Math.min(c.revealLeft, G.revealFlinch);
+          c.mesh.userData.revealFlinch = true;
           log('flinch', { distance: +c.playerDistance.toFixed(1), during: 'reveal' });
         }
         if (c.revealLeft <= 0 || c.playerDistance < (forgiving() ? F.revealBolt : G.revealBolt)) {
-          log('reveal-gone', {});
+          c.mesh.userData.revealFlinch = false;
+          log('reveal-gone', { drivenOff: !!c.revealFlinched });
           goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
           // #227: no blink: it scuttles off behind the wheel in sight and drops out of view round the corner.
           const rest = forgiving() ? F.rest : T.rest;               // #188: the first window comes sooner
@@ -861,7 +864,14 @@ export class TunnelMonster {
     // The tunnel AI's states: running off (withdraw at speed) uses the flee pose; warn, charge, swipe and duck
     // have their own (#201); anything else idle.
     const animate = m.userData.animate;
-    m.userData.animate = (dt, speed, state) => animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+    // #286 Caught in your beam at the reveal: its eyes flare (swell and burn brighter) while it flinches.
+    const eyes = (m.userData.features ?? []).find((f) => /eyes/.test(f.name))?.parts ?? [];
+    const eye0 = eyes.map((e) => e.scale.clone());
+    m.userData.animate = (dt, speed, state) => {
+      animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+      const flare = state === 'reveal' && m.userData.revealFlinch;
+      eyes.forEach((e, i) => e.scale.copy(eye0[i]).multiplyScalar(flare ? 1.8 : 1));
+    };
     old.removeFromParent();
     scene.add(m);
     this.ai.mesh = m;

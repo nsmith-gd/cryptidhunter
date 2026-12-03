@@ -45,6 +45,7 @@
     {
      "t": 8.03,
      "type": "creature-reveal-gone",
+     "drivenOff": false,
      "since": 5.7
     },
     {
@@ -219,6 +220,7 @@
     {
      "t": 8.03,
      "type": "creature-reveal-gone",
+     "drivenOff": false,
      "since": 5.7
     },
     {
@@ -643,6 +645,7 @@
     {
      "t": 8.03,
      "type": "creature-reveal-gone",
+     "drivenOff": false,
      "since": 5.7
     },
     {
@@ -1092,6 +1095,7 @@
     {
      "t": 8.03,
      "type": "creature-reveal-gone",
+     "drivenOff": false,
      "since": 5.7
     },
     {
