@@ -136,12 +136,17 @@ export function buildLampRhythm(scene, { map, avoid = [], extra = [] }) {
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
   return {
     lamps, group, uniforms: U,
-    /** The nearest lamps to the camera, in view space, for this frame's draw. */
-    update(camera) {
+    /** #242: let the rings warm another material (props added later), at the #206 set's strength. */
+    shade(mat) { patchMaterial(mat, U2); },
+    /** The nearest lamps to the camera, in view space, for this frame's draw. extra (#242): moving or switched
+     *  lamps ([{ pos: Vector3, radius }], only the lit ones) go first, so they always shade. */
+    update(camera, extra = []) {
       camera.updateMatrixWorld(); inv.copy(camera.matrixWorld).invert(); const cp = camera.getWorldPosition(new THREE.Vector3());
-      const near = lit.map((p) => [p, p.distanceToSquared(cp)]).sort((a, b) => a[1] - b[1]).slice(0, LAMPS.max);
-      near.forEach(([p], i) => { tmp.copy(p).applyMatrix4(inv); U.uLamps.value[i].set(tmp.x, tmp.y, tmp.z, p.cold ? -LAMPS.radius : LAMPS.radius); });
-      U.uLampN.value = near.length;
+      const n0 = Math.min(extra.length, LAMPS.max);
+      for (let i = 0; i < n0; i++) { tmp.copy(extra[i].pos).applyMatrix4(inv); U.uLamps.value[i].set(tmp.x, tmp.y, tmp.z, extra[i].radius ?? LAMPS.radius); }
+      const near = lit.map((p) => [p, p.distanceToSquared(cp)]).sort((a, b) => a[1] - b[1]).slice(0, LAMPS.max - n0);
+      near.forEach(([p], i) => { tmp.copy(p).applyMatrix4(inv); U.uLamps.value[n0 + i].set(tmp.x, tmp.y, tmp.z, p.cold ? -LAMPS.radius : LAMPS.radius); });
+      U.uLampN.value = n0 + near.length;
     },
   };
 }

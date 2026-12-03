@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildBottle } from './heroProps.js';
 import { cellToWorld } from './tunnelLayout.js';
+import { wetStreaks } from './puddles.js';   // #241 the wall stays wet above the water
 import { pipeRun, buildValveWheel, buildTapBody, bevelBox } from './propArt.js';   // #229 iron pipe, cast tap, blue valve wheels
 
 // L01 water (#167, GDD L0 list: cold water). Thirst comes from the shared S07 hydration system; these
@@ -44,7 +45,9 @@ export function buildWaterSources(scene) {
   puddle.rotation.x = -Math.PI / 2; puddle.position.set(0, 0.012, 0.32);
   const drop = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 4), new THREE.MeshBasicMaterial({ color: 0xcfe8ff }));
   drop.position.set(0, 0.97, 0.3);
-  stand.add(pipe, clamp, tapArm, spout, elbow, wheel, stem, puddle, drop);
+  puddle.name = 'water:standpipe-puddle';
+  const streaks = wetStreaks(1.7, { seed: 241 }); streaks.position.set(0, 0.85, -0.2);   // #241 down the wall behind the pipe, to the floor
+  stand.add(pipe, clamp, tapArm, spout, elbow, wheel, stem, puddle, drop, streaks);
   stand.position.set(x, 0, z);
   root.add(stand);
   // #186: a second sealed bottle on the floor under the heron mural (its caged bulb lights it).
@@ -63,7 +66,9 @@ export function buildWaterSources(scene) {
   const tPuddle = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), mat(0x1f3590, { transparent: true, opacity: 0.75, roughness: 0.08, metalness: 0.4 }));
   tPuddle.rotation.x = -Math.PI / 2; tPuddle.position.set(0, 0.012, 0.36);
   const tDrop = drop.clone(); tDrop.position.set(0, 0.89, 0.33);
-  tap.add(tPipe, tSpout, tElbow, tWheel, tStem, tPuddle, tDrop);
+  tPuddle.name = 'water:tap-puddle';
+  const tStreaks = wetStreaks(1.3, { seed: 186 }); tStreaks.position.set(0, 0.65, -0.05);   // #241
+  tap.add(tPipe, tSpout, tElbow, tWheel, tStem, tPuddle, tDrop, tStreaks);
   tap.position.set(g.x, 0, g.z - 1.9);
   root.add(tap);
   let t = 0;
@@ -78,8 +83,16 @@ export function buildWaterSources(scene) {
     /** The grate tap's spout (#186). */
     tapSpout: () => tSpout.getWorldPosition(new THREE.Vector3()),
     /** Animate the drip: a drop falls from the spout into the puddle about once a second. */
+    puddles: [puddle, tPuddle],
+    /** Called with (x, z) each time a drop lands (#241: the puddle ripples). */
+    onDrip: null,
     update(dt) {
+      const was = t;
       t = (t + dt) % 1.1;
+      if (this.onDrip) {   // a drop lands at t = 1.1 (standpipe) and t2 = 1.1, i.e. t = 0.6 (tap)
+        if (t < was) { const p = spout.getWorldPosition(new THREE.Vector3()); this.onDrip(p.x, p.z); }
+        if (was < 0.6 && t >= 0.6) { const p = tSpout.getWorldPosition(new THREE.Vector3()); this.onDrip(p.x, p.z); }
+      }
       const fall = Math.max(0, t - 0.6) / 0.5;           // hangs, then falls
       drop.position.y = 0.97 - 0.95 * fall * fall;
       drop.scale.setScalar(t < 0.6 ? 0.6 + t / 1.5 : 1);
