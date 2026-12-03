@@ -6,14 +6,17 @@ import { pixelTexture } from './pixelTex.js';
 // of needle teeth. Colours follow look bible v1: darks stay violet-umber (never black or grey),
 // lights top out at the bible's pale face tone, 3-5 bands per ramp with dithered band edges.
 
-// Hide: violet-umber shadow -> leathery brown -> pale tan on lit ridges.
-export const TM_HIDE = ['#1a1424', '#2a1c26', '#3a2a1a', '#5a3a2a', '#6a4a3a', '#8a6a52', '#a8886a'];
-// Face: the bible's cryptid face pale over crease brown.
-export const TM_FACE = ['#2a1c26', '#5a3a2a', '#7a5a48', '#a08068', '#c8a888', '#d0b098'];
+// Round 4 (#230, director: "generally described as black in colour with red eyes"): the hide and fur are
+// violet-black. The bible allows nothing below its night floor (#0c0b1e) and no neutral black, so "black"
+// is the ramp just above it, cool and violet, warming only a touch on lit ridges.
+// Hide: violet-black shadow -> charcoal leather -> a dull plum-grey on lit ridges.
+export const TM_HIDE = ['#0e0b16', '#151020', '#1c1626', '#261c2c', '#322432', '#40303c', '#54404a'];
+// Face: the same leather a band lighter, so the folds and the grin still read.
+export const TM_FACE = ['#151020', '#221a2a', '#2e2434', '#3c303e', '#4c3e4a', '#5e4c56'];
 // Mane: violet-umber roots, ash-grey body, pale tips that catch the light (ref 3's grey halo).
 export const TM_MANE = ['#2a1c26', '#4a3a3a', '#5a5058', '#8a8a78', '#a89c90', '#c8a888'];
-export const TM_EYE = '#ffb020';      // eyeshine amber (bible: reserved for creatures)
-export const TM_IRIS = '#e07050';     // ember rim round it
+export const TM_EYE = '#f03020';      // #230: red eyes (director). Deviation: the bible reserves eyeshine amber #ffb020
+export const TM_IRIS = '#7a2018';     // signal-red rim round it
 export const TM_TOOTH = '#e0dcd0';    // never brighter than birch bark
 export const TM_GUM = '#4a0e14';   // round 2 (#196): gums and throat both blood dark
 export const TM_MOUTH = '#1c0c18';   // the mouth's inside: violet-black, the bible's night floor warmed
@@ -27,7 +30,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Limb and back hide, 32 x 32 tiling: stretched leathery skin with sinew streaks running along
  *  the limb, a few blocky scuffs and one scar (the focal detail). */
 export function tmHideTexture() {
-  return pixelTexture('tmHide1', 32, 32, (g, px, r, w, h) => {
+  return pixelTexture('tmHide4', 32, 32, (g, px, r, w, h) => {
     const P = TM_HIDE;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       // Sinew: vertical bands, a lit ridge with a shadowed groove beside it.
@@ -47,7 +50,7 @@ export function tmHideTexture() {
 /** Chest, 64 x 64, projected once across the front of the ribcage: a starved chest, seven ribs
  *  under stretched hide, a sunken sternum line, the belly pulled in below the last rib. */
 export function tmChestTexture() {
-  return pixelTexture('tmChest1', 64, 64, (g, px, r, w, h) => {
+  return pixelTexture('tmChest4', 64, 64, (g, px, r, w, h) => {
     const P = TM_HIDE;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const dx = (x - 31.5) / 32;
@@ -84,11 +87,12 @@ export function tmChestTexture() {
  *  a flat snout with two nostrils (Toronto Tunnel 3) and deep nasolabial folds running from the nostril
  *  wings round the grin. Each crease is one texel of #5a3a2a with a lit lip on its upper side.
  *  Layout (row = (0.222 - y) / 0.398 * 56): brow ridge ~row 15, eyes row 22, nose tip row 31, grin row 38. */
-export const TM_FACE_BANDS = ['#7a5a48', '#a08068', '#c8a888', '#d0b098'];
-export const TM_CREASE = '#5a3a2a';
+// #230: the round 3 layout repainted in the black leather ramp (the creases are near the night floor).
+export const TM_FACE_BANDS = ['#2a2030', '#382c3a', '#463846', '#564654'];
+export const TM_CREASE = '#100c18';
 export function tmFaceTexture() {
-  return pixelTexture('tmFace3b', 48, 56, (g, px, r, w, h) => {
-    const B = TM_FACE_BANDS, C = TM_CREASE, LIP = '#d0b098', DEEP = '#3a2028';
+  return pixelTexture('tmFace4', 48, 56, (g, px, r, w, h) => {
+    const B = TM_FACE_BANDS, C = TM_CREASE, LIP = '#64525e', DEEP = '#2a0c14';
     const cx = 23.5;
     // Base: lit from above, rolling off at the temples and under the cheekbones, in 4 hard bands.
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -179,10 +183,12 @@ export function tmManeTexture(variant = 0) {
  *  outer shells sparse, so the mantle reads as layered clumps with depth, not a flat sheet. Alpha-cut. */
 // Round 3 (#219): desaturated grey-white shaggy fur (Toronto Tunnel 3 and 4), not blue: #3a3440 roots,
 // #8a8498 body, #c8c0c8 tips. Any blue it shows comes from the cold key on its moon-facing side.
-export const TM_HAIR = ['#3a3440', '#5e5866', '#8a8498', '#aaa4b0', '#c8c0c8'];
-export const TM_HAIR_TIP = '#c8c0c8';
+// Round 4 (#230): black. Violet-black roots and body, the tips only a band lighter, with a cold sheen so a
+// rim or the torch draws the outline of every clump.
+export const TM_HAIR = ['#100c1a', '#1a1426', '#261e34', '#3a3050', '#5e5478'];
+export const TM_HAIR_TIP = '#5e5478';
 export function tmHairShellTexture(shell = 0, shells = 5) {
-  return pixelTexture(`tmShell3-${shell}-${shells}`, 64, 64, (g, px, r, w, h) => {
+  return pixelTexture(`tmShell4-${shell}-${shells}`, 64, 64, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     const t = shells > 1 ? shell / (shells - 1) : 0;
     const H = TM_HAIR;
@@ -209,7 +215,7 @@ export function tmHairShellTexture(shell = 0, shells = 5) {
  *  carries a 1-texel lit bevel highlight on its leading edge and hide mid beside it, so every hard
  *  facet edge catches a thin line of light; knuckle creases break the length in places. */
 export function tmBevelTexture() {
-  return pixelTexture('tmBevel2b', 16, 32, (g, px, r, w, h) => {
+  return pixelTexture('tmBevel4', 16, 32, (g, px, r, w, h) => {
     const P = TM_HIDE;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, x % 2 === 0 ? P[4] : dith(x, y, 0.4, P[2], P[1]));
     for (let i = 0; i < 6; i++) { const y = Math.floor(r() * h), x0 = Math.floor(r() * w); for (let k = 0; k < 3; k++) px(x0 + k, y, P[1]); }
@@ -218,7 +224,7 @@ export function tmBevelTexture() {
 
 /** Short body hair card, 16 x 32 with alpha: the sparse matted tufts on forearms, shins and spine. */
 export function tmTuftTexture() {
-  return pixelTexture('tmTuft3', 16, 32, (g, px, r, w, h) => {
+  return pixelTexture('tmTuft4', 16, 32, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     const M = TM_HAIR;
     for (let s = 0; s < 12; s++) {
@@ -237,4 +243,40 @@ export function tmEyeTexture() {
       px(x, y, d > 0.9 ? dith(x, y, 0.5, TM_IRIS, TM_EYE) : d < 0.3 ? '#fff2c0' : TM_EYE);   // #196: pure eyeshine, no slit (no droop)
     }
   }, { seed: 1930 });
+}
+
+/** Body fur, 32 x 64, opaque (#230): the coat the body itself wears, so the fur is the body's surface
+ *  rather than a sheet hung on it. Short strand clumps running down the part (v), rooted in violet-black,
+ *  overlapping like scales, each with a one-texel lit edge on one side. */
+export function tmFurBaseTexture() {
+  return pixelTexture('tmFurBase4c', 32, 64, (g, px, r, w, h) => {
+    const H = TM_HAIR;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, dith(x, y, 0.35, H[0], H[1]));
+    for (let i = 0; i < 170; i++) {
+      const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h), len = 4 + Math.floor(r() * 6), lean = (r() - 0.5) * 0.3;
+      for (let y = 0; y < len; y++) {
+        const x = x0 + Math.round(y * lean), u = y / len;
+        px(x, y0 + y, H[u < 0.3 ? 1 : u < 0.8 ? 2 : 3]);
+        px(x + 1, y0 + y, H[u < 0.5 ? 0 : 1]);                                   // its shaded side
+      }
+    }
+  }, { seed: 2301 });
+}
+
+/** Fur shell, 32 x 64 with alpha (#230): shell `k` of `n` pushed out from the body along its normals.
+ *  Short clumps that thin out with each shell, so the outline is a ragged fringe of black fur growing out
+ *  of the body; the outer shell carries the lighter tips that a rim or the torch picks out. Alpha-cut. */
+export function tmFurShellTexture(k = 1, n = 3) {
+  return pixelTexture(`tmFurShell4c-${k}-${n}`, 32, 64, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const H = TM_HAIR, t = k / n;
+    const clumps = Math.round(120 - t * 70);
+    for (let i = 0; i < clumps; i++) {
+      const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h), cw = r() < 0.5 ? 2 : 1, len = 3 + Math.floor(r() * (5 + k * 2)), lean = (r() - 0.5) * 0.3;
+      for (let y = 0; y < len; y++) {
+        const u = y / len, xs = x0 + Math.round(y * lean);
+        for (let x = 0; x < cw; x++) px(xs + x, y0 + y, H[Math.min(4, (u < 0.4 ? 1 : u < 0.8 ? 2 : 3) + (t > 0.6 && u > 0.6 ? 1 : 0) - (x === 1 ? 1 : 0))]);
+      }
+    }
+  }, { seed: 2310 + k * 11, alpha: true });
 }
