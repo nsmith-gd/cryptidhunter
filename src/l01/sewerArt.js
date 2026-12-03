@@ -138,3 +138,39 @@ export function dressSewers(root, { walls, floors, rand, cell = 4 }) {
   root.add(group);
   return group;
 }
+
+/**
+ * Round 2 (#218): warm against cold in every beat. The pump room is the template: a sodium work lamp's
+ * ringed pool inside cold violet ambient. Adds a caged sodium lamp over the flooded culvert and by the
+ * exit ladder, and a cold shaft from a street vent into the junction beside the mural. These are real
+ * lights, so they also make light pools on the floor (lightPools.js): you count as lit inside them.
+ * Each spot has penumbra 1 so the banded falloff (art/bandedLights.js) lays its pool in even rings.
+ */
+export function addSewerLightsR2(scene, { cellToWorld, ceiling = 3.2 }) {
+  const root = new THREE.Group(); root.name = 'sewer:lights-r2';
+  const P = LOOK.palette;
+  const lamp = (name, c, { color, intensity, distance = 9, angleDeg = 38, height = ceiling - 0.12, shade = true, offset = [0, 0] }) => {
+    const w = cellToWorld(c), x = w.x + offset[0], z = w.z + offset[1];
+    const l = new THREE.SpotLight(color, intensity, distance, THREE.MathUtils.degToRad(angleDeg), 1, 2);
+    l.position.set(x, height, z); l.target.position.set(x, 0, z); l.name = name; l.castShadow = false;
+    root.add(l, l.target);
+    if (shade) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: P.warmHot.hex, toneMapped: false })); bulb.position.set(x, height - 0.04, z);
+      const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.2, 0.14, 8, 1, true), lookMaterial({ kind: 'metal', color: '#3a3a48' })); hood.material.side = THREE.DoubleSide; hood.position.set(x, height + 0.02, z);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, ceiling - height, 6), lookMaterial({ kind: 'metal', color: '#3a3a48' })); rod.position.set(x, (ceiling + height) / 2, z);
+      root.add(bulb, hood, rod);
+    } else {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.9), lookMaterial({ kind: 'metal', color: '#2a2a40' })); vent.position.set(x, ceiling - 0.01, z);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ color: P.fluorescentWhite.hex, toneMapped: false })); glow.rotation.x = Math.PI / 2; glow.position.set(x, ceiling - 0.035, z);
+      root.add(vent, glow);
+    }
+    return l;
+  };
+  const lights = {
+    culvert: lamp('sewer:culvert-sodium', { x: 21, y: 36 }, { color: P.practicalWarm.hex, intensity: 22, distance: 8 }),
+    exit: lamp('sewer:exit-sodium', { x: 58, y: 42.5 }, { color: P.practicalWarm.hex, intensity: 20, distance: 8, offset: [1.3, 0] }),
+    junction: lamp('sewer:junction-vent', { x: 34.2, y: 10 }, { color: P.coldFill.hex, intensity: 30, distance: 10, angleDeg: 22, height: ceiling - 0.03, shade: false }),
+  };
+  scene.add(root);
+  return lights;
+}
