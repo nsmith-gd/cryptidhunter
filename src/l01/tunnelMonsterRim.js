@@ -21,30 +21,37 @@ function throughPost(hex, exposure = 3.2) {
   return [n >> 16, (n >> 8) & 255, n & 255].map((v) => acesInv(lin(v / 255)) / exposure);
 }
 export const RIM_HEX = '#a07a48';
+export const RIM_HOT_HEX = '#c89a20';   // #245: the very edge facing the lamp
 uniforms.uRimColor.value.setRGB(...throughPost(RIM_HEX));
+uniforms.uRimHot = { value: new THREE.Color().setRGB(...throughPost(RIM_HOT_HEX)) };
 
-/** Give a MeshStandardMaterial the rim term (shared uniforms: one nearest light for the creature). */
+/** Give a MeshStandardMaterial the rim term (shared uniforms: one nearest light for the creature).
+ *  #245 (look critic: no warm rim inside the practical's pool): the rim no longer adds a faint tint on top of the
+ *  lit colour, it replaces it: a fur facet turned toward the lamp and edge-on to you lands on #a07a48, and the
+ *  outermost band on #c89a20, two hard steps, so the shoulders, crown and forearms separate from the brick. */
 export function withRim(m) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', 'uniform vec3 uRimPos; uniform vec3 uRimColor; uniform float uRimOn;\nvoid main() {')
+      .replace('void main() {', 'uniform vec3 uRimPos; uniform vec3 uRimColor; uniform vec3 uRimHot; uniform float uRimOn;\nvoid main() {')
       .replace('#include <opaque_fragment>', `{
-        vec3 rimL = (viewMatrix * vec4(uRimPos, 1.0)).xyz + vViewPosition;   // fragment -> light, view space
-        rimL = normalize(rimL);
-        float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-        float rim = step(0.6, edge) * step(0.25, dot(normal, rimL)) * uRimOn;
-        outgoingLight += uRimColor * rim;
+        vec3 rimL = normalize((viewMatrix * vec4(uRimPos, 1.0)).xyz + vViewPosition);   // fragment -> light, view space
+        vec3 rn = gl_FrontFacing ? normal : -normal;
+        float edge = 1.0 - abs(dot(rn, normalize(vViewPosition)));
+        float facing = dot(rn, rimL);
+        float rim = step(0.62, edge) * step(0.15, facing) * uRimOn;
+        float hot = step(0.85, edge) * step(0.4, facing) * uRimOn;
+        outgoingLight = mix(outgoingLight, max(outgoingLight, mix(uRimColor, uRimHot, hot)), rim);
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'tunnel-monster-rim';
+  m.customProgramCacheKey = () => 'tunnel-monster-rim-r8';
   return m;
 }
 
 const _p = new THREE.Vector3(), _q = new THREE.Vector3();
 /** Attach to one creature mesh: before it draws, aim the rim at the nearest warm practical within reach. */
-export function trackNearestPractical(mesh, { reach = 9 } = {}) {
+export function trackNearestPractical(mesh, { reach = 12 } = {}) {
   let lights = [], frame = 0;
   mesh.onBeforeRender = (renderer, scene) => {
     if (frame++ % 30 === 0) {
