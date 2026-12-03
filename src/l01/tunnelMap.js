@@ -110,10 +110,13 @@ class Batch {
 /** #233: albedo multipliers for the #206 surfaces in Level 1 (1 = as painted). */
 // #236: brick and vault are repainted on the critic's darker ramp (#3a2a1a -> #6a2a1a -> #8a4030), so they're held
 // less (0.8 / 1.0) or the vault and the culvert walls fall back to a void; the floor and trim keep #233's hold.
-export const TUNNEL_DARK = { wallLow: 0.8, wallHigh: 0.8, wetStone: 1.0, floor: 0.6, vault: 1.0, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
+// #248 (look critic: the lit brick went saturated #c03018-ish over a third of the frame, louder than the creature's
+// eyes and rim): the walls are held as an RGB multiplier that pulls the red down and keeps some green, so the
+// brick lands on #6a2a1a lit and #3a1a1a in shadow.
+export const TUNNEL_DARK = { wallLow: [0.6, 1.9, 1.3], wallHigh: [0.6, 1.9, 1.3], wetStone: 1.0, floor: 0.6, vault: 1.0, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
 function darkened(set, mul) {
   const out = { ...set };
-  for (const [k, v] of Object.entries(mul)) if (set[k]?.isMaterial) { out[k] = set[k].clone(); out[k].color.multiplyScalar(v); }
+  for (const [k, v] of Object.entries(mul)) if (set[k]?.isMaterial) { out[k] = set[k].clone(); if (Array.isArray(v)) out[k].color.multiply(new THREE.Color().setRGB(...v)); else out[k].color.multiplyScalar(v); }
   return out;
 }
 

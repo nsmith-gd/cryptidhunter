@@ -6,6 +6,7 @@ import { PixelPipeline } from '../render/pixelPipeline.js';
 import { floorTexture, vaultTexture } from '../l01/tunnelMap.js';
 import { CANDIDATES, buildCandidate } from '../l01/creatureCandidates.js';
 import { LOOK, LookPost } from '../art/look.js';
+import { throughPost } from '../l01/tunnelMonsterRim.js';
 import { bandSpotFalloff, fadingBandedVolume } from '../art/bandedLights.js';
 import { lightVolume } from '../art/look.js';
 bandSpotFalloff(4);   // #196: lamp pools and the torch in hard posterised rings
@@ -166,7 +167,7 @@ rigs.dark.userData.place = () => {};
   // 11 m behind the creature, so the corridor steps back through the #141a40 haze in value planes.
   const tubes = new THREE.Group(); tubes.name = 'fluorescents';
   for (const [dz, power] of [[-5, 6], [-11, 5]]) {
-    const tubeMat = new THREE.MeshBasicMaterial({ toneMapped: false }); tubeMat.color.setRGB(0.3, 0.36, 0.62);   // #d8e4ff-ish after the post
+    const tubeMat = new THREE.MeshBasicMaterial({ toneMapped: false }); tubeMat.color.setRGB(...throughPost('#d8e4ff', 3.6));   // #248 (look critic: the tube clipped near-white): lands on #d8e4ff after the post
     const tube = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.2), tubeMat); tube.position.set(-0.9, CEIL - 0.06, dz);
     const fix = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 1.3), new THREE.MeshStandardMaterial({ color: P.lavenderAppliance.hex, roughness: 0.9 })); fix.position.set(-0.9, CEIL - 0.02, dz);
     const light = new THREE.PointLight(P.coldFill.hex, power, 7, 2); light.position.set(-0.9, CEIL - 0.3, dz);

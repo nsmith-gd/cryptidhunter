@@ -44,6 +44,8 @@ function mats() {
   // so the material pulls the cold light toward it (a warm multiplier) and its self-lit floor is warm too: lit
   // planes land near #c8a888-#d0b098, the creases and sockets stay #5a3a2a and below.
   face.color.set('#ffd8b0'); face.emissive.set('#3a2418');
+  // #248 (look critic: pink-maroon): no warm multiplier any more; the paint carries the grey-green leather.
+  face.color.set('#e8e2c8'); face.emissive.set('#12100a');
   // Fur (#230): every furred part wears an opaque fur coat (furBody / furLimb tile it at about 120 texels/m),
   // then FUR_SHELLS alpha-cut shells pushed out along its normals, thinning outward, so the outline is a
   // ragged fringe growing out of the body. Clumps are vertex-coloured low-poly spikes.
@@ -63,7 +65,7 @@ function mats() {
   // Brow ridge (#219): skin, not a plank. Vertex colours run the face ramp: lit #d0b098 top and front,
   // the crease colour on its underside, so it carves a #5a3a2a shadow into the sockets; flat-shaded so
   // the furrow and planes catch the lamp and the torch separately. Self-lit floor only on the lit side.
-  const brow = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#ffd8b0', emissive: 0x1a1008, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
+  const brow = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#f4f0e4', emissive: 0x14120c, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });   // #248: grey-green leather
   // Needle fangs: vertex colours from a dirty root up to #e0dcd0 tips.
   // #234 (look critic: the teeth clipped to near-white and outshone the eyes): rough, no wet sheen, and a
   // dimmer paint, so lit tips land on #c8c0b0 with #e0dcd0 the brightest pixel.
@@ -84,7 +86,10 @@ function mats() {
   const ear = pixelMaterial(tmEarTexture(), { roughness: 0.85, flatShading: true });
   const ribRidge = new THREE.MeshStandardMaterial({ color: '#4a3a46', roughness: 0.85, flatShading: true });   // #232: the hide's lit band
   // #234 rim pass: fur, shells, clumps and hide pick up the nearest warm practical on the silhouette.
-  for (const m of [hide, hideRep, furBody, furLimb, ...shellBody, ...shellLimb, clump, ear, bevel]) withRim(m);
+  // #248: the rim only on the coat and the outermost shell (their smooth silhouettes); everything else takes the
+  // cold fill alone, so no card or inner shell lights up in the middle of the body.
+  for (const m of [furBody, furLimb, shellBody.at(-1), shellLimb.at(-1)]) withRim(m);
+  for (const m of [hide, hideRep, ...shellBody.slice(0, -1), ...shellLimb.slice(0, -1), clump, ear, bevel, finger, chest]) withRim(m, { rim: false });
   return { ear, ribRidge, hide, hideRep, chest, face, furBody, furLimb, shellBody, shellLimb, clump, bevel, finger, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
 }
 
@@ -129,7 +134,7 @@ function eyeGlint(p) {
   return sp;
 }
 const FUR_SHELLS = 3;
-const TOOTH_TIP = '#a8987c';   // #234: paint; lit by the lamp it lands near #c8c0b0 on screen
+const TOOTH_TIP = '#a49c98';   // #248: teeth read #b0a8e0 (lavender, never white) once lit   // #234: paint; lit by the lamp it lands near #c8c0b0 on screen
 
 /** A per-position hash in 0..1, so seam vertices that share a position move together (no cracks). */
 const hj = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -167,7 +172,7 @@ function coat(m, shellMats, { step = 0.012, keep = null } = {}) {
 // clump is now a flat alpha-cut card (one lock of painted fur) rooted a centimetre inside the coat and laid
 // along the body: its direction is the surface tangent combed toward `flow`, lifted off the surface only by
 // `lift` (about 15-25 degrees), so it stands at most 3-8 cm proud and always grows out of the body.
-function sprout(m, mat, rnd, { n = 12, len = [0.06, 0.12], r = [0.012, 0.022], flow = [0, -1, 0], lie = 0.6, where = null } = {}) {
+function sprout(m, mat, rnd, { n = 12, len = [0.06, 0.12], r = [0.012, 0.022], flow = [0, -1, 0], lie = 0.6, where = null, maxLen = 0.11 } = {}) {
   const src = m.geometry.attributes.position, nrm = m.geometry.attributes.normal, sc = m.scale;
   const pos = [], uv = [], f = new THREE.Vector3(...flow).normalize();
   const nW = new THREE.Vector3(), t = new THREE.Vector3(), side = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -183,7 +188,7 @@ function sprout(m, mat, rnd, { n = 12, len = [0.06, 0.12], r = [0.012, 0.022], f
     const lift = 0.25 + (1 - lie) * 0.35 + rnd() * 0.12;           // radians off the surface: 15-35 degrees
     dir.copy(t).multiplyScalar(Math.cos(lift)).addScaledVector(nW, Math.sin(lift));
     side.crossVectors(dir, nW).normalize();
-    const L = Math.min(0.11, len[0] + rnd() * (len[1] - len[0])) * 1.15, W = Math.max(0.03, (r[0] + rnd() * (r[1] - r[0])) * 2.6);
+    const L = Math.min(maxLen, len[0] + rnd() * (len[1] - len[0])) * 1.15, W = Math.max(0.03, (r[0] + rnd() * (r[1] - r[0])) * 2.6);
     const root = new THREE.Vector3(x * sc.x, y * sc.y, z * sc.z).addScaledVector(nW, -0.01);   // a centimetre inside the coat
     const a = root.clone().addScaledVector(side, -W / 2), b = root.clone().addScaledVector(side, W / 2);
     const tip = root.clone().addScaledVector(dir, L);
@@ -253,7 +258,8 @@ function fang(r, len, old = false) {
 // socket's night floor, so under the sodium key the brow reads at least 3:1 against the socket.
 // #245 (look critic): the lit brow toward #d0b098 / #c8a888, its underside the crease colour, so brow to socket
 // reads well past 3:1.
-const BROW_TOP = new THREE.Color('#d0b098'), BROW_FRONT = new THREE.Color('#a08068'), BROW_UNDER = new THREE.Color('#1e1210');
+// #248: grey-green leather (#b8b098 lit, #d0b098 on the top), underside #3a2814 so the sockets sit 3:1 or darker.
+const BROW_TOP = new THREE.Color('#d0b098'), BROW_FRONT = new THREE.Color('#b8b098'), BROW_UNDER = new THREE.Color('#3a2814');
 function browRidge({ y = 0.104, proud = 0.038, surfZ }) {
   const pos = [], col = [];
   const quad = (a, b, c, d, shade) => { for (const v of [a, c, b, b, c, d]) { pos.push(v[0], v[1], v[2]); col.push(shade.r, shade.g, shade.b); } };
@@ -379,6 +385,8 @@ export function buildTunnelMonsterKnuckler() {
   const neck = joint(chest, [0, 0.62, -0.02], 'neck');
   const neckM = mesh(limb(0.075, 0.06, 0.14, 7), M.furLimb, { p: [0, 0.12, 0], r: [0.2, 0, 0] }); neck.add(neckM);
   furred.push(neckM); coats.push(...coat(neckM, M.shellLimb));
+  // #248: the hood carries on down the neck to the shoulders.
+  { const ruff = sprout(neckM, M.clump, rnd, { n: 22, len: [0.1, 0.16], r: [0.016, 0.024], flow: [0, -1, 0.4], lie: 0.5, maxLen: 0.16 }); if (ruff) { ruff.name = 'fur-hood'; furred.push(ruff); } }
   const head = joint(neck, [0, 0.14, -0.03], 'head');
   head.rotation.x = 0.55;                                     // face level, looking at you
   // #230: the skull is furred (black), the coat stopping round the face plate so the face looks out of a cowl
@@ -414,7 +422,13 @@ export function buildTunnelMonsterKnuckler() {
     const faceFur = mesh(fg, M.furBody, { p: FACE.c, s: face.scale.toArray(), name: 'cowl' }); head.add(faceFur);
     furred.push(faceFur); coats.push(...coat(faceFur, M.shellBody, { step: 0.01 }));
     const edge = sprout(faceFur, M.clump, rnd, { n: 30, len: [0.035, 0.07], r: [0.01, 0.016], flow: [0, 0.1, 1], lie: 0.65, where: (x, y) => !mask(x * 0.9, y * 0.9) });
-    if (edge) furred.push(edge); }
+    if (edge) furred.push(edge);
+    // #248 (look critic: no hood of fur framing the face, Toronto Tunnel 3/4): a ring of long locks round the face,
+    // rooted just outside the mask and hanging back and down over the cheeks and jaw, so the pale face looks out
+    // of a dark frame of fur instead of floating as a plate.
+    const hood = sprout(faceFur, M.clump, rnd, { n: 44, len: [0.09, 0.16], r: [0.014, 0.022], flow: [0, -1, 0.7], lie: 0.55, maxLen: 0.16, where: (x, y) => !mask(x * 0.95, y * 0.95) && y < 0.1 });
+    const crown = sprout(faceFur, M.clump, rnd, { n: 16, len: [0.08, 0.13], r: [0.014, 0.022], flow: [0, 0.4, 1], lie: 0.5, maxLen: 0.14, where: (x, y) => !mask(x * 0.95, y * 0.95) && y >= 0.1 });
+    for (const c of [hood, crown]) if (c) { c.name = 'fur-hood'; furred.push(c); } }
   faceGeo.computeBoundingBox();
   const faceBox = faceGeo.boundingBox.clone(); faceBox.min.multiply(face.scale).add(face.position); faceBox.max.multiply(face.scale).add(face.position);
   const surfZ = (x, y = 0.11) => {
@@ -539,7 +553,7 @@ export function buildTunnelMonsterKnuckler() {
     hands.push(...parts);
   }
 
-  trackNearestPractical(ribs);   // #234: aim the rim at the nearest warm lamp each frame
+  trackNearestPractical(g);   // #234: aim the rim at the nearest warm lamp each frame (#248: hooked on every mesh)
   return { group: g, body: ribs, head: skull, motion: knucklerMotion({ jaw, maw, brow, ears: earList, lids }), features: [
     { name: 'red eyes', parts: eyes },
     { name: 'needle grin', parts: teeth },
