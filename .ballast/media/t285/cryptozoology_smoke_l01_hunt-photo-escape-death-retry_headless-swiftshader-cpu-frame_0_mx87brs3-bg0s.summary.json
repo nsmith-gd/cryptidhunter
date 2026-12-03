@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "mx87brs3-bg0s",
+  "build_id": "smoke",
+  "config_hash": null,
+  "started_utc": "2026-12-03T23:44:23.139Z",
+  "gym_id": "l01",
+  "scenario_id": "hunt-photo-escape-death-retry",
+  "seed": 0,
+  "platform": {
+    "mode": "headless-swiftshader-cpu-frame",
+    "device_class": null,
+    "browser_version": null,
+    "quality_preset": null,
+    "target_hz": null,
+    "gpu_timer_supported": false
+  },
+  "capture": {
+    "preset": "full",
+    "duration_ms": 4199,
+    "complete": true,
+    "dropped_events": 0,
+    "frames_recorded": 448,
+    "frames_kept": 448,
+    "frames_truncated": 0,
+    "recording_gaps": 0,
+    "stall_threshold_ms": 100
+  },
+  "metrics": {
+    "frame_interval_ms": {
+      "status": "measured",
+      "count": 448,
+      "p50": 9.3,
+      "p95": 13.3,
+      "p99": 18.7,
+      "max": 21.5
+    },
+    "cpu_app_ms": {
+      "status": "measured",
+      "count": 448,
+      "p50": 9.3,
+      "p95": 13.3,
+      "p99": 18.7,
+      "max": 21.5
+    },
+    "gpu_ms": {
+      "status": "unsupported",
+      "p95": null,
+      "reason": "timer query not instrumented"
+    },
+    "stalls_over_100ms": {
+      "status": "measured",
+      "count": 0,
+      "max_interval_ms": null
+    },
+    "estimated_missed_cadence_pct": {
+      "status": "estimated",
+      "value": 3.79,
+      "method": "intervals_over_1.5x_median"
+    },
+    "compositor_dropped_frames": {
+      "status": "unsupported",
+      "value": null
+    }
+  },
+  "stalls": [],
+  "totals": {
+    "evidence": {
+      "photos_taken": 0,
+      "photos_hit": 0,
+      "best_photo_score": null,
+      "clues_logged": 0
+    },
+    "economy": {
+      "sales": 0,
+      "revenue": 0,
+      "bounties_paid": 0,
+      "purchases": 0,
+      "spent": 0
+    }
+  },
+  "event_counts": {
+    "recording_started": 1,
+    "marker": 6,
+    "recording_stopped": 1
+  },
+  "assertions": [
+    {
+      "id": "frames_recorded",
+      "status": "pass"
+    },
+    {
+      "id": "gpu_budget",
+      "status": "not_evaluated",
+      "reason": "unsupported"
+    }
+  ],
+  "verdict": "incomplete_performance_coverage"
+}

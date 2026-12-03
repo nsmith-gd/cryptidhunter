@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Input } from '../input.js';
 import { Player } from '../player.js';
-import { Flashlight, torchIndicator } from '../flashlight.js';
+import { Flashlight, torchIndicator, setClickOutput } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { PerfReadout } from '../render/perfReadout.js';
 import { warmUp, keepLightCount } from '../render/warmup.js';
@@ -307,6 +307,8 @@ const applyVolumes = (st) => {
 };
 settings.onChange(applyVolumes);   // (applies at once too)
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true });
+// #285 the flashlight's switch click on this context's effects bus (it used to open a second AudioContext).
+setClickOutput(() => (sound.ctx ? { ctx: sound.ctx, dest: sound.out('effects') } : null));
 const audio = makeAudio();
 // #211 Your footsteps: one step per stride from the CC0 library clips (on #210's effects bus); the surface from where you stand.
 const footsteps = new Footsteps({ ctx: () => sound.ctx, dest: () => sound.out('effects'), base: import.meta.env.BASE_URL });
@@ -479,6 +481,8 @@ function onBluff(type, data) {
   if (type === 'bluff-pulled-up') toast('It pulls up an arm\'s length short, roars in your face, and is gone. Next time, heed the warning.', 4);
   if (type === 'swipe') swipeHit();
 }
+// #285 F while the swipe has the torch knocked out: say so (it used to look like the key did nothing).
+addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && torchKnock > 0 && input.locked && !ended) toast('It won\'t come on: the blow knocked it out. Give it a second.', 1.5); });
 function swipeHit() {
   // Never below BLUFF.healthFloor from the creature (if you're already lower, it costs nothing).
   const before = health;
@@ -586,9 +590,9 @@ css.textContent = `
 #l01-toast:not(:empty) { background: rgba(12, 11, 30, 0.84); padding: 6px 16px; }
 #l01-pack { position: fixed; left: 10px; bottom: 10px; font: bold clamp(14px, 1.45vh, 28px) monospace; color: #d0c8b4; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 4px 10px; }
 #l01-cross { position: fixed; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1px; background: #fff7; }
-.l01-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(12, 11, 30, 0.9); color: #e0dcd0; font: clamp(16px, 1.75vh, 32px) monospace; text-align: center; line-height: 1.6; z-index: 5; }
+.l01-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(12, 11, 30, 0.9); color: #e0dcd0; font: clamp(16px, 1.75vh, 32px) monospace; text-align: center; line-height: 1.6; z-index: 5; overflow-y: auto; }
 .l01-screen.hidden { display: none; }
-.l01-screen > div { max-width: min(860px, 92vw); padding: 16px; }
+.l01-screen > div { max-width: min(860px, 92vw); padding: 16px 16px 56px; margin: auto; }   /* #285 margin:auto + overflow: a tall screen scrolls instead of clipping, and its last button clears the Quit to title link */
 .l01-screen b.t { font-size: 1.45em; letter-spacing: 3px; }
 #l01-notes { position: fixed; right: 12px; top: 40px; font: bold clamp(15px, 1.6vh, 30px) monospace; color: #e0dcd0; background: rgba(12, 11, 30, 0.9); padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
@@ -843,8 +847,14 @@ function escape(via) {
   showDebrief(view);
 }
 /** #195 The debrief screen for a saved view (just now, or again after a reload). */
+// #285 On the debrief and home screens the "Quit to title" link moves to the top-left corner: at the
+// bottom it covered "Go back down" (clicking it quit to the title instead of going back down).
+const MENU_LINK_TOP = { top: '10px', bottom: 'auto', left: '12px', transform: 'none' };
+let menuLinkTop = false;   // (the link is made further down: a debrief restored on load pins it once it exists)
+const pinMenuLinkTop = () => { menuLinkTop = true; const a = document.getElementById('back-to-menu'); if (a) Object.assign(a.style, MENU_LINK_TOP); };
 function showDebrief(view) {
   ended = true;
+  pinMenuLinkTop();
   debrief = view.debrief;
   const retryLine = view.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, your kit, <b>no new trip fee</b>.` : '';
   // Home first (#88): spend what you earned at the apartment, then go back down with it.
@@ -872,6 +882,7 @@ function dismissDebrief(how) {
 // save, or the play/gym session fixture).
 const campScreen = screen('l01-camp');
 function openCamp(freeRetry) {
+  pinMenuLinkTop();
   endScreen.classList.add('hidden');
   const goLabel = freeRetry ? 'Go back down (free retry)' : `Go back down (trip ${formatCAD(L01.tripCents)})`;
   const draw = (note = '') => {
@@ -1046,6 +1057,7 @@ menuLink.addEventListener('click', (e) => {
   mix.leave().then(() => location.assign(menuLink.href));
 });
 document.body.append(menuLink);
+if (menuLinkTop) Object.assign(menuLink.style, MENU_LINK_TOP);
 document.addEventListener('pointerlockchange', () => {
   if (input.locked) footsteps.load();   // #211 decode the footstep clips on the first click (a user gesture)
   menuLink.style.display = input.locked ? 'none' : '';
