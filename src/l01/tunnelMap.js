@@ -1,12 +1,13 @@
 import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
-import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } from '../art/pixelTex.js';
+import { pixelTexture, pixelMaterial, waterTexture, metalTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
 import * as TM from './tunnelMaterials.js';
 import { buildKerb, buildWaterline, buildArchRibs } from './tunnelTrim.js';
 import { buildCollapse, buildLunch, buildExitGrate, ladderBrackets } from './heroProps.js';
+import { buildDrainGrate, buildFurTuft, dressProps } from './propArt.js';   // #229 props and dressing
 
 // Materials (#206): the tunnel material set (tunnelMaterials.js, 64 texels/m) with trim (tunnelTrim.js)
 // is 'after'; the round-1 set (#216, 32 texels/m, no trim) is kept as 'before' so the two compare from
@@ -359,12 +360,16 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   }
   {
     const c = layout.trace, face = rockSide(c, 'S'), { p, rotY } = wallPoint(c, face, 0.35, 0.12);
-    const grate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.06), rust); grate.position.copy(p); grate.rotation.y = rotY;
-    const fur = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), new THREE.MeshStandardMaterial({ map: furTexture(0), color: 0x4a3a30, roughness: 1, flatShading: true }));
-    fur.scale.set(1.4, 0.6, 0.5); fur.position.copy(p); fur.position.y += 0.28; fur.rotation.y = rotY; fur.name = 'pickup:fur';
-    root.add(grate, fur);
+    // #229: a rusted drain grate over a black hole, one bar bent out, the fur tuft snagged on it.
+    const grate = buildDrainGrate(rust); grate.position.copy(p); grate.rotation.y = rotY;
+    const fur = buildFurTuft(); fur.position.set(0.02, 0.22, 0.09);
+    grate.add(fur);
+    root.add(grate);
     props.fur = fur;
   }
+
+  // #229 dressing: the creature's nest in its pump-passage den, crates, the rat-bait sign, a sealed door.
+  dressProps(root, { colliders, cellToWorld, rust });
 
   // Everything built with the rusted-iron material swaps too.
   root.traverse((o) => { if (o.isMesh && o.material === rust) swaps.push([o, rustBefore, rust]); });
