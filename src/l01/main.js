@@ -169,13 +169,13 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(LOOK.render.fov, 1, LOOK.render.near, 120);   // bible: 70 deg, a more cinematic frame
 scene.add(camera);                 // the torch rides on the camera
 // Ambient (look bible): violet sky over ultramarine ground, so every shadow stays coloured, never black.
-const SEWER_AMBIENT = Number(q.get('ambient')) || 0.8;   // #220: walls fall to #141a40 outside the lamp pools (the director: darker is scarier)
+const SEWER_AMBIENT = Number(q.get('ambient')) || 0.12;   // #244 (critic r5): brick only inside the lamps' reach   // #220: walls fall to #141a40 outside the lamp pools (the director: darker is scarier)
 const sewerAmbient = new THREE.HemisphereLight(LOOK.light.hemisphere.sky, LOOK.light.hemisphere.ground, SEWER_AMBIENT);
 scene.add(sewerAmbient);
 // Cold key (#218): the bible's #8090d0 fill from above, so lit brick and concrete land in the mid values
 // (the violet ambient alone can only paint them deep blue). No shadows; not a gameplay light (pools and
 // fear read point and spot lights only).
-const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 0.8));
+const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 0.15));
 sewerKey.name = 'sewer:cold-key';
 scene.add(sewerKey);
 
@@ -239,11 +239,18 @@ if (scene.fog && 'density' in scene.fog) scene.fog.density = Number(q.get('fog')
 // #226 The tunnel grade without the purple: grey-green haze, brick-brown/grey ambient, cold white key, slate darks.
 if (!q.has('violet')) applyTunnelGrade({ scene, ambient: sewerAmbient, coldKey: sewerKey, coldLights: [sewerLightsR2?.junction], post: look });
 // #236 A cold fill from below so the vault reads (look only, like the cold key).
-if (atmosphere && !q.has('violet')) { const fill = addCeilingFill(scene, { intensity: Number(q.get('ceilfill') ?? 1.1) }); fill.userData.lookOnly = true; fill.visible = false; atmosphere.lights.push(fill); }
+if (atmosphere && !q.has('violet')) { const fill = addCeilingFill(scene, { intensity: Number(q.get('ceilfill') ?? 0.7) }); fill.userData.lookOnly = true; fill.visible = false; atmosphere.lights.push(fill); }
 // #220 The lamp row: caged service lamps every ~7 m on alternating walls, clear of the beat lights' own pools.
-const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, avoid: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {}), atmosphere?.junctionLamp].filter(Boolean).map((l) => l.getWorldPosition(new THREE.Vector3())) });
+// #244 (critic r5): a caged cold tube on the junction wall right of the heron, so the junction has warm vs cold.
+const junctionTube = (() => { const m = scene.getObjectByName('landmark:mural'); if (!m) return null; const n = new THREE.Vector3(0, 0, 1).applyQuaternion(m.quaternion);
+  const side = new THREE.Vector3(n.z, 0, -n.x); return { x: m.position.x - side.x * 3.1 + n.x * 0.2, z: m.position.z - side.z * 3.1 + n.z * 0.2, n: [n.x, 0, n.z], cold: true }; })();
+// #244 cold tubes in the pump room (back wall, right of the wheel) and the grate room (north wall), world metres.
+const COLD_TUBES = [{ x: -75.8, z: 4.4, y: 1.7, n: [1, 0, 0], cold: true }, { x: 101, z: -12.2, n: [0, 0, -1], cold: true }];
+const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, extra: [junctionTube, ...COLD_TUBES].filter(Boolean), avoid: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {}), atmosphere?.junctionLamp].filter(Boolean).map((l) => l.getWorldPosition(new THREE.Vector3())) });
 // #220 The junction: the mural's bulb drawn dimmer (the sim keeps its full light for pools and photos).
-atmosphere?.dim(beatLights?.mural, 0.03);   // #236: 0.03, so the vault over it and the mural top out near #c8a888
+atmosphere?.dim(beatLights?.mural, 0.03);
+// #244 (critic r5): start, the grate room and the exit read as daytime; drawn at about half (the sim keeps them).
+for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.5], [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -299,9 +306,9 @@ const ambience = new TunnelAmbience({ sound, rand: stream('l01-ambience'), synth
 // #228 The bed varied by area (pump hum, grate traffic and wind, culvert water, steam, exit-shaft air)
 // and the street above before you're down the stair (premise cards and briefing too, so it ticks on a
 // timer, not the sim). Interaction sounds: every action makes one (interactionSounds.js).
-const areaSounds = new AreaSounds({ sound, rand: stream('l01-area') });
+const areaSounds = new AreaSounds({ sound, rand: stream('l01-area'), grid: layout.grid });   // #214 heard down the tunnels, by walking distance
 const isDown = () => collapsed || player.position.z > cellToWorld(PLACES.start).z + 2;
-setInterval(() => areaSounds.update({ pos: player.position, down: isDown(), collapsed }), 250);
+setInterval(() => areaSounds.update({ pos: player.position, down: isDown(), collapsed, warming: !!thermo.nearHeat }), 250);
 const fx = makeInteractionSounds({ ctx: () => sound.ctx, dest: () => sound.out('effects') });
 sound.whenReady(() => sound.load('ladder', 'rungs'));
 // #243 Rats along the wall feet and a bat roost at the painted junction: they startle at you, never
@@ -327,7 +334,7 @@ const audioDebug = q.get('audio') === 'debug' ? (() => {
   return (dt) => { if ((t -= dt) > 0) return; t = 0.25;
     const rows = sound.playing(), ctx = sound.ctx ? sound.ctx.state : 'waiting for a click or key';
     el.textContent = `AUDIO ${ctx} · ${rows.length} playing · drips ${ambience.dense ? 'dense' : 'normal'}\n` + 'pri cue/file                 bus       vol\n' +
-      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
+      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + `landmarks by tunnel (#214)\n${areaSounds.lines()}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
 })() : null;
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer

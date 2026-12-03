@@ -8,8 +8,8 @@ import * as THREE from 'three';
 //            under it (the creepy part). Used whenever it moves slowly (stalking, roaming, coming out).
 //   charge   a bounding gallop: both arms reach and pull together, then the legs, the spine flexing; jaw
 //            open, ears flat, brow down.
-//   warn     the reared-up hiss: the jaw opens wide in pulses with a tremble, the head jabs forward on each
-//            one, the spread arms flex, the eyes flare with the hiss.
+//   warn     (#245) a threat display: hunched, shoulders up, claws forward at chest height, head low; it rears
+//            back, then lunges and hisses with a tremble, then settles and goes again.
 // Face expressions, blended per state (or set from the gym): calm, wary, snarl, hiss. Each sets three
 // controls: how far the jaw opens (the mouth really opens: the lower fangs drop away from the upper ones
 // and a blood-dark maw opens between them), how far the brow knits down over the eyes (and narrows them),
@@ -28,6 +28,7 @@ export const MOTION = Object.freeze({
   chargeHz: 2.2,       // bounds per second
   jawOpen: 0.62,       // rad at a full hiss
   blinkEvery: [2.5, 6], blinkTime: 0.14,
+  warnPeriod: 2.4,     // #245 one rear-lunge-hiss cycle, seconds
 });
 
 export function knucklerMotion({ jaw, maw, brow, ears, lids }) {
@@ -62,6 +63,8 @@ export function knucklerMotion({ jaw, maw, brow, ears, lids }) {
     express(name) { forced = name && EXPRESSIONS[name] ? name : null; },
     get expression() { return forced ?? faceName; },
     get face() { return { ...face }; },
+    /** #245 Jump the cycle clock (captures pin a phase of the warning: 0 rest, ~0.38 reared, ~0.6 the lunge). */
+    seek(seconds) { t = seconds; },
     /** Which body cycle a state and speed use. */
     cycleFor(state, speed) {
       if (state === 'skulk' || ((state === 'stalk' || state === 'roam' || state === 'emerging' || state === 'idle' || state === 'watching' || state === 'linger' || state === 'approach') && speed > 0.15 && speed <= 2.2)) return 'skulk';
@@ -100,12 +103,22 @@ export function knucklerMotion({ jaw, maw, brow, ears, lids }) {
         add(j.knee1, -Math.max(0, s2) * 0.6); add(j['knee-1'], -Math.max(0, s2) * 0.6);
         hiss = 0.25 + 0.15 * Math.max(0, Math.sin(phase * 2));                           // panting jaw
       } else if (cycle === 'warn') {
-        // The hiss comes in pulses (~1.4 s): open wide with a tremble, the head jabbing forward, arms flexing.
-        const p = (t % 1.4) / 1.4, pulse = p < 0.15 ? p / 0.15 : p < 0.75 ? 1 : Math.max(0, 1 - (p - 0.75) / 0.25);
-        hiss = -0.35 * (1 - pulse) + Math.sin(t * 60) * 0.04 * pulse;                    // from the base hiss face: closes a little between
-        add(j.neck, -0.16 * pulse); add(j.head, 0.1 * pulse);
-        add(j['shoulder-1'], 0, 0, -0.12 * pulse); add(j.shoulder1, 0, 0, 0.12 * pulse);
-        add(j['elbow-1'], -0.15 * pulse); add(j.elbow1, -0.15 * pulse);
+        // #245 A threat display that builds (period MOTION.warnPeriod): it rears back, drawing the head in and the
+        // claws up by its face with the lips pulled back; then lunges a step's worth forward, head thrust out, the
+        // claws raking forward and the jaw thrown wide; holds the hiss with a tremble; and settles to go again.
+        const p = (t % MOTION.warnPeriod) / MOTION.warnPeriod, ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+        const rear = ss(0.02, 0.4, p) * (1 - ss(0.42, 0.52, p));                         // drawing back
+        const lunge = ss(0.42, 0.52, p) * (1 - ss(0.82, 1.0, p));                        // the strike, held, then settling
+        const shake = lunge * ss(0.52, 0.6, p) * Math.sin(t * 55) * 0.025;               // the hiss tremble
+        if (j.hips) { j.hips.position.y += rear * 0.07 - lunge * 0.05; j.hips.position.z += -lunge * 0.14 + rear * 0.05; }
+        add(j.chest, rear * 0.28 - lunge * 0.32 + shake);
+        add(j.neck, rear * 0.3 - lunge * 0.3); add(j.head, -rear * 0.15 + lunge * 0.22 + shake);
+        for (const s of [-1, 1]) {
+          add(j[`shoulder${s}`], -rear * 0.55 + lunge * 0.55, 0, s * rear * 0.1);
+          add(j[`elbow${s}`], rear * 0.5 - lunge * 0.45);
+          add(j[`wrist${s}`], -lunge * 0.3);
+        }
+        hiss = -0.55 * rear + 0.4 * lunge - 0.3 * (1 - rear - lunge) + shake * 1.5;    // lips back, then thrown wide
       }
       applyFace(dt, hiss);
       return cycle;

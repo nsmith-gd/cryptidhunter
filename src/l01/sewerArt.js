@@ -184,7 +184,7 @@ export function sewerVaultTexture() {
 function pipeTexture() {
   return pixelTexture('sewer-pipe-r2', 16, 16, (g, px, r, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, x % 2 ? '#3a3a50' : '#4a4860');
-    for (let y = 0; y < h; y++) { px(4, y, '#8a88a8'); px(12, y, '#2a1c26'); if (r() < 0.4) px(11, y, RUST); }
+    for (let y = 0; y < h; y++) { px(4, y, '#8090d0'); px(12, y, '#2a1c26'); if (r() < 0.4) px(11, y, RUST); }   // #244: the bevel highlight is cold fill
   }, { seed: 2183 });
 }
 
@@ -198,7 +198,7 @@ export function dressSewers(root, { walls, floors, rand, cell = 4, ceiling = 3.2
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
   const P = LOOK.palette;
   // Conduit: a 14 cm pipe along most walls at 2.55 m, brackets at each end, a junction box now and then.
-  const pipeGeo = new THREE.CylinderGeometry(0.07, 0.07, cell, 8); pipeGeo.rotateZ(Math.PI / 2);
+  const pipeGeo = new THREE.CylinderGeometry(0.07, 0.07, cell, 10); pipeGeo.rotateZ(Math.PI / 2);
   const pipes = [], brackets = [], boxes = [];
   for (const wseg of walls) {
     if (rand() > 0.7) continue;
