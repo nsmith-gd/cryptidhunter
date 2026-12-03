@@ -1,5 +1,6 @@
 // Player settings (#76, GDD 13.1 accessibility): field of view, look sensitivity (mouse and
-// gamepad), invert look, reduced camera shake, brightness, captions for sounds, and key remapping.
+// gamepad), invert look, reduced camera shake, brightness, captions for sounds, master and effects
+// volume (#228), and key remapping.
 // Saved in the save file under "settings" and applied live. None of them change gameplay values:
 // brightness is a display filter only (detection reads the world's real light), reduced shake only
 // removes the on-screen sway (photos still blur from a shaking hand).
@@ -31,17 +32,19 @@ export const ACTIONS = [
 ];
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  fov: 75,                // degrees
+  fov: 70,                // degrees (look bible v1: 70 by default, a more cinematic frame)
   lookSensitivity: 1,     // x the base mouse sensitivity
   padLookSpeed: 1,        // x the base gamepad turn speed
   invertY: false,
   reducedShake: false,
   brightness: 1,          // display only
+  masterVolume: 1,        // #228 all sound, x the game's mix
+  effectsVolume: 1,       // #228 footsteps, interactions and the creature (not the ambience), x the mix
   captions: true,         // captions + direction cue for sounds
   bindings: {},           // action id -> physical key code (only the changed ones)
 });
 
-export const LIMITS = { fov: [60, 100], lookSensitivity: [0.2, 3], padLookSpeed: [0.3, 3], brightness: [0.6, 1.6] };
+export const LIMITS = { fov: [60, 100], lookSensitivity: [0.2, 3], padLookSpeed: [0.3, 3], brightness: [0.6, 1.6], masterVolume: [0, 1], effectsVolume: [0, 1] };
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 

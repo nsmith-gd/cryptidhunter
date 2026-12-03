@@ -46,14 +46,25 @@ const HELPERS = () => {
     if (next) { const n = __world(next); p.yaw = Math.atan2(-(n.x - w.x), -(n.z - w.z)); } p.pitch = 0;
     for (let i = 0; i < 6; i++) g.sim.step();
     await new Promise((r) => setTimeout(r, ms));
-    const st = g.landmarkSounds.state, lv = g.landmarkSounds.levels();
-    return Object.fromEntries(Object.keys(st).map((k) => [k, { m: st[k].cells * CELL, gain: st[k].gain, pan: st[k].pan, rms: lv[k] }]));
+    // #228's area sounds on #210's player (they tick every 250 ms of real time): by tunnel, how loud, which side.
+    const IDS = { grate: 'area:grate-traffic', steam: 'area:steam', culvert: 'area:culvert', pump: 'area:pump', exit: 'area:exit-draught' };
+    const e = g.camera.matrixWorld.elements, rx = e[0], rz = e[2], out = {};
+    for (const [k, id] of Object.entries(IDS)) {
+      const st = g.areaSounds.state[id] ?? { m: -1, gain: 0 }, v = g.sound.byId(id), pp = v?.panner;
+      let pan = 0;
+      if (pp) { const dx = pp.positionX.value - g.camera.position.x, dz = pp.positionZ.value - g.camera.position.z, l = Math.hypot(dx, dz); pan = l > 0.5 ? (dx * rx + dz * rz) / l : 0; }
+      out[k] = { m: st.m, gain: st.gain, pan: +pan.toFixed(2), playing: !!v, vol: v ? +v.gain.gain.value.toFixed(3) : 0, rms: __meter() };
+    }
+    out.hiss = g.areaSounds.state['area:steam-hiss'] ?? null;
+    return out;
   };
-  window.__rec = () => {   // record what the landmark sounds put out
-    const c = g.audio.context(), dest = c.createMediaStreamDestination(); g.landmarkSounds.bus.connect(dest);
+  let an = null; const buf = new Float32Array(2048);
+  window.__meter = () => { const b = g.sound.out('ambience'); if (!b) return 0; if (!an) { an = g.sound.ctx.createAnalyser(); an.fftSize = 2048; b.connect(an); } an.getFloatTimeDomainData(buf); let q = 0; for (const x of buf) q += x * x; return +Math.sqrt(q / buf.length).toFixed(4); };
+  window.__rec = () => {   // record what the tunnel puts out (master)
+    const c = g.sound.ctx, dest = c.createMediaStreamDestination(); g.sound.master.connect(dest);
     const mr = new MediaRecorder(dest.stream, { mimeType: 'audio/webm;codecs=opus' }), chunks = [];
     mr.ondataavailable = (e) => chunks.push(e.data); mr.start();
-    return { stop: () => new Promise((r) => { mr.onstop = async () => { g.landmarkSounds.bus.disconnect(dest); const b = new Blob(chunks); const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); r(btoa(s)); }; mr.stop(); }) };
+    return { stop: () => new Promise((r) => { mr.onstop = async () => { g.sound.master.disconnect(dest); const b = new Blob(chunks); const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); r(btoa(s)); }; mr.stop(); }) };
   };
 };
 
@@ -66,11 +77,12 @@ try {
   await page.evaluate(HELPERS);
   await page.evaluate(() => { __l01.creature.ai.mesh.visible = false; __l01.creature.preview = { state: 'idle', left: 1e9 }; });   // keep it out of the way
   const boot = await page.evaluate(async () => {
-    const c = __l01.audio.context(); await c.resume?.();
-    for (let i = 0; i < 40 && __l01.landmarkSounds.loaded.length < 7; i++) { __l01.sim.step(); await new Promise((r) => setTimeout(r, 100)); }
-    return { ctx: c.state, loaded: __l01.landmarkSounds.loaded, readout: !!document.getElementById('landmark-audio-debug') };
+    const c = __l01.sound.ctx; await c?.resume?.();
+    for (let i = 0; i < 30; i++) { __l01.sim.step(); await new Promise((r) => setTimeout(r, 100)); }
+    const ro = document.getElementById('l01-audio-debug');
+    return { ctx: c?.state, readout: !!ro && /landmarks by tunnel/.test(ro.textContent) };
   });
-  check('audio=debug: the landmark sounds load (CC0 clips) and the readout is on screen', boot.ctx === 'running' && boot.loaded.length === 7 && boot.readout, boot);
+  check('audio=debug: the sound is running and the readout lists the landmarks by tunnel', boot.ctx === 'running' && boot.readout, boot);
 
   // The route: from the entrance to the grate, the warm alcove, the culvert, the pump room, the exit ladder.
   const P = await page.evaluate(() => ({ start: __cellOf() }));
@@ -82,7 +94,7 @@ try {
     const rec = await page.evaluate(() => { window.__r = __rec(); });
     const samples = []; let firstHeard = null;
     for (let i = 0; i < path.length; i++) {
-      const s = await page.evaluate(([c, n]) => __stand(c, n, 160), [path[i], path[i + 1] ?? null]);
+      const s = await page.evaluate(([c, n]) => __stand(c, n, 300), [path[i], path[i + 1] ?? null]);
       samples.push({ cell: path[i], next: path[i + 1] ?? null, ...s[id], warm: await page.evaluate(() => !!__l01.thermo.nearHeat) });
       if (!firstHeard && s[id].gain > 0) {
         firstHeard = { ...samples.at(-1), at: i };
@@ -90,7 +102,7 @@ try {
       }
     }
     // Linger a few seconds at the landmark (the steam hisses in bursts): the loudest it gets there.
-    const peak = await page.evaluate(async ([c, id]) => { let m = 0; for (let k = 0; k < 16; k++) { const s = await __stand(c, null, 200); m = Math.max(m, s[id].rms); } return m; }, [to, id]);
+    const peak = await page.evaluate(async ([c, id]) => { let m = 0, hisses = new Set(); for (let k = 0; k < 16; k++) { const s = await __stand(c, null, 300); m = Math.max(m, s[id].playing ? s[id].vol : 0); if (s.hiss) hisses.add(s.hiss.at); } return { vol: m, hisses: hisses.size }; }, [to, id]);
     await page.screenshot({ path: `${out}/${String(Object.keys(walk).length + 1).padStart(2, '0')}-${id}-arrived.png` });
     const b64 = await page.evaluate(() => __r.stop());
     writeFileSync(`${out}/walk-${Object.keys(walk).length + 1}-to-${id}.webm`, Buffer.from(b64, 'base64'));
@@ -99,12 +111,12 @@ try {
   }
   const g = walk.grate, s = walk.steam, cu = walk.culvert, pu = walk.pump, ex = walk.exit;
   check('grate: you hear the traffic and wind well before you reach the grate (20+ m down the passage), and it really plays',
-    g?.firstHeard && g.firstHeard.m >= 20 && g.end.peak > 0.005 && g.end.gain === 1, { firstHeard: g?.firstHeard, end: g?.end });
+    g?.firstHeard && g.firstHeard.m >= 20 && g.end.peak.vol > 0.3 && g.end.gain === 1, { firstHeard: g?.firstHeard, end: g?.end });
   const near = s?.samples.filter((x) => x.m > 0 && x.m <= 12) ?? [];
   check('steam: the hiss grows as you reach the warm alcove, and is loudest while you are warming there',
-    s?.firstHeard && s.end.warm && s.end.gain === 1 && near.length && near.every((x) => x.gain < s.end.gain) && s.end.peak > 0.005, { firstHeard: s?.firstHeard, near: near.map((x) => [x.m, x.gain, x.warm]), end: s?.end });
-  check('culvert: running water as you come down to the flooded culvert', cu?.firstHeard && cu.end.gain === 1 && cu.end.peak > 0.005, { firstHeard: cu?.firstHeard, end: cu?.end });
-  check('pump room: the pump thumping as you come to it', pu?.firstHeard && pu.end.gain === 1 && pu.end.peak > 0.005, { firstHeard: pu?.firstHeard, end: pu?.end });
+    s?.firstHeard && s.end.warm && s.end.gain === 1 && near.length && near.every((x) => x.gain < s.end.gain) && s.end.peak.vol > 0.3 && s.end.peak.hisses >= 2, { firstHeard: s?.firstHeard, near: near.map((x) => [x.m, x.gain, x.warm]), end: s?.end });
+  check('culvert: running water as you come down to the flooded culvert', cu?.firstHeard && cu.end.gain === 1 && cu.end.peak.vol > 0.3, { firstHeard: cu?.firstHeard, end: cu?.end });
+  check('pump room: the pump thumping as you come to it', pu?.firstHeard && pu.end.gain === 1 && pu.end.peak.vol > 0.3, { firstHeard: pu?.firstHeard, end: pu?.end });
   // The draught: heard from far off, it keeps getting louder all the way, and it pans toward the way on.
   const exHeard = ex?.samples.filter((x) => x.gain > 0) ?? [];
   const louder = exHeard.every((x, i) => i === 0 || x.gain >= exHeard[i - 1].gain);
@@ -114,7 +126,7 @@ try {
     const a = ex.samples[i - 1].cell, b = ex.samples[i].cell, c = ex.samples[i + 1].cell;
     const h = { x: b.x - a.x, y: b.y - a.y }, n = { x: c.x - b.x, y: c.y - b.y };
     if ((h.x === n.x && h.y === n.y) || !ex.samples[i].gain) continue;
-    const pan = await page.evaluate(async ([b, h]) => (await __stand(b, { x: b.x + h.x, y: b.y + h.y }, 120)).exit.pan, [b, h]);
+    const pan = await page.evaluate(async ([b, h]) => (await __stand(b, { x: b.x + h.x, y: b.y + h.y }, 300)).exit.pan, [b, h]);
     // Screen right when heading h (grid y grows south): right of north (0,-1) is east (1,0): (-h.y, h.x).
     const wayOn = n.x * -h.y + n.y * h.x > 0 ? 'right' : 'left';
     turns.push({ cell: b, wayOn, pan });
@@ -122,21 +134,23 @@ try {
   const turnsHeard = turns.filter((t) => Math.abs(t.pan) > 0.05);
   const turnsRight = turnsHeard.filter((t) => (t.pan > 0) === (t.wayOn === 'right'));
   check('exit shaft: the draught carries 40+ m, keeps growing all the way to the ladder, and at the turns it sits on the side of the way on',
-    ex?.firstHeard && ex.firstHeard.m >= 40 && louder && ex.end.gain === 1 && turns.length > 0 && turnsHeard.length === turns.length && turnsRight.length === turnsHeard.length && ex.end.peak > 0.005,
+    ex?.firstHeard && ex.firstHeard.m >= 40 && louder && ex.end.gain === 1 && turns.length > 0 && turnsHeard.length === turns.length && turnsRight.length === turnsHeard.length && ex.end.peak.vol > 0.3,
     { firstHeard: ex?.firstHeard, turns, end: ex?.end });
   // Only the landmark you are at is loud: at the grate, the pump room (far by tunnel) is silent.
   const quiet = await page.evaluate(async () => { const s = await __stand({ x: 58, y: 20 }, { x: 57, y: 20 }, 300); return { pump: s.pump, culvert: s.culvert, grate: s.grate }; });
-  check('sound goes down the tunnels, not everywhere: at the grate, the pump room and culvert are silent', quiet.pump.gain === 0 && quiet.culvert.gain === 0 && quiet.pump.rms < 0.0005 && quiet.grate.gain === 1, quiet);
+  check('sound goes down the tunnels, not everywhere: at the grate, the pump room and culvert are silent', quiet.pump.gain === 0 && quiet.culvert.gain === 0 && !quiet.pump.playing && !quiet.culvert.playing && quiet.grate.gain === 1 && quiet.grate.playing, quiet);
 
   // Climb out: the rungs.
   const lad = await page.evaluate(async () => {
     await __stand({ x: 58, y: 43 }, null, 100);
     const r = __rec(); __l01.escape('the maintenance ladder');
-    await new Promise((res) => setTimeout(res, 3600));
-    return { climbed: __l01.landmarkSounds.climbed, escaped: __l01.trace.some((e) => e.type === 'escaped'), b64: await r.stop() };
+    await new Promise((res) => setTimeout(res, 400));
+    const climbed = __l01.sound.playing().filter((v) => v.cue === 'ladder').length;
+    await new Promise((res) => setTimeout(res, 3200));
+    return { climbed, escaped: __l01.trace.some((e) => e.type === 'escaped'), b64: await r.stop() };
   });
   writeFileSync(`${out}/walk-6-climb-the-ladder.webm`, Buffer.from(lad.b64, 'base64'));
-  check('escaping up the ladder plays the rungs', lad.climbed === 1 && lad.escaped, { climbed: lad.climbed, escaped: lad.escaped, recordedBytes: lad.b64.length });
+  check('escaping up the ladder plays the rungs (the #228 ladder clip)', lad.climbed >= 1 && lad.escaped, { climbed: lad.climbed, escaped: lad.escaped, recordedBytes: lad.b64.length });
 } catch (e) {
   check('ran without throwing', false, String(e.stack ?? e).slice(0, 400));
 }

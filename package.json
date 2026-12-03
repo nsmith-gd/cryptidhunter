@@ -140,6 +140,10 @@
     "check:t187": "node tools/check-t187.mjs",
     "check:t198": "node tools/check-t198.mjs",
     "check:t199": "node tools/check-t199.mjs",
+    "check:t210": "node tools/check-t210.mjs",
+    "check:t126": "node tools/check-t126.mjs",
+    "check:t221": "node tools/check-t221.mjs",
+    "check:t220": "node tools/check-t220.mjs",
     "capture:t208": "vite build && node tools/capture-t208.mjs",
     "check:t191": "node tools/check-t191.mjs",
     "check:t189": "vite build && node tools/check-t189.mjs",
@@ -154,7 +158,8 @@
     "check:mmx7lphwl": "vite build && node tools/check-mmx7lphwl.mjs",
     "check:t201": "vite build && node tools/check-t201.mjs",
     "check:t205": "vite build && node tools/check-t205.mjs && node tools/compare-t205.mjs",
-    "check:t214": "vite build && node tools/check-t214.mjs"
+    "check:t214": "vite build && node tools/check-t214.mjs",
+    "check:t213": "vite build && node tools/check-t213.mjs"
   },
   "repository": {
     "type": "git",

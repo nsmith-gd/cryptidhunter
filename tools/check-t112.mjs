@@ -14,7 +14,7 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 const out = process.argv[2] || '.ballast/media/t112';
 mkdirSync(out, { recursive: true });
 const PORT = 4412;
-const BASE = `http://localhost:${PORT}/`;
+const BASE = `http://localhost:${PORT}/`, DEV = `${BASE}developer.html`;
 const ROUNDS = Number(process.env.ROUNDS ?? 4);
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 3000));
@@ -49,9 +49,9 @@ const locked = () => page.evaluate(() => !!document.pointerLockElement);
 
 await page.goto(BASE);
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-await page.goto(BASE);
-await page.waitForSelector('#main-menu');
-const gyms = await page.evaluate(() => [...document.querySelectorAll('#main-menu a.gym')].map((a) => ({ id: a.id, name: a.innerText.split('·')[0].trim() })));
+await page.goto(DEV);   // #221: the gyms moved off the title to the Developer page
+await page.waitForSelector('#developer');
+const gyms = await page.evaluate(() => [...document.querySelectorAll('#developer a.entry[id^="gym-"]')].map((a) => ({ id: a.id, name: a.innerText.split('\n')[0].trim() })));
 
 for (const g of gyms) {
   const A = AREAS[g.id];
@@ -76,6 +76,7 @@ for (const g of gyms) {
     await page.waitForSelector('#back-to-menu', { state: 'visible', timeout: 20000 });
     await Promise.all([page.waitForNavigation(), page.click('#back-to-menu')]);
     await page.waitForSelector('#main-menu');
+    await page.goto(DEV); await page.waitForSelector('#developer');
     const r = { round: round + 1, locked: lk, frames: f.n - f0, worstGapMs: Math.round(f.gap), newErrors: errors.length - e0 };
     log.push(r);
     if (!lk || r.frames < 10 || r.worstGapMs > 4000 || r.newErrors) ok = false;

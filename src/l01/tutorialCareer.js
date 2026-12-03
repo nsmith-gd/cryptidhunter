@@ -22,7 +22,12 @@ export const L01 = Object.freeze({
   tripCents: 2500,                 // $25 operating cost (GDD 1.5)
   ceilingCents: 25000,             // $250 maximum payout per attempt
   next: { id: 'L02', name: 'Sidehill Gouger', place: 'Oro-Medonte, ON' },
-  evidence: { fur: { cents: 3000, label: 'Fur sample (compelling physical trace)' } },
+  evidence: {
+    fur: { cents: 3000, label: 'Fur sample (compelling physical trace)' },
+    // #125 the clue trail's two collectable kinds (provisional, like the fur; inside the per-attempt ceiling).
+    track: { cents: 1500, label: 'Track sketch (31 cm foot, knuckle prints)' },
+    hair: { cents: 2000, label: 'Hair sample (coarse, black)' },
+  },
   kit: ['Everyday jacket', 'Walking shoes', 'Dry clothes', '12 L pack', 'Packed lunch', 'Flashlight', 'Camera', 'Sketchbook', 'Sample pouch'],
 });
 

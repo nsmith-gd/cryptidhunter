@@ -1,16 +1,19 @@
-// Main menu (#111): the first screen at the site root. One obvious way to start a hunt, the test
-// areas (gyms) set apart and labelled in plain words, and every place links back here.
+// Main menu (#111, #221): the title screen at the site root. Just the name, the tagline and four stacked
+// entries (Continue, New career, Settings, Quit); arrow keys move between them, Enter picks. The quick test
+// and the test areas (gyms) live on a separate Developer page (developer.html), reached by a quiet corner link.
 // The outdoor prototype (the old Pine Hollow hunt and its maps) loads only when chosen (?outdoor or
 // any ?map=...), so the menu itself is instant and never shows the outdoor HUD behind it.
 
 import { Camp } from './hunt/camp.js';
 import { hasCareer, startNewCareer, careerLine } from './career/newCareer.js';
 import { savedCareer } from './save/careerSummary.js';
-import { takeSaveNotice } from './save/saveService.js';
+import { takeSaveNotice, SaveService } from './save/saveService.js';
+import { Settings } from './settings/settings.js';
+import { showSettingsPanel } from './settings/settingsPanel.js';
 
 export const MENU_ITEMS = {
   // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
-  continue: { id: 'continue-career', href: 'tunnel.html?continue', label: 'CONTINUE CAREER', none: 'no career yet' },
+  continue: { id: 'continue-career', href: 'tunnel.html?continue', label: 'CONTINUE', none: 'no career yet' },
   play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1 · quick test', sub: 'a throwaway run of the Cabbagetown tunnels · never touches your career' },
   gyms: [
     { id: 'gym-level1', href: 'tunnel.html?gym', label: 'Level 1 tunnel gym', sub: 'the same tunnels on a fixed layout, with a test readout (F9 resets)' },
@@ -33,6 +36,20 @@ const CSS = `
 #main-menu .big:hover, #main-menu .big:focus { background: #ffe7b0; outline: 2px solid #fff; }
 #main-menu .big small, #main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
 #main-menu .big.alt { background: #cfe0b8; border-color: #5a6a40; }
+#main-menu .big.quit { background: #141a40; color: #b0a8e0; border-color: #5a5ab0; font-size: 16px; padding: 10px; }
+#main-menu .big.quit:hover, #main-menu .big.quit:focus { background: #2a1a6a; color: #d8e4ff; outline: 2px solid #8090d0; }
+#settings-view { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: #0c0b1e; color: #c8a888; font: 14px monospace; }
+#settings-view .box { width: min(760px, calc(100vw - 32px)); margin: 0 auto; padding: 28px 0 40px; text-align: left; }
+#settings-view h1 { font-size: 24px; letter-spacing: 6px; color: #e0dcd0; margin: 0 0 4px; }
+#settings-view .sub { color: #8a88a8; font-size: 12px; margin-bottom: 18px; }
+#settings-view #settings-back { font: bold 14px monospace; padding: 8px 18px; cursor: pointer; border: 1px solid #8a6010; background: #f0b040; color: #3a2814; float: right; }
+#settings-view #settings-back:focus, #settings-view #settings-back:hover { outline: 2px solid #fff2c0; }
+#settings-view input[type=range] { flex: 1; accent-color: #f0b040; }
+#quit-screen { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: #0c0b1e; color: #c8a888; font: 15px monospace; line-height: 1.7; text-align: center; }
+#quit-screen .card { width: min(480px, calc(100vw - 32px)); padding: 28px 24px; border: 1px solid #5a5ab0; background: #141a40; }
+#quit-screen b { font-size: 22px; letter-spacing: 5px; color: #e0dcd0; }
+#quit-screen button { font: bold 15px monospace; padding: 8px 18px; margin-top: 18px; cursor: pointer; border: 1px solid #8a6010; background: #f0b040; color: #3a2814; }
+#quit-screen button:focus, #quit-screen button:hover { outline: 2px solid #fff2c0; }
 #main-menu .big.disabled { background: #1a1914; color: #5a554c; border-color: #2e2b26; cursor: not-allowed; pointer-events: none; }
 #main-menu .big.disabled small { color: #5a554c; }
 #main-menu a.play { display: block; padding: 10px; color: #ffd88a; font: bold 15px monospace; letter-spacing: 2px; text-decoration: none; border: 1px solid #7a644088; }
@@ -43,12 +60,8 @@ const CSS = `
 #ch-modal button { font: bold 15px monospace; padding: 8px 18px; margin: 14px 8px 0; cursor: pointer; border: 1px solid #7a6440; background: #2a2418; color: #eee; }
 #ch-modal button.go { background: #ffd88a; color: #1a140c; }
 #ch-modal .next { color: #998f78; font-size: 12px; margin-top: 14px; }
-#main-menu .how { color: #aaa; font-size: 12px; margin: 12px 0 30px; }
-#main-menu h2 { font-size: 13px; letter-spacing: 3px; color: #8fa8b8; margin: 0 0 2px; font-weight: normal; }
-#main-menu .gymnote { color: #777; font-size: 12px; margin-bottom: 8px; }
-#main-menu a.gym { display: block; text-align: left; padding: 8px 12px; margin: 6px 0; border: 1px solid #345; background: #0d141a; color: #cfe3f0; text-decoration: none; }
-#main-menu a.gym:hover, #main-menu a.gym:focus { border-color: #8cf; outline: none; }
-#main-menu a.gym small { color: #8a9aa6; }
+#main-menu #developer-link { position: fixed; right: 12px; bottom: 10px; font: 11px monospace; color: #5a5648; text-decoration: none; letter-spacing: 1px; }
+#main-menu #developer-link:hover, #main-menu #developer-link:focus { color: #998f78; outline: none; text-decoration: underline; }
 `;
 
 /** The Continue button (#178): active with the saved career's cash and place, or greyed with 'no career yet'. */
@@ -58,18 +71,43 @@ export function continueHtml(career) {
   return `<a class="big alt" id="${c.id}" href="${c.href}">${c.label}<small>${career.cashText} · ${career.where}</small></a>`;
 }
 
-/** The menu markup (pure, for tests). career: savedCareer() (save/careerSummary.js) or null. */
+/** The title markup (pure, for tests). career: savedCareer() (save/careerSummary.js) or null.
+ *  Four stacked entries, top to bottom: Continue, New career, Settings, Quit (#221). */
 export function menuHtml({ career = null, notice = null } = {}) {
-  const p = MENU_ITEMS.play;
   return `<div class="box"><h1>CRYPTID HUNTER</h1><div class="tag">Toronto. Something lives under the park.</div>` +
     (notice ? `<div id="save-notice" style="margin:0 0 12px;padding:8px 10px;border:1px solid #a08040;background:#2a2010;color:#ffe0a0;font-size:12px">${notice}</div>` : '') +
-    `<button class="big" id="new-career">NEW CAREER<small>$250 in savings, a hand-me-down kit, and the Cabbagetown tunnels</small></button>` +
     continueHtml(career) +
-    `<a class="play" id="${p.id}" href="${p.href}">${p.label}<small>${p.sub}</small></a>` +
-    `<div class="how">Click, read, click again to start. Mouse to look, WASD to move.<br>Esc pauses; the pause screen has a link back here.</div>` +
-    `<h2>TEST AREAS (GYMS)</h2><div class="gymnote">Rooms for testing pieces of the game. Each one has a ◀ Main menu link to come back.</div>` +
-    MENU_ITEMS.gyms.map((g) => `<a class="gym" id="${g.id}" href="${g.href}">${g.label} <small>· ${g.sub}</small></a>`).join('') +
+    `<button class="big" id="new-career">NEW CAREER<small>$250 in savings, a hand-me-down kit, and the Cabbagetown tunnels</small></button>` +
+    `<button class="big quit" id="open-settings">SETTINGS</button>` +
+    `<button class="big quit" id="quit-game">QUIT</button>` +
+    `</div><a id="developer-link" href="developer.html">Developer</a>`;
+}
+
+/** The Developer page markup (#221, pure): the quick test and every gym, with a way back to the title. */
+export function developerHtml() {
+  const p = MENU_ITEMS.play;
+  return `<div class="box"><a id="dev-back" href="./">◀ Title</a><h1>DEVELOPER</h1>` +
+    `<div class="note">Test entry points. None of these touch your career save, except the save gym's own buttons.</div>` +
+    `<a class="entry play" id="${p.id}" href="${p.href}">${p.label}<small>${p.sub}</small></a>` +
+    `<h2>TEST AREAS (GYMS)</h2>` +
+    MENU_ITEMS.gyms.map((g) => `<a class="entry" id="${g.id}" href="${g.href}">${g.label}<small>${g.sub}</small></a>`).join('') +
     `</div>`;
+}
+
+/** Arrow keys step through the title's entries in order, skipping a greyed one (#221). */
+function menuKeys(m) {
+  const items = () => [...m.querySelectorAll('.box > .big')].filter((b) => !b.classList.contains('disabled'));
+  // On the window, so the arrows work even when nothing has focus. Enter is the browser's own: it presses
+  // the focused button or follows the focused link.
+  addEventListener('keydown', (e) => {
+    if (!m.isConnected || document.getElementById('ch-modal') || document.getElementById('settings-view') || document.getElementById('quit-screen')) return;
+    const list = items(), i = list.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+      list[n].focus();
+    }
+  });
 }
 
 export function showMainMenu() {
@@ -85,7 +123,12 @@ export function showMainMenu() {
   document.body.append(m);
   document.title = 'Cryptid Hunter';
   m.querySelector('#new-career').onclick = () => newCareerFlow(camp);
+  m.querySelector('#open-settings').onclick = () => openSettingsView();   // #223
+  m.querySelector('#quit-game').onclick = () => quitGame({ career: savedCareer() });   // #222
   window.__menu = { camp, get cash() { return camp.ledger.cash; } };   // for the checks
+  // #225 Back from the tunnels via the browser's back button shows a cached title: reload so Continue's cash is current.
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  menuKeys(m);
   (career ? m.querySelector('#continue-career') : m.querySelector('#new-career')).focus();
   return m;
 }
@@ -110,12 +153,58 @@ export function newCareerFlow(camp, { go = (href) => location.assign(href) } = {
   d.querySelector('#nc-cancel').focus();
 }
 
-/** A small fixed "◀ Main menu" link for every other page. */
-export function backToMenuLink({ href = './', style = '' } = {}) {
+// ---- Settings (#223): a full-screen view on the title, the same Settings store and panel as the game,
+// saved into the one save file. Saving settings never makes a career (Continue stays greyed out).
+export function openSettingsView({ settings = new Settings(new SaveService()) } = {}) {
+  document.getElementById('settings-view')?.remove();
+  const v = document.createElement('div');
+  v.id = 'settings-view';
+  v.innerHTML = `<div class="box"><button id="settings-back">Back</button><h1>SETTINGS</h1>` +
+    `<div class="sub">Saved as you change them · Esc or Back to return to the title</div><div id="settings-root"></div></div>`;
+  document.body.append(v);
+  const panel = showSettingsPanel(settings, { root: v.querySelector('#settings-root'), full: true });
+  const close = () => { removeEventListener('keydown', onKey); v.remove(); document.getElementById('open-settings')?.focus(); };
+  const onKey = (e) => { if (e.key === 'Escape' && !panel?.waiting) { e.preventDefault(); close(); } };
+  addEventListener('keydown', onKey);
+  v.querySelector('#settings-back').onclick = close;
+  v.querySelector('#settings-back').focus();
+  window.__settingsView = { settings, panel, close };
+  return v;
+}
+
+// ---- Quit (#222): a browser game can't close a tab it didn't open, so QUIT tries window.close() and,
+// when the tab stays open (the usual case), shows a small screen saying the career is saved, with a
+// way back to the title. The career is already saved: every trip writes it (and Quit to title in the
+// tunnels writes the trip state before coming here).
+export function quitScreenHtml(career) {
+  return `<div class="card"><b>QUIT</b><br><br>` +
+    (career ? `Your career is saved.<br><small style="color:#8a88a8">${career.cashText} · ${career.where}</small><br>` : 'No career yet, so there is nothing to save.<br>') +
+    `You can close this tab.<br><button id="quit-back">Back to title</button></div>`;
+}
+export function quitGame({ career = null, close = () => window.close(), later = (f) => setTimeout(f, 150), isClosed = () => window.closed } = {}) {
+  try { close(); } catch { /* not allowed: fall through to the screen */ }
+  const show = () => {
+    if (isClosed()) return null;
+    document.getElementById('quit-screen')?.remove();
+    const d = document.createElement('div');
+    d.id = 'quit-screen';
+    d.innerHTML = quitScreenHtml(career);
+    document.body.append(d);
+    const back = d.querySelector('#quit-back');
+    back.onclick = () => { d.remove(); document.getElementById('quit-game')?.focus(); };
+    d.addEventListener('keydown', (e) => { if (e.key === 'Escape') back.click(); });
+    back.focus();
+    return d;
+  };
+  later(show);
+}
+
+/** A small fixed "◀ Main menu" link for every other page (label: #222 'Quit to title' in the tunnels). */
+export function backToMenuLink({ href = './', style = '', label = '◀ Main menu' } = {}) {
   const a = document.createElement('a');
   a.id = 'back-to-menu';
   a.href = href;
-  a.textContent = '◀ Main menu';
+  a.textContent = label;
   a.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:60;font:13px monospace;color:#9cf;background:#000a;padding:3px 10px;border:1px solid #9cf5;text-decoration:none;' + style;
   a.addEventListener('click', (e) => e.stopPropagation());
   return a;

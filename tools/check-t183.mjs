@@ -29,20 +29,22 @@ const check = (name, ok, s) => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name} $
 const doc = readFileSync('docs/audio/l01-tunnel-priorities.md', 'utf8');
 const docRows = [...doc.matchAll(/^\|\s*(\d+)\s*\|\s*(must|should|could)\s*\|\s*([^|]+?)\s*\|/gm)].map((m) => ({ n: +m[1], tier: m[2], title: m[3] }));
 
-await page.goto(BASE);
-await page.waitForSelector('#main-menu');
+await page.goto(`${BASE}developer.html`);   // #221: the gyms are on the Developer page
+await page.waitForSelector('#developer');
 await Promise.all([page.waitForNavigation(), page.click('#gym-audio')]);
 await page.waitForFunction(() => window.__audio);
 const rows = await page.evaluate(() => [...document.querySelectorAll('.row')].map((r) => ({
   cue: r.dataset.cue, n: +r.querySelector('.n').textContent, tier: r.querySelector('.tier').textContent, title: r.querySelector('h2').textContent.replace(/^(must|should|could)/, ''),
-  today: r.querySelector('.today')?.textContent ?? r.querySelector('.none')?.textContent, cands: r.querySelectorAll('button[data-file]').length,
+  today: r.querySelector('.today')?.textContent ?? r.querySelector('.none')?.textContent, cands: r.querySelectorAll('.btns button[data-file]').length, inGame: r.querySelector('.ingame button')?.dataset.file ?? null,
   where: /Plays at:/.test(r.querySelector('.meta').textContent), src: r.querySelector('.src').textContent })));
 await page.screenshot({ path: `${out}/01-listening-page.png` });
 check('22 rows, numbered 1–22 in order, tiers matching the priorities doc', rows.length === 22 && rows.every((r, i) => r.n === i + 1)
   && (docRows.length === 0 || docRows.every((d, i) => rows[i]?.tier === d.tier)), { rows: rows.length, docRows: docRows.length });
 check('each row says where it plays, and what is in the build today (placeholder or none)', rows.every((r) => r.where && /Today/.test(r.today)), rows.map((r) => r.today));
-check('today: chitter on the retreat and the wheel reveal, rumble on the collapse, none elsewhere',
-  rows.filter((r) => /chitter/.test(r.today)).map((r) => r.cue).join() === 'retreat-chitter,wheel-reveal' && rows.filter((r) => /rumble/.test(r.today)).map((r) => r.cue).join() === 'collapse', null);
+check('today: rumble on the collapse, none elsewhere (#213 replaced the placeholder chitter in the game)',
+  rows.filter((r) => /chitter/.test(r.today)).length === 0 && rows.filter((r) => /rumble/.test(r.today)).map((r) => r.cue).join() === 'collapse', null);
+check('#213: the six creature cues show the clip the game plays and its trigger',
+  rows.filter((r) => r.inGame).map((r) => `${r.cue}:${r.inGame}`).join() === 'retreat-chitter:chitter-scuttle-a,wheel-reveal:breath-creak,edge-of-light:scrapes-a,notices:intake,flinch:hiss-spit,gone:far-scrape', rows.filter((r) => r.inGame).map((r) => `${r.cue}:${r.inGame}`));
 check('1–3 candidates on every row but "silence on purpose" (a mix rule, with its own demo), each with source and CC0 licence',
   rows.every((r) => (r.cue === 'silence' ? r.cands === 0 : r.cands >= 1 && r.cands <= 3 && /CC0/.test(r.src))), rows.map((r) => r.cands).join(''));
 
@@ -54,7 +56,6 @@ check('every row with clips links a CREDITS.md that is served', credits.length =
 
 // Play: placeholders, a one-shot, a loop.
 await page.click('#cue-collapse button.today');
-await page.click('#cue-retreat-chitter button.today');
 await page.click('#cue-retreat-chitter button[data-file="chitter-scuttle-a"]');
 await page.click('#cue-room-tone button[data-file="dungeon"]');
 await page.waitForTimeout(400);

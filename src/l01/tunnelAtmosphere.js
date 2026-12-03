@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LOOK, lightVolume } from '../art/look.js';
+import { hazeVolume } from '../art/bandedLights.js';
 import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 
 // L01 tunnel lighting and atmosphere (#208, GDD cinematic presentation; look bible v1).
@@ -10,7 +11,7 @@ import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 //                  (as you arrive from the stair), so anything standing in the junction is a silhouette
 //                  against it; it stutters now and then
 //   exit shaft     cold daylight down the ladder shaft from the street hatch
-//   fog            the far end of every run dissolves to the night floor (#0c0b1e, the darkest colour)
+//   fog            the far end of every run dissolves to a cold grey-green haze (#226, TUNNEL_GRADE)
 //
 // LOOK ONLY: none of this may change the creature's senses or how a photo is exposed. Every light here
 // is switched on only while the frame is drawn (show() / hide() around the render), and the torch takes
@@ -18,14 +19,61 @@ import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 // meter and the creature's beam check only ever see the gameplay lights, exactly as before.
 
 export const ATMOSPHERE = {
-  exposure: 3.6,
-  fill: 2.2,                                                         // look-only multiplier on the sewer ambient while the frame draws                                                     // a touch more than #216's 2.8: night values, not black
-  torch: { boost: 1.7, color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
-  fog: { color: '#0c0b1e', density: 0.05 },                         // far ends dissolve to the night floor
+  exposure: 2.8,                                                     // #220: back to #216's 2.8 (darker is scarier)
+  fill: 1,                                                           // #220: no extra fill; the lamps and practicals light the walls, the rest falls to #141a40
+  torch: { boost: 0.45,  // #220: the hotspot on a pale wall tops out near #c8a888 (was 1.7)
+    color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
+  fog: { color: '#1a1f22', density: 0.045 },                        // #226: far ends dissolve to a cold grey-green haze (was #141a40 ultramarine)
   collapse: { color: '#b8c8f0', intensity: 30, distance: 11, angleDeg: 14, shaft: 0.16 },   // cold daylight through the rubble
   junctionLamp: { cell: { x: 32, y: 12 }, color: '#f0b040', intensity: 12, distance: 10, decay: 1.8 },   // the dying work lamp behind the junction
   exit: { color: '#c8d8ff' },                                        // the exit shaft's sky light, recoloured to cold daylight
 };
+
+// #226 The tunnel grade without the purple (director: the darks should read as wet brick and concrete). The
+// look bible's night is ultramarine-violet; down here it reads as purple murk, so the tunnels get their own
+// grade, in line with the beat lights' cold haze (BEAT_FOG #1a1f28): a cold grey-green haze, ambient from a
+// grey-green vault down to a brick-brown floor, a cold white key (not lavender), and the picture's darkest
+// value and vignette a cold slate (#101820: blue above green above red, so it can't read violet). Key lights
+// stay warm sodium or cold white. Look only: colours of look-only lights, fog and the post; nothing the
+// creature or the photo meter reads.
+export const TUNNEL_GRADE = {
+  haze: '#1a1f22',
+  ambient: { sky: '#232825', ground: '#2a1e18' },
+  coldKey: { sky: '#aab6b8', ground: '#2a1e18' },
+  coldWhite: '#c8d4d8',                 // cold practicals (vents, drains) that were the bible's lavender fill
+  floorRGB: [16, 24, 32],               // the darkest pixel, on the 5-bit grid
+  vignette: '#101820',
+  saturation: 1.0,                      // #236 (critic): brick read too saturated at the bible's 1.15
+  // #236 (critic): the vault read as a dead void. A cold fill from below lights only the down-facing vault
+  // (walls are edge-on to it, floors face away), so its bricks and planks read a step above the haze
+  // without lifting the walls. Cold slate, inside this grade: the critic asked for #1a1840-#2a1a6a, which
+  // is the violet the director took out in #226; same value, no purple.
+  ceilingFill: { color: '#8a9ab8', intensity: 1.1 },
+};
+
+/** The vault's cold fill (#236): a directional light aimed straight up. Returns it; the caller makes it
+ *  look-only (atmosphere.lights), so pools, the photo meter and the creature never see it. */
+export function addCeilingFill(scene, { color = TUNNEL_GRADE.ceilingFill.color, intensity = TUNNEL_GRADE.ceilingFill.intensity } = {}) {
+  const l = new THREE.DirectionalLight(color, intensity);
+  l.name = 'tunnel:ceiling-fill'; l.position.set(0, -1, 0); l.target.position.set(0, 0, 0); l.castShadow = false;
+  scene.add(l, l.target);
+  return l;
+}
+
+/** Apply TUNNEL_GRADE: fog and background, the hemisphere ambient and cold key, cold lights, and the post's
+ *  darkest value and vignette tint. Any argument may be null. */
+export function applyTunnelGrade({ scene = null, ambient = null, coldKey = null, coldLights = [], post = null } = {}) {
+  const G = TUNNEL_GRADE;
+  if (scene?.fog) scene.fog.color.set(G.haze);
+  if (scene?.background?.isColor) scene.background.set(G.haze);
+  if (ambient) { ambient.color.set(G.ambient.sky); ambient.groundColor.set(G.ambient.ground); }
+  if (coldKey) { coldKey.color.set(G.coldKey.sky); coldKey.groundColor.set(G.coldKey.ground); }
+  for (const l of coldLights) if (l) l.color.set(G.coldWhite);
+  const u = post?.material?.uniforms;
+  if (u?.uFloor) u.uFloor.value.set(...G.floorRGB.map((v) => v / 255));
+  if (u?.uVigTint) u.uVigTint.value.set(G.vignette);
+  if (u?.uSat) u.uSat.value = G.saturation;
+}
 
 // Framed reference cameras (#208): the four stills, the same every round. cell + eye height + where to look.
 export const TUNNEL_LOOK_CAMERAS = [
@@ -77,7 +125,8 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
   const cage = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.24), new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.8, wireframe: true })); cage.position.copy(jl.position);
   const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 })); bracket.position.set(jl.position.x + 0.22, jl.position.y + 0.12, jl.position.z); bracket.rotation.y = Math.PI / 2;
   root.add(bulb, cage, bracket);
-  const lampCone = lightVolume({ color: A.junctionLamp.color, length: 2.3, radiusTop: 0.1, radiusBottom: 1.3, opacity: 0.12, sides: 10 });
+  // #236: haze set by its on-screen look (0.16 of sodium #c89a20 at the bulb, to nothing at the floor), not a solid.
+  const lampCone = hazeVolume({ color: '#c89a20', alpha: 0.16, length: 2.3, radiusTop: 0.1, radiusBottom: 1.3, sides: 10 }, 4);
   lampCone.position.copy(jl.position); lampCone.visible = false; root.add(lampCone);
 
   // Exit: cold daylight down the shaft (the existing sky light, recoloured; colour doesn't touch gameplay).
@@ -87,8 +136,11 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
   const torch = flashlight?.light, saved = {};
 
   let collapsed = false, t = 0, flick = 0, nextFlick = 4;
+  const dims = [];                         // [light, k]: gameplay lights drawn dimmer (look only, #220)
   return {
     root, lights, shaft, lampCone, junctionLamp: jl,
+    /** Draw a gameplay light at k x its intensity (only while the frame draws; the sim keeps its real value). */
+    dim(light, k) { if (light) dims.push([light, k, 0]); },
     /** Per frame: the dying lamp's stutter; the collapse shaft once the stair has fallen in. */
     update(dt, { collapsed: c = collapsed } = {}) {
       collapsed = c; t += dt;
@@ -100,17 +152,19 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
     },
     /** Just before the draw: switch on the look-only lights and the torch's look cone. */
     show() {
+      for (const d of dims) { d[2] = d[0].intensity; d[0].intensity *= d[1]; }
       if (ambient) { saved.fill = ambient.intensity; ambient.intensity *= A.fill; }
       for (const l of lights) l.visible = true;
       collapseLight.visible = collapsed; shaft.visible = collapsed;
       lampCone.visible = jl.intensity > A.junctionLamp.intensity * 0.5;
       if (torch) {
         saved.angle = torch.angle; saved.penumbra = torch.penumbra; saved.color = torch.color.getHex(); saved.intensity = torch.intensity;
-        torch.angle = THREE.MathUtils.degToRad(A.torch.outerDeg); torch.penumbra = 1 - A.torch.innerDeg / A.torch.outerDeg; torch.color.set(A.torch.color); torch.intensity *= A.torch.boost;
+        torch.angle = THREE.MathUtils.degToRad(A.torch.outerDeg); torch.penumbra = torch.map ? 0 : 1 - A.torch.innerDeg / A.torch.outerDeg;   // #239: with a beam cookie the cookie shapes the cone (hot spot, ring, soft stepped edge) torch.color.set(A.torch.color); torch.intensity *= A.torch.boost;
       }
     },
     /** Straight after the draw: back to the gameplay lights only. */
     hide() {
+      for (const d of dims) d[0].intensity = d[2];
       if (ambient && saved.fill != null) { ambient.intensity = saved.fill; saved.fill = null; }
       for (const l of lights) l.visible = false;
       shaft.visible = false; lampCone.visible = false;

@@ -1,0 +1,130 @@
+<title>Tunnel Material Set</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an art review the director checks before and after
+   IDEA a site lamp swung between two survey photos of the same tunnel wall
+   PICTURE one large before/after frame with a draggable split, the views as a strip below
+   COLOUR night #0c0b1e ground, beige paint #c8a888 ink, brick #a8583a accent, ultramarine #2a2a48 panels
+   TYPE Silkscreen (stencil-pixel signage) + IBM Plex Sans
+   LAYOUT laptop: title row, frame full width, view strip; phone: same order, strip scrolls sideways */
+:root{color-scheme:dark;--bg:#0c0b1e;--ink:#e6dccb;--soft:#a8a2b8;--brick:#c8693e;--panel:#16162e;--rule:#2a2a48}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:400 clamp(30px,4.4vw,48px)/1.05 Silkscreen,monospace;letter-spacing:-.02em;margin:0 0 8px;color:#f0e2c8}
+h2{font:400 24px/1.15 Silkscreen,monospace;margin:0 0 10px;color:#f0e2c8}
+.lede{max-width:70ch;color:var(--soft);margin:0}
+.head{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.figs{display:flex;gap:28px;flex-wrap:wrap}
+.figs div{font:400 28px/1 Silkscreen,monospace;color:var(--brick);white-space:nowrap}
+.figs span{display:block;font:13px/1.3 "IBM Plex Sans",sans-serif;color:var(--soft);margin-top:6px}
+.cmp{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--rule);overflow:hidden;cursor:ew-resize;touch-action:pan-y;user-select:none}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;pointer-events:none}
+.cmp .after{clip-path:inset(0 0 0 var(--x,50%))}
+.cmp .bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:#f0e2c8;transform:translateX(-1px)}
+.cmp .knob{position:absolute;top:50%;left:var(--x,50%);width:44px;height:44px;transform:translate(-50%,-50%);border-radius:50%;background:#f0e2c8;color:var(--bg);display:grid;place-items:center;font:700 16px/1 system-ui}
+.tag{position:absolute;top:12px;padding:4px 10px;font:400 14px/1.2 Silkscreen,monospace;background:rgba(12,11,30,.82);color:#f0e2c8}
+.tag.l{left:12px}.tag.r{right:12px;color:var(--brick)}
+.caption{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;margin:10px 0 0;color:var(--soft);font-size:15px}
+.caption b{color:var(--ink);font-weight:600}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:14px 0 6px}
+.strip button{flex:0 0 150px;scroll-snap-align:start;background:var(--panel);border:1px solid var(--rule);color:var(--ink);padding:0 0 8px;cursor:pointer;text-align:left;font:13px/1.3 "IBM Plex Sans",sans-serif}
+.strip button img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;image-rendering:pixelated;margin-bottom:6px}
+.strip button span{padding:0 8px;display:block}
+.strip button[aria-pressed=true]{border-color:var(--brick);outline:2px solid var(--brick)}
+.strip button:focus-visible{outline:2px solid #f0e2c8}
+.mode{display:flex;gap:6px}
+.mode button{min-height:44px;padding:0 16px;background:var(--panel);border:1px solid var(--rule);color:var(--ink);font:400 14px Silkscreen,monospace;cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--brick);border-color:var(--brick);color:var(--bg)}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+.sheet img{width:100%;image-rendering:pixelated;border:1px solid var(--rule);display:block}
+.ld{display:grid;gap:12px}
+.ld figure{margin:0}.ld img{width:100%;display:block;border:1px solid var(--rule)}
+figcaption{font-size:14px;color:var(--soft);margin-top:4px}
+ul.notes{margin:0;padding-left:20px}ul.notes li{margin-bottom:8px}
+.band.alt{background:#12112a}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<section class="band"><div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Tunnel material set</h1>
+      <p class="lede">Level 1's tunnels, re-skinned in one hand-authored set: Victorian brick, concrete floor, brick vault, wet stone, rubble, rusted iron and painted signs, plus brick arch ribs, a kerb and a waterline band. Same camera, torch on, in the play renderer. Drag the frame to compare.</p>
+    </div>
+    <div class="figs">
+      <div>64<span>texels per metre (was 32)</span></div>
+      <div>13<span>textures, one palette</span></div>
+      <div>80<span>arch ribs in the level</span></div>
+    </div>
+  </div>
+  <div class="cmp" id="cmp" tabindex="0" aria-label="Before and after comparison; use left and right arrows to move the split">
+    <img id="imgB" alt="Before: round-1 materials">
+    <img id="imgA" class="after" alt="After: the new material set">
+    <div class="bar"></div><div class="knob" aria-hidden="true">⇆</div>
+    <div class="tag l">BEFORE</div><div class="tag r">AFTER</div>
+  </div>
+  <div class="caption"><span id="cap"></span>
+    <div class="mode" role="group" aria-label="Show">
+      <button data-m="split" aria-pressed="true">Split</button><button data-m="before" aria-pressed="false">Before</button><button data-m="after" aria-pressed="false">After</button>
+    </div>
+  </div>
+  <div class="strip" id="strip"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap two">
+  <div class="sheet">
+    <h2>The sheet</h2>
+    <p class="lede" style="margin-bottom:12px">Every texture at 1:1 (magnified three times, one texel a square) and tiled 3×3 at 1:1, with the shared palette along the top.</p>
+    <img src="material-sheet.png" alt="Material sheet: every texture at 1:1 and tiled">
+  </div>
+  <div>
+    <h2>Under the kit rig</h2>
+    <div class="ld">
+      <figure><img src="lookdev-section-mid.png" alt="Tunnel section in the look-development scene, mid camera"><figcaption>Look-dev scene, mid camera: dry brick wall with kerb, painted sign, rubble, arch rib.</figcaption></figure>
+      <figure><img src="lookdev-section-zellers.png" alt="Tunnel section in the look-development scene, wide camera"><figcaption>Zellers camera: the rib framing the lamp pool.</figcaption></figure>
+    </div>
+    <h2 style="margin-top:22px">Three biggest gaps to reference board A</h2>
+    <ul class="notes">
+      <li><b>Lighting, not surfaces.</b> Most of every frame is still near-black between torch hits; the board wants warm bulb pools every 8–12 m. The look check fails the same two tests before and after.</li>
+      <li><b>Box section, not a barrel vault.</b> The references curve wall into vault; ours is a flat ceiling on square walls, with ribs every 8 m doing the arch work.</li>
+      <li><b>Brick too clean and hot at close range.</b> Under the torch at 2 m it reads saturated orange; the photos are darker, sootier and greyer.</li>
+    </ul>
+  </div>
+</div></section>
+
+<script>
+{
+  const V = [
+    ['pump-room', 'Pump room through an arch rib'], ['arch-corridor', 'Straight corridor: ribs every 8 m'], ['wall-close', 'Dry wall at 2 m: brick, kerb'],
+    ['culvert-wall', 'Culvert wall: wet stone, waterline'], ['junction-mural', 'Painted junction'], ['danger-sign', 'Painted warning sign'],
+    ['entrance-collapse', 'Entrance collapse: rubble, stair'], ['grate', 'Under the street grate'], ['exit-ladder', 'Exit ladder shaft'],
+    ['start-corridor', 'Start corridor'], ['culvert', 'Flooded culvert'],
+  ];
+  const cmp = document.getElementById('cmp'), B = document.getElementById('imgB'), A = document.getElementById('imgA'), cap = document.getElementById('cap'), strip = document.getElementById('strip');
+  strip.innerHTML = V.map(([k, t], i) => `<button data-i="${i}" aria-pressed="${i === 0}"><img src="${k}-after.png" alt="" loading="lazy"><span>${t}</span></button>`).join('');
+  function show(i) {
+    const [k, t] = V[i];
+    B.src = `${k}-before.png`; A.src = `${k}-after.png`;
+    cap.innerHTML = `<b>${t}</b> &nbsp;tunnel.html?materials=before | after`;
+    strip.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
+  }
+  strip.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(+b.dataset.i); });
+  let x = 50;
+  const setX = (v) => { x = Math.max(0, Math.min(100, v)); cmp.style.setProperty('--x', x + '%'); };
+  const fromEvent = (e) => { const r = cmp.getBoundingClientRect(); setX(((e.clientX - r.left) / r.width) * 100); };
+  let drag = false;
+  cmp.addEventListener('pointerdown', (e) => { drag = true; cmp.setPointerCapture(e.pointerId); fromEvent(e); });
+  cmp.addEventListener('pointermove', (e) => { if (drag) fromEvent(e); });
+  cmp.addEventListener('pointerup', () => { drag = false; });
+  cmp.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') setX(x - 5); if (e.key === 'ArrowRight') setX(x + 5); });
+  document.querySelectorAll('.mode button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.mode button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    setX({ split: 50, before: 100, after: 0 }[b.dataset.m]);
+  }));
+  show(0);
+}
+</script>

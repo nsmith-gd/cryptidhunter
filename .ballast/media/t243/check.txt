@@ -1,0 +1,7 @@
+PASS gym: Spawn rats puts a group at the wall ahead; they scatter {"panel":true,"spawned":{"dist":3.577708763999666,"n":5,"spot":{"cell":"32,5","x":3.7199999999999998,"z":-74,"ax":0,"az":1,"nx":1,"nz":0}},"after":{"log":"fauna: 0 rats sitting · bats roosting · last rats-scatter: you came close at 2.8 m","states":["run","run","run","run","run"]}}
+PASS gym: Trigger bats bursts the junction roost {"log":"fauna: 5 rats sitting · bats out · last bats-burst: gym button at 6 m","flying":12}
+PASS Level 1: rat groups along the wall feet; walking up scatters them, with a positional squeak {"placed":{"groups":7,"rats":21,"bats":12},"rat":{"quietAt9m":true,"scattered":true,"ev":{"why":"you came close","distance":4.9}},"panners":1}
+PASS Level 1: rats freeze in the torch beam for a moment, then bolt {"firstFrame":false,"scattered":true,"why":"your torch"}
+PASS Level 1: the junction roost bursts once per run {"bursts":1,"spook":0,"fear":0}
+PASS the fauna never feed the creature or your fear {"before":{"spook":0,"fear":0},"after":{"bursts":1,"spook":0,"fear":0}}
+PASS no page errors []

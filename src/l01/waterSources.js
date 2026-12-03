@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { buildBottle } from './heroProps.js';
 import { cellToWorld } from './tunnelLayout.js';
+import { pipeRun, buildValveWheel, buildTapBody, bevelBox } from './propArt.js';   // #229 iron pipe, cast tap, blue valve wheels
 
 // L01 water (#167, GDD L0 list: cold water). Thirst comes from the shared S07 hydration system; these
-// are the places to drink, greybox:
+// are the places to drink (modelled in #229: iron pipe, cast taps, blue valve wheels):
 //   a sealed bottle   (1 L) at the foot of the entrance stair: E picks it up, Q takes a 0.25 L swallow
 //   a standpipe       in the pump room's north-west corner: clean cold water dripping from an old tap;
 //                     E while looking at it drinks a long gulp, as often as you like
@@ -23,27 +25,26 @@ export function buildWaterSources(scene) {
 
   // The sealed bottle, on the floor beside the bottom step of the entrance stair.
   const s = cellToWorld({ x: 32, y: 2 });
-  const bottle = new THREE.Group(); bottle.name = 'water:bottle';
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.26, 8), mat(0x8ac6e8, { transparent: true, opacity: 0.85, emissive: 0x0a2030 }));
-  body.position.y = 0.13;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 6), mat(0x2a5ab0)); cap.position.y = 0.28;
-  bottle.add(body, cap);
+  const bottle = buildBottle();   // #207: a faceted 1 L bottle, shouldered, blue cap, label band
   bottle.position.set(s.x - 1.3, 0, s.z + 1.2);
   root.add(bottle);
 
   // The standpipe: a pipe up the wall, a tap, a puddle and a drip.
   const c = cellToWorld({ x: 13, y: 23 }), x = c.x - 0.6, z = c.z - 1.75;   // against the north wall, west end
   const stand = new THREE.Group(); stand.name = 'water:standpipe';
-  const iron = mat(0x4a5258, { metalness: 0.5, roughness: 0.5 });
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8), iron); pipe.position.y = 0.8;
-  const tapArm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 6), iron); tapArm.rotation.x = Math.PI / 2; tapArm.position.set(0, 1.1, 0.15);
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 6), iron); spout.position.set(0, 1.03, 0.3);
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 4, 8), mat(0xa03a2a)); wheel.position.set(0, 1.22, 0.15); wheel.rotation.x = Math.PI / 2;
-  const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.35, 12), mat(0x6a9ab8, { transparent: true, opacity: 0.7, roughness: 0.1, metalness: 0.3 }));
+  // #229: painted iron pipe with flanges on a wall bracket, a cast tap, a blue valve wheel (water is blue).
+  const pipe = pipeRun(1.6, 0.055, { flanges: [0.04, 0.62] }); pipe.position.y = 0.8;
+  const clamp = new THREE.Mesh(bevelBox(0.16, 0.05, 0.14, 0.01), pipe.children[0].material); clamp.position.set(0, 1.45, -0.05);
+  const tapArm = pipeRun(0.3, 0.035); tapArm.rotation.x = Math.PI / 2; tapArm.position.set(0, 1.1, 0.15);
+  const spout = buildTapBody(); spout.position.set(0, 0.97, 0.3);
+  const elbow = pipeRun(0.06, 0.04); elbow.position.set(0, 1.08, 0.3);
+  const wheel = buildValveWheel(0.08); wheel.position.set(0, 1.22, 0.15); wheel.rotation.x = Math.PI / 2;
+  const stem = pipeRun(0.1, 0.012); stem.position.set(0, 1.16, 0.15);
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.35, 12), mat(0x1f3590, { transparent: true, opacity: 0.75, roughness: 0.08, metalness: 0.4 }));
   puddle.rotation.x = -Math.PI / 2; puddle.position.set(0, 0.012, 0.32);
   const drop = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 4), new THREE.MeshBasicMaterial({ color: 0xcfe8ff }));
   drop.position.set(0, 0.97, 0.3);
-  stand.add(pipe, tapArm, spout, wheel, puddle, drop);
+  stand.add(pipe, clamp, tapArm, spout, elbow, wheel, stem, puddle, drop);
   stand.position.set(x, 0, z);
   root.add(stand);
   // #186: a second sealed bottle on the floor under the heron mural (its caged bulb lights it).
@@ -54,13 +55,15 @@ export function buildWaterSources(scene) {
   // #186: a dripping tap on the grate chamber's north wall, in the streetlight's pool.
   const g = cellToWorld({ x: 57, y: 19 });   // the chamber's north wall west of the gallery mouth
   const tap = new THREE.Group(); tap.name = 'water:tap';
-  const tPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 6), iron); tPipe.rotation.x = Math.PI / 2; tPipe.position.set(0, 1.0, 0.1);
-  const tSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), iron); tSpout.position.set(0, 0.95, 0.33);
-  const tWheel = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 4, 8), mat(0x2a6ab0)); tWheel.position.set(0, 1.09, 0.2); tWheel.rotation.x = Math.PI / 2;
-  const tPuddle = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), mat(0x6a9ab8, { transparent: true, opacity: 0.7, roughness: 0.1, metalness: 0.3 }));
+  const tPipe = pipeRun(0.5, 0.04, { flanges: [0.08] }); tPipe.rotation.x = Math.PI / 2; tPipe.position.set(0, 1.0, 0.1);
+  const tSpout = buildTapBody(); tSpout.position.set(0, 0.89, 0.33);
+  const tElbow = pipeRun(0.05, 0.03); tElbow.position.set(0, 0.99, 0.33);
+  const tWheel = buildValveWheel(0.065); tWheel.position.set(0, 1.09, 0.2); tWheel.rotation.x = Math.PI / 2;
+  const tStem = pipeRun(0.08, 0.01); tStem.position.set(0, 1.05, 0.2);
+  const tPuddle = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), mat(0x1f3590, { transparent: true, opacity: 0.75, roughness: 0.08, metalness: 0.4 }));
   tPuddle.rotation.x = -Math.PI / 2; tPuddle.position.set(0, 0.012, 0.36);
   const tDrop = drop.clone(); tDrop.position.set(0, 0.89, 0.33);
-  tap.add(tPipe, tSpout, tWheel, tPuddle, tDrop);
+  tap.add(tPipe, tSpout, tElbow, tWheel, tStem, tPuddle, tDrop);
   tap.position.set(g.x, 0, g.z - 1.9);
   root.add(tap);
   let t = 0;
