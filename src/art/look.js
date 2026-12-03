@@ -98,6 +98,15 @@ export function pixelTexture(tex) {
   return tex;
 }
 
+/** #263 An emitter colour run backwards through the look post (exposure 3.2, ACES, sRGB), so it lands on `hex`
+ *  on screen instead of clipping. Linear RGB, for MeshBasicMaterial with toneMapped false. */
+export function emitterLinear(hex, exposure = 3.2) {
+  const acesInv = (y) => { let lo = 0, hi = 16; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, a = (m * (2.51 * m + 0.03)) / (m * (2.43 * m + 0.59) + 0.14); if (a < y) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255].map((v) => acesInv(lin(Math.min(v, 247) / 255)) / exposure);
+}
+
 /**
  * Material by kind. 'rough' (default; everything organic, stone, wood, fabric): roughness 0.9,
  * metalness 0. 'wet' / 'metal' / 'glass': roughness 0.45 for a hard small highlight, metalness 0.
@@ -105,7 +114,9 @@ export function pixelTexture(tex) {
  * ball only (reads the light rig's reflections).
  */
 export function lookMaterial({ kind = 'rough', color = '#8a88a8', map = null, emissive = null } = {}) {
-  if (kind === 'emitter') return new THREE.MeshBasicMaterial({ color, map, toneMapped: false });
+  // #263 (look critic: the lamp head blew out to near-white): the look's post multiplies by its exposure and runs
+  // ACES, so an emitter's colour is run backwards through that chain and lands on its hex (#fff2c0, never white).
+  if (kind === 'emitter') { const m = new THREE.MeshBasicMaterial({ map, toneMapped: false }); m.color.setRGB(...emitterLinear(color)); return m; }
   if (kind === 'probe-chrome') return new THREE.MeshStandardMaterial({ color: '#e0dcd0', roughness: 0.12, metalness: 1 });
   const roughness = { rough: 0.9, wet: 0.45, metal: 0.4, glass: 0.35 }[kind] ?? 0.9;
   return new THREE.MeshStandardMaterial({ color, map, roughness, metalness: 0, flatShading: true,

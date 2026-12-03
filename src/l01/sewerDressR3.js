@@ -101,10 +101,15 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
       push('pipeB', m4.compose(v.set(mx + n[0] * 0.3, 2.28, mz + n[2] * 0.3), q, s));
       push('pipeC', m4.compose(v.set(mx + n[0] * 0.13, 2.13, mz + n[2] * 0.13), q, s));
       push('bracket', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.18, 2.3, az + (bz - az) * 0.1 + n[2] * 0.18), q, s));
-      if (rand() < 0.35) push('rust', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.012, 1.75, az + (bz - az) * 0.1 + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
+      // #270 (critic r7): a rust drip under every bracket, and a second bracket (with its drip) at 0.6 of the run.
+      rand();   // (keeps round 3's stream: this was the 35% roll for the drip)
+      for (const bt of [0.1, 0.6]) {
+        if (bt !== 0.1) push('bracket', m4.compose(v.set(ax + (bx - ax) * bt + n[0] * 0.18, 2.3, az + (bz - az) * bt + n[2] * 0.18), q.copy(qw), s));
+        push('rust', m4.compose(v.set(ax + (bx - ax) * bt + n[0] * 0.012, 1.75, az + (bz - az) * bt + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
+      }
       // #244: rust drips bleed down the brick under the bundle, and more valve wheels.
       for (let i = 0; i < 2; i++) if (r2() < 0.45) { const t = 0.2 + r2() * 0.7; push('rust', m4.compose(v.set(ax + (bx - ax) * t + n[0] * 0.012, 1.72, az + (bz - az) * t + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s)); }
-      if (r2() < 0.14) push('valve', m4.compose(v.set(mx - (bx - ax) * 0.25 + n[0] * 0.48, 2.28, mz - (bz - az) * 0.25 + n[2] * 0.48), q.copy(qw), s));
+      if (r2() < 0.4) push('valve', m4.compose(v.set(mx - (bx - ax) * 0.25 + n[0] * 0.48, 2.28, mz - (bz - az) * 0.25 + n[2] * 0.48), q.copy(qw), s));
       if (rand() < 0.12) push('valve', m4.compose(v.set(mx + (bx - ax) * 0.2 + n[0] * 0.48, 2.28, mz + (bz - az) * 0.2 + n[2] * 0.48), q.copy(qw), s));
     }
     // Cable tray on the other walls: a shallow steel tray with a cable bundle lying in it.

@@ -10,7 +10,9 @@ import { savedCareer } from './save/careerSummary.js';
 import { takeSaveNotice, SaveService } from './save/saveService.js';
 import { Settings } from './settings/settings.js';
 import { showSettingsPanel } from './settings/settingsPanel.js';
-import { mountTitleBackdrop, paintLogo } from './ui/titleArt.js';   // #255 the stair mouth under Riverdale Park
+import { mountTitleBackdrop, paintLogo } from './ui/titleArt.js';
+import { SoundPlayer, SOUND } from './l01/soundPlayer.js';   // #254 the title sound bed
+import { TitleBed } from './l01/titleBed.js';   // #255 the stair mouth under Riverdale Park
 
 export const MENU_ITEMS = {
   // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
@@ -136,15 +138,46 @@ export function showMainMenu() {
     h1.innerHTML = '<span class="sr">CRYPTID HUNTER</span>'; h1.append(logo); fitLogo(); addEventListener('resize', fitLogo);
     window.__titleArt = art;
   } catch (e) { console.warn('title art', e); }   // the menu works without it
-  m.querySelector('#new-career').onclick = () => newCareerFlow(camp);
-  m.querySelector('#open-settings').onclick = () => openSettingsView();   // #223
+  // #254 The title's sound bed: starts on your first key or click (browsers allow no sound before one), on the
+  // master and music volumes (the Settings screen shares this settings object, so its sliders apply at once),
+  // and fades out as you leave for the tunnels, where the story cards pick it up again.
+  const settings = new Settings(new SaveService());
+  const tsound = titleSound(settings);
+  m.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href^="tunnel.html"]');
+    if (a && !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); tsound.leave(a.getAttribute('href')); }
+  });
+  m.querySelector('#new-career').onclick = () => newCareerFlow(camp, { go: (href) => tsound.leave(href) });
+  m.querySelector('#open-settings').onclick = () => openSettingsView({ settings });   // #223
   m.querySelector('#quit-game').onclick = () => quitGame({ career: savedCareer() });   // #222
-  window.__menu = { camp, get cash() { return camp.ledger.cash; } };   // for the checks
+  window.__menu = { camp, get cash() { return camp.ledger.cash; }, sound: tsound };   // for the checks
   // #225 Back from the tunnels via the browser's back button shows a cached title: reload so Continue's cash is current.
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   menuKeys(m);
   (career ? m.querySelector('#continue-career') : m.querySelector('#new-career')).focus();
   return m;
+}
+
+// ---- #254 the title sound bed ----
+function titleSound(settings) {
+  const sound = new SoundPlayer({ base: `${import.meta.env?.BASE_URL ?? './'}audio/l01/` });
+  const bed = new TitleBed({ sound });
+  settings.onChange((st) => {
+    sound.setVolume('master', SOUND.master * (st.masterVolume ?? 1));
+    sound.setVolume('music', SOUND.buses.music * (st.musicVolume ?? 1));
+  });
+  const wake = () => { if (sound.unlock()) bed.start(); };
+  for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, wake, { capture: true });
+  let leaving = false;
+  return {
+    sound, bed,
+    /** Go to href, fading the bed out first (half a second) if it is playing. */
+    leave(href) {
+      if (leaving) return; leaving = true;
+      if (!bed.playing || !sound.running) { location.assign(href); return; }
+      sound.fade('music', 0, 0.5); setTimeout(() => location.assign(href), 520);
+    },
+  };
 }
 
 // ---- New Career (#176): confirm (if a career exists), reset the save, then the tunnels (whose first

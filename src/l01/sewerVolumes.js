@@ -14,7 +14,8 @@ export const VOLUMES = { warm: '#c89a20', cold: '#c8d4d8', alpha: 0.16, bands: 4
 export function addSewerVolumes(scene, beat) {
   if (!beat) return;
   // Old volumes this replaces: the grate's soft beam, the beat lights' cones, the exit shaft's second slab.
-  for (const name of ['landmark:grate-beam', 'exit:daylight-spill']) scene.traverse((o) => { if (o.name === name) o.visible = false; });
+  // #270: the culvert's flat drain plate gives way to round 8's manhole and moon shaft (sewerR8.js).
+  for (const name of ['landmark:grate-beam', 'exit:daylight-spill', 'culvert:storm-drain']) scene.traverse((o) => { if (o.name === name) o.visible = false; });
   scene.traverse((o) => { if (o.isMesh && o.geometry?.type === 'ConeGeometry' && o.material?.blending === THREE.AdditiveBlending && o.parent?.name === 'l01:beat-lights') o.visible = false; });
   const add = (light, { length, top, bottom, sides = 12, alpha = VOLUMES.alpha }) => {
     const p = light.getWorldPosition(new THREE.Vector3());
@@ -26,8 +27,11 @@ export function addSewerVolumes(scene, beat) {
   scene.updateMatrixWorld(true);
   const lights = []; scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.intensity > 0 && !o.parent?.isCamera) lights.push(o); });   // not the torch (it rides the camera)
   for (const l of lights) {
-    if (l === beat.cold) continue;   // #236: the storm drain's white inner cone inside the culvert lamp's, deleted
+    if (l === beat.cold) continue;
+    if (l.name === 'sewer:exit-sodium') continue;
     const p = l.getWorldPosition(new THREE.Vector3());
+    // #270 (critic r7: the junction read as a soft cream/olive stain): the mural bulb's cone is a narrow, straight Zellers trapezoid.
+    if (l === beat.mural) { add(l, { length: p.y - 0.4, top: 0.1, bottom: 0.75, sides: 10, alpha: 0.2 }); continue; }
     // Shafts from above (grate, exit hatch): straight-sided, no wider than the shaft they fall through, to the floor.
     // #244 (critic r5): the culvert lamp is a Zellers cone: sodium gold at 0.22, straight hard sides, down into the water.
     if (l.name === 'sewer:culvert-sodium') { add(l, { length: p.y + 0.5, top: 0.18, bottom: 1.4, sides: 10, alpha: 0.3 }); continue; }

@@ -4,7 +4,8 @@ import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { PerfReadout } from '../render/perfReadout.js';
-import { warmUp, keepLightCount } from '../render/warmup.js';   // #253 build everything behind the premise cards
+import { warmUp, keepLightCount } from '../render/warmup.js';
+import { TitleBed } from './titleBed.js';   // #254 the story-card sound bed   // #253 build everything behind the premise cards
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
 import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { bandLights } from '../art/bandedLights.js';
@@ -256,7 +257,7 @@ const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, extra: [
 // #220 The junction: the mural's bulb drawn dimmer (the sim keeps its full light for pools and photos).
 atmosphere?.dim(beatLights?.mural, 0.03);
 // #244 (critic r5): start, the grate room and the exit read as daytime; drawn at about half (the sim keeps them).
-for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.5], [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
+for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.85]   /* #270: the exit's warm pool behind the ladder */, [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -296,6 +297,7 @@ const applyVolumes = (st) => {
   sound.setVolume('master', SOUND.master * (st.masterVolume ?? 1));
   sound.setVolume('effects', SOUND.buses.effects * (st.effectsVolume ?? 1));
   sound.setVolume('creature', SOUND.buses.creature * (st.effectsVolume ?? 1));
+  sound.setVolume('music', SOUND.buses.music * (st.musicVolume ?? 1));   // #254 the story-card bed
 };
 settings.onChange(applyVolumes);   // (applies at once too)
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true });
@@ -986,6 +988,7 @@ overlay.innerHTML = overlayStage === 'setup' ? renderPremise(0, premiseArgs) : b
 renderStart();
 if (PENDING_DEBRIEF) { overlay.classList.add('hidden'); showDebrief(PENDING_DEBRIEF); trace.push({ t: 0, type: 'debrief-restored', attemptId: PENDING_DEBRIEF.attemptId, cash: PENDING_DEBRIEF.cash }); }
 function advancePremise() {
+  titleBed.paper();   // #254 the card turns over
   log('premise-card-read', { card: premiseCard + 1 });
   premiseCard++;
   if (premiseCard < PREMISE.cards) { overlay.innerHTML = renderPremise(premiseCard, premiseArgs); return; }
@@ -1012,9 +1015,24 @@ document.addEventListener('pointerlockchange', () => {
   if (input.locked) footsteps.load();   // #211 decode the footstep clips on the first click (a user gesture)
   menuLink.style.display = input.locked ? 'none' : '';
   overlay.classList.toggle('hidden', input.locked || ended);
-  if (input.locked && !started) { started = true; log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
+  if (input.locked && !started) { started = true; handOverSound(); log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
 });
 let started = false;
+// #254 Sound under the story cards and the briefing: the title's bed (far drips, a train rumbling under the park,
+// the odd gust) instead of the tunnel, whose own sound is held back until you start; then a 2 s crossfade from
+// one to the other, so nothing cuts in. The bed is on the music volume (Settings).
+const BED_HANDOVER = 2;
+const titleBed = new TitleBed({ sound, rand: stream('l01-title-bed') });
+if (!CREATURE_GYM) sound.fade('ambience', 0);
+sound.whenReady((c) => {
+  const go = () => { if (c.state === 'running' && !started && !ended && !CREATURE_GYM) titleBed.start(); };
+  go(); c.addEventListener?.('statechange', go);
+});
+function handOverSound() {
+  sound.fade('ambience', 1, BED_HANDOVER);
+  if (titleBed.playing) { sound.fade('music', 0, BED_HANDOVER); setTimeout(() => { titleBed.stop(0.1); sound.fade('music', 1); }, BED_HANDOVER * 1000 + 200); }
+  log('sound-handover', { bed: titleBed.playing, secs: BED_HANDOVER });
+}
 
 // ---- G01 gym panel ------------------------------------------------------------------------------
 const gymPanel = GYM && !CREATURE_GYM ? (() => {
@@ -1327,7 +1345,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { kick, gust, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
