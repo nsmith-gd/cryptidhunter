@@ -33,7 +33,7 @@ const state = () => page.evaluate(() => ({ url: location.pathname + location.sea
   overlay: document.getElementById('l01-overlay')?.innerText ?? '' }));
 
 // A player with a real career already saved: the play test must not touch it.
-await page.goto(`http://localhost:${PORT}/`);
+await page.goto(`http://localhost:${PORT}/developer.html`);   // #221: the quick test is on the Developer page
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
 await page.waitForFunction(() => document.getElementById('play-level1'), null, { timeout: 240000 });
 await page.evaluate(() => { window.__game?.camp && (__game.camp.state.money = 777, __game.camp.save()); });   // the menu (#111) no longer boots the outdoor game
