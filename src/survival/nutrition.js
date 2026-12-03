@@ -14,6 +14,9 @@ export const NUTRITION = {
     packedLunch: { name: 'Packed lunch', energy: 40 },   // A01 (L01 starter kit)
     trailSnack: { name: 'Trail snack', energy: 15 },     // A02
     chocolateBar: { name: 'Chocolate bar', energy: 22 }, // found in the L01 pump room (#166)
+    granolaBar: { name: 'Granola bar', energy: 18 },     // L01 route finds (#186)
+    soupFlask: { name: 'Flask of soup', energy: 30 },
+    energyBar: { name: 'Energy bar', energy: 20 },
   },
 };
 
@@ -45,7 +48,9 @@ export class Nutrition {
 
   /** Eat the best food for the moment (biggest meal when hungry, a snack otherwise). */
   eat(kind = null) {
-    const order = kind ? [kind] : (this.energy < 60 ? ['packedLunch', 'chocolateBar', 'trailSnack'] : ['trailSnack', 'chocolateBar', 'packedLunch']);
+    // The best food for the moment: the biggest meal when hungry, the smallest snack otherwise.
+    const bySize = Object.keys(NUTRITION.foods).sort((a, b) => NUTRITION.foods[b].energy - NUTRITION.foods[a].energy);
+    const order = kind ? [kind] : (this.energy < 60 ? bySize : [...bySize].reverse());
     const k = order.find((f) => (this.food[f] ?? 0) > 0);
     if (!k) return null;
     this.food[k]--;

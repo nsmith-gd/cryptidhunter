@@ -13,6 +13,13 @@ export const L01_FOODS = [
     prompt: 'E · take the trail snack from the old locker', toast: 'An old worker\'s locker, door hanging open. A sealed trail snack on the shelf. Into the pack. (Z to eat)' },
   { id: 'chocolateBar', kind: 'chocolateBar', name: 'chocolate bar', where: 'the pump room',
     prompt: 'E · take the chocolate bar', toast: 'A chocolate bar on a crate, still in its wrapper. Someone was down here not long ago. (Z to eat)' },
+  // #186: more on the route, each in a light so it reads (the stair's street light, the warm alcove, the grate).
+  { id: 'granolaBar', kind: 'granolaBar', name: 'granola bar', where: 'the bottom of the stair',
+    prompt: 'E · take the granola bar', toast: 'A granola bar on the ledge at the foot of the stair, left by whoever came down last. Into the pack. (Z to eat)' },
+  { id: 'soupFlask', kind: 'soupFlask', name: 'flask of soup', where: 'the warm alcove',
+    prompt: 'E · take the flask of soup', toast: 'A dented flask on the warm steam main, still hot inside. Soup. Into the pack. (Z to eat)' },
+  { id: 'energyBar', kind: 'energyBar', name: 'energy bar', where: 'the grate',
+    prompt: 'E · take the energy bar', toast: 'An energy bar in the streetlight under the grate, dropped through from the street. Into the pack. (Z to eat)' },
 ];
 
 export function buildFoodPickups(scene) {
@@ -48,6 +55,32 @@ export function buildFoodPickups(scene) {
     bar.position.set(x, 0.62, z); bar.rotation.y = 0.4; bar.name = 'food:chocolateBar';
     root.add(crate, bar);
     out.chocolateBar = { obj: bar, pos: new THREE.Vector3(x, 0.62, z), collider: new THREE.Box3().setFromObject(crate) };
+  }
+  // #186 ---------------------------------------------------------------------------------------
+  const wrapper = (color) => mat(color, { emissive: new THREE.Color(color).multiplyScalar(0.15) });
+  // The granola bar: on a brick ledge on the east wall at the foot of the stair, in the street light.
+  {
+    const c = cellToWorld({ x: 32, y: 3 }), x = c.x + 1.75, z = c.z - 0.6;
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.7), mat(0x6a4a3a)); ledge.position.set(x, 0.9, z); ledge.name = 'stair:ledge';
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.18), wrapper(0x3a8a3a)); bar.position.set(x - 0.02, 0.955, z); bar.name = 'food:granolaBar';
+    root.add(ledge, bar);
+    out.granolaBar = { obj: bar, pos: bar.position.clone() };
+  }
+  // The flask of soup: standing on the lower steam main in the warm alcove (its glow lights it).
+  {
+    const c = cellToWorld({ x: 27, y: 24 }), x = c.x + 0.8, z = c.z - 1.62;
+    const flask = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.26, 8), wrapper(0x8a2a2a)); flask.position.set(x, 0.98, z); flask.name = 'food:soupFlask';
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.05, 8), mat(0x2a2a2a)); cap.position.set(0, 0.15, 0); flask.add(cap);
+    root.add(flask);
+    out.soupFlask = { obj: flask, pos: flask.position.clone() };
+  }
+  // The energy bar: on an upturned crate in the grate chamber, in the streetlight's pool.
+  {
+    const c = cellToWorld({ x: 57, y: 21 }), x = c.x + 0.4, z = c.z - 0.2;
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.5), mat(0x6a4a2a)); crate.position.set(x, 0.225, z); crate.name = 'grate:crate';
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.025, 0.07), wrapper(0x2a5ab0)); bar.position.set(x, 0.465, z); bar.rotation.y = -0.5; bar.name = 'food:energyBar';
+    root.add(crate, bar);
+    out.energyBar = { obj: bar, pos: bar.position.clone(), collider: new THREE.Box3().setFromObject(crate) };
   }
   return out;
 }
