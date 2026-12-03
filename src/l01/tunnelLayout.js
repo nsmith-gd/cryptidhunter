@@ -92,9 +92,12 @@ export const OPTIONS = {
   ],
 };
 
+/** #261 Height (m) of a painted sign's centre: two-line signs then clear the cables and haunch above, and the graffiti below. */
+export const SIGN_Y = 1.7;
+
 /** Diegetic painted signs at junctions (old maintenance stencils; no arrows in the HUD). */
 export const SIGNS = [
-  { x: 32, y: 10, face: 'S', text: 'PUMP RM  <  > SHAFT 3' },
+  { x: 32, y: 10, face: 'S', text: '< PUMP RM  SHAFT 3 >' },   // #261: each arrow on the outside of its own line
   { x: 14, y: 22, face: 'N', text: 'PUMP RM' },
   { x: 58, y: 18, face: 'N', text: 'SHAFT 3' },
   { x: 40, y: 21, face: 'N', text: 'SHAFT 4 ↓ LADDER' },

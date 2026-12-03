@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { pixelTexture } from '../art/pixelTex.js';
 import { lookMaterial } from '../art/look.js';
 import { hardMetal } from './hardMetal.js';
+import { FONT } from './tunnelMaterials.js';   // #261 the sign font
 
 // Cabbagetown Sewers, round 3 (#220): tunnel shape and wall dressing after the Toronto Tunnel refs.
 //   haunches     a 0.6 m 45-degree brick chamfer where every wall meets the vault, and a 0.25 m cove at
@@ -39,22 +40,32 @@ function pipeTexture(key, base) {
   }, { seed: 2203 + base[0].length });
 }
 
-/** Stencilled sign plates, 32 x 16 (0.5 x 0.25 m at 64 texels/m): beige enamel, 1-texel lettering. */
-const GLYPH = {   // 3 x 5 pixel letters
-  C: ['111', '100', '100', '100', '111'], W: ['101', '101', '101', '111', '101'], '-': ['000', '000', '111', '000', '000'], 4: ['101', '101', '111', '001', '001'],
-  N: ['111', '101', '101', '101', '101'], O: ['111', '101', '101', '101', '111'], E: ['111', '100', '110', '100', '111'], T: ['111', '010', '010', '010', '010'],
-  R: ['110', '101', '110', '101', '101'], Y: ['101', '101', '010', '010', '010'], S: ['111', '100', '111', '001', '111'], 7: ['111', '001', '010', '010', '010'],
-  V: ['101', '101', '101', '101', '010'], A: ['010', '101', '111', '101', '101'], L: ['100', '100', '100', '100', '111'], ' ': ['000', '000', '000', '000', '000'], 2: ['111', '001', '111', '100', '111'],
-};
+/** Enamel sign plates, 104 x 32 texels on a 0.98 x 0.3 m plate (#261: was 32 x 16 with 3 x 5 letters too small
+ *  to read past arm's length). The 5 x 7 sign font at 2 texels a pixel: letters 14 texels (13 cm) tall. Beige
+ *  enamel with a 1-texel lit top and left edge, chips and a rust run kept off the lettering. */
+export const PLATE = { w: 104, h: 32, mw: 0.98, mh: 0.3 };
 function signTexture(key, text, { bg = ['#8a7a68', '#c8a888'], ink = '#3a2a1a', arrow = false } = {}) {
-  return pixelTexture(key, 32, 16, (g, px, r) => {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) px(x, y, bg[band(0.62 - y * 0.02, 2, x, y, 0.3)]);
-    for (let x = 0; x < 32; x++) { px(x, 0, '#e0dcd0'); px(x, 15, ink); } for (let y = 0; y < 16; y++) { px(0, y, '#e0dcd0'); px(31, y, ink); }
-    let cx = Math.max(2, 16 - Math.round(text.length * 2));
-    for (const ch of text) { const gl = GLYPH[ch] ?? GLYPH[' ']; for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if (gl[y][x] === '1') px(cx + x, 4 + y, ink); cx += 4; }
-    if (arrow) for (let k = 0; k < 9; k++) { px(11 + k, 12, '#7a2018'); if (k > 5) { px(11 + k, 12 - (8 - k), '#7a2018'); px(11 + k, 12 + (8 - k) > 15 ? 15 : 12 + (8 - k), '#7a2018'); } }
-    for (let i = 0; i < 14; i++) { const x0 = Math.floor(r() * 30), y0 = Math.floor(r() * 14); px(x0, y0, '#5a4a3a'); px(x0 + 1, y0, '#5a4a3a'); }   // chipped enamel
-    for (let y = 9; y < 16; y++) if (r() < 0.6) px(6 + Math.floor(r() * 3), y, '#6a2a1a');   // a rust run from the screw
+  const { w, h } = PLATE, S = 2;
+  return pixelTexture(key, w, h, (g, px, r) => {
+    const mask = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, bg[band(0.62 - y * 0.012, 2, x, y, 0.3)]);
+    for (let x = 0; x < w; x++) { px(x, 0, '#e0dcd0'); px(x, h - 1, ink); } for (let y = 0; y < h; y++) { px(0, y, '#e0dcd0'); px(w - 1, y, ink); }
+    const tw = text.length * 6 * S - S, ox = Math.floor((w - tw) / 2) - (arrow ? 10 : 0), oy = Math.floor((h - 7 * S) / 2);
+    [...text].forEach((ch, i) => {
+      const f = FONT[ch] ?? FONT[' '];
+      for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) if (f[gy * 5 + gx] === '1') for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
+        const x = ox + (i * 6 + gx) * S + sx, y = oy + gy * S + sy; px(x, y, ink); mask[y * w + x] = 1;
+      }
+    });
+    if (arrow) {   // a solid red arrow after the text: the way the culvert runs
+      const ax = ox + tw + 6, ay = oy + 1;
+      const A = ['00100', '00110', '11111', '11111', '00110', '00100'];
+      A.forEach((row, y) => [...row].forEach((c, x) => { if (c === '1') for (let k = 0; k < 4; k++) { const xx = ax + x * 2 + (k & 1), yy = ay + y * 2 + (k >> 1); px(xx, yy, '#7a2018'); mask[yy * w + xx] = 1; } }));
+    }
+    const clear = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (mask[(y + dy) * w + x + dx]) return false; return true; };
+    for (let i = 0; i < 30; i++) { const x0 = 1 + Math.floor(r() * (w - 3)), y0 = 1 + Math.floor(r() * (h - 3)); if (clear(x0, y0) && clear(x0 + 1, y0)) { px(x0, y0, '#5a4a3a'); px(x0 + 1, y0, '#5a4a3a'); } }   // chipped enamel
+    for (let y = oy + 7 * S + 1; y < h - 1; y++) if (r() < 0.6) px(4 + Math.floor(r() * 3), y, '#6a2a1a');   // a rust run from the screw, below the letters
+    for (const [x, y] of [[3, 3], [w - 4, 3], [3, h - 4], [w - 4, h - 4]]) { px(x, y, '#3a3a48'); px(x + 1, y, '#8a88a8'); }   // screws
   }, { seed: 2210 + text.length });
 }
 
@@ -101,10 +112,15 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
       push('pipeB', m4.compose(v.set(mx + n[0] * 0.3, 2.28, mz + n[2] * 0.3), q, s));
       push('pipeC', m4.compose(v.set(mx + n[0] * 0.13, 2.13, mz + n[2] * 0.13), q, s));
       push('bracket', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.18, 2.3, az + (bz - az) * 0.1 + n[2] * 0.18), q, s));
-      if (rand() < 0.35) push('rust', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.012, 1.75, az + (bz - az) * 0.1 + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
+      // #270 (critic r7): a rust drip under every bracket, and a second bracket (with its drip) at 0.6 of the run.
+      rand();   // (keeps round 3's stream: this was the 35% roll for the drip)
+      for (const bt of [0.1, 0.6]) {
+        if (bt !== 0.1) push('bracket', m4.compose(v.set(ax + (bx - ax) * bt + n[0] * 0.18, 2.3, az + (bz - az) * bt + n[2] * 0.18), q.copy(qw), s));
+        push('rust', m4.compose(v.set(ax + (bx - ax) * bt + n[0] * 0.012, 1.75, az + (bz - az) * bt + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
+      }
       // #244: rust drips bleed down the brick under the bundle, and more valve wheels.
       for (let i = 0; i < 2; i++) if (r2() < 0.45) { const t = 0.2 + r2() * 0.7; push('rust', m4.compose(v.set(ax + (bx - ax) * t + n[0] * 0.012, 1.72, az + (bz - az) * t + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s)); }
-      if (r2() < 0.14) push('valve', m4.compose(v.set(mx - (bx - ax) * 0.25 + n[0] * 0.48, 2.28, mz - (bz - az) * 0.25 + n[2] * 0.48), q.copy(qw), s));
+      if (r2() < 0.4) push('valve', m4.compose(v.set(mx - (bx - ax) * 0.25 + n[0] * 0.48, 2.28, mz - (bz - az) * 0.25 + n[2] * 0.48), q.copy(qw), s));
       if (rand() < 0.12) push('valve', m4.compose(v.set(mx + (bx - ax) * 0.2 + n[0] * 0.48, 2.28, mz + (bz - az) * 0.2 + n[2] * 0.48), q.copy(qw), s));
     }
     // Cable tray on the other walls: a shallow steel tray with a cable bundle lying in it.
@@ -141,7 +157,7 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
   const chunk = new THREE.BoxGeometry(1, 1, 1);   // scaled per instance; flat-shaded, so each face catches its own band
   inst('debrisBrick', chunk, lookMaterial({ color: '#6a2a1a' }));
   inst('debrisStone', chunk, lookMaterial({ color: '#4a4858' }));
-  const signGeo = new THREE.PlaneGeometry(0.5, 0.25);
+  const signGeo = new THREE.PlaneGeometry(PLATE.mw, PLATE.mh);   // #261: bigger plates, readable lettering
   const sm = (t) => { const m = lookMaterial({ color: '#ffffff', map: t }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; };
   inst('signA', signGeo, sm(signTexture('sewer-sign-cw4-r3', 'CW-4', { arrow: true })));
   inst('signB', signGeo, sm(signTexture('sewer-sign-noentry-r3', 'NO ENTRY', { bg: ['#6a2a1a', '#7a2018'], ink: '#e0dcd0' })));

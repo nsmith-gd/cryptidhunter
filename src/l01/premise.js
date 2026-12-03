@@ -62,15 +62,15 @@ export function renderPremise(i, { sightingImg = '', cash = PREMISE.startCash } 
 }
 
 export const PREMISE_CSS = `
-.l01-premise { max-width: 520px; background: #14120f; color: #e6dfcc; padding: 18px 22px; text-align: left; font: 14px Georgia, serif; line-height: 1.55; box-shadow: 0 0 40px #000; border: 1px solid #3a3226; }
+.l01-premise { max-width: min(720px, 92vw); background: #0c0b1e; color: #e0dcd0; padding: 22px 28px; text-align: left; font: clamp(17px, 1.9vh, 34px) Georgia, serif; line-height: 1.55; box-shadow: 0 0 40px #0c0b1e; border: 1px solid #5a5ab0; }   /* #261: bigger, on the night floor */
 .l01-premise p { margin: 8px 0; }
-.l01-premise-kicker { font: 13px monospace; letter-spacing: 3px; color: #a89670; }
-.l01-premise-head { font: bold 21px Georgia, serif; margin: 6px 0 10px; color: #f4ecd6; }
+.l01-premise-kicker { font: bold 0.8em monospace; letter-spacing: 3px; color: #c8a868; }
+.l01-premise-head { font: bold 1.45em Georgia, serif; margin: 6px 0 10px; color: #fff2c0; }
 .l01-premise-phone { position: relative; margin: 6px auto 10px; width: 56%; padding: 10px 8px 24px; background: #1e1e22; border-radius: 14px; border: 2px solid #3c3c44; }
 .l01-premise-phone img { width: 100%; max-height: 150px; object-fit: cover; image-rendering: pixelated; filter: grayscale(0.4) contrast(1.15) blur(0.6px); display: block; }
-.l01-premise-phone span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 13px monospace; color: #8a8a96; }
-.l01-premise-kit { columns: 2; margin: 6px 0 8px; padding-left: 20px; font: 13px monospace; color: #d6cfb8; }
-.l01-premise-hint { font-style: italic; color: #b8ae96; }
+.l01-premise-phone span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 0.78em monospace; color: #b0a8e0; }
+.l01-premise-kit { columns: 2; margin: 6px 0 8px; padding-left: 20px; font: bold 0.85em monospace; color: #e0dcd0; }
+.l01-premise-hint { font-style: italic; color: #d0c8b4; }
 
-.l01-premise-next { margin-top: 12px; font: 13px monospace; color: #ffd88a; text-align: right; }
+.l01-premise-next { margin-top: 12px; font: bold 0.85em monospace; color: #f0b040; text-align: right; }
 `;

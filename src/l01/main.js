@@ -4,12 +4,15 @@ import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { PerfReadout } from '../render/perfReadout.js';
-import { warmUp, keepLightCount } from '../render/warmup.js';   // #253 build everything behind the premise cards
+import { warmUp, keepLightCount } from '../render/warmup.js';
+import { TitleBed } from './titleBed.js';   // #254 the story-card sound bed   // #253 build everything behind the premise cards
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
 import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { bandLights } from '../art/bandedLights.js';
 import { addSewerLightsR2, dressLitPools, addRimLight } from './sewerArt.js';
 import { collectDebris, bumpsAt } from './debrisBump.js';
+import { buildKickables, makeKickSounds } from './kickables.js';   // #260 tins, cans, bottles and paper you can kick
+import { buildDraughtGust } from './draughtGust.js';   // #260 the draught that swings the work lamp
 import { AreaSounds } from './areaSounds.js';
 import { makeInteractionSounds, soundForEvent } from './interactionSounds.js';
 import { makeRng } from '../core/rng.js';
@@ -83,7 +86,7 @@ import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 import { resumeSpot, placeName, RESUME, THREAT_STATES } from './resume.js';   // #252 Continue puts you back where you were   // the New Career premise cards (#177)
 import { Fauna } from './fauna.js';   // rats and bats (#243)
 import { buildLevelPuddles } from './puddles.js';   // #241 puddles sunk in the floor, mirroring the lamps
-import { buildLivedIn } from './livedIn.js';   // #242 things that move or answer E, and the small details
+import { buildLivedIn, LIVED_IN } from './livedIn.js';   // #242 things that move or answer E, and the small details
 import { CreaturePresence } from './creaturePresence.js';   // #267 where it is, heard down the tunnels
 import { Captions } from '../settings/captions.js';
 
@@ -256,7 +259,7 @@ const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, extra: [
 // #220 The junction: the mural's bulb drawn dimmer (the sim keeps its full light for pools and photos).
 atmosphere?.dim(beatLights?.mural, 0.03);
 // #244 (critic r5): start, the grate room and the exit read as daytime; drawn at about half (the sim keeps them).
-for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.5], [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
+for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.85]   /* #270: the exit's warm pool behind the ladder */, [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -296,6 +299,7 @@ const applyVolumes = (st) => {
   sound.setVolume('master', SOUND.master * (st.masterVolume ?? 1));
   sound.setVolume('effects', SOUND.buses.effects * (st.effectsVolume ?? 1));
   sound.setVolume('creature', SOUND.buses.creature * (st.effectsVolume ?? 1));
+  sound.setVolume('music', SOUND.buses.music * (st.musicVolume ?? 1));   // #254 the story-card bed
 };
 settings.onChange(applyVolumes);   // (applies at once too)
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true });
@@ -441,7 +445,7 @@ for (const g of [torchModel, photo.body]) g.traverse((o) => {
 });
 // #188: the "raise the camera" hint, shown at the pump-room reveal until you raise it (or it's gone).
 const photoHintEl = Object.assign(document.createElement('div'), { id: 'l01-photo-hint', textContent: 'Raise the camera: right mouse' });
-Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', font: 'bold 15px monospace', color: '#ffd88a', textShadow: '0 0 4px #000', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s', zIndex: 5 });
+Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', font: 'bold clamp(17px, 1.9vh, 36px) monospace', color: '#fff2c0', textShadow: '1px 1px 0 #0c0b1e', background: 'rgba(12, 11, 30, 0.86)', padding: '6px 16px', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s', zIndex: 5 });
 document.body.append(photoHintEl);
 let photoHintLeft = 0;
 function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
@@ -509,6 +513,11 @@ if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS, rand: mak
 // #218: a cold rim on the creature so its outline reads against the dark at the grate and in the pump room.
 if (creature.mesh) addRimLight(creature.mesh, { color: LOOK.palette.furTip.hex, strength: 0.12 });   // #220: a warm strand-tip rim (#a07a48), not a cold glow that read as a ghost
 const DEBRIS_ITEMS = collectDebris(scene, THREE);   // #227 the litter you can knock into
+// #260 The grille draught by the work lamp (built first: its loose paper is kickable too), then the kickable litter.
+const gust = livedIn && !q.has('nogust') ? buildDraughtGust(scene, { layout, lamp: livedIn.parts.lamp, cell: LIVED_IN.cells.lamp,
+  getCtx: () => sound.ctx, dest: () => sound.out('effects'), rand: stream('l01-gust') }) : null;
+const kick = q.has('nokick') ? null : buildKickables(scene, THREE, { colliders: map.colliders, floorAt: map.heightAt, surfaceAt: map.surfaceAt,
+  sounds: makeKickSounds({ ctx: () => sound.ctx, dest: () => sound.out('effects') }), rand: stream('l01-kick') });
 let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 // #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
@@ -546,22 +555,27 @@ let lastFearBand = 'calm';
 // ---- HUD ---------------------------------------------------------------------------------------
 const css = document.createElement('style');
 css.textContent = `
-#l01-hud { position: fixed; left: 10px; top: 10px; color: #d6d0c0; font: 12px monospace; text-shadow: 0 0 3px #000; line-height: 1.5; pointer-events: none; }
-#l01-hud .bar { display: inline-block; width: 90px; height: 7px; background: #0008; border: 1px solid #fff3; vertical-align: middle; margin: 0 6px; }
+/* #261 Readable text: bigger, bolder, higher contrast, each block on a dark ultramarine backing
+   (#0c0b1e, the bible's night floor) so it holds over the torch hotspot and the lit brick. Sizes follow the
+   window height (1.6vh = 17 px at 1080p), never smaller than 15 px. */
+#l01-hud { position: fixed; left: 10px; top: 10px; color: #e0dcd0; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 6px 12px 8px; border-left: 3px solid #c89a20; }
+#l01-hud .bar { display: inline-block; width: 7.5em; height: 0.6em; background: #0c0b1e; border: 1px solid #8a88a8; vertical-align: middle; margin: 0 8px; }
 #l01-hud .bar i { display: block; height: 100%; }
-#l01-warn { position: fixed; left: 10px; top: 136px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
-#l01-warn .n2 { color: #ff8a6a; }
-#l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: 13px monospace; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; }
-#l01-prompt:not(:empty) { background: rgba(12, 11, 30, 0.72); padding: 4px 10px; }   /* #125: readable over the torch hotspot */
-#l01-prompt small { display: block; margin-top: 4px; font-size: 11px; color: #d8cca8; opacity: 0.85; }
-#l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: 13px monospace; color: #f2ead2; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
-#l01-pack { position: fixed; left: 10px; bottom: 10px; font: 11px monospace; color: #b8b2a2; text-shadow: 0 0 3px #000; pointer-events: none; }
+#l01-warn { position: fixed; left: 10px; top: 136px; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; color: #f0b040; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; max-width: 46vw; }
+#l01-warn:not(:empty) { background: rgba(12, 11, 30, 0.8); padding: 4px 12px; }
+#l01-warn .n2 { color: #ff9070; }
+#l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: bold clamp(17px, 1.9vh, 36px) monospace; color: #fff2c0; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; text-align: center; }
+#l01-prompt:not(:empty) { background: rgba(12, 11, 30, 0.86); padding: 6px 16px; border: 1px solid #5a5ab0; }   /* #125, #261: readable over the torch hotspot */
+#l01-prompt small { display: block; margin-top: 4px; font-size: 0.8em; color: #d8c8a0; }
+#l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: bold clamp(16px, 1.75vh, 34px)/1.4 monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
+#l01-toast:not(:empty) { background: rgba(12, 11, 30, 0.84); padding: 6px 16px; }
+#l01-pack { position: fixed; left: 10px; bottom: 10px; font: bold clamp(14px, 1.45vh, 28px) monospace; color: #d0c8b4; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 4px 10px; }
 #l01-cross { position: fixed; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1px; background: #fff7; }
-.l01-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000c; color: #ddd; font: 14px monospace; text-align: center; line-height: 1.6; z-index: 5; }
+.l01-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(12, 11, 30, 0.9); color: #e0dcd0; font: clamp(16px, 1.75vh, 32px) monospace; text-align: center; line-height: 1.6; z-index: 5; }
 .l01-screen.hidden { display: none; }
-.l01-screen > div { max-width: 600px; padding: 16px; }
-.l01-screen b.t { font-size: 20px; letter-spacing: 3px; }
-#l01-notes { position: fixed; right: 12px; top: 40px; font: 12px monospace; color: #d6d0c0; background: #000b; padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
+.l01-screen > div { max-width: min(860px, 92vw); padding: 16px; }
+.l01-screen b.t { font-size: 1.45em; letter-spacing: 3px; }
+#l01-notes { position: fixed; right: 12px; top: 40px; font: bold clamp(15px, 1.6vh, 30px) monospace; color: #e0dcd0; background: rgba(12, 11, 30, 0.9); padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
 css.textContent += DEBRIEF_CSS + CAMP_CSS + PREMISE_CSS;
@@ -576,7 +590,7 @@ function renderHud() {
   const e = nutrition.energy, core = thermo.core;
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
   const fv = fear.value;
-  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 4px;font-size:10px">IN LIGHT</span>' : ''}<br>`;
+  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}<br>`;
   h += `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
   { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
@@ -597,6 +611,7 @@ function renderHud() {
   w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
+  warnEl.style.top = `${hud.offsetTop + hud.offsetHeight + 8}px`;   // #261: below the (now bigger) HUD, whatever its height
   // The pack line lists only the food you carry (#186).
   const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${[pack.furSample && 'fur', pack.hairSample && 'black hair'].filter(Boolean).map((x) => `: ${x}`).join(',') || ''}`, 'torch (F)', 'camera', `sketchbook${pack.trackSketch ? ': track' : ''}`];
   packEl.textContent = `PACK ${packLitres(packState()).toFixed(1)}/${TEACH126.pack.capacity} L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
@@ -987,6 +1002,7 @@ overlay.innerHTML = overlayStage === 'setup' ? renderPremise(0, premiseArgs) : b
 renderStart();
 if (PENDING_DEBRIEF) { overlay.classList.add('hidden'); showDebrief(PENDING_DEBRIEF); trace.push({ t: 0, type: 'debrief-restored', attemptId: PENDING_DEBRIEF.attemptId, cash: PENDING_DEBRIEF.cash }); }
 function advancePremise() {
+  titleBed.paper();   // #254 the card turns over
   log('premise-card-read', { card: premiseCard + 1 });
   premiseCard++;
   if (premiseCard < PREMISE.cards) { overlay.innerHTML = renderPremise(premiseCard, premiseArgs); return; }
@@ -1013,9 +1029,24 @@ document.addEventListener('pointerlockchange', () => {
   if (input.locked) footsteps.load();   // #211 decode the footstep clips on the first click (a user gesture)
   menuLink.style.display = input.locked ? 'none' : '';
   overlay.classList.toggle('hidden', input.locked || ended);
-  if (input.locked && !started) { started = true; log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
+  if (input.locked && !started) { started = true; handOverSound(); log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
 });
 let started = false;
+// #254 Sound under the story cards and the briefing: the title's bed (far drips, a train rumbling under the park,
+// the odd gust) instead of the tunnel, whose own sound is held back until you start; then a 2 s crossfade from
+// one to the other, so nothing cuts in. The bed is on the music volume (Settings).
+const BED_HANDOVER = 2;
+const titleBed = new TitleBed({ sound, rand: stream('l01-title-bed') });
+if (!CREATURE_GYM) sound.fade('ambience', 0);
+sound.whenReady((c) => {
+  const go = () => { if (c.state === 'running' && !started && !ended && !CREATURE_GYM) titleBed.start(); };
+  go(); c.addEventListener?.('statechange', go);
+});
+function handOverSound() {
+  sound.fade('ambience', 1, BED_HANDOVER);
+  if (titleBed.playing) { sound.fade('music', 0, BED_HANDOVER); setTimeout(() => { titleBed.stop(0.1); sound.fade('music', 1); }, BED_HANDOVER * 1000 + 200); }
+  log('sound-handover', { bed: titleBed.playing, secs: BED_HANDOVER });
+}
 
 // ---- G01 gym panel ------------------------------------------------------------------------------
 const gymPanel = GYM && !CREATURE_GYM ? (() => {
@@ -1079,6 +1110,12 @@ function simulate(dt) {
     creature.bump(); audio.cues?.play('debris', { gain: 0.45 });
     log('debris-bump', { x: +it.x.toFixed(1), z: +it.z.toFixed(1), spook: +(creature.ai.spook?.level ?? 0).toFixed(2) });
   }
+  // #260 Kick the tins and cans: they roll and skid off; a kick (or a can hitting a wall hard) is heard by the creature.
+  if (kick) for (const ev of kick.update(dt, { pos: player.position, vel: player.velocity, crouching: player.crouching, t: simTime })) {
+    if (ev.loud) creature.bump();
+    if (ev.type !== 'wall' || ev.loud) log(`litter-${ev.type}`, { what: ev.pc.name.replace(/^.*:/, ''), speed: ev.speed, loud: ev.loud });
+  }
+  gust?.update(dt, { pos: player.position, blow: kick ? (o, d, opt) => kick.blow(o, d, opt) : null, log });
   creature.update(dt);
   presence.update(dt, { at: creature.ai.agent, state: creature.state, pos: player.position, yaw: player.yaw,   // #267 (in the sim: its events are in the trace)
     speed: Math.hypot(player.velocity.x, player.velocity.z), down: isDown() });
@@ -1324,7 +1361,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { presence, captions, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { presence, captions, kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
