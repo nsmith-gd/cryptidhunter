@@ -37,7 +37,7 @@ await page.addInitScript(() => {
 // How each area starts and how to tell it's running.
 const AREAS = {
   'gym-level1': { ready: () => !!window.__l01, start: async () => {
-    if (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
+    while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // the premise cards (#177)
     await page.click('#l01-overlay'); } },
   'gym-creature': { ready: () => !!document.querySelector('canvas'), start: async () => { await page.mouse.click(640, 300); } },
   'gym-outdoor': { ready: () => !!window.__game, start: async () => {
@@ -54,6 +54,7 @@ const gyms = await page.evaluate(() => [...document.querySelectorAll('#main-menu
 
 for (const g of gyms) {
   const A = AREAS[g.id];
+  if (!A) continue;                       // pages that aren't 3D play areas (the save gym, #192) have their own checks
   const log = [];
   let ok = true;
   for (let round = 0; round < ROUNDS; round++) {
@@ -108,9 +109,11 @@ check('clicking to start too soon after Esc: no silent freeze; the screen says "
 // Any script error now shows on screen (instead of a frozen picture).
 await page.evaluate(() => { setTimeout(() => { throw new Error('t112 test error'); }); });
 await page.waitForTimeout(400);
-const banner = await page.evaluate(() => document.getElementById('crash-banner')?.innerText ?? '');
+// In the tunnel a script error now shows the full crash panel (#192: "Something went wrong.", the error line,
+// Back to menu) in place of the small banner; other pages keep the banner (Reload, Main menu).
+const banner = await page.evaluate(() => document.getElementById('crash-panel')?.innerText ?? document.getElementById('crash-banner')?.innerText ?? '');
 await page.screenshot({ path: `${out}/03-error-banner.png` });
-check('a script error shows a visible message with Reload and Main menu (never a silent freeze)', /went wrong/i.test(banner) && /t112 test error/.test(banner) && /Reload/.test(banner) && /Main menu/.test(banner), { banner });
+check('a script error shows a visible message with a way back to the menu (never a silent freeze)', /went wrong/i.test(banner) && /t112 test error/.test(banner) && /(Main|Back to) menu/i.test(banner), { banner });
 errors.splice(errors.findIndex((e) => /t112 test error/.test(e)), 1);
 
 // Lost graphics context (the GPU driver reset): a message, not a black frozen screen.

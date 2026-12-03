@@ -1,12 +1,13 @@
-import { SAVE_KEY, normalizeSave } from './saveService.js';
+import { SAVE_KEY, SaveService, localStorageBackend } from './saveService.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 
-// The saved career, as the main menu needs it (#178 Continue). Reads the two stored documents directly
-// (no game modules: the menu stays instant): the save file (cash, from its ledger) and the camp state
-// (the L01 career record). A career exists once a trip into the Level 1 tunnels has been committed.
-// Missing, blocked or corrupt storage gives null, never an exception: Continue then stays disabled.
+// The saved career, as the main menu needs it (#178 Continue). Reads the one career save file (#191)
+// through the save service, so a damaged file is restored from its kept copy exactly as the game would:
+// cash from its ledger, the L01 career record from its `camp` part. A career exists once a trip into the
+// Level 1 tunnels has been committed. Missing, blocked or corrupt (both copies) gives null, never an
+// exception: Continue then stays disabled.
 
-export const CAMP_KEY = 'cryptidhunter.camp.v1';    // = CAMP.storageKey (hunt/camp.js; checked by a test)
+export const CAMP_KEY = 'cryptidhunter.camp.v1';    // the old separate camp key (= CAMP.storageKey), migrated by the Camp
 
 const validL01 = (l) => !!l && typeof l === 'object' && Number.isInteger(l.attempts) && l.attempts >= 1
   && typeof l.cleared === 'boolean' && (l.open === null || (typeof l.open === 'object' && typeof l.open.id === 'string'));
@@ -15,19 +16,16 @@ const validL01 = (l) => !!l && typeof l === 'object' && Number.isInteger(l.attem
 export function savedCareer(storage = defaultStorage()) {
   try {
     if (!storage) return null;
-    const campRaw = storage.getItem(CAMP_KEY);
-    if (!campRaw) return null;
-    const camp = JSON.parse(campRaw);
-    const l01 = camp?.l01;
+    const save = new SaveService(localStorageBackend(SAVE_KEY, storage)).load();
+    const l01 = save.camp?.l01;
     if (!validL01(l01)) return null;
-    const saveRaw = storage.getItem(SAVE_KEY);
-    const save = saveRaw ? normalizeSave(JSON.parse(saveRaw)) : null;
-    const ledger = save ? Ledger.fromJSON(save.ledger) : null;
+    const ledger = Ledger.fromJSON(save.ledger);
     if (!ledger) return null;                                  // no money record: not a career we can resume
     const cash = ledger.cash;
     if (!Number.isFinite(cash)) return null;
     const died = !!l01.open?.died, free = !!l01.open?.freeRetry;
-    const where = l01.cleared ? 'Level 1 cleared · the Oro-Medonte lead'
+    const where = l01.pendingDebrief ? 'Level 1 · debrief waiting'   // #195: you climbed out; the debrief hasn't been dismissed
+      : l01.cleared ? 'Level 1 cleared · the Oro-Medonte lead'
       : l01.open ? (died ? 'Level 1 · back down after blacking out (free)' : free ? 'Level 1 · free retry for the photo' : 'Level 1 · mid-trip in the tunnels')
         : 'Level 1';
     return { cash, cashText: formatCAD(cash), l01: { attempts: l01.attempts, cleared: l01.cleared, open: !!l01.open, died }, where };

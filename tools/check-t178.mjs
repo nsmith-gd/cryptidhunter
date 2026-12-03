@@ -76,13 +76,14 @@ await page.evaluate(() => {
   L.photo.records.push({ kind: 'creature', eventId: 'sighting:t178', time: L.simTime, quality: { Q: 68, diagnostic: true, reasons: ['clear and complete'] } });
   L.escape('the maintenance ladder');
 });
-await page.goto(root); const m4 = await menu();
+// #195: leave the debrief by its Main menu link (an undismissed debrief would come back on Continue).
+await Promise.all([page.waitForURL((u) => !/tunnel\.html/.test(u.href)), page.click('#l01-end a.l01-dismiss')]); const m4 = await menu();
 await page.screenshot({ path: `${out}/04-menu-after-clearing-level-1.png` });
 await page.click('#continue-career'); const c5 = await inTunnel();
 check('after clearing Level 1, Continue shows it and the collapse is gone in the tunnels', /cleared/.test(m4.text) && c5.cleared && !c5.collapses && c5.stage === 'brief', { m4: m4.text, c5 });
 
 // 6. Corrupt saves: Continue disabled, nothing throws.
-for (const [name, set] of [['corrupt camp state', () => localStorage.setItem('cryptidhunter.camp.v1', '{oops')], ['corrupt save file', () => localStorage.setItem('cryptidhunter.save.json', 'not json at all')], ['missing save', () => localStorage.clear()]]) {
+for (const [name, set] of [['corrupt save file and backup (#191)', () => { localStorage.setItem('cryptidhunter.save.json', '{oops'); localStorage.setItem('cryptidhunter.save.json.bak', 'not json at all'); }], ['corrupt save file, no backup', () => { localStorage.setItem('cryptidhunter.save.json', 'not json at all'); localStorage.removeItem('cryptidhunter.save.json.bak'); }], ['missing save', () => localStorage.clear()]]) {
   await page.goto(root); await page.evaluate(set); await page.goto(root);
   const m = await menu();
   check(`${name}: Continue stays disabled`, m.disabled && !m.href, m);
