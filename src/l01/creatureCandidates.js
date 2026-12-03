@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { furTexture, skinTexture } from '../art/pixelTex.js';
+import { buildTunnelMonsterKnuckler } from './tunnelMonsterModel.js';
 
 // Tunnel creature design candidates (#172): three greybox directions for the Cabbagetown Tunnel
 // Monster (GDD 1.5 L01, 5.4: shelters in side chambers, avoids light, brief curiosity, retreats;
@@ -120,7 +121,13 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06 }) {
 }
 
 // ---- A · The Knuckler ---------------------------------------------------------------------------
+// #190 art round 1: A is now drawn after the director's Toronto Tunnel references (tunnelMonsterModel.js).
+// The #172 greybox stays below as buildKnucklerGreybox (?creature=a0 in the gym) for before/after.
 function buildKnuckler() {
+  const k = buildTunnelMonsterKnuckler();
+  return finish(k.group, { name: 'a', label: 'A · The Knuckler (round 1)', body: k.body, head: k.head, features: k.features, poses: k.poses });
+}
+function buildKnucklerGreybox() {
   const M = materials();
   const g = new THREE.Group();
   const hips = joint(g, [0, 0.62, 0.12], 'hips');
@@ -339,6 +346,7 @@ function buildDelver() {
 
 export const CANDIDATES = {
   a: { id: 'a', name: 'The Knuckler', build: buildKnuckler },
+  a0: { id: 'a0', name: 'The Knuckler (#172 greybox)', build: buildKnucklerGreybox },
   b: { id: 'b', name: 'The Gnawer', build: buildGnawer },
   c: { id: 'c', name: 'The Delver', build: buildDelver },
 };

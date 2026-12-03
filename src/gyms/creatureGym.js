@@ -12,7 +12,7 @@ import { CANDIDATES, buildCandidate } from '../l01/creatureCandidates.js';
 //   pump   the creature in front of the rusted pump wheel, the work lamp behind it: a silhouette
 //   grate  amber streetlight falling from the grate shaft above onto it (ambient from above)
 //   dark   nothing but the player's torch (F toggles it, as in the game)
-// Controls: 1/2/3 candidate A/B/C, P pose idle/flee, L cycle lighting, F torch, X pixel filter,
+// Controls: 1/2/3 candidate A/B/C, Y turn the creature 45°, P pose idle/flee, L cycle lighting, F torch, X pixel filter,
 // click the view for mouse-look (Esc to release); the panel has the same plus distance (3-25 m) and
 // fog density. The readout: candidate, distance, triangles, and whether each diagnostic feature is
 // visible from the camera (in view, not hidden behind the body or a wall) and how big it is on screen.
@@ -56,12 +56,12 @@ const walls = scene.children.filter((o) => o.isMesh);
 // ---- the creature ---------------------------------------------------------------------------------
 const models = {};
 for (const id of Object.keys(CANDIDATES)) { const m = buildCandidate(id); m.visible = false; m.rotation.y = Math.PI; scene.add(m); models[id] = m; }
-const state = { c: q.get('c') ?? 'a', light: q.get('light') ?? 'pump', pose: q.get('pose') ?? 'idle', d: Number(q.get('d') ?? 8), fog: scene.fog.density, pixel: !q.has('nopixel') };
+const state = { turn: THREE.MathUtils.degToRad(Number(q.get('turn') ?? 0)), c: q.get('c') ?? 'a', light: q.get('light') ?? 'pump', pose: q.get('pose') ?? 'idle', d: Number(q.get('d') ?? 8), fog: scene.fog.density, pixel: !q.has('nopixel') };
 const creature = () => models[state.c];
 
 // ---- the three lighting setups ----------------------------------------------------------------------
 const rust = pixelMaterial(metalTexture(), { color: 0x8a5a3a, roughness: 0.8 });
-const rigs = { pump: new THREE.Group(), grate: new THREE.Group(), dark: new THREE.Group() };
+const rigs = { pump: new THREE.Group(), grate: new THREE.Group(), dark: new THREE.Group(), sheet: new THREE.Group() };
 for (const r of Object.values(rigs)) scene.add(r);
 // Pump room: the great rusted wheel on the far side of the creature, the caged work lamp behind it.
 {
@@ -85,6 +85,23 @@ for (const r of Object.values(rigs)) scene.add(r);
   rigs.grate.userData.place = (z) => rigs.grate.position.set(0, 0, z);
 }
 rigs.dark.userData.place = () => {};
+// Sheet (#190): the fixed look-bible rig for the turnaround captures, the same every art round so
+// rounds compare side by side. Violet hemisphere ambient, a cold fluorescent key low from the front
+// left, a sodium work lamp behind and right of the creature for the rim, its light cone as additive
+// geometry, ultramarine haze. Torch off.
+{
+  const hemi = new THREE.HemisphereLight(0x2a1a6a, 0x141a40, 0.5);
+  const key = new THREE.DirectionalLight(0x8090d0, 2.2); key.position.set(-3, 1.4, 3); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
+  const sodium = new THREE.PointLight(0xf0b040, 16, 9, 2); sodium.position.set(1.0, 2.6, -1.0);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: 0xfff2c0 })); bulb.position.copy(sodium.position);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9, side: THREE.DoubleSide }));
+  shade.position.set(1.0, 2.68, -1.0);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xc89a20, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
+  cone.position.set(1.0, 2.6 - 1.3, -1.0);
+  rigs.sheet.add(hemi, key, key.target, sodium, bulb, shade, cone);
+  rigs.sheet.userData.place = (z) => { rigs.sheet.position.set(0, 0, z); key.target.position.set(0, 1, 0); };
+}
 
 // ---- the torch (the game's own flashlight, set up as in Level 1) ----------------------------------
 const lockState = { locked: true };              // F always works here (not only under pointer lock)
@@ -95,11 +112,14 @@ flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.lig
 function apply() {
   for (const [id, m] of Object.entries(models)) m.visible = id === state.c;
   const m = creature();
-  state.d = Math.max(3, Math.min(25, state.d));
+  state.d = Math.max(1.2, Math.min(25, state.d));   // #190: down to 1.2 m for turnaround and face close-ups
   m.position.set(0, 0, -state.d);
   m.userData.setPose(state.pose);
   for (const [k, r] of Object.entries(rigs)) { r.visible = k === state.light; r.userData.place(-state.d); }
   scene.fog.density = state.fog;
+  const haze = state.light === 'sheet' ? 0x141a40 : HAZE;       // bible ultramarine haze for the sheet rig
+  scene.fog.color.setHex(haze); scene.background.setHex(haze);
+  m.rotation.y = Math.PI + (state.turn ?? 0);                    // turnaround: 0 front, 45 three-quarter, 90 side (degrees in ?turn=)
   pixels.forcedScale = state.pixel ? null : 1; pixels.snap = state.pixel; pixels.resize();
   syncPanel();
 }
@@ -153,7 +173,7 @@ document.head.append(css);
 const panel = document.createElement('div'); panel.id = 'cg-panel';
 panel.innerHTML = `<b>CREATURE LOOKDEV GYM</b><br>
 Candidate <span id="cg-c">${Object.keys(CANDIDATES).map((id) => `<button data-c="${id}">${id.toUpperCase()}</button>`).join('')}</span><br>
-Lighting <span id="cg-l"><button data-l="pump">pump</button><button data-l="grate">grate</button><button data-l="dark">dark</button></span><br>
+Lighting <span id="cg-l"><button data-l="pump">pump</button><button data-l="grate">grate</button><button data-l="dark">dark</button><button data-l="sheet">sheet</button></span><br>
 Pose <span id="cg-p"><button data-p="idle">idle</button><button data-p="flee">flee</button></span><br>
 Distance <input id="cg-d" type="range" min="3" max="25" step="0.5"> <span id="cg-dv"></span><br>
 Fog <input id="cg-f" type="range" min="0" max="0.12" step="0.005"> <span id="cg-fv"></span><br>
@@ -186,8 +206,9 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
   const k = e.code;
   if (k === 'Digit1' || k === 'Digit2' || k === 'Digit3') state.c = 'abc'[Number(k.slice(-1)) - 1];
+  else if (k === 'KeyY') state.turn += Math.PI / 4;
   else if (k === 'KeyP') state.pose = state.pose === 'idle' ? 'flee' : 'idle';
-  else if (k === 'KeyL') state.light = { pump: 'grate', grate: 'dark', dark: 'pump' }[state.light];
+  else if (k === 'KeyL') state.light = { pump: 'grate', grate: 'dark', dark: 'sheet', sheet: 'pump' }[state.light];
   else if (k === 'KeyX') state.pixel = !state.pixel;
   else if (k === 'BracketLeft') state.d -= 1;
   else if (k === 'BracketRight') state.d += 1;
@@ -215,7 +236,7 @@ function frame() {
   readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.torch ? ' · torch on' : ''}\n` +
     r.features.map((f) => `<span class="${f.visible ? 'y' : 'n'}">${f.visible ? '✔' : '✘'} ${f.name}</span>  ${f.visible ? `${f.partsSeen} parts · ${f.px} px` : 'not visible'}`).join('\n');
 }
-if (state.light !== 'dark' && !q.has('torch')) flashlight.toggle();     // judge the lit setups by their own light
+if (state.light !== 'dark' && state.light !== 'sheet' && !q.has('torch')) flashlight.toggle();     // judge the lit setups by their own light
 if (q.get('torch') === '0' && flashlight.on) flashlight.toggle();
 if (q.get('torch') === '1' && !flashlight.on) flashlight.toggle();
 apply();
