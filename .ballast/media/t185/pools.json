@@ -56,20 +56,20 @@
     "intensity": 48
   },
   {
-    "name": "lamp",
+    "name": "work-lamp:east-gallery",
     "x": 62,
     "z": -54,
-    "r": 3.15,
+    "r": 3.35,
     "kind": "point",
-    "intensity": 3.2
+    "intensity": 4.5
   },
   {
-    "name": "lamp",
+    "name": "work-lamp:pump-passage",
     "x": -54,
     "z": 2,
-    "r": 3.15,
+    "r": 3.35,
     "kind": "point",
-    "intensity": 3.2
+    "intensity": 4.5
   },
   {
     "name": "pump-room-backlight",

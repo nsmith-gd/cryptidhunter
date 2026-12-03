@@ -5,7 +5,8 @@ import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { LOOK, LookPost } from '../art/look.js';   // look bible v1 (#180/#216)
 import { bandLights, bandedVolume } from '../art/bandedLights.js';
-import { addSewerLightsR2 } from './sewerArt.js';
+import { addSewerLightsR2, dressLitPools, addRimLight } from './sewerArt.js';
+import { makeRng } from '../core/rng.js';
 // Sewers round 2 (#218): every lamp pool in hard posterised rings (spot cones in 4, distance falloff
 // a ring per halving), set before the first material compiles.
 bandLights({ spot: 4, point: 1 });
@@ -143,7 +144,7 @@ scene.add(sewerAmbient);
 // Cold key (#218): the bible's #8090d0 fill from above, so lit brick and concrete land in the mid values
 // (the violet ambient alone can only paint them deep blue). No shadows; not a gameplay light (pools and
 // fear read point and spot lights only).
-const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 5));
+const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 7.5));
 sewerKey.name = 'sewer:cold-key';
 scene.add(sewerKey);
 
@@ -333,6 +334,17 @@ function swipeHit() {
 // you count as lit: FEAR never rises there, torch on or off (only the creature close and showing still
 // raises it). Refreshed twice a second, so lights that go out (the stair light after the collapse) drop.
 let LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt });
+// Sewers round 2 (#218): dense, readable props (64 texels/m) inside every lamp's floor pool. Visual only,
+// its own seed. A prop stands only on a dry cell and clear of that cell's walls.
+if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS, rand: makeRng(2180), floorAt: map.heightAt, isFloor: (x, z) => {
+  const g = layout.grid, W = 64, cx = Math.floor(x / 4 + 32), cy = Math.floor(z / 4 + 24);
+  const at = (a, b) => (a >= 0 && b >= 0 && a < W && b < 48 ? g[b * W + a] : 0);
+  if (at(cx, cy) !== 1) return false;
+  const lx = x - (cx - 32 + 0.5) * 4, lz = z - (cy - 24 + 0.5) * 4, edge = 1.55;
+  return !((lx > edge && !at(cx + 1, cy)) || (lx < -edge && !at(cx - 1, cy)) || (lz > edge && !at(cx, cy + 1)) || (lz < -edge && !at(cx, cy - 1)));
+} });
+// #218: a cold rim on the creature so its outline reads against the dark at the grate and in the pump room.
+if (creature.mesh) addRimLight(creature.mesh);
 let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 // #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
