@@ -74,4 +74,9 @@ export const ROWS = [
     c('hollow-treads', 'Hollow treads', 'rd100', 'sfx100v2_footstep_wood_02/04.ogg, sequenced')] },
   { cue: 'ladder', n: 22, build: { status: 'in build', files: ['rungs'], trigger: "when you climb out at the exit ladder (escaped), then the hatch clanks open (#228)", hear: "Climb out at the exit ladder" }, tier: 'could', title: 'Ladder climb', where: 'Exit ladder', trigger: 'escaped (ladder)', kind: 'pos', cands: [
     c('rungs', 'Iron rungs', 'rdMetal', 'metal_hit_01/02.ogg, sequenced')] },
+  { cue: 'presence', n: 23, build: { status: 'in build', files: ['breath-slow', 'breath-deep', 'exhale-wet', 'murmur', 'hum', 'shuffle', 'shuffle-b'], trigger: "from where the creature is, carried down the tunnels: rare and muffled in its den, more often and clearer as it creeps out, close breathing at the edge of your light that stops when you stop, fading as it leaves (#267)", hear: "Torch off at the heron-mural junction, stand still; or use the presence controls below" }, tier: 'should', title: 'Creature presence', where: 'Wherever it is: its den, the passage it creeps along, the edge of your light', trigger: 'Creature state and position, by tunnel', kind: 'pos', presence: true, cands: [
+    c('breath-slow', 'Slow breathing', ['rdCreature', 'rdCreature2'], 'breath.ogg + breath_02.ogg, pitched down'), c('breath-deep', 'Deep slow breathing', 'rdCreature', 'snore.ogg + breath.ogg, pitched down'),
+    c('exhale-wet', 'Low wet exhale', 'rdCreature2', 'breath_02.ogg + slime_03.ogg, pitched down'), c('murmur', 'Wordless murmur', 'rdCreature2', 'human_02.ogg + human_04.ogg, pitched down, muffled'),
+    c('hum', 'Faint hum', ['rdCreature', 'rdCreature2'], 'ooh.ogg + snore_02.ogg, pitched down, muffled'), c('shuffle', 'Soft shuffle', 'scrapes', 'scrape-4.ogg + scrape-6.ogg, pitched down, muffled'),
+    c('shuffle-b', 'Soft shuffle B', 'scrapes', 'scrape-2.ogg + scrape-3.ogg, pitched down, muffled')] },
 ];

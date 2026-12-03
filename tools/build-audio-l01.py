@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Level 1 listening-page candidate clips (#183) from downloaded CC0 sources.
 
-Usage: python3 -I tools/build-audio-l01.py <download-dir>
+Usage: python3 -I tools/build-audio-l01.py <download-dir> [cue ...]   (cues: build only those)
 Writes public/audio/l01/<cue>/<file>.ogg (mono, 44.1 kHz, Ogg Vorbis q4, levelled,
 short fades). All shaping for distance, echo and gain happens at playback in gyms/audio-l01.html.
 The download dir holds the unmodified OpenGameArt files (see each folder's CREDITS.md).
@@ -15,6 +15,8 @@ C1, C2 = 'x-80-CC0-creature-SFX_0/', 'x-80-CC0-creature-sfx-2/'
 
 # (cue, out name, kind, recipe). kind: 'shot' (peak -1 dBFS) or 'bed' (mean -24 dB).
 # recipe: {'src': file, 'ss': start, 't': length} or {'seq': [files], 'gap': seconds between onsets, 'n': steps}
+# or {'mix': [(file, at)]}; optional 'gain' (dB) and 'af' (an ffmpeg filter run on the result before levelling:
+# #267 pitches the creature pack down and low-passes it so nothing in it reads as a word).
 CLIPS = [
     ('footsteps-walk', 'concrete-a', 'shot', {'seq': ['03-footstep.ogg', '04-footstep.ogg', '05-footstep.ogg', '06-footstep.ogg'], 'gap': 0.55, 'n': 8}),
     ('footsteps-walk', 'concrete-b', 'shot', {'seq': [B + 'footstep_01.ogg', B + 'footstep_02.ogg'], 'gap': 0.55, 'n': 8}),
@@ -59,6 +61,14 @@ CLIPS = [
     ('gone', 'far-scrape', 'shot', {'src': 'x-scrapes/scrape-8.ogg', 'ss': 0, 't': 1.49}),
     ('footsteps-stair', 'hollow-treads', 'shot', {'seq': [B + 'footstep_wood_02.ogg', B + 'footstep_wood_04.ogg'], 'gap': 0.5, 'n': 6}),
     ('ladder', 'rungs', 'shot', {'seq': ['x-100-CC0-wood-metal-SFX/metal_hit_01.ogg', 'x-100-CC0-wood-metal-SFX/metal_hit_02.ogg'], 'gap': 0.6, 'n': 6, 'gain': -4}),
+    # #267 Creature presence: where it is, heard down the tunnels. One breath (in, out) per clip; the game spaces them.
+    ('presence', 'breath-slow', 'shot', {'mix': [(C1 + 'breath.ogg', 0), (C2 + 'breath_02.ogg', 1.5)], 'af': 'asetrate=44100*0.62,aresample=44100,atempo=0.85,lowpass=f=2600,aecho=0.6:0.4:60:0.25'}),
+    ('presence', 'breath-deep', 'shot', {'mix': [(C1 + 'snore.ogg', 0), (C1 + 'breath.ogg', 1.3)], 'af': 'asetrate=44100*0.55,aresample=44100,lowpass=f=2000,aecho=0.6:0.4:60:0.25'}),
+    ('presence', 'exhale-wet', 'shot', {'mix': [(C2 + 'breath_02.ogg', 0), (C2 + 'slime_03.ogg', 0.15)], 'af': 'asetrate=44100*0.5,aresample=44100,atempo=0.8,lowpass=f=2200'}),
+    ('presence', 'murmur', 'shot', {'mix': [(C2 + 'human_02.ogg', 0), (C2 + 'human_04.ogg', 0.9)], 'af': 'asetrate=44100*0.6,aresample=44100,atempo=0.8,lowpass=f=900,aecho=0.7:0.5:80|140:0.3|0.2'}),
+    ('presence', 'hum', 'shot', {'mix': [(C1 + 'ooh.ogg', 0), (C2 + 'snore_02.ogg', 0.5)], 'af': 'asetrate=44100*0.58,aresample=44100,lowpass=f=800,aecho=0.7:0.5:80|140:0.3|0.2'}),
+    ('presence', 'shuffle', 'shot', {'mix': [('x-scrapes/scrape-4.ogg', 0), ('x-scrapes/scrape-6.ogg', 0.7)], 'af': 'asetrate=44100*0.8,aresample=44100,lowpass=f=1600', 'gain': -4}),
+    ('presence', 'shuffle-b', 'shot', {'mix': [('x-scrapes/scrape-2.ogg', 0), ('x-scrapes/scrape-3.ogg', 0.9)], 'af': 'asetrate=44100*0.8,aresample=44100,lowpass=f=1400', 'gain': -4}),
 ]
 
 def run(args):
@@ -79,6 +89,9 @@ def build(cue, name, kind, r):
                 flt.append(f'[{k}:a]aformat=sample_rates=44100:channel_layouts=mono,adelay={int(at * 1000)}[a{k}]')
             flt.append(''.join(f'[a{k}]' for k in range(len(parts))) + f'amix=inputs={len(parts)}:normalize=0[m]')
             run([*ins, '-filter_complex', ';'.join(flt), '-map', '[m]', '-ac', '1', raw])
+        if 'af' in r:
+            shaped = os.path.join(tmp, 'shaped.wav')
+            run(['-i', raw, '-af', r['af'], '-ac', '1', '-ar', '44100', shaped]); raw = shaped
         dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', raw], capture_output=True, text=True).stdout)
         fade = min(0.05 if kind == 'shot' else 0.4, dur / 4)
         # Level by measurement (loudnorm is unreliable on sub-3 s clips): one-shots peak at -1 dBFS,
@@ -91,5 +104,6 @@ def build(cue, name, kind, r):
         run(['-i', raw, '-af', af, '-ar', '44100', '-ac', '1', '-c:a', 'libvorbis', '-q:a', '4', out])
     return out
 
-made = [build(*c) for c in CLIPS]
+only = set(sys.argv[2:])
+made = [build(*c) for c in CLIPS if not only or c[0] in only]
 print(json.dumps([os.path.relpath(m, OUT) for m in made]))
