@@ -26,7 +26,7 @@ export const GYM_TASKS = {
   G03: ['Find fresh tracks and follow them toward the den or feeding area', 'Photograph or collect something without seeing the creature',
     'Tell the ordinary-animal trace from the real one', 'Pitch the tent at camp A or B and sleep', 'Head back to the trailhead'],
   G05: ['Board the boat at the dock (E), engine (5), drive out to the sonar buoy', 'Ping the sonar (6) by the buoy and copy its data (7)',
-    'Run the battery flat: sonar and GPS go off, torch and paper map still work', 'Charge it at the generator (8) on the shore',
+    'Run the battery flat: sonar and GPS go off, flashlight and paper map still work', 'Charge it at the generator (8) on the shore',
     'Go over the side in deep water (E away from the dock): breath and cold, then reach the shallows and the hut', 'Leave by the dry exit on foot, no boat needed'],
   G06: ['Cover the three corridors with overlapping cameras (A, B, C)', 'Remove one camera (5/6/7) and watch the alarm', 'Let the power fail (8) or recharge it (9)',
     'Sleep in the tent with full coverage', 'Find the blind spot behind the rock; move camera D past it (0)', 'Dogman mode (&proxy=dogman): walk the same route twice, then change it'],

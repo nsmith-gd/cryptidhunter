@@ -33,7 +33,7 @@ export const DREAD = {
     { at: 0, name: 'Uneasy', note: '' },
     { at: 25, name: 'Watched', note: 'The crickets have stopped. Something in the trees is very quiet.' },
     { at: 50, name: 'Hunted', note: 'A branch cracks behind you, then nothing. You are not alone out here.' },
-    { at: 75, name: 'Dread', note: 'Your heart is pounding. The woods feel closer, and your torch flickers.' },
+    { at: 75, name: 'Dread', note: 'Your heart is pounding. The woods feel closer, and your flashlight flickers.' },
   ],
   fogFarMin: 0.45,             // at full dread the fog's far distance shrinks to this share
   fearMul: 1.8,                // fear's rise rates at full dread

@@ -296,7 +296,7 @@ export function runG05(g, h) {
   // 5. Run the battery flat: only what runs off it stops.
   w.power.charge = 1; T.steps(4 * 60);
   const dev = w.deviceStatus(), pingWhenFlat = w.ping();
-  T.add('dependent-only', 'A flat battery switches off only what it powers (sonar, GPS); torch, paper map and engine still work',
+  T.add('dependent-only', 'A flat battery switches off only what it powers (sonar, GPS); flashlight, paper map and engine still work',
     w.power.flat && !dev.sonar && !dev.gps && dev.torch && dev['paper map'] && dev.engine && pingWhenFlat === null, dev);
   // 6. Back to the dock and charge it at the generator.
   w.setEngine(true); T.hold(['KeyW']);

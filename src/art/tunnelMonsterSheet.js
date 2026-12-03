@@ -17,14 +17,14 @@ import { pixelTexture } from './pixelTex.js';
 
 export const DWELLER_PALETTE = [
   { key: 'coat', hex: '#1c1310', name: 'Coat', note: 'Near-black umber. Darker than every tunnel grey, so it reads as a silhouette against lit brick and a hole in the haze.' },
-  { key: 'band', hex: '#ad987b', name: 'Guard-hair band', note: 'Dusty pale ochre band near each crest hair tip. Catches the warm torch and the amber streetlight; the stripes are the crest\'s tell.' },
-  { key: 'face', hex: '#8c8e88', name: 'Face disc', note: 'Cool bone grey. The brightest large shape on it: pops in torchlight, stays cool against the amber.' },
+  { key: 'band', hex: '#ad987b', name: 'Guard-hair band', note: 'Dusty pale ochre band near each crest hair tip. Catches the warm flashlight and the amber streetlight; the stripes are the crest\'s tell.' },
+  { key: 'face', hex: '#8c8e88', name: 'Face disc', note: 'Cool bone grey. The brightest large shape on it: pops in the flashlight beam, stays cool against the amber.' },
   { key: 'claw', hex: '#ffe6a8', name: 'Claw tips', note: 'Warm ivory. Three hard highlights per hand in any light.' },
-  { key: 'eye', hex: '#8aa449', name: 'Eyeshine', note: 'Green-gold. Never the colour of your torch, so two glints in the dark are clearly eyes looking back.' },
+  { key: 'eye', hex: '#8aa449', name: 'Eyeshine', note: 'Green-gold. Never the colour of your flashlight, so two glints in the dark are clearly eyes looking back.' },
   { key: 'wet', hex: '#2c4a4b', name: 'Palms and nose', note: 'Cold slate-teal wet skin, tying it to the culvert water.' },
 ];
 export const TUNNEL_SWATCHES = [
-  { hex: '#4a4743', name: 'Vault' }, { hex: '#5f5c55', name: 'Floor' }, { hex: '#874a36', name: 'Brick' }, { hex: '#fff1d6', name: 'Torch' },
+  { hex: '#4a4743', name: 'Vault' }, { hex: '#5f5c55', name: 'Floor' }, { hex: '#874a36', name: 'Brick' }, { hex: '#fff1d6', name: 'Flashlight' },
 ];
 
 const P = Object.fromEntries(DWELLER_PALETTE.map((s) => [s.key, s.hex]));

@@ -1,7 +1,7 @@
 // #243 Rats and bats: the tunnels' small life, there to startle you, never to be confused with the
 // Tunnel Monster.
 //   rats   little groups sitting along the foot of a wall, twitching and sniffing. Come within fleeDist,
-//          put your torch beam on them, or make enough noise (sprinting carries furthest, crouching
+//          put your flashlight beam on them, or make enough noise (sprinting carries furthest, crouching
 //          hardly at all) and they scatter: squeaks and a scrabble of claws, placed where they are,
 //          running along the wall away from you, then into a crack at the wall foot. They come back
 //          to the same spot a while after you've gone.
@@ -23,7 +23,7 @@ export const FAUNA = {
     perGroup: 3,          // rats at each (gym slider: count)
     fleeDist: 4.5,        // m: closer than this and they scatter (gym slider)
     noiseDist: 10,        // m at full noise (a sprint); x the player's noise (walk ~0.45 -> 4.5 m, crouch 0.15 -> 1.5 m)
-    beamRange: 10, beamDeg: 16,   // your torch beam on them within this...
+    beamRange: 10, beamDeg: 16,   // your flashlight beam on them within this...
     beamHold: 0.6,        // s: ...for this long (they freeze in the light, then bolt)
     runSpeed: 4.2,        // m/s
     run: [4, 9],          // m along the wall before they dive into a crack
@@ -242,7 +242,7 @@ export class Fauna {
       if (!grp.scattered && this.auto) {
         const lit = beam && grp.rats.some((r) => r.state === 'idle' && beam(r.m.position, R.beamRange, R.beamDeg));
         grp.litFor = lit ? (grp.litFor ?? 0) + dt : 0;
-        const why = d < fleeDist ? 'you came close' : grp.litFor >= R.beamHold ? 'your torch' : d < R.noiseDist * noise ? 'your footsteps' : null;
+        const why = d < fleeDist ? 'you came close' : grp.litFor >= R.beamHold ? 'your flashlight' : d < R.noiseDist * noise ? 'your footsteps' : null;
         if (why) this.scatter(grp, why, pos);
       } else if ((grp.regroupLeft -= dt) <= 0 && d > 15) { grp.scattered = false; for (const r of grp.rats) this.placeHome(r); }
     }
@@ -318,7 +318,7 @@ export class Fauna {
     if (!this.batsDone && this.auto) {
       const d = Math.hypot(this.roostAt.x - pos.x, this.roostAt.z - pos.z);
       const lit = beam && beam(new THREE.Vector3(this.roostAt.x, this.roostAt.y - 0.2, this.roostAt.z), B.beamRange, B.beamDeg);
-      if (d < near || lit) this.burstBats(d < near ? 'you came close' : 'your torch', pos);
+      if (d < near || lit) this.burstBats(d < near ? 'you came close' : 'your flashlight', pos);
     }
     for (const b of this.bats) {
       b.t += dt;

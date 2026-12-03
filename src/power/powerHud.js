@@ -21,7 +21,7 @@ export class PowerHud {
       for (const d of p.devices) lines.push(`  ${d.name.padEnd(17)} ${d.on ? 'ON' : p.flat && d.wantOn ? 'OFF (pack flat)' : p.flat ? 'no power' : 'off'}`);
     }
     const spares = s.packs.filter((p) => p.spare && !p.devices.length && !p.flat).length;
-    lines.push(`spare packs: ${spares}   torch: own cells   paper map: no power`);
+    lines.push(`spare packs: ${spares}   flashlight: own cells   paper map: no power`);
     for (const t of s.tanks) lines.push(`${t.name.padEnd(15)} ${t.litres.toFixed(1)} / ${t.capacity} L`);
     const g = s.generators[0];
     if (g) lines.push(`${g.name}: ${g.running ? 'RUNNING' : 'off'}`);
