@@ -4,7 +4,12 @@ import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } f
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
+import * as TM from './tunnelMaterials.js';
+import { buildKerb, buildWaterline, buildArchRibs } from './tunnelTrim.js';
 
+// Materials (#206): the tunnel material set (tunnelMaterials.js, 64 texels/m) with trim (tunnelTrim.js)
+// is 'after'; the round-1 set (#216, 32 texels/m, no trim) is kept as 'before' so the two compare from
+// the same camera: tunnel.html?materials=before, or map.setMaterials('before'|'after') at runtime.
 // Builds the L01 Cabbagetown tunnels (greybox+, L1 functional) from the authored grid:
 // brick walls, a concrete floor and vault, flooded culvert water, the three landmarks, the warm
 // alcove, the exit ladder shaft, signs, and the props you interact with. Walls, floor and ceiling
@@ -53,7 +58,7 @@ function concreteTexture(name, seed, base) {
 export const floorTexture = () => concreteTexture('l01-floor', 7, ['#55524c', '#5f5c55', '#6a665e', '#34322d', '#9c988c']);
 export const vaultTexture = () => concreteTexture('l01-vault', 9, ['#403e3a', '#4a4743', '#55514c', '#2a2826', '#7a4c2c']);
 
-function signTexture(text) {
+function oldSignTexture(text) {
   const c = document.createElement('canvas');
   c.width = 96; c.height = 16;
   const g = c.getContext('2d');
@@ -76,6 +81,11 @@ class Batch {
   constructor() { this.pos = []; this.nrm = []; this.uv = []; }
   /** A quad from 4 corners (counter-clockwise seen from the front), with a normal and UVs. */
   quad(a, b, c, d, n, uvs) {
+    // Wind the triangles to face n: a face wound the other way is a back face, and on a DoubleSide
+    // material three.js flips its normal away from the light (#206: half the walls took no torchlight).
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const fx = e1[1] * e2[2] - e1[2] * e2[1], fy = e1[2] * e2[0] - e1[0] * e2[2], fz = e1[0] * e2[1] - e1[1] * e2[0];
+    if (fx * n[0] + fy * n[1] + fz * n[2] < 0) { [b, d] = [d, b]; uvs = [uvs[0], uvs[3], uvs[2], uvs[1]]; }
     for (const [p, t] of [[a, uvs[0]], [b, uvs[1]], [c, uvs[2]], [a, uvs[0]], [c, uvs[2]], [d, uvs[3]]]) {
       this.pos.push(...p); this.nrm.push(...n); this.uv.push(...t);
     }
@@ -95,7 +105,7 @@ class Batch {
  * layout: tunnelLayout.layoutFor(rand). opts: { collapsed } (the entrance stair is rubble).
  * Returns the map interface the L01 page uses.
  */
-export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
+export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'after' } = {}) {
   const g = layout.grid, colliders = [], props = {}, root = new THREE.Group();
   root.name = 'l01-tunnels';
   scene.add(root);
@@ -105,6 +115,9 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   const special = new Set([`${PLACES.grate.x},${PLACES.grate.y}`, `${PLACES.exit.x},${PLACES.exit.y}`, `${PLACES.entrance.x},${PLACES.entrance.y}`]);
 
   const walls = new Batch(), floors = new Batch(), vault = new Batch();
+  // 'after' walls (#206): two bands so the brick keeps 64 texels/m and its bond runs on unbroken:
+  // the lower 1.25 m (damp, tide line, grime; wet stone where the cell is flooded) and the rest above.
+  const LOW = 1.25, wallLow = new Batch(), wetLow = new Batch(), wallHigh = new Batch();
   const wallSegs = [], floorCells = [];   // for the set dressing (#216)
   const T = 2;                                                  // texture tile size (m)
   for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
@@ -132,6 +145,12 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
         walls.quad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
           [[ua, 0], [ub, 0], [ub, 1], [ua, 1]]);
         wallSegs.push({ a: s.a, b: s.b, n: s.n, floor: lo });
+        const vLo = 1 - (LOW - lo) / LOW;                                 // below 0 in flooded cells (wraps, under water)
+        (lo < 0 ? wetLow : wallLow).quad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], LOW, s.b[1]], [s.a[0], LOW, s.a[1]], s.n,
+          [[ua, vLo], [ub, vLo], [ub, 1], [ua, 1]]);
+        const vHi = (CEILING - LOW) / 2;
+        wallHigh.quad([s.a[0], LOW, s.a[1]], [s.b[0], LOW, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
+          [[ua, 0], [ub, 0], [ub, vHi], [ua, vHi]]);
         // Collider: a slab just behind the wall face.
         const t = 0.5, box = new THREE.Box3();
         if (s.n[2]) box.set(new THREE.Vector3(ax, -2, s.a[1] - (s.n[2] > 0 ? t : 0)), new THREE.Vector3(bx, CEILING + 2, s.a[1] + (s.n[2] > 0 ? 0 : t)));
@@ -139,15 +158,46 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
         colliders.push(box);
       } else {
         const nf = floorOf(cx + s.dx, cy + s.dy);
-        if (nf < fy) walls.quad([s.a[0], nf, s.a[1]], [s.b[0], nf, s.b[1]], [s.b[0], fy, s.b[1]], [s.a[0], fy, s.a[1]], s.n.map((v) => -v),
-          [[ua, 0], [ub, 0], [ub, (fy - nf) / CEILING], [ua, (fy - nf) / CEILING]]);
+        if (nf < fy) {
+          walls.quad([s.a[0], nf, s.a[1]], [s.b[0], nf, s.b[1]], [s.b[0], fy, s.b[1]], [s.a[0], fy, s.a[1]], s.n.map((v) => -v),
+            [[ua, 0], [ub, 0], [ub, (fy - nf) / CEILING], [ua, (fy - nf) / CEILING]]);
+          wetLow.quad([s.a[0], nf, s.a[1]], [s.b[0], nf, s.b[1]], [s.b[0], fy, s.b[1]], [s.a[0], fy, s.a[1]], s.n.map((v) => -v),
+            [[ua, 1 - (LOW - nf) / LOW], [ub, 1 - (LOW - nf) / LOW], [ub, 1 - (LOW - fy) / LOW], [ua, 1 - (LOW - fy) / LOW]]);
+        }
       }
     }
   }
   // Round 1 sewer art (#216): bible-ramp pixel textures at 32 texels/m, rough, non-metallic.
   const brick = pixelMaterial(sewerBrickTexture(), { roughness: 0.92 }), floorMat = pixelMaterial(sewerFloorTexture(), { roughness: 0.85 }), vaultMat = pixelMaterial(sewerVaultTexture(), { roughness: 0.95 });
   brick.side = THREE.DoubleSide;   // step faces are seen from both sides
-  root.add(walls.mesh(brick, 'l01-walls'), floors.mesh(floorMat, 'l01-floor'), vault.mesh(vaultMat, 'l01-vault'));
+  const M = TM.tunnelMaterials();
+  // Two sets of surfaces: 'before' (#216) and 'after' (#206). Hidden meshes cost no draws.
+  const before = new THREE.Group(), after = new THREE.Group();
+  before.name = 'l01-materials:before'; after.name = 'l01-materials:after';
+  before.add(walls.mesh(brick, 'l01-walls'), floors.mesh(floorMat, 'l01-floor'), vault.mesh(vaultMat, 'l01-vault'));
+  after.add(wallLow.mesh(M.wallLow, 'l01-walls-low'), wetLow.mesh(M.wetStone, 'l01-walls-wet'), wallHigh.mesh(M.wallHigh, 'l01-walls-high'),
+    floors.mesh(M.floor, 'l01-floor'), vault.mesh(M.vault, 'l01-vault'));
+  // Trim (#206): a kerb along dry walls, a waterline band in the culvert, brick arch ribs over straight corridors.
+  after.add(buildKerb(wallSegs.filter((w) => w.floor === 0), M.kerb));
+  after.add(buildWaterline(wallSegs.filter((w) => w.floor < 0), M.waterline, WATER_Y));
+  {
+    const signCells = new Set(SIGNS.map((s) => `${s.x},${s.y}`)); signCells.add('33,10');   // keep ribs off signs and the mural
+    const straight = (cx, cy, axis) => kind(cx, cy) === 1 && !special.has(`${cx},${cy}`) && !signCells.has(`${cx},${cy}`) &&
+      (axis === 'z' ? !kind(cx - 1, cy) && !kind(cx + 1, cy) && kind(cx, cy - 1) && kind(cx, cy + 1)
+        : !kind(cx, cy - 1) && !kind(cx, cy + 1) && kind(cx - 1, cy) && kind(cx + 1, cy));
+    const ribs = [];
+    // A rib on the boundary between two straight cells of the same run, every other boundary.
+    for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
+      if ((cy % 2 === 0) && straight(cx, cy, 'z') && straight(cx, cy + 1, 'z')) ribs.push({ x: x0(cx) + CELL / 2, z: z0(cy + 1), axis: 'z', floor: 0 });
+      if ((cx % 2 === 0) && straight(cx, cy, 'x') && straight(cx + 1, cy, 'x')) ribs.push({ x: x0(cx + 1), z: z0(cy) + CELL / 2, axis: 'x', floor: 0 });
+    }
+    after.add(buildArchRibs(ribs, { face: M.archFace, soffit: M.archSoffit, pier: M.wallHigh, impost: M.kerb }, CEILING));
+    props.archRibs = ribs.length;
+  }
+  root.add(before, after);
+  // Props that change material with the set: [mesh, before material, after material].
+  const swaps = [];
+  const swap = (mesh, b, a) => { swaps.push([mesh, b, a]); return mesh; };
   // Set dressing (#216): conduit, junction boxes, puddles, litter. Visual only, its own seed (never the game's streams).
   dressSewers(root, { walls: wallSegs.filter((w) => w.floor === 0), floors: floorCells, rand: makeRng(216) });
   dressSewersR3(root, { walls: wallSegs, rand: makeRng(220), cell: CELL, ceiling: CEILING });   // #220: haunches, pipe bundles, trays, signs, valves, rust
@@ -176,14 +226,25 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
     if (!kind(c.x + off[prefer][0], c.y + off[prefer][1])) return prefer;
     return ['N', 'S', 'W', 'E'].find((f) => !kind(c.x + off[f][0], c.y + off[f][1])) ?? prefer;
   };
-  const rust = pixelMaterial(metalTexture(), { color: 0x8a5a3a, roughness: 0.8 });
+  // Shaft linings: box faces are UV 0..1, so the 'after' brick is repeated to keep 64 texels/m.
+  const shaftMat = (h, isAfter) => {
+    if (!isAfter) return new THREE.MeshStandardMaterial({ map: brickTexture(), side: THREE.BackSide, roughness: 1 });
+    const t = TM.wallHighTexture().clone(); t.repeat.set(CELL / 2, h / 2); t.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map: t, side: THREE.BackSide, roughness: 0.92 });
+  };
+  const rustBefore = pixelMaterial(metalTexture(), { color: 0x8a5a3a, roughness: 0.8 }), rust = M.rust;
+  // Every mesh made with `rust` below swaps back to the old metal for 'before' (collected at the end).
 
   // Signs (old maintenance stencils).
   for (const s of SIGNS) {
     const face = rockSide(s, s.face), { p, rotY } = wallPoint(s, face, 2.1);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.6), new THREE.MeshStandardMaterial({ map: signTexture(s.text), transparent: true, roughness: 1 }));
-    m.position.copy(p); m.rotation.y = rotY; m.name = `sign:${s.text}`;
-    root.add(m);
+    const old = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.6), new THREE.MeshStandardMaterial({ map: oldSignTexture(s.text), transparent: true, roughness: 1 }));
+    old.position.copy(p); old.rotation.y = rotY; old.name = `sign:${s.text}`;
+    before.add(old);
+    // #206: painted straight onto the brick at the set's texel density, sized to its lettering.
+    const sz = TM.signSize(s.text), m = new THREE.Mesh(new THREE.PlaneGeometry(sz.w, sz.h), M.sign(s.text));
+    m.position.copy(p); m.position.y = 2.0; m.rotation.y = rotY; m.name = `sign:${s.text}`;
+    after.add(m);
   }
 
   // Landmark 1: the painted junction (a faded heron mural on the wall you face as you arrive).
@@ -210,7 +271,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   // Landmark 3: the grate (a shaft up to an iron street grate; amber streetlight falls through it).
   {
     const c = PLACES.grate, p = at(c), shaftH = 9;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), new THREE.MeshStandardMaterial({ map: sewerBrickTexture(), side: THREE.BackSide, roughness: 1 }));
+    const shaft = swap(new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), shaftMat(shaftH, false)), shaftMat(shaftH, false), shaftMat(shaftH, true));
     shaft.position.set(p.x, CEILING + shaftH / 2, p.z); shaft.name = 'landmark:grate-shaft';
     const grate = new THREE.Group(); grate.name = 'landmark:grate';
     for (let i = -4; i <= 4; i++) {
@@ -250,7 +311,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
     for (const sx of [-0.35, 0.35]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, CEILING + shaftH, 0.06), rust); rail.position.set(sx, (CEILING + shaftH) / 2, 0); ladder.add(rail); }
     for (let y = 0.3; y < CEILING + shaftH; y += 0.35) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.04), rust); rung.position.set(0, y, 0); ladder.add(rung); }
     ladder.position.copy(wp); ladder.rotation.y = rotY;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), new THREE.MeshStandardMaterial({ map: sewerBrickTexture(), side: THREE.BackSide, roughness: 1 }));
+    const shaft = swap(new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), shaftMat(shaftH, false)), shaftMat(shaftH, false), shaftMat(shaftH, true));
     shaft.position.set(p.x, CEILING + shaftH / 2, p.z);
     const sky = new THREE.SpotLight(0x9fb8ff, 8, 18, 0.5, 0.7, 1.3);
     sky.position.set(p.x, CEILING + shaftH, p.z); sky.target.position.set(p.x, 0, p.z - 1);
@@ -264,8 +325,11 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   {
     const c = PLACES.entrance, p = at(c);
     const stair = new THREE.Group(); stair.name = 'entrance:stair';
+    const stepBefore = new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 1 });
+    const stepTex = TM.kerbTexture().clone(); stepTex.repeat.set(CELL, 1); stepTex.needsUpdate = true;
+    const stepAfter = new THREE.MeshStandardMaterial({ map: stepTex, roughness: 0.92 });   // concrete treads with a lit nosing
     for (let i = 0; i < 10; i++) {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.25, 0.4), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 1 }));
+      const s = swap(new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.25, 0.4), stepAfter), stepBefore, stepAfter);
       s.position.set(p.x, 0.12 + i * 0.25, p.z + CELL / 2 - 0.2 - i * 0.4); stair.add(s);
     }
     const daylight = new THREE.PointLight(0x9fb0d0, collapsed ? 0 : 3, 9, 1.5);
@@ -273,9 +337,9 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
     root.add(stair, daylight);
     props.entrance = { position: at(c, 0), daylight, stair };
     const rubble = new THREE.Group(); rubble.name = 'entrance:rubble';
-    const rock = new THREE.MeshStandardMaterial({ map: vaultTexture(), color: 0x8c8378, roughness: 1, flatShading: true });
+    const rockBefore = new THREE.MeshStandardMaterial({ map: vaultTexture(), color: 0x8c8378, roughness: 1, flatShading: true });
     for (let i = 0; i < 26; i++) {
-      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + ((i * 37) % 10) / 14, 0), rock);
+      const r = swap(new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + ((i * 37) % 10) / 14, 0), M.rubble), rockBefore, M.rubble);
       r.position.set(p.x - 1.6 + ((i * 53) % 32) / 10, 0.3 + ((i * 29) % 25) / 10, p.z + 1.2 - ((i * 17) % 20) / 10);
       r.rotation.set(i, i * 2, i * 3); r.castShadow = true;
       rubble.add(r);
@@ -307,6 +371,18 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
     props.fur = fur;
   }
 
+  // Everything built with the rusted-iron material swaps too.
+  root.traverse((o) => { if (o.isMesh && o.material === rust) swaps.push([o, rustBefore, rust]); });
+  let materialSet = null;
+  /** Show the 'before' (#216) or 'after' (#206) tunnel materials. */
+  function setMaterials(mode) {
+    materialSet = mode === 'before' ? 'before' : 'after';
+    before.visible = materialSet === 'before'; after.visible = !before.visible;
+    for (const [mesh, b, a] of swaps) mesh.material = before.visible ? b : a;
+    return materialSet;
+  }
+  setMaterials(materials);
+
   // ---- queries the systems read ----
   const cellAt = (x, z) => worldToCell(x, z);
   const surfaceAt = (x, z) => { const c = cellAt(x, z), k = kind(c.x, c.y); return k === 3 ? 'deep' : k === 2 ? 'shallow' : 'dry'; };
@@ -315,8 +391,8 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   const speedAt = (x, z) => ({ dry: 0.62, shallow: 0.45, deep: 0.32 })[surfaceAt(x, z)];
 
   return {
-    root, colliders, props, heat, surfaceAt, heightAt, speedAt, cellAt,
-    art: { wallSegs, floorCells, materials: { brick, floor: floorMat, vault: vaultMat } },   // #220: the lamp rhythm shades these
+    root, colliders, props, heat, surfaceAt, heightAt, speedAt, cellAt, setMaterials, get materials() { return materialSet; },
+    art: { wallSegs, floorCells, materials: { brick, floor: floorMat, vault: vaultMat, ...Object.fromEntries(Object.entries(M).filter(([, m]) => m?.isMeshStandardMaterial)) } },   // #220: the lamp rhythm shades these (both sets)
     playerStart: { ...at(PLACES.start), yaw: Math.PI },       // facing south, down the tunnel
     environment: { background: 0x020203, fog: { color: 0x020203, near: 3, far: 26 }, airTemp: 8 },
     /** Make the entrance collapse now (the first-attempt event). */

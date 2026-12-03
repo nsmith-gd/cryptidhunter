@@ -21,6 +21,7 @@ import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
 import { buildTunnelMap } from './tunnelMap.js';
+import { buildClueTrail, TEACH } from './clueTrail.js';
 import { addBeatLights } from './beatLights.js';
 import { buildExitTrail } from './exitTrail.js';   // painted floor arrows to the ladder (#187)
 import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
@@ -38,6 +39,10 @@ import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
 import { Footsteps, onStairBox, FOOTSTEP_CUES } from './footsteps.js';
+import { Tension, TENSION } from './tension.js';
+import { Settings } from '../settings/settings.js';
+import { SaveService, takeSaveNotice } from '../save/saveService.js';
+import { continueGate } from '../save/careerSummary.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -92,9 +97,13 @@ const GYM = q.has('gym') || CREATURE_GYM;
 const PLAY = !GYM && q.has('play');                 // #160: one-step play test of Level 1
 const FIXTURED = GYM || PLAY;                       // both run on a throwaway in-session career
 const KEY_FIXTURE = PLAY ? 'l01-play-fixture' : CREATURE_GYM ? 'l01-creature-gym-fixture' : 'l01-gym-fixture';
+const CONTINUE = !FIXTURED && q.has('continue');     // #178: resumed from the menu's Continue: never the premise
+// #225 Continue needs a career to resume. Missing, or damaged beyond repair: back to the title (which greys
+// Continue out and says why) before anything here writes to the save or charges a trip.
+if (CONTINUE && !continueGate()) { location.replace('./'); throw new Error('Continue: no saved career to resume; back to the title.'); }
 
 // ---- career: the real save, or the gym's fixture (never touches the real save) --------------
-let camp = null, career, fixture = null;
+let camp = null, career, fixture = null, saveNotice = null;
 if (FIXTURED) {
   try { fixture = JSON.parse(sessionStorage.getItem(KEY_FIXTURE) ?? 'null'); } catch { fixture = null; }
   if (!fixture) {
@@ -106,6 +115,7 @@ if (FIXTURED) {
 } else {
   camp = new Camp();
   camp.state.l01 ??= freshL01();
+  saveNotice = takeSaveNotice();   // #225: the save was restored from its kept copy on this load (once)
   career = new TutorialCareer({ ledger: camp.ledger, state: camp.state.l01, newId: () => camp.newAttemptId() });
 }
 const saveCareer = () => {
@@ -157,7 +167,8 @@ const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palet
 sewerKey.name = 'sewer:cold-key';
 scene.add(sewerKey);
 
-const map = buildTunnelMap(scene, layout, { collapsed: false });
+const map = buildTunnelMap(scene, layout, { collapsed: false, materials: q.get('materials') ?? 'after' });   // ?materials=before: the #216 set (#206 comparison)
+const clueTrail = buildClueTrail(scene);   // #125 the evidence-teaching trail, junction -> pump room
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
 const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons
@@ -197,6 +208,15 @@ document.body.style.background = LOOK.render.letterbox;
 // work lamp behind the junction (silhouettes), cold daylight down the exit shaft, fog to the night floor.
 // Look only: its lights are on only while the frame draws, so AI, light pools and photo exposure are unchanged.
 const atmosphere = q.has('noatmo') ? null : buildTunnelAtmosphere(scene, { map, beatLights, flashlight, ambient: sewerAmbient, post: look, exposure: Number(q.get('exposure')) || null, rand: stream('l01-atmosphere') });
+// #223 The title's settings (same save file): field of view, mouse sensitivity, invert look, and
+// brightness (a multiplier on the picture's exposure, so the palette's banding and dither still apply).
+const lookExposure = look.exposure;   // after the atmosphere has set its grade
+const settings = new Settings(new SaveService());
+settings.onChange((st) => {
+  camera.fov = st.fov; camera.updateProjectionMatrix();
+  player.lookScale = st.lookSensitivity; player.invertY = st.invertY;
+  look.exposure = lookExposure * st.brightness;
+});
 // #218: the cold key and round 2's sewer lamps are look-only as well (on only while the frame draws, so
 // pools, the photo meter and the creature's senses never see them), and the haze is lifted to 0.035.
 if (atmosphere) for (const l of [sewerKey, ...Object.values(sewerLightsR2 ?? {})]) { l.userData.lookOnly = true; l.visible = false; atmosphere.lights.push(l); }
@@ -224,7 +244,7 @@ const foundFood = new Set();
 // edge of hypothermia. Health shows only once it starts to fall (GDD 13 HUD).
 const EXPOSURE = { atCore: THERMO.floor + 0.15, drain: 1.6, recover: 4 };
 let health = 100;
-const pack = { lunch: false, furSample: null, dryClothes: true, dryChanges: kitFromHome?.dryChanges ?? 1, waterL: null };   // dryChanges: sets of dry clothes (a spare bought at home: 2); waterL: litres in the sealed bottle (null = not picked up yet)
+const pack = { lunch: false, furSample: null, trackSketch: null, hairSample: null, clues: [], taught: {}, dryClothes: true, dryChanges: kitFromHome?.dryChanges ?? 1, waterL: null };   // dryChanges: sets of dry clothes (a spare bought at home: 2); waterL: litres in the sealed bottle (null = not picked up yet)
 // Thirst (#167): the shared S07 hydration reserve. It drains as you go (faster when you sprint or
 // are warm); Q drinks from the bottle, E at the pump-room standpipe drinks as much as you like.
 const hydration = new Hydration({ player, bottles: { get: () => pack.waterL ?? 0, set: (n) => { pack.waterL = n; } }, lethal: false, start: 70,
@@ -241,6 +261,8 @@ const audio = makeAudio();
 // #211 Your footsteps: one step per stride from the CC0 library clips (on #210's effects bus); the surface from where you stand.
 const footsteps = new Footsteps({ ctx: () => sound.ctx, dest: () => sound.out('effects'), base: import.meta.env.BASE_URL });
 let stairBox = null, footstepLine = '-';
+// #212 Tension: the fear-driven dread drone, the cave-in at the stair, and deliberate silences.
+const tension = new Tension({ sound, rumble: () => audio.rumble() });
 const footstepState = () => {
   const st = map.props.entrance?.stair;
   if (st && !stairBox) stairBox = new THREE.Box3().setFromObject(st).expandByScalar(0.35);
@@ -255,7 +277,7 @@ const audioDebug = q.get('audio') === 'debug' ? (() => {
   return (dt) => { if ((t -= dt) > 0) return; t = 0.25;
     const rows = sound.playing(), ctx = sound.ctx ? sound.ctx.state : 'waiting for a click or key';
     el.textContent = `AUDIO ${ctx} · ${rows.length} playing · drips ${ambience.dense ? 'dense' : 'normal'}\n` + 'pri cue/file                 bus       vol\n' +
-      `footsteps ${footstepLine}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
+      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
 })() : null;
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
@@ -414,6 +436,17 @@ const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGH
 // fear climbs fast and you hear it. Turn and look at it and that climb stops.
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+
+// #224 Reduced shake from the same settings (see #223's block above): no fear sway on screen, and the
+// hits' camera jolt cut to a fifth. The photo camera rests at the chosen field of view. (The tunnels have no
+// sound captions yet, so that setting waits for them.)
+const baseSway = fear.screenSway;
+let shakeScale = 1;
+settings.onChange((st) => {
+  photo.baseFov = st.fov;
+  fear.screenSway = st.reducedShake ? 0 : baseSway;
+  shakeScale = st.reducedShake ? 0.2 : 1;
+});
 // The teaching line (#189), once, a few seconds after the reveal.
 // The lunge (director, cycle 2): threatening, not deadly on Level 1.
 const LUNGE = { fear: 20, hitFear: 15, damage: 12, get floor() { return CREATURE_BEHAVIOUR.healthFloor; } };   // #202: one health floor for every hit it lands (gym slider)
@@ -435,7 +468,9 @@ css.textContent = `
 #l01-hud .bar i { display: block; height: 100%; }
 #l01-warn { position: fixed; left: 10px; top: 136px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
 #l01-warn .n2 { color: #ff8a6a; }
-#l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: 13px monospace; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; }
+#l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: 13px monospace; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; }
+#l01-prompt:not(:empty) { background: rgba(12, 11, 30, 0.72); padding: 4px 10px; }   /* #125: readable over the torch hotspot */
+#l01-prompt small { display: block; margin-top: 4px; font-size: 11px; color: #d8cca8; opacity: 0.85; }
 #l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: 13px monospace; color: #f2ead2; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
 #l01-pack { position: fixed; left: 10px; bottom: 10px; font: 11px monospace; color: #b8b2a2; text-shadow: 0 0 3px #000; pointer-events: none; }
 #l01-cross { position: fixed; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1px; background: #fff7; }
@@ -477,14 +512,16 @@ function renderHud() {
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
   // The pack line lists only the food you carry (#186).
-  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
+  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${[pack.furSample && 'fur', pack.hairSample && 'black hair'].filter(Boolean).map((x) => `: ${x}`).join(',') || ''}`, 'torch (F)', 'camera', `sketchbook${pack.trackSketch ? ': track' : ''}`];
   packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
 }
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
 
 function renderNotes() {
   const places = [...found];
+  const clueNotes = clueTrail.clues.filter((c) => pack.clues.includes(c.id)).map((c) => `· ${c.note}`);   // #125
   notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? places.join(', ') : 'none yet'}<br>` +
+    (clueNotes.length ? `Clues:<br>${clueNotes.join('<br>')}<br>` : '') +
     `Cash: ${formatCAD(career.ledger.cash)} · trip cost ${formatCAD(L01.tripCents)} (attempt ${career.s.open?.id ?? '-'})<br>` +
     `Kit: ${(camp?.state.kit ?? L01.kit).join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
 }
@@ -500,6 +537,16 @@ const interactables = () => {
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   for (const [i, f] of dropped.entries()) list.push({ id: `dropped:${i}`, obj: f.obj, text: `E · pick up your ${f.name.toLowerCase()}`, reach: 2.2 });   // #200
   if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
+  // #125 the clue trail: look closer first; the clues you can carry then offer to be taken. The first
+  // time each kind of interaction comes up, the prompt carries a light line saying what it's for.
+  for (const c of clueTrail.clues) {
+    if (!pack.clues.includes(c.id)) {
+      const teach = c.take ? 'inspect' : pack.taught.inspect ? 'note' : 'inspect';
+      list.push({ id: `clue:${c.id}`, pos: c.pos, text: c.look, hint: pack.taught[teach] ? null : TEACH[teach], reach: 2.4 });
+    } else if (c.take && !(c.kind === 'track' ? pack.trackSketch : pack.hairSample)) {
+      list.push({ id: `take:${c.id}`, pos: c.pos, text: c.take, hint: pack.taught.take ? null : TEACH.take, reach: 2.4 });
+    }
+  }
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
   if (!collapsed && !career.entranceCollapses) list.push({ id: 'stair', pos: map.props.entrance.position, text: 'E · climb back up the stair to the street', reach: 3 });
   // Last, so anything real in the water (the fur on its grate) wins the prompt: the foul culvert water (#167).
@@ -521,7 +568,8 @@ function pickTarget() {
     if (flat > 0.8 && fwd.angleTo(to) > THREE.MathUtils.degToRad(55)) continue;
     target = it; break;
   }
-  promptEl.textContent = target?.text ?? '';
+  const esc = (t) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+  promptEl.innerHTML = target ? esc(target.text) + (target.hint ? `<small>${esc(target.hint)}</small>` : '') : '';
 }
 function interact() {
   if (!target || ended) return;
@@ -556,6 +604,18 @@ function interact() {
   } else if (target.id === 'fur') {
     pack.furSample = { kind: 'fur', eventId: `fur-${seed}-${layout.trace.x}-${layout.trace.y}` }; map.props.fur.visible = false;
     toast('A tuft of coarse, oily fur, caught on the grate. Not a raccoon. Into the sample pouch.'); log('pickup', { item: 'fur sample', optionalEvidence: true });
+  } else if (target.id.startsWith('clue:')) {   // #125 look closer
+    const c = clueTrail.clues.find((x) => `clue:${x.id}` === target.id);
+    pack.clues.push(c.id);
+    pack.taught.inspect = true; if (!c.take) pack.taught.note = true;
+    toast(c.inspect + (c.take ? '' : '  (Noted. Tab: field notes)'), 8); log('clue', { clue: c.id, kind: c.kind, step: 'inspect' });
+  } else if (target.id.startsWith('take:')) {   // #125 take it as evidence
+    const c = clueTrail.clues.find((x) => `take:${x.id}` === target.id);
+    const ev = { kind: c.kind, eventId: `${c.kind}-${seed}-${c.at.x}-${c.at.y}` };
+    if (c.kind === 'track') pack.trackSketch = ev; else pack.hairSample = ev;
+    if (c.takenObj) c.takenObj.visible = false;
+    pack.taught.take = true;
+    toast(c.taken, 6); log('pickup', { item: c.kind === 'track' ? 'track sketch' : 'hair sample', evidence: true, clue: c.id });
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
   if (!['exit', 'stair', 'foul', 'tap', 'standpipe'].includes(target?.id)) checkpoint(`picked up ${target?.id}`);
@@ -593,7 +653,7 @@ function maybeCollapse() {
   collapsed = true;
   map.collapse();
   shake = 0.9;
-  audio.rumble();
+  tension.caveIn(map.props.entrance.position);   // #212 the cave-in at the stair (the old rumble if the clip isn't ready), then a hush
   fear.scare(FEAR_COLLAPSE, 'the stair caved in');
   toast('With a roar, the stairway behind you caves in. Dust everywhere. You\'ll have to find another way out.', 7);
   log('entrance-collapsed', {});
@@ -605,7 +665,7 @@ const endScreen = screen('l01-end');
 function escape(via) {
   if (ended) return;
   ended = true;
-  const evidence = pack.furSample ? [pack.furSample] : [];
+  const evidence = [pack.furSample, pack.trackSketch, pack.hairSample].filter(Boolean);   // #125: the trail's track sketch and hair sample
   photo.wantRaised = false; photo.enabled = false; if (photo.overlay) photo.overlay.style.opacity = '0';   // put the camera away
   // Your best photo of the creature (one sighting event): its grade sets the offer, GDD 4.7
   // round(T × 0.01 × 35 × M) with T = $250 at L01. A grade-0 frame is no evidence.
@@ -732,6 +792,8 @@ function restoreCheckpoint() {
   if (pack.waterL != null && water.bottle) water.bottle.visible = false;
   if (pack.bottle2 && water.bottle2) water.bottle2.visible = false;
   if (pack.furSample) map.props.fur.visible = false;
+  pack.clues ??= []; pack.taught ??= {};
+  if (pack.hairSample) for (const c of clueTrail.clues) if (c.kind === 'hair' && c.takenObj) c.takenObj.visible = false;
   if (cp.photo) {
     photo.film = cp.photo.film;
     photo.records = cp.photo.records ?? [];
@@ -754,6 +816,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
+  `${saveNotice ? `<span id="l01-save-notice" style="color:#ffe0a0">${saveNotice}</span><br>` : ''}` +
   `${restored ? `<span id="l01-restored" style="color:#9cf">Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
@@ -765,7 +828,6 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
 // story cards (the neighbour's sighting, the Crier's offer, $250 and the hand-me-down kit, the job);
 // Click / Space / E advances, the last hands over to the briefing, the next click starts. A Continue,
 // a reload mid-attempt and a retry after a blackout go straight to the briefing.
-const CONTINUE = !FIXTURED && q.has('continue');     // #178: resumed from the menu's Continue: never the premise
 let overlayStage = !CONTINUE && showPremise({ entry, career }) ? 'setup' : 'brief';
 let premiseCard = 0;
 const premiseArgs = { sightingImg: blurrySighting(), cash: career.ledger.cash + (entry.charged ?? 0) };
@@ -786,8 +848,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); advancePremise(); }
 });
 // Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
-const menuLink = backToMenuLink(CREATURE_GYM ? { href: '../' } : {});
-menuLink.addEventListener('click', () => { if (ended) dismissDebrief('main menu'); });   // #195
+// #222 'Quit to title': before leaving, write the trip state so the save holds your cash and place (Continue resumes it).
+const menuLink = backToMenuLink({ ...(CREATURE_GYM ? { href: '../' } : {}), label: '◀ Quit to title' });
+menuLink.addEventListener('click', () => {
+  if (ended) { dismissDebrief('main menu'); return; }   // #195
+  log('quit-to-title', { at: +simTime.toFixed(1) });
+  checkpoint('quit to title');   // no-op outside a career trip (quick test, gyms)
+});
 document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
   if (input.locked) footsteps.load();   // #211 decode the footstep clips on the first click (a user gesture)
@@ -895,7 +962,7 @@ function present(dt) {
   water.update(dt);              // the standpipe's drip
   audio.stare(dt);               // #198 its breathing and footsteps while it stalks you (the stare is now #213's scrapes)
   voice.update(dt);              // #213 "it noticed you" and the edge-of-light scrapes
-  if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * Math.max(0, shake); }
+  if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * shakeScale * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
   pickTarget();
   renderHud();
@@ -903,6 +970,11 @@ function present(dt) {
   atmosphere?.update(dt, { collapsed });
   sound.setListener(camera);     // #210 positional sound follows the camera
   ambience.update(dt, { pos: player.position, down: collapsed || player.position.z > cellToWorld(PLACES.start).z + 2 });
+  { const down = collapsed || player.position.z > cellToWorld(PLACES.start).z + 2;   // #212
+    if (thermo.inWater !== 'dry') tension.silence('culvert');   // your first steps into the water
+    const pr = cellToWorld(PLACES.pumpRoom);
+    if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
+    tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); }
   audioDebug?.(dt);
   lampRow?.update(camera);
   pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } });
@@ -1032,7 +1104,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { lampRow, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { lampRow, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 

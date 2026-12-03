@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { LOOK, PALETTE_LIST, lookMaterial, lightRig, lightVolume, LookPost } from '../art/look.js';
+import { bandLights, bandedVolume } from '../art/bandedLights.js';
+// #232 (look critic): the turntable judged under the final look, as Level 1 and the creature gym are: lamp
+// pools and the cone in hard posterised rings (then the post's 5-bit Bayer quantise), not smooth gradients.
+bandLights({ spot: 4, point: 1 });
 
 // Look-development scene (#180): every art round renders here, so rounds compare.
 //   lookdev.html                      grey ball, chrome ball and the palette chart under the bible's rig
-//   ?subject=<name>                   load an asset: dweller, knuckler, gnawer, delver, bigfoot, tunnel-monster
+//   ?subject=<name>                   load an asset: dweller, knuckler, gnawer, delver, bigfoot, tunnel-monster, tunnel-materials
 //   ?cam=<preset>                     close, mid, play, chart, slurpee, zellers   (keys 1-6 too)
 //   ?angle=<deg>                      fix the turntable angle (default: it turns; T toggles)
 //   ?clean                            no HUD (for captures)
@@ -33,7 +37,8 @@ let lamp = null;
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), lookMaterial({ kind: 'emitter', color: P.warmHot.hex }));
   bulb.position.set(-2.0, 3.25, -1.6); scene.add(bulb);
   lamp = rig.addPractical(new THREE.Vector3(-2.0, 3.1, -1.6), { castShadow: true, intensity: 45, distance: 12, spot: { angleDeg: 34, penumbra: 0.3 } });
-  const cone = lightVolume({ length: 3.2, radiusTop: 0.12, radiusBottom: 1.3 }); cone.position.set(-2.0, 3.2, -1.6); scene.add(cone);
+  lamp.shadow.mapSize.set(2048, 2048);   // #232: hard, stair-stepped creature shadow
+  const cone = bandedVolume({ length: 3.2, radiusTop: 0.12, radiusBottom: 1.3 }, 4); cone.position.set(-2.0, 3.2, -1.6); scene.add(cone);
   const shaft = lightVolume({ color: P.moonShaft.hex, length: 7, radiusTop: 0.5, radiusBottom: 0.5, opacity: 0.12, sides: 4 });
   shaft.position.set(3.2, 6.2, -2.2); shaft.rotation.z = 0.45; scene.add(shaft);
 }
@@ -81,6 +86,7 @@ const SUBJECTS = {
   // #230: the Tunnel Monster as it ships in Level 1 (candidate A, the Knuckler); the old sphere proxy stays as tunnel-monster-proxy.
   'tunnel-monster': async () => (await import('../l01/creatureCandidates.js')).buildCandidate('a'),
   'tunnel-monster-proxy': async () => (await import('../l01/tunnelMonster.js')).buildTunnelMonsterModel(),
+  'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);

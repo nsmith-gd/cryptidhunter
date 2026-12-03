@@ -139,10 +139,15 @@ rigs.dark.userData.place = () => {};
   const P = LOOK.palette;
   const hemi = new THREE.HemisphereLight(P.violetAmbient.hex, P.ultramarineShadow.hex, 1.4);
   const key = new THREE.DirectionalLight(P.coldFill.hex, 1.6); key.position.set(-3, 1.6, 3); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
+  // #232 (look critic): the key is what throws the creature onto the lit right-hand wall; hard PCF at 2048 over a
+  // tight frustum (~2.5 mm a texel), so the hunched silhouette lands crisp and stair-stepped, not a soft blob.
+  key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 1; key.shadow.bias = -0.0004; Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 2.8, bottom: -0.6, near: 0.5, far: 12 });
   const wash = new THREE.DirectionalLight(P.coldFill.hex, 0.35); wash.position.set(2.5, 3, 6);   // cold key raking the left wall down the tunnel (#219: halved; the tubes carry the far end)
   const sodium = new THREE.SpotLight(P.practicalWarm.hex, 30, 9, THREE.MathUtils.degToRad(30), 1, 2);   // penumbra 1: four even rings
   sodium.position.set(1.0, 2.7, -1.0); sodium.target.position.set(1.0, 0, -1.0); sodium.castShadow = true;
+  // #232 (look critic): hard PCF at 2048 so the creature's hunched shadow lands on the lit wall as a crisp,
+  // stair-stepped shape (bible: one shadow key, hard PCF at 1024-2048).
+  sodium.shadow.mapSize.set(2048, 2048); sodium.shadow.radius = 1; sodium.shadow.bias = -0.0005; sodium.shadow.camera.near = 0.3; sodium.shadow.camera.far = 9;
   // #219: the bulb core lands on #fff2c0 after the post's exposure and ACES (set in linear, pre-compensated
   // like the creature's eyes), never #ffffff.
   const bulbMat = new THREE.MeshBasicMaterial({ toneMapped: false }); bulbMat.color.setRGB(1.2, 0.62, 0.17);
