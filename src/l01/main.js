@@ -10,6 +10,8 @@ import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visib
 import { bandLights } from '../art/bandedLights.js';
 import { addSewerLightsR2, dressLitPools, addRimLight } from './sewerArt.js';
 import { collectDebris, bumpsAt } from './debrisBump.js';
+import { buildKickables, makeKickSounds } from './kickables.js';   // #260 tins, cans, bottles and paper you can kick
+import { buildDraughtGust } from './draughtGust.js';   // #260 the draught that swings the work lamp
 import { AreaSounds } from './areaSounds.js';
 import { makeInteractionSounds, soundForEvent } from './interactionSounds.js';
 import { makeRng } from '../core/rng.js';
@@ -83,7 +85,7 @@ import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 import { resumeSpot, placeName, RESUME, THREAT_STATES } from './resume.js';   // #252 Continue puts you back where you were   // the New Career premise cards (#177)
 import { Fauna } from './fauna.js';   // rats and bats (#243)
 import { buildLevelPuddles } from './puddles.js';   // #241 puddles sunk in the floor, mirroring the lamps
-import { buildLivedIn } from './livedIn.js';   // #242 things that move or answer E, and the small details
+import { buildLivedIn, LIVED_IN } from './livedIn.js';   // #242 things that move or answer E, and the small details
 
 // L01 Cabbagetown tunnels: the tutorial expedition, and the G01 tunnel gym (?gym).
 // GDD 1.5 L01, 2.10, 5.4, 6.1, 6.6 #1, 9 (tutorial death), 12.2, 13.x (HUD), 15.2 G01.
@@ -501,6 +503,11 @@ if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS, rand: mak
 // #218: a cold rim on the creature so its outline reads against the dark at the grate and in the pump room.
 if (creature.mesh) addRimLight(creature.mesh, { color: LOOK.palette.furTip.hex, strength: 0.12 });   // #220: a warm strand-tip rim (#a07a48), not a cold glow that read as a ghost
 const DEBRIS_ITEMS = collectDebris(scene, THREE);   // #227 the litter you can knock into
+// #260 The grille draught by the work lamp (built first: its loose paper is kickable too), then the kickable litter.
+const gust = livedIn && !q.has('nogust') ? buildDraughtGust(scene, { layout, lamp: livedIn.parts.lamp, cell: LIVED_IN.cells.lamp,
+  getCtx: () => sound.ctx, dest: () => sound.out('effects'), rand: stream('l01-gust') }) : null;
+const kick = q.has('nokick') ? null : buildKickables(scene, THREE, { colliders: map.colliders, floorAt: map.heightAt, surfaceAt: map.surfaceAt,
+  sounds: makeKickSounds({ ctx: () => sound.ctx, dest: () => sound.out('effects') }), rand: stream('l01-kick') });
 let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 // #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
@@ -1071,6 +1078,12 @@ function simulate(dt) {
     creature.bump(); audio.cues?.play('debris', { gain: 0.45 });
     log('debris-bump', { x: +it.x.toFixed(1), z: +it.z.toFixed(1), spook: +(creature.ai.spook?.level ?? 0).toFixed(2) });
   }
+  // #260 Kick the tins and cans: they roll and skid off; a kick (or a can hitting a wall hard) is heard by the creature.
+  if (kick) for (const ev of kick.update(dt, { pos: player.position, vel: player.velocity, crouching: player.crouching, t: simTime })) {
+    if (ev.loud) creature.bump();
+    if (ev.type !== 'wall' || ev.loud) log(`litter-${ev.type}`, { what: ev.pc.name.replace(/^.*:/, ''), speed: ev.speed, loud: ev.loud });
+  }
+  gust?.update(dt, { pos: player.position, blow: kick ? (o, d, opt) => kick.blow(o, d, opt) : null, log });
   creature.update(dt);
   scares.update(dt, { simTime, fear: fear.value });   // #199
   refreshPools(dt);
@@ -1314,7 +1327,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { kick, gust, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
