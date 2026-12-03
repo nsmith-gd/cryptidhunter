@@ -29,7 +29,9 @@ export const PLAYER = {
   noiseMaxRadius: 20,        // metres a full-volume (1.0) noise carries
   noiseRise: 12,             // how fast noise follows a louder gait
   noiseFall: 4,              // how fast it fades when you go quieter/stop
-  maxPitch: Math.PI / 2 - 0.01,
+  // #272 0.1 rad short of straight up/down: fear sway (up to 3.2°) and the walking nod are added to the camera
+  // on top of this, and with the YXZ order a total past 90° turns the view over.
+  maxPitch: Math.PI / 2 - 0.1,
 };
 
 // First-person controller: WASD, mouse look, sprint (Shift), crouch (Ctrl/C).
