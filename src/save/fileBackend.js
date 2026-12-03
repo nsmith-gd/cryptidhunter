@@ -15,5 +15,14 @@ export function fileBackend(path) {
       writeFileSync(tmp, text, 'utf8');
       renameSync(tmp, path);
     },
+    // #191: the kept last-good copy.
+    readBackup() {
+      try { return readFileSync(`${path}.bak`, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+    },
+    writeBackup(text) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(`${path}.bak.tmp`, text, 'utf8');
+      renameSync(`${path}.bak.tmp`, `${path}.bak`);
+    },
   };
 }

@@ -44,7 +44,7 @@ async function toTunnel(sel, shots) {
   }
   const t = await page.evaluate(() => ({ url: location.pathname + location.search, brief: document.getElementById('l01-overlay').innerText.replace(/\s+/g, ' '),
     cash: __l01.career.ledger.cash, entry: __l01.entry, tx: __l01.career.ledger.tx.map((x) => x.kind), collapses: __l01.career.entranceCollapses, trips: __l01.career.ledger.tx.filter((x) => x.kind === 'trip').length,
-    saved: JSON.parse(localStorage.getItem('cryptidhunter.camp.v1') ?? '{}').kit ?? null }));
+    saved: JSON.parse(localStorage.getItem('cryptidhunter.save.json') ?? '{}').camp?.kit ?? null }));
   return { cards, setup, ...t };
 }
 
