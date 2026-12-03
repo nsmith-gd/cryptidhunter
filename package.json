@@ -140,6 +140,7 @@
     "check:t187": "node tools/check-t187.mjs",
     "check:t198": "node tools/check-t198.mjs",
     "check:t199": "node tools/check-t199.mjs",
+    "capture:t208": "vite build && node tools/capture-t208.mjs",
     "check:t191": "node tools/check-t191.mjs",
     "check:t189": "vite build && node tools/check-t189.mjs",
     "check:t194": "vite build && node tools/check-t194.mjs",
@@ -150,7 +151,8 @@
     "lookcheck": "python3 tools/lookcheck.py",
     "sidebyside": "python3 tools/sidebyside.py",
     "check:t200": "vite build && node tools/check-t200.mjs",
-    "check:mmx7lphwl": "vite build && node tools/check-mmx7lphwl.mjs"
+    "check:mmx7lphwl": "vite build && node tools/check-mmx7lphwl.mjs",
+    "check:t205": "vite build && node tools/check-t205.mjs && node tools/compare-t205.mjs"
   },
   "repository": {
     "type": "git",

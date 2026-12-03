@@ -3,8 +3,9 @@ import { Input } from '../input.js';
 import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
-import { LOOK, LookPost } from '../art/look.js';   // look bible v1 (#180/#216)
-import { bandLights, bandedVolume } from '../art/bandedLights.js';
+import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
+import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
+import { bandLights } from '../art/bandedLights.js';
 import { addSewerLightsR2, dressLitPools, addRimLight } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
 // Sewers round 2 (#218): every lamp pool in hard posterised rings (spot cones in 4, distance falloff
@@ -26,6 +27,7 @@ import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: t
 import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { ScareEvents } from './scareEvents.js';
+import { buildTunnelAtmosphere, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
@@ -144,7 +146,7 @@ scene.add(sewerAmbient);
 // Cold key (#218): the bible's #8090d0 fill from above, so lit brick and concrete land in the mid values
 // (the violet ambient alone can only paint them deep blue). No shadows; not a gameplay light (pools and
 // fear read point and spot lights only).
-const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 7.5));
+const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 5.5));
 sewerKey.name = 'sewer:cold-key';
 scene.add(sewerKey);
 
@@ -153,7 +155,7 @@ scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
 const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons
 // Haze (look bible): exponential fog in the night shadow colour, so the tunnels step back in value planes.
-scene.fog = new THREE.FogExp2(LOOK.light.fog.color, Number(q.get('fog')) || 0.035);   // #218: 0.035, the haze lifted
+scene.fog = new THREE.FogExp2(LOOK.light.fog.color, 0.045);
 scene.background = new THREE.Color(LOOK.palette.ultramarineShadow.hex);
 const sewerLightsR2 = q.has('nobeatlights') ? null : addSewerLightsR2(scene, { cellToWorld, ceiling: CEILING });   // #218: warm vs cold in every beat
 addSewerVolumes(scene, beatLights);
@@ -176,11 +178,22 @@ const torchSlot = document.createElement('div');   // filled into the HUD column
 const torchBadge = torchIndicator(flashlight, { parent: torchSlot });   // always on screen: on/off and the key (#113)
 let torchOffHinted = false;
 flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Torch off. Press F to turn it back on.', 3); } };
-const pixels = new PixelPipeline({ renderer, camera, rows: LOOK.render.rows });   // bible: 540 rows, exact integer upscale
+// #208 ?pixel=0: the pixel filter off (full-resolution render, no dither) for comparison; the grade stays.
+const PIXEL = q.get('pixel') !== '0';
+const pixels = new PixelPipeline({ renderer, camera, rows: PIXEL ? LOOK.render.rows : Math.round(innerHeight * (devicePixelRatio || 1)), snap: PIXEL });   // bible: 540 rows, exact integer upscale
 // The look's picture chain (#216): emitter bloom, tone curve, night grade, vignette, 5-bit Bayer bands.
 const look = new LookPost(renderer, { managed: false, exposure: Number(q.get('exposure')) || 2.8 });
 pixels.onResize((w, h) => look.setSize(w, h));
+if (!PIXEL) look.material.uniforms.uDither.value = 0;
 document.body.style.background = LOOK.render.letterbox;
+// #208 Lighting and atmosphere: the torch as the warm hard-cone key, daylight through the collapse, a dying
+// work lamp behind the junction (silhouettes), cold daylight down the exit shaft, fog to the night floor.
+// Look only: its lights are on only while the frame draws, so AI, light pools and photo exposure are unchanged.
+const atmosphere = q.has('noatmo') ? null : buildTunnelAtmosphere(scene, { map, beatLights, flashlight, ambient: sewerAmbient, post: look, exposure: Number(q.get('exposure')) || null, rand: stream('l01-atmosphere') });
+// #218: the cold key and round 2's sewer lamps are look-only as well (on only while the frame draws, so
+// pools, the photo meter and the creature's senses never see them), and the haze is lifted to 0.035.
+if (atmosphere) for (const l of [sewerKey, ...Object.values(sewerLightsR2 ?? {})]) { l.userData.lookOnly = true; l.visible = false; atmosphere.lights.push(l); }
+if (scene.fog && 'density' in scene.fog) scene.fog.density = Number(q.get('fog')) || 0.035;
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -754,8 +767,11 @@ function exportTrace() {
 // ---- simulation ----------------------------------------------------------------------------------
 let wasExposed = false, warnedVeryCold = false, wasDeprived = false, draining = false, coldDebt = 0;
 let lastBand = thermo.band, lastSurface = 'dry', lastHeat = null;
+// #208 ?cam=1..4: start on a framed look camera (1 entrance collapse, 2 brick run, 3 junction, 4 exit shaft).
+let pendingCam = Number(q.get('cam')) || null;
 function simulate(dt) {
   if (ended || !input.locked) return;
+  if (pendingCam) { if (pendingCam === 1 && !collapsed) { collapsed = true; map.collapse(); } placeLookCamera(pendingCam, { camera, player }); pendingCam = null; }
   simTime += dt;
   if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
@@ -829,7 +845,8 @@ function present(dt) {
   pickTarget();
   renderHud();
   if (gymPanel && Math.floor(simTime * 4) !== Math.floor((simTime - dt) * 4)) gymPanel.render();
-  pixels.frame(() => look.render(scene, camera));
+  atmosphere?.update(dt, { collapsed });
+  pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } });
 }
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
 const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
@@ -952,33 +969,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { scares, look, sewerAmbient, sewerKey, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; } };
 
-/**
- * Visible light volumes on the story-beat lights (#216, look bible): hard-edged additive cones and
- * shafts colour-matched to each light. Geometry only: no lights are added or moved, so light pools,
- * fear and the creature's lure (which read the scene's lights) play exactly as before.
- */
-function addSewerVolumes(scene, beat) {
-  if (!beat) return;
-  for (const name of ['landmark:grate-beam']) { const o = scene.getObjectByName(name); if (o) o.visible = false; }   // the old soft beam
-  scene.traverse((o) => { if (o.isMesh && o.geometry?.type === 'ConeGeometry' && o.material?.blending === THREE.AdditiveBlending && o.parent?.name === 'l01:beat-lights') o.visible = false; });
-  const add = (light, { color, length, top, bottom, opacity, sides = 12 }) => {
-    if (!light) return;
-    const p = light.getWorldPosition(new THREE.Vector3());
-    const v = bandedVolume({ color: color ?? '#' + light.color.getHexString(), length, radiusTop: top, radiusBottom: bottom, opacity, sides }, 4);   // #218: 4 hard bands
-    v.position.copy(p); v.name = `sewer:volume:${light.name || 'light'}`;
-    scene.add(v);
-  };
-  scene.updateMatrixWorld(true);
-  const lights = []; scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.intensity > 0 && !o.parent?.isCamera) lights.push(o); });   // not the torch (it rides the camera)
-  for (const l of lights) {
-    const p = l.getWorldPosition(new THREE.Vector3());
-    const h = Math.max(1.2, p.y);
-    // Shafts from above (grate, storm drain, exit hatch): straight-sided, no wider than the shaft they fall through.
-    if (l.isSpotLight) add(l, { length: Math.min(12, p.y + 0.2), top: Math.min(1.2, 0.25 + Math.tan(l.angle) * 0.5), bottom: Math.min(1.6, Math.tan(l.angle) * Math.min(12, p.y)), opacity: 0.18, sides: 8 });
-    else if (p.y > 2.2) add(l, { length: h, top: 0.12, bottom: 1.5, opacity: 0.16 });   // ceiling bulbs and lamps: a cone to the floor
-  }
-}
