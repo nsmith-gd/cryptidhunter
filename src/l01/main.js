@@ -19,6 +19,7 @@ import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along 
 import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
 import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
+import { ScareEvents } from './scareEvents.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
@@ -237,7 +238,16 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
-creature.threatFast = q.get('threat') === 'fast';   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
+creature.threatFast = q.get('threat') === 'fast';
+// #199 Scare events: it kills a work lamp ahead, throws debris, crosses the tunnel, growls from a side passage.
+const SCARE_TOAST = { lamp: 'The work lamp ahead flickers and dies. Something scuttles through the dark.', debris: 'Grit and pebbles rattle down from the roof beside you.', growl: 'A low growl from the side passage ahead.', cross: null, 'lamp-back': null };
+const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, camera, rand: stream('l01-scares'), fast: creature.threatFast, lamps: () => [beatLights?.pump, beatLights?.mural],
+  sound: { growl: (pan, chit) => audio.growl(pan, chit), clatter: (pan) => audio.clatter(pan), scuttle: (pan) => audio.scuttle(pan), flicker: (pan) => audio.flicker(pan) },
+  onScare: (kind, d) => {
+    log(kind === 'lamp-back' ? 'scare-lamp-back' : 'scare', { ...d });
+    if (d.fear) { fear.value = Math.min(100, fear.value + d.fear); }
+    if (SCARE_TOAST[kind]) toast(SCARE_TOAST[kind], 3);
+  } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12,
@@ -746,6 +756,7 @@ function simulate(dt) {
   wasDeprived = dep.causes.length > 0;
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   creature.update(dt);
+  scares.update(dt, { simTime, fear: fear.value });   // #199
   refreshPools(dt);
   fear.update(dt);
   if (creature.watching) {   // #189 the stare, on top of the light rule
@@ -867,6 +878,31 @@ function makeAudio() {
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
+    // #199 scare sounds, panned toward where they come from (-1 left .. 1 right)
+    ...(() => {
+      const panned = (c, pan) => { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; p.connect(c.destination); return p; };
+      const burst = (c, dest, t, secs, freq, gain, type = 'lowpass') => {
+        const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * secs)), c.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = b; f.type = type; f.frequency.value = freq; g.gain.value = gain;
+        src.connect(f).connect(g).connect(dest); src.start(t);
+      };
+      return {
+        growl: (pan = 0, chit = false) => {
+          const c = get(); if (!c) return; const out = panned(c, pan), t0 = c.currentTime;
+          const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(72, t0); o.frequency.linearRampToValueAtTime(58, t0 + 1.6);
+          lp.type = 'lowpass'; lp.frequency.value = 420; lfo.frequency.value = 9; lg.gain.value = 0.05; lfo.connect(lg).connect(g.gain);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.8);
+          o.connect(lp).connect(g).connect(out); o.start(t0); lfo.start(t0); o.stop(t0 + 1.9); lfo.stop(t0 + 1.9);
+          if (chit) for (let i = 0; i < 4; i++) { const q = c.createOscillator(), qg = c.createGain(), t = t0 + 1.7 + i * 0.07; q.type = 'square'; q.frequency.setValueAtTime(800 + Math.random() * 400, t); qg.gain.setValueAtTime(0.0001, t); qg.gain.exponentialRampToValueAtTime(0.03, t + 0.01); qg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); q.connect(qg).connect(out); q.start(t); q.stop(t + 0.06); }
+        },
+        clatter: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 9; i++) burst(c, out, c.currentTime + 0.25 + i * (0.05 + Math.random() * 0.09), 0.03, 2500 + Math.random() * 2500, 0.25 - i * 0.02, 'bandpass'); },
+        scuttle: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 14; i++) burst(c, out, c.currentTime + i * 0.075, 0.04, 900, 0.18); },
+        flicker: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 6; i++) burst(c, out, c.currentTime + i * 0.2 + Math.random() * 0.1, 0.05, 5000, 0.05, 'highpass'); },
+      };
+    })(),
     // #200 placeholders (greybox): a hiss (bright noise), a roar (low noise + growl), a thud on a swipe.
     hiss: () => noise(0.7, 2600, 0.5),   // the lunge and the #200 warning: a sharp hiss
     roar: () => {
@@ -892,7 +928,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; } };
 
