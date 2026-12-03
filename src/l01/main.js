@@ -7,6 +7,7 @@ import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1
 import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { bandLights } from '../art/bandedLights.js';
 import { addSewerLightsR2, dressLitPools, addRimLight } from './sewerArt.js';
+import { collectDebris, bumpsAt } from './debrisBump.js';
 import { makeRng } from '../core/rng.js';
 // Sewers round 2 (#218): every lamp pool in hard posterised rings (spot cones in 4, distance falloff
 // a ring per halving), set before the first material compiles.
@@ -297,12 +298,12 @@ const audioDebug = q.get('audio') === 'debug' ? (() => {
 // old sphere body for before/after; the default is the proposed favourite, A (the Knuckler).
 const CREATURE_LOOK = ['a', 'a0', 'b', 'c', 'proxy'].includes(q.get('creature')) ? q.get('creature') : 'a';
 const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'), look: CREATURE_LOOK,
-  senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
+  senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02, inWater: () => thermo.inWater },   // #227 inWater: splashing spooks it
   lightPools: () => LIGHT_POOLS,          // #189: the light you stand in to lure it
   threat: q.get('threat'),                // #200 ?threat=fast
   darkFear: () => ({ fear: fear.value, lit: !!inPool || flashlight.on }),   // #200 the dark trigger
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe'].includes(type)) return;
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
     voice.event(type);   // #213 flinch / startled / reveal / gone: the creature's own sounds at its mesh
     log(`creature-${type}`, data);
@@ -321,6 +322,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'startled' && /struck|lunged/.test(data.why)) return;
     if (type === 'startled') { toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
+    if (type === 'drain') toast('It drops through a drain grating in the floor, and it\'s gone.', 2.5);   // #227
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
     if (type === 'reveal') { toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
@@ -440,6 +442,7 @@ if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS, rand: mak
 } });
 // #218: a cold rim on the creature so its outline reads against the dark at the grate and in the pump room.
 if (creature.mesh) addRimLight(creature.mesh, { color: LOOK.palette.furTip.hex, strength: 0.12 });   // #220: a warm strand-tip rim (#a07a48), not a cold glow that read as a ghost
+const DEBRIS_ITEMS = collectDebris(scene, THREE);   // #227 the litter you can knock into
 let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 // #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
@@ -957,6 +960,11 @@ function simulate(dt) {
   if (!dep.causes.length && wasDeprived) log('deprivation-ended', { health: Math.round(health) });
   wasDeprived = dep.causes.length > 0;
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
+  // #227 Walk into the floor junk upright and it clatters: you hear it, and so does the creature.
+  for (const it of bumpsAt(DEBRIS_ITEMS, player.position, { speed: Math.hypot(player.velocity.x, player.velocity.z), crouching: player.crouching }, simTime)) {
+    creature.bump(); audio.cues?.play('debris', { gain: 0.45 });
+    log('debris-bump', { x: +it.x.toFixed(1), z: +it.z.toFixed(1), spook: +(creature.ai.spook?.level ?? 0).toFixed(2) });
+  }
   creature.update(dt);
   scares.update(dt, { simTime, fear: fear.value });   // #199
   refreshPools(dt);
@@ -1073,7 +1081,7 @@ function makeAudio() {
       // not this synth breath; the breath stays only for #198's stalking, which is outside this cycle.
       const watching = false, target = creature.stalking ? 0.45 : 0;   // #198 it breathes behind you while it stalks
       level += (target - level) * Math.min(1, dt * (watching ? 2 : 1.2));
-      if (level < 0.005 && !st && !creature.stalking) return;
+      if (level < 0.005 && !st && !creature.stalking && !creature.fleeing) return;
       const c = get(); if (!c || c.state !== 'running') return;
       st ??= stareSetup(c);
       // Where it is relative to where you face: -1 left .. 1 right; behind you sounds duller.
@@ -1091,6 +1099,11 @@ function makeAudio() {
       if (creature.stalking && creature.speed > 0.3 && (nextStep -= dt) <= 0) {
         nextStep = 0.42 + Math.random() * 0.08;
         cues.play('step', { pan: side, muffled: front < 0, gain: 0.55 });   // #201 a real soft footstep (CC0), from its side
+      }
+      // #227 Its scramble as it runs from you: fast, scrabbling claws on brick, from where it is.
+      if (creature.fleeing && (nextStep -= dt) <= 0) {
+        nextStep = 0.13 + Math.random() * 0.05;
+        cues.play('step', { pan: side, muffled: front < 0, gain: 0.9, rate: 1.35 + Math.random() * 0.2 });
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
@@ -1154,7 +1167,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
