@@ -10,6 +10,7 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         tunnel: fileURLToPath(new URL('./tunnel.html', import.meta.url)),
         creatureGym: fileURLToPath(new URL('./gyms/creature.html', import.meta.url)),
+        saveGym: fileURLToPath(new URL('./gyms/save.html', import.meta.url)),
         tunnelCreatureGym: fileURLToPath(new URL('./gyms/tunnel-creature.html', import.meta.url)),   // #189
       },
     },
