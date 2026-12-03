@@ -1,0 +1,51 @@
+<title>Tension Build Recordings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* VOICE work: an audio shelf for the director
+   IDEA a tape box label: each build is a reel with its waveform and its timeline
+   PICTURE the three build waveforms, large, with the rise / silence / return marked under each
+   COLOUR tunnel night ground, torch amber leads, cold blue supports
+   TYPE Figtree 800 + Figtree
+   LAYOUT title and note across the top; one full-width reel per build; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#0e1116);--panel:light-dark(#ffffff,#161b24);--ink:light-dark(#15130f,#ece6d6);--mute:light-dark(#5d584d,#a3a9b5);--amber:light-dark(#9a5a00,#ffd88a);--blue:light-dark(#2e6f8e,#9fb4c8);--line:light-dark(#d8d2c4,#2a3140)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 10px}
+p{margin:0 0 8px;max-width:72ch}
+.lead{color:var(--mute)}
+.reel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+.reel h2{margin:0 0 2px;font-size:20px;color:var(--amber)}
+.reel .where{color:var(--mute);font-size:14px;margin-bottom:10px}
+.wave{position:relative}
+.wave img{width:100%;height:120px;object-fit:fill;background:#0e1116;border-radius:6px;display:block}
+.tl{display:flex;font-size:13px;margin-top:4px;white-space:nowrap;overflow:hidden}
+.tl div{border-top:3px solid var(--line);padding-top:2px;overflow:hidden;text-overflow:ellipsis}
+.tl .rise{border-color:var(--amber)}.tl .hush{border-color:var(--blue)}
+audio{width:100%;height:40px;margin-top:10px}
+.foot{font-size:14px;color:var(--mute);margin-top:20px}
+</style>
+<div class="band">
+<h1>Tension builds (#268)</h1>
+<p class="lead">Three slow builds on the Level 1 route. In the dark, the dread bed thickens, the drips thin out, the creature's breathing closes in from behind in four steps (56, 40, 24, 12 m), and one far iron knock sounds ahead. Then everything drops to near silence and nothing hits. Each recording is mixed with the game's own levels and timings.</p>
+<div id="reels"></div>
+<p class="foot">Each build plays at most once per run, only with the torch off. Switching the torch on lets it fall back at once. Standing in one of the story lights (the mural bulb, the pump-room lamp, the streetlight) for 2.5 s does too. Try it in game: <code>tunnel.html?play&amp;audio=debug</code>, torch off, walk from the heron-mural junction toward the pump room.</p>
+</div>
+<script>
+{
+const B=[
+ ['pump-passage','Junction to the pump room','Starts a few steps west of the heron-mural junction, on the way to the pump room (before the reveal).',32,49],
+ ['culvert','The culvert detour','Starts just south of the pump room, heading into the flooded culvert.',24,41],
+ ['east-passage','East side passage to the grate','Starts a few steps east of the heron-mural junction, on the way to the streetlight grate.',28,45],
+];
+const pre=4,hush=5.5,rel=4;
+document.getElementById('reels').innerHTML=B.map(([k,t,w,secs,len])=>{
+ const seg=(a,b,c,l)=>`<div class="${c}" style="width:${((b-a)/len*100).toFixed(2)}%">${l}</div>`;
+ return `<div class="reel"><h2>${t}</h2><div class="where">${w} Rises over ${secs} s, ${hush} s of silence, then the tunnel returns.</div>
+ <div class="wave"><img src="build-${k}-wave.png" alt="Waveform of the ${t.toLowerCase()} build"></div>
+ <div class="tl">${seg(0,pre,'','before')}${seg(pre,pre+secs,'rise','rising: bed up, drips thin, breaths close in, a knock')}${seg(pre+secs,pre+secs+hush,'hush','silence')}${seg(pre+secs+hush,len,'','back')}</div>
+ <audio controls preload="none" src="build-${k}.ogg"></audio></div>`;}).join('');
+}
+</script>

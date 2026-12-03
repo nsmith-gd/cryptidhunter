@@ -40,6 +40,7 @@ export class Tension {
     this.level = 0; this.mix = { drone: 0, grain: 0 };
     this.duckMul = 1; this.duckLeft = 0; this.duckWhy = null;
     this.done = new Set();   // silences already played (each once)
+    this.boost = 0;          // #268 a tension build lifts the dread bed (0..1) on top of fear and dark time
     sound.whenReady(() => { for (const d of [TENSION.drone, TENSION.grain, TENSION.caveIn]) sound.load(d.cue, d.file); });
   }
 
@@ -61,7 +62,7 @@ export class Tension {
   /** s: { fear, darkTime, inLight, down (past the stair) }. */
   update(dt, s) {
     const S = this.sound, T = TENSION;
-    const target = s.down === false ? 0 : dreadLevel(s);
+    const target = s.down === false ? 0 : Math.max(dreadLevel(s), this.boost);   // (a build falls back on its own when you reach real light)
     this.level += Math.max(-T.fall * dt, Math.min(T.rise * dt, target - this.level));
     this.mix = dreadMix(this.level);
     // The ducks: down fast, hold, back up slowly.

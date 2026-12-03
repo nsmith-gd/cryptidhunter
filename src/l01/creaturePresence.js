@@ -87,6 +87,7 @@ export class CreaturePresence {
   constructor({ sound, grid, log = () => {}, captions = null, rand = Math.random }) {
     Object.assign(this, { sound, grid, log, captions, rand });
     this.field = null; this.fieldKey = ''; this.mode = null; this.next = 2; this.retreatFor = 0;
+    this.quiet = false;   // #268 hushed by a tension build's peak
     this.heard = [];      // recent sounds (for the debug overlay), newest last
     this.voices = [];     // { voice, mode } presence sounds playing now (linger breaths cut when you stop)
     this.last = null;
@@ -122,14 +123,14 @@ export class CreaturePresence {
       this.next = Math.max(this.next, 0.8);   // the first breath after you move on comes a moment later
       return;
     }
-    if ((this.next -= dt) > 0) return;
+    if ((this.next -= dt) > 0 || this.quiet) return;   // #268 quiet: a tension build's hush
     const [a, b] = M.every; this.next = a + this.rand() * (b - a);
     if (mode === 'retreat' && this.retreatFor > M.fade) return;
     this.emit(mode, pick(M.mix, this.rand()), { at, pos, yaw });
   }
 
   /** Play one presence sound now (also used by the gym and the checks). Returns what was heard or null. */
-  emit(mode, file, { at, pos, yaw }) {
+  emit(mode, file, { at, pos, yaw, tag = null }) {
     const S = this.sound, M = PRESENCE.modes[mode];
     const cc = worldToCell(at.x, at.z);
     if (cc.x < 0 || cc.y < 0 || cc.x >= W || cc.y >= H) return null;
@@ -159,7 +160,7 @@ export class CreaturePresence {
     }
     heard.played = !!voice;
     this.last = heard; this.heard.push(heard); if (this.heard.length > 6) this.heard.shift();
-    this.log('creature-presence', { source: 'creature', sound: file, mode, m: heard.m, gain: heard.gain, cut, side: where.side, how: where.how, caption, at: { x: +at.x.toFixed(1), z: +at.z.toFixed(1) }, from: heard.from });
+    this.log('creature-presence', { source: 'creature', sound: file, mode, m: heard.m, gain: heard.gain, cut, side: where.side, how: where.how, caption, at: { x: +at.x.toFixed(1), z: +at.z.toFixed(1) }, from: heard.from, ...(tag ? { build: tag } : {}) });
     this.captions?.say(caption, { x: f.x, z: f.z }, 3.5, { plain: true });
     return heard;
   }
