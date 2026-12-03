@@ -359,3 +359,25 @@ export function tmFurCardTexture() {
     }
   }, { seed: 2481, alpha: true });
 }
+
+/** Round 10 (#249, Toronto Tunnel 4's halo of wispy grey hair): a long wisp card, 8 x 32 with alpha. Two or three
+ *  1-2 texel strands, dark at the root (#3a2814 -> #3a3440) and greying out to #8a88a8 over the outer third, so the
+ *  head and shoulders carry a ragged grey fringe against the dark while the coat stays black-brown. */
+export const TM_WISP = ['#1a1426', '#3a3440', '#5a5058', '#8a88a8'];
+export function tmWispTexture() {
+  return pixelTexture('tmWisp10', 8, 32, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let k = 0; k < 3; k++) {
+      let fx = 2 + k * 2 + Math.floor(r() * 2);
+      const len = h - Math.floor(r() * 10), wide = r() < 0.5 ? 2 : 1;
+      for (let y = 0; y < len; y++) {
+        fx += (r() - 0.5) * 0.5;
+        const t = y / len, c = t < 0.2 ? TM_WISP[0] : t < 0.5 ? TM_WISP[1] : t < 0.75 ? TM_WISP[2] : TM_WISP[3];
+        for (let x = 0; x < (t > 0.85 ? 1 : wide); x++) px(Math.max(0, Math.min(w - 1, Math.round(fx) + x)), y, c);
+      }
+    }
+  }, { seed: 2491, alpha: true });
+}
+
+/** Round 10 (#249, Toronto Tunnel 3's slit pupils): the eye's vertical pupil, painted blood-dark. */
+export const TM_PUPIL = '#2a0810';

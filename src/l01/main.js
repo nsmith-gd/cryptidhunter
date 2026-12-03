@@ -918,12 +918,13 @@ overlay.classList.remove('hidden');
 overlay.style.cursor = 'pointer';
 const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><i>Toronto · ${entry.resumed && career.s.open?.retries ? 'second try' : 'late evening'}</i><br><br>` +
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
-  `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
+  `<b>Get back out.</b> The tunnels are cold and wet; hunger and thirst creep up, and ignoring them will put you on the floor. Your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
   `${saveNotice ? `<span id="l01-save-notice" style="color:#ffe0a0">${saveNotice}</span><br>` : ''}` +
   `${restored ? `<span id="l01-restored" style="color:#9cf">Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
-  `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
+  `<b>Something lives down here, and it knows you're here.</b> It watches from the dark and follows you when your light is off. Crowd it or linger unlit and it gets bolder: it rears up and hisses, then charges if you don't back off. It can hurt you.<br>` +
+  `A clear photo is worth money: stand still in a pool of light, torch off, and it may step out to the edge of it.<br><br>` +
   `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
   `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch</small>` : ''}</div>`
