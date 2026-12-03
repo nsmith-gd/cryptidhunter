@@ -37,6 +37,7 @@ import { ScareEvents } from './scareEvents.js';
 import { SoundPlayer } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
 import { TunnelAmbience } from './tunnelAmbience.js';
 import { buildTorchViewmodel, paintCameraBody, VIEWMODEL_FILL } from './handGear.js';   // #220 the torch and camera in your hands
+import { applyTorchBeam, holdTorch, createHeadBob } from './torchLook.js';   // #239 the beam's pixel cookie, the held torch, head bob
 import { buildLampRhythm } from './lampRhythm.js';   // #220: a row of caged lamps, ringed pools on walls, floor and vault
 import { buildTunnelAtmosphere, applyTunnelGrade, addCeilingFill, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
@@ -365,8 +366,11 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
 // glows #fff2c0 while it's on). Visual only: the camera's own children, so photos never see them.
 paintCameraBody(photo.body);
 const torchModel = buildTorchViewmodel({ on: flashlight.on });
-torchModel.position.set(0.22, -0.2, -0.38); torchModel.rotation.set(0.06, 0.1, 0);
+holdTorch(torchModel);   // #239: low in the lower right, steady
 camera.add(torchModel);
+applyTorchBeam(flashlight.light, { cookie: q.get('cookie') ?? undefined });   // #239: the beam's pixel-art light pattern (?cookie=plain: none)
+const headBob = createHeadBob({ camera, model: torchModel });   // #239: stride-driven bob and sway
+if (q.has('nobob')) headBob.amp = 0;
 // Lit by a fixed cold-violet fill, not the scene: the torch's spotlight sits right behind them and would
 // blow them to white, and the hand gear should read the same in every beat.
 for (const g of [torchModel, photo.body]) g.traverse((o) => {
@@ -938,6 +942,7 @@ function simulate(dt) {
   simTime += dt;
   if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
+  headBob.update(dt, { speed: Math.hypot(player.velocity.x, player.velocity.z), grounded: player.grounded });   // #239
   thermo.update(dt);
   { const fs = footstepState(), k = footsteps.update(dt, fs);   // #211
     if (audioDebug) footstepLine = `${footsteps.cueName}${k ? ' ·' : '  '} ${fs.speed > 0.35 ? `${fs.onStair ? 'stair' : fs.inWater !== 'dry' ? `water (${fs.inWater})` : fs.crouching ? 'crouch' : fs.sprinting ? 'sprint' : 'walk'} · ${fs.speed.toFixed(1)} m/s` : 'still'} · steps ${footsteps.steps}`; }
@@ -1170,4 +1175,5 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 window.__l01 = { DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
+window.__l01.headBob = headBob;   // #239
 

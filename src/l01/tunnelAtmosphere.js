@@ -159,7 +159,7 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
       lampCone.visible = jl.intensity > A.junctionLamp.intensity * 0.5;
       if (torch) {
         saved.angle = torch.angle; saved.penumbra = torch.penumbra; saved.color = torch.color.getHex(); saved.intensity = torch.intensity;
-        torch.angle = THREE.MathUtils.degToRad(A.torch.outerDeg); torch.penumbra = 1 - A.torch.innerDeg / A.torch.outerDeg; torch.color.set(A.torch.color); torch.intensity *= A.torch.boost;
+        torch.angle = THREE.MathUtils.degToRad(A.torch.outerDeg); torch.penumbra = torch.map ? 0 : 1 - A.torch.innerDeg / A.torch.outerDeg;   // #239: with a beam cookie the cookie shapes the cone (hot spot, ring, soft stepped edge) torch.color.set(A.torch.color); torch.intensity *= A.torch.boost;
       }
     },
     /** Straight after the draw: back to the gameplay lights only. */
