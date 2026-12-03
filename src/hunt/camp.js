@@ -1,7 +1,8 @@
 // Base camp (L1): what carries over between hunts — money, owned gear and a log of past hunts.
 // Photos are "unsaved evidence" until you make it back to the van: get caught (or let dawn
 // catch you) and this hunt's photos are lost and earn nothing, but you keep your gear.
-// Stored in localStorage (one key); falls back to memory if storage is unavailable.
+// Stored in the one career save file (#191, save/saveService.js) under `camp`; an older separate key
+// (CAMP.storageKey) is migrated in once.
 // Money lives in the career ledger (economy/ledger.js, #97): integer cents CAD, one transaction per
 // purchase or entitlement, each hunt settled once by attempt ID. camp.state.money is a read-through
 // view of the ledger in dollars (setting it posts an adjustment, for tests and debugging only).
@@ -40,7 +41,9 @@ export class Camp {
     // The save file is the source of truth for money (the ledger) and for paid bounties.
     const saved = this.saveService.load();
     this.ledger = Ledger.fromJSON(saved.ledger) ?? Camp.openLedger(saved.money);
-    this.state = this.attachMoney(this.load());
+    this.migrated = false;
+    this.state = this.attachMoney(this.load(saved));
+    if (this.migrated) this.save();    // #191: an old two-key career, now written as the one save file
     this.bounties = new BountyBoard({ completed: saved.bountiesDone ?? [] });
   }
 
@@ -70,23 +73,29 @@ export class Camp {
     return { gear: { ...CAMP.starter }, hunts: [], reputation: 0, map: null, research: emptyResearch(), extractedFrom: [] };
   }
 
-  load() {
+  /** The career state: from the one save file (#191); else, once, from the old separate camp key. */
+  load(saved = this.saveService.load()) {
+    const from = (s) => ({ ...Camp.fresh(), ...s, gear: { ...CAMP.starter, ...s.gear } });
+    if (saved?.camp) return from(saved.camp);
     try {
       const raw = this.storage?.getItem(CAMP.storageKey) ?? memory;
       if (raw) {
         const s = JSON.parse(raw);
-        return { ...Camp.fresh(), ...s, gear: { ...CAMP.starter, ...s.gear } };
+        if (s && typeof s === 'object' && !Array.isArray(s)) { this.migrated = true; return from(s); }
       }
     } catch { /* corrupt or blocked: start fresh */ }
     return Camp.fresh();
   }
 
   save() {
-    // Keep the rest of the save (e.g. settings, #76) and update what camp owns.
-    this.saveService.save({ ...this.saveService.load(), money: Math.floor(this.ledger.cash / 100), ledger: this.ledger.toJSON(), bountiesDone: this.bounties?.completedIds ?? [] });
-    const raw = JSON.stringify(this.state);
-    memory = raw;
-    try { this.storage?.setItem(CAMP.storageKey, raw); } catch { /* private mode etc. */ }
+    // One save file (#191): keep the rest of it (settings #76, the evidence archive) and update what the
+    // camp owns: cash, the ledger, paid bounties and the career state. The old camp key is no longer
+    // written; once the career is in the file it is removed so it can never resurrect an old career.
+    const camp = JSON.parse(JSON.stringify(this.state));
+    const ok = this.saveService.save({ ...this.saveService.load(), money: Math.floor(this.ledger.cash / 100), ledger: this.ledger.toJSON(), bountiesDone: this.bounties?.completedIds ?? [], camp });
+    memory = null;
+    if (ok) { try { this.storage?.removeItem?.(CAMP.storageKey); } catch { /* blocked */ } }
+    return ok;
   }
 
   reset() { this.ledger = new Ledger(); this.state = this.attachMoney(Camp.fresh()); this.bounties = new BountyBoard(); this.save(); }
