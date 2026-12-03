@@ -82,7 +82,7 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<label><input type="checkbox" id="tc-auto" checked> plan behaviours on its own</label>` +
   `<button id="tc-respawn">Respawn it at a vantage</button><button id="tc-fear">Reset fear</button><button id="tc-health">Reset health</button><button id="tc-photo">Count first photo taken (it can lunge)</button>` +
   `<div class="ro" id="tc-ro"></div>` +
-  `<div class="hint">The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off or put your torch on it during the rear-up.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the torch off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
+  `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off or put your torch on it during the rear-up.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the torch off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
 document.body.append(panel);
 // #202: the buttons and the live readout first (watch it follow as you press), the sliders below.
 { const secs = panel.querySelectorAll('.sec'), forceSec = secs[2], first = secs[0];
@@ -94,7 +94,8 @@ for (const e of panel.querySelectorAll('button, input')) { e.addEventListener('c
 for (const [k, , , , , tb = T] of SLIDERS) {
   const inp = panel.querySelector(`#tc-${k}`);
   inp.addEventListener('input', () => { tb[k] = Number(inp.value);
-    if (k === 'stalkDistance' && T.stalk) { const w = T.stalk.follow[1] - T.stalk.follow[0]; T.stalk.follow = [tb[k], tb[k] + w]; }   // #198's real stalk: nearest distance panel.querySelector(`#tc-v-${k}`).textContent = inp.value; });
+    if (k === 'stalkDistance' && T.stalk) { const w = T.stalk.follow[1] - T.stalk.follow[0]; T.stalk.follow = [tb[k], tb[k] + w]; }   // #198's real stalk: nearest distance
+    panel.querySelector(`#tc-v-${k}`).textContent = inp.value; });
 }
 panel.querySelector('#tc-respawn').onclick = () => { const v = creature.respawnAtVantage(); L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-respawn', vantage: v || null }); };
 panel.querySelector('#tc-fear').onclick = () => { fear.value = 0; };
