@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CryptidAI } from '../cryptids/cryptidAI.js';
 import { makeProfile } from '../cryptids/profiles.js';
 import { registerBrain, registerModel } from '../cryptids/species.js';
+import { buildCandidate, CANDIDATES } from './creatureCandidates.js';
 import { NavGrid } from '../nav/navGrid.js';
 import { sel, seq, when, act, Brain, OK, RUN, FAIL } from '../cryptids/brains/bt.js';
 import { furTexture } from '../art/pixelTex.js';
@@ -316,7 +317,9 @@ registerModel('tunnelMonster', buildTunnelMonsterModel);
  * Keeps the proxy's API for main.js: update(dt, player), closest, state, mesh.
  */
 export class TunnelMonster {
-  constructor({ scene, colliders, senses, onEvent = () => {}, rand }) {
+  /** look: which body to show (#174): 'a' | 'b' | 'c' (the #172 design candidates) or 'proxy' (the old spheres).
+   *  Art only: the brain, senses, speeds, ranges and light aversion are the same for every look. */
+  constructor({ scene, colliders, senses, onEvent = () => {}, rand, look = 'proxy' }) {
     this.grid = new NavGrid(colliders, { halfSize: 130, cellSize: 0.5, agentRadius: 0.45 });
     this.dens = TUNNEL_MONSTER.dens.map(cellToWorld);
     this.vantages = TUNNEL_MONSTER.vantages.map((v) => ({ ...v, ...cellToWorld(v.at), den: cellToWorld(v.den) }));
@@ -339,8 +342,25 @@ export class TunnelMonster {
       scene.add(glow);
     }
     this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal };
+    if (CANDIDATES[look]) this.swapLook(scene, look);
+    this.look = CANDIDATES[look] ? look : 'proxy';
     this.ai.mesh.visible = false;
     this.closest = Infinity;
+  }
+
+  /** Replace the proxy body with a design candidate: same place, same AI, its own idle/flee poses. */
+  swapLook(scene, look) {
+    const old = this.ai.mesh, m = buildCandidate(look);
+    m.position.copy(old.position); m.rotation.copy(old.rotation);
+    // The AI tints userData.body by state (debug); keep that off the candidate's textured fur, as Bigfoot does.
+    const tintProxy = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial({ visible: false }));
+    m.add(tintProxy); m.userData.body = tintProxy;
+    // The tunnel AI's states: running off (withdraw / bolting at speed) uses the flee pose, anything else idle.
+    const animate = m.userData.animate;
+    m.userData.animate = (dt, speed, state) => animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+    old.removeFromParent();
+    scene.add(m);
+    this.ai.mesh = m;
   }
 
   get mesh() { return this.ai.mesh; }

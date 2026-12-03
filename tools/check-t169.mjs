@@ -29,7 +29,7 @@ async function open(url, { fresh = true } = {}) {
   await page.goto(url);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
   await page.waitForTimeout(600);
-  if (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
+  while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
   await page.evaluate(() => {
     const L = __l01;
     L.renderer.setAnimationLoop(null);

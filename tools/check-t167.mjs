@@ -27,7 +27,7 @@ await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
 await page.evaluate(() => {
   const L = window.__l01;
   L.renderer.setAnimationLoop(null);
-  if (L.overlayStage === 'setup') document.querySelector('#l01-overlay').click();      // past the newsletter
+  while (L.overlayStage === 'setup') document.querySelector('#l01-overlay').click();      // past the newsletter
   L.input.locked = true; document.querySelector('#l01-overlay').classList.add('hidden');
   const W = 64, CELL = 4, g = L.layout.grid, P = L.player;
   const open = (x, y) => g[y * W + x] > 0;
