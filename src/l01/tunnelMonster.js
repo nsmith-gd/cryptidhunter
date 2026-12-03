@@ -326,13 +326,8 @@ export function tunnelMonsterBrain(c) {
       const pl = pc().player, v = pl.velocity, d = c.playerDistance;
       const toX = c.agent.x - P().x, toZ = c.agent.z - P().z;
       const rushing = (v.x * toX + v.z * toZ) / (d || 1) > T.rush;
-<<<<<<< HEAD
-      c.spookWhy = d < boltInside() ? 'you came too close' : forgiving() ? null : (pc().hearLevel ?? 0) > T.loud ? 'your noise' : rushing ? 'you rushed it' : null;   // #188: no noise or rush startles before the first photo
+      c.spookWhy = d < (c.state === 'lure' ? T.lureBolt : boltInside()) ? 'you came too close' : forgiving() ? null : (pc().hearLevel ?? 0) > T.loud ? 'your noise' : rushing ? 'you rushed it' : null;   // #188: no noise or rush startles before the first photo
       if (!c.spookWhy && c.state === 'flinch' && c.flinchLeft <= 0) c.spookWhy = 'your light';
-=======
-      c.spookWhy = d < (c.state === 'lure' ? T.lureBolt : T.boltInside) ? 'you came too close' : (pc().hearLevel ?? 0) > T.loud ? 'your noise' : rushing ? 'you rushed it'
-        : c.state === 'flinch' && c.flinchLeft <= 0 ? 'your light' : null;
->>>>>>> origin/main
       return !!c.spookWhy;
     }), act('chitter and bolt', () => {
       if (!forgiving()) return startle(c.spookWhy);
@@ -352,13 +347,8 @@ export function tunnelMonsterBrain(c) {
       return RUN;
     })),
     // Your beam lands on it: it flinches (rears, eyes flare) for a moment first.
-<<<<<<< HEAD
-    seq('Flinch', when('beam on it', () => (c.state === 'linger' || c.state === 'creep') && (pc().beamLevel ?? 0) > 0),
-      act('flinch from the light', () => { c.setState('flinch', 'your light'); c.flinchLeft = flinchTime(); c.agent.stop?.(); log('flinch', { distance: +c.playerDistance.toFixed(1) }); return RUN; })),
-=======
     seq('Flinch', when('beam on it', () => (c.state === 'linger' || c.state === 'creep' || c.state === 'lure') && (pc().beamLevel ?? 0) > 0),
-      act('flinch from the light', () => { c.setState('flinch', 'your light'); c.flinchLeft = T.flinch; c.agent.stop?.(); log('flinch', { distance: +c.playerDistance.toFixed(1) }); return RUN; })),
->>>>>>> origin/main
+      act('flinch from the light', () => { c.setState('flinch', 'your light'); c.flinchLeft = flinchTime(); c.agent.stop?.(); log('flinch', { distance: +c.playerDistance.toFixed(1) }); return RUN; })),
     seq('Flinching', when('flinching', () => c.state === 'flinch'),
       act('rear in the light', () => {
         c.flinchLeft -= c.dt;
