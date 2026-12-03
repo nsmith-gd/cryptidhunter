@@ -1,0 +1,62 @@
+<title>Creature Presence Clips</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* VOICE work: an audio shelf for the director
+   IDEA a tape box label: each state is a reel with its waveform
+   PICTURE the four state waveforms, large, one per row
+   COLOUR tunnel night ground, warm torch amber leads, cold blue supports
+   TYPE Figtree 800 + Figtree
+   LAYOUT title and note across the top; state reels full width; clips as a two-column list; stack on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#0e1116);--panel:light-dark(#ffffff,#161b24);--ink:light-dark(#15130f,#ece6d6);--mute:light-dark(#5d584d,#a3a9b5);--amber:light-dark(#9a5a00,#ffd88a);--line:light-dark(#d8d2c4,#2a3140)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 10px}
+h2{font-size:22px;margin:28px 0 12px}
+p{margin:0 0 8px;max-width:70ch}
+.lead{color:var(--mute)}
+.reel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:center}
+.reel h3{margin:0 0 4px;font-size:18px;color:var(--amber)}
+.reel .where{color:var(--mute);font-size:14px;margin-bottom:8px}
+.reel img{width:100%;height:110px;object-fit:fill;background:#0e1116;border-radius:6px;display:block}
+.caps{font-size:13px;color:var(--mute);margin-top:6px}
+audio{width:100%;height:40px}
+.clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.clip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.clip b{display:block}
+.clip span{font-size:14px;color:var(--mute);display:block;margin-bottom:6px}
+.foot{font-size:14px;color:var(--mute)}
+@media(max-width:700px){.reel{grid-template-columns:1fr}}
+</style>
+<div class="band">
+<h1>Creature presence (#267)</h1>
+<p class="lead">How the tunnel lets you hear where the creature is before you see it. Each recording below is mixed with the game's own levels, low-pass and pacing over the tunnel's room tone. Headphones help: the side is in the stereo.</p>
+<h2>The four states, as heard in the tunnel</h2>
+<div id="reels"></div>
+<h2>The seven clips (each plays from the creature's position)</h2>
+<div class="clips" id="clips"></div>
+<p class="foot" style="margin-top:20px">Sources: "80 CC0 creature SFX" and "80 CC0 creture SFX #2" by rubberduck, "Scrapes" by AntumDeluge, all on OpenGameArt, CC0. They are pitched down and muffled so nothing in them reads as a word. Try it in game: <code>tunnel.html?play&amp;audio=debug</code>, torch off at the heron-mural junction, stand still.</p>
+</div>
+<script>
+{
+const R=[
+ ['hidden','Hidden in a side chamber','Plays while it rests in a den: rare (every 12–22 s), far and muffled. Recorded at 120 m by tunnel, around the corner to your left.',['slow breathing, far off, around the corner: left']],
+ ['creep','Creeping to a vantage ahead','Plays as it heads out to watch you: every 3.5–6.5 s, clearer, from the passage you are walking into. Recorded closing from 56 m to 16 m ahead.',['something shuffling, far down the passage: ahead','a low wet exhale, down the passage: ahead']],
+ ['linger','Lingering at the edge of the light','Plays while it watches from the edge of your torch: close, slow breathing every 4 s that stops when you stop. Recorded 6 m to your right: you walk, stop at 10 s (silence), walk on at 20 s.',['slow breathing, close: right','a low wet exhale, close: right']],
+ ['retreat','Retreating down a branch','Plays as it goes back to a den: breaths every 2 s, fading out over 8 s as it moves away. Recorded from 8 m, going away to the left.',['something shuffling, down the passage: left','slow breathing, around the corner: left']],
+];
+const C=[
+ ['breath-slow','Slow breathing','Creeping, lingering, retreating'],
+ ['breath-deep','Deep slow breathing','Hidden in its den, lingering'],
+ ['exhale-wet','Low wet exhale','Creeping, lingering'],
+ ['murmur','Wordless murmur, almost a voice','Hidden, creeping'],
+ ['hum','Faint hum, almost a voice','Hidden in its den'],
+ ['shuffle','Soft shuffle','Creeping, retreating'],
+ ['shuffle-b','Soft shuffle B','Creeping, retreating'],
+];
+document.getElementById('reels').innerHTML=R.map(([k,t,w,c])=>`<div class="reel"><div><h3>${t}</h3><div class="where">${w}</div><audio controls preload="none" src="state-${k}.ogg"></audio><div class="caps">Captions: ${c.map(x=>'['+x+']').join(' ')}</div></div><img src="state-${k}-wave.png" alt="Waveform of the ${t.toLowerCase()} recording, left channel above, right below"></div>`).join('');
+document.getElementById('clips').innerHTML=C.map(([f,t,w])=>`<div class="clip"><b>${t}</b><span>presence/${f}.ogg · plays when: ${w}</span><audio controls preload="none" src="clips/${f}.ogg"></audio></div>`).join('');
+}
+</script>

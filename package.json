@@ -163,7 +163,8 @@
     "check:t205": "vite build && node tools/check-t205.mjs && node tools/compare-t205.mjs",
     "check:t214": "vite build && node tools/check-t214.mjs",
     "check:t213": "vite build && node tools/check-t213.mjs",
-    "check:t215": "vite build && node tools/check-t215.mjs"
+    "check:t215": "vite build && node tools/check-t215.mjs",
+    "check:t260": "vite build && node tools/check-t260.mjs"
   },
   "repository": {
     "type": "git",

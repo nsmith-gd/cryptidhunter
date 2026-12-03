@@ -98,74 +98,79 @@ export function sewerFloorTexture() {
  *  mid values (the caged bulb above it must not blow it out), with a painted border, flaking paint
  *  (seeded, blocky) and a tag sprayed over one corner. Alpha-cut where the paint has flaked off. */
 export function sewerMuralTexture() {
-  // Round 4 (#233): 384 x 192, 64 texels/m. The round 2 painting is laid in at 2 x 2, then a fine pass at full
-  // density paints over it: brush dabs in the sky and water, feather strokes on the heron, finer flaking.
-  return pixelTexture('sewer-mural-r4', 384, 192, (g, pxFine, r, W2, H2) => {
-    g.clearRect(0, 0, W2, H2);
-    const w = 192, h = 96;
-    const px = (x, y, c) => { pxFine(x * 2, y * 2, c); pxFine(x * 2 + 1, y * 2, c); pxFine(x * 2, y * 2 + 1, c); pxFine(x * 2 + 1, y * 2 + 1, c); };
-    // #236: held a step lower and greyer, so under the torch and the bulb the paint tops out near #c8a888, not white.
-    const sky = ['#3a3c48', '#4a4c58'], water = ['#2a3a4a', '#34445a', '#4a5a70'], reed = ['#3a4a2a', '#5a6a3a', '#7a7a3a'];
-    const body = ['#4e4a50', '#6e6a6c', '#8e8882'], ochre = ['#8a6010', '#c89a20'], ink = '#2a2440';
-    // Ground: a pale painted sky band and the river.
-    for (let y = 4; y < 92; y++) for (let x = 4; x < 188; x++) px(x, y, y < 66 ? sky[band((y - 4) / 62, 2, x, y)] : water[band(1 - (y - 66) / 26, 3, x, y)]);
-    for (let y = 70; y < 90; y += 5) for (let x = 6; x < 186; x++) if (((x + y * 3) % 23) < 9) px(x, y, water[2]);   // ripples
-    // Reeds: clumps of 1-2 texel stalks with seed heads.
-    for (let i = 0; i < 46; i++) {
-      const x = 8 + Math.floor(r() * 176), top = 36 + Math.floor(r() * 26), c = reed[Math.floor(r() * 2)];
-      for (let y = top; y < 80; y++) { px(x, y, c); if (r() < 0.3) px(x + 1, y, reed[0]); }
-      if (r() < 0.6) for (let y = top - 5; y < top; y++) { px(x, y, ochre[0]); px(x + 1, y, ochre[0]); }
+  // #270 (critic r7: the mural read as a ~25 px-texel cream/olive blob): painted natively at 64 texels/m,
+  // 384 x 192 for 6 x 3 m, no 2 x 2 under-painting. Shapes are evaluated per texel at full density, so the
+  // heron's outline, its feathers and the reeds are crisp. A flat poster: a dark ground (night river under a
+  // deep sky) so the pale heron is the one focal shape, held to #8e8882 at most; 1-texel ink outlines;
+  // grime and flaking gathered low and in drips (alpha-cut).
+  return pixelTexture('sewer-mural-r8', 384, 192, (g, px, r, W, H) => {
+    g.clearRect(0, 0, W, H);
+    const sky = ['#22243a', '#2c2e46', '#363852'], water = ['#16203a', '#1e2a46', '#2a3a58'], reed = ['#26301e', '#3a4626', '#566030'];
+    const body = ['#302c3a', '#4a4652', '#625e66', '#767072'], ochre = ['#8a6010', '#c89a20'], ink = '#141226', moon = '#c8a888';
+    const horizon = 128;
+    // Ground: three flat sky bands, a pale painted moon, the river in bands with painted ripple strokes.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (y < horizon) px(x, y, sky[band(1 - y / horizon, 3, x, y, 0.25)]);
+      else px(x, y, water[band(1 - (y - horizon) / (H - horizon), 3, x, y, 0.25)]);
     }
-    // The heron: body, S-neck, head, bill, legs, with a 1-texel ink outline.
-    const cx = 92, cy = 44;
-    const inBody = (x, y) => ((x - cx) / 22) ** 2 + ((y - cy) / 12) ** 2 < 1;
-    const inNeck = (x, y) => { for (let t = 0; t <= 1; t += 0.05) { const nx = cx + 14 + Math.sin(t * Math.PI) * 8, ny = cy - 6 - t * 26; if ((x - nx) ** 2 + (y - ny) ** 2 < 10) return true; } return false; };
-    const inHead = (x, y) => ((x - (cx + 16)) / 6) ** 2 + ((y - (cy - 34)) / 4) ** 2 < 1;
-    const heron = (x, y) => inBody(x, y) || inNeck(x, y) || inHead(x, y);
-    for (let y = 2; y < 70; y++) for (let x = 60; x < 140; x++) if (heron(x, y)) px(x, y, body[band(0.75 - (y - cy) / 40 - (x - cx) / 120, 3, x, y)]);
-    for (let y = 2; y < 70; y++) for (let x = 60; x < 140; x++) if (!heron(x, y) && (heron(x + 1, y) || heron(x - 1, y) || heron(x, y + 1) || heron(x, y - 1))) px(x, y, ink);
-    for (let k = 0; k < 18; k++) { px(cx + 22 + k, cy - 34 + Math.round(k * 0.15), ochre[1]); px(cx + 22 + k, cy - 33 + Math.round(k * 0.15), ochre[0]); }   // bill
-    px(cx + 18, cy - 35, ink); px(cx + 19, cy - 35, '#e0dcd0');                                                    // eye
-    for (let k = 0; k < 10; k++) { px(cx - 18 - k * 2, cy - 2 + k, body[0]); px(cx - 19 - k * 2, cy - 2 + k, body[0]); }   // tail feathers
-    for (const lx of [cx - 4, cx + 4]) for (let y = cy + 11; y < 84; y++) { px(lx, y, ochre[0]); px(lx + 1, y, ochre[1]); }   // legs into the water
-    // Painted border, 2 texels, ochre over ink.
-    for (let x = 2; x < 190; x++) { px(x, 2, ink); px(x, 3, ochre[0]); px(x, 92, ochre[0]); px(x, 93, ink); }
-    for (let y = 2; y < 94; y++) { px(2, y, ink); px(3, y, ochre[0]); px(188, y, ochre[0]); px(189, y, ink); }
-    // A tag sprayed over the lower right corner.
-    for (let k = 0; k < 26; k++) { const x = 150 + k, y = 78 + Math.round(Math.sin(k * 0.6) * 4); px(x, y, '#7a2018'); px(x, y + 1, '#7a2018'); }
-    // Fine pass (64 texels/m): brush dabs of the neighbouring tone across the sky and the river, feather
-    // strokes down the heron's body and neck, a lit edge along its back.
-    for (let i = 0; i < 900; i++) {
-      const x = 8 + Math.floor(r() * 368), y = 8 + Math.floor(r() * 176), len = 2 + Math.floor(r() * 4);
-      const hx = x / 2, hy = y / 2;
-      if (heron(hx, hy)) continue;
-      const c = hy < 66 ? sky[r() < 0.5 ? 0 : 1] : water[Math.floor(r() * 3)];
-      for (let k = 0; k < len; k++) pxFine(x + k, y, c);
+    for (let y = 0; y < horizon; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - 300, y - 40); if (d < 16) px(x, y, d < 14 ? moon : body[2]); }
+    for (let y = horizon + 6; y < H - 6; y += 7) for (let x = 8; x < W - 8; x++) if (((x + y * 5) % 37) < 12) { px(x, y, water[2]); if (Math.hypot(x - 300, y - horizon - 20) < 30 && (x % 3)) px(x, y, body[1]); }   // ripples, the moon's path
+    // Reeds, two depths: crisp 1-2 texel stalks, a few with ochre seed heads.
+    for (let i = 0; i < 70; i++) {
+      const x = 10 + Math.floor(r() * (W - 20)), top = 70 + Math.floor(r() * 56), c = reed[i < 30 ? 0 : 1 + Math.floor(r() * 2)], lean = (r() - 0.5) * 0.15;
+      for (let y = top; y < horizon + 30; y++) { const xx = Math.round(x + (y - top) * lean); px(xx, y, c); if (i >= 30) px(xx + 1, y, reed[0]); }
+      if (r() < 0.5) for (let y = top - 8; y < top; y++) { px(x, y, ochre[0]); px(x + 1, y, y < top - 6 ? ochre[0] : ochre[1]); }
     }
-    for (let y = 4; y < 140; y++) for (let x = 120; x < 280; x++) {
-      const hx = x / 2, hy = y / 2;
-      if (!heron(hx, hy)) continue;
-      if (r() < 0.035 && heron(hx, hy + 2.5)) { const len = 3 + Math.floor(r() * 4); for (let k = 0; k < len; k++) pxFine(x + (k > 2 ? 1 : 0), y + k, k === 0 ? body[2] : body[0]); }   // feather strokes, scattered
-      if (!heron(hx, hy - 1) && heron(hx, hy + 1)) pxFine(x, y + 1, body[2]);                                         // lit back edge
+    // The heron: body, S-neck, head and bill, legs, at full density with a 1-texel ink outline.
+    const cx = 184, cy = 88;
+    const inBody = (x, y) => ((x - cx) / 44) ** 2 + ((y - cy) / 24) ** 2 < 1 && !(y > cy + 8 && x < cx - 24);
+    const neck = (t) => [cx + 28 + Math.sin(t * Math.PI) * 16, cy - 12 - t * 52];
+    const inNeck = (x, y) => { for (let t = 0; t <= 1; t += 0.02) { const [nx, ny] = neck(t); if ((x - nx) ** 2 + (y - ny) ** 2 < 36 - t * 14) return true; } return false; };
+    const inHead = (x, y) => ((x - (cx + 32)) / 11) ** 2 + ((y - (cy - 68)) / 7) ** 2 < 1;
+    const inTail = (x, y) => y > cy - 6 && y < cy + 20 && x < cx - 30 && x > cx - 72 && (y - cy) > (cx - 30 - x) * 0.25 - 6 && (y - cy) < (cx - 30 - x) * 0.55;
+    const heron = (x, y) => inBody(x, y) || inNeck(x, y) || inHead(x, y) || inTail(x, y);
+    for (const lx of [cx - 8, cx + 8]) for (let y = cy + 20; y < horizon + 24; y++) { px(lx, y, ink); px(lx + 1, y, ochre[0]); px(lx + 2, y, ochre[1]); px(lx + 3, y, ink); }   // legs into the water
+    for (let y = 0; y < horizon + 10; y++) for (let x = 90; x < 260; x++) {
+      if (!heron(x, y)) continue;
+      // Value: lit from upper right (the bulb), three bands, dithered only at the band edges.
+      const v = 0.62 - (y - cy) / 60 + (x - cx) / 160 - (inTail(x, y) && !inBody(x, y) ? 0.25 : 0);
+      px(x, y, body[band(Math.max(0, Math.min(0.99, v)), 4, x, y, 0.3)]);
     }
-    // #236 (critic): scattered flake chips read as brown spots all over the painting. Gathered instead into
-    // damp: drips of bare wall running down from a few points, and a ragged band of grime and flaking along
-    // the lower edge, in 2-texel blocks at this density. Together 15-30% of the mural.
-    const d = g.getImageData(0, 0, W2, H2);
-    const at = (x, y) => (y * W2 + x) * 4;
-    const bare = (x, y) => { for (let k = 0; k < 4; k++) { const X = x * 2 + (k & 1), Y = y * 2 + (k >> 1); if (X >= 0 && X < W2 && Y >= 0 && Y < H2) d.data[at(X, Y) + 3] = 0; } };
-    const dirt = (x, y) => { for (let k = 0; k < 4; k++) { const X = x * 2 + (k & 1), Y = y * 2 + (k >> 1); if (X >= 0 && X < W2 && Y >= 0 && Y < H2 && d.data[at(X, Y) + 3]) { const i = at(X, Y); d.data[i] = 0x2a; d.data[i + 1] = 0x20; d.data[i + 2] = 0x18; } } };
-    for (let i = 0; i < 16; i++) {                       // drips: start part-way down, run to the grime band
-      const x = 6 + Math.floor(r() * (w - 12)), y0 = 20 + Math.floor(r() * 40);
-      for (let y = y0; y < h; y++) { bare(x, y); if (y > y0 + 3) bare(x + 1, y); if (y > y0 + 10 && r() < 0.5) dirt(x + 2, y); }
+    for (let y = 1; y < horizon + 10; y++) for (let x = 90; x < 260; x++) if (!heron(x, y) && (heron(x + 1, y) || heron(x - 1, y) || heron(x, y + 1) || heron(x, y - 1))) px(x, y, ink);
+    // Feathers: crisp strokes down the wing in the shadow band, a lit edge along the back.
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 7; k++) {
+      const fx = cx - 30 + k * 9 + row * 3, fy = cy - 10 + row * 7;
+      for (let j = 0; j < 6; j++) if (inBody(fx + j * 0.4, fy + j) ) px(Math.round(fx + j * 0.4), fy + j, j === 0 ? body[3] : body[1]);
     }
-    for (let x = 0; x < w; x += 2) {                      // lower edge: ragged in steps
-      const top = h - 10 - Math.floor(r() * 10);
-      for (let y = top; y < h; y++) for (let k = 0; k < 2; k++) { if (y > top + 5 && r() < 0.6) bare(x + k, y); else dirt(x + k, y); }
+    for (let y = 1; y < horizon; y++) for (let x = 90; x < 260; x++) if (heron(x, y) && !heron(x, y - 1) && !inTail(x, y)) { px(x, y + 1, body[3]); }
+    for (let k = 0; k < 34; k++) { const y = cy - 70 + Math.round(k * 0.12); px(cx + 42 + k, y, ochre[1]); px(cx + 42 + k, y + 1, ochre[0]); px(cx + 42 + k, y + 2, ink); }   // bill
+    px(cx + 35, cy - 70, ink); px(cx + 36, cy - 70, ink); px(cx + 35, cy - 71, '#e0dcd0');   // eye
+    for (let k = 0; k < 14; k++) { px(cx + 26 - k, cy - 72 - Math.round(k * 0.3), ink); px(cx + 26 - k, cy - 71 - Math.round(k * 0.3), body[0]); }   // the crest plume
+    // Lettering under the painting: CABBAGETOWN in the 5x7 sign font at 2 texels per font pixel, ochre.
+    const word = 'CABBAGETOWN', ox = Math.floor((W - word.length * 12 * 2 / 2) / 2), oy = H - 24;
+    [...word].forEach((ch, i) => { const f = FONT_MURAL[ch]; if (!f) return; for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) if (f[gy * 5 + gx] === '1') for (let k = 0; k < 4; k++) px(ox + i * 12 + gx * 2 + (k & 1), oy + gy * 2 + (k >> 1), ochre[gy < 3 ? 1 : 0]); });
+    // Painted border, 2 texels: ochre over ink.
+    for (let x = 4; x < W - 4; x++) { px(x, 4, ink); px(x, 5, ochre[0]); px(x, H - 6, ochre[0]); px(x, H - 5, ink); }
+    for (let y = 4; y < H - 4; y++) { px(4, y, ink); px(5, y, ochre[0]); px(W - 6, y, ochre[0]); px(W - 5, y, ink); }
+    // A tag sprayed over the lower right corner: a 2-texel red stroke with a dark drop shadow.
+    for (let k = 0; k < 52; k++) { const x = 300 + k, y = 156 + Math.round(Math.sin(k * 0.3) * 8); px(x + 1, y + 1, ink); px(x, y, '#7a2018'); px(x, y + 1, '#7a2018'); }
+    // Damp: bare-wall drips (alpha-cut) from a few points, and a ragged grime band along the bottom, in 2-texel blocks.
+    const d = g.getImageData(0, 0, W, H), at = (x, y) => (y * W + x) * 4;
+    const bare = (x, y) => { for (let k = 0; k < 4; k++) { const X = x + (k & 1), Y = y + (k >> 1); if (X >= 0 && X < W && Y >= 0 && Y < H) d.data[at(X, Y) + 3] = 0; } };
+    const dirt = (x, y) => { for (let k = 0; k < 4; k++) { const X = x + (k & 1), Y = y + (k >> 1); if (X >= 0 && X < W && Y >= 0 && Y < H && d.data[at(X, Y) + 3]) { const i = at(X, Y); d.data[i] = 0x24; d.data[i + 1] = 0x1c; d.data[i + 2] = 0x1a; } } };
+    for (let i = 0; i < 12; i++) {
+      const x = 12 + Math.floor(r() * (W - 24)) & ~1, y0 = 40 + Math.floor(r() * 80) & ~1;
+      for (let y = y0; y < H; y += 2) { bare(x, y); if (y > y0 + 8) bare(x + 2, y); if (y > y0 + 20 && r() < 0.5) dirt(x + 4, y); }
     }
+    for (let x = 0; x < W; x += 2) { const top = H - 14 - (Math.floor(r() * 8) * 2); for (let y = top; y < H; y += 2) { if (y > top + 8 && r() < 0.6) bare(x, y); else dirt(x, y); } }
     g.putImageData(d, 0, 0);
   }, { seed: 2182, alpha: true });
 }
+const FONT_MURAL = {
+  C: '01111100001000010000100001000001111', A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110',
+  G: '01111100001000010111100011000101111', E: '11111100001000011110100001000011111', T: '11111001000010000100001000010000100',
+  O: '01110100011000110001100011000101110', W: '10001100011000110101101011101110001', N: '10001110011010110011100011000110001',
+};
 
 /** Vault (ceiling), 64 x 64 texels: darker concrete, soot, rust drip stains. */
 export function sewerVaultTexture() {
@@ -283,7 +288,7 @@ export function addSewerLightsR2(scene, { cellToWorld, ceiling = 3.2 }) {
   };
   const lights = {
     culvert: lamp('sewer:culvert-sodium', { x: 21, y: 36 }, { color: P.practicalWarm.hex, intensity: 34, distance: 8 }),
-    exit: lamp('sewer:exit-sodium', { x: 58, y: 42.5 }, { color: P.practicalWarm.hex, intensity: 30, distance: 8, offset: [1.3, 0] }),
+    exit: lamp('sewer:exit-sodium', { x: 58, y: 43.3 }, { color: P.practicalWarm.hex, intensity: 30, distance: 8, offset: [0.55, 0] }),   // #270: over the ladder, so it stands dark against the pool
     junction: lamp('sewer:junction-vent', { x: 34.2, y: 10 }, { color: P.coldFill.hex, intensity: 12, distance: 10, angleDeg: 22, height: ceiling - 0.03, shade: false }),
   };
   // #236 (critic): the culvert's walls fell to #1a1030, one value plane. A cold edge light low over the water
