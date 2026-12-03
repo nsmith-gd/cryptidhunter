@@ -25,6 +25,7 @@ test('every page vite builds exists and is committed', () => {
   const cfg = readFileSync('vite.config.js', 'utf8');
   const pages = [...cfg.matchAll(/new URL\('\.\/([^']+\.html)'/g)].map((m) => m[1]);
   assert.ok(pages.includes('index.html') && pages.includes('tunnel.html'), 'the game and Level 1 pages are build inputs');
+  assert.ok(pages.includes('developer.html'), 'the Developer page (#221: the quick test and the gyms) is a build input');
   const missing = pages.filter((p) => !existsSync(p) || !tracked.includes(p));
   assert.deepEqual(missing, [], `build inputs missing or not committed: ${missing.join(', ')}`);
 });
