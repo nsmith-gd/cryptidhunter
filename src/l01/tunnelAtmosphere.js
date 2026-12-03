@@ -10,7 +10,7 @@ import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 //                  (as you arrive from the stair), so anything standing in the junction is a silhouette
 //                  against it; it stutters now and then
 //   exit shaft     cold daylight down the ladder shaft from the street hatch
-//   fog            the far end of every run dissolves to the night floor (#0c0b1e, the darkest colour)
+//   fog            the far end of every run dissolves to a cold grey-green haze (#226, TUNNEL_GRADE)
 //
 // LOOK ONLY: none of this may change the creature's senses or how a photo is exposed. Every light here
 // is switched on only while the frame is drawn (show() / hide() around the render), and the torch takes
@@ -22,11 +22,41 @@ export const ATMOSPHERE = {
   fill: 1,                                                           // #220: no extra fill; the lamps and practicals light the walls, the rest falls to #141a40
   torch: { boost: 0.45,  // #220: the hotspot on a pale wall tops out near #c8a888 (was 1.7)
     color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
-  fog: { color: '#141a40', density: 0.045 },                        // far ends dissolve to the ultramarine shadow (#220: bible haze)
+  fog: { color: '#1a1f22', density: 0.045 },                        // #226: far ends dissolve to a cold grey-green haze (was #141a40 ultramarine)
   collapse: { color: '#b8c8f0', intensity: 30, distance: 11, angleDeg: 14, shaft: 0.16 },   // cold daylight through the rubble
   junctionLamp: { cell: { x: 32, y: 12 }, color: '#f0b040', intensity: 12, distance: 10, decay: 1.8 },   // the dying work lamp behind the junction
   exit: { color: '#c8d8ff' },                                        // the exit shaft's sky light, recoloured to cold daylight
 };
+
+// #226 The tunnel grade without the purple (director: the darks should read as wet brick and concrete). The
+// look bible's night is ultramarine-violet; down here it reads as purple murk, so the tunnels get their own
+// grade, in line with the beat lights' cold haze (BEAT_FOG #1a1f28): a cold grey-green haze, ambient from a
+// grey-green vault down to a brick-brown floor, a cold white key (not lavender), and the picture's darkest
+// value and vignette a cold slate (#101820: blue above green above red, so it can't read violet). Key lights
+// stay warm sodium or cold white. Look only: colours of look-only lights, fog and the post; nothing the
+// creature or the photo meter reads.
+export const TUNNEL_GRADE = {
+  haze: '#1a1f22',
+  ambient: { sky: '#232825', ground: '#2a1e18' },
+  coldKey: { sky: '#aab6b8', ground: '#2a1e18' },
+  coldWhite: '#c8d4d8',                 // cold practicals (vents, drains) that were the bible's lavender fill
+  floorRGB: [16, 24, 32],               // the darkest pixel, on the 5-bit grid
+  vignette: '#101820',
+};
+
+/** Apply TUNNEL_GRADE: fog and background, the hemisphere ambient and cold key, cold lights, and the post's
+ *  darkest value and vignette tint. Any argument may be null. */
+export function applyTunnelGrade({ scene = null, ambient = null, coldKey = null, coldLights = [], post = null } = {}) {
+  const G = TUNNEL_GRADE;
+  if (scene?.fog) scene.fog.color.set(G.haze);
+  if (scene?.background?.isColor) scene.background.set(G.haze);
+  if (ambient) { ambient.color.set(G.ambient.sky); ambient.groundColor.set(G.ambient.ground); }
+  if (coldKey) { coldKey.color.set(G.coldKey.sky); coldKey.groundColor.set(G.coldKey.ground); }
+  for (const l of coldLights) if (l) l.color.set(G.coldWhite);
+  const u = post?.material?.uniforms;
+  if (u?.uFloor) u.uFloor.value.set(...G.floorRGB.map((v) => v / 255));
+  if (u?.uVigTint) u.uVigTint.value.set(G.vignette);
+}
 
 // Framed reference cameras (#208): the four stills, the same every round. cell + eye height + where to look.
 export const TUNNEL_LOOK_CAMERAS = [

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pixelMaterial } from '../art/pixelTex.js';
+import { withRim, trackNearestPractical } from './tunnelMonsterRim.js';
 import { tmEarTexture, tmHideTexture, tmChestTexture, tmFaceTexture, tmBevelTexture, tmFurBaseTexture, tmFurShellTexture, TM_GUM, TM_HAIR, TM_FUR } from '../art/tunnelMonsterTex.js';
 
 // The Cabbagetown Tunnel Monster, art round 1 (#190): candidate A, "the Knuckler", redrawn after
@@ -58,7 +59,9 @@ function mats() {
   // the furrow and planes catch the lamp and the torch separately. Self-lit floor only on the lit side.
   const brow = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0x0c080c, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
   // Needle fangs: vertex colours from a dirty root up to #e0dcd0 tips.
-  const tooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, flatShading: true });
+  // #234 (look critic: the teeth clipped to near-white and outshone the eyes): rough, no wet sheen, and a
+  // dimmer paint, so lit tips land on #c8c0b0 with #e0dcd0 the brightest pixel.
+  const tooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
   const gum = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.5, flatShading: true });
   const mouth = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.9, side: THREE.DoubleSide });   // the throat: blood dark, never black
   // Eyes: emissive amber, unaffected by the tone curve, so they stay the brightest point in any light.
@@ -74,6 +77,8 @@ function mats() {
   const claw = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.4, flatShading: true });
   const ear = pixelMaterial(tmEarTexture(), { roughness: 0.85, flatShading: true });
   const ribRidge = new THREE.MeshStandardMaterial({ color: '#4a3a46', roughness: 0.85, flatShading: true });   // #232: the hide's lit band
+  // #234 rim pass: fur, shells, clumps and hide pick up the nearest warm practical on the silhouette.
+  for (const m of [hide, hideRep, furBody, furLimb, ...shellBody, ...shellLimb, clump, ear, bevel]) withRim(m);
   return { ear, ribRidge, hide, hideRep, chest, face, furBody, furLimb, shellBody, shellLimb, clump, bevel, finger, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
 }
 
@@ -89,6 +94,7 @@ function throughPost(hex, exposure = 3.2) {
   return [n >> 16, (n >> 8) & 255, n & 255].map((v) => acesInv(lin(Math.min(v, 247) / 255)) / exposure);
 }
 const FUR_SHELLS = 3;
+const TOOTH_TIP = '#a8987c';   // #234: paint; lit by the lamp it lands near #c8c0b0 on screen
 
 /** A per-position hash in 0..1, so seam vertices that share a position move together (no cracks). */
 const hj = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -190,7 +196,7 @@ function droop(geo, half, k) {
 /** A needle fang, base at y = 0 and tip at y = len: 4-sided, coloured root -> tip. */
 // #232 (look critic): capped at #c8c0b0 so the grin is never brighter than the lit brick; #5a3a2a grime at
 // the gum line; every few teeth a darker, older one (and some chipped short in the model).
-const ROOT = new THREE.Color('#5a3a2a'), TIP = new THREE.Color('#c8c0b0'), TIP_OLD = new THREE.Color('#8a7a62');
+const ROOT = new THREE.Color('#3a2420'), TIP = new THREE.Color(TOOTH_TIP), TIP_OLD = new THREE.Color('#5a5040');
 function fang(r, len, old = false) {
   const g = new THREE.ConeGeometry(r, len, 4).toNonIndexed(); g.translate(0, len / 2, 0);
   const p = g.attributes.position, c = new Float32Array(p.count * 3), col = new THREE.Color();
@@ -208,7 +214,7 @@ function fang(r, len, old = false) {
 // the socket (Toronto Tunnel 3). Their inner ends pull down and in toward the nose root in a scowl, and a
 // sunken wedge sits between them (the furrow). The top and front take the lit face band, the underside the
 // socket's night floor, so under the sodium key the brow reads at least 3:1 against the socket.
-const BROW_TOP = new THREE.Color('#6a5664'), BROW_FRONT = new THREE.Color('#4c3c4c'), BROW_UNDER = new THREE.Color('#0c0b1e');
+const BROW_TOP = new THREE.Color('#a88c78'), BROW_FRONT = new THREE.Color('#6a5444'), BROW_UNDER = new THREE.Color('#0c0b1e');
 function browRidge({ y = 0.104, proud = 0.038, surfZ }) {
   const pos = [], col = [];
   const quad = (a, b, c, d, shade) => { for (const v of [a, c, b, b, c, d]) { pos.push(v[0], v[1], v[2]); col.push(shade.r, shade.g, shade.b); } };
@@ -481,6 +487,7 @@ export function buildTunnelMonsterKnuckler() {
     hands.push(...parts);
   }
 
+  trackNearestPractical(ribs);   // #234: aim the rim at the nearest warm lamp each frame
   return { group: g, body: ribs, head: skull, features: [
     { name: 'red eyes', parts: eyes },
     { name: 'needle grin', parts: teeth },
