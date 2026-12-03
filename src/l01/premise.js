@@ -6,10 +6,11 @@ import { formatCAD } from '../economy/ledger.js';
 // tunnel briefing. Shown only on a brand-new career's first attempt (see showPremise); a Continue,
 // a reload mid-attempt and a retry after a blackout skip straight to the briefing.
 //
-//   1  The sighting     your neighbour's blurry phone photo from under the park stair
+//   1  The sighting     your neighbour's blurry phone photo from under the park stair (it followed them up)
 //   2  The offer        the Cabbagetown Crier: the editor will pay for a clear photograph (#164's newsletter)
 //   3  What you've got  $250 and a pack of hand-me-down gear (the kit, listed) and the trip cost
-//   4  The job          get the right photo (what "right" means) and find a way out
+//   4  The job          get the right photo (what "right" means), what the creature does now (#251:
+//                       aware of you, follows you, bolder if crowded, can hurt you), and the survival stakes
 // Click / Space / E advances; the last card hands over to the briefing.
 
 export const PREMISE = Object.freeze({ cards: 4, startCash: 25000 });
@@ -33,7 +34,8 @@ export function renderPremise(i, { sightingImg = '', cash = PREMISE.startCash } 
       <p>Mrs. Kowalczyk from two doors down holds out her phone. She was walking the dog past the old maintenance
       stair under the park, she says, when the dog froze and wouldn't move.</p>
       <p>Down in the dark at the bottom of the stair: <b>two pale eyes, too high off the ground for a raccoon.</b>
-      Then it was gone. "It <i>looked</i> at me," she says. "You're the one who's into all this. Go and see."</p>`);
+      "It <i>looked</i> at me," she says. "Then it followed us up the stair. I could hear it on the steps behind us,
+      all the way to the top." She hasn't walked the dog that way since. "You're the one who's into all this. Go and see."</p>`);
   }
   if (i === 2) {
     const kit = L01.kit.map((k) => `<li>${k}</li>`).join('');
@@ -51,21 +53,24 @@ export function renderPremise(i, { sightingImg = '', cash = PREMISE.startCash } 
     <p><b>The right photo</b> is a clear one: the creature in some light, big enough in the frame,
     and showing its head or something only it has. A blur of eyes in the dark won't sell; that's what
     Mrs. Kowalczyk already has.</p>
-    <p><b>Get back out.</b> The tunnels under the park run a long way. Keep fed, keep warm, keep your torch
-    handy, and read the old painted signs. If the way you came in doesn't stay open, find another.</p>
-    <p class="l01-premise-hint">It is shy: move quietly, keep your light off it, and let it come to the edge of the light.</p>`);
+    <p><b>It knows you're there.</b> It watches from the dark and follows you when your light is off; you'll
+    hear it behind you before you see it. Crowd it, corner it or linger unlit and it gets bolder: it rears up and
+    hisses, and if you don't back off it charges. <b>It can hurt you.</b></p>
+    <p class="l01-premise-hint">Your photo: stand still in a pool of light, torch off, and it may step out to the edge of it.</p>
+    <p><b>Get back out.</b> The tunnels run a long way, cold and wet. Hunger and thirst creep up, and if you ignore
+    them you'll end up on the floor. Read the old painted signs; if the way you came in doesn't stay open, find another.</p>`);
 }
 
 export const PREMISE_CSS = `
 .l01-premise { max-width: 520px; background: #14120f; color: #e6dfcc; padding: 18px 22px; text-align: left; font: 14px Georgia, serif; line-height: 1.55; box-shadow: 0 0 40px #000; border: 1px solid #3a3226; }
 .l01-premise p { margin: 8px 0; }
-.l01-premise-kicker { font: 11px monospace; letter-spacing: 3px; color: #a89670; }
+.l01-premise-kicker { font: 13px monospace; letter-spacing: 3px; color: #a89670; }
 .l01-premise-head { font: bold 21px Georgia, serif; margin: 6px 0 10px; color: #f4ecd6; }
-.l01-premise-phone { position: relative; margin: 6px auto 10px; width: 56%; padding: 10px 8px 22px; background: #1e1e22; border-radius: 14px; border: 2px solid #3c3c44; }
+.l01-premise-phone { position: relative; margin: 6px auto 10px; width: 56%; padding: 10px 8px 24px; background: #1e1e22; border-radius: 14px; border: 2px solid #3c3c44; }
 .l01-premise-phone img { width: 100%; max-height: 150px; object-fit: cover; image-rendering: pixelated; filter: grayscale(0.4) contrast(1.15) blur(0.6px); display: block; }
-.l01-premise-phone span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 10px monospace; color: #8a8a96; }
+.l01-premise-phone span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 13px monospace; color: #8a8a96; }
 .l01-premise-kit { columns: 2; margin: 6px 0 8px; padding-left: 20px; font: 13px monospace; color: #d6cfb8; }
 .l01-premise-hint { font-style: italic; color: #b8ae96; }
 
-.l01-premise-next { margin-top: 12px; font: 12px monospace; color: #ffd88a; text-align: right; }
+.l01-premise-next { margin-top: 12px; font: 13px monospace; color: #ffd88a; text-align: right; }
 `;
