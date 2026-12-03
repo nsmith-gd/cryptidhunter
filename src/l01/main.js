@@ -298,9 +298,9 @@ const ambience = new TunnelAmbience({ sound, rand: stream('l01-ambience'), synth
 // #228 The bed varied by area (pump hum, grate traffic and wind, culvert water, steam, exit-shaft air)
 // and the street above before you're down the stair (premise cards and briefing too, so it ticks on a
 // timer, not the sim). Interaction sounds: every action makes one (interactionSounds.js).
-const areaSounds = new AreaSounds({ sound, rand: stream('l01-area') });
+const areaSounds = new AreaSounds({ sound, rand: stream('l01-area'), grid: layout.grid });   // #214 heard down the tunnels, by walking distance
 const isDown = () => collapsed || player.position.z > cellToWorld(PLACES.start).z + 2;
-setInterval(() => areaSounds.update({ pos: player.position, down: isDown(), collapsed }), 250);
+setInterval(() => areaSounds.update({ pos: player.position, down: isDown(), collapsed, warming: !!thermo.nearHeat }), 250);
 const fx = makeInteractionSounds({ ctx: () => sound.ctx, dest: () => sound.out('effects') });
 sound.whenReady(() => sound.load('ladder', 'rungs'));
 // #243 Rats along the wall feet and a bat roost at the painted junction: they startle at you, never
@@ -320,7 +320,7 @@ const audioDebug = q.get('audio') === 'debug' ? (() => {
   return (dt) => { if ((t -= dt) > 0) return; t = 0.25;
     const rows = sound.playing(), ctx = sound.ctx ? sound.ctx.state : 'waiting for a click or key';
     el.textContent = `AUDIO ${ctx} · ${rows.length} playing · drips ${ambience.dense ? 'dense' : 'normal'}\n` + 'pri cue/file                 bus       vol\n' +
-      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
+      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + `landmarks by tunnel (#214)\n${areaSounds.lines()}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
 })() : null;
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
