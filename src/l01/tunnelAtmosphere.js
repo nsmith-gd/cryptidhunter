@@ -20,7 +20,10 @@ import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 
 export const ATMOSPHERE = {
   exposure: 2.8,                                                     // #220: back to #216's 2.8 (darker is scarier)
-  fill: 1,                                                           // #220: no extra fill; the lamps and practicals light the walls, the rest falls to #141a40
+  // #250 (director r6: "better lighting"; bible: 60-75% of a night frame under a quarter brightness, round 6 sat at
+  // 87-98%): the look-only fill is lifted (x40 of the 0.12 gameplay ambient, slate sky/ground below) so the brick between pools reads in low mid-tones instead of a void.
+  // Look only: fear, the photo meter and the creature still see the gameplay ambient.
+  fill: Number(new URLSearchParams(globalThis.location?.search ?? '').get('fill')) || 40,
   torch: { boost: 0.45,  // #220: the hotspot on a pale wall tops out near #c8a888 (was 1.7)
     color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
   fog: { color: '#1a1f22', density: 0.045 },                        // #226: far ends dissolve to a cold grey-green haze (was #141a40 ultramarine)
@@ -38,7 +41,7 @@ export const ATMOSPHERE = {
 // creature or the photo meter reads.
 export const TUNNEL_GRADE = {
   haze: '#141a40',                      // #244 (critic r5): darks ultramarine, not teal-grey (blue, not #226's violet)
-  ambient: { sky: '#1a2040', ground: '#141a40' },   // #244: fill leans ultramarine
+  ambient: { sky: '#343a58', ground: '#2a2a48' },   // #244: fill leans ultramarine. #250: a cold blue sky side (look-only fill x ATMOSPHERE.fill) so the brick between pools reads in low mid-tones
   coldKey: { sky: '#aab6b8', ground: '#2a1e18' },
   coldWhite: '#c8d4d8',                 // cold practicals (vents, drains) that were the bible's lavender fill
   floorRGB: [16, 16, 40],               // #244: the darkest pixel leans blue (B well above R and G)               // the darkest pixel, on the 5-bit grid
