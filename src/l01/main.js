@@ -435,7 +435,7 @@ const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, cam
   } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
-const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12,
+const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12, liveCheck: true,   // #287 the live line
   evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
   onPhoto: (r) => {
     log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
@@ -445,6 +445,21 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
       creature.photographed();
       log('first-photo', { grade: g?.grade ?? null, gradeName: g?.name ?? null, Q: rec?.quality.Q ?? null, distance: +r.distance.toFixed(1) });
       photoHint(0);
+    }
+    // #287 A shot that clears the level: grade 2+ with its head and eyes readable (the debrief's own rule).
+    const rec = r.subject && photo.records.filter((x) => x.kind === 'creature').at(-1), g = rec && gradeOf(rec.quality.Q);
+    if (g && g.grade >= 2 && !levelPhotoDone) {
+      if (rec.quality.diagnostic) {
+        levelPhotoDone = true;
+        toast(`That's the shot. Grade: ${g.name}, its head and eyes are clear. This photo clears the level: now find the way out.`, 7, 4);
+        log('level-photo', { grade: g.grade, gradeName: g.name, Q: rec.quality.Q });
+      } else {
+        const q = rec.quality, missing = !q.problems.length ? 'its head and eyes aren\'t clear enough to say what it is'
+          : q.problems.some((x) => /^Too dark/.test(x)) ? 'its head is too dark to make out: get light on it'
+          : q.problems.some((x) => /^Too small/.test(x)) ? 'it\'s too small in the frame to make out its head: get closer'
+          : 'its head isn\'t in the shot';
+        toast(`Grade: ${g.name}, but ${missing}. This one doesn't clear the level: get its head and eyes clear.`, 6, 3);
+      }
     }
     checkpoint('photo');   // #194: the frame and its evidence record go into the open attempt
   } });
@@ -470,6 +485,7 @@ const photoHintEl = Object.assign(document.createElement('div'), { id: 'l01-phot
 Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', font: 'bold clamp(17px, 1.9vh, 36px) monospace', color: '#fff2c0', textShadow: '1px 1px 0 #0c0b1e', background: 'rgba(12, 11, 30, 0.86)', padding: '6px 16px', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s', zIndex: 5 });
 document.body.append(photoHintEl);
 let photoHintLeft = 0;
+let levelPhotoDone = false;   // #287 a photo that clears the level is on the roll
 function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
 
 // ---- #200 the bluff charge: warning, charge, swipe ---------------------------------------------------
@@ -606,8 +622,9 @@ document.head.append(css);
 const el = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; document.body.append(e); return e; };
 const hud = el('l01-hud'), warnEl = el('l01-warn'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), packEl = el('l01-pack'), notesEl = el('l01-notes');
 el('l01-cross');
-let toastTimer = 0;
-function toast(text, secs = 4) { toastEl.textContent = text; toastEl.style.opacity = '1'; toastTimer = secs; }
+let toastTimer = 0, toastLock = 0;
+// lock: keep this message up for at least `lock` seconds; other toasts meanwhile are dropped (#287: the clearing photo).
+function toast(text, secs = 4, lock = 0) { if (toastLock > 0 && !lock) return; toastEl.textContent = text; toastEl.style.opacity = '1'; toastTimer = secs; toastLock = lock; }
 
 function renderHud() {
   const e = nutrition.energy, core = thermo.core;
@@ -622,6 +639,7 @@ function renderHud() {
   { const b = flashlight.battery; h += `${lbl('FLASHLIGHT')}${bar(b * 100, b > 0.5 ? '#ffd88a' : b > TEACH126.hints.torchLow ? '#dc6' : '#e64')} ${flashlight.batteryLife === Infinity ? 'full' : `${Math.round(b * 100)}%`}${flashlight.on ? '' : ' · off'} · spare ×${flashlight.spares}${flashlight.spares ? ' (R)' : ''}<br>`; }
   { const l = packLitres(packState()), cap = TEACH126.pack.capacity; h += `${lbl('PACK')}${bar(l / cap * 100, l / cap < TEACH126.pack.nearlyFull ? '#a9a' : '#dc6')} ${l.toFixed(1)} / ${cap} L<br>`; }
   { const d = new THREE.Vector3(); camera.getWorldDirection(d); h += `<span id="l01-compass">COMPASS ${compassStrip(bearingDeg(d.x, d.z))}</span><br>`; }
+  h += levelPhotoDone ? `<span id="l01-goal" style="color:#9dff9a">GOAL ✓ clear photo · now find the way out</span><br>` : `<span id="l01-goal">GOAL photograph it: head and eyes clear</span><br>`;   // #287
   if (health < 100 || draining) h += `${lbl('HEALTH')}${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
   hud.innerHTML = h; hud.appendChild(torchSlot);   // the torch badge rides under the meters (#113)
   // Warnings name their cause (GDD 2.11).
@@ -966,6 +984,7 @@ function restoreCheckpoint() {
     photo.log = (cp.photo.log ?? []).map((e) => { const ev = photo.records.find((x) => x.id === e.evidenceId) ?? null; return { ...e, thumb: e.thumb ?? ev?.thumb ?? null, evidence: ev }; });
     photo.renderFilm();
     if (photo.records.some((x) => x.kind === 'creature')) creature.photographed?.();   // #188: you already have your first creature photo
+    if (photo.records.some((x) => x.kind === 'creature' && x.quality?.diagnostic && gradeOf(x.quality.Q).grade >= 2)) levelPhotoDone = true;   // #287
   }
   // #252 back where you left off: the spot (or the nearest safe floor), facing, meters, torch, the stair.
   if (cp.where) {
@@ -1210,6 +1229,7 @@ function present(dt) {
   audio.stare(dt);               // #198 its breathing and footsteps while it stalks you (the stare is now #213's scrapes)
   voice.update(dt);              // #213 "it noticed you" and the edge-of-light scrapes
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * shakeScale * Math.max(0, shake); }
+  if (toastLock > 0) toastLock -= dt;
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
   pickTarget();
   highlight.update(dt);
