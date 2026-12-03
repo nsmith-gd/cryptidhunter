@@ -29,7 +29,7 @@ const state = () => page.evaluate(() => {
   return { stage: L.overlayStage, cash: L.career.ledger.cash, resumed: L.entry.resumed, charged: L.entry.charged, attempt: L.entry.attemptId, retries: L.career.s.open?.retries,
     attempts: L.career.s.attempts, lunchInPack: L.pack.lunch, packedLunch: L.nutrition.food.packedLunch, lunchOnFloor: L.map.props.lunch.visible,
     photos: L.photo.log.length, film: L.photo.film, records: L.photo.records.length, restored: L.restored,
-    brief: document.querySelector('#l01-overlay').innerText.replace(/\s+/g, ' ').slice(0, 120) };
+    brief: document.querySelector('#l01-overlay').innerText.replace(/\s+/g, ' ').slice(0, 700) };
 });
 const play = () => page.evaluate(() => { const L = __l01; while (L.overlayStage === 'setup') document.querySelector('#l01-overlay').click();
   L.renderer.setAnimationLoop(null); L.input.locked = true; document.querySelector('#l01-overlay').classList.add('hidden'); });
@@ -72,7 +72,7 @@ try {
   const s2 = await state();
   await page.screenshot({ path: `${out}/02-continue-briefing-pack-and-camera-kept.png` });
   check('Continue: the briefing (no premise), no second charge, same attempt and retries', s2.stage === 'brief' && s2.resumed && s2.charged === 0 && s2.cash === s1.cash && s2.attempt === s1.attempt && s2.retries === s1.retries && s2.attempts === 1, s2);
-  check('the lunch is still in your pack (and not back on the floor), the photo still on the roll', s2.restored && s2.lunchInPack && s2.packedLunch === s1.packedLunch && !s2.lunchOnFloor && s2.photos === 1 && s2.film === 11 && /as you left them/.test(s2.brief), s2);
+  check("the lunch is still in your pack (and not back on the floor), the photo still on the roll", s2.restored && s2.lunchInPack && s2.packedLunch === s1.packedLunch && !s2.lunchOnFloor && s2.photos === 1 && s2.film === 11 && /as you left them/.test(s2.brief), { restored: s2.restored, lunch: s2.lunchInPack, photos: s2.photos, film: s2.film, brief: s2.brief.slice(s2.brief.indexOf("Back at")) });
   await play();
   await page.evaluate(() => { for (let i = 0; i < 10; i++) __l01.sim.step(); __l01.sim.frame(0); });
   await page.screenshot({ path: `${out}/03-in-the-tunnel-pack-line.png` });

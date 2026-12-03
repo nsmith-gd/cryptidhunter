@@ -509,7 +509,7 @@ function restoreCheckpoint() {
     photo.log = (cp.photo.log ?? []).map((e) => { const ev = photo.records.find((x) => x.id === e.evidenceId) ?? null; return { ...e, thumb: e.thumb ?? ev?.thumb ?? null, evidence: ev }; });
     photo.renderFilm();
   }
-  log('checkpoint-restored', { attemptId: o.id, savedAt: cp.at, why: cp.why, photos: photo.log.length, records: photo.records.length });
+  trace.push({ t: 0, type: 'checkpoint-restored', attemptId: o.id, savedAt: cp.at, why: cp.why, photos: photo.log.length, records: photo.records.length });   // (not log(): the gym panel isn't built yet)
   return true;
 }
 const restored = restoreCheckpoint();
