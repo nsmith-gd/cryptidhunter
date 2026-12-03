@@ -6,7 +6,8 @@ import { PixelPipeline } from '../render/pixelPipeline.js';
 import { floorTexture, vaultTexture } from '../l01/tunnelMap.js';
 import { CANDIDATES, buildCandidate } from '../l01/creatureCandidates.js';
 import { LOOK, LookPost } from '../art/look.js';
-import { bandSpotFalloff, bandedVolume } from '../art/bandedLights.js';
+import { bandSpotFalloff, fadingBandedVolume } from '../art/bandedLights.js';
+import { lightVolume } from '../art/look.js';
 bandSpotFalloff(4);   // #196: lamp pools and the torch in hard posterised rings
 
 // Creature lookdev gym (#173): gyms/creature.html. A short straight slice of the Level 1 tunnel with
@@ -49,16 +50,18 @@ pixels.onResize((w, h) => look.setSize(w, h));
 // blocky 2-6 texel damp and soot clumps, thickest at the floor. 16 texels/m like the Level 1 brick.
 // Local to the creature scene: the shared tunnel material set (#206) owns the Level 1 brick.
 function captureBrickTexture() {
-  return pixelTexture('cg-brick-r2', 32, 52, (g, px, r, w, h) => {
-    g.fillStyle = '#0e0f24'; g.fillRect(0, 0, w, h);                       // 1-texel dark breaks (#141a40 once lit)
-    const pal = ['#6a2a1a', '#5e2818', '#542616', '#4a2a1a', '#3a2a1a'];
-    const accent = '#7a2018';                                              // a rare saturated brick (accent budget)
+  // Round 3 (#219): brick and rust, not pink: #6a2a1a bodies with rust-brown variants, lit edges up to
+  // #8a4a2a, 1-texel #141a40 mortar; grime only in the bottom 30% and at the corners.
+  return pixelTexture('cg-brick-r3', 32, 52, (g, px, r, w, h) => {
+    g.fillStyle = '#141a40'; g.fillRect(0, 0, w, h);                       // 1-texel ultramarine mortar
+    const pal = ['#6a2a1a', '#6a2a1a', '#5a2a18', '#6a3a22', '#4a2a1a'];
+    const accent = '#7a3a22';                                              // a rusty brick now and then
     for (let row = 0; row < 13; row++) {
       const off = row % 2 ? 4 : 0;
       for (let b = -1; b < 4; b++) {
         const x0 = b * 8 + off, y0 = row * 4, c = r() < 0.05 ? accent : pal[Math.floor(r() * pal.length)];
         for (let y = 0; y < 3; y++) for (let x = 0; x < 7; x++) px(x0 + x, y0 + y, c);
-        for (let x = 0; x < 6; x++) px(x0 + x, y0, '#7a3a26');             // 1-texel lit top edge
+        for (let x = 0; x < 6; x++) px(x0 + x, y0, '#8a4a2a');             // 1-texel lit top edge (rust)
         for (let x = 1; x < 7; x++) px(x0 + x, y0 + 2, '#3a2a1a');         // umber underside
         if (r() < 0.3) px(x0 + 1 + Math.floor(r() * 5), y0 + 1, '#3a2a1a'); // chips
       }
@@ -67,15 +70,12 @@ function captureBrickTexture() {
     const grime = ['#2a2018', '#1e1a2a', '#3a2a1a', '#241c30'];
     for (let i = 0; i < 34; i++) {
       const bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 3);
-      const y = h - 1 - Math.floor(Math.pow(r(), 1.8) * 15), x = Math.floor(r() * w), c = grime[Math.floor(r() * grime.length)];
+      const y = h - 1 - Math.floor(Math.pow(r(), 1.8) * 15), x = Math.floor(r() * w), c = grime[Math.floor(r() * grime.length)];   // bottom 30% (15 of 52 rows)
       for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) if (y - yy >= 0) px(x + xx, y - yy, c);
     }
     for (let x = 0; x < w; x++) { px(x, h - 1, '#1e1a2a'); if (r() < 0.6) px(x, h - 2, '#2a2018'); }   // the wet tide line at the floor
-    // Seepage: a few dark runs from the vault, 1-2 texels wide, blocky steps.
-    for (let i = 0; i < 3; i++) {
-      let x = Math.floor(r() * w); const len = 6 + Math.floor(r() * 14);
-      for (let y = 0; y < len; y++) { px(x, y, '#241c30'); if (r() < 0.4) px(x + 1, y, '#241c30'); if (r() < 0.1) x += 1; }
-    }
+    // Edges: a blocky soot band along the vault corner (the top row of bricks), thin and broken.
+    for (let x = 0; x < w; x++) if (r() < 0.45) { px(x, 1, '#241c30'); if (r() < 0.4) px(x, 2, '#241c30'); }
   }, { seed: 196 });
 }
 
@@ -136,15 +136,33 @@ rigs.dark.userData.place = () => {};
   const hemi = new THREE.HemisphereLight(P.violetAmbient.hex, P.ultramarineShadow.hex, 1.4);
   const key = new THREE.DirectionalLight(P.coldFill.hex, 1.6); key.position.set(-3, 1.6, 3); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
-  const wash = new THREE.DirectionalLight(P.coldFill.hex, 0.7); wash.position.set(2.5, 3, 6);   // cold key raking the left wall down the tunnel
+  const wash = new THREE.DirectionalLight(P.coldFill.hex, 0.35); wash.position.set(2.5, 3, 6);   // cold key raking the left wall down the tunnel (#219: halved; the tubes carry the far end)
   const sodium = new THREE.SpotLight(P.practicalWarm.hex, 30, 9, THREE.MathUtils.degToRad(30), 1, 2);   // penumbra 1: four even rings
   sodium.position.set(1.0, 2.7, -1.0); sodium.target.position.set(1.0, 0, -1.0); sodium.castShadow = true;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: P.warmHot.hex, toneMapped: false })); bulb.position.set(1.0, 2.62, -1.0);
+  // #219: the bulb core lands on #fff2c0 after the post's exposure and ACES (set in linear, pre-compensated
+  // like the creature's eyes), never #ffffff.
+  const bulbMat = new THREE.MeshBasicMaterial({ toneMapped: false }); bulbMat.color.setRGB(1.2, 0.62, 0.17);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), bulbMat); bulb.position.set(1.0, 2.62, -1.0);
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 8, 1, true), new THREE.MeshStandardMaterial({ color: P.umberShadow.hex, roughness: 0.9, side: THREE.DoubleSide }));
   shade.position.set(1.0, 2.68, -1.0);
-  const cone = bandedVolume({ color: P.sodiumMid.hex, length: 2.6, radiusTop: 0.14, radiusBottom: 1.4, opacity: 0.12, sides: 10 }, 4);
+  // #219: the lamp cone as the Zellers lamp: #c89a20 in the throat stepping to #8a6010, 0.075 at the source (about 0.25 on screen after the post's exposure)
+  // and fading to nothing before the floor, in hard bands the dither breaks up.
+  const cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, length: 2.62, radiusTop: 0.14, radiusBottom: 1.4, opacity: 0.075, sides: 10 }, 5);
   cone.position.set(1.0, 2.66, -1.0);
-  rigs.sheet.add(hemi, key, key.target, wash, wash.target, sodium, sodium.target, bulb, shade, cone);
+  // #219: a real cold source down the tunnel instead of a soft blue glow: two hard-edged fluorescent tubes
+  // on the vault (#d8e4ff emitters) each with a cold light and a straight-sided additive shaft, at 5 m and
+  // 11 m behind the creature, so the corridor steps back through the #141a40 haze in value planes.
+  const tubes = new THREE.Group(); tubes.name = 'fluorescents';
+  for (const [dz, power] of [[-5, 6], [-11, 5]]) {
+    const tubeMat = new THREE.MeshBasicMaterial({ toneMapped: false }); tubeMat.color.setRGB(0.3, 0.36, 0.62);   // #d8e4ff-ish after the post
+    const tube = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.2), tubeMat); tube.position.set(-0.9, CEIL - 0.06, dz);
+    const fix = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 1.3), new THREE.MeshStandardMaterial({ color: P.lavenderAppliance.hex, roughness: 0.9 })); fix.position.set(-0.9, CEIL - 0.02, dz);
+    const light = new THREE.PointLight(P.coldFill.hex, power, 7, 2); light.position.set(-0.9, CEIL - 0.3, dz);
+    const shaft = lightVolume({ color: P.moonShaft.hex, length: CEIL - 0.08, radiusTop: 0.42, radiusBottom: 0.48, opacity: 0.12, sides: 4 });
+    shaft.rotation.y = Math.PI / 4; shaft.scale.set(0.35, 1, 1.6); shaft.position.set(-0.9, CEIL - 0.08, dz);
+    tubes.add(tube, fix, light, shaft);
+  }
+  rigs.sheet.add(hemi, key, key.target, wash, wash.target, sodium, sodium.target, bulb, shade, cone, tubes);
   rigs.sheet.userData.place = (z) => { rigs.sheet.position.set(0, 0, z); key.target.position.set(0, 1, 0); wash.target.position.set(0, 0, -6); };
 }
 
