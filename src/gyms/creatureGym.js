@@ -170,7 +170,9 @@ rigs.dark.userData.place = () => {};
     const tubeMat = new THREE.MeshBasicMaterial({ toneMapped: false }); tubeMat.color.setRGB(...throughPost('#d8e4ff', 3.6));   // #248 (look critic: the tube clipped near-white): lands on #d8e4ff after the post
     const tube = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.2), tubeMat); tube.position.set(-0.9, CEIL - 0.06, dz);
     const fix = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 1.3), new THREE.MeshStandardMaterial({ color: P.lavenderAppliance.hex, roughness: 0.9 })); fix.position.set(-0.9, CEIL - 0.02, dz);
-    const light = new THREE.PointLight(P.coldFill.hex, power, 7, 2); light.position.set(-0.9, CEIL - 0.3, dz);
+    // #271 (look critic: the tube read as a 40-60 px soft blob): the light hangs 0.9 m under the tube at half the power,
+    // so it lights the floor and walls below, not a bright patch of vault round the tube; the tube stays a hard bar.
+    const light = new THREE.PointLight(P.coldFill.hex, power * 0.5, 7, 2); light.position.set(-0.9, CEIL - 0.9, dz);
     const shaft = lightVolume({ color: P.moonShaft.hex, length: CEIL - 0.08, radiusTop: 0.42, radiusBottom: 0.48, opacity: 0.12, sides: 4 });
     shaft.rotation.y = Math.PI / 4; shaft.scale.set(0.35, 1, 1.6); shaft.position.set(-0.9, CEIL - 0.08, dz);
     tubes.add(tube, fix, light, shaft);
