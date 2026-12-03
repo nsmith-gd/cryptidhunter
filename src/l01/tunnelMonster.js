@@ -80,6 +80,29 @@ export const TUNNEL_MONSTER = {
   lureDist: 5.5,          // m from you it holds when lured (closer than its usual bolt distance: you're still and dark)...
   lureBolt: 4,            // m: ...and while lured it only bolts for closeness inside this
   lureTravel: 45,         // m: it only comes if it can get there this quickly (else it shows itself elsewhere)
+  // #198 Stalking. After the reveal, while you're in the dark (torch off, or out of every light pool)
+  // and it isn't out at a vantage, it sometimes follows you along the way you came, 12-20 m behind.
+  // You hear soft footsteps (only while it moves, so they stop when you stop) and breathing on its
+  // side. Turn round with the beam on it and you catch it ducking away into the dark: that's a glimpse,
+  // never a scare. The chance and length go up with depth (how far you are from the entrance) and with
+  // how long you've been in the dark: dread rises the deeper you go (GDD).
+  stalk: {
+    follow: [12, 20],     // m behind you along your route (and never nearer than TUNNEL_MONSTER.closest)
+    chance: 0.06,         // per check (every 1.5 s while it's resting in a den), at the entrance, just gone dark...
+    depthChance: 0.14,    // ...plus this much at the deepest point of the tunnels...
+    darkChance: 0.12,     // ...plus this much after darkFull seconds in the dark
+    darkFull: 60,         // s in the dark for the full dark bonus
+    darkMin: 4,           // s in the dark before it will start
+    length: [15, 30],     // s it stalks, at the entrance...
+    depthLength: 25,      // ...plus up to this much deeper in, and...
+    darkLength: 15,       // ...this much more the longer you've been in the dark
+    cooldown: 25,         // s after a stalk (or a glimpse) before the next can start
+    depthFull: 90,        // m from the entrance that counts as deepest
+    speed: 1.9,           // m/s it keeps up at (you walk at ~1.4-2 in the tunnels)
+    glimpse: 0.8,         // s it stays in sight while ducking away before it's gone
+    // tunnel.html?play&threat=fast: a stalk (and #199's scare events) about every 20 s
+    fast: { cooldown: 20, chance: 1, darkMin: 1, length: [14, 18] },
+  },
 };
 
 // #163: the guaranteed beats.
@@ -228,6 +251,58 @@ export function tunnelMonsterBrain(c) {
   };
 
   const R = () => c.tunnel?.reveal;   // set after the brain is built
+  // #198 Stalking --------------------------------------------------------------------------------
+  const S = () => (c.threatFast ? { ...T.stalk, ...T.stalk.fast } : T.stalk);
+  const dread = () => {   // 0..1 each: how deep you are, how long you've been in the dark
+    const e = c.tunnel?.entrance, depth = e ? Math.min(1, Math.hypot(P().x - e.x, P().z - e.z) / S().depthFull) : 0;
+    return { depth, dark: Math.min(1, (c.tunnel?.darkTime?.() ?? 0) / S().darkFull) };
+  };
+  /** The point on your route `dist` metres back from you (your own trail of footsteps), or null. */
+  const trailBack = (dist) => {
+    const tr = c.tunnel?.trail; if (!tr || tr.length < 2) return null;
+    let acc = Math.hypot(tr[tr.length - 1].x - P().x, tr[tr.length - 1].z - P().z);
+    for (let i = tr.length - 1; i > 0; i--) {
+      const a = tr[i], b = tr[i - 1], seg = Math.hypot(a.x - b.x, a.z - b.z);
+      if (acc + seg >= dist) { const k = (dist - acc) / (seg || 1); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }; }
+      acc += seg;
+    }
+    return null;
+  };
+  const stalkSpot = () => {
+    const [lo, hi] = S().follow;
+    for (let d = (lo + hi) / 2; d <= hi + 0.01; d += 2) {
+      const pt = trailBack(d);
+      if (pt && Math.hypot(pt.x - P().x, pt.z - P().z) >= Math.max(T.closest, lo * 0.8)) return c.agent.grid.sample(pt.x, pt.z, 1.5) ?? null;
+    }
+    return null;
+  };
+  const inDark = () => (c.tunnel?.darkTime?.() ?? 0) >= S().darkMin;
+  const tryStalk = () => {
+    if (!c.revealed || !inDark() || c.clock - (c.stalkEndAt ?? -1e9) < S().cooldown) return false;
+    const { depth, dark } = dread();
+    const chance = S().chance + S().depthChance * depth + S().darkChance * dark;
+    if (c.rand() >= chance) return false;
+    const spot = stalkSpot(); if (!spot) return false;
+    c.agent.x = spot.x; c.agent.z = spot.z; c.agent.path = null;
+    c.mesh.visible = true;
+    const L = S().length;
+    c.stalkLeft = L[0] + c.rand() * (L[1] - L[0]) + (c.threatFast ? 0 : S().depthLength * depth + S().darkLength * dark);
+    c.stalkGoalAt = -1; c.stalkFor = 0;
+    c.setState('stalk', 'following you in the dark');
+    log('stalk', { distance: +c.playerDistance.toFixed(1), depth: +depth.toFixed(2), dark: +dark.toFixed(2), length: +c.stalkLeft.toFixed(1) });
+    return true;
+  };
+  const endStalk = (state, why, type, data = {}) => {
+    c.stalkEndAt = c.clock;
+    const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
+    const den = [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? nearestDen(c.agent);
+    log(type, { distance: +c.playerDistance.toFixed(1), ...data });
+    goTo(den, state === 'duck' ? c.profile.fleeSpeed : S().speed, state, why);
+    if (state !== 'duck') c.mesh.visible = false;
+    c.duckLeft = S().glimpse;
+    c.restLeft = Math.max(c.restLeft ?? 0, 3);
+    return RUN;
+  };
   // #189 Go to the edge of the light pool you're standing in. emerge: it's in a den (comes out of the
   // dark from the den nearest that spot, never right beside you). False if no spot in sight of you.
   const lureTo = ({ emerge = false } = {}) => {
@@ -304,6 +379,36 @@ export function tunnelMonsterBrain(c) {
     // Gone for good after too many scares: it stays deep in its den (never before the guaranteed windows).
     seq('Hiding for good', when('scared off too often', () => c.scares >= T.maxScares && !owed() && c.state !== 'startled'),
       act('stay hidden', () => { if (c.state !== 'hidden') { c.setState('hidden', 'scared off for good'); c.mesh.visible = false; log('gone', { scares: c.scares }); } return RUN; })),
+    // #198 Stalking: following you back along your route in the dark, 12-20 m behind.
+    seq('Stalking', when('stalking', () => c.state === 'stalk'),
+      act('follow you in the dark', () => {
+        c.stalkLeft -= c.dt; c.stalkFor += c.dt;
+        // Caught: your view and your beam on it. It ducks away into the dark (a glimpse, not a scare).
+        if (c.tunnel?.seenNow?.() && (pc().beamLevel ?? 0) > 0) return endStalk('duck', 'caught in your beam', 'stalk-glimpse', { after: +c.stalkFor.toFixed(1) });
+        if (c.stalkLeft <= 0) return endStalk('withdraw', 'done following you', 'stalk-end', { after: +c.stalkFor.toFixed(1) });
+        if ((c.tunnel?.darkTime?.() ?? 0) <= 0 && c.stalkFor > 2) return endStalk('withdraw', 'you came into the light', 'stalk-end', { after: +c.stalkFor.toFixed(1), why: 'light' });
+        // Keep its distance: re-aim at the point on your route behind you twice a second. If you
+        // stop, that point stops and so does it (and its footsteps).
+        if (c.clock - c.stalkGoalAt > 0.5) {
+          c.stalkGoalAt = c.clock;
+          const spot = stalkSpot();
+          if (spot && Math.hypot(spot.x - c.agent.x, spot.z - c.agent.z) > 0.8) { c.agent.speed = S().speed; c.goal = spot; c.agent.setDestination(spot.x, spot.z); }
+          else c.agent.stop?.();
+        }
+        // Never nearer than its closest: if you back up toward it, it backs off too.
+        if (c.playerDistance < Math.max(T.closest, S().follow[0] * 0.8)) {
+          const dx = c.agent.x - P().x, dz = c.agent.z - P().z, d = Math.hypot(dx, dz) || 1, k = (Math.max(T.closest, S().follow[0] * 0.8) - d) / d;
+          const s2 = c.agent.grid.sample(c.agent.x + dx * k, c.agent.z + dz * k, 0.6); if (s2) { c.agent.x = s2.x; c.agent.z = s2.z; c.agent.path = null; }
+        }
+        c.faceToward(P().x, P().z, c.dt, 2);
+        return RUN;
+      })),
+    seq('Ducking away', when('ducking', () => c.state === 'duck'),
+      act('slip into the dark', () => {
+        if ((c.duckLeft -= c.dt) <= 0) c.mesh.visible = false;
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.6) return RUN;
+        c.setState('den', 'safe in its den'); c.mesh.visible = false; return OK;
+      })),
     // Running for a den: see it through, then rest out of sight.
     seq('Going home', when('startled or withdrawing', () => c.state === 'startled' || c.state === 'withdraw'),
       act('scuttle to its den', () => {
@@ -413,6 +518,8 @@ export function tunnelMonsterBrain(c) {
     act('rest, then come out', () => {
       if (c.state !== 'den') { c.setState('den', 'resting'); c.mesh.visible = false; c.restLeft ??= T.rest[0] + c.rand() * (T.rest[1] - T.rest[0]); }
       if (R() && !c.revealed) return RUN;   // nobody sees it before the pump room: the reveal is the first sighting
+      // #198 In the dark, past the reveal: it may come after you instead (checked every 1.5 s).
+      if ((c.stalkCheck = (c.stalkCheck ?? 0) - c.dt) <= 0) { c.stalkCheck = 1.5; if ((c.restLeft <= 0 || c.threatFast) && !c.lightLure && tryStalk()) return RUN; }
       if ((c.restLeft -= c.dt) > 0) return RUN;
       // #189 You're waiting still in the light: it comes out to the edge of it.
       if (c.lightLure && !(c.lureMissAt != null && c.clock - c.lureMissAt < 1) && lureTo({ emerge: true })) return RUN;
@@ -476,7 +583,12 @@ export class TunnelMonster {
       glow.position.set(w.x - (dx / d) * 0.4, 1.4, w.z - (dz / d) * 0.4); glow.name = 'pump-room-backlight';
       scene.add(glow);
     }
-    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from) };
+    // #198 for stalking: your route (a breadcrumb every 0.75 m), how long you've been in the dark, where
+    // the entrance is (depth), and whether you're looking at it right now.
+    this.trail = []; this.darkTime = 0;
+    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from),
+      trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
+      seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); } };
     if (CANDIDATES[look]) this.swapLook(scene, look);
     this.look = CANDIDATES[look] ? look : 'proxy';
     this.ai.mesh.visible = false;
@@ -501,6 +613,14 @@ export class TunnelMonster {
   /** #188: you have a photo with the creature in it. From now on it scares as usual (TUNNEL_MONSTER). */
   photographed() { this.ai.firstPhoto = true; }
   get firstPhoto() { return !!this.ai.firstPhoto; }
+
+  /** #198 tunnel.html?threat=fast: stalking (and scare events) come about every 20 s. */
+  set threatFast(v) { this.ai.threatFast = !!v; }
+  get threatFast() { return !!this.ai.threatFast; }
+  /** #198 It's following you in the dark (for the footsteps and breathing). */
+  get stalking() { return this.ai.state === 'stalk' && this.ai.mesh.visible; }
+  /** #198 Its speed right now (m/s): footsteps only while it moves. */
+  get speed() { const a = this.ai.agent; return a.hasPath && a.remainingDistance > 0.3 ? a.speed : 0; }
 
   get mesh() { return this.ai.mesh; }
   get state() { return this.ai.state; }
@@ -560,6 +680,10 @@ export class TunnelMonster {
     this.stillTime = pool && stillDark ? this.stillTime + dt : 0;
     ai.lightLure = pool && this.stillTime >= T.lureStill ? { pool } : null;
     ai.lureHold = stillDark;
+    // #198 Your route and your time in the dark.
+    const last = this.trail[this.trail.length - 1];
+    if (!last || Math.hypot(last.x - p.x, last.z - p.z) > 0.75) { this.trail.push({ x: p.x, z: p.z }); if (this.trail.length > 240) this.trail.shift(); }
+    this.darkTime = pool ? 0 : this.darkTime + dt;   // out of every light pool (your own torch doesn't count as light here)
     ai.update(dt);
     // #189 The stare: it's out, close, can see you, and you are not looking at it (or your beam is on it).
     const m = ai.mesh.position, out = ai.mesh.visible && OUT_STATES.has(ai.state);
