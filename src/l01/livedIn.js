@@ -289,7 +289,7 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
     const cone = lightVolume({ color: P.practicalWarm.hex, length: 1.9, radiusTop: 0.17, radiusBottom: 1.0, opacity: 0.022 });
     cone.position.y = -L - 0.1; cone.userData.noHighlight = true;
     pivot.add(cable, shadeMesh, bulb, hook, cone); group.add(pivot);
-    const s = { pivot, ax: 0.05, az: 0, vx: 0, vz: 0, lastSign: 0, t: 0 };
+    const s = { pivot, ax: 0, az: 0, vx: 0, vz: 0, lastSign: 0, t: 0 };
     const w0 = Math.sqrt(9.8 / (L + 0.12));
     const bulbPos = new THREE.Vector3();
     return {
@@ -301,10 +301,12 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
         sfx.play('clank', { dist: ctx.dist, gain: 0.35 });
         return 'bumped';
       },
+      /** #260 A push from outside (the draught gust): dir {x, z}, k in rad/s. */
+      push(dir, k = 0.8) { s.vx += dir.x * k; s.vz += dir.z * k; },
       update(dt, ctx) {
         s.t += dt;
-        const draft = 0.012 * Math.sin(s.t * 0.37) + 0.006 * Math.sin(s.t * 1.13);
-        s.vx += (-w0 * w0 * s.ax - 0.3 * s.vx + draft) * dt; s.vz += (-w0 * w0 * s.az - 0.3 * s.vz) * dt;
+        // #260: no unexplained drift any more; it hangs still until the draught or your hand moves it.
+        s.vx += (-w0 * w0 * s.ax - 0.3 * s.vx) * dt; s.vz += (-w0 * w0 * s.az - 0.3 * s.vz) * dt;
         s.ax += s.vx * dt; s.az += s.vz * dt;
         const amp = Math.hypot(s.ax, s.az);
         if (amp > 0.6) { s.ax *= 0.6 / amp; s.az *= 0.6 / amp; }
@@ -713,6 +715,23 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
       ms.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; group.add(im);
     }
     parts.litter = Object.fromEntries(Object.entries(lists).map(([k, v2]) => [k, v2.length]));
+    // #260 Glass bottles among the litter (their own dice, so the rest of the litter stays where it was).
+    // A bottle is a 10-facet lathe: body, shoulder, neck. They lie on their sides where they were dropped.
+    const br = makeRng(2601), bottles = [];
+    for (const c of route) {
+      if (g[c.y * W + c.x] > 1 || br() > 0.3) continue;
+      const w = cellToWorld(c), a = br() * Math.PI * 2, x = w.x + Math.cos(a) * (1.2 + br() * 0.4), z = w.z + Math.sin(a) * (1.2 + br() * 0.4);
+      if (!clear(x, z, -0.6)) continue;
+      e.set(Math.PI / 2, br() * Math.PI * 2, 0, 'YXZ');
+      bottles.push(m4.compose(v.set(x, 0.045, z), q.setFromEuler(e), one).clone());
+    }
+    if (bottles.length) {
+      const prof = [[0, -0.11], [0.042, -0.11], [0.045, -0.1], [0.045, 0.02], [0.03, 0.06], [0.014, 0.075], [0.014, 0.11], [0, 0.11]].map(([r2, y]) => new THREE.Vector2(r2, y));
+      const geo = new THREE.LatheGeometry(prof, 10);
+      const im = new THREE.InstancedMesh(geo, own(lookMaterial({ kind: 'glass', color: '#3a5a3a' })), bottles.length); im.name = 'lived:litter-bottle';
+      bottles.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; group.add(im);
+      parts.litter.bottle = bottles.length;
+    }
   }
 
   // Dust motes in the torch beam: points kept in the cone in front of the camera, lit only inside the beam.
