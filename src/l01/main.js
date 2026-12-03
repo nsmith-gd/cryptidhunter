@@ -1,3 +1,4 @@
+import { RevealStaging } from './revealStaging.js';
 import * as THREE from 'three';
 import { Input } from '../input.js';
 import { Player } from '../player.js';
@@ -401,6 +402,8 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'flinch' && data.during !== 'reveal') toast('Eyes flare in your flashlight beam. It rears back. Quick.', 2);
     if (type === 'drain') toast('It drops through a drain grating in the floor, and it\'s gone.', 2.5);   // #227
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
+    if (type === 'reveal') { tension.silence('reveal-hold'); revealStaging.reveal({ at: { x: creature.ai.agent.x, z: creature.ai.agent.z }, pos: player.position, yaw: player.yaw }); }   // #290 the held note and its breath
+    if (type === 'reveal-gone') revealStaging.gone(new THREE.Vector3(creature.ai.agent.x, 0.4, creature.ai.agent.z));   // #290 let go, then the scuttle
     if (type === 'reveal') { toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
     if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. It hates the beam: next time keep it low and let it come to you.', 5); ruleToastIn = 5.5; }
@@ -420,6 +423,7 @@ const voice = new CreatureVoice({ getContext: audio.context, creature, camera, b
 const captions = new Captions({ player });
 settings.onChange((st) => { captions.enabled = st.captions; });
 const presence = new CreaturePresence({ sound, gate: calm, grid: layout.grid, log, captions, rand: stream('l01-presence') });
+const revealStaging = new RevealStaging({ sound, presence, voice, log });   // #290
 // #268 Three slow builds on the route (junction to pump room, the culvert detour, the east passage to the grate):
 // in the dark the bed thickens, drips thin, its breathing closes in from behind, a far knock, then near
 // silence and nothing hits. Once each per run; torch or a light pool lets it fall back.
@@ -1400,7 +1404,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { get profiler() { return profiler; }, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { revealStaging, get profiler() { return profiler; }, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
