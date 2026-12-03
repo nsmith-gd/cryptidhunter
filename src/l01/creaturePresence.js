@@ -84,8 +84,8 @@ export class CreaturePresence {
    * sound: the SoundPlayer; grid: the tunnel grid; log(type, data): the trace; captions: { say(text, at, secs, opts) } or null;
    * rand: a seeded stream.
    */
-  constructor({ sound, grid, log = () => {}, captions = null, rand = Math.random }) {
-    Object.assign(this, { sound, grid, log, captions, rand });
+  constructor({ sound, grid, log = () => {}, captions = null, rand = Math.random, gate = null }) {
+    Object.assign(this, { sound, grid, log, captions, rand, gate });   // #273 gate: the calm-in (none in the first 20 s, then gradually)
     this.field = null; this.fieldKey = ''; this.mode = null; this.next = 2; this.retreatFor = 0;
     this.heard = [];      // recent sounds (for the debug overlay), newest last
     this.voices = [];     // { voice, mode } presence sounds playing now (linger breaths cut when you stop)
@@ -125,6 +125,7 @@ export class CreaturePresence {
     if ((this.next -= dt) > 0) return;
     const [a, b] = M.every; this.next = a + this.rand() * (b - a);
     if (mode === 'retreat' && this.retreatFor > M.fade) return;
+    if (this.gate && !this.gate.allow(this.rand)) return;
     this.emit(mode, pick(M.mix, this.rand()), { at, pos, yaw });
   }
 
