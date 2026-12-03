@@ -106,6 +106,8 @@ export function showMainMenu() {
   m.querySelector('#open-settings').onclick = () => openSettingsView();   // #223
   m.querySelector('#quit-game').onclick = () => quitGame({ career: savedCareer() });   // #222
   window.__menu = { camp, get cash() { return camp.ledger.cash; } };   // for the checks
+  // #225 Back from the tunnels via the browser's back button shows a cached title: reload so Continue's cash is current.
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   (career ? m.querySelector('#continue-career') : m.querySelector('#new-career')).focus();
   return m;
 }
