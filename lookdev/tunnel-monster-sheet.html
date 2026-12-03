@@ -123,6 +123,32 @@
         const d = buildDweller(); d.rotation.y = -Math.PI * 0.42; s.add(d);
         return [s, persp(34, [-4.2, 1.6, -3.2], [0, 1.05, 0])];
       },
+      // #170: eyes and grin variants, same head close-up and torch (on axis, 4.5 m), so they compare.
+      ...Object.fromEntries([
+        ['var-eyes-dim', { eyeGlow: 0.15 }], ['var-eyes-green', { eyeGlow: 1.6 }], ['var-eyes-amber', { eyeGlow: 1.6, eyeColor: '#ffb020' }],
+        ['var-mouth-chitter', { eyeGlow: 1.6, eyeColor: '#ffb020', mouth: 'chitter' }], ['var-mouth-grin', { eyeGlow: 1.6, eyeColor: '#ffb020', mouth: 'grin' }],
+      ].map(([key, opts]) => [key, () => {
+        const s = base({ fog: ['#141a40', 3, 14] }); tunnelSet(s, { wallZ: 4 }); s.add(new THREE.HemisphereLight(0x2a1a6a, 0x141a40, 0.25));
+        const d = buildDweller(opts); d.rotation.y = -0.2; s.add(d);
+        const cam = persp(24, [-0.5, 1.3, -4.3], [0, 1.05, -0.78]); s.add(cam); torch(s, cam, { angle: 20, intensity: 50 });
+        return [s, cam];
+      }])),
+      // #170: the proposed blend (gaunt build after Tunnel 4, amber eyeshine, slack chitter mouth), backlit and torchlit.
+      'blend-backlit': () => {
+        const s = base({ fog: ['#141a40', 6, 22] }); tunnelSet(s);
+        const lamp = new THREE.PointLight(0xf0b040, 30, 12, 1.4); lamp.position.set(0, 2.4, 2.2); s.add(lamp);
+        s.add(new THREE.HemisphereLight(0x2a1a6a, 0x141a40, 0.3));
+        const c = buildDweller(), g = buildDweller({ gaunt: true, eyeColor: '#ffb020', mouth: 'chitter', ears: true });
+        c.position.set(1.6, 0, 0.8); g.position.set(-1.6, 0, 0.8); c.rotation.y = g.rotation.y = Math.PI * 0.5; s.add(c, g);
+        return [s, persp(50, [0, 1.3, -8], [0, 1, 1])];
+      },
+      'blend-torch': () => {
+        const s = base({ fog: ['#141a40', 4, 18] }); tunnelSet(s, { wallZ: 6 }); s.add(new THREE.HemisphereLight(0x2a1a6a, 0x141a40, 0.25));
+        const c = buildDweller(), g = buildDweller({ gaunt: true, eyeColor: '#ffb020', eyeGlow: 1.6, mouth: 'chitter', ears: true });
+        c.position.set(1.6, 0, 0); g.position.set(-1.6, 0, 0); c.rotation.y = 0.15; g.rotation.y = -0.15; s.add(c, g);
+        const cam = persp(50, [0, 1.6, -6.5], [0, 0.9, 0]); s.add(cam); torch(s, cam, { angle: 34, intensity: 60 });
+        return [s, cam];
+      },
       // In-level lighting test, beat 4 (pump-room reveal): silhouette against the rusted wheel and its work lamp.
       'inlevel-pump': () => {
         const s = base({ fog: ['#0b1220', 5, 22] }); tunnelSet(s, { wallZ: 2.6 });
