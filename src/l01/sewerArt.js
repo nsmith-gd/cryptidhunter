@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { pixelTexture } from '../art/pixelTex.js';
 import { LOOK, lookMaterial } from '../art/look.js';
 import { hardMetal } from './hardMetal.js';
+import { throughPost } from './tunnelMonsterRim.js';
 
 // Cabbagetown Sewers art, round 1 (#216; look bible v1). Hand-painted pixel textures and set dressing
 // for the Level 1 tunnels, built on the look kit (src/art/look.js).
@@ -409,4 +410,86 @@ export function addRimLight(model, { color = LOOK.palette.coldFill.hex, strength
       m.needsUpdate = true;
     }
   });
+}
+
+// #276 (critic r8: the heron was a featureless cream oval in a big stair-stepped olive halo that read as a
+// glowing blob): the mural is painted in its lit state and drawn unlit, so the light on it is exactly the one
+// the critic asked for. The bulb's narrow cone lands as a 3-4 ring ellipse (#8a6010 -> #c89a20 -> #f0b040)
+// round the heron; outside it the paint falls to the dark wall (#2a1a3a / #3a2a1a), no halo. The heron is in
+// value bands (#5a4a3a / #8a7458 / #b09870, never above #c8a888) with 1-texel #3a2814 feather lines and an
+// ink outline; the CABBAGETOWN panel sits inside the outer ring. Each texel is painted as the colour it must
+// land on screen, run backwards through the look post (exposure, ACES), so the material is basic and untoned.
+const hexRGB = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgbHex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const encodeCache = new Map();
+function encode(hex) {
+  let e = encodeCache.get(hex); if (e) return e;
+  const enc = (l) => (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055) * 255;
+  e = rgbHex(throughPost(hex).map(enc)); encodeCache.set(hex, e); return e;
+}
+export function sewerMuralTextureR9() {
+  return pixelTexture('sewer-mural-r9', 384, 192, (g, px, r, W, H) => {
+    const out = new Array(W * H).fill(null), put = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = c; };
+    const wall = ['#1e1630', '#2a1a3a', '#3a2a1a'], sky = ['#1a1838', '#22203e', '#2a2440'], water = ['#141a40', '#1a2048', '#22284e'];
+    const reed = ['#1e2418', '#2a3220', '#3a4226'], herB = ['#5a4a3a', '#8a7458', '#b09870'], herHi = '#c8a888', feather = '#3a2814', ink = '#141226', ochre = ['#8a6010', '#c89a20'];
+    const horizon = 128, cx = 184, cy = 88;
+    // The painting's ground: sky bands, river bands, ripple strokes; a dull moon.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(x, y, y < horizon ? sky[band(1 - y / horizon, 3, x, y, 0.25)] : water[band(1 - (y - horizon) / (H - horizon), 3, x, y, 0.25)]);
+    for (let y = 0; y < horizon; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - 312, y - 36); if (d < 13) put(x, y, d < 11 ? '#5a5ab0' : sky[2]); }
+    for (let y = horizon + 6; y < H - 6; y += 7) for (let x = 8; x < W - 8; x++) if (((x + y * 5) % 37) < 12) put(x, y, water[2]);
+    for (let i = 0; i < 80; i++) {
+      const x = 10 + Math.floor(r() * (W - 20)), top = 70 + Math.floor(r() * 56), c = reed[i < 30 ? 0 : 1 + Math.floor(r() * 2)], lean = (r() - 0.5) * 0.15;
+      for (let y = top; y < horizon + 30; y++) put(Math.round(x + (y - top) * lean), y, c);
+      if (r() < 0.4) for (let y = top - 7; y < top; y++) put(x, y, ochre[0]);
+    }
+    // The heron.
+    const inBody = (x, y) => ((x - cx) / 44) ** 2 + ((y - cy) / 24) ** 2 < 1 && !(y > cy + 8 && x < cx - 24);
+    const neck = (t) => [cx + 28 + Math.sin(t * Math.PI) * 16, cy - 12 - t * 52];
+    const inNeck = (x, y) => { for (let t = 0; t <= 1; t += 0.02) { const [nx, ny] = neck(t); if ((x - nx) ** 2 + (y - ny) ** 2 < 36 - t * 14) return true; } return false; };
+    const inHead = (x, y) => ((x - (cx + 32)) / 11) ** 2 + ((y - (cy - 68)) / 7) ** 2 < 1;
+    const inTail = (x, y) => y > cy - 6 && y < cy + 20 && x < cx - 30 && x > cx - 72 && (y - cy) > (cx - 30 - x) * 0.25 - 6 && (y - cy) < (cx - 30 - x) * 0.55;
+    const heron = (x, y) => inBody(x, y) || inNeck(x, y) || inHead(x, y) || inTail(x, y);
+    for (const lx of [cx - 8, cx + 8]) for (let y = cy + 20; y < horizon + 24; y++) { put(lx, y, ink); put(lx + 1, y, ochre[0]); put(lx + 2, y, ink); }
+    for (let y = 0; y < horizon + 10; y++) for (let x = 90; x < 260; x++) {
+      if (!heron(x, y)) continue;
+      const v = 0.55 - (y - cy) / 70 + (x - cx) / 170 - (inTail(x, y) && !inBody(x, y) ? 0.3 : 0);   // lit from the upper right
+      put(x, y, herB[band(Math.max(0, Math.min(0.99, v)), 3, x, y, 0.3)]);
+    }
+    for (let y = 1; y < horizon + 10; y++) for (let x = 90; x < 260; x++) if (!heron(x, y) && (heron(x + 1, y) || heron(x - 1, y) || heron(x, y + 1) || heron(x, y - 1))) put(x, y, ink);
+    // Feathers: rows of 1-texel #3a2814 strokes over the wing and the breast, the plume and a lit back edge.
+    for (let row = 0; row < 5; row++) for (let k = 0; k < 9; k++) {
+      const fx = cx - 36 + k * 8 + row * 3, fy = cy - 14 + row * 6;
+      for (let j = 0; j < 5; j++) if (inBody(fx + j * 0.5, fy + j)) put(Math.round(fx + j * 0.5), fy + j, feather);
+    }
+    for (let k = 0; k < 6; k++) for (let j = 0; j < 10; j++) { const [nx, ny] = neck(0.25 + k * 0.1); if (j % 3 === 0) put(Math.round(nx - 2 + j * 0.2), Math.round(ny + j * 0.4), feather); }
+    for (let y = 1; y < horizon; y++) for (let x = 90; x < 260; x++) if (heron(x, y) && !heron(x, y - 1) && !inTail(x, y) && x > cx - 20) put(x, y + 1, herHi);
+    for (let k = 0; k < 34; k++) { const y = cy - 70 + Math.round(k * 0.12); put(cx + 42 + k, y, ochre[1]); put(cx + 42 + k, y + 1, ochre[0]); put(cx + 42 + k, y + 2, ink); }   // bill
+    put(cx + 35, cy - 70, ink); put(cx + 36, cy - 70, ink); put(cx + 35, cy - 71, '#c89a20');   // eye
+    for (let k = 0; k < 16; k++) { put(cx + 26 - k, cy - 72 - Math.round(k * 0.3), ink); put(cx + 26 - k, cy - 71 - Math.round(k * 0.3), feather); }   // the crest plume
+    // The CABBAGETOWN panel: a beige plate with a dark rim, the word in 2x2 font pixels, ink on beige.
+    const word = 'CABBAGETOWN', pw = word.length * 12 + 10, ox = Math.floor((W - pw) / 2), oy = H - 32;
+    for (let y = 0; y < 22; y++) for (let x = 0; x < pw; x++) put(ox + x, oy + y, y === 0 || y === 21 || x === 0 || x === pw - 1 ? ink : y === 1 ? '#c8a888' : '#8a7458');
+    [...word].forEach((ch, i) => { const f = FONT_MURAL[ch]; if (!f) return; for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) if (f[gy * 5 + gx] === '1') for (let k = 0; k < 4; k++) put(ox + 5 + i * 12 + gx * 2 + (k & 1), oy + 4 + gy * 2 + (k >> 1), ink); });
+    for (let x = 4; x < W - 4; x++) { put(x, 4, ink); put(x, 5, ochre[0]); put(x, H - 6, ochre[0]); put(x, H - 5, ink); }
+    for (let y = 4; y < H - 4; y++) { put(4, y, ink); put(5, y, ochre[0]); put(W - 6, y, ochre[0]); put(W - 5, y, ink); }
+    // The light: the cone's ellipse round the heron in 4 rings; outside it the paint sinks toward the dark wall.
+    const RINGS = [['#f0b040', 0.42, 1.05], ['#c89a20', 0.62, 0.95], ['#8a6010', 0.82, 0.8], ['#3a2a1a', 1.0, 0.62]];   // [tint, radius, value]
+    const ex = cx + 6, ey = cy - 18, rx = 150, ry = 92;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = out[y * W + x]; if (!c) continue;
+      const d = Math.hypot((x - ex) / rx, (y - ey) / ry) + (bayer(x, y) - 0.5) * 0.05;
+      const ring = RINGS.findIndex((q) => d < q[1]);
+      let rgb = hexRGB(c);
+      if (ring < 0) { const wv = hexRGB(wall[(x >> 3) + (y >> 3) & 1 ? 1 : 0]); rgb = rgb.map((v, i) => v * 0.35 + wv[i] * 0.5); }
+      else { const [tint, , val] = RINGS[ring], t = hexRGB(tint), mix = ring === 3 ? 0.25 : 0.18; rgb = rgb.map((v, i) => v * val * (1 - mix) + t[i] * mix); }
+      const lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2], cap = 0.2126 * 200 + 0.7152 * 168 + 0.0722 * 136;   // never above #c8a888
+      if (lum > cap) rgb = rgb.map((v) => v * cap / lum);
+      out[y * W + x] = rgbHex(rgb);
+    }
+    // Damp: a ragged grime band along the bottom and a few drips, darker paint (no bright texels).
+    for (let x = 0; x < W; x += 2) { const top = H - 12 - Math.floor(r() * 6) * 2; for (let y = top; y < H; y++) if (out[y * W + x]) { out[y * W + x] = '#241c1a'; if (x + 1 < W) out[y * W + x + 1] = '#241c1a'; } }
+    for (let i = 0; i < 10; i++) { const x = 12 + Math.floor(r() * (W - 24)), y0 = 40 + Math.floor(r() * 80); for (let y = y0; y < H; y += 1) if (r() < 0.8) out[y * W + x] = '#1e1630'; }
+    g.clearRect(0, 0, W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = out[y * W + x]; if (c) px(x, y, encode(c)); }
+  }, { seed: 2762, alpha: true });
 }
