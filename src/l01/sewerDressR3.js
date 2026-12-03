@@ -1,0 +1,132 @@
+import * as THREE from 'three';
+import { pixelTexture } from '../art/pixelTex.js';
+import { lookMaterial } from '../art/look.js';
+
+// Cabbagetown Sewers, round 3 (#220): tunnel shape and wall dressing after the Toronto Tunnel refs.
+//   haunches     a 0.6 m 45-degree brick chamfer where every wall meets the vault, and a 0.25 m cove at
+//                the floor, so a corridor reads as a chamfered vault, not a box
+//   pipe bundles three pipes of different gauges on brackets along most walls, plus a cable tray with
+//                its cable run, so the walls carry long lines into the dark
+//   wall detail  stencilled signs (pixel lettering), valve wheels on the pipes, rust streaks under brackets
+// Visual only: no colliders, no lights; its own seeded random (never the game's streams).
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const bayer = (x, y) => (BAYER[(x & 3) + (y & 3) * 4] + 0.5) / 16;
+const band = (v, n, x, y, edge = 0.35) => Math.max(0, Math.min(n - 1, Math.floor(v * n + (bayer(x, y) - 0.5) * edge * 2)));
+const BRICK = ['#2a1430', '#4a1a28', '#6a2a1a', '#8a3c28'], MORTAR = '#151224', GRIME = '#1e1424';
+
+/** Haunch brick, 128 x 20 (4 m x 0.6 m at 32 texels/m): courses along the chamfer, soot along the top. */
+function haunchTexture() {
+  return pixelTexture('sewer-haunch-r3', 128, 20, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, MORTAR);
+    for (let course = 0, y = 0; y < h; course++, y += 3) {
+      const off = course % 2 ? 4 : 0;
+      for (let bx = -8 + off; bx < w; bx += 8) {
+        const v = 0.3 + r() * 0.3 - y * 0.012;   // darker toward the vault
+        for (let dy = 1; dy <= 2 && y + dy < h; dy++) for (let dx = 0; dx < 7; dx++) { const x = bx + dx; if (x >= 0 && x < w) px(x, y + dy, BRICK[band(v + (dy === 1 && dx < 3 ? 0.15 : 0), 4, x, y + dy)]); }
+      }
+    }
+    for (let i = 0; i < 40; i++) { const x0 = Math.floor(r() * w), bw = 2 + Math.floor(r() * 5); for (let dx = 0; dx < bw; dx++) for (let y = 0; y < 2 + Math.floor(r() * 3); y++) if (r() < 0.8) px((x0 + dx) % w, y, GRIME); }
+  }, { seed: 2202 });
+}
+
+/** Pipe, 16 x 16: painted metal round 8 facets, a 1-texel lit top edge, rust along the underside. */
+function pipeTexture(key, base) {
+  return pixelTexture(key, 16, 16, (g, px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, base[(x >> 1) % 2]);
+    for (let y = 0; y < 16; y++) { px(4, y, base[2]); px(12, y, '#1c1828'); if (r() < 0.45) px(11, y, '#6a2a1a'); if (r() < 0.15) px(10, y, '#4a0e14'); }
+  }, { seed: 2203 + base[0].length });
+}
+
+/** Stencilled sign plates, 32 x 16 (0.5 x 0.25 m at 64 texels/m): beige enamel, 1-texel lettering. */
+const GLYPH = {   // 3 x 5 pixel letters
+  C: ['111', '100', '100', '100', '111'], W: ['101', '101', '101', '111', '101'], '-': ['000', '000', '111', '000', '000'], 4: ['101', '101', '111', '001', '001'],
+  N: ['111', '101', '101', '101', '101'], O: ['111', '101', '101', '101', '111'], E: ['111', '100', '110', '100', '111'], T: ['111', '010', '010', '010', '010'],
+  R: ['110', '101', '110', '101', '101'], Y: ['101', '101', '010', '010', '010'], S: ['111', '100', '111', '001', '111'], 7: ['111', '001', '010', '010', '010'],
+  V: ['101', '101', '101', '101', '010'], A: ['010', '101', '111', '101', '101'], L: ['100', '100', '100', '100', '111'], ' ': ['000', '000', '000', '000', '000'], 2: ['111', '001', '111', '100', '111'],
+};
+function signTexture(key, text, { bg = ['#8a7a68', '#c8a888'], ink = '#3a2a1a', arrow = false } = {}) {
+  return pixelTexture(key, 32, 16, (g, px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) px(x, y, bg[band(0.62 - y * 0.02, 2, x, y, 0.3)]);
+    for (let x = 0; x < 32; x++) { px(x, 0, '#e0dcd0'); px(x, 15, ink); } for (let y = 0; y < 16; y++) { px(0, y, '#e0dcd0'); px(31, y, ink); }
+    let cx = Math.max(2, 16 - Math.round(text.length * 2));
+    for (const ch of text) { const gl = GLYPH[ch] ?? GLYPH[' ']; for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if (gl[y][x] === '1') px(cx + x, 4 + y, ink); cx += 4; }
+    if (arrow) for (let k = 0; k < 9; k++) { px(11 + k, 12, '#7a2018'); if (k > 5) { px(11 + k, 12 - (8 - k), '#7a2018'); px(11 + k, 12 + (8 - k) > 15 ? 15 : 12 + (8 - k), '#7a2018'); } }
+    for (let i = 0; i < 14; i++) { const x0 = Math.floor(r() * 30), y0 = Math.floor(r() * 14); px(x0, y0, '#5a4a3a'); px(x0 + 1, y0, '#5a4a3a'); }   // chipped enamel
+    for (let y = 9; y < 16; y++) if (r() < 0.6) px(6 + Math.floor(r() * 3), y, '#6a2a1a');   // a rust run from the screw
+  }, { seed: 2210 + text.length });
+}
+
+/** Rust streak, 8 x 40 (0.12 x 0.6 m at 64 texels/m) with alpha: drips widening downward. */
+function rustTexture() {
+  return pixelTexture('sewer-rust-streak-r3', 8, 40, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let x = 1; x < 7; x++) { let len = 8 + Math.floor(r() * 30); if (x === 3 || x === 4) len = 34 + Math.floor(r() * 6); for (let y = 0; y < Math.min(h, len); y++) px(x, y, y < 6 ? '#8a3c28' : y < len * 0.6 ? '#6a2a1a' : '#4a0e14'); }
+  }, { seed: 2220, alpha: true });
+}
+
+export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
+  const group = new THREE.Group(); group.name = 'sewer:dressing-r3';
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+  const lists = {};
+  const push = (k, m) => (lists[k] ??= []).push(m.clone());
+  for (const w of walls) {
+    const [ax, az] = w.a, [bx, bz] = w.b, n = w.n, mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    const yaw = Math.atan2(-(bz - az), bx - ax);
+    const qw = new THREE.Quaternion().setFromAxisAngle(Y, yaw);
+    // Haunch: a plane along the wall, tilted 45 degrees, spanning 0.42 m out and 0.42 m down from the corner.
+    const tilt = new THREE.Quaternion().setFromAxisAngle(X, Math.PI / 4);
+    // The wall's local +z is its normal side after yaw when n points along the rotated z; pick the sign that faces into the tunnel.
+    const nz = new THREE.Vector3(0, 0, 1).applyQuaternion(qw), flip = nz.x * n[0] + nz.z * n[2] < 0 ? -1 : 1;
+    push('haunch', m4.compose(v.set(mx + n[0] * 0.21, ceiling - 0.21, mz + n[2] * 0.21), q.copy(qw).multiply(tilt.setFromAxisAngle(X, flip * -Math.PI / 4)), s));
+    push('cove', m4.compose(v.set(mx + n[0] * 0.09, w.floor + 0.09, mz + n[2] * 0.09), q.copy(qw).multiply(tilt.setFromAxisAngle(X, flip * Math.PI / 4)), s));
+    if (w.floor !== 0) continue;
+    // Pipe bundle on 70% of walls: three gauges stacked under the haunch, brackets at the segment's start.
+    if (rand() < 0.7) {
+      q.copy(qw);
+      push('pipeA', m4.compose(v.set(mx + n[0] * 0.16, 2.42, mz + n[2] * 0.16), q, s));
+      push('pipeB', m4.compose(v.set(mx + n[0] * 0.3, 2.28, mz + n[2] * 0.3), q, s));
+      push('pipeC', m4.compose(v.set(mx + n[0] * 0.13, 2.13, mz + n[2] * 0.13), q, s));
+      push('bracket', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.18, 2.3, az + (bz - az) * 0.1 + n[2] * 0.18), q, s));
+      if (rand() < 0.35) push('rust', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.012, 1.75, az + (bz - az) * 0.1 + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
+      if (rand() < 0.12) push('valve', m4.compose(v.set(mx + (bx - ax) * 0.2 + n[0] * 0.48, 2.28, mz + (bz - az) * 0.2 + n[2] * 0.48), q.copy(qw), s));
+    }
+    // Cable tray on the other walls: a shallow steel tray with a cable bundle lying in it.
+    else {
+      q.copy(qw);
+      push('tray', m4.compose(v.set(mx + n[0] * 0.18, 2.2, mz + n[2] * 0.18), q, s));
+      push('cable', m4.compose(v.set(mx + n[0] * 0.18, 2.24, mz + n[2] * 0.18), q, s));
+    }
+    // A sign now and then, at eye height.
+    const r = rand();
+    if (r < 0.07) push(r < 0.025 ? 'signA' : r < 0.05 ? 'signB' : 'signC', m4.compose(v.set(mx + n[0] * 0.02, 1.55, mz + n[2] * 0.02), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
+  }
+  const inst = (k, geo, mat) => {
+    const list = lists[k]; if (!list?.length) return;
+    const im = new THREE.InstancedMesh(geo, mat, list.length); im.name = `sewer:${k}`;
+    list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; group.add(im);
+  };
+  const haunchMat = lookMaterial({ color: '#7a7088', map: haunchTexture() });   // in the vault's shadow: it faces down, so the floor-level practicals mustn't make it glow haunchMat.side = THREE.DoubleSide;
+  inst('haunch', new THREE.PlaneGeometry(cell, 0.6), haunchMat);
+  inst('cove', new THREE.PlaneGeometry(cell, 0.25), lookMaterial({ color: '#3a3858', side: THREE.DoubleSide }));
+  const pipe = (r, sides = 8) => { const g = new THREE.CylinderGeometry(r, r, cell, sides); g.rotateZ(Math.PI / 2); return g; };
+  inst('pipeA', pipe(0.09, 10), lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-a-r3', ['#2a2a48', '#34324e', '#5a5878']) }));
+  inst('pipeB', pipe(0.05), lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-b-r3', ['#3a2a1a', '#4a3424', '#a07a48']) }));
+  inst('pipeC', pipe(0.035), lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-c-r3', ['#4a1a28', '#5a2230', '#8a3c28']) }));
+  inst('bracket', new THREE.BoxGeometry(0.06, 0.42, 0.34), lookMaterial({ kind: 'metal', color: '#3a3a48' }));
+  const valveGeo = new THREE.TorusGeometry(0.13, 0.018, 4, 10); const spoke = new THREE.BoxGeometry(0.24, 0.02, 0.02);
+  inst('valve', valveGeo, lookMaterial({ kind: 'metal', color: '#7a2018' }));
+  inst('valve', spoke, lookMaterial({ kind: 'metal', color: '#4a0e14' }));
+  const tray = new THREE.BoxGeometry(cell, 0.05, 0.3); inst('tray', tray, lookMaterial({ kind: 'metal', color: '#46445e' }));
+  inst('cable', pipe(0.05, 6), lookMaterial({ color: '#1c1828' }));
+  const rustMat = lookMaterial({ color: '#ffffff', map: rustTexture() }); rustMat.transparent = false; rustMat.alphaTest = 0.5; rustMat.polygonOffset = true; rustMat.polygonOffsetFactor = -2; rustMat.polygonOffsetUnits = -4;
+  inst('rust', new THREE.PlaneGeometry(0.12, 0.6), rustMat);
+  const signGeo = new THREE.PlaneGeometry(0.5, 0.25);
+  const sm = (t) => { const m = lookMaterial({ color: '#ffffff', map: t }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; };
+  inst('signA', signGeo, sm(signTexture('sewer-sign-cw4-r3', 'CW-4', { arrow: true })));
+  inst('signB', signGeo, sm(signTexture('sewer-sign-noentry-r3', 'NO ENTRY', { bg: ['#6a2a1a', '#7a2018'], ink: '#e0dcd0' })));
+  inst('signC', signGeo, sm(signTexture('sewer-sign-valve-r3', 'VALVE 27')));
+  root.add(group);
+  return group;
+}

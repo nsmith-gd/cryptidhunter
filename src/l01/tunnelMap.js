@@ -1,3 +1,4 @@
+import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
@@ -199,6 +200,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   const swap = (mesh, b, a) => { swaps.push([mesh, b, a]); return mesh; };
   // Set dressing (#216): conduit, junction boxes, puddles, litter. Visual only, its own seed (never the game's streams).
   dressSewers(root, { walls: wallSegs.filter((w) => w.floor === 0), floors: floorCells, rand: makeRng(216) });
+  dressSewersR3(root, { walls: wallSegs, rand: makeRng(220), cell: CELL, ceiling: CEILING });   // #220: haunches, pipe bundles, trays, signs, valves, rust
 
   // ---- flooded culvert water ----
   const wShallow = new Batch(), wDeep = new Batch();
@@ -390,6 +392,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
 
   return {
     root, colliders, props, heat, surfaceAt, heightAt, speedAt, cellAt, setMaterials, get materials() { return materialSet; },
+    art: { wallSegs, floorCells, materials: { brick, floor: floorMat, vault: vaultMat, ...Object.fromEntries(Object.entries(M).filter(([, m]) => m?.isMeshStandardMaterial)) } },   // #220: the lamp rhythm shades these (both sets)
     playerStart: { ...at(PLACES.start), yaw: Math.PI },       // facing south, down the tunnel
     environment: { background: 0x020203, fog: { color: 0x020203, near: 3, far: 26 }, airTemp: 8 },
     /** Make the entrance collapse now (the first-attempt event). */
