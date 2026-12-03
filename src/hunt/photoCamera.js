@@ -27,7 +27,9 @@ export class PhotoCamera {
    *   With base + height the subject is sampled as a standing column (feet to head);
    *   otherwise as a sphere around center.
    */
-  constructor({ camera, scene, input, getSubjects, onPhoto, getShake = () => 0, getAimOffset = null, canvas = null, film = PHOTO.filmRoll, evidenceContext = null }) {
+  constructor({ camera, scene, input, getSubjects, onPhoto, getShake = () => 0, getAimOffset = null, canvas = null, film = PHOTO.filmRoll, evidenceContext = null, liveCheck = false }) {
+    // #287: while raised with a creature in frame, name the problem live under the viewfinder (L01 opts in).
+    this.liveCheckOn = liveCheck; this.liveEvery = 0; this.live = null;
     // () => { attemptId, time, ambient, nightVision, committed }: what an evidence record needs (#85).
     this.evidenceContext = evidenceContext;
     this.records = [];          // evidence records on this roll (GDD 4.3), creature and clue photos
@@ -92,6 +94,41 @@ export class PhotoCamera {
     this.body.position.set(-0.2 + 0.2 * k, -0.26 + 0.18 * k, -0.42 + 0.2 * k); // left hand: the torch is in the right
     this.body.visible = k < 0.9;
     this.overlay.style.opacity = String(Math.max(0, (k - 0.6) / 0.4));
+    if (this.liveCheckOn) {
+      if (k > 0.9) { if ((this.liveEvery -= dt) <= 0) { this.liveEvery = 0.12; this.live = this.liveCheck(); } }
+      else { this.live = null; this.liveEvery = 0; }
+      const el = this.overlay.querySelector('.vf-live');
+      const text = this.live?.text ?? '';
+      if (el.textContent !== text) { el.textContent = text; el.className = `vf-live ${this.live?.key ?? ''}`; }
+    }
+  }
+
+  /**
+   * #287 What's wrong with the shot you'd take right now, by creatureQuality's own thresholds, so the live
+   * line and the graded photo always agree. null when no creature is in frame. One line, worst first:
+   * too dark, too small or far, blur, part hidden, head hidden; else a good frame.
+   */
+  liveCheck() {
+    const r = this.evaluate();
+    if (!r.subject) return null;
+    const ctx = this.evidenceContext?.() ?? {};
+    const light = lightAt(this.scene, r.subjectPoint, { ambient: ctx.ambient ?? 0.05, nightVision: !!ctx.nightVision });
+    const { steadiness } = photoScore(r, this.getShake() + this.lookSpeed / PHOTO.lookBlur);
+    const quality = creatureQuality({ shot: r, light, steadiness, committed: ctx.committed !== false });
+    const E = PHOTO_EVIDENCE, size = r.screenSize ?? 0;
+    const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
+    let key = 'good', text = 'Good frame: shoot';
+    if (light < E.darkBelow) { key = 'dark'; text = 'Too dark: it needs light on it'; }
+    else if (size < E.smallBelow) {
+      // Size on screen falls off with distance: where it would fill smallBelow of the frame.
+      // Rounded to 5 m, the target always below where you stand (never "about 15 m, get within ~15 m").
+      const about = round5(r.distance), need = r.distance * Math.max(size, 0.01) / E.smallBelow;
+      const within = Math.max(5, Math.min(round5(need), about - 5));
+      key = 'small'; text = `Too small or far: about ${about} m, get within ~${within} m`;
+    } else if (steadiness < E.blurBelow) { key = 'blur'; text = 'Hold still: it will blur'; }
+    else if (r.visible / Math.max(1, r.samples) < E.coverBelow) { key = 'cover'; text = 'Part of it is hidden: wait for a clear view'; }
+    else if (!r.headVisible) { key = 'head'; text = 'Its head is hidden: wait for a clear view'; }
+    return { key, text, quality, distance: +r.distance.toFixed(1), light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), screenSize: +size.toFixed(3) };
   }
 
   /** Take a photo (only while raised). Returns the logged entry, or null if no shot was taken. */
@@ -255,7 +292,7 @@ export class PhotoCamera {
     o.id = 'viewfinder';
     o.innerHTML = `
       <div class="vf-c tl"></div><div class="vf-c tr"></div><div class="vf-c bl"></div><div class="vf-c br"></div>
-      <div class="vf-focus"></div><div class="vf-rec">● CAM</div><div class="vf-help">LMB snap · <span class="vf-film"></span></div>`;
+      <div class="vf-focus"></div><div class="vf-rec">● CAM</div><div class="vf-help">LMB snap · <span class="vf-film"></span></div><div class="vf-live"></div>`;
     const css = document.createElement('style');
     css.textContent = `
 #viewfinder { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 12;
@@ -269,6 +306,9 @@ export class PhotoCamera {
   border: 1px dashed #e8e4d899; }
 #viewfinder .vf-rec { position: absolute; left: calc(8% + 46px); top: calc(10% + 6px); color: #ff6a5a; letter-spacing: 2px; }
 #viewfinder .vf-help { position: absolute; right: calc(8% + 46px); top: calc(10% + 6px); color: #e8e4d8aa; }
+#viewfinder .vf-live { position: absolute; left: 50%; bottom: calc(10% + 8px); transform: translateX(-50%); padding: 3px 12px;
+  font: bold clamp(15px, 1.8vh, 30px) monospace; color: #ffd88a; background: #0c0b1ecc; white-space: nowrap; }
+#viewfinder .vf-live:empty { display: none; } #viewfinder .vf-live.good { color: #9dff9a; }
 #photo-flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 15; }
 #photo-label { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); padding: 4px 10px; background: #000a;
   font: 15px monospace; color: #fff; opacity: 0; pointer-events: none; z-index: 15; white-space: pre; text-align: center; }
