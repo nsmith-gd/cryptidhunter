@@ -154,7 +154,8 @@
     "check:t200": "vite build && node tools/check-t200.mjs",
     "check:mmx7lphwl": "vite build && node tools/check-mmx7lphwl.mjs",
     "check:t201": "vite build && node tools/check-t201.mjs",
-    "check:t205": "vite build && node tools/check-t205.mjs && node tools/compare-t205.mjs"
+    "check:t205": "vite build && node tools/check-t205.mjs && node tools/compare-t205.mjs",
+    "check:t213": "vite build && node tools/check-t213.mjs"
   },
   "repository": {
     "type": "git",
