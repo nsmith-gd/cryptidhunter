@@ -28,6 +28,11 @@
     button.playing { background: #1b3a52; border-color: #8cf; }
     button:disabled { opacity: .5; cursor: default; }
     .ingame { margin: 4px 0 6px; padding: 4px 8px; border-left: 3px solid #8fd18f; color: #cfe8cf; font-size: 13px; }
+    .ingame.not { border-left-color: #6f8290; color: #9aa3ad; }
+    .ingame div { margin-top: 2px; }
+    .badge { font-size: 11px; padding: 0 6px; margin-left: 8px; border-radius: 3px; vertical-align: 2px; text-transform: uppercase; letter-spacing: .02em; }
+    .badge.in { background: #2e5a2e; color: #d8f5d0; } .badge.not { background: #3a2a1a; color: #e8c8a0; }
+    button.chosen { border-color: #8fd18f; }
     .none { color: #6f8290; font-size: 13px; border: 1px dashed #2a3742; padding: 3px 8px; }
     .src { font-size: 12px; color: #7f909c; margin-top: 4px; }
     .src a { color: #9cf; }
@@ -41,7 +46,8 @@
   <header>
     <a id="back-to-menu" href="../">&#9664; Main menu</a>
     <h1>Level 1 tunnel: listening page</h1>
-    <p>Every cue from the audio priorities list, in the same order. The dashed button is what the build plays today (a made-up placeholder, or nothing). The others are free CC0 candidates; nothing here is wired into the tunnel yet. Loops (room tone, water, wind) play until you press them again.</p>
+    <p>Every cue from the audio priorities list, in the same order. Each row says whether it is <b>in build</b>, which clip the tunnel plays (the green-edged box: press it to hear exactly that clip), what triggers it and where to walk to hear it in <code>tunnel.html?play</code> (add <code>&amp;audio=debug</code> for a readout of what is playing). The other buttons are the free CC0 candidates; the one in the tunnel is ticked. Loops (room tone, water, wind) play until you press them again.</p>
+    <p id="tally"></p>
     <p>Use the bar below to hear each one the way the tunnel would shape it: how loud, how far away, and with the tunnel's echo.</p>
   </header>
   <div id="controls"><div class="in">
