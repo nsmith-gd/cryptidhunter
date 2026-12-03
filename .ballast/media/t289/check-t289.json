@@ -1,0 +1,193 @@
+{
+  "results": [
+    {
+      "name": "the three signs are on the main route from the start to the heron junction (the fur one step past it, before the tracks), in walking order",
+      "pass": true,
+      "detail": "rats@32,8 nest@32,9 fur@31,10"
+    },
+    {
+      "name": "field notes: the target's two signs and the ordinary one",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "every trace and the best creature photo together fit inside the $250 ceiling",
+      "pass": true,
+      "detail": "$168 of $250"
+    },
+    {
+      "name": "walking down with the torch, the prompts come up for the rat sign and the nest",
+      "pass": true,
+      "detail": "lived:lamp, clue:rats, clue:nest"
+    },
+    {
+      "name": "the fur on its grate glints in the beam from about 7 m",
+      "pass": true,
+      "detail": {
+        "target": null,
+        "prompt": "",
+        "glint": true
+      }
+    },
+    {
+      "name": "no glint with the torch off",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rats: E prompt to look closer",
+      "pass": true,
+      "detail": "clue:rats"
+    },
+    {
+      "name": "rats: looking closer says what it is",
+      "pass": true,
+      "detail": "Small dark droppings, rice-sized, and a wad of shredded paper chewed into a ball under the"
+    },
+    {
+      "name": "nest: E prompt to look closer",
+      "pass": true,
+      "detail": "clue:nest"
+    },
+    {
+      "name": "nest: looking closer says what it is",
+      "pass": true,
+      "detail": "A nest, 1.3 m across: rags and newspaper trodden into a hollow, long black hairs matted in"
+    },
+    {
+      "name": "fur: E prompt to look closer",
+      "pass": true,
+      "detail": "clue:fur"
+    },
+    {
+      "name": "fur: looking closer says what it is",
+      "pass": true,
+      "detail": "A tuft of fur snagged on the grate bars: long, black and coarse as a broom, oily to the to"
+    },
+    {
+      "name": "the nest says it is the target's; the rats say they are ordinary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the first clue photo (the nest) is graded as the target's sign, and says so",
+      "pass": true,
+      "detail": {
+        "result": "MISS",
+        "clue": {
+          "kind": "clue",
+          "id": "nest",
+          "actual": "tunnel-monster",
+          "origin": "target"
+        },
+        "Q": 86,
+        "problems": [],
+        "toast": "Clue photo: the target's sign (its nest). Grade: Exceptional. It pays when you get out. The target's signs are what you're after: fur, its nest, its tracks.",
+        "label": "Clue photo: the target's sign (its nest).\nGrade: Exceptional."
+      }
+    },
+    {
+      "name": "a photo of the rat sign says it is ordinary and pays nothing",
+      "pass": true,
+      "detail": {
+        "result": "MISS",
+        "clue": {
+          "kind": "clue",
+          "id": "rats",
+          "actual": "rats",
+          "origin": "ordinary"
+        },
+        "Q": 87,
+        "problems": [],
+        "toast": "Clue photo: an ordinary rat sign (droppings and a chewed paper nest). Not what you're after. Grade: Exceptional. An ordinary animal's sign pays nothing.",
+        "label": "Clue photo: an ordinary rat sign (droppings and a chewed paper nest). Not what you're after.\nGrade: Exceptional."
+      }
+    },
+    {
+      "name": "fur: then an E prompt to bag it",
+      "pass": true,
+      "detail": "take:fur"
+    },
+    {
+      "name": "fur: bagged",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fur: gone from the grate, nothing more to do there",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "name": "Tab: the field notes keep all three",
+      "pass": true,
+      "detail": "FIELD NOTES\nPlaces I've found:\n · the painted junction: 4 m E\nClues:\n· Ordinary: rats. Small droppings, shredded paper. Not what you're after.\n· The target's sign: a nest, 1.3 m across. Black hair in it, the floor knuckle-scuffed.\n· The target's sign: fur on a grate by the heron junction. Long, black, coarse.\nCash: $225 · trip cost $25 (attempt G01-A1)\nKit: Everyday jacket, Walking shoes, Dry clot"
+    },
+    {
+      "name": "the fur sample and the nest photo pay at the exit, the rat photo doesn't",
+      "pass": true,
+      "detail": "fur, nestPhoto"
+    },
+    {
+      "name": "inside the $250 ceiling",
+      "pass": true,
+      "detail": "paid 4000"
+    },
+    {
+      "name": "no page errors",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "walk": {
+    "prompts": [
+      "lived:lamp",
+      "clue:rats",
+      "clue:nest"
+    ],
+    "glintFrom": 0.75,
+    "glintFrames": 22
+  },
+  "said": {
+    "rats": "Small dark droppings, rice-sized, and a wad of shredded paper chewed into a ball under the RAT BAIT plate. Rats. Ordinary: not what you're after.  (Noted. Tab: field notes)",
+    "nest": "A nest, 1.3 m across: rags and newspaper trodden into a hollow, long black hairs matted in it, the floor round it scuffed by knuckles. Nothing a rat could make. This is the target's.  (Noted. Tab: field notes)",
+    "fur": "A tuft of fur snagged on the grate bars: long, black and coarse as a broom, oily to the touch. Not a raccoon. Not a dog. The target's."
+  },
+  "photos": {
+    "nest": {
+      "result": "MISS",
+      "clue": {
+        "kind": "clue",
+        "id": "nest",
+        "actual": "tunnel-monster",
+        "origin": "target"
+      },
+      "Q": 86,
+      "problems": [],
+      "toast": "Clue photo: the target's sign (its nest). Grade: Exceptional. It pays when you get out. The target's signs are what you're after: fur, its nest, its tracks.",
+      "label": "Clue photo: the target's sign (its nest).\nGrade: Exceptional."
+    },
+    "rats": {
+      "result": "MISS",
+      "clue": {
+        "kind": "clue",
+        "id": "rats",
+        "actual": "rats",
+        "origin": "ordinary"
+      },
+      "Q": 87,
+      "problems": [],
+      "toast": "Clue photo: an ordinary rat sign (droppings and a chewed paper nest). Not what you're after. Grade: Exceptional. An ordinary animal's sign pays nothing.",
+      "label": "Clue photo: an ordinary rat sign (droppings and a chewed paper nest). Not what you're after.\nGrade: Exceptional."
+    }
+  },
+  "notes": "FIELD NOTES\nPlaces I've found:\n · the painted junction: 4 m E\nClues:\n· Ordinary: rats. Small droppings, shredded paper. Not what you're after.\n· The target's sign: a nest, 1.3 m across. Black hair in it, the floor knuckle-scuffed.\n· The target's sign: fur on a grate by the heron junction. Long, black, coarse.\nCash: $225 · trip cost $25 (attempt G01-A1)\nKit: Everyday jacket, Walking shoes, Dry clothes, 12 L pack, Packed lunch, Flashlight, Camera, Sketchbook, Sample pouch\nThe stair I came down is still open behind me.",
+  "paid": {
+    "kinds": [
+      "fur",
+      "nestPhoto"
+    ],
+    "paid": 4000,
+    "end": "THE CRIER'S OFFICE · next morning (you came up the maintenance ladder, 0:14 underground)\nno photo\nDee Marchetti, editor, holds it up to the window.\n“No photograph? Then I've got nothing to print.”\nFur sample (compelling physical trace)\t$30\nPhoto of its nest (the target's sign)\t$10\nPaid\t$40\nNOT ACCEPTED · “Go back down and get me a clear one: well lit, close enough to see, steady, with its head in the shot. Grade 2 (Suggestive) or better.”\nThe next trip down costs the usual fee. No new lead until she has a photo she can print.\n\nGo home: spend your earnings at the apartment\nTrip cost -$25 · cash now $265 · G01 gym · F9 reset · F7 export the event trace"
+  }
+}

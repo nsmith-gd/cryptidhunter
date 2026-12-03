@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { GUARANTEE } from './tunnelMonster.js';   // #288 the grate's streetlight strength is tuned with the guaranteed windows
 import { PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
 import { buildWorkLamp } from './propArt.js';   // #229 the caged lamp model
+import { preExposure } from '../art/bandedLights.js';
 
 // L01 beat lighting (#165): one strong, motivated light source per story beat, judged against the
 // reference shots in docs/art/l01-reference-shots/. The scene's lights use physical units (the torch is
@@ -74,12 +76,31 @@ export function addBeatLights(scene, map) {
     const cage = buildWorkLamp({ conduit: CEILING - l.position.y - 0.15, reach: 0 }); cage.position.copy(l.position);   // #229: bracket, shade and wire cage
     cage.rotation.y = Math.atan2(-toWall.x, -toWall.z);   // its bracket on the wall behind (local -z points at the wall)
     root.add(l, b, cage); lights.pump = l;
+    // #290 The reveal reads before your torch gets there: a cold rim light tucked in behind the wheel, close to the
+    // wall, lights the brick behind it in a hard banded ellipse (#5a5ab0 -> #8090d0, the bible's cold fill), and
+    // catches only the back edges of whatever stands in front. From the doorway at 8-10 m, torch off, the creature's
+    // hunched back, long arms and head stand black against it. It lights nothing on the doorway side.
+    const rim = new THREE.PointLight(0x8090d0, 26, 3.2, 2);
+    rim.position.copy(p).addScaledVector(toWall, 0.22); rim.position.y = 1.45; rim.name = 'pump:rim';
+    const wash = new THREE.Group(); wash.name = 'pump:rim-wash';
+    const RINGS = [[0.7, '#8090d0', 0.62], [1.25, '#6a70c0', 0.5], [1.75, '#5a5ab0', 0.4], [2.2, '#2a1a6a', 0.45]];
+    let inner = 0;
+    for (const [rad, hex, a] of RINGS) {
+      const n = parseInt(hex.slice(1), 16), c = '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * a).toString(16).padStart(2, '0')).join('');
+      const geo = inner ? new THREE.RingGeometry(inner, rad, 14, 1) : new THREE.CircleGeometry(rad, 14);
+      wash.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: preExposure(c), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false })));
+      inner = rad;
+    }
+    wash.scale.set(0.9, 0.62, 1);   // an ellipse, wider than tall, centred on the hub
+    wash.position.copy(p).addScaledVector(toWall, 0.33); wash.position.y = 1.35;
+    wash.lookAt(wash.position.x - toWall.x, wash.position.y, wash.position.z - toWall.z);
+    root.add(rim, wash); lights.pumpRim = rim;
   }
 
   // Grate: the streetlight shaft, strong enough to make a lit stage on the floor.
   const spots = []; scene.traverse((o) => { if (o.isSpotLight) spots.push(o); });
   const grateLamp = spots.find((o) => o.color.getHex() === 0xffb066);
-  if (grateLamp) { grateLamp.intensity = 140; grateLamp.distance = 30; grateLamp.decay = 1.2; lights.grate = grateLamp; }
+  if (grateLamp) { grateLamp.intensity = GUARANTEE.grateLight; grateLamp.distance = 30; grateLamp.decay = 1.2; lights.grate = grateLamp; }
   const beam = find('landmark:grate-beam');
   if (beam?.material) { beam.material.opacity = Math.max(beam.material.opacity ?? 0, 0.16); beam.material.transparent = true; }
 

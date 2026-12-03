@@ -1,0 +1,64 @@
+{
+  "noFlag": {
+    "profiler": null,
+    "recorderChunkRequested": false,
+    "panel": false
+  },
+  "perf": {
+    "panelDisplay": "block",
+    "labelAtStart": "● Recording, game NOT paused",
+    "ticksAdvanced": 152,
+    "live": {
+      "frames": 21,
+      "p95": 833.0999755859375,
+      "worst": 1449.5999755859375,
+      "stalls": 21,
+      "events": 2
+    },
+    "statsAt6s": "elapsed 6.9 s   frames 20\np95   833.1 ms  vs 13.33 over\nworst 1449.6 ms  vs 13.33 over\nstalls >100 ms 20   events 2",
+    "statsAt9s": "elapsed 15.9 s   frames 41\np95   1449.6 ms  vs 13.33 over\nworst 2846.2 ms  vs 13.33 over\nstalls >100 ms 41   events 2",
+    "pointerLockTaken": false,
+    "focusedElement": "BODY",
+    "events": [
+      [
+        "mx866yhw-31vm-e1",
+        "recording_started",
+        null
+      ],
+      [
+        "mx866yhw-31vm-e2",
+        "photo",
+        "evidence"
+      ]
+    ],
+    "summary": {
+      "frames": 43,
+      "interval": {
+        "count": 43,
+        "p50_ms": 211.4,
+        "p95_ms": 1449.6,
+        "p99_ms": 2846.2,
+        "max_ms": 2846.2
+      },
+      "update": {
+        "count": 43,
+        "p50_ms": 0,
+        "p95_ms": 0,
+        "p99_ms": 0.1,
+        "max_ms": 0.1
+      },
+      "render": {
+        "count": 43,
+        "p50_ms": 8,
+        "p95_ms": 14,
+        "p99_ms": 19.4,
+        "max_ms": 19.4
+      },
+      "stalls": 43,
+      "long_tasks": {
+        "count": 46
+      }
+    },
+    "errors": []
+  }
+}

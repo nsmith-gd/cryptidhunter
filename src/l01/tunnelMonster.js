@@ -123,12 +123,17 @@ export const GUARANTEE = {
   revealRadius: 10,       // m: entering the pump room this close triggers the reveal (once per attempt)...
   revealFrom: 7,          // m: ...while you're still at least this far from the wheel (it never appears in your face)
   revealTime: 6,          // s it holds still against the wheel before it's gone (#188: was 2.6, long enough to raise the camera)
-  revealFlinchHold: 2,    // s: your torch on it during the reveal makes it flinch, then it holds at least this long (#188)
+  revealFlinch: 0.6,      // s: your torch on it during the reveal: eyes flare, it flinches this long, then bolts to its den (#286)
   revealBolt: 6,          // m: come this close and it's gone at once (it never gets nearer you than this)
   windows: 2,             // later showings guaranteed after the reveal...
   grate: true,            // ...one of them at the streetlight grate
-  restCap: 14,            // s: until the guarantee is met, scares never make it rest longer than this
-  windowRange: [10, 40],  // m: a guaranteed window is close enough to photograph (and to scare)
+  restCap: 14,            // s: until the guarantee is met, no rest (scare, slip-away, bluff) is longer than this
+  windowRange: [10, 25],  // m: a guaranteed window is close enough to photograph (and to scare) (#288: was 40)
+  // #288 Each guaranteed window is due this long after the reveal (or the last window): if no vantage is in
+  // range and in your line of sight by then, it comes out on a spot of floor in sight of you instead.
+  deadline: 150,          // s
+  deadlineLead: 20,       // s before the deadline it stops waiting for a vantage and takes a floor spot
+  grateLight: 140,        // the streetlight's strength at the grate (beatLights.js; light on it there ~1.0, torch off)
   plan: ['east-gallery', 'lower-junction', 'alcove-passage'],   // the seeded pick for the non-grate window
   patience: [8, 30],      // s it holds out for the planned spot before showing somewhere else in range
 };
@@ -225,10 +230,11 @@ export function buildTunnelMonsterModel() {
     const u = g.userData;
     u.t = (u.t ?? 0) + dt;
     if (state !== u.last) { u.last = state; u.inState = 0; } else u.inState = (u.inState ?? 0) + dt;
+    const flinchR = state === 'reveal' && !!u.revealFlinch;   // #286: your beam caught it at the reveal
     const t = u.t, warn = state === 'warn', charge = state === 'charge' || state === 'lunge', swipe = state === 'swipe', duck = state === 'duck';
     head.rotation.set(warn ? 0.5 : charge ? -0.2 : 0, duck ? 1.0 : 0, state === 'linger' ? Math.sin(t * 2.2) * 0.25 : 0);
     head.position.set(0, warn ? 1.42 : charge ? 0.8 : duck ? 0.62 : 1.12, charge ? -0.62 : -0.42);
-    body.scale.y = warn ? 1.5 : state === 'flinch' ? 1.3 : charge || duck ? 0.85 : 1.15;
+    body.scale.y = warn ? 1.5 : state === 'flinch' || flinchR ? 1.3 : charge || duck ? 0.85 : 1.15;
     body.rotation.set(charge ? -0.5 : 0, duck ? 1.0 : 0, warn ? Math.sin(t * 38) * 0.03 : 0);
     body.position.y = (warn ? 0.85 : charge || duck ? 0.5 : 0.72) + (speed > 2 || charge ? Math.abs(Math.sin(t * 16)) * 0.06 : 0);
     const k = Math.min(1, (u.inState ?? 0) / 0.4), sweep = k * k * (3 - 2 * k);
@@ -239,7 +245,7 @@ export function buildTunnelMonsterModel() {
       else if (charge) { a.position.set(s * 0.35, 0.35, -0.7); a.rotation.set(1.2, 0, 0); }
       else { a.position.set(s * 0.42, duck ? 0.3 : 0.42, -0.3); a.rotation.set(0.4, 0, 0); }
     });
-    const flare = warn ? 1 : swipe ? 0.8 : charge ? 0.5 : 0;
+    const flare = warn || flinchR ? 1 : swipe ? 0.8 : charge ? 0.5 : 0;
     for (const e of eyes) e.scale.setScalar(1 + 0.8 * flare);
     if (eyeMat) eyeMat.color.setHex(flare ? 0xfff0b0 : 0xffd27a);
   };
@@ -261,16 +267,17 @@ export function tunnelMonsterBrain(c) {
   const boltInside = () => (forgiving() ? F.boltInside : T.boltInside);
   const windowRange = () => (forgiving() && (c.narrowWait ?? 0) < F.widenAfter ? F.windowRange : G.windowRange);
   const owed = () => c.windows < G.windows || (G.grate && !c.grateShown);   // guaranteed showings still due
+  const restFor = (secs) => (owed() ? Math.min(secs, G.restCap) : secs);   // #288 never a long rest while windows are owed
   const startle = (why) => {
-    c.scares++;
+    // #288 Scares before the guaranteed windows are delivered don't count toward hiding for good.
+    if (owed()) c.owedScares = (c.owedScares ?? 0) + 1; else c.scares++;
     // It bolts AWAY from you: the nearest den on the far side from you (its own den if that is).
     const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
     const own = c.vantage?.den;
     const den = own && away(own) ? own : [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? own ?? nearestDen(c.agent);
-    log('startled', { why, scares: c.scares, distance: +c.playerDistance.toFixed(1) });
+    log('startled', { why, scares: c.scares, owed: owed(), distance: +c.playerDistance.toFixed(1) });
     goTo(den, c.profile.fleeSpeed, 'startled', why);
-    c.restLeft = T.rest[1] + T.restPerScare * c.scares;
-    if (owed()) c.restLeft = Math.min(c.restLeft, G.restCap);   // it will come back: the windows are guaranteed
+    c.restLeft = restFor(T.rest[1] + T.restPerScare * c.scares);   // it will come back: the windows are guaranteed
     return RUN;
   };
   const pickVantage = () => {
@@ -280,7 +287,8 @@ export function tunnelMonsterBrain(c) {
       // range of it; otherwise this attempt's planned spot first, after a seeded wait any other in
       // range, or back to where it last showed. The grate stays owed until it has shown there.
       const [lo, hi] = windowRange();
-      const near = c.tunnel.vantages.filter((vp) => { const d = Math.hypot(vp.x - p.x, vp.z - p.z); return d >= lo && d <= hi && (vp.key !== 'pump-passage' || forgiving()); });   // later windows are away from the reveal room (#188: except the first, which comes back near you)
+      const near = c.tunnel.vantages.filter((vp) => { const d = Math.hypot(vp.x - p.x, vp.z - p.z); return d >= lo && d <= hi && (vp.key !== 'pump-passage' || forgiving())
+        && pc().clearLine(vp.x, vp.z, p); });   // #288 only where you can see it from where you stand   // later windows are away from the reveal room (#188: except the first, which comes back near you)
       if (forgiving()) {
         // #188: the first window comes to you: the nearest spot in range, no holding out for the plan.
         if (!near.length) { c.narrowWait = (c.narrowWait ?? 0) + 1.5; return null; }
@@ -347,7 +355,7 @@ export function tunnelMonsterBrain(c) {
   const fleeHome = (state, why, rest) => {
     const den = denAway() ?? nearestDen(c.agent);
     goTo(den, c.profile.fleeSpeed, state, why);
-    c.restLeft = rest;
+    c.restLeft = restFor(rest);
     c.stalkEndAt = Math.max(c.stalkEndAt ?? -1e9, c.clock + rest);   // #198's stalking waits out the rest too
   };
   const R = () => c.tunnel?.reveal;   // set after the brain is built
@@ -405,6 +413,9 @@ export function tunnelMonsterBrain(c) {
   // #227 It never blinks out while you can see it: it leaves your sight round a corner, past the fog,
   // or down a side drain (a short drop, in view). seen(): in your line of sight and inside the fog.
   const seen = () => !!c.tunnel?.inSight?.();
+  // #288 In clear view for a guaranteed window: out, a clear line to you, and within the window range (from where it is now).
+  const gap = () => Math.hypot(c.agent.x - P().x, c.agent.z - P().z);
+  const inView = () => c.mesh.visible && gap() <= G.windowRange[1] + 0.5 && !!pc().clearLine(c.agent.x, c.agent.z, P());
   const drain = (why) => { c.agent.stop?.(); c.agent.path = null; c.drainLeft = T.drainDrop; c.setState('drain', why); log('drain', { distance: +c.playerDistance.toFixed(1) }); return RUN; };
   const arrive = () => (c.mesh.visible && seen() ? drain('into the drain by its den') : (c.setState('den', 'safe in its den'), (c.mesh.visible = false), OK));
   // #189 Go to the edge of the light pool you're standing in. emerge: it's in a den (comes out of the
@@ -439,13 +450,21 @@ export function tunnelMonsterBrain(c) {
   // so a window you spend scaring it off is still a window you had.
   const showWindow = (how) => {
     c.shown = true;
+    const wasOwed = c.revealed && owed();
+    c.mesh.position.x = c.agent.x; c.mesh.position.z = c.agent.z;   // where it is now (the mesh syncs after the tick)
     if (c.revealed) { c.windows++; if (c.vantage.key === 'grate') c.grateShown = true; }
-    log('showing', { vantage: c.vantage.key, light: c.vantage.light, how, distance: +c.playerDistance.toFixed(1), window: c.revealed ? c.windows : 0 });
+    // #288 seconds since the reveal (and since the last window), so a playtest can time it.
+    const sinceReveal = c.revealedAt != null && c.revealed ? +(c.clock - c.revealedAt).toFixed(1) : null;
+    log('showing', { vantage: c.vantage.key, light: c.vantage.light, how, distance: +gap().toFixed(1), window: c.revealed ? c.windows : 0,
+      sinceReveal, sinceLast: c.lastWindowAt != null ? +(c.clock - c.lastWindowAt).toFixed(1) : sinceReveal, guaranteed: wasOwed, inSight: inView() });
+    if (c.revealed) c.lastWindowAt = c.clock;
   };
   const root = sel('Tunnel creature',
     act('note when you first see it out', () => {
       if (!c.shown && c.vantage && (c.state === 'creep' || c.state === 'flinch') && c.mesh.visible
-        && (pc().observed || (pc().beamLevel ?? 0) > 0) && c.playerDistance <= G.windowRange[1] + 5) showWindow('coming out');
+        && (pc().observed || (pc().beamLevel ?? 0) > 0) && c.playerDistance <= G.windowRange[1] + 5 && (!(c.revealed && owed()) || inView())) showWindow('coming out');
+      // #288 A guaranteed window counts only once it is in clear view (out at its vantage, waiting for you to see it).
+      if (!c.shown && c.vantage && c.state === 'linger' && c.revealed && owed() && inView()) showWindow('in view');
       return FAIL;
     }),
     // #163 The reveal: the first time you come into the pump room it is there, against the wheel.
@@ -465,14 +484,16 @@ export function tunnelMonsterBrain(c) {
       act('hold, then gone', () => {
         c.faceToward(P().x, P().z, c.dt, 3);
         c.revealLeft -= c.dt;
-        // #188: your torch on it makes it flinch (eyes flare) and hold at least revealFlinchHold more,
-        // never vanish on contact; it goes when its time is up or you come right up to it.
+        // #286: your torch on it: its eyes flare, it flinches for revealFlinch, then it bolts to its den.
+        // Torch off, it holds the full revealTime. Either way the guaranteed windows stay owed.
         if ((pc().beamLevel ?? 0) > 0 && !c.revealFlinched) {
-          c.revealFlinched = true; c.revealLeft = Math.max(c.revealLeft, G.revealFlinchHold);
+          c.revealFlinched = true; c.revealLeft = Math.min(c.revealLeft, G.revealFlinch);
+          c.mesh.userData.revealFlinch = true;
           log('flinch', { distance: +c.playerDistance.toFixed(1), during: 'reveal' });
         }
         if (c.revealLeft <= 0 || c.playerDistance < (forgiving() ? F.revealBolt : G.revealBolt)) {
-          log('reveal-gone', {});
+          c.mesh.userData.revealFlinch = false;
+          log('reveal-gone', { drivenOff: !!c.revealFlinched });
           goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
           // #227: no blink: it scuttles off behind the wheel in sight and drops out of view round the corner.
           const rest = forgiving() ? F.rest : T.rest;               // #188: the first window comes sooner
@@ -704,7 +725,7 @@ export function tunnelMonsterBrain(c) {
           const s = c.agent.grid.sample(nx, nz, 0.5); if (s) { c.agent.x = s.x; c.agent.z = s.z; }
         }
         c.lingerTime = (c.lingerTime ?? 0) + c.dt;
-        if (c.lingerLeft <= 0) { log('slipped-away', { lingered: +c.lingerTime.toFixed(1) }); goTo(c.vantage.den, c.profile.roamSpeed, 'withdraw', 'had its look'); c.restLeft = T.rest[0] + T.restPerScare * c.scares; }
+        if (c.lingerLeft <= 0) { log('slipped-away', { lingered: +c.lingerTime.toFixed(1) }); goTo(c.vantage.den, c.profile.roamSpeed, 'withdraw', 'had its look'); c.restLeft = restFor(T.rest[0] + T.restPerScare * c.scares); }
         return RUN;
       })),
     // Moving out to a vantage.
@@ -718,7 +739,7 @@ export function tunnelMonsterBrain(c) {
         if (!c.shown && c.revealed && owed() && c.playerDistance > windowRange()[1] + (forgiving() ? 5 : 0)) {
           goTo(c.vantage.den, c.profile.roamSpeed, 'withdraw', 'you moved on'); c.restLeft = 1.5; return RUN;
         }
-        if (!c.shown) showWindow('at its vantage');
+        if (!c.shown && (!(c.revealed && owed()) || inView())) showWindow('at its vantage');
         return RUN;
       })),
     // In a den: rest, then come out to a vantage ahead of you.
@@ -729,10 +750,30 @@ export function tunnelMonsterBrain(c) {
       if (R() && !c.revealed) return RUN;   // nobody sees it before the pump room: the reveal is the first sighting
       // #198 In the dark, past the reveal: it may come after you instead (checked every 1.5 s).
       if ((c.stalkCheck = (c.stalkCheck ?? 0) - c.dt) <= 0) { c.stalkCheck = 1.5; if ((c.restLeft <= 0 || c.threatFast) && !c.lightLure && tryStalk()) return RUN; }
+      // #288 A guaranteed window running late: stop resting and waiting; at the deadline, a floor spot in sight.
+      const due = c.revealed && owed() ? (c.lastWindowAt ?? c.revealedAt) + G.deadline - G.deadlineLead : Infinity;
+      if (c.clock >= due) c.restLeft = Math.min(c.restLeft, 0);
       if ((c.restLeft -= c.dt) > 0) return RUN;
+      if (c.clock >= due && !c.lightLure) {
+        const vpDue = pickVantage();
+        const spot = vpDue ? null : c.tunnel.floorSpot?.(windowRange()[0] + 2, Math.min(18, windowRange()[1]));
+        if (spot) {
+          // Already out there in your line of sight (off to the side or behind if it can, so it is found, not popped in).
+          const den = nearestDen(spot);
+          c.vantage = { key: 'floor-spot', light: spot.light ?? 'dark', den, x: spot.x, z: spot.z }; c.lastVantage = 'floor-spot';
+          c.shown = false; c.backOffs = 0; c.narrowWait = 0; c.spook = { level: 0 };
+          c.agent.x = spot.x; c.agent.z = spot.z; c.agent.path = null; c.agent.stop?.();
+          c.mesh.visible = true; c.mesh.position.x = spot.x; c.mesh.position.z = spot.z;
+          log('emerging', { vantage: 'floor-spot', why: 'window due' });
+          c.setState('linger', 'a guaranteed window, due'); c.lingerLeft = T.linger; c.lingerTime = 0;
+          showWindow('due');
+          return RUN;
+        }
+        if (vpDue) { c.pendingVantage = vpDue; }
+      }
       // #189 You're waiting still in the light: it comes out to the edge of it.
       if (c.lightLure && !(c.lureMissAt != null && c.clock - c.lureMissAt < 1) && lureTo({ emerge: true })) return RUN;
-      const vp = pickVantage();
+      const vp = c.pendingVantage ?? pickVantage(); c.pendingVantage = null;
       if (!vp) { c.restLeft = 1.5; return RUN; }
       // It comes out from the vantage's own den side, so it emerges from the dark.
       const from = c.agent.grid.sample(vp.den.x, vp.den.z, 2) ?? vp.den;
@@ -803,7 +844,7 @@ export class TunnelMonster {
     this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r),
       trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
       seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); },
-      inSight: () => this.inSight() };
+      inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi) };
     this.ai.spook = { level: 0 };
     this.bumps = 0;   // #227 clatters since the last tick (main.js: debrisBump)
     this.ai.bluff = threat === 'fast' ? BLUFF_FAST : BLUFF;
@@ -823,7 +864,14 @@ export class TunnelMonster {
     // The tunnel AI's states: running off (withdraw at speed) uses the flee pose; warn, charge, swipe and duck
     // have their own (#201); anything else idle.
     const animate = m.userData.animate;
-    m.userData.animate = (dt, speed, state) => animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+    // #286 Caught in your beam at the reveal: its eyes flare (swell and burn brighter) while it flinches.
+    const eyes = (m.userData.features ?? []).find((f) => /eyes/.test(f.name))?.parts ?? [];
+    const eye0 = eyes.map((e) => e.scale.clone());
+    m.userData.animate = (dt, speed, state) => {
+      animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+      const flare = state === 'reveal' && m.userData.revealFlinch;
+      eyes.forEach((e, i) => e.scale.copy(eye0[i]).multiplyScalar(flare ? 1.8 : 1));
+    };
     old.removeFromParent();
     scene.add(m);
     this.ai.mesh = m;
@@ -974,6 +1022,24 @@ export class TunnelMonster {
       if (!this.grid.isWalkable(x, z) || !per.clearLine(x, z, p)) continue;
       const front = (Math.cos(a) * f.x + Math.sin(a) * f.z) / (Math.hypot(f.x, f.z) || 1);
       const sc = -front * 0.5 + this.ai.rand() * 0.2;   // a little behind or beside you: you turn to the hiss
+      if (sc > bs) { bs = sc; best = { x, z }; }
+    }
+    return best;
+  }
+
+  /**
+   * #288 A spot of floor in your line of sight, lo..hi m away, for a guaranteed window that's due. Prefers
+   * spots off to your side or behind you (you turn and find it there) and outside your torch beam.
+   */
+  floorSpot(lo, hi) {
+    const p = this.senses.player.position, per = this.ai.perception, yaw = this.senses.player.yaw ?? 0;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    let best = null, bs = -Infinity;
+    for (let r = lo; r <= hi; r += 1) for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      if (!this.grid.isWalkable(x, z) || !per.clearLine(x, z, p)) continue;
+      const front = (Math.cos(a) * fx + Math.sin(a) * fz);
+      const sc = -front + (r >= 12 && r <= 18 ? 0.5 : 0) + this.ai.rand() * 0.2;
       if (sc > bs) { bs = sc; best = { x, z }; }
     }
     return best;
