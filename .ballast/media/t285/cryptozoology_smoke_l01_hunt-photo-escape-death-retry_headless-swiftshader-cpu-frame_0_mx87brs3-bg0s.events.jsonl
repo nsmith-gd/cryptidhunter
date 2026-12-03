@@ -1,0 +1,8 @@
+{"event_id":"e1","t_ms":0,"tick":0,"system_id":"P01","type":"recording_started","correlation_id":null,"data":{"preset":"full"}}
+{"event_id":"e2","t_ms":0,"tick":0,"system_id":"P09","type":"marker","correlation_id":null,"data":{"note":"pass 1 run"}}
+{"event_id":"e3","t_ms":1825.8,"tick":0,"system_id":"P09","type":"marker","correlation_id":null,"data":{"note":"pass 1 back down"}}
+{"event_id":"e4","t_ms":2155.7,"tick":0,"system_id":"P09","type":"marker","correlation_id":null,"data":{"note":"pass 2 attempt 1"}}
+{"event_id":"e5","t_ms":2408.4,"tick":0,"system_id":"P09","type":"marker","correlation_id":null,"data":{"note":"pass 2 attempt 2"}}
+{"event_id":"e6","t_ms":3056.1,"tick":0,"system_id":"P09","type":"marker","correlation_id":null,"data":{"note":"pass 2 attempt 3"}}
+{"event_id":"e7","t_ms":3720,"tick":0,"system_id":"P09","type":"marker","correlation_id":null,"data":{"note":"pass 2 last retry"}}
+{"event_id":"e8","t_ms":4199,"tick":0,"system_id":"P01","type":"recording_stopped","correlation_id":null,"data":{}}

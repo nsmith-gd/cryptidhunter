@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "mx87brs3-bg0s",
+  "base_name": "cryptozoology_smoke_l01_hunt-photo-escape-death-retry_headless-swiftshader-cpu-frame_0_mx87brs3-bg0s",
+  "exported_utc": "2026-12-03T23:44:23.140Z",
+  "files": [
+    {
+      "name": "cryptozoology_smoke_l01_hunt-photo-escape-death-retry_headless-swiftshader-cpu-frame_0_mx87brs3-bg0s.summary.json",
+      "role": "summary.json",
+      "content_version": "1.0.0",
+      "records": 1,
+      "bytes": 2100
+    },
+    {
+      "name": "cryptozoology_smoke_l01_hunt-photo-escape-death-retry_headless-swiftshader-cpu-frame_0_mx87brs3-bg0s.events.jsonl",
+      "role": "events.jsonl",
+      "content_version": "1.0.0",
+      "records": 8,
+      "bytes": 1024,
+      "truncated": false,
+      "dropped_records": 0
+    }
+  ]
+}
