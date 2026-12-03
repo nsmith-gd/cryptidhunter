@@ -91,6 +91,9 @@ for (const [k, seed] of SEEDS.map((s, n) => [n + 1, s])) {
   while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // #164: the newsletter first
   await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 });
+  // #188: before your first creature photo it can't be scared off (it backs off instead). This check is
+  // about the rules after that, so count the first photo as taken (check:t188 covers the forgiving part).
+  await page.evaluate(() => __l01.creature.photographed());
   let scares = 0, photoAtGrate = null, revealShot = false;
   for (let leg = 0; leg < 40; leg++) {
     let r = await page.evaluate(() => __walk(60));

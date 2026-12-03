@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "check:t188": "vite build && node tools/check-t188.mjs",
     "check:t163": "vite build && node tools/check-t163.mjs",
     "check:t162": "vite build && node tools/check-t162.mjs",
     "check:t160": "vite build && node tools/check-t160.mjs",
@@ -135,7 +136,10 @@
     "check:t186": "node tools/check-t186.mjs",
     "check:t184": "node tools/check-t184.mjs",
     "check:t185": "node tools/check-t185.mjs",
+    "check:t187": "node tools/check-t187.mjs",
     "check:t191": "node tools/check-t191.mjs",
+    "check:t189": "vite build && node tools/check-t189.mjs",
+    "check:t194": "vite build && node tools/check-t194.mjs",
     "check:t192": "node tools/check-t192.mjs"
   },
   "repository": {
