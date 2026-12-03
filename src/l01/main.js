@@ -206,9 +206,21 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
   lightPools: () => LIGHT_POOLS,          // #189: the light you stand in to lure it
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken'].includes(type)) return;
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
     log(`creature-${type}`, data);
+    if (type === 'lunge-start') { audio.hiss(); fear.scare(LUNGE.fear, 'it lunged at you'); }
+    if (type === 'lunge') {
+      if (data.hit) {
+        // Threatening, never lethal on Level 1: a small hit that never takes you below LUNGE.floor.
+        const dmg = Math.max(0, Math.min(LUNGE.damage, health - LUNGE.floor));
+        health -= dmg; shake = 0.6; fear.scare(LUNGE.hitFear, 'it struck you');
+        toast('It lunges out of the light and rakes your arm, then it\'s gone. Don\'t rush it.', 5);
+        log('creature-hit', { damage: +dmg.toFixed(1), health: Math.round(health) });
+      } else toast('It lunges at you, hissing, and veers off into the dark. Don\'t crowd it.', 4);
+      return;   // the bolt that follows says nothing more
+    }
+    if (type === 'startled' && /struck|lunged/.test(data.why)) return;
     if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
@@ -216,9 +228,11 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
     if (type === 'flinch' && data.during === 'reveal') toast('Its eyes flare in your torch. It doesn\'t run. Not yet.', 2);
     if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
+    if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
+creature.threatFast = q.get('threat') === 'fast';   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12,
@@ -260,6 +274,8 @@ const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGH
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 // The teaching line (#189), once, a few seconds after the reveal.
+// The lunge (director, cycle 2): threatening, not deadly on Level 1.
+const LUNGE = { fear: 20, hitFear: 15, damage: 12, floor: 25 };
 const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
 let ruleToastIn = -1;
 fear.lampLight = () => {
@@ -687,6 +703,10 @@ function simulate(dt) {
     fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * dt);
     if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
   }
+  if (creature.close) {   // very close and in sight: a modest rise even while you look at it
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * dt);
+    if (!fear.reasons.includes('it is right there')) fear.reasons.push('it is right there');
+  }
   if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
   if (ruleToastIn > 0 && (ruleToastIn -= dt) <= 0) { toast(RULE_TOAST, 7); log('rule-taught', {}); }
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
@@ -743,7 +763,7 @@ function makeAudio() {
   };
   // #189 The stare: soft breathing (filtered noise, slow swell) and a quiet chitter now and then,
   // panned toward it (and duller when it's behind you), growing the longer it watches you.
-  let st = null, level = 0, nextChit = 1.5;
+  let st = null, level = 0, nextChit = 1.5, nextStep = 0;
   const stareSetup = (c) => {
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -758,9 +778,9 @@ function makeAudio() {
   };
   return {
     stare: (dt) => {
-      const watching = creature.watching, target = watching ? Math.min(1, 0.35 + creature.watchedFor / 4) : 0;
+      const watching = creature.watching, target = watching ? Math.min(1, 0.35 + creature.watchedFor / 4) : creature.stalking ? 0.45 : 0;   // #198 it breathes behind you while it stalks
       level += (target - level) * Math.min(1, dt * (watching ? 2 : 1.2));
-      if (level < 0.005 && !st) return;
+      if (level < 0.005 && !st && !creature.stalking) return;
       const c = get(); if (!c || c.state !== 'running') return;
       st ??= stareSetup(c);
       // Where it is relative to where you face: -1 left .. 1 right; behind you sounds duller.
@@ -774,6 +794,15 @@ function makeAudio() {
       const swell = 0.5 - 0.5 * Math.cos(st.t * Math.PI * 2 / 3.2);     // one slow breath every ~3 s
       st.breath.gain.value = 0.15 + 0.85 * swell * swell;
       st.out.gain.value = 0.22 * level;
+      // #198 Its footsteps while it follows you: soft padding, only while it moves (stop, and it stops).
+      if (creature.stalking && creature.speed > 0.3 && (nextStep -= dt) <= 0) {
+        nextStep = 0.42 + Math.random() * 0.08;
+        const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.09), c.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = b; f.type = 'lowpass'; f.frequency.value = front < 0 ? 380 : 700; g.gain.value = 0.35;
+        src.connect(f).connect(g).connect(st.pan); src.start();
+      }
       if (watching && level > 0.3 && (nextChit -= dt) <= 0) {
         nextChit = 2.5 + Math.random() * 3;
         for (let i = 0; i < 3; i++) {
@@ -785,6 +814,7 @@ function makeAudio() {
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
+    hiss: () => noise(0.7, 2600, 0.5),   // the lunge: a sharp hiss
     chitter: () => {
       const c = get(); if (!c) return;
       for (let i = 0; i < 5; i++) {
