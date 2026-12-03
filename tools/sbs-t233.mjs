@@ -23,10 +23,10 @@ for (const [name, ours, a, ref, b] of sheets) {
 }
 await page.setViewportSize({ width: 1232, height: 580 });
 // Texture density: the same wall crop of the pump-room view, round 3 and round 4, nearest-scaled x2.
-const crop = (p) => `<div style="width:600px;height:540px;overflow:hidden;position:relative"><img src="${uri(p)}" style="position:absolute;left:-${2 * 1510}px;top:-${2 * 280}px;width:3840px;image-rendering:pixelated"></div>`;
+const crop = (p) => `<div style="width:600px;height:540px;overflow:hidden;position:relative"><img src="${uri(p)}" style="position:absolute;left:-${2 * 1590}px;top:-${2 * 330}px;width:3840px;image-rendering:pixelated"></div>`;
 await page.setContent(`<body style="margin:0;background:#0c0b1e;color:#e0dcd0;font:13px sans-serif;display:flex;gap:8px;padding:8px">
-  <figure style="margin:0"><figcaption>Round 3 brick (32 texels/m), pump room, x2</figcaption>${crop('.ballast/media/t220/cabbagetown-sewers-r3-pump-room.png')}</figure>
-  <figure style="margin:0"><figcaption>Round 4 brick (64 texels/m, painted per brick), same view, x2</figcaption>${crop(`${O}cabbagetown-sewers-r4-pump-room.png`)}</figure></body>`);
+  <figure style="margin:0"><figcaption>Round 3 brick (32 texels/m), junction wall, x2</figcaption>${crop('.ballast/media/t220/cabbagetown-sewers-r3-junction.png')}</figure>
+  <figure style="margin:0"><figcaption>Round 4 (64 texels/m tunnel set, held dark), same view, x2</figcaption>${crop(`${O}cabbagetown-sewers-r4-junction.png`)}</figure></body>`);
 await page.waitForTimeout(300);
 await page.screenshot({ path: O + 'cabbagetown-sewers-r4-detail.png', fullPage: true });
 await browser.close();
