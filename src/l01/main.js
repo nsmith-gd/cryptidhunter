@@ -29,6 +29,8 @@ import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { creatureCues } from './creatureCues.js';   // #201 its sounds from the L01 CC0 set
 import { ScareEvents } from './scareEvents.js';
+import { SoundPlayer } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
+import { TunnelAmbience } from './tunnelAmbience.js';
 import { buildTunnelAtmosphere, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
@@ -225,7 +227,20 @@ const found = new Set();
 let collapsed = false, ended = false, debrief = null;   // debrief: the editor's verdict after you climb out (#164)
 
 // ---- the creature ----------------------------------------------------------------------------
+// #210 Sound: a clip player on three buses; the AudioContext starts on the first click or key.
+const sound = new SoundPlayer({ base: `${import.meta.env.BASE_URL}audio/l01/` });
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true });
 const audio = makeAudio();
+const ambience = new TunnelAmbience({ sound, rand: stream('l01-ambience'), synth: { roomTone: (d) => audio.roomToneSynth(d), drip: (d) => audio.dripSynth(d) } });
+const audioDebug = q.get('audio') === 'debug' ? (() => {
+  const el = document.createElement('pre'); el.id = 'l01-audio-debug';
+  el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:60;margin:0;padding:6px 8px;background:rgba(12,11,30,.82);color:#d8e4ff;font:11px/1.35 monospace;pointer-events:none;min-width:240px';
+  document.body.appendChild(el); let t = 0;
+  return (dt) => { if ((t -= dt) > 0) return; t = 0.25;
+    const rows = sound.playing(), ctx = sound.ctx ? sound.ctx.state : 'waiting for a click or key';
+    el.textContent = `AUDIO ${ctx} · ${rows.length} playing · drips ${ambience.dense ? 'dense' : 'normal'}\n` + 'pri cue/file                 bus       vol\n' +
+      rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
+})() : null;
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
 // the more careful you are), flinches from your torch and bolts from noise, rushing or closeness.
@@ -271,7 +286,7 @@ creature.threatFast = q.get('threat') === 'fast';
 // #213 The creature's voice: the CC0 picks, played at its mesh, panned toward it and duller behind you.
 // ?audio=debug shows which cue fired, why, how far and which side.
 const voice = new CreatureVoice({ getContext: audio.context, creature, camera, base: import.meta.env.BASE_URL,
-  onCue: (n, e) => log('creature-cue', { cue: n, clip: e.clip, dist: e.dist, pan: e.pan, behind: e.behind }), debug: q.get('audio') === 'debug' });
+  onCue: (n, e) => log('creature-cue', { cue: n, clip: e.clip, dist: e.dist, pan: e.pan, behind: e.behind }), debug: q.get('audio') === 'debug', getDest: () => sound.out('creature') });   // on #210's creature bus
 // #199 Scare events: it kills a work lamp ahead, throws debris, crosses the tunnel, growls from a side passage.
 const SCARE_TOAST = { lamp: 'The work lamp ahead flickers and dies. Something scuttles through the dark.', debris: 'Grit and pebbles rattle down from the roof beside you.', growl: 'A low growl from the side passage ahead.', cross: null, 'lamp-back': null };
 const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, camera, rand: stream('l01-scares'), fast: creature.threatFast, lamps: () => [beatLights?.pump, beatLights?.mural],
@@ -854,6 +869,9 @@ function present(dt) {
   renderHud();
   if (gymPanel && Math.floor(simTime * 4) !== Math.floor((simTime - dt) * 4)) gymPanel.render();
   atmosphere?.update(dt, { collapsed });
+  sound.setListener(camera);     // #210 positional sound follows the camera
+  ambience.update(dt, { pos: player.position, down: collapsed || player.position.z > cellToWorld(PLACES.start).z + 2 });
+  audioDebug?.(dt);
   pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } });
 }
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
@@ -864,16 +882,19 @@ gymPanel?.render();
 
 // ---- sound (no files: a little WebAudio) ----------------------------------------------------------
 function makeAudio() {
-  let ctx = null;
-  const get = () => { try { if (!ctx) { ctx = new AudioContext(); cues.preload(); } } catch { ctx = null; } return ctx; };
+  // #210 The old synth sounds, now on the clip player's context and buses; they stay as the fallback
+  // for cues whose files fail to load (and for cues not yet moved to clips).
+  let preloaded = false;
+  const get = () => { const c = sound.ctx; if (c && !preloaded) { preloaded = true; cues.preload(); } return c; };
   const cues = creatureCues(get);   // #201: hiss, roar, step, debris, buzz
+  const FX = () => sound.out('effects'), CR = () => sound.out('creature');
   const noise = (secs, freq, gain) => {
     const c = get(); if (!c) return;
     const b = c.createBuffer(1, Math.floor(c.sampleRate * secs), c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     src.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = gain;
-    src.connect(f).connect(g).connect(c.destination); src.start();
+    src.connect(f).connect(g).connect(FX()); src.start();
   };
   // #189 The stare: soft breathing (filtered noise, slow swell) and a quiet chitter now and then,
   // panned toward it (and duller when it's behind you), growing the longer it watches you.
@@ -887,7 +908,7 @@ function makeAudio() {
     const breath = c.createGain(); breath.gain.value = 0;
     const out = c.createGain(); out.gain.value = 0;
     const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
-    src.connect(bp).connect(breath).connect(lp).connect(out).connect(pan).connect(c.destination); src.start();
+    src.connect(bp).connect(breath).connect(lp).connect(out).connect(pan).connect(CR()); src.start();
     return { breath, out, pan, lp, t: 0 };
   };
   return {
@@ -918,9 +939,25 @@ function makeAudio() {
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
+    // #210 fallbacks for the ambience clips: a low noise bed and a short pitched drip, into dest.
+    roomToneSynth: (dest) => {
+      const c = get(); if (!c) return;
+      const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = b; src.loop = true; f.type = 'lowpass'; f.frequency.value = 160; g.gain.value = 0.08;
+      src.connect(f).connect(g).connect(dest); src.start();
+    },
+    dripSynth: (dest) => {
+      const c = get(); if (!c) return;
+      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime, f0 = 1100 + Math.random() * 900;
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 1.8, t + 0.06);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      o.connect(g).connect(dest); o.start(t); o.stop(t + 0.14);
+    },
     // #199 scare sounds, panned toward where they come from (-1 left .. 1 right)
     ...(() => {
-      const panned = (c, pan) => { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; p.connect(c.destination); return p; };
+      const panned = (c, pan) => { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; p.connect(FX()); return p; };
       const burst = (c, dest, t, secs, freq, gain, type = 'lowpass') => {
         const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * secs)), c.sampleRate), d = b.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
@@ -954,7 +991,7 @@ function makeAudio() {
         const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.07;
         o.type = 'square'; o.frequency.setValueAtTime(900 + Math.random() * 500, t);
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-        o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.07);
+        o.connect(g).connect(CR()); o.start(t); o.stop(t + 0.07);
       }
     },
   };
@@ -962,7 +999,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { voice, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 

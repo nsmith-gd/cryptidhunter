@@ -44,10 +44,10 @@ export function placeFor(camera, pos) {
 export class CreatureVoice {
   /**
    * getContext: () => AudioContext | null (the level's shared one). creature: the TunnelMonster.
-   * base: the site base URL (import.meta.env.BASE_URL). onCue(name, info): for the trace.
+   * base: the site base URL (import.meta.env.BASE_URL). onCue(name, info): for the trace. getDest: the mixer bus to play into.
    */
-  constructor({ getContext, creature, camera, base = '/', onCue = () => {}, debug = false }) {
-    Object.assign(this, { getContext, creature, camera, base, onCue });
+  constructor({ getContext, creature, camera, base = '/', onCue = () => {}, debug = false, getDest = null }) {
+    Object.assign(this, { getContext, creature, camera, base, onCue, getDest });
     this.buffers = new Map(); this.loading = new Map();
     this.wasAware = false; this.lastNotice = -Infinity; this.nextEdge = 0.8; this.time = 0;
     this.lastSeen = null; this.log = [];
@@ -85,7 +85,7 @@ export class CreatureVoice {
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = where.behind ? 900 : 12000;   // duller behind you
       const g = c.createGain(); g.gain.value = cue.gain * gain / (1 + Math.max(0, where.dist - 2) * 0.12);       // gentle roll-off with distance
       const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (pan.pan) pan.pan.value = where.pan;
-      src.connect(lp).connect(g).connect(pan).connect(c.destination); src.start();
+      src.connect(lp).connect(g).connect(pan).connect(this.getDest?.() ?? c.destination); src.start();   // #210's creature bus when there is one
     };
     const buf = this.buffers.get(cue.clip);
     if (buf !== undefined) go(buf); else this.load(cue.clip)?.then(go);
