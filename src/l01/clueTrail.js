@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
 import { cellToWorld, CELL, PLACES } from './tunnelLayout.js';
+import { tunnelMaterials } from './tunnelMaterials.js';
+import { bevelBox, buildHairHank } from './propArt.js';   // #229
 
 // Level 1 evidence teaching (#125): a guided clue trail from the painted junction to the pump room,
 // where the creature shows itself for the first time (#163's guaranteed reveal against the wheel).
@@ -164,18 +166,16 @@ export function buildClueTrail(scene) {
         m.position.set(0, 1.45, 0.01); obj.add(m);
         pos = new THREE.Vector3(px - nx * 0.3, 1.45, pz - nz * 0.3);
       } else if (c.kind === 'hair') {
-        const rust = new THREE.MeshStandardMaterial({ color: 0x6a2a1a, roughness: 0.6, metalness: 0.2, flatShading: true });
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), rust); pipe.rotation.z = Math.PI / 2; pipe.position.set(0, 1.1, 0.12);
-        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.14), rust); bracket.position.set(0, 1.1, 0.07);
-        obj.add(pipe, bracket);
-        // The hairs: a clump of thin black strands hanging off the bracket's edge.
-        const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1426, roughness: 1, flatShading: true });
+        // #229: the tunnel's rusted iron on a bolted bracket; the hairs are a hank in the creature's own fur ramp.
+        const rust = tunnelMaterials().rust;
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 10), rust); pipe.rotation.z = Math.PI / 2; pipe.position.set(0, 1.1, 0.12);
+        const bracket = new THREE.Mesh(bevelBox(0.06, 0.24, 0.16, 0.012), rust); bracket.position.set(0, 1.1, 0.07);
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.012, 4, 10, Math.PI), rust); strap.position.set(0, 1.1, 0.12); strap.rotation.y = Math.PI / 2;
+        for (const m of [pipe, bracket, strap]) { m.castShadow = true; m.receiveShadow = true; }
+        obj.add(pipe, bracket, strap);
+        // The hairs: a hank snagged on the bracket's edge, hanging down.
         takenObj = new THREE.Group();
-        for (let i = 0; i < 9; i++) {
-          const L = 0.14 + (i % 4) * 0.04, s = new THREE.Mesh(new THREE.ConeGeometry(0.006, L, 3), hairMat);
-          s.position.set(-0.03 + i * 0.008, 1.0 - L / 2 + 0.02, 0.15 + (i % 3) * 0.006); s.rotation.set(Math.PI, 0, (i - 4) * 0.06);
-          takenObj.add(s);
-        }
+        const hank = buildHairHank(); hank.position.set(0, 1.03, 0.16); takenObj.add(hank);
         obj.add(takenObj);
         pos = new THREE.Vector3(px - nx * 0.25, 1.05, pz - nz * 0.25);
       } else {

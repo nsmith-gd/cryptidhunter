@@ -26,7 +26,9 @@ import { buildClueTrail, TEACH } from './clueTrail.js';
 import { addBeatLights } from './beatLights.js';
 import { buildExitTrail } from './exitTrail.js';   // painted floor arrows to the ladder (#187)
 import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
-import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
+import { buildWaterSources, L01_WATER } from './waterSources.js';
+import { InteractHighlight } from './interactHighlight.js';   // #229 a faint lift on what the E prompt offers
+import { buildFood } from './propArt.js';   // #229 the swipe drops the real model   // thirst: the bottle and the standpipe (#167)
 import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { creatureCues } from './creatureCues.js';   // #201 its sounds from the L01 CC0 set
@@ -402,8 +404,8 @@ function swipeHit() {
     nutrition.food[kind]--;
     const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
     const at = new THREE.Vector3(player.position.x + f.x * 0.7, 0.04, player.position.z + f.z * 0.7);
-    const obj = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.1), new THREE.MeshStandardMaterial({ color: 0xd8a020, emissive: 0x2a1a00, roughness: 0.8 }));
-    obj.position.copy(at); obj.rotation.y = Math.random() * 3; obj.name = `dropped:${kind}`; scene.add(obj);
+    const obj = buildFood(kind);   // #229: what spills is what you lost (a chocolate bar, the flask...)
+    obj.position.set(at.x, 0, at.z); obj.rotation.y = Math.random() * 3; obj.name = `dropped:${kind}`; scene.add(obj);
     lost = NUTRITION.foods[kind]?.name ?? kind;
     dropped.push({ kind, name: lost, obj });
   }
@@ -566,6 +568,17 @@ const interactables = () => {
   return list;
 };
 let target = null;
+// #229: the object the prompt means, for its highlight (sources you drink from and clues have no `obj`).
+const highlight = new InteractHighlight();
+function highlightObj(t) {
+  if (!t) return null;
+  if (t.obj) return t.obj;
+  if (t.id === 'standpipe') return water.standpipe;
+  if (t.id === 'tap') return water.tap;
+  const c = t.id.startsWith('clue:') || t.id.startsWith('take:') ? clueTrail.clues.find((x) => x.id === t.id.slice(5)) : null;
+  if (c) return t.id.startsWith('take:') ? (c.takenObj ?? c.obj) : c.obj;
+  return null;
+}
 function pickTarget() {
   const eye = camera.position, fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
   target = null;
@@ -577,6 +590,7 @@ function pickTarget() {
     if (flat > 0.8 && fwd.angleTo(to) > THREE.MathUtils.degToRad(55)) continue;
     target = it; break;
   }
+  highlight.set(highlightObj(target));
   const esc = (t) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
   promptEl.innerHTML = target ? esc(target.text) + (target.hint ? `<small>${esc(target.hint)}</small>` : '') : '';
 }
@@ -979,6 +993,7 @@ function present(dt) {
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * shakeScale * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
   pickTarget();
+  highlight.update(dt);
   renderHud();
   if (gymPanel && Math.floor(simTime * 4) !== Math.floor((simTime - dt) * 4)) gymPanel.render();
   atmosphere?.update(dt, { collapsed });
@@ -1123,7 +1138,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { DEBRIS_ITEMS, LAMP_POOLS, lampRow, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { DEBRIS_ITEMS, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
