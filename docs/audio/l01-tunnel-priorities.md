@@ -1,127 +1,139 @@
-# Level 1 tunnel audio priorities (L0 Greybox)
+# Level 1 tunnel audio priorities (L0 Greybox, cycle 3)
 
-What the player must hear in the Cabbagetown tunnels, ranked, with the reason for each cue, where it plays and what triggers it. Scope is sound effects and ambience only, with no music scoring. Ticket #182; the listening page is #183 (`gyms/audio-l01.html`).
+What the player must hear in the Cabbagetown tunnels, ranked, with the reason for each cue, where it plays and what triggers it. Scope is sound effects and ambience only, with no music scoring. This revision is ticket #269. It rewrites the list from the director's cycle 3 notes: creepy, not jump-scare. Earlier revisions were #182 (the list) and #215 (what's in the build). The listening page is `gyms/audio-l01.html` (main menu → Level 1 listening page).
 
-Walk every place below in `tunnel.html?play` (main menu → PLAY LEVEL 1 · quick test). Route order: the **stair** you come down, which **collapses** behind you; then the **heron mural junction**, where the tunnel splits three ways; west to the **pump room** with its rusted wheel; the **steam alcove** beside it; south to the flooded **culvert**; east to the **streetlight grate**; along the **side passages**; and out by the **exit ladder** (shaft 3).
+## The tone rule (read this first)
 
-**In the build now (#215):** all 22 ranked cues are in the tunnel: 21 play CC0 clips (25 files, some cues layer two) and one is a mixing rule. The table [What's in the build](#whats-in-the-build) lists each one's clip, trigger and where to walk to hear it. The listening page `gyms/audio-l01.html` shows the same thing with an **in build** badge on every row and a button for the exact clip the tunnel plays. Add `&audio=debug` to `tunnel.html?play` for an on-screen readout of what is playing.
-The synthesized placeholders (the rumble, the square-wave chitter) are gone or only play as a fallback if a clip fails to load.
+**Dread and presence over shocks.** The tunnel scares by making you feel that something is near, not by making you jump.
 
-GDD 13.3: *"Sound playback and perception use shared source events."* Every trigger below is an event the game already logs (or one this doc asks for, marked **new event**). The same event that plays a sound is the one the creature's senses and the trace use.
+- **The scariest tools are breaths and near-human murmurs from around corners.** A slow breath from a side passage you haven't looked down yet. A wordless murmur that stops when you stop. These sounds come from a direction, so they also guide you: towards the creature when you want the photo, away when you don't.
+- **No stingers, no screeches, no sudden pops.** Nothing jumps out of the mix. A threat arrives as a build, then ends in silence, not a hit.
+- **Silence is a tool.** The bed is always there, except when we take it away on purpose. The quiet after a build is the moment of dread.
+- **Quiet beats loud.** When in doubt, make it softer, further away and more to one side.
+
+Walk every place below in `tunnel.html?play` (main menu → PLAY LEVEL 1 · quick test). Add `&audio=debug` for an on-screen readout of what is playing. Route order:
+1. The **stair** you come down, which **collapses** behind you.
+2. The **heron mural junction**, where the tunnel splits three ways.
+3. West to the **pump room** with its rusted wheel, and the **steam alcove** beside it.
+4. South to the flooded **culvert**.
+5. East to the **streetlight grate**, along the **side passages**.
+6. Out by the **exit ladder** (shaft 3).
+
+GDD 13.3: *"Sound playback and perception use shared source events."* Every trigger below is an event the game already logs, or one this doc asks for (marked **new event**). The same event that plays a sound is the one the creature's senses and the trace use.
+
+**Status badges.** **in build** means the tunnel plays it today. **not yet** means the cue is ranked here, and the ticket in brackets is building it this cycle:
+- #264: menu and title level
+- #265: clean footsteps
+- #266: the de-jump-scare pass
+- #267: creature presence (landed: in build)
+- #268: tension builds
+
+The listening page shows the same badge on every row.
 
 ## The top five (must, in this order)
 
-1. **Footsteps on the dry tunnel floor.** Your own body in the dark. With these missing, the tunnel feels like floating. They are also how you learn that you make noise.
-2. **The dread layer.** A low bed that grows the longer you stay in the dark, tied to the Fear value. It is the main tension tool.
-3. **Tunnel room tone.** The bed every other cue sits on. Its absence is what makes silence meaningful.
-4. **The retreat chitter and scuttle.** The creature tells you it was there, that you scared it off, and which way it went.
-5. **The pump-room wheel reveal.** The story beat: a hunched shape against the wheel, then a turn of the head. This sound pays off the whole level.
+1. **Creature presence: breathing and murmurs.** The most important sound in the level, and the one the director singled out. It tells you it's near, without showing it. It also points the way, because it comes from a direction. **in build** (#267: carried down the tunnels from where it is, rarer and muffled in its den, closer and clearer as it creeps out)
+2. **Footsteps on the dry floor.** Your own body in the dark, and how you learn that you make noise. They must be clean impacts with no cloth rustle, so they never sound like something else moving. **in build**, with the clean set coming in #265.
+3. **The dread layer.** A low bed that grows the longer you stay in the dark, tied to Fear. It's the main build-up tool. **in build**
+4. **Tunnel room tone.** The bed every other cue sits on. Its absence is what makes silence meaningful. **in build**
+5. **The pump-room wheel reveal.** The story beat: the bed hushes, then a breath and the creak of the wheel taking its weight. This sound pays off the whole level, and it is quiet. **in build**
 
 ## The ranked list
 
-Tiers: **must** = needed for the level to read at L0; **should** = clearly better, do next; **could** = nice, only if cheap.
-Kind: **pos** = positional (comes from a point in the tunnel, with distance and direction); **bed** = a background loop, not positional (or only loosely).
+Tiers:
+- **must**: needed for the level to read at L0.
+- **should**: clearly better; do next.
+- **could**: nice, only if cheap.
+- **dropped**: cut by the tone rule.
 
-| # | Tier | Cue | What the player hears | Why (what it tells them) | Where (tunnel beat) | Trigger (source event) | Kind | In build (#215) |
+Kind:
+- **pos**: positional; it comes from a point in the tunnel, with distance and direction.
+- **bed**: a background loop, not positional (or only loosely).
+
+| # | Tier | Cue | What the player hears | Why (what it tells them) | Where (tunnel beat) | Trigger (source event) | Kind | Status |
 |---:|:---:|---|---|---|---|---|:---:|---|
-| 1 | must | Footsteps, walk (dry) | Soft scuffing steps on old concrete and grit, one per stride, a slight tunnel slap | Your own body and pace; that you make noise the creature can hear | Everywhere dry: stair foot, junction, side passages, grate, exit | Player stride (step phase in the walking code); the same step feeds the creature's hearing | pos (at you) | **in build**: `footsteps-walk/concrete-a` |
-| 2 | must | Dread layer | A low, slow-breathing drone that swells and gets grainier the longer you're in the dark, and falls back when you reach light or switch the torch on | Threat and body state: you are getting scared, so get to light (it mirrors the FEAR meter, never replaces it) | Long dark stretches: the junction-to-pump-room passage, the culvert detour, the east side passage | Fear value (the `fear` event bands calm / uneasy / terrified, and the value each frame) | bed | **in build**: `dread-layer/drone-deep` + `dread-layer/grain-dark` |
-| 3 | must | Tunnel room tone | A near-silent hollow air bed: distant hum, the feel of a long concrete space | Place: you are underground, enclosed; the bed drops out on purpose before the reveal | Whole level, from the stair down | Level start (`attempt-start`) | bed | **in build**: `room-tone/dungeon` |
-| 4 | must | Creature retreat: chitter + scuttle | A quick clicking chitter, then claws skittering away down a passage and fading | Threat and direction: it was there, you scared it (light, noise, rushing), and it went *that* way | Wherever it shows: junction, side passages, grate, pump-room door | Creature `startled` (and `slipped-away`) | pos | **in build**: `retreat-chitter/chitter-scuttle-a` |
-| 5 | must | Pump-room wheel reveal | The ambience ducks to near silence, a wet breath, a creak of the rusted wheel as it shifts its weight, a low click as its head turns | Story: the first clear sight of it; the photo moment | Pump room, against the wheel | Creature `reveal` (and `reveal-gone`: one scrape as it leaves) | pos | **in build**: `wheel-reveal/breath-creak` |
-| 6 | must | Collapse rumble | A deep groan, then falling brick and grit behind you, then dust settling | Story and the way out: the stair is gone, so you need another way up | Stair, first attempt | `entrance-collapsed` | pos (behind you) | **in build**: `collapse/cave-in` |
-| 7 | must | Footsteps, wet / wading | Sloshing steps; deeper, slower plunges in the deep culvert | Body state: you are getting wet and cold (pairs with the WET and BODY readouts) | Flooded culvert, puddled stretches | Player stride while `thermo.inWater` is shallow or deep | pos (at you) | **in build**: `footsteps-wet/wading-a` |
-| 8 | must | Creature at the edge of the light | Slow claw scrapes and a soft shifting just past your beam; it stops when you stop | Threat and the photo: it is here, at the edge of the light, so hold still and frame it | Vantage points: junction, side passages, grate, pump-room doorway | Creature `showing` (every second while it holds), `emerging` (one scrape as it creeps out) | pos | **in build**: `edge-of-light/scrapes-a` |
-| 9 | must | Drips and settling | Single water drips, a tick of cooling pipe, a trickle of grit, at random times and places | Place and unease: the tunnel is old and alive; random enough that you stop trusting every sound | Everywhere; denser in the culvert and pump room | Ambient scheduler (labelled "ambient, non-threatening" in debug, never sent to the creature's senses: GDD 13.3) | pos | **in build**: `drips/basement-drips` |
-| 10 | should | Silence on purpose | The room tone and dread layer duck to almost nothing for a second or two | Something is about to happen; the strongest tension tool the tunnel has | Before the reveal; the moment the stair caves in; first steps into the culvert | `reveal` (duck 1.5 s before its sound), `entrance-collapsed` (after the rumble), `place-found` culvert | bed (a mix rule) | **in build**: mix rule (no clip) |
-| 11 | should | Streetlight grate: traffic and wind | A car passing high above, a breath of wind through iron bars, a faint city hum | The way to the light and a landmark: "the grate is that way"; it is where the photo works | The grate (east); audible from the side passage leading to it | `place-found` grate, and as a positional loop from the grate | pos | **in build**: `grate/traffic` + `grate/wind` |
-| 12 | should | Steam-main hiss | A steady soft hiss and the occasional knock of hot pipe | Body state and place: warmth here; come back when you're cold | Steam alcove | Heat source in range (`thermo.nearHeat`, `warming`) | pos | **in build**: `steam/air` + `steam/hiss-a` |
-| 13 | should | Culvert water | Moving water, a low gurgle and lapping off the walls | Place and danger: cold water ahead; the culvert is the one place you can die | Flooded culvert | Positional loop at the culvert; louder on `place-found` culvert | pos | **in build**: `culvert-water/flow-a` |
-| 14 | should | Creature notices you | One sharp intake of breath or a single click from the dark, before you see anything | Threat: you've been noticed; slow down | Wherever it first sees you: usually the junction or the side passages | **new event**: creature perception crossing "aware" (it is logged today only as `emerging`) | pos | **in build**: `notices/intake` |
-| 15 | should | Creature flinch | A sharp hiss as your torch lands on it | Threat and a lesson: your light scares it, so keep the beam off it | Any vantage point | Creature `flinch` | pos | **in build**: `flinch/hiss-spit` |
-| 16 | should | Footsteps, crouch | Much quieter, slower steps | Teaches that crouching is quiet (the creature hears less) | Anywhere; best taught near the junction | Player stride while crouching | pos (at you) | **in build**: `footsteps-crouch/concrete-soft` |
-| 17 | should | Footsteps, sprint | Louder, faster slaps, a little breath | Teaches that hurrying is noisy (it bolts from noise) and burns food | Anywhere dry | Player stride while sprinting | pos (at you) | **in build**: `footsteps-sprint/concrete-fast` |
-| 18 | should | Exit shaft air | A faint draught and distant street sound falling down a shaft, growing as you get close | The way out: follow the air | Exit ladder (shaft 3), audible from the last side passage | Positional loop at the exit | pos | **in build**: `exit-shaft/draught` + `exit-shaft/air-street` |
-| 19 | could | Pump-room tone | A low mechanical resonance from the dead pump, a slow drip into a tank | Place: a big room, a landmark you can recognise with your eyes shut | Pump room | Positional loop at the pump room | pos | **in build**: `pump-room/pump` |
-| 20 | could | Creature gone | One far-off scrape, then nothing | It has gone deep; it won't be back tonight | Wherever it was last | Creature `gone` | pos | **in build**: `gone/far-scrape` |
-| 21 | could | Footsteps, stair | Hollow steps on metal or concrete treads | Place: the way you came in | Stair (before the collapse, and on later runs when it stays open) | Player stride on the stair cells | pos (at you) | **in build**: `footsteps-stair/hollow-treads` |
-| 22 | could | Ladder climb | Hand-over-hand clanks on iron rungs | The way out is happening | Exit ladder | `escaped` via the ladder | pos (at you) | **in build**: `ladder/rungs` |
-| 23 | should | Creature presence | Slow breathing, a low wet exhale, a faint wordless murmur or hum, soft shuffles, from down a passage; rare and muffled while it rests, nearer and clearer as it creeps out, close breathing at the edge of your light that stops when you stop, fading away as it leaves | Where it is and which way it is: heard around corners down the passage it is in, before you see it (#267) | Wherever it is: its den, the passage it creeps along, the edge of your light | Creature state (den/hidden, creep/lure/stalk, linger/reveal/backoff/warn, withdraw/startled/duck) and its position, by tunnel | pos (by tunnel) | **in build**: `presence/breath-slow` + `presence/breath-deep` + `presence/exhale-wet` + `presence/murmur` + `presence/hum` + `presence/shuffle` + `presence/shuffle-b` |
-| — | never | A chase, footsteps hunting you, a kill | — | GDD: the L01 creature never chases or kills. Changed by the director's #200 ticket: it now has a **signalled bluff charge** (a hiss and rear-up warning, then a roar as it rushes you, pulling up short or swiping, never killing), so the hiss and roar are in on purpose (#201) | — | — | — | the bluff's hiss and roar are in (#201); nothing hunts you |
+| 1 | must | **Creature presence** | Slow, wet breathing from a side passage or around the next corner, and now and then a low, wordless murmur, almost a voice. It stops when you stop. It never comes from in front of the torch. | Threat and direction: it's near, it's *there*. Follow it for the photo, or back away. | Junction mouths, side passages, the pump-room doorway, the grate corridor | Creature state (den, creeping, at the edge of the light, leaving) and its position; it is carried down the tunnels from where it is, not through rock (#267) | pos (by tunnel) | **in build**: `presence/breath-slow` + `breath-deep` + `exhale-wet` + `murmur` + `hum` + `shuffle` + `shuffle-b` (#267) |
+| 2 | must | Footsteps, walk (dry) | One clean heel-and-toe impact on gritty concrete per stride. No cloth, no jingle, no scuff tail. A little tunnel slap. | Your own body and pace; you make noise the creature can hear | Everywhere dry | Player stride; the same step feeds the creature's hearing | pos (at you) | **in build**: `footsteps-walk/concrete-a`; clean set in #265 |
+| 3 | must | Dread layer | A low drone that swells and gets grainier the longer you're in the dark, and falls back when you reach light | You are getting scared: get to light (it mirrors the FEAR meter, never replaces it) | Long dark stretches: junction to pump room, the culvert detour, the east side passage | Fear value and time out of the light | bed | **in build**: `dread-layer/drone-deep` + `grain-dark` |
+| 4 | must | Tunnel room tone | A near-silent hollow air bed | You are underground and enclosed; it drops out on purpose before the reveal | Whole level | `attempt-start` | bed | **in build**: `room-tone/dungeon` |
+| 5 | must | Pump-room wheel reveal | The bed hushes; a breath; the rusted wheel creaks as it shifts its weight | The first clear sight of it: the photo moment | Pump room | Creature `reveal` | pos | **in build**: `wheel-reveal/breath-creak` |
+| 6 | must | Tension build, then silence | Over 10–20 s the dread drone thickens, the drips space out, and a far breath comes closer; then everything drops to near silence and stays there. **No sting at the end.** | Something is about to happen; the quiet *is* the scare | See [Tension curve](#tension-curve): the junction approach, the pump-room approach, the grate corridor | **new event**: `tension-build` (start and peak), from the creature closing in while hidden | bed (a mix rule plus layers) | **not yet (#268)**; the duck to silence itself is **in build** |
+| 7 | must | Collapse rumble | A deep groan, falling brick and grit behind you, then dust settling, then 4.5 s of near silence | The stair is gone; find another way up | Stair, first trip | `entrance-collapsed` | pos (behind you) | **in build**: `collapse/cave-in` |
+| 8 | must | Footsteps, wet / wading | Sloshing steps; deeper, slower plunges in the deep culvert | You are getting wet and cold | Flooded culvert | Player stride in water | pos (at you) | **in build**: `footsteps-wet/wading-a` |
+| 9 | must | Drips and settling | Single drips, a tick of cooling pipe, a trickle of grit, at random | The tunnel is old and alive, and you stop trusting every sound | Everywhere; denser in the culvert and the pump room | Ambient scheduler (not heard by the creature: GDD 13.3) | pos | **in build**: `drips/basement-drips` |
+| 10 | should | Creature notices you | One soft intake of breath from the dark, before you see anything. Quiet, to one side. | You've been noticed: slow down | Where it first sees you | Creature awareness crosses "aware" | pos | **in build**: `notices/intake` |
+| 11 | should | Creature at the edge of the light | Slow, soft shifting just past your beam; it stops when you stop. **Re-ranked from 8 (must)**: scrapes are kept soft and sparse, and breathing (#1) does the main work now. | It's here: hold still and frame it | Vantage points | Creature `showing`, `emerging` | pos | **in build**: `edge-of-light/scrapes-a` (#266 softens it) |
+| 12 | should | Streetlight grate: traffic and wind | A car passing high above, wind through iron bars | The way to the light; the photo spot | The grate (east) | Loop at the grate | pos | **in build**: `grate/traffic` + `grate/wind` |
+| 13 | should | Culvert water | Moving water, a low gurgle | Cold water ahead; the culvert is where you can die | Flooded culvert | Loop at the culvert | pos | **in build**: `culvert-water/flow-a` |
+| 14 | should | Steam-main hiss | A steady soft hiss, the odd knock of hot pipe | Warmth here | Steam alcove | Near the heat source | pos | **in build**: `steam/air` + `steam/hiss-a` |
+| 15 | should | Footsteps, crouch | Much quieter, slower clean steps | Crouching is quiet | Anywhere | Stride while crouching | pos (at you) | **in build**: `footsteps-crouch/concrete-soft` |
+| 16 | should | Footsteps, sprint | Louder, faster clean slaps | Hurrying is noisy and burns food | Anywhere dry | Stride while sprinting | pos (at you) | **in build**: `footsteps-sprint/concrete-fast` |
+| 17 | should | Exit shaft air | A faint draught and street sound falling down a shaft | The way out: follow the air | Exit ladder | Loop at the exit | pos | **in build**: `exit-shaft/draught` + `air-street` |
+| 18 | should | Retreat: scuttle away | Claws skittering away down a passage and fading. **Re-ranked from 4 (must)**: the clicking chitter at the front is cut back to a soft click, so the retreat reads as *going away*, not an attack. | You scared it off, and it went *that* way | Wherever it shows | Creature `startled` | pos | **in build**: `retreat-chitter/chitter-scuttle-a` (#266 trims the chitter) |
+| 19 | could | Pump-room tone | A low resonance from the dead pump | A landmark you can recognise with your eyes shut | Pump room | Loop at the pump room | pos | **in build**: `pump-room/pump` |
+| 20 | could | Creature gone | One far-off scrape, then nothing | It has gone deep | Where it was last | Creature `gone` | pos | **in build**: `gone/far-scrape` |
+| 21 | could | Footsteps, stair | Hollow clean steps on the treads | The way you came in | Stair | Stride on the stair | pos (at you) | **in build**: `footsteps-stair/hollow-treads` |
+| 22 | could | Ladder climb | Hand-over-hand clanks on iron rungs | The way out is happening | Exit ladder | `escaped` | pos (at you) | **in build**: `ladder/rungs` |
+| 23 | could | Creature flinch | A short, **breathy** hiss when your torch lands on it, under the one-shot ceiling. **Re-ranked from 15**: the spitting hiss is a shock sound; the breathy one is a warning. | Your light bothers it: keep the beam off | Any vantage point | Creature `flinch` | pos | **in build**: `flinch/hiss-spit`; #266 swaps it to `hiss-air` |
+| — | dropped | Screeches, scratching bursts, random pop-ins | — | Cut by the tone rule (#266). The scare events' synthesized growls from side passages become presence breaths (#1) or go. The bluff charge keeps its hiss-and-rear-up warning (#200) but at the one-shot ceiling, with no roar blast. | — | — | — | **dropped (#266)** |
+| — | never | A chase, footsteps hunting you, a kill | — | GDD: the L01 creature never chases or kills | — | — | — | — |
 
-Already in and not ranked here: the torch click (#113: on, off, dead, swap). It stays as it is.
+Already in and not ranked here: the torch click (#113), and the action sounds from #228 (camera, pick-up, eating, drinking, notes, the hatch).
 
-## What's in the build
+## Footstep spec (#265)
 
-What you hear in `tunnel.html?play` today, cue by cue (#215). "Clip" is the file under `public/audio/l01/`; the listening page plays the same file.
+- **Clean impacts only.** One heel-and-toe impact per stride on gritty concrete, 80–150 ms long, with a short decay. No cloth rustle, no gear jingle, no long scuff tail. A footstep must never sound like something else moving nearby.
+- **Four to six variations per surface**, picked without repeating the last one, with ±4% pitch and ±1.5 dB level at playback.
+- **Surfaces:** dry concrete (walk, crouch at −10 dB and slower, sprint at +3 dB and faster), wet/wading, and the stair treads.
+- **Level:** walking sits about 6 dB under the one-shot ceiling. Footsteps are the loudest thing you make, but never louder than the world.
 
-| # | Tier | Cue | Status | Clip(s) in the tunnel | What triggers it | Where to hear it |
-|---:|:---:|---|:---:|---|---|---|
-| 1 | must | Footsteps, walk (dry) | in build | `footsteps-walk/concrete-a` | one step per stride on the dry floor; they stop when you stop (#211) | Anywhere dry: walk from the stair foot to the painted junction |
-| 2 | must | Dread layer | in build | `dread-layer/drone-deep` + `dread-layer/grain-dark` | rises with your fear and with time out of the light, silent in a light pool; the grain joins past halfway (#212) | Torch off in the passage from the painted junction to the pump room |
-| 3 | must | Tunnel room tone | in build | `room-tone/dungeon` | a hollow air bed across the whole level once you are down the stair (#210) | Anywhere past the stair foot |
-| 4 | must | Retreat: chitter + scuttle | in build | `retreat-chitter/chitter-scuttle-a` | when something startles it and it bolts (startled), at the creature (#213) | Rush it or put your beam on it where it shows: the junction or a side passage |
-| 5 | must | Pump-room wheel reveal | in build | `wheel-reveal/breath-creak` | at the pump-room wheel reveal, after the bed hushes (#213, #212) | The pump room, on your first sighting |
-| 6 | must | Collapse rumble | in build | `collapse/cave-in` | when the entrance collapses behind you, then 4.5 s of near-silence (#212) | The entrance stair, on your first trip down |
-| 7 | must | Footsteps, wet / wading | in build | `footsteps-wet/wading-a` | one step per stride while you are in water (#211) | The flooded culvert, south of the pump room |
-| 8 | must | Creature at the edge of the light | in build | `edge-of-light/scrapes-a` | every 3 to 5 s while it is out at the edge of your light, within 28 m (#213) | Stand still where it shows: the junction, side passages, the grate |
-| 9 | must | Drips and settling | in build | `drips/basement-drips` | single drips at random times around you, denser at the culvert and the pump room (#210) | Everywhere; densest in the pump room |
-| 10 | should | Silence on purpose | in build | mix rule (no clip) | every bed ducks almost to nothing: 4.5 s after the collapse, 3.5 s on your first steps into the culvert water, 5 s before the pump-room reveal (#212) | Step into the culvert water for the first time |
-| 11 | should | Streetlight grate: traffic and wind | in build | `grate/traffic` + `grate/wind` | looping at the grate, heard down the passages from 36 m away by tunnel (#228, #214) | Walk east from the painted junction toward the grate |
-| 12 | should | Steam-main hiss | in build | `steam/air` + `steam/hiss-a` | the steam main’s soft hiss, plus a hiss burst every 2 to 4.5 s; louder and about every second while you warm at it (#228, #214) | The warm alcove, east of the pump room |
-| 13 | should | Culvert water | in build | `culvert-water/flow-a` | looping at the culvert, heard from 28 m away by tunnel (#228, #214) | South of the pump room |
-| 14 | should | Creature notices you | in build | `notices/intake` | when it notices you (its awareness crosses "aware"), at most once every 20 s (#213) | The junction or the side passages, the first time it sees you |
-| 15 | should | Creature flinch | in build | `flinch/hiss-spit` | when your torch lands on it (flinch) (#213) | Put your beam on it wherever it shows |
-| 16 | should | Footsteps, crouch | in build | `footsteps-crouch/concrete-soft` | one step per stride while crouched (hold C or Ctrl) (#211) | Crouch-walk anywhere dry |
-| 17 | should | Footsteps, sprint | in build | `footsteps-sprint/concrete-fast` | one step per stride while sprinting (hold Shift) (#211) | Sprint anywhere dry |
-| 18 | should | Exit shaft air | in build | `exit-shaft/draught` + `exit-shaft/air-street` | the draught carries 64 m by tunnel and leads you turn by turn to the ladder; street air near the shaft (#214, #228) | From the lower junction south-east to the exit ladder |
-| 19 | could | Pump-room tone | in build | `pump-room/pump` | looping in the pump room, heard from 24 m away by tunnel (#228, #214) | The pump room |
-| 20 | could | Creature gone | in build | `gone/far-scrape` | quietly, where it was last seen, when it has gone for the night (#213) | After it leaves for the night |
-| 21 | could | Footsteps, stair | in build | `footsteps-stair/hollow-treads` | one step per stride on the entrance stair (#211) | The entrance stair, before it collapses |
-| 22 | could | Ladder climb | in build | `ladder/rungs` | when you climb out at the exit ladder (escaped), then the hatch clanks open (#228) | Climb out at the exit ladder |
-| 23 | should | Creature presence | in build | `presence/breath-slow` + `presence/breath-deep` + `presence/exhale-wet` + `presence/murmur` + `presence/hum` + `presence/shuffle` + `presence/shuffle-b` | from the creature's position, by tunnel: every 12–22 s in its den, 3.5–6.5 s creeping, every 4 s at the edge of the light while you move, fading as it leaves (#267) | Torch off at the heron-mural junction, stand still |
+## Loudness rules
 
-Also in the tunnel, beyond this list:
-- the creature's bluff charge: a hiss (`flinch/hiss-spit`) and a roar (`notices/intake` with `collapse/low-rumbling` and a synthesized growl), from #200 and #201;
-- the scare events (#199): debris, a failing lamp, growls from side passages (synthesized placeholders for now);
-- every action makes a sound (#228): torch, camera, pick-up, eating, drinking, clothes, notes, the hatch;
-- the street above, down the stair before the collapse (#228);
-- rats and bats (#243).
-- The torch click (#113).
+Measured in-game on the master output (`&audio=debug`, or the #254 capture tool's loudness tap).
+
+- **Beds:** the room tone and the dread layer sit around −38 to −34 dB RMS in a quiet stretch. A light pool sits about 3 dB under the dark.
+- **One-shot ceiling:** no single sound peaks more than **6 dB above the bed** it plays over, and none tops the collapse. The reveal, the flinch and the bluff warning stay inside it. This is the rule that keeps the tunnel creepy instead of jumpy.
+- **Presence breaths and murmurs:** at or just under the bed at 10 m, never more than 3 dB over it even when close. You lean in to hear them.
+- **Menu against the tunnel (#264):** the title and story-card bed sits about 3 dB *under* the tunnel's room tone, so starting a run feels like going down into the dark, not like a volume cut. Settings → Music volume and Master volume apply to it (#254).
+- **No sudden jumps between scenes:** every handover between title, cards and tunnel, and into and out of a reveal, is a fade of at least 0.5 s (the title-to-tunnel crossfade is 2 s, #254).
 
 ## Tension curve
 
-How the sound changes over the first few minutes (the director's "stair → long dark stretch → light pool → reveal").
+How the sound changes over the first few minutes (the director's "stair → long dark stretch → light pool → reveal"). The **builds** (#268) are new. Each is a slow rise that **ends in silence, not a sting**.
 
-1. **The stair.** Street sound fading above you (could), your steps on the treads, then room tone. Then the collapse: rumble, debris, and two seconds of near silence while the dust settles. The silence is the hook.
-2. **The long dark stretch** (junction → pump-room passage, torch off or low). Room tone and your footsteps. The dread layer rises slowly with Fear, adding a grainy upper layer as you go from *uneasy* to *terrified*. Drips land at random, sparser at first and then a little closer together. Nothing threatening is real yet.
-3. **A light pool** (the mural bulb, the grate's streetlight, the steam alcove). The dread layer falls back over a few seconds. The place's own sound takes over: city hum at the grate, hiss in the alcove. This is the relief beat, so it should feel like breathing out.
-4. **The reveal** (pump room). The bed ducks to almost nothing. Then: a breath, the wheel creaking under its weight, the click of its head turning. If you scare it: chitter, scuttle away, silence. If you hold still: soft shifting at the edge of the light while you frame the shot.
+1. **The stair.** Street sound fading above you, your clean steps on the treads, then room tone. Then the collapse: rumble, debris, and 4.5 s of near silence while the dust settles.
+2. **The long dark stretch** (junction to the pump-room passage). Room tone and footsteps. The dread layer rises slowly with Fear. Drips land at random.
+   - **Build 1, the junction approach:** as you near the heron mural, a breath comes from one of the three tunnel mouths, then again, a little closer. The drone thickens over about 15 s, then everything drops away for 3 s. Nothing appears. It plays where the junction's three mouths come into view.
+3. **A light pool** (the mural bulb, the grate's streetlight, the steam alcove). The dread falls back over a few seconds, and the place's own sound takes over. This is the relief beat.
+4. **Build 2, the pump-room approach:** in the passage to the pump room, a murmur ahead and to one side. The drips space out and the drone rises over about 20 s, then the 5 s duck before the reveal. It plays in the last 25 m before the pump-room door.
+5. **The reveal** (pump room). Near silence, a breath, the wheel creaking under its weight. If you scare it, it scuttles away, then silence. If you hold still, soft shifting at the edge of the light while you frame the shot.
+6. **Build 3, the grate corridor:** on the way to the streetlight grate, breathing from behind you, which is the only time it comes from behind. It builds for about 10 s, then cuts to silence as you reach the light. It plays in the corridor leading to the grate.
 
-The rule that makes this work is that the bed is always there except when we take it away on purpose.
+The rule that makes this work: the bed is always there except when we take it away on purpose, and **a build never ends on a hit**.
 
 ## Sourcing rule
 
-- **CC0 only** (public domain). Kenney packs are the first choice, for example "Impact Sounds" and "RPG Audio". Other CC0 libraries are fine if the licence is CC0 on the page itself.
-- Use the **vendored-copy route** from `public/audio/knock/CREDITS.md`. kenney.nl, OpenGameArt and Freesound can't be reached from the build environment, so take files from an unmodified copy of the pack vendored in a public repository whose licence file lists them as Kenney CC0. Record that repository and path.
-- **Credit anyway**: every folder under `public/audio/` has a `CREDITS.md` table with file, source file, author, licence and source. Note any processing (mono, trim, loudness to -14 LUFS, fades). Pitch, echo, distance low-pass, gain and pan happen at playback, not in the file.
-- One folder per cue: `public/audio/l01/<cue>/` (#183 puts the candidates there).
-- No music, no voice, nothing CC-BY or "free for non-commercial".
+- **CC0 only** (public domain). Kenney packs are the first choice. Other CC0 libraries are fine if the page itself says CC0; the current set is from OpenGameArt CC0 packs.
+- **No intelligible speech.** CC0 breaths and wordless murmurs are allowed, and wanted (#1). They can be processed (pitch, filter, reverse, layering) until no word can be made out.
+- Use the **vendored-copy route** from `public/audio/knock/CREDITS.md` when a site can't be reached from the build environment.
+- **Credit anyway:** every folder under `public/audio/` has a `CREDITS.md` with file, source file, author, licence and source, plus any processing.
+- One folder per cue: `public/audio/l01/<cue>/`.
+- No music. Nothing CC-BY or "free for non-commercial".
 
 ## Accessibility rule
 
-- **Never by sound alone.** No critical state is shown only by sound: hunger, cold, wetness, fear, the creature being near, the way out. Each already has a meter, warning, toast or field-note line, and keeps it. Sound adds to it.
-- **Captions for every meaningful cue**, with direction where it is known, and without naming the creature (GDD 13.3: captions don't identify an unknown species):
-  - "[clicking chitter, skittering away: left]" (#4)
+- **Never by sound alone.** No critical state is shown only by sound: hunger, cold, wetness, fear, the creature being near, the way out. Each keeps its meter, warning, toast or field-note line.
+- **Captions for every meaningful cue**, with direction where it is known, and without naming the creature (GDD 13.3):
+  - "[slow breathing: left passage]" (#1)
+  - "[a low murmur, no words: ahead]" (#1)
   - "[a breath; something heavy shifts against metal]" (#5)
-  - "[rumble and falling brick behind you]" (#6)
-  - "[claws scraping, just past the light: ahead]" (#8)
-  - "[a sharp intake of breath in the dark]" (#14)
-  - "[a hiss]" (#15)
-  - "[a car passes far above: right]" (#11)
-- Ambient non-threatening sounds (drips, settling, room tone, the steam hiss) are **not** captioned and **not** announced, as GDD 13.3 says. The dread layer isn't captioned either, because the FEAR meter already shows it.
-- Loudness: nothing sudden louder than the collapse; the reveal is quiet, not a jump-scare blast.
+  - "[rumble and falling brick behind you]" (#7)
+  - "[a soft intake of breath in the dark]" (#10)
+  - "[something shifting, just past the light]" (#11)
+  - "[skittering away: right]" (#18)
+  - "[a hiss]" (#23)
+- Ambient sounds (drips, room tone, steam) and the builds are **not** captioned. The FEAR meter already shows the dread.
 
 ## Not in scope (L0 Greybox)
 
-Music, mixing polish, reverb zones per room, voice, final assets. This list sets the order to build and test in. The listening page (#183) is where candidates get judged by ear.
+Music, mixing polish, reverb zones per room, final assets.

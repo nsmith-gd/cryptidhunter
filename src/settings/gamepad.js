@@ -16,6 +16,10 @@ import { PLAYER } from '../player.js';
 const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 };
 const DEAD = 0.22;
 const LOOK_RAD_PER_SEC = 2.4;            // full right-stick deflection, at look speed 1
+// #272 A resting stick never takes the camera: the right stick only looks once it has been seen centred
+// since you took control, and while the mouse is in use (moved in the last MOUSE_WINS s) only a deliberate
+// push past MOUSE_PUSH counts, so a drifting stick can't fight the mouse.
+export const PAD_LOOK = { mouseWins: 0.75, mousePush: 0.6 };
 
 export const PAD_LAYOUT = [
   ['Left stick', 'Move'], ['Right stick', 'Look'], ['L3 (click left stick)', 'Sprint'], ['R3 (click right stick)', 'Wood knock'],
@@ -41,6 +45,7 @@ export class GamepadControls {
     this.sprintLatch = false;
     this.lookSpeed = 1;
     this.engaged = false;           // in the game via the pad (no pointer lock)
+    this.lookArmed = false;         // #272 the right stick has been seen at rest since control began
     this.connected = false;
     this.log = [];                  // { action } every intent sent
     addEventListener('gamepadconnected', () => { this.connected = true; });
@@ -72,6 +77,7 @@ export class GamepadControls {
 
   engage() {
     this.engaged = true;
+    this.lookArmed = false;
     this.input.locked = true;
     this.onEngage();
   }
@@ -95,6 +101,7 @@ export class GamepadControls {
 
     // Start screen / paused: A or Menu enters the game.
     if (!this.input.locked) {
+      this.lookArmed = false;
       if (pressed(B.a) || pressed(B.start)) this.engage();
       return;
     }
@@ -112,7 +119,10 @@ export class GamepadControls {
 
     // Look: right stick, with a curve for fine aim; sent as mouse movement (so sensitivity and
     // invert apply the same way for both devices).
-    const rx = ax(2), ry = ax(3);
+    let rx = ax(2), ry = ax(3);
+    if (!rx && !ry) this.lookArmed = true;
+    if (!this.lookArmed) rx = ry = 0;
+    if (this.input.mouseIdle && this.input.mouseIdle() < PAD_LOOK.mouseWins && Math.hypot(rx, ry) < PAD_LOOK.mousePush) rx = ry = 0;
     if (rx || ry) {
       const sens = PLAYER.mouseSens * (this.player.lookScale ?? 1);
       const k = (LOOK_RAD_PER_SEC * this.lookSpeed * dt) / sens;

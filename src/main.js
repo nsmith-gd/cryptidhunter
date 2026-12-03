@@ -855,7 +855,10 @@ function setInGame(on) {
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
 }
-document.addEventListener('pointerlockchange', () => { if (!gamepad.engaged) setInGame(input.locked); });
+document.addEventListener('pointerlockchange', () => {
+  if (input.locked && document.pointerLockElement && gamepad.engaged) { gamepad.engaged = false; gamepad.lookArmed = false; }   // #272 the mouse took over
+  if (!gamepad.engaged) setInGame(input.locked);
+});
 
 // Gamepad (#76): the same inputs as keyboard and mouse; A or Menu on the start screen plays with it.
 const gamepad = new GamepadControls({ input, player, photo, isEnded: () => ended(),
