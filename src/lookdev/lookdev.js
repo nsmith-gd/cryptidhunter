@@ -78,7 +78,9 @@ const SUBJECTS = {
   knuckler: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('a'),
   gnawer: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('b'),
   delver: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('c'),
-  'tunnel-monster': async () => (await import('../l01/tunnelMonster.js')).buildTunnelMonsterModel(),
+  // #230: the Tunnel Monster as it ships in Level 1 (candidate A, the Knuckler); the old sphere proxy stays as tunnel-monster-proxy.
+  'tunnel-monster': async () => (await import('../l01/creatureCandidates.js')).buildCandidate('a'),
+  'tunnel-monster-proxy': async () => (await import('../l01/tunnelMonster.js')).buildTunnelMonsterModel(),
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);
