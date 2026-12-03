@@ -255,7 +255,7 @@ const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, extra: [
 // #220 The junction: the mural's bulb drawn dimmer (the sim keeps its full light for pools and photos).
 atmosphere?.dim(beatLights?.mural, 0.03);
 // #244 (critic r5): start, the grate room and the exit read as daytime; drawn at about half (the sim keeps them).
-for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.5], [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
+for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.85]   /* #270: the exit's warm pool behind the ladder */, [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });

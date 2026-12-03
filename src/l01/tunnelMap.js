@@ -4,6 +4,7 @@ import { pixelTexture, pixelMaterial, metalTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
+import { dressSewersR8 } from './sewerR8.js';
 import * as TM from './tunnelMaterials.js';
 import { buildKerb, buildWaterline, buildArchRibs } from './tunnelTrim.js';
 import { buildCollapse, buildLunch, buildExitGrate, ladderBrackets } from './heroProps.js';
@@ -113,7 +114,11 @@ class Batch {
 // #248 (look critic: the lit brick went saturated #c03018-ish over a third of the frame, louder than the creature's
 // eyes and rim): the walls are held as an RGB multiplier that pulls the red down and keeps some green, so the
 // brick lands on #6a2a1a lit and #3a1a1a in shadow.
-export const TUNNEL_DARK = { wallLow: [0.75, 1.3, 1.0], wallHigh: [0.75, 1.3, 1.0]   /* #250: #248's 1.9 green went olive */, wetStone: 1.0, floor: 0.6, vault: 1.0, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
+// #270 (critic r7: the culvert's mid brick went olive, #4a4024): the green lift is gone; red is held a little
+// so lit brick stays rust (#6a2a1a / #8a3a22), not #c03018. The floor and the kerb are held less (0.6 -> 0.85,
+// 0.55 -> 0.8) so the repainted flags and the kerb's lit chamfer read: the bottom of the frame gets its form back.
+const BRICK_HOLD = [0.82, 0.98, 1.0];
+export const TUNNEL_DARK = { wallLow: BRICK_HOLD, wallLowB: BRICK_HOLD, wallHigh: BRICK_HOLD, wallHighB: BRICK_HOLD, wallHighC: BRICK_HOLD, wetStone: 1.0, floor: 0.85, vault: 1.0, kerb: 0.8, archFace: 0.5, archSoffit: 0.5 };
 function darkened(set, mul) {
   const out = { ...set };
   for (const [k, v] of Object.entries(mul)) if (set[k]?.isMaterial) { out[k] = set[k].clone(); if (Array.isArray(v)) out[k].color.multiply(new THREE.Color().setRGB(...v)); else out[k].color.multiplyScalar(v); }
@@ -132,7 +137,10 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   const walls = new Batch(), floors = new Batch(), vault = new Batch();
   // 'after' walls (#206): two bands so the brick keeps 64 texels/m and its bond runs on unbroken:
   // the lower 1.25 m (damp, tide line, grime; wet stone where the cell is flooded) and the rest above.
-  const LOW = 1.25, wallLow = new Batch(), wetLow = new Batch(), wallHigh = new Batch();
+  const LOW = 1.25, wetLow = new Batch();
+  // #270: brick variants laid by a hash of the wall's position (2 lower, 3 upper), so runs don't repeat.
+  const lowB = [new Batch(), new Batch()], highB = [new Batch(), new Batch(), new Batch()];
+  const vh = (x, z, n) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 * n | 0;
   const wallSegs = [], floorCells = [];   // for the set dressing (#216)
   const T = 2;                                                  // texture tile size (m)
   for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
@@ -161,10 +169,10 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
           [[ua, 0], [ub, 0], [ub, 1], [ua, 1]]);
         wallSegs.push({ a: s.a, b: s.b, n: s.n, floor: lo });
         const vLo = 1 - (LOW - lo) / LOW;                                 // below 0 in flooded cells (wraps, under water)
-        (lo < 0 ? wetLow : wallLow).quad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], LOW, s.b[1]], [s.a[0], LOW, s.a[1]], s.n,
+        (lo < 0 ? wetLow : lowB[vh(s.a[0], s.a[1], 2)]).quad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], LOW, s.b[1]], [s.a[0], LOW, s.a[1]], s.n,
           [[ua, vLo], [ub, vLo], [ub, 1], [ua, 1]]);
         const vHi = (CEILING - LOW) / 2;
-        wallHigh.quad([s.a[0], LOW, s.a[1]], [s.b[0], LOW, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
+        highB[vh(s.b[0] + 0.5, s.b[1] - 0.5, 3)].quad([s.a[0], LOW, s.a[1]], [s.b[0], LOW, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
           [[ua, 0], [ub, 0], [ub, vHi], [ua, vHi]]);
         // Collider: a slab just behind the wall face.
         const t = 0.5, box = new THREE.Box3();
@@ -193,7 +201,8 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   const before = new THREE.Group(), after = new THREE.Group();
   before.name = 'l01-materials:before'; after.name = 'l01-materials:after';
   before.add(walls.mesh(brick, 'l01-walls'), floors.mesh(floorMat, 'l01-floor'), vault.mesh(vaultMat, 'l01-vault'));
-  after.add(wallLow.mesh(M.wallLow, 'l01-walls-low'), wetLow.mesh(M.wetStone, 'l01-walls-wet'), wallHigh.mesh(M.wallHigh, 'l01-walls-high'),
+  after.add(lowB[0].mesh(M.wallLow, 'l01-walls-low'), lowB[1].mesh(M.wallLowB, 'l01-walls-low-b'), wetLow.mesh(M.wetStone, 'l01-walls-wet'),
+    highB[0].mesh(M.wallHigh, 'l01-walls-high'), highB[1].mesh(M.wallHighB, 'l01-walls-high-b'), highB[2].mesh(M.wallHighC, 'l01-walls-high-c'),
     floors.mesh(M.floor, 'l01-floor'), vault.mesh(M.vault, 'l01-vault'));
   // Trim (#206): a kerb along dry walls, a waterline band in the culvert, brick arch ribs over straight corridors.
   after.add(buildKerb(wallSegs.filter((w) => w.floor === 0), M.kerb));
@@ -221,7 +230,17 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   const muralAt = (() => { const p = cellToWorld({ x: 33, y: 10 }); return { x: p.x + 2, z: p.z + CELL / 2 }; })();   // the mural's wall point (see Landmark 1 below)
   const offMural = (w) => Math.hypot((w.a[0] + w.b[0]) / 2 - muralAt.x, (w.a[1] + w.b[1]) / 2 - muralAt.z) > 4.2;
   dressSewers(root, { walls: wallSegs.filter((w) => w.floor === 0 && offMural(w)), floors: floorCells, rand: makeRng(216) });
-  dressSewersR3(root, { walls: wallSegs.filter(offMural), rand: makeRng(220), cell: CELL, ceiling: CEILING });   // #220: haunches, pipe bundles, trays, signs, valves, rust
+  dressSewersR3(root, { walls: wallSegs.filter(offMural), rand: makeRng(220), cell: CELL, ceiling: CEILING });
+  // #270 (critic r7): cold moon shafts through street manholes in the junction, culvert and grate views, the exit
+  // lamp's cone and warm pool, focal decals on the walls, hanging cables and roots, litter and a waterline debris line.
+  {
+    const cw = (x, y) => cellToWorld({ x, y }), exit = cw(58, 43.3);
+    dressSewersR8(root, {
+      walls: wallSegs.filter(offMural), floors: floorCells, ceiling: CEILING, waterY: WATER_Y,
+      shafts: [{ ...cw(33.9, 10.15), floor: 0 }, { ...cw(23.6, 36.3), floor: WATER_Y }, { ...cw(56.3, 20.3), floor: 0 }],
+      exitLamp: { x: exit.x + 0.55, z: exit.z, y: CEILING - 0.12, wallZ: (44 - H / 2) * CELL },
+    });
+  }   // #220: haunches, pipe bundles, trays, signs, valves, rust
 
   // ---- flooded culvert water ----
   const wShallow = new Batch(), wDeep = new Batch();
