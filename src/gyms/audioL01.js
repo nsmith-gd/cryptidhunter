@@ -154,12 +154,12 @@ function rowHtml(r) {
   const b = r.build, inB = b?.status === 'in build';
   const label = (f) => esc(r.cands.find((c) => c.file === f)?.label ?? f);
   const badge = `<span class="badge ${inB ? 'in' : 'not'}">${inB ? 'in build' : 'not yet'}</span>`;
-  const inGame = b ? `<div class="ingame ${inB ? '' : 'not'}"><b>In the tunnel:</b> ${b.files.length ? b.files.map((f) => `<button class="pick" data-file="${f}">&#9654; ${label(f)}</button>`).join(' + ') : '<i>a mixing rule, no clip of its own</i>'}
+  const inGame = b ? `<div class="ingame ${inB ? '' : 'not'}"><b>In the tunnel:</b> ${b.files.length ? b.files.map((f) => `<button class="pick" data-file="${f}">&#9654; ${label(f)}</button>`).join(' + ') : (inB ? '<i>a mixing rule, no clip of its own</i>' : '<i>not in the tunnel yet: hear the candidates below</i>')}
       <div><b>Trigger:</b> ${esc(b.trigger)}</div><div><b>Hear it:</b> ${esc(b.hear)}</div></div>` : '';
-  const cands = r.cands.map((c) => `<button data-file="${c.file}"${b?.files.includes(c.file) ? ' class="chosen" title="the one in the tunnel"' : ''}>&#9654; ${esc(c.label)}${r.kind === 'bed' ? ' (loop)' : ''}${b?.files.includes(c.file) ? ' &#10003;' : ''}</button>`).join('');
+  const cands = r.cands.map((c) => `<button data-file="${c.file}"${c.dir ? ` data-dir="${c.dir}"` : ''}${b?.files.includes(c.file) ? ' class="chosen" title="the one in the tunnel"' : ''}>&#9654; ${esc(c.label)}${r.kind === 'bed' ? ' (loop)' : ''}${b?.files.includes(c.file) ? ' &#10003;' : ''}</button>`).join('');
   const srcKeys = [...new Set(r.cands.flatMap((c) => c.src))];
   const src = r.cands.length
-    ? `Source: ${srcKeys.map((k) => `<a href="${SOURCES[k].url}" target="_blank" rel="noopener">${esc(SOURCES[k].title)}</a> (${esc(SOURCES[k].author)})`).join(', ')}. Licence: CC0 1.0, public domain. <a href="${BASE}audio/l01/${r.cue}/CREDITS.md" target="_blank">CREDITS.md</a>`
+    ? `Source: ${srcKeys.map((k) => `<a href="${SOURCES[k].url}" target="_blank" rel="noopener">${esc(SOURCES[k].title)}</a> (${esc(SOURCES[k].author)})`).join(', ')}. Licence: CC0 1.0, public domain. ${[...new Set(r.cands.map((c) => c.dir ?? r.cue))].map((d) => `<a href="${BASE}audio/l01/${d}/CREDITS.md" target="_blank">CREDITS.md${d !== r.cue ? ` (${d})` : ''}</a>`).join(', ')}`
     : 'No clip: this is a mixing rule. The demo uses the room tone and the reveal candidate from this page.';
   const extra = r.dread ? `<div class="dread">
       <label>Base drone <select id="dread-base"><option value="drone-deep">Deep drone</option><option value="drone-horror">Horror drone</option></select></label>
@@ -179,15 +179,17 @@ function rowHtml(r) {
     </div></section>`;
 }
 const root = document.getElementById('rows');
+// #269 the tone rule, above the list
+document.getElementById('tone-rule').innerHTML = '<b>Tone rule:</b> dread and presence over shocks. Breaths and near-human murmurs from around corners are the scariest tools; builds end in silence, never a sting. Press the top five in order: rows 1 to 5.';
 root.innerHTML = ROWS.map(rowHtml).join('');
 { // #215 the tally: how much of the list the tunnel plays
   const n = (t) => ROWS.filter((r) => r.tier === t), inB = (rs) => rs.filter((r) => r.build?.status === 'in build').length;
-  document.getElementById('tally').textContent = ['must', 'should', 'could'].map((t) => `${t}: ${inB(n(t))} of ${n(t).length} in build`).join(' · ');
+  document.getElementById('tally').textContent = ['must', 'should', 'could'].map((t) => `${t}: ${inB(n(t))} of ${n(t).length} in build`).join(' · ') + ' · "not yet" rows are being built this cycle (#265-#268)';
 }
 root.addEventListener('click', (e) => {
   const btn = e.target.closest('button'); if (!btn) return;
   const row = btn.closest('.row'); const cue = row.dataset.cue;
-  if (btn.dataset.file) playClip(btn, cue, btn.dataset.file, row.dataset.kind === 'bed');
+  if (btn.dataset.file) playClip(btn, btn.dataset.dir || cue, btn.dataset.file, row.dataset.kind === 'bed');
 });
 document.getElementById('silence-demo').onclick = (e) => playSilenceDemo(e.currentTarget);
 
@@ -215,7 +217,7 @@ window.__audio = {
   get controls() { return ctx && { vol: vol.gain.value, cutoff: lp.frequency.value, dist: distGain.gain.value, wet: wet.gain.value }; },
   async loadAll() {
     const out = [];
-    for (const r of ROWS) for (const c of r.cands) { const b = await load(r.cue, c.file); out.push({ cue: r.cue, file: c.file, secs: b.duration, ch: b.numberOfChannels }); }
+    for (const r of ROWS) for (const c of r.cands) { const b = await load(c.dir ?? r.cue, c.file); out.push({ cue: r.cue, file: c.file, secs: b.duration, ch: b.numberOfChannels }); }
     return out;
   },
 };
