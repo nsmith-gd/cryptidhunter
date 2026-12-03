@@ -1,0 +1,254 @@
+import * as THREE from 'three';
+
+// The look in code (#180, look bible v1). One module every asset, page and gym uses, so the
+// director's look comes from shared code rather than each artist re-deriving it from pictures.
+//
+//   LOOK.palette   the 32 named colours, exact hexes (bible "Palette")
+//   LOOK.values    the value rules the look check measures (bible "Values" and "Checks")
+//   LOOK.render    render resolution, integer upscale, letterbox, quantisation, camera (bible "Pixels", "Camera")
+//   lookMaterial   roughness/specular rules: rough 0.8-1.0 and metalness 0; wet/metal/glass 0.35-0.6
+//   pixelTexture   nearest-filtered texture setup (NearestMipmapNearest), sRGB
+//   lightRig       the three-part rig: cold key + hemisphere ambient, warm practicals, haze
+//   lightVolume    visible light cone or shaft: additive, unlit, depth-tested, no backface, fading to 0
+//   LookPost       scene -> bloom (emitters) -> ACES tone map -> vignette -> 5-bit quantise with a
+//                  4x4 Bayer dither -> nearest integer upscale with a #0c0b1e letterbox
+// No mesh-outline shader exists or should: outlines are painted into textures (bible "Materials").
+
+const P = (hex, name, use) => Object.freeze({ hex, name, use, color: new THREE.Color(hex) });
+
+export const LOOK = Object.freeze({
+  palette: Object.freeze({
+    nightFloor: P('#0c0b1e', 'Night floor', 'darkest colour allowed anywhere'),
+    ultramarineShadow: P('#141a40', 'Ultramarine shadow', 'default night shadow and ambient tint; night fog'),
+    nightSkyLow: P('#0d1a4a', 'Night sky low', 'sky near the zenith'),
+    nightSkyHorizon: P('#1f3590', 'Night sky horizon', 'sky band above the treeline, window glass'),
+    violetAmbient: P('#2a1a6a', 'Violet ambient', 'moonlit interiors, fill on faces away from the key'),
+    moonShaft: P('#5a5ab0', 'Moon shaft', 'moon shafts, moonlit tops'),
+    coldFill: P('#8090d0', 'Cold fill light', 'faces under fluorescent or moon, torch-lit haze'),
+    fluorescentWhite: P('#d8e4ff', 'Fluorescent white', 'emitters only: tubes, torch hotspot, star cores'),
+    starBlue: P('#5aa0ff', 'Star blue', 'pixel stars'),
+    duskEmber: P('#e07050', 'Dusk horizon ember', 'last-light band, at most 4% of the frame'),
+    duskPink: P('#e080a0', 'Dusk pink', 'sky between the ember and the night blue'),
+    sodiumDark: P('#8a6010', 'Sodium dark', 'outer band of a warm pool, cone edges'),
+    sodiumMid: P('#c89a20', 'Sodium mid', 'middle bands of warm pools, cone bodies'),
+    practicalWarm: P('#f0b040', 'Practical warm', 'lantern, fire and lamp cores, warm windows'),
+    warmHot: P('#fff2c0', 'Warm hot', 'emitters only: flame cores, filaments'),
+    eyeshineAmber: P('#ffb020', 'Eyeshine amber', 'cryptid eyes only (emissive + 1 px halo)'),
+    signalRed: P('#7a2018', 'Signal red', 'man-made accents, at most 3% of the frame'),
+    bloodDark: P('#4a0e14', 'Blood dark', 'shadow side of red, blood clues'),
+    brickRust: P('#6a2a1a', 'Brick and rust', 'rusted metal, old brick, rust drips'),
+    umberShadow: P('#3a2a1a', 'Umber in shadow', 'bark, wood and dirt in shadow'),
+    beigePainted: P('#c8a888', 'Beige painted surface', 'lit painted or plastic surfaces'),
+    lavenderAppliance: P('#b0a8e0', 'Lavender appliance', 'white/grey man-made objects under cold light'),
+    concreteCold: P('#8a88a8', 'Concrete cold', 'concrete, granite and asphalt under cold light'),
+    swampMoss: P('#8a8a40', 'Swamp moss', 'moss and lichen, lit'),
+    dryReed: P('#c8a868', 'Dry reed', 'reeds, dry grass, straw tips'),
+    birchBark: P('#e0dcd0', 'Birch bark', 'birch, bleached deadwood; brightest lit surface'),
+    swampWater: P('#8a8a78', 'Swamp water', 'still water by day (night water is ultramarine shadow)'),
+    furDark: P('#3a2814', 'Fur dark', 'creature fur in shadow, between strand clumps'),
+    furMid: P('#6a4a28', 'Fur mid', 'creature fur body'),
+    furTip: P('#a07a48', 'Fur tip', 'strand tips in a rim or torch'),
+    cryptidFacePale: P('#d0b098', 'Cryptid face pale', 'lit brow, cheekbone, nose bridge'),
+    cryptidFaceCrease: P('#5a3a2a', 'Cryptid face crease', 'brow furrows, sockets, folds, lips'),
+  }),
+  values: Object.freeze({
+    nightDarkShare: [0.60, 0.75],   // luminance < 64
+    nightMidShare: [0.10, 0.20],
+    nightLightMax: 0.08,            // luminance > 191
+    floor: { maxChannelMin: 12, blueMin: 30 },
+    whiteMaxShare: 0.01,            // min(R,G,B) >= 240
+    coolShadowShare: 0.80,          // of pixels with luminance < 64, B > R and B > G
+    warmMinShare: 0.02, coldMinShare: 0.30,
+    accentMaxShare: 0.06,           // HSV sat > 0.7 and value > 0.5
+    litSurfaceMax: 0.85,
+  }),
+  render: Object.freeze({
+    rows: 540, aspect: 16 / 9, letterbox: '#0c0b1e', quantBits: 5, ditherLevel: 0.5,
+    exposure: 3.2,                 // pre-tone-map exposure: night frames land in the bible's value bands
+    saturation: 1.15,              // night grade saturation (bible: 1.0-1.15; the wallpapers are saturated)
+    fov: 70, near: 0.1, eye: 1.65, eyeCrouch: 1.0,
+    bloom: { threshold: 0.9, radius: 3, intensity: 0.4 },
+    vignette: { start: 0.6, corner: 0.82 },
+    // The darkest value the post pass lets through, on the 5-bit grid (8, 8, 32): above the
+    // bible's floor check (max channel >= 12, blue >= 30) and as close to #0c0b1e as the grid allows.
+    floorRGB: [8, 8, 32],
+  }),
+  light: Object.freeze({
+    // Intensities in three.js physical units, tuned in the look-dev scene so night frames meet the
+    // bible's value bands (its 0.6-0.9 key and 0.4-0.6 ambient are relative: key 1.1 and ambient 0.7 here).
+    key: { color: '#8090d0', intensity: 1.1, elevationDeg: 25, shadowMap: 2048 },
+    hemisphere: { sky: '#2a1a6a', ground: '#141a40', intensity: 0.7 },
+    practical: { color: '#f0b040', distance: 10, decay: 2, intensity: 14 },
+    fog: { color: '#141a40', density: 0.04 },
+    flashlight: { color: '#fff2c0', outerDeg: 22, innerDeg: 12, range: 25 },
+    volume: { opacityAtSource: 0.18, bands: 4 },
+  }),
+});
+
+/** Palette as an array of { key, hex, name, use } in bible order. */
+export const PALETTE_LIST = Object.freeze(Object.entries(LOOK.palette).map(([key, v]) => ({ key, ...v })));
+
+/** Nearest-filter a texture the bible's way (NearestMipmapNearest, sRGB). */
+export function pixelTexture(tex) {
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestMipmapNearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Material by kind. 'rough' (default; everything organic, stone, wood, fabric): roughness 0.9,
+ * metalness 0. 'wet' / 'metal' / 'glass': roughness 0.45 for a hard small highlight, metalness 0.
+ * 'emitter': unlit at full colour (bulbs, tubes, eyes). 'probe-chrome' is for the look-dev chrome
+ * ball only (reads the light rig's reflections).
+ */
+export function lookMaterial({ kind = 'rough', color = '#8a88a8', map = null, emissive = null } = {}) {
+  if (kind === 'emitter') return new THREE.MeshBasicMaterial({ color, map, toneMapped: false });
+  if (kind === 'probe-chrome') return new THREE.MeshStandardMaterial({ color: '#e0dcd0', roughness: 0.12, metalness: 1 });
+  const roughness = { rough: 0.9, wet: 0.45, metal: 0.4, glass: 0.35 }[kind] ?? 0.9;
+  return new THREE.MeshStandardMaterial({ color, map, roughness, metalness: 0, flatShading: true,
+    ...(emissive ? { emissive, emissiveIntensity: 1 } : {}) });
+}
+
+/**
+ * The three-part rig on a scene. Returns { key, hemi, addPractical(pos, opts) }.
+ * Cold key: low (25 deg) moon/fluorescent with hard 2048 px PCF shadows. Hemisphere ambient
+ * violet over ultramarine. Exponential haze in the shadow colour.
+ */
+export function lightRig(scene, { keyAzimuthDeg = -35, fog = true, background = true } = {}) {
+  const L = LOOK.light;
+  const hemi = new THREE.HemisphereLight(L.hemisphere.sky, L.hemisphere.ground, L.hemisphere.intensity);
+  const key = new THREE.DirectionalLight(L.key.color, L.key.intensity);
+  const el = THREE.MathUtils.degToRad(L.key.elevationDeg), az = THREE.MathUtils.degToRad(keyAzimuthDeg);
+  key.position.set(Math.cos(el) * Math.sin(az) * 20, Math.sin(el) * 20, Math.cos(el) * Math.cos(az) * 20);
+  key.castShadow = true;
+  key.shadow.mapSize.set(L.key.shadowMap, L.key.shadowMap);
+  Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 0.5, far: 60 });
+  key.shadow.bias = -0.0005;
+  scene.add(hemi, key, key.target);
+  if (fog) scene.fog = new THREE.FogExp2(L.fog.color, L.fog.density);
+  if (background) scene.background = new THREE.Color(LOOK.palette.ultramarineShadow.hex);
+  // A practical: a point light (lantern, fire) or, with `spot`, a lamp head throwing a pool below it
+  // (sodium lamp, ceiling bulb with a shade): the pool reads as an ellipse that the dither bands.
+  const addPractical = (pos, { color = L.practical.color, intensity = L.practical.intensity, distance = L.practical.distance, castShadow = false, spot = null } = {}) => {
+    const p = spot
+      ? new THREE.SpotLight(color, intensity, distance, THREE.MathUtils.degToRad(spot.angleDeg ?? 32), spot.penumbra ?? 0.25, L.practical.decay)
+      : new THREE.PointLight(color, intensity, distance, L.practical.decay);
+    p.position.copy(pos); p.castShadow = castShadow;
+    if (spot) { p.target.position.copy(pos).add(new THREE.Vector3(0, -1, 0)); scene.add(p.target); }
+    if (castShadow) p.shadow.mapSize.set(1024, 1024);
+    scene.add(p);
+    return p;
+  };
+  return { key, hemi, addPractical };
+}
+
+/**
+ * A visible light volume: a straight-sided cone (lamp head, torch beam) or, with radiusTop ===
+ * radiusBottom, a shaft (window, canopy gap). Additive, unlit, depth-tested, front faces only,
+ * opacity from `opacity` at the source fading to 0 at the far end. The final dither bands it.
+ * The volume hangs down from its origin (rotate it to aim).
+ */
+export function lightVolume({ color = LOOK.light.practical.color, length = 4, radiusTop = 0.15, radiusBottom = 1.4, opacity = LOOK.light.volume.opacityAtSource, sides = 12 } = {}) {
+  const g = new THREE.CylinderGeometry(radiusTop, radiusBottom, length, sides, 1, true);
+  g.translate(0, -length / 2, 0);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uLength: { value: length } },
+    vertexShader: 'varying float vT; uniform float uLength; void main() { vT = clamp(-position.y / uLength, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uColor; uniform float uOpacity; varying float vT; void main() { gl_FragColor = vec4(uColor * uOpacity * (1.0 - vT), 1.0); }',
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, side: THREE.FrontSide,
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'light-volume';
+  return mesh;
+}
+
+/**
+ * The post chain at render resolution, then a nearest integer upscale with a coloured letterbox.
+ * Usage: const post = new LookPost(renderer); post.render(scene, camera);  (call post.resize() on resize)
+ */
+export class LookPost {
+  constructor(renderer, { rows = LOOK.render.rows, canvasSize = null } = {}) {
+    this.renderer = renderer;
+    this.rows = rows;
+    this.canvasSize = canvasSize;            // { width, height } device px to fit, or null for the window
+    this.target = new THREE.WebGLRenderTarget(1, 1, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, type: THREE.HalfFloatType, samples: 0 });
+    const R = LOOK.render, f = R.floorRGB.map((v) => v / 255);
+    this.material = new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: this.target.texture }, uRes: { value: new THREE.Vector2(1, 1) },
+        uBloom: { value: new THREE.Vector3(R.bloom.threshold, R.bloom.radius, R.bloom.intensity) },
+        uVig: { value: new THREE.Vector2(R.vignette.start, R.vignette.corner) },
+        uVigTint: { value: new THREE.Color(LOOK.palette.nightFloor.hex) },
+        uStep: { value: (1 << (8 - R.quantBits)) / 255 }, uDither: { value: R.ditherLevel }, uExposure: { value: R.exposure }, uSat: { value: R.saturation },
+        uFloor: { value: new THREE.Vector3(...f) },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tScene; uniform vec2 uRes; uniform vec3 uBloom; uniform vec2 uVig; uniform vec3 uVigTint;
+        uniform float uStep; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; varying vec2 vUv;
+        vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+        vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+        float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+        float bayer(vec2 p) {
+          int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)), i = x + y * 4;
+          int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+          return (float(m[i]) + 0.5) / 16.0 - 0.5;
+        }
+        void main() {
+          vec3 c = texture2D(tScene, vUv).rgb * uExposure;
+          // Bloom: emitters only (above the threshold), a small box gather at render resolution.
+          vec3 b = vec3(0.0); float r = uBloom.y;
+          for (float dx = -3.0; dx <= 3.0; dx += 1.0) for (float dy = -3.0; dy <= 3.0; dy += 1.0) {
+            if (abs(dx) > r || abs(dy) > r) continue;
+            vec3 s = texture2D(tScene, vUv + vec2(dx, dy) / uRes).rgb * uExposure;
+            b += s * step(uBloom.x, lum(aces(s)));
+          }
+          c += b / ((2.0 * r + 1.0) * (2.0 * r + 1.0)) * uBloom.z;
+          c = toSRGB(aces(c));
+          c = clamp(mix(vec3(lum(c)), c, uSat), 0.0, 1.0);   // grade: night saturation
+          // Vignette: corners to ~82%, from 60% of the radius, tinted night floor.
+          float d = length((vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0)) / length(vec2(uRes.x / uRes.y, 1.0) * 0.5);
+          float v = mix(1.0, uVig.y, smoothstep(uVig.x, 1.0, d));
+          c = mix(uVigTint, c, v);
+          // Quantise to 5 bits per channel (multiples of 8, 0..248: never #ffffff) with a
+          // screen-locked 4x4 Bayer dither (+-0.5 level), then hold the coloured night floor.
+          c = floor(c / uStep + 0.5 + bayer(gl_FragCoord.xy) * 2.0 * uDither) * uStep;
+          c = clamp(c, uFloor, vec3(31.0 * uStep));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
+    this.qScene = new THREE.Scene(); this.qScene.add(this.quad);
+    this.qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.resize();
+  }
+
+  /** Low-res size from the canvas/window height and an exact integer upscale; letterbox in night floor. */
+  resize(camera = null) {
+    const dpr = window.devicePixelRatio || 1;
+    const dw = Math.round((this.canvasSize?.width ?? innerWidth) * dpr), dh = Math.round((this.canvasSize?.height ?? innerHeight) * dpr);
+    const scale = Math.max(1, Math.floor(dh / this.rows) || 1);
+    const h = this.rows, w = Math.max(1, Math.round(Math.min(dw / scale, h * LOOK.render.aspect)));
+    this.width = w; this.height = h; this.scale = scale;
+    this.target.setSize(w, h);
+    this.material.uniforms.uRes.value.set(w, h);
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(w, h, false);
+    const c = this.renderer.domElement;
+    Object.assign(c.style, { imageRendering: 'pixelated', width: `${(w * scale) / dpr}px`, height: `${(h * scale) / dpr}px`,
+      position: 'absolute', left: `${Math.floor((dw - w * scale) / 2) / dpr}px`, top: `${Math.floor((dh - h * scale) / 2) / dpr}px` });
+    document.body.style.background = LOOK.render.letterbox;
+    if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  }
+
+  render(scene, camera) {
+    const r = this.renderer;
+    const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping;   // tone mapping happens in the post pass
+    r.setRenderTarget(this.target); r.render(scene, camera);
+    r.setRenderTarget(null); r.render(this.qScene, this.qCam);
+    r.toneMapping = tm;
+  }
+}
