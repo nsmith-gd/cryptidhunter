@@ -1,0 +1,18 @@
+{
+ "draws": 75,
+ "tris": 15255,
+ "parts": {
+  "cableRuns": 95,
+  "decals": 8,
+  "strays": 10,
+  "cobwebs": 25,
+  "litter": {
+   "can": 23,
+   "redcan": 23,
+   "butt": 63,
+   "cap": 34,
+   "paper": 47,
+   "sheet": 17
+  }
+ }
+}

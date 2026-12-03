@@ -79,6 +79,7 @@ import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine }
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';   // the New Career premise cards (#177)
 import { Fauna } from './fauna.js';   // rats and bats (#243)
+import { buildLivedIn } from './livedIn.js';   // #242 things that move or answer E, and the small details
 
 // L01 Cabbagetown tunnels: the tutorial expedition, and the G01 tunnel gym (?gym).
 // GDD 1.5 L01, 2.10, 5.4, 6.1, 6.6 #1, 9 (tutorial death), 12.2, 13.x (HUD), 15.2 G01.
@@ -315,6 +316,12 @@ sound.whenReady(() => sound.load('ladder', 'rungs'));
 const fauna = q.has('nofauna') ? null : new Fauna({ scene, grid: layout.grid, rand: stream('l01-fauna'), audio: { ctx: () => sound.ctx, dest: () => sound.out('effects') },
   route: Object.values(PLACES).filter((p) => p !== PLACES.entrance && p !== PLACES.start).map(cellToWorld), avoid: [cellToWorld(PLACES.start)],
   onEvent: (type, d) => log(type, d) });
+// #242 A lived-in tunnel: a work lamp, a valve, a dripping pipe, a tarp, a service door and a breaker along the
+// route to the ladder (E on each), plus cables, tags, cobwebs, a ladder, litter and dust in the beam. ?nolivedin hides it.
+const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m),
+  getCtx: () => sound.ctx, dest: () => sound.out('effects'),
+  avoid: [...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), water.bottle, water.bottle2, water.standpipe, water.tap, map.props.lunch, map.props.fur]
+    .filter(Boolean).map((o) => (o.isObject3D ? o.getWorldPosition(new THREE.Vector3()) : o)).concat(clueTrail.clues.map((c) => c.pos)) });
 logSound = (type, d) => {
   const n = soundForEvent(type, d); if (!n) return;
   fx.play(n);
@@ -620,6 +627,7 @@ const interactables = () => {
       list.push({ id: `take:${c.id}`, pos: c.pos, text: c.take, hint: pack.taught.take ? null : TEACH.take, reach: 2.4 });
     }
   }
+  if (livedIn) list.push(...livedIn.items());   // #242
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
   if (!collapsed && !career.entranceCollapses) list.push({ id: 'stair', pos: map.props.entrance.position, text: 'E · climb back up the stair to the street', reach: 3 });
   // Last, so anything real in the water (the fur on its grate) wins the prompt: the foul culvert water (#167).
@@ -705,6 +713,11 @@ function interact() {
     toast(c.taken, 6); log('pickup', { item: c.kind === 'track' ? 'track sketch' : 'hair sample', evidence: true, clue: c.id });
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
+  else if (target.id.startsWith('lived:')) {   // #242 it moves or answers; nothing in the hunt changes
+    const did = livedIn.use(target.id, { camera, pos: player.position });
+    if (did) log('lived-in', { item: target.id.slice(6), did });
+    return;
+  }
   if (!['exit', 'stair', 'foul', 'tap', 'standpipe'].includes(target?.id)) checkpoint(`picked up ${target?.id}`);
 }
 addEventListener('keydown', (e) => {
@@ -1082,7 +1095,8 @@ function present(dt) {
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
     tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); }
   audioDebug?.(dt);
-  lampRow?.update(camera);
+  livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });   // #242
+  lampRow?.update(camera, livedIn?.lamps());
   pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } });
 }
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
@@ -1234,7 +1248,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { perf, fauna, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
