@@ -3,6 +3,7 @@ import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
 import { cellToWorld, CELL, PLACES } from './tunnelLayout.js';
 import { tunnelMaterials } from './tunnelMaterials.js';
 import { bevelBox, buildHairHank } from './propArt.js';   // #229
+import { batchStatic } from '../render/batchStatic.js';   // #238
 
 // Level 1 evidence teaching (#125): a guided clue trail from the painted junction to the pump room,
 // where the creature shows itself for the first time (#163's guaranteed reveal against the wheel).
@@ -187,5 +188,7 @@ export function buildClueTrail(scene) {
     obj.name = `clue:${c.id}`; group.add(obj);
     return { ...c, obj, pos, takenObj };
   });
+  // The print line never changes once laid: draw it as two instanced batches (feet, knuckles), #238.
+  batchStatic(group, (o) => o.name === 'print:foot' || o.name === 'print:knuckle');
   return { group, clues, prints, end: cellToWorld(PLACES.pumpRoom) };
 }
