@@ -13,6 +13,7 @@ import { TENSION } from '../src/l01/tension.js';
 import { AMBIENCE } from '../src/l01/tunnelAmbience.js';
 import { AREA } from '../src/l01/areaSounds.js';
 import { CREATURE_CUES } from '../src/l01/creatureVoice.js';
+import { PRESENCE } from '../src/l01/creaturePresence.js';
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
@@ -30,6 +31,7 @@ const played = new Set([
   `${AMBIENCE.roomTone.cue}/${AMBIENCE.roomTone.file}`, `${AMBIENCE.drips.cue}/${AMBIENCE.drips.file}`,
   ...AREA.loops.map((l) => `${l.cue}/${l.file}`), `${AREA.steamHiss.cue}/${AREA.steamHiss.file}`,
   ...Object.values(CREATURE_CUES).map((c) => c.clip),
+  ...Object.values(PRESENCE.modes).flatMap((m) => Object.keys(m.mix)).map((f) => `${PRESENCE.cue}/${f}`),   // #267
   ...[...main.matchAll(/cue: '([a-z0-9-]+)', file: '([a-z0-9-]+)'/g)].map((m) => `${m[1]}/${m[2]}`),
 ]);
 const claims = ROWS.flatMap((r) => r.build.files.map((f) => `${r.cue}/${f}`));
@@ -44,7 +46,7 @@ check('the silence row is the mixing rule the game has (#212 silences)', ROWS.fi
 
 const doc = readFileSync('docs/audio/l01-tunnel-priorities.md', 'utf8');
 const docBuild = [...doc.matchAll(/^\| (\d+) \| (must|should|could) \| [^|]+ \| (in build|not yet) \| ([^|]+) \|/gm)].map((m) => ({ n: +m[1], status: m[3], clips: [...m[4].matchAll(/`([^`]+)`/g)].map((x) => x[1]) }));
-check('the priorities doc has the "What\'s in the build" table, matching the page row by row', docBuild.length === 22
+check('the priorities doc has the "What\'s in the build" table, matching the page row by row', docBuild.length === ROWS.length
   && docBuild.every((d) => { const r = ROWS.find((x) => x.n === d.n); return r.build.status === d.status && r.build.files.map((f) => `${r.cue}/${f}`).join() === d.clips.join(); }), docBuild.length);
 check('the doc no longer says the tunnel is silent or placeholders-only', !/three sounds are in the tunnel|silent today/.test(doc) && /\| Kind \| In build \(#215\) \|/.test(doc), null);
 
@@ -63,7 +65,7 @@ try {
     cue: r.dataset.cue, tier: r.querySelector('.tier').textContent, badge: r.querySelector('.badge')?.textContent,
     picks: [...r.querySelectorAll('.ingame button.pick')].map((b) => b.dataset.file), ticked: [...r.querySelectorAll('.btns button.chosen')].map((b) => b.dataset.file),
     text: r.querySelector('.ingame')?.textContent ?? '' })));
-  check('page: 22 rows, each with an "in build" badge, trigger and "Hear it"', rows.length === 22 && rows.every((r) => r.badge === 'in build' && /Trigger:/.test(r.text) && /Hear it:/.test(r.text)), rows.map((r) => r.badge));
+  check(`page: ${ROWS.length} rows, each with an "in build" badge, trigger and "Hear it"`, rows.length === ROWS.length && rows.every((r) => r.badge === 'in build' && /Trigger:/.test(r.text) && /Hear it:/.test(r.text)), rows.map((r) => r.badge));
   check('page: the clip buttons in each row are the tunnel\'s, and that candidate is ticked', rows.every((r) => { const d = ROWS.find((x) => x.cue === r.cue); return r.picks.join() === d.build.files.join() && [...r.ticked].sort().join() === r.picks.filter((f) => d.cands.some((c) => c.file === f)).sort().join(); }), null);
   const tally = await page.textContent('#tally');
   check('page: the tally at the top', /must: 9 of 9 in build/.test(tally), tally);

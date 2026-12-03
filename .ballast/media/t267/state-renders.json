@@ -1,0 +1,178 @@
+[
+ {
+  "mode": "hidden",
+  "file": "state-hidden.ogg",
+  "label": "Hidden in a side chamber, 120 m by tunnel, around the corner to your left",
+  "secs": 34,
+  "events": [
+   {
+    "t": 1,
+    "file": "breath-deep",
+    "gain": 0.276,
+    "cut": 350,
+    "pan": -0.7,
+    "m": 120,
+    "caption": "[slow breathing, far off, around the corner: left]"
+   },
+   {
+    "t": 22.21,
+    "file": "breath-deep",
+    "gain": 0.276,
+    "cut": 350,
+    "pan": -0.7,
+    "m": 120,
+    "caption": "[slow breathing, far off, around the corner: left]"
+   }
+  ]
+ },
+ {
+  "mode": "creep",
+  "file": "state-creep.ogg",
+  "label": "Creeping to a vantage ahead: from 56 m down the passage ahead, closing to 16 m",
+  "secs": 28,
+  "events": [
+   {
+    "t": 1,
+    "file": "shuffle-b",
+    "gain": 0.57,
+    "cut": 1215,
+    "pan": 0.15,
+    "m": 55,
+    "caption": "[something shuffling, far down the passage: ahead]"
+   },
+   {
+    "t": 6.1,
+    "file": "breath-slow",
+    "gain": 0.609,
+    "cut": 1445,
+    "pan": 0.15,
+    "m": 47,
+    "caption": "[slow breathing, far down the passage: ahead]"
+   },
+   {
+    "t": 11.85,
+    "file": "shuffle-b",
+    "gain": 0.649,
+    "cut": 1719,
+    "pan": 0.15,
+    "m": 39,
+    "caption": "[something shuffling, far down the passage: ahead]"
+   },
+   {
+    "t": 16.98,
+    "file": "shuffle-b",
+    "gain": 0.689,
+    "cut": 2044,
+    "pan": 0.15,
+    "m": 31,
+    "caption": "[something shuffling, down the passage: ahead]"
+   },
+   {
+    "t": 22.39,
+    "file": "exhale-wet",
+    "gain": 0.725,
+    "cut": 2378,
+    "pan": 0.15,
+    "m": 24,
+    "caption": "[a low wet exhale, down the passage: ahead]"
+   }
+  ]
+ },
+ {
+  "mode": "linger",
+  "file": "state-linger.ogg",
+  "label": "Lingering at the edge of the light, 6 m to your right: you walk (0-10 s), stop (10-20 s), walk on",
+  "secs": 30,
+  "events": [
+   {
+    "t": 1,
+    "file": "breath-slow",
+    "gain": 0.852,
+    "cut": 6964,
+    "pan": 0.75,
+    "m": 6,
+    "caption": "[slow breathing, close: right]"
+   },
+   {
+    "t": 5.45,
+    "file": "breath-deep",
+    "gain": 0.852,
+    "cut": 6964,
+    "pan": 0.75,
+    "m": 6,
+    "caption": "[slow breathing, close: right]"
+   },
+   {
+    "t": 9.11,
+    "file": "breath-deep",
+    "gain": 0.852,
+    "cut": 6964,
+    "pan": 0.75,
+    "m": 6,
+    "caption": "[slow breathing, close: right]"
+   },
+   {
+    "t": 20.28,
+    "file": "exhale-wet",
+    "gain": 0.852,
+    "cut": 6964,
+    "pan": 0.75,
+    "m": 6,
+    "caption": "[a low wet exhale, close: right]"
+   },
+   {
+    "t": 24.84,
+    "file": "breath-slow",
+    "gain": 0.852,
+    "cut": 6964,
+    "pan": 0.75,
+    "m": 6,
+    "caption": "[slow breathing, close: right]"
+   }
+  ]
+ },
+ {
+  "mode": "retreat",
+  "file": "state-retreat.ogg",
+  "label": "Retreating down a branch: from 8 m, going away to the left, fading out",
+  "secs": 14,
+  "events": [
+   {
+    "t": 0.3,
+    "file": "shuffle-b",
+    "gain": 0.71,
+    "cut": 2081,
+    "pan": -0.41500000000000004,
+    "m": 9,
+    "caption": "[something shuffling, down the passage: left]"
+   },
+   {
+    "t": 2.79,
+    "file": "shuffle",
+    "gain": 0.436,
+    "cut": 1624,
+    "pan": -0.5394250721551594,
+    "m": 19,
+    "caption": "[something shuffling, down the passage: left]"
+   },
+   {
+    "t": 5.17,
+    "file": "shuffle-b",
+    "gain": 0.214,
+    "cut": 1268,
+    "pan": -0.6582967089597587,
+    "m": 29,
+    "caption": "[something shuffling, around the corner: left]"
+   },
+   {
+    "t": 7.87,
+    "file": "breath-slow",
+    "gain": 0.008,
+    "cut": 990,
+    "pan": -0.7937134170153707,
+    "m": 39,
+    "caption": "[slow breathing, around the corner: left]"
+   }
+  ]
+ }
+]
