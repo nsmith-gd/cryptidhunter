@@ -165,7 +165,7 @@ const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palet
 sewerKey.name = 'sewer:cold-key';
 scene.add(sewerKey);
 
-const map = buildTunnelMap(scene, layout, { collapsed: false });
+const map = buildTunnelMap(scene, layout, { collapsed: false, materials: q.get('materials') ?? 'after' });   // ?materials=before: the #216 set (#206 comparison)
 const clueTrail = buildClueTrail(scene);   // #125 the evidence-teaching trail, junction -> pump room
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);

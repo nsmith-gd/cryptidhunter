@@ -19,8 +19,8 @@ import { backToMenuLink } from '../menu.js';
 // segment gets the board's two missing lights: a caged work lamp in the run (toggle) and a cold
 // storm-drain shaft, so warm and cold can both be judged.
 // Live controls: pixel filter, render scale (rows), texel density (32 vs 64 px/m), palette quantise,
-// fog density and colour, torch intensity and cone, work lamp, exposure, and BEFORE/AFTER (the old
-// tunnel materials vs the #216 sewer textures and dressing). Readout: FPS, draw calls, triangles.
+// fog density and colour, torch intensity and cone, work lamp, exposure, and BEFORE/AFTER (the #216
+// sewer textures vs the #206 tunnel material set with arch ribs, kerb and waterline band). Readout: FPS, draw calls, triangles.
 // Keys 1-4: the four framed reference cameras that match the shots on the #204 reference board.
 // Capture saves a PNG of the current view. Mouse-look on click, WASD to walk (no collisions).
 installCrashGuard();
@@ -79,7 +79,7 @@ addSewerVolumes(scene, beat);
 const flashlight = new Flashlight(camera, { locked: false })   // the gym owns F (torch on/off via the Torch slider state);
 flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.light.angle = THREE.MathUtils.degToRad(30);
 
-// ---- materials: BEFORE (the old textures) vs AFTER (the #216 sewer textures and dressing) ----------------
+// ---- materials: BEFORE (#216 sewer textures) vs AFTER (#206 material set), via map.setMaterials ----------------
 const meshes = { walls: scene.getObjectByName('l01-walls'), floor: scene.getObjectByName('l01-floor'), vault: scene.getObjectByName('l01-vault') };
 const dressing = scene.getObjectByName('sewer-dressing');
 const after = { walls: meshes.walls.material, floor: meshes.floor.material, vault: meshes.vault.material };
@@ -101,10 +101,11 @@ document.body.style.background = LOOK.render.letterbox;
 
 function apply() {
   // Materials.
-  const set = state.mode === 'before' ? before : after;
-  for (const k of Object.keys(meshes)) meshes[k].material = set[k];
-  if (dressing) dressing.visible = state.mode === 'after';
-  // Texel density: 64 px/m tiles every texture twice as often (half-size texels and bricks).
+  // #206: BEFORE is the #216 sewer set, AFTER the #206 tunnel material set with its trim (the map's own switch).
+  const set = after;
+  map.setMaterials(state.mode);
+  if (dressing) dressing.visible = true;
+  // Texel density (BEFORE set only; the #206 set is authored at 64 px/m): 64 tiles the #216 textures twice as often.
   const k = state.texel / 32;
   for (const m of Object.values(set)) if (m.map) { const r = baseRepeat.get(m); m.map.repeat.set(r.x * k, r.y * k); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.needsUpdate = true; }
   // Pixel filter and render scale.
