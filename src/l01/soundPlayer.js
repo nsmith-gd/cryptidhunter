@@ -10,7 +10,7 @@
 
 export const SOUND = {
   base: 'audio/l01/',
-  buses: { ambience: 0.8, effects: 0.9, creature: 1.0 },
+  buses: { ambience: 0.8, effects: 0.9, creature: 1.0, music: 0.8 },   // #254 music: the title and story-card bed
   master: 0.9,
   maxVoices: 24,
   panner: { refDistance: 2, rolloffFactor: 1.2, maxDistance: 40, distanceModel: 'inverse', panningModel: 'HRTF' },
@@ -47,6 +47,7 @@ export class SoundPlayer {
     this.volumes = { master: SOUND.master, ...SOUND.buses };
     this.stats = { played: 0, dropped: 0, stolen: 0, fallback: 0 };
     this.listeners = [];
+    this.faderLevels = {};        // #254 bus -> 0..1, a fade on top of the bus volume (crossfades)
   }
 
   /** Make the AudioContext (call from a click/key handler). Safe to call again. */
@@ -56,7 +57,12 @@ export class SoundPlayer {
       try { this.ctx = new this.Ctor(); } catch { return null; }
       const c = this.ctx;
       this.master = c.createGain(); this.master.gain.value = this.volumes.master; this.master.connect(c.destination);
-      for (const b of Object.keys(SOUND.buses)) { const g = c.createGain(); g.gain.value = this.volumes[b]; g.connect(this.master); this.buses[b] = g; }
+      // Each bus: its volume (settings) -> its fader (crossfades, #254) -> master.
+      this.faders = {};
+      for (const b of Object.keys(SOUND.buses)) {
+        const g = c.createGain(), f = c.createGain(); g.gain.value = this.volumes[b]; f.gain.value = this.faderLevels[b] ?? 1;
+        g.connect(f).connect(this.master); this.buses[b] = g; this.faders[b] = f;
+      }
       for (const f of this.listeners.splice(0)) f(c);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume?.();
@@ -68,6 +74,13 @@ export class SoundPlayer {
 
   /** The node a sound on this bus should connect to (null before unlock). */
   out(bus = 'effects') { return this.buses[bus] ?? null; }
+  /** #254 Fade a bus to `to` (0..1) over `secs` (0: at once). Works before the context exists (applied when it is made). */
+  fade(bus, to, secs = 0) {
+    this.faderLevels[bus] = to;
+    const f = this.faders?.[bus], c = this.ctx; if (!f || !c) return;
+    const t = c.currentTime; f.gain.cancelScheduledValues(t); f.gain.setValueAtTime(f.gain.value, t);
+    if (secs > 0) f.gain.linearRampToValueAtTime(to, t + secs); else f.gain.setValueAtTime(to, t);
+  }
   setVolume(bus, v) { this.volumes[bus] = v; const n = bus === 'master' ? this.master : this.buses[bus]; if (n) n.gain.value = v; }
 
   /** Load cue/file (once). Resolves to the buffer, or null when it failed. */
