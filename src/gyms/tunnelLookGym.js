@@ -14,7 +14,8 @@ import { stream, setSeed } from '../core/rng.js';
 import { installCrashGuard } from '../core/crashGuard.js';
 import { backToMenuLink } from '../menu.js';
 import { buildTorchViewmodel, VIEWMODEL_FILL } from '../l01/handGear.js';
-import { TORCH_LOOK, applyTorchBeam, holdTorch, createHeadBob } from '../l01/torchLook.js';
+import { TORCH_LOOK, applyTorchBeam, holdTorch, createHeadBob, torchDrawLook, buildTorchDust } from '../l01/torchLook.js';
+import { addBuildStamp } from '../buildStamp.js';   // #258
 import { Fauna, FAUNA } from '../l01/fauna.js';
 import { buildLevelPuddles, PUDDLES } from '../l01/puddles.js';   // #241
 
@@ -100,8 +101,9 @@ let faunaLog = 'none yet';
 
 // ---- the torch (the game's flashlight, set up as in Level 1) --------------------------------------------
 const flashlight = new Flashlight(camera, { locked: false })   // the gym owns F (torch on/off via the Torch slider state);
-flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.light.angle = THREE.MathUtils.degToRad(30);
-flashlight.light.color.set(TORCH_LOOK.beam.color);
+flashlight.batteryLife = Infinity; flashlight.baseIntensity = TORCH_LOOK.beam.intensity;
+torchDrawLook(flashlight.light);   // #258 the same torch look as Level 1's draw (torchLook.js)
+const torchDust = buildTorchDust(camera);   // #258 dust caught in the beam
 // #239 the held torch (lower right, unlit like Level 1's) and the head bob, both live below.
 const torchModel = holdTorch(buildTorchViewmodel({ on: true }));
 torchModel.traverse((o) => { if (o.isMesh && o.material?.isMeshStandardMaterial) o.material = new THREE.MeshBasicMaterial({ map: o.material.map, color: VIEWMODEL_FILL, fog: false }); });
@@ -121,7 +123,7 @@ for (const set of [after, before]) for (const m of Object.values(set)) if (m.map
 // ---- the picture chain: pixel pipeline + LookPost, as Level 1 ----------------------------------------------
 const state = {
   pixel: !q.has('nopixel'), rows: Number(q.get('rows')) || LOOK.render.rows, texel: 32, quantise: true, fogDensity: 0.045, fogColor: q.has('violet') ? LOOK.light.fog.color : TUNNEL_GRADE.haze,
-  torch: q.get('torch') === '0' ? 0 : 46, torchCone: TORCH_LOOK.beam.outerDeg, fov: Number(q.get('fov')) || TORCH_LOOK.fov, bob: q.has('bob') ? Number(q.get('bob')) : 1, cookie: q.get('cookie') ?? TORCH_LOOK.beam.cookie, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
+  torch: q.get('torch') === '0' ? 0 : TORCH_LOOK.beam.intensity, torchCone: TORCH_LOOK.beam.outerDeg, fov: Number(q.get('fov')) || TORCH_LOOK.fov, bob: q.has('bob') ? Number(q.get('bob')) : 1, cookie: q.get('cookie') ?? TORCH_LOOK.beam.cookie, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
   ratCount: FAUNA.rats.perGroup, fleeDist: FAUNA.rats.fleeDist,
   wetness: PUDDLES.wetness, reflect: PUDDLES.reflect, ripple: PUDDLES.ripple,
 };
@@ -148,12 +150,11 @@ function apply() {
   // Fog, torch, lamp, exposure.
   scene.fog.density = state.fogDensity; scene.fog.color.set(state.fogColor); scene.background.set(state.fogColor);
   flashlight.baseIntensity = state.torch; if ((state.torch > 0) !== flashlight.on) flashlight.toggle();
-  flashlight.light.angle = THREE.MathUtils.degToRad(state.torchCone);
+  torchDrawLook(flashlight.light, { outerDeg: state.torchCone });   // #258 shared look; the slider only overrides the cone
   // #239 Camera and beam: field of view, head bob (x the 2.5 cm default), the beam's pixel cookie.
   if (camera.fov !== state.fov) { camera.fov = state.fov; camera.updateProjectionMatrix(); }
   headBob.amp = TORCH_LOOK.bob.amp * state.bob;
-  if ((flashlight.light.map ? 'reflector' : 'plain') !== state.cookie) applyTorchBeam(flashlight.light, { cookie: state.cookie });
-  flashlight.light.penumbra = flashlight.light.map ? 0 : 1 - TORCH_LOOK.beam.innerDeg / TORCH_LOOK.beam.outerDeg;
+  if ((flashlight.light.userData.cookie ?? '') !== state.cookie) { applyTorchBeam(flashlight.light, { cookie: state.cookie }); flashlight.light.userData.cookie = state.cookie; torchDrawLook(flashlight.light, { outerDeg: state.torchCone }); }
   torchModel.userData.setOn?.(state.torch > 0);
   workLamp.visible = state.workLamp;
   look.exposure = state.exposure;
@@ -197,7 +198,7 @@ Camera <button data-cam="1">1</button><button data-cam="2">2</button><button dat
 Render scale <button data-rows="360">360</button><button data-rows="540">540</button><button data-rows="720">720</button><br>
 Texel density <button data-texel="32">32 px/m</button><button data-texel="64">64 px/m</button><br>
 ${slider('tl-fog', 'Fog density', 0, 0.12, 0.005)}Fog colour <input id="tl-fogc" type="color"><br>
-${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}<b>Camera</b> (#239)<br>${slider('tl-fov', 'Field of view°', 60, 90, 1)}${slider('tl-bob', 'Head bob ×', 0, 2, 0.1)}Beam cookie <button data-cookie="reflector">reflector</button><button data-cookie="plain">plain</button><br>
+${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}<b>Camera</b> (#239)<br>${slider('tl-fov', 'Field of view°', 60, 90, 1)}${slider('tl-bob', 'Head bob ×', 0, 2, 0.1)}Beam cookie <button data-cookie="oldtorch">old torch</button><button data-cookie="reflector">reflector</button><button data-cookie="plain">plain</button><br>
 <label><input id="tl-lamp" type="checkbox"> work lamp</label><br>
 ${slider('tl-exp', 'Exposure', 0.5, 6, 0.1)}<b>Rats &amp; bats</b> (#243)<br>
 <button id="tl-rats">Spawn rats</button><button id="tl-bats">Trigger bats</button><button id="tl-fauna-reset">Reset</button><br>
@@ -210,6 +211,7 @@ const help = document.createElement('div'); help.id = 'tl-help';
 help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F torch · click to look, WASD to walk (Shift: sprint)';
 document.body.append(help);
 document.body.append(backToMenuLink({ href: '../' }));
+addBuildStamp({ corner: { left: '8px', bottom: '22px' } });   // #258 clear of the help line
 const $ = (id) => document.getElementById(id);
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -263,7 +265,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'KeyP') state.pixel = !state.pixel;
   else if (k === 'KeyQ') state.quantise = !state.quantise;
   else if (k === 'KeyL') state.workLamp = !state.workLamp;
-  else if (k === 'KeyF') { state.torch = state.torch > 0 ? 0 : 46; }
+  else if (k === 'KeyF') { state.torch = state.torch > 0 ? 0 : TORCH_LOOK.beam.intensity; }
   else { keys.add(k); return; }
   apply();
 });
@@ -289,6 +291,7 @@ function frame() {
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
   headBob.update(dt, { speed: fwd || side ? walk : 0 });
   flashlight.update(dt);
+  torchDust.update(dt, state.torch > 0);   // #258
   fauna.update(dt, { pos, cam: camera, torchOn: state.torch > 0, noise: fwd || side ? (keys.has('ShiftLeft') ? 1 : 0.45) : 0, fleeDist: state.fleeDist });
   if (faunaCtx) { const L = faunaCtx.listener, f = camera.getWorldDirection(new THREE.Vector3());
     if (L.positionX) { L.positionX.value = pos.x; L.positionY.value = pos.y; L.positionZ.value = pos.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
@@ -305,4 +308,4 @@ function frame() {
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__look = { puddles, splashNearest, perf, fauna, spawnRats, triggerBats, pos, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, headBob, torchModel, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };
+window.__look = { torchDust, puddles, splashNearest, perf, fauna, spawnRats, triggerBats, pos, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, headBob, torchModel, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };

@@ -37,7 +37,7 @@ for i, label in enumerate(('before', 'after')):
     d.line([(x(t), y(ms)) for t, ms in frames], fill=col, width=3)
     s = r['summary']
     built = s['whole first minute after the click']
-    name = 'Before (main): shaders, textures and meshes built mid-play' if label == 'before' else 'After: all built behind the premise cards'
+    name = 'Before (main today, with #257\'s one-frame warm-up at load)' if label == 'before' else 'After: all built behind the premise cards'
     d.text((L, top - 26), name, font=F, fill=col)
     d.text((W - R, top - 26), f"after the click: {built['newShaders']} shaders compiled, {built['newTextures']} textures and {built['newGeometries']} meshes uploaded · worst frame {built['worst']:,.0f} ms", font=F, fill=col, anchor='ra')
     d.line([(L, top + PH), (W - R, top + PH)], fill=DIM)

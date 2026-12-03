@@ -10,6 +10,7 @@ import { savedCareer } from './save/careerSummary.js';
 import { takeSaveNotice, SaveService } from './save/saveService.js';
 import { Settings } from './settings/settings.js';
 import { showSettingsPanel } from './settings/settingsPanel.js';
+import { mountTitleBackdrop, paintLogo } from './ui/titleArt.js';   // #255 the stair mouth under Riverdale Park
 
 export const MENU_ITEMS = {
   // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
@@ -27,11 +28,16 @@ export const MENU_ITEMS = {
 };
 
 const CSS = `
-#main-menu { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; overflow-y: auto;
-  background: radial-gradient(ellipse at 50% 35%, #1d1a14 0%, #050505 70%); color: #ddd; font: 14px monospace; text-align: center; line-height: 1.6; }
-#main-menu .box { width: min(560px, calc(100vw - 32px)); padding: 24px 0; }
-#main-menu h1 { font-size: 30px; letter-spacing: 6px; margin: 0 0 4px; color: #f2ead2; }
-#main-menu .tag { color: #998f78; margin-bottom: 28px; }
+#main-menu { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: flex-end; overflow: hidden auto;
+  background: #0c0b1e; color: #ddd; font: 14px monospace; text-align: center; line-height: 1.6; padding: 0 max(16px, 6vw) 0 16px; box-sizing: border-box; }
+@media (max-width: 900px) { #main-menu { justify-content: center; padding: 0 16px; } }
+/* #255: the entries sit on a dark panel over the painting, off to the right so the stair mouth stays in view. */
+#main-menu .box { position: relative; z-index: 1; width: min(500px, calc(100vw - 32px)); padding: 22px 26px 18px; box-sizing: border-box;
+  background: rgba(12, 11, 30, 0.86); border: 2px solid #2a1a6a; box-shadow: 0 0 0 2px #0c0b1e; }
+#main-menu h1 { font-size: 30px; letter-spacing: 6px; margin: 0 0 4px; color: #f0b040; }
+#main-menu h1 canvas.title-logo { display: block; margin: 0 auto; image-rendering: pixelated; }
+#main-menu h1 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#main-menu .tag { color: #c8a888; margin-bottom: 22px; }
 #main-menu .big { display: block; width: 100%; box-sizing: border-box; padding: 16px; background: #ffd88a; color: #1a140c; font: bold 20px monospace; letter-spacing: 3px; text-decoration: none; border: 1px solid #7a6440; cursor: pointer; margin-bottom: 10px; }
 #main-menu .big:hover, #main-menu .big:focus { background: #ffe7b0; outline: 2px solid #fff; }
 #main-menu .big small, #main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
@@ -60,8 +66,8 @@ const CSS = `
 #ch-modal button { font: bold 15px monospace; padding: 8px 18px; margin: 14px 8px 0; cursor: pointer; border: 1px solid #7a6440; background: #2a2418; color: #eee; }
 #ch-modal button.go { background: #ffd88a; color: #1a140c; }
 #ch-modal .next { color: #998f78; font-size: 12px; margin-top: 14px; }
-#main-menu #developer-link { position: fixed; right: 12px; bottom: 10px; font: 11px monospace; color: #5a5648; text-decoration: none; letter-spacing: 1px; }
-#main-menu #developer-link:hover, #main-menu #developer-link:focus { color: #998f78; outline: none; text-decoration: underline; }
+#main-menu #developer-link { position: fixed; right: 12px; bottom: 10px; font: 11px monospace; color: #5a5ab0; text-decoration: none; letter-spacing: 1px; z-index: 1; background: #0c0b1ecc; padding: 1px 4px; }
+#main-menu #developer-link:hover, #main-menu #developer-link:focus { color: #b0a8e0; outline: none; text-decoration: underline; }
 `;
 
 /** The Continue button (#178): active with the saved career's cash and place, or greyed with 'no career yet'. */
@@ -122,6 +128,14 @@ export function showMainMenu() {
   m.innerHTML = menuHtml({ career, notice });
   document.body.append(m);
   document.title = 'Cryptid Hunter';
+  // #255 The painting behind the title, and the stencilled logo (the h1 keeps its words for screen readers and the checks).
+  try {
+    const art = mountTitleBackdrop(m);
+    const h1 = m.querySelector('h1'), logo = paintLogo();
+    const fitLogo = () => { const s = Math.max(1, Math.min(3, Math.floor((m.querySelector('.box').clientWidth - 52) / logo.width))); logo.style.width = `${logo.width * s}px`; };
+    h1.innerHTML = '<span class="sr">CRYPTID HUNTER</span>'; h1.append(logo); fitLogo(); addEventListener('resize', fitLogo);
+    window.__titleArt = art;
+  } catch (e) { console.warn('title art', e); }   // the menu works without it
   m.querySelector('#new-career').onclick = () => newCareerFlow(camp);
   m.querySelector('#open-settings').onclick = () => openSettingsView();   // #223
   m.querySelector('#quit-game').onclick = () => quitGame({ career: savedCareer() });   // #222

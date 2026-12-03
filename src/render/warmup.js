@@ -106,6 +106,9 @@ export function warmUp({ renderer, scene, camera, target = null, before = () => 
         step(0.7 + 0.15 * ((k + 1) / SLICES));
         await nextFrame();
       }
+      // Static shadow maps were drawn with every hidden thing shown (the creature in its den, the rubble):
+      // have the next real frame draw them again with only what is really there.
+      scene.traverse((o) => { if (o.isLight && o.castShadow && o.shadow && o.shadow.autoUpdate === false) o.shadow.needsUpdate = true; });
     });
     w.report.shaders = (renderer.info.programs?.length ?? 0) - p0;
     step(0.85);

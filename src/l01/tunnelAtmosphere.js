@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { torchDrawLook } from './torchLook.js';   // #258 the one torch look
 import { LOOK, lightVolume } from '../art/look.js';
 import { hazeVolume, preExposure } from '../art/bandedLights.js';
 import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
@@ -20,9 +21,11 @@ import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 
 export const ATMOSPHERE = {
   exposure: 2.8,                                                     // #220: back to #216's 2.8 (darker is scarier)
-  fill: 1,                                                           // #220: no extra fill; the lamps and practicals light the walls, the rest falls to #141a40
-  torch: { boost: 0.45,  // #220: the hotspot on a pale wall tops out near #c8a888 (was 1.7)
-    color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
+  // #250 (director r6: "better lighting"; bible: 60-75% of a night frame under a quarter brightness, round 6 sat at
+  // 87-98%): the look-only fill is lifted (x40 of the 0.12 gameplay ambient, slate sky/ground below) so the brick between pools reads in low mid-tones instead of a void.
+  // Look only: fear, the photo meter and the creature still see the gameplay ambient.
+  fill: Number(new URLSearchParams(globalThis.location?.search ?? '').get('fill')) || 40,
+  // #258: the torch's look lives in torchLook.js (TORCH_LOOK.beam), shared with the tunnel look gym.
   fog: { color: '#1a1f22', density: 0.045 },                        // #226: far ends dissolve to a cold grey-green haze (was #141a40 ultramarine)
   collapse: { color: '#b8c8f0', intensity: 30, distance: 11, angleDeg: 14, shaft: 0.16 },   // cold daylight through the rubble
   junctionLamp: { cell: { x: 32, y: 12 }, color: '#f0b040', intensity: 12, distance: 10, decay: 1.8 },   // the dying work lamp behind the junction
@@ -38,7 +41,7 @@ export const ATMOSPHERE = {
 // creature or the photo meter reads.
 export const TUNNEL_GRADE = {
   haze: '#141a40',                      // #244 (critic r5): darks ultramarine, not teal-grey (blue, not #226's violet)
-  ambient: { sky: '#1a2040', ground: '#141a40' },   // #244: fill leans ultramarine
+  ambient: { sky: '#343a58', ground: '#2a2a48' },   // #244: fill leans ultramarine. #250: a cold blue sky side (look-only fill x ATMOSPHERE.fill) so the brick between pools reads in low mid-tones
   coldKey: { sky: '#aab6b8', ground: '#2a1e18' },
   coldWhite: '#c8d4d8',                 // cold practicals (vents, drains) that were the bible's lavender fill
   floorRGB: [16, 16, 40],               // #244: the darkest pixel leans blue (B well above R and G)               // the darkest pixel, on the 5-bit grid
@@ -142,10 +145,12 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
   // The torch's look: warm, hard cone. Applied only for the draw.
   const torch = flashlight?.light, saved = {};
 
-  let collapsed = false, t = 0, flick = 0, nextFlick = 4;
+  let collapsed = false, warming = false, t = 0, flick = 0, nextFlick = 4;
   const dims = [];                         // [light, k]: gameplay lights drawn dimmer (look only, #220)
   return {
     root, lights, shaft, lampCone, junctionLamp: jl,
+    /** #257: draw the collapse shaft (and light) during load so its shader and geometry are ready before the cave-in. */
+    set warming(v) { warming = !!v; },
     /** Draw a gameplay light at k x its intensity (only while the frame draws; the sim keeps its real value). */
     dim(light, k) { if (light) dims.push([light, k, 0]); },
     /** Per frame: the dying lamp's stutter; the collapse shaft once the stair has fallen in. */
@@ -162,13 +167,16 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
       for (const d of dims) { d[2] = d[0].intensity; d[0].intensity *= d[1]; }
       if (ambient) { saved.fill = ambient.intensity; ambient.intensity *= A.fill; }
       for (const l of lights) l.visible = true;
-      // #253 the cave-in light is always in the count (dark until the collapse): a light appearing changes the
-      // count and recompiles every material, the frame drop at the collapse.
-      collapseLight.intensity = collapsed ? A.collapse.intensity : 0; shaft.visible = collapsed;
+      // #257: the collapse light is always in the scene (intensity 0 until the stair falls). Showing it only after
+      // the collapse changed the scene's light count, and three.js recompiled every material's shader that frame.
+      collapseLight.intensity = collapsed || warming ? A.collapse.intensity : 0; shaft.visible = collapsed || warming;
       lampCone.visible = jl.intensity > A.junctionLamp.intensity * 0.5;
       if (torch) {
         saved.angle = torch.angle; saved.penumbra = torch.penumbra; saved.color = torch.color.getHex(); saved.intensity = torch.intensity;
-        torch.angle = THREE.MathUtils.degToRad(A.torch.outerDeg); torch.penumbra = torch.map ? 0 : 1 - A.torch.innerDeg / A.torch.outerDeg;   // #239: with a beam cookie the cookie shapes the cone (hot spot, ring, soft stepped edge) torch.color.set(A.torch.color); torch.intensity *= A.torch.boost;
+        // #258: the shared torch look (torchLook.js TORCH_LOOK.beam), the same call the tunnel look gym makes. (The old
+        // colour and boost here had slipped into the end-of-line comment above and never ran.)
+        saved.distance = torch.distance; saved.decay = torch.decay;
+        torchDrawLook(torch);
       }
     },
     /** Straight after the draw: back to the gameplay lights only. */
@@ -177,7 +185,7 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
       if (ambient && saved.fill != null) { ambient.intensity = saved.fill; saved.fill = null; }
       for (const l of lights) l.visible = false;
       shaft.visible = false; lampCone.visible = false;
-      if (torch && saved.angle != null) { torch.angle = saved.angle; torch.penumbra = saved.penumbra; torch.color.setHex(saved.color); torch.intensity = saved.intensity; }
+      if (torch && saved.angle != null) { torch.angle = saved.angle; torch.penumbra = saved.penumbra; torch.color.setHex(saved.color); torch.intensity = saved.intensity; torch.distance = saved.distance; torch.decay = saved.decay; }
     },
   };
 }

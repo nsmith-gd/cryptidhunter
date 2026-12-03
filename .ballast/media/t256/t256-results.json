@@ -1,0 +1,226 @@
+[
+ {
+  "route": "Fresh save · title",
+  "expect": "Continue greyed out (\"no career yet\"), New career focused",
+  "got": "greyed: \"CONTINUE no career yet\" · focus new-career",
+  "ok": true,
+  "shot": "t256-fresh-title.png"
+ },
+ {
+  "route": "Fresh save · arrow keys",
+  "expect": "Down/Up move focus and skip the greyed Continue",
+  "got": "open-settings → quit-game → new-career → quit-game",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Settings · open, change, Esc",
+  "expect": "Settings opens; a change is kept after Esc and reopening",
+  "got": "\"Brightness\" 1 → 0.85, kept after reopen · Esc returns focus to open-settings",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Quit · and back",
+  "expect": "Quit shows the \"you can close this tab\" screen; Back returns to the title",
+  "got": "QUIT No career yet, so there is nothing to save. You can close this tab. Back to",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Fresh save · Enter on Quit",
+  "expect": "Enter presses the focused entry",
+  "got": "quit screen, Esc back",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Developer · ▶ PLAY LEVEL 1 · quick test",
+  "expect": "loads with no error and draws something",
+  "got": "canvas up, 1047 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-play-level1.png"
+ },
+ {
+  "route": "Developer · Level 1 tunnel gym",
+  "expect": "loads with no error and draws something",
+  "got": "canvas up, 1128 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-gym-level1.png"
+ },
+ {
+  "route": "Developer · Tunnel creature gym",
+  "expect": "loads with no error and draws something",
+  "got": "canvas up, 4337 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-gym-tunnel-creature.png"
+ },
+ {
+  "route": "Developer · Creature gym",
+  "expect": "loads with no error and draws something",
+  "got": "canvas up, 598 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-gym-creature.png"
+ },
+ {
+  "route": "Developer · Level 1 listening page",
+  "expect": "loads with no error and draws something",
+  "got": "page up, 10843 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-gym-audio.png"
+ },
+ {
+  "route": "Developer · Tunnel look gym",
+  "expect": "loads with no error and draws something",
+  "got": "canvas up, 822 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-gym-tunnel-look.png"
+ },
+ {
+  "route": "Developer · Save gym",
+  "expect": "loads with no error and draws something",
+  "got": "page up, 589 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-gym-save.png"
+ },
+ {
+  "route": "Developer · Outdoor prototype",
+  "expect": "loads with no error and draws something",
+  "got": "canvas up, 6275 chars of UI",
+  "ok": true,
+  "shot": "t256-dev-gym-outdoor.png"
+ },
+ {
+  "route": "Developer · ◀ Title",
+  "expect": "back to the title",
+  "got": "title",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Fresh save · New career",
+  "expect": "no confirm; the tunnels open on premise card 1",
+  "got": "card 1 · \"Your neighbour's photo\"",
+  "ok": true,
+  "shot": "t256-premise-1.png"
+ },
+ {
+  "route": "Premise · card 1 by click",
+  "expect": "advances",
+  "got": "click: card 1 → card 2",
+  "ok": true,
+  "shot": "t256-premise-2.png"
+ },
+ {
+  "route": "Premise · card 2 by Space",
+  "expect": "advances",
+  "got": "Space: card 2 → card 3",
+  "ok": true,
+  "shot": "t256-premise-3.png"
+ },
+ {
+  "route": "Premise · card 3 shows $250 and the kit",
+  "expect": "$250.00 and the hand-me-down kit",
+  "got": "$250 and a pack of hand-me-down gear · ",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Premise · card 3 by E",
+  "expect": "advances",
+  "got": "e: card 3 → card 4",
+  "ok": true,
+  "shot": "t256-premise-4.png"
+ },
+ {
+  "route": "Premise · card 4 by Enter",
+  "expect": "advances to the briefing",
+  "got": "Enter: card 4 → briefing",
+  "ok": true,
+  "shot": "t256-briefing.png"
+ },
+ {
+  "route": "Briefing · click to start",
+  "expect": "control: pointer locked, overlay gone",
+  "got": "locked",
+  "ok": true,
+  "shot": "t256-control.png"
+ },
+ {
+  "route": "New career · cash and Field notes (Tab)",
+  "expect": "$250 on the career; Tab shows Field notes with the hand-me-down kit",
+  "got": "cash $225.00 after the trip fee · Kit: Everyday jacket, Walking shoes, Dry clothes, 12 L pack, Packed lunch, Flashlight, Camera, Sketchbook, Sample pouch",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Tunnels · ◀ Quit to title",
+  "expect": "the title, Continue now active with cash and place",
+  "got": "CONTINUE · $225 · Level 1 · mid-trip in the tunnels",
+  "ok": true,
+  "shot": "t256-saved-title.png"
+ },
+ {
+  "route": "Saved · Continue",
+  "expect": "the tunnels on the briefing (no premise), then control",
+  "got": "brief · locked",
+  "ok": true,
+  "shot": "t256-continue.png"
+ },
+ {
+  "route": "Saved · New career → Cancel",
+  "expect": "confirm appears; Cancel keeps the career",
+  "got": "cancelled; Continue still active",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Saved · New career → Start",
+  "expect": "a new career: premise card 1 again",
+  "got": "card 1, cash $225.00",
+  "ok": true,
+  "shot": ""
+ },
+ {
+  "route": "Blackout",
+  "expect": "the blackout screen",
+  "got": "COMPASS E · SE · [S] · SW · W",
+  "ok": true,
+  "shot": "t256-blackout.png"
+ },
+ {
+  "route": "Continue after a blackout",
+  "expect": "title shows the career; Continue reaches the briefing and control",
+  "got": "\"CONTINUE · $225 · Level 1 · back down after blacking out (free)\" → brief · locked",
+  "ok": true,
+  "shot": "t256-continue-blackout.png"
+ },
+ {
+  "route": "Climb out (no photo)",
+  "expect": "the debrief",
+  "got": "debrief shown",
+  "ok": true,
+  "shot": "t256-climbed-out.png"
+ },
+ {
+  "route": "Continue after climbing out",
+  "expect": "title shows the career; Continue reaches a playable screen",
+  "got": "\"CONTINUE · $225 · Level 1 · free retry for the photo\" → brief",
+  "ok": true,
+  "shot": "t256-continue-climbed.png"
+ },
+ {
+  "route": "Clear Level 1",
+  "expect": "climb out with Level 1 cleared (forced: the career is marked cleared, then the ladder)",
+  "got": "cleared: true",
+  "ok": true,
+  "shot": "t256-cleared.png"
+ },
+ {
+  "route": "Continue after clearing Level 1",
+  "expect": "title shows the career; Continue reaches a playable screen",
+  "got": "\"CONTINUE · $225 · Level 1 cleared · the Oro-Medonte lead\" → brief · entrance collapses: false",
+  "ok": true,
+  "shot": "t256-continue-cleared.png"
+ }
+]

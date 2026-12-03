@@ -1,4 +1,5 @@
 import { gradeOf, GRADES } from '../evidence/quality.js';
+import { titlePhoto } from '../ui/titleArt.js';
 import { formatCAD } from '../economy/ledger.js';
 
 // L01 set-up and debrief beats (GDD 11.2; task #164). The apartment side of the Cabbagetown attempt.
@@ -89,6 +90,7 @@ export function renderDebrief(m, { via = 'the ladder', time = '' } = {}) {
 /** A deliberately bad photo for the newsletter: a dark smeared tunnel with two pale eye glints. */
 export function blurrySighting(w = 220, h = 140) {
   if (typeof document === 'undefined') return '';
+  try { const p = titlePhoto(w, h); if (p) return p; } catch { /* fall back to the old sketch */ }   // #255 the title's stair mouth, as the neighbour's photo
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
   const grd = g.createRadialGradient(w * 0.45, h * 0.55, 4, w * 0.45, h * 0.55, w * 0.7);
   grd.addColorStop(0, '#5a5040'); grd.addColorStop(0.35, '#2a241c'); grd.addColorStop(1, '#070605');
@@ -108,11 +110,11 @@ export function blurrySighting(w = 220, h = 140) {
 export const DEBRIEF_CSS = `
 .l01-news { max-width: 520px; background: #e9e2cf; color: #1d1a14; padding: 16px 20px; text-align: left; font: 13px Georgia, serif; box-shadow: 0 0 40px #000; }
 .l01-news-mast { font: bold 22px Georgia, serif; letter-spacing: 2px; border-bottom: 3px double #1d1a14; padding-bottom: 4px; }
-.l01-news-mast span { display: block; font: italic 11px Georgia, serif; letter-spacing: 0; }
+.l01-news-mast span { display: block; font: italic 13px Georgia, serif; letter-spacing: 0; }
 .l01-news-head { font: bold 18px Georgia, serif; margin: 10px 0 6px; }
 .l01-news-img { width: 100%; max-height: 210px; object-fit: cover; image-rendering: pixelated; filter: grayscale(0.6) contrast(1.1); border: 1px solid #1d1a14; }
-.l01-news-cap { font: italic 11px Georgia, serif; margin: 3px 0 8px; }
-.l01-news-next { margin-top: 12px; font: 12px monospace; color: #6a5a3a; text-align: center; }
+.l01-news-cap { font: italic 13px Georgia, serif; margin: 3px 0 8px; }
+.l01-news-next { margin-top: 12px; font: 13px monospace; color: #6a5a3a; text-align: center; }
 .l01-debrief { max-width: 620px; text-align: left; }
 .l01-deb-where { font: 12px monospace; color: #aab; letter-spacing: 1px; margin-bottom: 10px; }
 .l01-deb-photo { display: flex; gap: 14px; align-items: flex-start; }
