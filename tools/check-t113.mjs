@@ -49,7 +49,7 @@ await page.evaluate(() => { __l01.flashlight.clicks.length = 0; });
 await page.keyboard.press('KeyF');
 await page.waitForTimeout(700);
 const b1 = await badge();
-const off = await page.evaluate(() => ({ on: __l01.flashlight.on, lit: __l01.flashlight.light.visible, clicks: [...__l01.flashlight.clicks], toast: document.getElementById('l01-toast')?.textContent ?? '' }));
+const off = await page.evaluate(() => ({ on: __l01.flashlight.on, lit: __l01.flashlight.lit, clicks: [...__l01.flashlight.clicks], toast: document.getElementById('l01-toast')?.textContent ?? '' }));
 await page.screenshot({ path: `${out}/02-level1-torch-off-press-F.png` });
 check('F (real key): the torch goes OFF with a click, the badge turns to a pulsing "TORCH OFF · press F to turn it on", and a toast says how to get it back',
   !off.on && !off.lit && off.clicks.includes('off') && b1.state === 'off' && /TORCH OFF/.test(b1.text) && /press F/.test(b1.text) && /Press F to turn it back on/.test(off.toast), { badge: b1, ...off });
@@ -57,7 +57,7 @@ check('F (real key): the torch goes OFF with a click, the badge turns to a pulsi
 await page.keyboard.press('KeyF');
 await page.waitForTimeout(500);
 const b2 = await badge();
-const on = await page.evaluate(() => ({ on: __l01.flashlight.on, lit: __l01.flashlight.light.visible, clicks: [...__l01.flashlight.clicks] }));
+const on = await page.evaluate(() => ({ on: __l01.flashlight.on, lit: __l01.flashlight.lit, clicks: [...__l01.flashlight.clicks] }));
 check('F again: back ON with a (higher) click; the badge says ON', on.on && on.lit && on.clicks.at(-1) === 'on' && b2.state === 'on', { badge: b2, ...on });
 
 // The badge stays put with the photo camera raised (right mouse) and over the field notes (Tab).

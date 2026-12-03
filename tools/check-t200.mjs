@@ -82,12 +82,12 @@ try {
     const h0 = g.health, torch0 = g.flashlight.on;
     __run(4, () => __ev('creature-swipe').length > 0);
     __run(0.2);
-    return { charge: __ev('creature-bluff-charge').at(-1) ?? null, swipe: __ev('creature-swipe').at(-1) ?? null, swiped: __ev('swiped').at(-1) ?? null, health0: h0, health: Math.round(g.health), torch0, torchOn: g.flashlight.on, lightVisible: g.flashlight.light.visible, knock: +g.torchKnock.toFixed(1), dropped: g.dropped.map((d) => d.name), state: c.state };
+    return { charge: __ev('creature-bluff-charge').at(-1) ?? null, swipe: __ev('creature-swipe').at(-1) ?? null, swiped: __ev('swiped').at(-1) ?? null, health0: h0, health: Math.round(g.health), torch0, torchOn: g.flashlight.on, lightVisible: g.flashlight.lit, knock: +g.torchKnock.toFixed(1), dropped: g.dropped.map((d) => d.name), state: c.state };
   });
   await shot('02-swiped-torch-out-food-dropped.png');
   check('ignore the warning: it charges (in the event log)', !!s2.charge, s2.charge);
   check('...and swipes: health drops a little (100 -> 88), the torch goes out, a food item lands at your feet', !!s2.swipe && s2.health === 88 && !s2.lightVisible && s2.knock > 2 && s2.dropped.length === 1, s2);
-  const after = await page.evaluate(() => { const g = __l01; __run(3.2); return { lightBack: g.flashlight.light.visible, state: g.creature.state, visible: g.creature.mesh.visible }; });
+  const after = await page.evaluate(() => { const g = __l01; __run(3.2); return { lightBack: g.flashlight.lit, state: g.creature.state, visible: g.creature.mesh.visible }; });
   check('it flees to a den after the swipe; it does not chase you', ['withdraw', 'den'].includes(after.state), after);
   // Torch was off when it hit, so it stays off; switch it on and look down at the food.
   const pick = await page.evaluate(() => { const g = __l01, d = g.dropped[0].obj.position; __torch(true); __face(d.x, d.z, 0.05); __run(0.1); const text = document.getElementById('l01-prompt')?.textContent ?? g.target?.text; const before = Object.values(g.nutrition.food).reduce((a, b) => a + b, 0); g.interact(); return { text: g.target?.text ?? text, left: g.dropped.length, before, after: Object.values(g.nutrition.food).reduce((a, b) => a + b, 0) }; });
