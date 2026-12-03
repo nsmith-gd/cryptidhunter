@@ -55,7 +55,7 @@ try {
         const g = __l01, ai = g.creature.ai;
         while (window.__t < T - 1e-6) { window.__hold(); g.sim.step(); window.__t += 1 / 60; if (ai.mesh.visible) window.__low = Math.min(window.__low, ai.mesh.position.y); window.__log.push(ai.state); }
         window.__hold(); g.sim.frame?.(0);
-        return { t: +window.__t.toFixed(2), state: ai.state, y: +ai.mesh.position.y.toFixed(2), visible: ai.mesh.visible, low: +window.__low.toFixed(2) };
+        return { t: +window.__t.toFixed(2), x: +ai.mesh.position.x.toFixed(2), z: +ai.mesh.position.z.toFixed(2), bolt: ai.bolt && { i: ai.bolt.i, done: ai.bolt.done }, state: ai.state, y: +ai.mesh.position.y.toFixed(2), visible: ai.mesh.visible, low: +window.__low.toFixed(2) };
       }, T);
       await page.waitForTimeout(100);
       await page.locator('canvas').first().screenshot({ path: `${out}/${label}-${view}-${T.toFixed(1)}.png` });

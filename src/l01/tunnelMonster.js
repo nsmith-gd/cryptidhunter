@@ -810,7 +810,7 @@ const segDist = (p, a, b) => {
 };
 /** #262 Where a den's bolt hole goes: the nearest wall to the den's centre (a cell is 4 m, so the face is 2 m off),
  *  1.1 m to one side so it clears the nest. mouth: in front of it on the floor; inside: 0.8 m into the wall. */
-function boltHoleAt(grid, den) {
+export function boltHoleAt(grid, den) {
   let best = null;
   for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
     let t = 0.25;
@@ -880,7 +880,8 @@ export class TunnelMonster {
     // #198 for stalking: your route (a breadcrumb every 0.75 m), how long you've been in the dark, where
     // the entrance is (depth), and whether you're looking at it right now.
     this.trail = []; this.darkTime = 0;
-    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r),
+    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, nearestBoltHole: (x, z) => this.nearestBoltHole(x, z),   // #262
+      lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r),
       trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
       seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); },
       inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi) };
@@ -908,7 +909,7 @@ export class TunnelMonster {
     const eye0 = eyes.map((e) => e.scale.clone());
     m.userData.animate = (dt, speed, state) => {
       // #262 Into its bolt hole: the flee scuttle while it moves, then dropped low (duck) as it squeezes in.
-      if (state === 'drain') animate(dt, this.ai.bolt && !this.ai.bolt.done ? TUNNEL_MONSTER.boltSpeed : 0, this.ai.bolt?.i === 0 ? 'flee' : 'duck');
+      if (state === 'drain') animate(dt, this.ai.bolt && !this.ai.bolt.done ? TUNNEL_MONSTER.boltSpeed : 0, this.ai.bolt && this.ai.bolt.i < (this.ai.bolt.hole.route?.length ?? 2) - 1 ? 'flee' : 'duck');
       else animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
       const flare = state === 'reveal' && m.userData.revealFlinch;
       eyes.forEach((e, i) => e.scale.copy(eye0[i]).multiplyScalar(flare ? 1.8 : 1));
@@ -1037,14 +1038,22 @@ export class TunnelMonster {
   /** #262 The nearest bolt hole within reach of (x, z), or null. */
   nearestBoltHole(x, z, reach = TUNNEL_MONSTER.boltReach) {
     let best = null, bd = reach;
-    for (const h of this.boltHoles) { const d = Math.hypot(h.mouth.x - x, h.mouth.z - z); if (d < bd && this.grid.lineClear(x, z, h.mouth.x, h.mouth.z)) { bd = d; best = h; } }
+    for (const h of this.boltHoles) {
+      if (Math.hypot(h.mouth.x - x, h.mouth.z - z) >= bd) continue;
+      // Its run to the mouth: straight if it can, else round whatever junk is in the way (within reach).
+      const route = this.grid.lineClear(x, z, h.mouth.x, h.mouth.z) ? [h.mouth] : this.grid.findPath(x, z, h.mouth.x, h.mouth.z);
+      if (!route?.length) continue;
+      let len = 0, px = x, pz = z;
+      for (const q of route) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
+      if (len < bd) { bd = len; best = { ...h, route: [...route.slice(0, -1), h.mouth, h.inside] }; }
+    }
     return best;
   }
   /** #262 Scuttle to the hole's mouth, then in through the wall: feet on the floor the whole way. */
   boltStep(dt) {
     const ai = this.ai, b = ai.bolt, m = ai.mesh;
     if (!b) return;
-    const pts = [b.hole.mouth, b.hole.inside];
+    const pts = b.hole.route ?? [b.hole.mouth, b.hole.inside];
     if (b.i < pts.length) {
       const to = pts[b.i], dx = to.x - b.x, dz = to.z - b.z, d = Math.hypot(dx, dz), step = TUNNEL_MONSTER.boltSpeed * dt;
       if (d <= step) { b.x = to.x; b.z = to.z; b.i++; } else { b.x += (dx / d) * step; b.z += (dz / d) * step; }
