@@ -15,7 +15,7 @@ export const TM_MANE = ['#2a1c26', '#4a3a3a', '#5a5058', '#8a8a78', '#a89c90', '
 export const TM_EYE = '#ffb020';      // eyeshine amber (bible: reserved for creatures)
 export const TM_IRIS = '#e07050';     // ember rim round it
 export const TM_TOOTH = '#e0dcd0';    // never brighter than birch bark
-export const TM_GUM = '#7a2018';
+export const TM_GUM = '#4a0e14';   // round 2 (#196): gums and throat both blood dark
 export const TM_MOUTH = '#1c0c18';   // the mouth's inside: violet-black, the bible's night floor warmed
 export const TM_GUM_DARK = '#4a0e14';
 
@@ -76,47 +76,51 @@ export function tmChestTexture() {
   }, { seed: 1902 });
 }
 
-/** Face, 64 x 64 (hero, unique), planar-projected onto the face plate. Pale, leathery and wrinkled:
- *  a heavy furrowed brow, two deep dark sockets (the glowing eyes are geometry set into them),
- *  crow's-foot wrinkles fanning out from each socket, two slit nostrils on a flat nose and the
- *  grin's crease running up both cheeks. The mouth itself is geometry. */
+/** Face, 48 x 48 (round 2, #196): 128 texels/m across the 0.37 m face plate, planar-projected.
+ *  Wrinkled pale hide on the bible's face ramp: lit #d0b098 down to #5a3a2a in every crease. Stacked
+ *  forehead furrows, deep sockets (the eyes are geometry set into them, under the modelled brow),
+ *  crow's feet, bags under the eyes, a flat nose with slit nostrils, and the grin's creases pulling
+ *  down past the corners of the mouth. Each wrinkle is a 1-texel crease with a 1-texel lit lip above. */
 export function tmFaceTexture() {
-  return pixelTexture('tmFace1', 64, 64, (g, px, r, w, h) => {
-    const F = TM_FACE;
+  return pixelTexture('tmFace2c', 48, 48, (g, px, r, w, h) => {
+    const F = ['#2a1c26', '#5a3a2a', '#7a5a48', '#a08068', '#c8a888', '#d0b098'];
+    const cx = 23.5;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const dx = (x - 31.5) / 32, dy = (y - 30) / 34;
-      const lit = 1 - (dx * dx * 1.1 + Math.max(0, dy) * dy * 0.9);   // brow and cheekbones lit, edges and chin dark
-      const v = clamp(lit * 4.2, 0, 5);
-      px(x, y, dith(x, y, v % 1, F[Math.floor(v)], F[clamp(Math.floor(v) + 1, 0, 5)]));
+      const dx = (x - cx) / 24, dy = (y - 22) / 26;
+      const lit = 1 - (dx * dx * 1.0 + Math.max(0, dy) * dy * 0.8);
+      const v = clamp(1.4 + lit * 3.8, 1, 5);
+      px(x, y, dith(x, y, v % 1, F[Math.floor(v)], F[clamp(Math.floor(v) + 1, 1, 5)]));
     }
-    // Sockets: big, deep and dark, angled down toward the nose (a glare, not a stare).
-    const socket = (cx) => {
-      for (let y = 17; y < 37; y++) for (let x = cx - 10; x < cx + 11; x++) {
-        const ex = (x - cx) / 10, ey = (y - 27 + (x - cx) * (cx < 32 ? 0.22 : -0.22)) / 9;
-        const d = ex * ex + ey * ey;
-        if (d < 1) px(x, y, d < 0.55 ? F[0] : d < 0.8 ? F[1] : dith(x, y, 0.5, F[1], F[2]));
+    const crease = (x, y, lip = true) => { px(x, y, F[1]); if (lip) px(x, y - 1, F[5]); };
+    // Forehead: four furrows, bowed down over the nose bridge.
+    for (let k = 0; k < 3; k++) for (let x = 9 + k * 2; x < 39 - k * 2; x++) px(x, 4 + k * 3 + Math.round(Math.sin(x * 0.45 + k * 1.7) * 0.6 + Math.abs(x - cx) * -0.06 + 1), (x + k) % 6 ? F[2] : F[1]);
+    for (let y = 9; y < 17; y++) { px(22, y, F[1]); px(25, y, F[1]); }       // frown lines between the brows
+    // Sockets: deep and dark under where the brow overhangs, level (no droop).
+    const socket = (sx) => {
+      for (let y = 14; y < 30; y++) for (let x = sx - 8; x < sx + 9; x++) {
+        const ex = (x - sx) / 8, ey = (y - 22) / 7, d = ex * ex + ey * ey;
+        if (d < 1) px(x, y, d < 0.5 ? F[0] : d < 0.8 ? F[1] : dith(x, y, 0.5, F[1], F[2]));
       }
-      for (let k = 0; k < 5; k++) {                                     // crow's feet fanning out
-        const dir = cx < 32 ? -1 : 1;
-        for (let j = 0; j < 6; j++) px(cx + dir * (11 + j), 18 + k * 4 + Math.round(j * (k - 2) * 0.35), F[1]);
-      }
-      for (let j = -8; j < 9; j++) px(cx + j, 35 + Math.round(Math.abs(j) * 0.15), F[2]);   // bag under the eye
+      const dir = sx < cx ? -1 : 1;
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) crease(sx + dir * (8 + j), 17 + k * 3 + Math.round(j * (k - 1.5) * 0.4));   // crow's feet
+      for (let j = -6; j < 7; j++) crease(sx + j, 31 + Math.round(Math.abs(j) * 0.2));                                                      // bag under the eye
     };
-    socket(21); socket(43);
-    // Brow: furrows stacked over the nose bridge, a lit ridge along the top of each socket.
-    for (let x = 6; x < 58; x++) { const y = 12 + Math.round(Math.abs(x - 31.5) * -0.12 + 3); px(x, y - 1, F[5]); px(x, y, F[4]); }
-    for (let k = 0; k < 4; k++) for (let x = 24; x < 40; x++) if ((x + k) % 5) px(x, 3 + k * 2 + (x > 31 ? 0 : 0), F[2]);
-    for (let y = 8; y < 16; y++) { px(30, y, F[1]); px(33, y, F[1]); }
-    // Nose: short and flat, the bridge lit, two slit nostrils angled outward.
-    for (let y = 26; y < 40; y++) { px(31, y, F[5]); px(32, y, F[4]); px(30, y, F[3]); px(33, y, F[2]); }
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { px(31.5 + s * (2.5 + k * 0.6), 40 + k, F[0]); }
-    // The grin's crease: from each nostril wing down and out, deep, ready for the mouth geometry.
-    for (const s of [-1, 1]) for (let k = 0; k < 12; k++) { const x = Math.round(31.5 + s * (6 + k * 1.6)), y = 40 + Math.round(k * 0.9); px(x, y, F[0]); px(x, y - 1, F[4]); }
-    // Mouth zone darkened so the lips read as a gash even where the teeth geometry thins out.
-    for (let y = 46; y < 56; y++) for (let x = 8; x < 56; x++) { const e = Math.abs(x - 31.5) / 24 + Math.abs(y - 50.5) / 6; if (e < 1) px(x, y, e < 0.6 ? F[0] : F[1]); }
+    socket(15); socket(32);
+    // Nose: short and flat, the bridge lit, slit nostrils angled out.
+    for (let y = 22; y < 33; y++) { px(23, y, F[5]); px(24, y, F[4]); px(22, y, F[3]); px(25, y, F[2]); }
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) px(Math.round(cx + s * (2 + k * 0.7)), 33 + k, F[0]);
+    // The grin's creases: from the nostril wings round the mouth and hooking down past its corners.
+    for (const s of [-1, 1]) for (let k = 0; k < 12; k++) {
+      const x = Math.round(cx + s * (4 + k * 1.4)), y = 33 + Math.round(k * 0.55 + Math.max(0, k - 7) * 0.9);
+      crease(x, y);
+    }
+    // Cheek wrinkles: short diagonal creases fanning down the cheeks.
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) crease(Math.round(cx + s * (14 + k * 2 + j)), 32 + k * 3 + j);
+    // Mouth zone: dark, so the split reads even where the teeth thin out.
+    for (let y = 36; y < 45; y++) for (let x = 4; x < 44; x++) { const e = Math.abs(x - cx) / 20 + Math.abs(y - 40) / 5; if (e < 1) px(x, y, e < 0.6 ? F[0] : F[1]); }
     // One focal detail: a torn notch out of the left cheek.
-    for (let k = 0; k < 5; k++) { px(7 + k, 40 + k, F[1]); px(8 + k, 40 + k, F[5]); }
-  }, { seed: 1903 });
+    for (let k = 0; k < 4; k++) { px(5 + k, 30 + k, F[1]); px(6 + k, 30 + k, F[5]); }
+  }, { seed: 1963 });
 }
 
 /** Mane card, 32 x 64 with alpha: wisps of long ash-grey hair, rooted along the top edge,
@@ -143,6 +147,33 @@ export function tmManeTexture(variant = 0) {
   }, { seed: 1910 + variant, alpha: true });
 }
 
+/** Hair shell, 64 x 64 with alpha (#196): one layer of a 3-6 shell mantle over the shoulders and back.
+ *  Pale strand clumps 2-3 texels wide and 6-12 long, hanging down, on the bible's cold hair ramp
+ *  (#8a88a8 at the inner shells -> #e0dcd0 at the outer) with #a07a48 rim tips. Inner shells are dense,
+ *  outer shells sparse, so the mantle reads as layered clumps with depth, not a flat sheet. Alpha-cut. */
+export const TM_HAIR = ['#8a88a8', '#a8a6c0', '#c8c4cc', '#e0dcd0'];
+export const TM_HAIR_TIP = '#a07a48';
+export function tmHairShellTexture(shell = 0, shells = 5) {
+  return pixelTexture(`tmShell2-${shell}-${shells}`, 64, 64, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const t = shells > 1 ? shell / (shells - 1) : 0;
+    const base = TM_HAIR[Math.min(3, Math.round(t * 3))], dark = TM_HAIR[Math.max(0, Math.round(t * 3) - 1)];
+    const clumps = Math.round(130 - t * 80);
+    for (let i = 0; i < clumps; i++) {
+      const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h);
+      const cw = 2 + (r() < 0.4 ? 1 : 0), len = 6 + Math.floor(r() * 7), lean = (r() - 0.5) * 0.25;
+      for (let y = 0; y < len; y++) {
+        const xs = x0 + Math.round(y * lean);
+        for (let x = 0; x < cw; x++) {
+          if (y === len - 1 && x === cw - 1) continue;                     // ragged, tapering tip
+          const c = y >= len - 2 ? TM_HAIR_TIP : x === 0 ? dark : base;    // a shaded edge, rim-lit tips
+          px(xs + x, y0 + y, c);
+        }
+      }
+    }
+  }, { seed: 1960 + shell * 7, alpha: true });
+}
+
 /** Short body hair card, 16 x 32 with alpha: the sparse matted tufts on forearms, shins and spine. */
 export function tmTuftTexture() {
   return pixelTexture('tmTuft1', 16, 32, (g, px, r, w, h) => {
@@ -156,13 +187,12 @@ export function tmTuftTexture() {
   }, { seed: 1920, alpha: true });
 }
 
-/** Eye, 16 x 16, on the front of the eyeball: amber eyeshine, an ember rim and a slit pupil. */
+/** Eye, 16 x 16, on the front of the eyeball: emissive amber eyeshine with a hot core (round 2: no slit). */
 export function tmEyeTexture() {
-  return pixelTexture('tmEye1', 16, 16, (g, px, r, w, h) => {
+  return pixelTexture('tmEye2', 16, 16, (g, px, r, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const d = Math.hypot(x - 7.5, y - 7.5) / 8;
-      px(x, y, d > 0.85 ? TM_IRIS : d > 0.62 ? dith(x, y, 0.5, TM_IRIS, TM_EYE) : d < 0.25 ? '#fff2c0' : TM_EYE);
+      px(x, y, d > 0.9 ? dith(x, y, 0.5, TM_IRIS, TM_EYE) : d < 0.3 ? '#fff2c0' : TM_EYE);   // #196: pure eyeshine, no slit (no droop)
     }
-    for (let y = 2; y < 14; y++) { const half = y < 4 || y > 11 ? 0 : 1; for (let x = 7 - half; x <= 8 + half; x++) px(x, y, TM_MOUTH); }
   }, { seed: 1930 });
 }

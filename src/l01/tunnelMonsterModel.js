@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pixelMaterial } from '../art/pixelTex.js';
-import { tmHideTexture, tmChestTexture, tmFaceTexture, tmManeTexture, tmTuftTexture, tmEyeTexture, TM_TOOTH, TM_GUM, TM_MOUTH, TM_EYE } from '../art/tunnelMonsterTex.js';
+import { tmHideTexture, tmChestTexture, tmFaceTexture, tmHairShellTexture, tmTuftTexture, TM_GUM, TM_EYE } from '../art/tunnelMonsterTex.js';
 
 // The Cabbagetown Tunnel Monster, art round 1 (#190): candidate A, "the Knuckler", redrawn after
 // the director's four Toronto Tunnel references.
@@ -31,15 +31,22 @@ function mats() {
   // The pale face is the brightest large shape on it (look bible): a faint self-lit floor from its own
   // paint so the wrinkles and sockets still read under the cold ambient, well below any real light.
   face.emissiveMap = face.map; face.emissive.set(0x3a3028);
-  const mane = [0, 1].map((v) => pixelMaterial(tmManeTexture(v), { roughness: 1, side: THREE.DoubleSide }));
+  // Hair (#196): 5 alpha-cut shells of pale strand clumps over the shoulders, back and scalp.
+  const SHELLS = 5;
+  const shell = Array.from({ length: SHELLS }, (_, k) => pixelMaterial(tmHairShellTexture(k, SHELLS), { roughness: 1, side: THREE.DoubleSide, repeat: [2, 1] }));
   const tuft = pixelMaterial(tmTuftTexture(), { roughness: 1, side: THREE.DoubleSide });
-  const tooth = new THREE.MeshStandardMaterial({ color: TM_TOOTH, roughness: 0.4, flatShading: true });
-  const gum = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.5, flatShading: true });   // a thin red line only: the teeth carry the grin
-  const mouth = new THREE.MeshBasicMaterial({ color: TM_MOUTH });
-  const eye = new THREE.MeshBasicMaterial({ map: tmEyeTexture() });
-  const halo = new THREE.MeshBasicMaterial({ color: TM_EYE, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
+  // Brow ridge: the face's lit pale, flat-shaded so its top, front and underside read as three planes.
+  const brow = new THREE.MeshStandardMaterial({ color: 0xa08068, roughness: 0.8, flatShading: true, side: THREE.DoubleSide });
+  // Needle fangs: vertex colours from a dirty root up to #e0dcd0 tips.
+  const tooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, flatShading: true });
+  const gum = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.5, flatShading: true });
+  const mouth = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.9, side: THREE.DoubleSide });   // the throat: blood dark, never black
+  // Eyes: emissive amber, unaffected by the tone curve, so they stay the brightest point in any light.
+  const eye = new THREE.MeshBasicMaterial({ color: TM_EYE, toneMapped: false });
+  const eyeCore = new THREE.MeshBasicMaterial({ color: 0xfff2c0, toneMapped: false });
+  const halo = new THREE.MeshBasicMaterial({ color: TM_EYE, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const claw = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.4, flatShading: true });
-  return { hide, hideRep, chest, face, mane, tuft, tooth, gum, mouth, eye, halo, claw };
+  return { hide, hideRep, chest, face, shell, tuft, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
 }
 
 function mesh(geo, mat, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], name = '' } = {}) {
@@ -66,6 +73,45 @@ function card(w, len) {
   const a = new THREE.PlaneGeometry(w, len), b = new THREE.PlaneGeometry(w * 0.7, len);
   b.rotateY(Math.PI / 2);
   const g = mergeGeometries([a, b]); g.translate(0, -len / 2, 0); return g;
+}
+
+/** Bend a geometry so its outer ends hook down (the corners of the jaw split): y -= k * (x / half)^2. */
+function droop(geo, half, k) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - k * Math.min(1, (p.getX(i) / half) ** 2));
+  p.needsUpdate = true; geo.computeVertexNormals();
+  return geo;
+}
+/** A needle fang, base at y = 0 and tip at y = len: 4-sided, coloured root -> tip. */
+const ROOT = new THREE.Color('#8a7a6a'), TIP = new THREE.Color('#e0dcd0');
+function fang(r, len) {
+  const g = new THREE.ConeGeometry(r, len, 4).toNonIndexed(); g.translate(0, len / 2, 0);
+  const p = g.attributes.position, c = new Float32Array(p.count * 3), col = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { col.copy(ROOT).lerp(TIP, Math.min(1, p.getY(i) / len * 1.6)); col.toArray(c, i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return g;
+}
+/** The brow ridge: a shelf across both sockets following the face's curve, three planes deep (sloped
+ *  top, front face, underside), standing `proud` metres off the face so it shades the sockets. */
+function browRidge({ half = 0.115, cols = 8, y = 0.112, proud = 0.036, surfZ }) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= cols; i++) {
+    const x = -half + (i / cols) * 2 * half, z0 = surfZ(x), mid = 1 - Math.abs(x) / half;
+    const dip = Math.exp(-((x / 0.025) ** 2)) * 0.008;               // it sags a little over the nose bridge
+    const pr = proud * (0.55 + 0.45 * Math.min(1, mid * 2.2));        // thins out toward the temples
+    pos.push(x, y + 0.026 - dip, z0 + 0.004);                          // root, top
+    pos.push(x, y + 0.012 - dip, z0 - pr);                             // front, top edge
+    pos.push(x, y - 0.010 - dip, z0 - pr * 0.92);                      // front, bottom edge
+    pos.push(x, y - 0.016 - dip, z0 + 0.006);                          // root, underside
+  }
+  for (let i = 0; i < cols; i++) for (let f = 0; f < 3; f++) {
+    const a = i * 4 + f, b = a + 1, c = a + 4, d = a + 5;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals();
+  return flat;
 }
 
 export function buildTunnelMonsterKnuckler() {
@@ -105,79 +151,74 @@ export function buildTunnelMonsterKnuckler() {
   // Collarbones and shoulder knobs.
   for (const s of [-1, 1]) chest.add(mesh(limb(0.022, 0.018, 0.2, 5), M.hide, { p: [s * 0.02, 0.6, -0.06], r: [0, 0, s * 1.35] }));
 
-  // ---- neck and head ----------------------------------------------------------------------------
+  // ---- neck and head (round 2, #196) -------------------------------------------------------------
   const neck = joint(chest, [0, 0.62, -0.02], 'neck');
   neck.add(mesh(limb(0.06, 0.05, 0.12, 6), M.hide, { p: [0, 0.12, 0], r: [0.2, 0, 0] }));
   const head = joint(neck, [0, 0.14, -0.03], 'head');
   head.rotation.x = 0.55;                                     // face level, looking at you
   const skull = mesh(sph(0.15, 10, 8), M.hide, { p: [0, 0.06, 0.03], s: [1.1, 1.0, 1.05] }); head.add(skull);
-  // The face plate: broad at the cheekbones and the grin, painted with the pale wrinkled face.
+  // The face plate: broad at the cheekbones and the jaw, painted with the wrinkled pale hide (128 texels/m).
+  const FACE = { c: [0, 0.045, -0.075], r: [0.168, 0.177, 0.093] };
   const faceGeo = frontUV(sph(0.15, 12, 10));
-  const face = mesh(faceGeo, M.face, { p: [0, 0.045, -0.075], s: [1.12, 1.18, 0.62] }); head.add(face); faceParts.push(face);
-  // Brow ridge: a heavy faceted shelf over the sockets, pressing down toward the nose.
+  const face = mesh(faceGeo, M.face, { p: FACE.c, s: [1.12, 1.18, 0.62] }); head.add(face); faceParts.push(face);
+  const surfZ = (x, y = 0.11) => FACE.c[2] - FACE.r[2] * Math.sqrt(Math.max(0, 1 - (x / FACE.r[0]) ** 2 - ((y - FACE.c[1]) / FACE.r[1]) ** 2));
+  // Brow ridge: modelled, three planes deep, 3.6 cm proud of the face; its underside shades the sockets.
+  const brow = mesh(browRidge({ surfZ }), M.brow, { name: 'brow-ridge' }); head.add(brow); faceParts.push(brow);
+  // Eyes: deep-set under the brow, level (no droop), emissive amber with a 1 px halo.
   for (const s of [-1, 1]) {
-    const brow = mesh(new THREE.BoxGeometry(0.1, 0.03, 0.05), M.face, { p: [s * 0.055, 0.112, -0.168], r: [-0.25, s * 0.15, s * -0.3] });
-    head.add(brow); faceParts.push(brow);
-  }
-  // Eyes: big amber eyeshine set deep in the sockets, upper lids hooded down over them into a glare.
-  for (const s of [-1, 1]) {
-    const e = mesh(sph(0.029, 8, 6), M.eye, { p: [s * 0.058, 0.072, -0.163], r: [0, Math.PI * 1.5 - s * 0.15, 0], s: [1, 0.95, 0.6] });
+    const ex = s * 0.06, ey = 0.062;
+    const e = mesh(sph(0.026, 8, 6), M.eye, { p: [ex, ey, surfZ(ex, ey) + 0.016], r: [0, Math.PI * 1.5, 0], s: [1, 1, 0.6] });
     e.castShadow = false; head.add(e); eyes.push(e);
-    // Upper lid: a flat slab angled down toward the nose, cutting the top of the eye off (a glare).
-    const lid = mesh(new THREE.BoxGeometry(0.075, 0.026, 0.03), M.face, { p: [s * 0.06, 0.088, -0.176], r: [-0.35, 0, s * -0.42] });
-    head.add(lid); faceParts.push(lid);
-    const glow = mesh(sph(0.042, 6, 4), M.halo, { p: [s * 0.058, 0.072, -0.17] }); glow.castShadow = false; glow.receiveShadow = false; head.add(glow);
+    const core = mesh(sph(0.009, 5, 4), M.eyeCore, { p: [ex, ey, surfZ(ex, ey) + 0.0005] }); core.castShadow = false; head.add(core);
+    const glow = mesh(sph(0.032, 6, 4), M.halo, { p: [ex, ey, surfZ(ex, ey) + 0.012], s: [1, 1, 0.5] }); glow.castShadow = false; glow.receiveShadow = false; head.add(glow);
   }
   // Ears: small, pointed, swept back and out (Toronto Tunnel 1 and 4).
-  for (const s of [-1, 1]) {
-    const ear = mesh(cone(0.04, 0.12, 4), M.hide, { p: [s * 0.15, 0.13, 0.04], r: [0.6, 0, -s * 1.0], s: [1, 1, 0.4] });
-    head.add(ear);
-  }
-  // The grin: a wide dark gash from cheek to cheek, red gums, two rows of needle teeth.
+  for (const s of [-1, 1]) head.add(mesh(cone(0.04, 0.12, 4), M.hide, { p: [s * 0.15, 0.13, 0.04], r: [0.6, 0, -s * 1.0], s: [1, 1, 0.4] }));
+  // The jaw split: a gash from cheek to cheek, its corners hooked down; blood-dark gums and throat and
+  // irregular needle fangs (seeded, so every build is the same creature).
   const jaw = joint(head, [0, -0.045, -0.07], 'jaw');
-  jaw.scale.set(1.18, 1.25, 1.1);                             // the grin breaks past the face outline, cheek to cheek (Tunnel 3)
-  const gash = mesh(new THREE.SphereGeometry(0.11, 14, 4, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.4), M.mouth, { p: [0, -0.005, -0.04], s: [1.2, 0.6, 0.66] });
+  jaw.scale.set(1.2, 1.25, 1.1);
+  const HALF = 0.135, HOOK = 0.03;
+  const gash = mesh(droop(new THREE.SphereGeometry(0.115, 18, 4, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.4), HALF, HOOK), M.mouth, { p: [0, -0.005, -0.04], s: [1.25, 0.62, 0.66] });
   jaw.add(gash); faceParts.push(gash);
-  const N = 15;
+  let seed = 1961; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const N = 17;
   for (let i = 0; i < N; i++) {
-    const a = (i / (N - 1) - 0.5) * 2.5;                     // across the grin, following the face curve
-    const x = Math.sin(a) * 0.12, z = -Math.cos(a) * 0.08 - 0.035;
-    const lift = Math.abs(a) * 0.018;                           // corners of the grin pull up
-    const L = 0.04 - Math.abs(a) * 0.009 + (i % 3 === 1 ? 0.01 : 0);
-    const up = mesh(cone(0.008, L), M.tooth, { p: [x, 0.02 + lift, z], r: [Math.PI, 0, 0] }); jaw.add(up); teeth.push(up);
-    if (i > 0 && i < N - 1) {
-      const lo = mesh(cone(0.0065, L * 0.8), M.tooth, { p: [x * 0.97, -0.03 + lift, z + 0.004] }); jaw.add(lo); teeth.push(lo);
+    const t = i / (N - 1) - 0.5, a = t * 2.6;                 // across the split, following the face curve
+    const x = Math.sin(a) * 0.125, z = -Math.cos(a) * 0.08 - 0.035;
+    const hook = -HOOK * Math.min(1, (x / HALF) ** 2);          // corners hook down
+    const big = i % 4 === 2 ? 1.5 : 1;                           // every few teeth a longer fang
+    const L = (0.03 + rnd() * 0.022) * big * (1 - Math.abs(t) * 0.5);
+    const tilt = (rnd() - 0.5) * 0.35, lean = (rnd() - 0.5) * 0.25;
+    const up = mesh(fang(0.0075, L), M.tooth, { p: [x, 0.022 + hook, z], r: [Math.PI + lean, 0, tilt] }); jaw.add(up); teeth.push(up);
+    jaw.add(mesh(new THREE.BoxGeometry(0.022, 0.01, 0.012), M.gum, { p: [x, 0.026 + hook, z + 0.004], r: [0, -a, 0] }));
+    if (i > 0 && i < N - 1 && rnd() > 0.15) {                   // the odd gap in the lower row
+      const Ll = (0.022 + rnd() * 0.018) * (1 - Math.abs(t) * 0.5);
+      const lo = mesh(fang(0.0065, Ll), M.tooth, { p: [x * 0.97, -0.032 + hook, z + 0.004], r: [(rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.35] }); jaw.add(lo); teeth.push(lo);
+      jaw.add(mesh(new THREE.BoxGeometry(0.02, 0.009, 0.012), M.gum, { p: [x * 0.97, -0.036 + hook, z + 0.006], r: [0, -a, 0] }));
     }
   }
-  for (const y of [0.022, -0.032]) jaw.add(mesh(new THREE.TorusGeometry(0.11, 0.005, 3, 14, Math.PI), M.gum, { p: [0, y + 0.012, -0.035], r: [Math.PI / 2 - 0.15, 0, Math.PI], s: [1.1, 0.75, 1] }));
 
-  // Mane: wisps of grey hair round the back and sides of the head, standing out in a halo, and
-  // falling over the shoulders (the silhouette in all four references).
-  // Direction helper: a card hanging from its top edge, aimed outward at angle a round the body
-  // (a = 0 is straight ahead) and tipped b radians up from hanging straight down.
-  const aim = (c, a, b) => { c.rotation.order = 'YXZ'; c.rotation.set(b, -a, 0); c.castShadow = false; return c; };
-  const ring = 22;
-  for (let i = 0; i < ring; i++) {
-    const a = (i / ring) * Math.PI * 2;
-    if (Math.cos(a) > 0.62) continue;                           // keep the face clear
-    const len = 0.3 + ((i * 7) % 5) * 0.03, b = 1.05 + ((i * 3) % 4) * 0.28;   // some stand out, some fall
-    const c = aim(mesh(card(0.2, len), M.mane[i % 2], { p: [Math.sin(a) * 0.12, 0.13 + (i % 3) * 0.025, -Math.cos(a) * 0.1 + 0.03] }), a, b);
-    head.add(c); manes.push(c);
-  }
-  for (let i = 0; i < 7; i++) {                                 // the crown: standing up, swept back
-    const a = Math.PI + (i - 3) * 0.35;
-    const c = aim(mesh(card(0.16, 0.28 + (i % 2) * 0.06), M.mane[i % 2], { p: [(i - 3) * 0.03, 0.2, 0.02] }), a, 2.3);
-    head.add(c); manes.push(c);
-  }
-  // Shoulder and back mantle: long hair falling from the neck over the shoulders and down the spine.
-  for (let i = 0; i < 14; i++) {
-    const a = Math.PI + (i / 13 - 0.5) * 3.9;                   // round the back of the neck, out to the collarbones
-    const c = aim(mesh(card(0.22, 0.4 + (i % 4) * 0.06), M.mane[(i + 1) % 2], { p: [Math.sin(a) * 0.15, 0.66, -Math.cos(a) * 0.1] }), a, 0.55 + (i % 3) * 0.15);
-    chest.add(c); manes.push(c);
-  }
-  for (let i = 0; i < 5; i++) {                                 // ragged hair down the spine
-    const c = aim(mesh(card(0.2, 0.3), M.mane[i % 2], { p: [0, 0.5 - i * 0.1, 0.12] }), Math.PI, 0.9);
-    chest.add(c); manes.push(c);
+  // Hair: 5 alpha-cut shells over the shoulders and back (and the back of the scalp), inner shells dense
+  // and darker, outer shells sparse and pale, strand clumps hanging down. No radial burst round the head.
+  // Each shell is lumpy (seeded radial jitter) and its lower edge hangs lower the further out it sits,
+  // so the outline breaks into clumps instead of a smooth vest.
+  const backShell = (k, r, center, scale, thetaLen) => {
+    const g = new THREE.SphereGeometry(r, 16, 8, Math.PI / 2 - 1.8, 3.6, 0, thetaLen);   // the back half and the shoulders (+Z is the back)
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const j = 1 + (rnd() - 0.3) * 0.12 * (1 + k * 0.4);
+      const hang = Math.max(0, -p.getY(i) / r) * k * 0.05 * r;
+      p.setXYZ(i, p.getX(i) * j, p.getY(i) * j - hang, p.getZ(i) * j);
+    }
+    g.computeVertexNormals();
+    const m = mesh(g, M.shell[k], { p: center, s: scale });
+    m.castShadow = k === 0; return m;
+  };
+  for (let k = 0; k < M.shell.length; k++) {
+    const grow = k * 0.035;
+    const mantle = backShell(k, 0.2, [0, 0.42, 0.0], [1.22 + grow, 1.3 + grow, 0.95 + grow * 1.3], Math.PI * 0.66); chest.add(mantle); manes.push(mantle);
+    const scalp = backShell(k, 0.15, [0, 0.07, 0.03], [1.18 + grow * 1.4, 1.1 + grow, 1.15 + grow * 1.4], Math.PI * 0.72); head.add(scalp); manes.push(scalp);
   }
 
   // ---- arms: thin, long, dangling to the shins; long fingers with dark nails ---------------------
@@ -212,7 +253,7 @@ export function buildTunnelMonsterKnuckler() {
     { name: 'ember eyes', parts: eyes },
     { name: 'needle grin', parts: teeth },
     { name: 'pale wrinkled face', parts: faceParts },
-    { name: 'grey mane', parts: manes },
+    { name: 'pale hair shells', parts: manes },
     { name: 'long-fingered hands', parts: hands },
   ], poses: {
     idle: { head: { r: [0.05, 0.2, 0.08] } },
