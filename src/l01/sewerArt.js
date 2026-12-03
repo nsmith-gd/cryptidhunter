@@ -389,7 +389,10 @@ export function addRimLight(model, { color = LOOK.palette.coldFill.hex, strength
   model.traverse((o) => {
     const mats = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
     for (const m of mats) {
-      if (!m?.isMeshStandardMaterial || m.userData.rim) continue;
+      // #248: skip materials that carry their own rim (the Tunnel Monster's warm rim and cold fill,
+      // tunnelMonsterRim.js): this pass used to replace that shader in game, leaving a flat-facet cold fresnel
+      // that broke into slivers over the body and no warm rim or cold fill at all.
+      if (!m?.isMeshStandardMaterial || m.userData.rim || m.userData.ownRim) continue;
       m.userData.rim = true;
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uRim = { value: rim };

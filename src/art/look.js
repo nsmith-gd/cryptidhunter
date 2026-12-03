@@ -67,7 +67,7 @@ export const LOOK = Object.freeze({
     exposure: 3.2,                 // pre-tone-map exposure: night frames land in the bible's value bands
     saturation: 1.15,              // night grade saturation (bible: 1.0-1.15; the wallpapers are saturated)
     fov: 70, near: 0.1, eye: 1.65, eyeCrouch: 1.0,
-    bloom: { threshold: 0.9, radius: 3, intensity: 0.4 },
+    bloom: { threshold: 0.75, radius: 3, intensity: 0.4 },   // #248: 0.75 linear (about 90% perceived): a tube that lands on #d8e4ff still blooms
     vignette: { start: 0.6, corner: 0.82 },
     // The darkest value the post pass lets through, on the 5-bit grid. #234 (look critic): (8, 8, 32) put red
     // and green under the bible's "every channel >= 10"; (16, 16, 32) is the nearest grid value to #0c0b1e
@@ -234,7 +234,11 @@ export class LookPost {
             if (abs(dy) > r) continue;
             b += texture2D(tBloom, vUv + vec2(0.0, dy) / uRes).rgb;
           }
-          c += b / ((2.0 * r + 1.0) * (2.0 * r + 1.0)) * uBloom.z;
+          // #248 (look critic: a soft 10-15 px halo round the tubes): the halo steps in three hard rings, snapped
+          // before the tone curve and the quantise, so it reads as pixel bands 2-4 render px out, not a glow.
+          vec3 bb = b / ((2.0 * r + 1.0) * (2.0 * r + 1.0)) * uBloom.z;
+          float bl = lum(bb), bq = bl >= 0.25 ? 0.25 : bl >= 0.12 ? 0.12 : bl >= 0.05 ? 0.05 : 0.0;
+          c += bl > 0.0 ? bb * (bq / bl) : vec3(0.0);
           c = toSRGB(aces(c));
           c = clamp(mix(vec3(lum(c)), c, uSat), 0.0, 1.0);   // grade: night saturation
           // Shadow tint (#244): the darkest values lean to the night's shadow colour (blue above red and green).
