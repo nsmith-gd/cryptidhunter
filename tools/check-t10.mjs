@@ -137,7 +137,7 @@ await page.evaluate(() => { __game.flashlight.toggle(); });
 
 // Overhead map with fog lifted and a bright sky light, so the layout reads.
 await page.evaluate(() => {
-  const g = __game; g.flashlight.light.visible = false;
+  const g = __game; g.flashlight.setLit(false);
   g.saved = { fog: g.scene.fog };
   g.scene.fog = null;
   g.sun = new g.THREE.HemisphereLight(0xffffff, 0x404040, 2.5); g.scene.add(g.sun);

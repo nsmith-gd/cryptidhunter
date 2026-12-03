@@ -182,9 +182,31 @@ export class LookPost {
     this.canvasSize = canvasSize;            // { width, height } device px to fit, or null for the window
     this.target = new THREE.WebGLRenderTarget(1, 1, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, type: THREE.HalfFloatType, samples: 0 });
     const R = LOOK.render, f = R.floorRGB.map((v) => v / 255);
+    // #238: the bloom's box gather is separable (the emitter mask is per sample), so it runs as a
+    // horizontal pass into bloomTarget (7 masked taps) and a vertical one in the final pass (7 taps):
+    // 15 texture reads a pixel instead of 49, the same picture.
+    this.bloomTarget = new THREE.WebGLRenderTarget(1, 1, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, type: THREE.HalfFloatType, samples: 0, depthBuffer: false });
+    this.bloomMaterial = new THREE.ShaderMaterial({
+      uniforms: { tScene: { value: this.target.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uBloom: { value: new THREE.Vector3(R.bloom.threshold, R.bloom.radius, R.bloom.intensity) }, uExposure: { value: exposure } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tScene; uniform vec2 uRes; uniform vec3 uBloom; uniform float uExposure; varying vec2 vUv;
+        vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+        float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+        void main() {
+          vec3 b = vec3(0.0); float r = uBloom.y;
+          for (float dx = -3.0; dx <= 3.0; dx += 1.0) {
+            if (abs(dx) > r) continue;
+            vec3 s = texture2D(tScene, vUv + vec2(dx, 0.0) / uRes).rgb * uExposure;
+            b += s * step(uBloom.x, lum(aces(s)));
+          }
+          gl_FragColor = vec4(b, 1.0);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
     this.material = new THREE.ShaderMaterial({
       uniforms: {
-        tScene: { value: this.target.texture }, uRes: { value: new THREE.Vector2(1, 1) },
+        tScene: { value: this.target.texture }, tBloom: { value: this.bloomTarget.texture }, uRes: { value: new THREE.Vector2(1, 1) },
         uBloom: { value: new THREE.Vector3(R.bloom.threshold, R.bloom.radius, R.bloom.intensity) },
         uVig: { value: new THREE.Vector2(R.vignette.start, R.vignette.corner) },
         uVigTint: { value: new THREE.Color(LOOK.palette.nightFloor.hex) },
@@ -194,7 +216,7 @@ export class LookPost {
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        uniform sampler2D tScene; uniform vec2 uRes; uniform vec3 uBloom; uniform vec2 uVig; uniform vec3 uVigTint;
+        uniform sampler2D tScene; uniform sampler2D tBloom; uniform vec2 uRes; uniform vec3 uBloom; uniform vec2 uVig; uniform vec3 uVigTint;
         uniform float uStep; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; uniform float uQuant; uniform vec4 uShadow; varying vec2 vUv;
         vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -208,10 +230,9 @@ export class LookPost {
           vec3 c = texture2D(tScene, vUv).rgb * uExposure;
           // Bloom: emitters only (above the threshold), a small box gather at render resolution.
           vec3 b = vec3(0.0); float r = uBloom.y;
-          for (float dx = -3.0; dx <= 3.0; dx += 1.0) for (float dy = -3.0; dy <= 3.0; dy += 1.0) {
-            if (abs(dx) > r || abs(dy) > r) continue;
-            vec3 s = texture2D(tScene, vUv + vec2(dx, dy) / uRes).rgb * uExposure;
-            b += s * step(uBloom.x, lum(aces(s)));
+          for (float dy = -3.0; dy <= 3.0; dy += 1.0) {   // vertical half; the horizontal half is tBloom
+            if (abs(dy) > r) continue;
+            b += texture2D(tBloom, vUv + vec2(0.0, dy) / uRes).rgb;
           }
           c += b / ((2.0 * r + 1.0) * (2.0 * r + 1.0)) * uBloom.z;
           c = toSRGB(aces(c));
@@ -236,6 +257,10 @@ export class LookPost {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     this.qScene = new THREE.Scene(); this.qScene.add(this.quad);
     this.qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    // Share the uniforms, so code that sets exposure or bloom on .material reaches both passes.
+    for (const k of ['uRes', 'uBloom', 'uExposure']) this.bloomMaterial.uniforms[k] = this.material.uniforms[k];
+    this.bloomQuad = new THREE.Mesh(this.quad.geometry, this.bloomMaterial);
+    this.bScene = new THREE.Scene(); this.bScene.add(this.bloomQuad);
     if (managed) this.resize();
   }
 
@@ -246,7 +271,7 @@ export class LookPost {
   /** Size the post chain to an externally managed render size (managed: false). */
   setSize(w, h) {
     this.width = w; this.height = h;
-    this.target.setSize(w, h);
+    this.target.setSize(w, h); this.bloomTarget.setSize(w, h);
     this.material.uniforms.uRes.value.set(w, h);
   }
 
@@ -260,7 +285,7 @@ export class LookPost {
     const scale = Math.max(1, Math.floor(dh / this.rows) || 1);
     const h = this.rows, w = Math.max(1, Math.round(Math.min(dw / scale, h * LOOK.render.aspect)));
     this.width = w; this.height = h; this.scale = scale;
-    this.target.setSize(w, h);
+    this.target.setSize(w, h); this.bloomTarget.setSize(w, h);
     this.material.uniforms.uRes.value.set(w, h);
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
@@ -276,6 +301,7 @@ export class LookPost {
     if (r.xr?.isPresenting) { r.render(scene, camera); return; }   // headsets draw straight (no screen-space post in VR)
     const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping;   // tone mapping happens in the post pass
     r.setRenderTarget(this.target); r.render(scene, camera);
+    if (this.material.uniforms.uBloom.value.z > 0) { r.setRenderTarget(this.bloomTarget); r.render(this.bScene, this.qCam); }
     r.setRenderTarget(null); r.render(this.qScene, this.qCam);
     r.toneMapping = tm;
   }

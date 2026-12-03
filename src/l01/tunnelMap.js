@@ -298,7 +298,10 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     grate.position.set(p.x, CEILING + shaftH - 0.2, p.z);
     const lamp = new THREE.SpotLight(0xffb066, 9, 22, 0.42, 0.6, 1.2);
     lamp.position.set(p.x + 0.5, CEILING + shaftH + 1, p.z); lamp.target.position.set(p.x - 0.3, 0, p.z + 0.2);
-    lamp.castShadow = true; lamp.shadow.mapSize.set(256, 256);
+    lamp.castShadow = true; lamp.shadow.mapSize.set(256, 256); lamp.name = 'landmark:grate-lamp';
+    // #238: the lamp and the walls never move, so its shadow map is drawn once; main.js redraws it only
+    // while the creature is inside its reach (the one thing that moves and casts a shadow there).
+    lamp.shadow.autoUpdate = false; lamp.shadow.needsUpdate = true;
     const beam = new THREE.Mesh(new THREE.ConeGeometry(1.5, CEILING + shaftH, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb066, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     beam.position.set(p.x, (CEILING + shaftH) / 2, p.z); beam.name = 'landmark:grate-beam';
     root.add(shaft, grate, lamp, lamp.target, beam);

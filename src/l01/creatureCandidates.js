@@ -121,7 +121,7 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06, motio
   };
   const offset = (which, jn, axis) => (poses[which] ?? poses[FALLBACK[which]] ?? {})[jn]?.[axis];
   g.userData = {
-    ...g.userData, candidate: name, label, body, head, features,
+    ...g.userData, candidate: name, label, body, head, features, poses,   // #245 poses exposed for the gym (tuning)
     setPose(which) { if (which !== pose) inPose = 0; pose = which; apply(which); },
     get pose() { return pose; },
     animate(dt, speed = 0, state = 'idle') {

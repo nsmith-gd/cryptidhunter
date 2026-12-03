@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { pixelMaterial } from '../art/pixelTex.js';
 import { withRim, trackNearestPractical } from './tunnelMonsterRim.js';
 import { knucklerMotion } from './tunnelMonsterMotion.js';   // #237 skulk, charge, warning, expressions
-import { tmEarTexture, tmHideTexture, tmChestTexture, tmFaceTexture, tmBevelTexture, tmFurBaseTexture, tmFurShellTexture, TM_GUM, TM_HAIR, TM_FUR } from '../art/tunnelMonsterTex.js';
+import { tmEarTexture, tmHideTexture, tmChestTexture, tmFaceTexture, tmBevelTexture, tmFurBaseTexture, tmFurShellTexture, tmFurCardTexture, TM_GUM, TM_HAIR, TM_FUR } from '../art/tunnelMonsterTex.js';
 
 // The Cabbagetown Tunnel Monster, art round 1 (#190): candidate A, "the Knuckler", redrawn after
 // the director's four Toronto Tunnel references.
@@ -40,6 +40,10 @@ function mats() {
   // paint so the wrinkles and sockets still read under the cold ambient, well below any real light.
   // #230: the face is black leather now; its floor is just enough that the folds and grin read in the dark.
   face.emissiveMap = face.map; face.emissive.set(0x141014);
+  // #245 (look critic: the face read as a flat lavender-grey mask under the cold key): the hide is warm leather,
+  // so the material pulls the cold light toward it (a warm multiplier) and its self-lit floor is warm too: lit
+  // planes land near #c8a888-#d0b098, the creases and sockets stay #5a3a2a and below.
+  face.color.set('#ffd8b0'); face.emissive.set('#3a2418');
   // Fur (#230): every furred part wears an opaque fur coat (furBody / furLimb tile it at about 120 texels/m),
   // then FUR_SHELLS alpha-cut shells pushed out along its normals, thinning outward, so the outline is a
   // ragged fringe growing out of the body. Clumps are vertex-coloured low-poly spikes.
@@ -51,19 +55,20 @@ function mats() {
     shellBody.push(pixelMaterial(tmFurShellTexture(k, FUR_SHELLS), { roughness: 1, repeat: [3, 1] }));
     shellLimb.push(pixelMaterial(tmFurShellTexture(k, FUR_SHELLS), { roughness: 1, repeat: [1, 1] }));
   }
-  const clump = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
+  // #245: fur cards (alpha-cut locks laid along the body), replacing the vertex-coloured spikes.
+  const clump = pixelMaterial(tmFurCardTexture(), { roughness: 1, alphaTest: 0.5, side: THREE.DoubleSide });
   // Limbs and fingers (#196 step 5): 8-sided facets, each edge with a 1-texel bevel highlight.
   const bevel = pixelMaterial(tmBevelTexture(), { roughness: 0.8, flatShading: true, repeat: [1, 3] });
   const finger = pixelMaterial(tmBevelTexture(), { roughness: 0.7, flatShading: true });
   // Brow ridge (#219): skin, not a plank. Vertex colours run the face ramp: lit #d0b098 top and front,
   // the crease colour on its underside, so it carves a #5a3a2a shadow into the sockets; flat-shaded so
   // the furrow and planes catch the lamp and the torch separately. Self-lit floor only on the lit side.
-  const brow = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0x0c080c, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
+  const brow = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#ffd8b0', emissive: 0x1a1008, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
   // Needle fangs: vertex colours from a dirty root up to #e0dcd0 tips.
   // #234 (look critic: the teeth clipped to near-white and outshone the eyes): rough, no wet sheen, and a
   // dimmer paint, so lit tips land on #c8c0b0 with #e0dcd0 the brightest pixel.
   const tooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
-  const gum = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.5, flatShading: true });
+  const gum = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.9, flatShading: true });   // #245: no wet sheen, stays #4a0e14-#7a2018
   const mouth = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.9, side: THREE.DoubleSide });   // the throat: blood dark, never black
   // Eyes: emissive amber, unaffected by the tone curve, so they stay the brightest point in any light.
   // #219: the look's post multiplies everything by its exposure and runs the ACES curve, which turned a raw
@@ -158,38 +163,40 @@ function coat(m, shellMats, { step = 0.012, keep = null } = {}) {
  *  the black fur ramp. One merged mesh, a child of `m`. `where(x, y, z, nx, ny, nz)` filters the spots. */
 // #232: the fur ramp's three bands (root, body, tip), and each clump is a ragged tuft of three thin 4-sided
 // strands fanning from one root, longest in the middle, instead of one smooth cone (which read as a stud).
-const CLUMP_ROOT = new THREE.Color(TM_FUR.root), CLUMP_MID = new THREE.Color(TM_FUR.body), CLUMP_TIP = new THREE.Color(TM_FUR.tip);
+// #245 (look critic: the clumps broke the silhouette, shards at random angles and some floating free): each
+// clump is now a flat alpha-cut card (one lock of painted fur) rooted a centimetre inside the coat and laid
+// along the body: its direction is the surface tangent combed toward `flow`, lifted off the surface only by
+// `lift` (about 15-25 degrees), so it stands at most 3-8 cm proud and always grows out of the body.
 function sprout(m, mat, rnd, { n = 12, len = [0.06, 0.12], r = [0.012, 0.022], flow = [0, -1, 0], lie = 0.6, where = null } = {}) {
   const src = m.geometry.attributes.position, nrm = m.geometry.attributes.normal, sc = m.scale;
-  const parts = [], up = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(...flow).normalize();
-  for (let tries = 0; parts.length < n && tries < n * 40; tries++) {
+  const pos = [], uv = [], f = new THREE.Vector3(...flow).normalize();
+  const nW = new THREE.Vector3(), t = new THREE.Vector3(), side = new THREE.Vector3(), dir = new THREE.Vector3();
+  const local = (v) => [v.x / sc.x, v.y / sc.y, v.z / sc.z];   // world-size offsets back into the mesh's scaled frame
+  for (let tries = 0, made = 0; made < n && tries < n * 40; tries++) {
     const i = Math.floor(rnd() * src.count);
     const x = src.getX(i), y = src.getY(i), z = src.getZ(i), nx = nrm.getX(i), ny = nrm.getY(i), nz = nrm.getZ(i);
     if (where && !where(x, y, z, nx, ny, nz)) continue;
-    const L = len[0] + rnd() * (len[1] - len[0]), R = r[0] + rnd() * (r[1] - r[0]);
-    const strands = [];
-    for (let k = 0; k < 3; k++) {
-      const Lk = L * (k === 1 ? 1 : 0.6 + rnd() * 0.25), sg = new THREE.ConeGeometry(R * (k === 1 ? 0.75 : 0.55), Lk, 4, 1).toNonIndexed();
-      sg.translate(0, Lk / 2, 0); sg.rotateZ((k - 1) * (0.28 + rnd() * 0.15)); sg.translate((k - 1) * R * 0.6, 0, 0);
-      strands.push(sg);
-    }
-    const g = mergeGeometries(strands); g.rotateY(rnd() * Math.PI);
-    const dir = new THREE.Vector3(nx / sc.x, ny / sc.y, nz / sc.z).normalize().lerp(f, lie).normalize();   // the scaled surface's normal
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir));
-    // Undo the mesh's own scale on the clump so it stays a clean spike, then sit its root a little inside the coat.
-    g.scale(1 / sc.x, 1 / sc.y, 1 / sc.z);
-    g.translate(x - nx * 0.004 / sc.x, y - ny * 0.004 / sc.y, z - nz * 0.004 / sc.z);
-    const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), base = new THREE.Vector3(x, y, z);
-    for (let v = 0; v < p.count; v++) {
-      const d = new THREE.Vector3(p.getX(v) - base.x, p.getY(v) - base.y, p.getZ(v) - base.z).multiply(sc).length() / L;
-      c.copy(d < 0.3 ? CLUMP_ROOT : d < 0.72 ? CLUMP_MID : CLUMP_TIP);           // three hard bands, no gradient
-      c.toArray(col, v * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv');
-    parts.push(g);
+    nW.set(nx / sc.x, ny / sc.y, nz / sc.z).normalize();
+    t.copy(f).addScaledVector(nW, -f.dot(nW));                     // the flow, combed flat onto the surface
+    if (t.lengthSq() < 1e-4) continue;
+    t.normalize();
+    const lift = 0.25 + (1 - lie) * 0.35 + rnd() * 0.12;           // radians off the surface: 15-35 degrees
+    dir.copy(t).multiplyScalar(Math.cos(lift)).addScaledVector(nW, Math.sin(lift));
+    side.crossVectors(dir, nW).normalize();
+    const L = Math.min(0.11, len[0] + rnd() * (len[1] - len[0])) * 1.15, W = Math.max(0.03, (r[0] + rnd() * (r[1] - r[0])) * 2.6);
+    const root = new THREE.Vector3(x * sc.x, y * sc.y, z * sc.z).addScaledVector(nW, -0.01);   // a centimetre inside the coat
+    const a = root.clone().addScaledVector(side, -W / 2), b = root.clone().addScaledVector(side, W / 2);
+    const tip = root.clone().addScaledVector(dir, L);
+    const c = tip.clone().addScaledVector(side, -W * 0.42), d = tip.clone().addScaledVector(side, W * 0.42);
+    for (const [v, u, vv] of [[a, 0, 1], [c, 0, 0], [b, 1, 1], [b, 1, 1], [c, 0, 0], [d, 1, 0]]) { pos.push(...local(v)); uv.push(u, vv); }
+    made++;
   }
-  if (!parts.length) return null;
-  const c = new THREE.Mesh(mergeGeometries(parts), mat); c.castShadow = true; c.receiveShadow = true; c.name = 'fur-clumps';
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  const c = new THREE.Mesh(g, mat); c.castShadow = true; c.receiveShadow = true; c.name = 'fur-clumps';
   m.add(c); return c;
 }
 
@@ -244,7 +251,9 @@ function fang(r, len, old = false) {
 // the socket (Toronto Tunnel 3). Their inner ends pull down and in toward the nose root in a scowl, and a
 // sunken wedge sits between them (the furrow). The top and front take the lit face band, the underside the
 // socket's night floor, so under the sodium key the brow reads at least 3:1 against the socket.
-const BROW_TOP = new THREE.Color('#a88c78'), BROW_FRONT = new THREE.Color('#6a5444'), BROW_UNDER = new THREE.Color('#0c0b1e');
+// #245 (look critic): the lit brow toward #d0b098 / #c8a888, its underside the crease colour, so brow to socket
+// reads well past 3:1.
+const BROW_TOP = new THREE.Color('#d0b098'), BROW_FRONT = new THREE.Color('#a08068'), BROW_UNDER = new THREE.Color('#1e1210');
 function browRidge({ y = 0.104, proud = 0.038, surfZ }) {
   const pos = [], col = [];
   const quad = (a, b, c, d, shade) => { for (const v of [a, c, b, b, c, d]) { pos.push(v[0], v[1], v[2]); col.push(shade.r, shade.g, shade.b); } };
@@ -543,12 +552,14 @@ export function buildTunnelMonsterKnuckler() {
     flee: { hips: { p: [0, -0.1, 0] }, chest: { r: [-0.5, 0, 0] }, head: { r: [0.45, 0, 0] },
       'shoulder-1': { r: [0.6, 0, 0] }, shoulder1: { r: [-0.1, 0, 0] }, 'hip-1': { r: [-0.35, 0, 0] }, hip1: { r: [0.3, 0, 0] } },
     // #201 body language for the bluff charge (#200) and the stalk (#198).
-    // Warn: it rears up tall out of the crouch, the head drops into a glare under the brow, jaw open
-    // (the hiss), arms flung wide with the fingers spread: a big X of a silhouette that reads at 8 m
-    // even when only its blazing eyes light it.
-    warn: { hips: { p: [0, 0.26, 0] }, chest: { r: [0.5, 0, 0] }, neck: { r: [-0.25, 0, 0] }, head: { r: [-0.45, 0, 0] }, jaw: { r: [-0.4, 0, 0] },
-      'shoulder-1': { r: [-0.35, 0, -1.25] }, shoulder1: { r: [-0.35, 0, 1.25] }, 'elbow-1': { r: [-0.3, 0, -0.35] }, elbow1: { r: [-0.3, 0, 0.35] },
-      'hip-1': { r: [0.25, 0, -0.12] }, hip1: { r: [0.25, 0, 0.12] }, 'knee-1': { r: [-0.35, 0, 0] }, knee1: { r: [-0.35, 0, 0] } },
+    // Warn (#245, look critic: round 7's arms-flung-wide X read as a T-pose, a broken rig): a threat display.
+    // Half-risen out of the crouch, still hunched; the shoulders hiked up round the neck; the elbows bent and
+    // out with both hands forward at chest height, claws spread at you; the head dropped low and thrust
+    // forward, glaring up from under the brow. tunnelMonsterMotion.js builds it up (rear back, lunge, hiss).
+    warn: { hips: { p: [0, 0.06, 0] }, chest: { r: [-0.2, 0, 0] }, neck: { r: [-0.2, 0, 0] }, head: { r: [0.35, 0, 0] }, jaw: { r: [-0.3, 0, 0] },
+      'shoulder-1': { p: [0, 0.07, 0.02], r: [1.1, 0.3, -0.5] }, shoulder1: { p: [0, 0.07, 0.02], r: [1.1, -0.3, 0.5] },
+      'elbow-1': { r: [0.9, 0, 0.35] }, elbow1: { r: [0.9, 0, -0.35] }, 'wrist-1': { r: [0.5, 0, 0] }, wrist1: { r: [0.5, 0, 0] },
+      'hip-1': { r: [0.15, 0, -0.18] }, hip1: { r: [0.15, 0, 0.18] }, 'knee-1': { r: [-0.1, 0, 0] }, knee1: { r: [-0.1, 0, 0] } },
     // Charge: flattened low and long, head thrust out level, arms reaching ahead to pull it along.
     charge: { hips: { p: [0, -0.2, 0] }, chest: { r: [-0.95, 0, 0] }, head: { r: [0.85, 0, 0] }, jaw: { r: [-0.25, 0, 0] },
       'shoulder-1': { r: [1.1, 0, -0.15] }, shoulder1: { r: [0.7, 0, 0.15] }, 'hip-1': { r: [-0.6, 0, 0] }, hip1: { r: [0.5, 0, 0] } },

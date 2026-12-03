@@ -19,7 +19,7 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
     <span style="width:60px">${fmt(settings.get(k))}</span></label>`;
   const check = (k, label, note) => `<label style="display:block"><input type="checkbox" data-k="${k}" ${settings.get(k) ? 'checked' : ''}> ${label} <span style="color:#888">${note}</span></label>`;
   const render = () => {
-    if (!open) { el.innerHTML = '<button data-act="open" style="font:12px monospace;cursor:pointer;padding:2px 8px">SETTINGS ▸</button> <span style="color:#888">field of view, look, brightness, captions, keys, gamepad</span>'; return; }
+    if (!open) { el.innerHTML = '<button data-act="open" style="font:12px monospace;cursor:pointer;padding:2px 8px">SETTINGS ▸</button> <span style="color:#888">field of view, look, brightness, volume, captions, keys, gamepad</span>'; return; }
     const s = settings.values;
     if (full) { el.innerHTML = fullHtml(s); return; }
     el.innerHTML = `<div><button data-act="close" style="font:12px monospace;cursor:pointer;padding:2px 8px">SETTINGS ▾</button></div>` +
@@ -27,6 +27,8 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
       slider('lookSensitivity', 'Mouse look', 0.05, (v) => `×${(+v).toFixed(2)}`) +
       slider('padLookSpeed', 'Gamepad look', 0.05, (v) => `×${(+v).toFixed(2)}`) +
       slider('brightness', 'Brightness (display)', 0.05, (v) => `×${(+v).toFixed(2)}`) +
+      slider('masterVolume', 'Master volume', 0.05, (v) => `${Math.round(v * 100)}%`) +
+      slider('effectsVolume', 'Effects volume', 0.05, (v) => `${Math.round(v * 100)}%`) +
       check('invertY', 'Invert vertical look', '') +
       check('reducedShake', 'Reduce camera shake', '(on-screen sway and bob only; a shaking hand still blurs photos)') +
       check('captions', 'Captions for sounds', '(with a direction arrow)') +
@@ -50,6 +52,8 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
       slider('brightness', 'Brightness', 0.05, (v) => `×${(+v).toFixed(2)}`) +
       slider('lookSensitivity', 'Mouse sensitivity', 0.05, (v) => `×${(+v).toFixed(2)}`) +
       slider('fov', 'Field of view', 1, (v) => `${v}°`) +
+      slider('masterVolume', 'Master volume', 0.05, (v) => `${Math.round(v * 100)}%`) +
+      slider('effectsVolume', 'Effects volume', 0.05, (v) => `${Math.round(v * 100)}%`) +
       `<div style="color:#8a88a8;margin:2px 0 10px">Brightness changes the picture only: what the creatures can see doesn't change.</div>` +
       check('captions', 'Captions for sounds', '(with a direction arrow)') +
       check('reducedShake', 'Reduce camera shake', '(on-screen sway and bob only; a shaking hand still blurs photos)') +
@@ -73,7 +77,7 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
     if (!k) return;
     settings.set({ [k]: e.target.type === 'checkbox' ? e.target.checked : +e.target.value });
     const out = e.target.nextElementSibling;
-    if (out && e.target.type === 'range') out.textContent = { fov: `${e.target.value}°` }[k] ?? `×${(+e.target.value).toFixed(2)}`;
+    if (out && e.target.type === 'range') out.textContent = { fov: `${e.target.value}°`, masterVolume: `${Math.round(e.target.value * 100)}%`, effectsVolume: `${Math.round(e.target.value * 100)}%` }[k] ?? `×${(+e.target.value).toFixed(2)}`;
   });
   el.addEventListener('change', (e) => { if (e.target.type === 'checkbox') render(); });
   // Rebinding: the next real key press (before the key remapper translates it).

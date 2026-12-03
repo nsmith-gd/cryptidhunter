@@ -3,11 +3,14 @@ import { Input } from '../input.js';
 import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
+import { PerfReadout } from '../render/perfReadout.js';
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
 import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { bandLights } from '../art/bandedLights.js';
 import { addSewerLightsR2, dressLitPools, addRimLight } from './sewerArt.js';
 import { collectDebris, bumpsAt } from './debrisBump.js';
+import { AreaSounds } from './areaSounds.js';
+import { makeInteractionSounds, soundForEvent } from './interactionSounds.js';
 import { makeRng } from '../core/rng.js';
 // Sewers round 2 (#218): every lamp pool in hard posterised rings (spot cones in 4, distance falloff
 // a ring per halving), set before the first material compiles.
@@ -34,9 +37,10 @@ import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { creatureCues } from './creatureCues.js';   // #201 its sounds from the L01 CC0 set
 import { ScareEvents } from './scareEvents.js';
-import { SoundPlayer } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
+import { SoundPlayer, SOUND } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
 import { TunnelAmbience } from './tunnelAmbience.js';
 import { buildTorchViewmodel, paintCameraBody, VIEWMODEL_FILL } from './handGear.js';   // #220 the torch and camera in your hands
+import { applyTorchBeam, holdTorch, createHeadBob } from './torchLook.js';   // #239 the beam's pixel cookie, the held torch, head bob
 import { buildLampRhythm } from './lampRhythm.js';   // #220: a row of caged lamps, ringed pools on walls, floor and vault
 import { buildTunnelAtmosphere, applyTunnelGrade, addCeilingFill, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
@@ -74,6 +78,7 @@ const CRASH_AT = new URLSearchParams(location.search).has('crash') ? Number(new 
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';   // the New Career premise cards (#177)
+import { Fauna } from './fauna.js';   // rats and bats (#243)
 
 // L01 Cabbagetown tunnels: the tutorial expedition, and the G01 tunnel gym (?gym).
 // GDD 1.5 L01, 2.10, 5.4, 6.1, 6.6 #1, 9 (tutorial death), 12.2, 13.x (HUD), 15.2 G01.
@@ -146,8 +151,10 @@ const layoutAudit = audit(layout);
 // ---- event trace (G01: every run is a replayable list of what happened) --------------------
 const trace = [];
 let simTime = 0;
+let logSound = null, lastTorch = null, lastRaise = false;   // #228: game events that make a sound (pickups, eating, the shutter, ...)
 const log = (type, data = {}) => {
   trace.push({ t: +simTime.toFixed(2), type, ...data });
+  logSound?.(type, data);
   if (gymPanel) gymPanel.render();
 };
 
@@ -274,6 +281,13 @@ let collapsed = false, ended = false, debrief = null;   // debrief: the editor's
 // ---- the creature ----------------------------------------------------------------------------
 // #210 Sound: a clip player on three buses; the AudioContext starts on the first click or key.
 const sound = new SoundPlayer({ base: `${import.meta.env.BASE_URL}audio/l01/` });
+// #228 Settings: master volume (everything) and effects volume (footsteps, interactions, the creature).
+const applyVolumes = (st) => {
+  sound.setVolume('master', SOUND.master * (st.masterVolume ?? 1));
+  sound.setVolume('effects', SOUND.buses.effects * (st.effectsVolume ?? 1));
+  sound.setVolume('creature', SOUND.buses.creature * (st.effectsVolume ?? 1));
+};
+settings.onChange(applyVolumes);   // (applies at once too)
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => sound.unlock(), { capture: true });
 const audio = makeAudio();
 // #211 Your footsteps: one step per stride from the CC0 library clips (on #210's effects bus); the surface from where you stand.
@@ -288,6 +302,24 @@ const footstepState = () => {
     inWater: thermo.inWater, crouching: player.crouching, sprinting: player.sprinting };
 };
 const ambience = new TunnelAmbience({ sound, rand: stream('l01-ambience'), synth: { roomTone: (d) => audio.roomToneSynth(d), drip: (d) => audio.dripSynth(d) } });
+// #228 The bed varied by area (pump hum, grate traffic and wind, culvert water, steam, exit-shaft air)
+// and the street above before you're down the stair (premise cards and briefing too, so it ticks on a
+// timer, not the sim). Interaction sounds: every action makes one (interactionSounds.js).
+const areaSounds = new AreaSounds({ sound, rand: stream('l01-area'), grid: layout.grid });   // #214 heard down the tunnels, by walking distance
+const isDown = () => collapsed || player.position.z > cellToWorld(PLACES.start).z + 2;
+setInterval(() => areaSounds.update({ pos: player.position, down: isDown(), collapsed, warming: !!thermo.nearHeat }), 250);
+const fx = makeInteractionSounds({ ctx: () => sound.ctx, dest: () => sound.out('effects') });
+sound.whenReady(() => sound.load('ladder', 'rungs'));
+// #243 Rats along the wall feet and a bat roost at the painted junction: they startle at you, never
+// at the creature, and never feed its senses (fauna.js). Their squeaks and flutter are on the effects bus.
+const fauna = q.has('nofauna') ? null : new Fauna({ scene, grid: layout.grid, rand: stream('l01-fauna'), audio: { ctx: () => sound.ctx, dest: () => sound.out('effects') },
+  route: Object.values(PLACES).filter((p) => p !== PLACES.entrance && p !== PLACES.start).map(cellToWorld), avoid: [cellToWorld(PLACES.start)],
+  onEvent: (type, d) => log(type, d) });
+logSound = (type, d) => {
+  const n = soundForEvent(type, d); if (!n) return;
+  fx.play(n);
+  if (n === 'hatch') sound.play({ cue: 'ladder', file: 'rungs', bus: 'effects', priority: 8, volume: 0.9 });   // the iron rungs, then the hatch
+};
 const audioDebug = q.get('audio') === 'debug' ? (() => {
   const el = document.createElement('pre'); el.id = 'l01-audio-debug';
   el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:60;margin:0;padding:6px 8px;background:rgba(12,11,30,.82);color:#d8e4ff;font:11px/1.35 monospace;pointer-events:none;min-width:240px';
@@ -295,7 +327,7 @@ const audioDebug = q.get('audio') === 'debug' ? (() => {
   return (dt) => { if ((t -= dt) > 0) return; t = 0.25;
     const rows = sound.playing(), ctx = sound.ctx ? sound.ctx.state : 'waiting for a click or key';
     el.textContent = `AUDIO ${ctx} · ${rows.length} playing · drips ${ambience.dense ? 'dense' : 'normal'}\n` + 'pri cue/file                 bus       vol\n' +
-      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
+      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + `landmarks by tunnel (#214)\n${areaSounds.lines()}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
 })() : null;
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
@@ -372,8 +404,11 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
 // glows #fff2c0 while it's on). Visual only: the camera's own children, so photos never see them.
 paintCameraBody(photo.body);
 const torchModel = buildTorchViewmodel({ on: flashlight.on });
-torchModel.position.set(0.22, -0.2, -0.38); torchModel.rotation.set(0.06, 0.1, 0);
+holdTorch(torchModel);   // #239: low in the lower right, steady
 camera.add(torchModel);
+applyTorchBeam(flashlight.light, { cookie: q.get('cookie') ?? undefined });   // #239: the beam's pixel-art light pattern (?cookie=plain: none)
+const headBob = createHeadBob({ camera, model: torchModel });   // #239: stride-driven bob and sway
+if (q.has('nobob')) headBob.amp = 0;
 // Lit by a fixed cold-violet fill, not the scene: the torch's spotlight sits right behind them and would
 // blow them to white, and the hand gear should read the same in every beat.
 for (const g of [torchModel, photo.body]) g.traverse((o) => {
@@ -409,7 +444,7 @@ function swipeHit() {
   audio.thud(); shake = Math.max(shake, 1.1); fear.scare(BLUFF.fearSpike, 'it swiped you');
   // The torch is knocked off for a few seconds.
   if (torchKnock <= 0) torchWasOn = flashlight.on;
-  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.light.visible = false;
+  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.setLit(false);
   // One food item out of the pack, onto the floor at your feet.
   const kind = Object.keys(nutrition.food).find((k) => nutrition.food[k] > 0);
   let lost = null;
@@ -693,7 +728,7 @@ addEventListener('keydown', (e) => {
     else if (thermo.inWater !== 'dry') toast('Not while you\'re standing in water.');
     else { pack.dryChanges--; pack.dryClothes = pack.dryChanges > 0; const was = thermo.wetness; thermo.wetness = 0; toast(was > 10 ? 'You change into your dry clothes. Much better.' : 'You change into your dry clothes (you were barely damp).'); log('dry-clothes', { wetnessBefore: Math.round(was) }); checkpoint('dry clothes'); }
   }
-  if (e.code === 'Tab') { e.preventDefault(); renderNotes(); notesEl.style.display = notesEl.style.display === 'block' ? 'none' : 'block'; }
+  if (e.code === 'Tab') { e.preventDefault(); fx.play('notes'); renderNotes(); notesEl.style.display = notesEl.style.display === 'block' ? 'none' : 'block'; }
 });
 
 // ---- the collapse (first attempt) ---------------------------------------------------------------
@@ -940,11 +975,16 @@ let lastBand = thermo.band, lastSurface = 'dry', lastHeat = null;
 // #208 ?cam=1..4: start on a framed look camera (1 entrance collapse, 2 brick run, 3 junction, 4 exit shaft).
 let pendingCam = Number(q.get('cam')) || null;
 function simulate(dt) {
+  // #228 The torch switch (any toggle, the swipe knocking it off too) and lifting the camera.
+  if (flashlight.on !== lastTorch) { if (lastTorch !== null) fx.play('torch', { on: flashlight.on }); lastTorch = flashlight.on; }
+  if (photo.wantRaised && !lastRaise) fx.play('raise');
+  lastRaise = photo.wantRaised;
   if (ended || !input.locked) return;
   if (pendingCam) { if (pendingCam === 1 && !collapsed) { collapsed = true; map.collapse(); } placeLookCamera(pendingCam, { camera, player }); pendingCam = null; }
   simTime += dt;
   if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
+  headBob.update(dt, { speed: Math.hypot(player.velocity.x, player.velocity.z), grounded: player.grounded });   // #239
   thermo.update(dt);
   { const fs = footstepState(), k = footsteps.update(dt, fs);   // #211
     if (audioDebug) footstepLine = `${footsteps.cueName}${k ? ' ·' : '  '} ${fs.speed > 0.35 ? `${fs.onStair ? 'stair' : fs.inWater !== 'dry' ? `water (${fs.inWater})` : fs.crouching ? 'crouch' : fs.sprinting ? 'sprint' : 'walk'} · ${fs.speed.toFixed(1)} m/s` : 'still'} · steps ${footsteps.steps}`; }
@@ -968,6 +1008,7 @@ function simulate(dt) {
   wasDeprived = dep.causes.length > 0;
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   // #227 Walk into the floor junk upright and it clatters: you hear it, and so does the creature.
+  fauna?.update(dt, { pos: player.position, cam: camera, torchOn: flashlight.on, noise: player.noise ?? 0 });
   for (const it of bumpsAt(DEBRIS_ITEMS, player.position, { speed: Math.hypot(player.velocity.x, player.velocity.z), crouching: player.crouching }, simTime)) {
     creature.bump(); audio.cues?.play('debris', { gain: 0.45 });
     log('debris-bump', { x: +it.x.toFixed(1), z: +it.z.toFixed(1), spook: +(creature.ai.spook?.level ?? 0).toFixed(2) });
@@ -1018,8 +1059,8 @@ let lastHunger = nutrition.band, wasWatched = false;
 function present(dt) {
   flashlight.update(dt);
   if (torchKnock > 0) {   // #200 knocked off by a swipe: dark until it comes back on by itself
-    if ((torchKnock -= dt) > 0) { flashlight.on = false; flashlight.light.visible = false; }
-    else { flashlight.on = torchWasOn || flashlight.on; flashlight.light.visible = flashlight.on; if (flashlight.on) toast('Your torch flickers back on.', 2); }
+    if ((torchKnock -= dt) > 0) { flashlight.on = false; flashlight.setLit(false); }
+    else { flashlight.on = torchWasOn || flashlight.on; flashlight.setLit(flashlight.on); if (flashlight.on) toast('Your torch flickers back on.', 2); }
   }
   torchBadge.update();
   if (torchModel.userData.on !== flashlight.on) torchModel.userData.setOn(flashlight.on);
@@ -1047,7 +1088,17 @@ function present(dt) {
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
 const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } });   // #192: a frame-loop exception shows the crash panel
+const perf = PerfReadout.fromQuery(renderer, scene, q);   // #238 ?perf: fps, frame time, draw calls, triangles, lights
+// #238: the grate lamp's shadow map is static; redraw it only while the creature is within its reach.
+const grateLamp = scene.getObjectByName('landmark:grate-lamp');
+const _lampAt = new THREE.Vector3(), _crAt = new THREE.Vector3();
+function refreshStaticShadows() {
+  const m = creature.ai?.mesh;
+  if (!grateLamp || !m?.visible) return;
+  grateLamp.getWorldPosition(_lampAt); m.getWorldPosition(_crAt);
+  if (Math.hypot(_crAt.x - _lampAt.x, _crAt.z - _lampAt.z) < grateLamp.distance) grateLamp.shadow.needsUpdate = true;
+}
+renderer.setAnimationLoop(() => { perf?.frameStart(); refreshStaticShadows(); try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } perf?.frameEnd(); });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
 // ---- sound (no files: a little WebAudio) ----------------------------------------------------------
@@ -1058,6 +1109,12 @@ function makeAudio() {
   const get = () => { const c = sound.ctx; if (c && !preloaded) { preloaded = true; cues.preload(); } return c; };
   const cues = creatureCues(get);   // #201: hiss, roar, step, debris, buzz
   const FX = () => sound.out('effects'), CR = () => sound.out('creature');
+  // #228 Where the creature is relative to where you face: pan -1 (left) .. 1 (right), muffled behind you.
+  const creatureDir = () => {
+    const m = creature.mesh.position, f = new THREE.Vector3(); camera.getWorldDirection(f);
+    const tx = m.x - camera.position.x, tz = m.z - camera.position.z, tl = Math.hypot(tx, tz) || 1, fl = Math.hypot(f.x, f.z) || 1;
+    return { pan: Math.max(-1, Math.min(1, (-f.z * tx + f.x * tz) / (fl * tl) || 0)), muffled: (f.x * tx + f.z * tz) / (fl * tl) < 0 };
+  };
   const noise = (secs, freq, gain) => {
     const c = get(); if (!c) return;
     const b = c.createBuffer(1, Math.floor(c.sampleRate * secs), c.sampleRate), d = b.getChannelData(0);
@@ -1083,12 +1140,15 @@ function makeAudio() {
   };
   return {
     context: get,   // #213 the shared context, for the creature's clip cues
+    get breath() { return level; },   // #228 (checks): how loud its breathing is now, 0..0.45
     stare: (dt) => {
       // #213: while it watches you from the edge of the light you now hear its claw scrapes (creatureVoice.js),
       // not this synth breath; the breath stays only for #198's stalking, which is outside this cycle.
-      const watching = false, target = creature.stalking ? 0.45 : 0;   // #198 it breathes behind you while it stalks
+      // #198 it breathes behind you while it stalks; #228 and you hear it breathe when it's out within 12 m of you.
+      const near = creature.mesh.visible && creature.ai.playerDistance < 12 && !['den', 'hidden', 'drain'].includes(creature.state) ? 0.35 * (1 - creature.ai.playerDistance / 12) : 0;
+      const watching = false, target = creature.stalking ? 0.45 : near;
       level += (target - level) * Math.min(1, dt * (watching ? 2 : 1.2));
-      if (level < 0.005 && !st && !creature.stalking && !creature.fleeing) return;
+      if (level < 0.005 && !st && !creature.stalking && !creature.fleeing && target <= 0) return;
       const c = get(); if (!c || c.state !== 'running') return;
       st ??= stareSetup(c);
       // Where it is relative to where you face: -1 left .. 1 right; behind you sounds duller.
@@ -1156,8 +1216,8 @@ function makeAudio() {
       };
     })(),
     // #200 placeholders (greybox): a hiss (bright noise), a roar (low noise + growl), a thud on a swipe.
-    hiss: () => cues.play('hiss'),   // the lunge and the #200 warning (#201: the CC0 spitting hiss)
-    roar: () => cues.play('roar'),   // the #200 charge (#201: an intake of breath, a growl, a low rumble)
+    hiss: () => cues.play('hiss', creatureDir()),   // the lunge and the #200 warning (#201: the CC0 spitting hiss; #228 from where it is)
+    roar: () => cues.play('roar', creatureDir()),   // the #200 charge (#201: an intake of breath, a growl, a low rumble)
     cues,                            // #201 debris, buzz, ... for scare events and the gym
     thud: () => noise(0.5, 900, 1.0),
     chitter: () => {
@@ -1174,7 +1234,8 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { perf, fauna, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
+window.__l01.headBob = headBob;   // #239
 

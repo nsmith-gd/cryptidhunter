@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLACES, path, open, cellToWorld } from './tunnelLayout.js';
+import { batchStatic } from '../render/batchStatic.js';   // #238
 
 // L01 painted exit trail (#187): faded maintenance-yellow chevrons on the tunnel floor from where you get
 // control back after the stair collapses to the maintenance ladder, plus "EXIT ↑" stencils just past each
@@ -105,5 +106,7 @@ export function buildExitTrail(scene, grid) {
     holder.userData = { cell: m.cell, dir: m.dir };
     group.add(holder);
   }
+  // One instanced draw per paint material instead of one per mark (#238); the holders stay as data.
+  batchStatic(group);
   return { route: trailRoute(grid), marks, group };
 }

@@ -3,6 +3,7 @@ import { LOOK, LookPost, lightVolume } from '../art/look.js';
 import { TUNNEL_GRADE, applyTunnelGrade } from '../l01/tunnelAtmosphere.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
+import { PerfReadout } from '../render/perfReadout.js';   // #238 ?perf
 import { Flashlight } from '../flashlight.js';
 import { buildTunnelMap, brickTexture, floorTexture, vaultTexture } from '../l01/tunnelMap.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture } from '../l01/sewerArt.js';
@@ -12,6 +13,9 @@ import { layoutFor, cellToWorld, CEILING } from '../l01/tunnelLayout.js';
 import { stream, setSeed } from '../core/rng.js';
 import { installCrashGuard } from '../core/crashGuard.js';
 import { backToMenuLink } from '../menu.js';
+import { buildTorchViewmodel, VIEWMODEL_FILL } from '../l01/handGear.js';
+import { TORCH_LOOK, applyTorchBeam, holdTorch, createHeadBob } from '../l01/torchLook.js';
+import { Fauna, FAUNA } from '../l01/fauna.js';
 
 // Tunnel look gym (#205): gyms/tunnel-look.html. One segment of Level 1 (the collapsed entrance stair,
 // the straight brick run and the painted junction) built by the game's own tunnel code, lit and posted
@@ -23,6 +27,8 @@ import { backToMenuLink } from '../menu.js';
 // fog density and colour, torch intensity and cone, work lamp, exposure, and BEFORE/AFTER (the #216
 // sewer textures vs the #206 tunnel material set with arch ribs, kerb and waterline band). Readout: FPS, draw calls, triangles.
 // Keys 1-4: the four framed reference cameras that match the shots on the #204 reference board.
+// #243 Rats and bats: Spawn rats (a group at the wall ahead), Trigger bats (the junction roost), sliders for
+// rats per group and how close you can get before they flee; with sound once you've clicked the page.
 // Capture saves a PNG of the current view. Mouse-look on click, WASD to walk (no collisions).
 installCrashGuard();
 const q = new URLSearchParams(location.search);
@@ -77,9 +83,27 @@ const drainAt = W(32, 7.7);
 }
 addSewerVolumes(scene, beat);
 
+// ---- #243 rats and bats (Level 1's fauna, same code); its own audio once the page is clicked --------------------
+let faunaCtx = null, faunaOut = null;
+function faunaAudio() {
+  if (faunaCtx) { if (faunaCtx.state !== 'running') faunaCtx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  faunaCtx = new AC(); faunaOut = faunaCtx.createGain(); faunaOut.gain.value = 0.9; faunaOut.connect(faunaCtx.destination);
+}
+addEventListener('pointerdown', faunaAudio);
+const fauna = new Fauna({ scene, grid: layout.grid, rand: stream('l01-fauna'), audio: { ctx: () => faunaCtx, dest: () => faunaOut },
+  route: [W(32, 4), W(32, 8)], avoid: [W(32, 2.9)], onEvent: (type, d) => { faunaLog = `${type.replace('fauna-', '')}: ${d.why}${d.distance != null ? ` at ${d.distance} m` : ''}`; } });
+let faunaLog = 'none yet';
+
 // ---- the torch (the game's flashlight, set up as in Level 1) --------------------------------------------
 const flashlight = new Flashlight(camera, { locked: false })   // the gym owns F (torch on/off via the Torch slider state);
 flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.light.angle = THREE.MathUtils.degToRad(30);
+flashlight.light.color.set(TORCH_LOOK.beam.color);
+// #239 the held torch (lower right, unlit like Level 1's) and the head bob, both live below.
+const torchModel = holdTorch(buildTorchViewmodel({ on: true }));
+torchModel.traverse((o) => { if (o.isMesh && o.material?.isMeshStandardMaterial) o.material = new THREE.MeshBasicMaterial({ map: o.material.map, color: VIEWMODEL_FILL, fog: false }); });
+camera.add(torchModel);
+const headBob = createHeadBob({ camera, model: torchModel });
 
 // ---- materials: BEFORE (#216 sewer textures) vs AFTER (#206 material set), via map.setMaterials ----------------
 const meshes = { walls: scene.getObjectByName('l01-walls'), floor: scene.getObjectByName('l01-floor'), vault: scene.getObjectByName('l01-vault') };
@@ -94,7 +118,8 @@ for (const set of [after, before]) for (const m of Object.values(set)) if (m.map
 // ---- the picture chain: pixel pipeline + LookPost, as Level 1 ----------------------------------------------
 const state = {
   pixel: !q.has('nopixel'), rows: Number(q.get('rows')) || LOOK.render.rows, texel: 32, quantise: true, fogDensity: 0.045, fogColor: q.has('violet') ? LOOK.light.fog.color : TUNNEL_GRADE.haze,
-  torch: q.get('torch') === '0' ? 0 : 46, torchCone: 30, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
+  torch: q.get('torch') === '0' ? 0 : 46, torchCone: TORCH_LOOK.beam.outerDeg, fov: Number(q.get('fov')) || TORCH_LOOK.fov, bob: q.has('bob') ? Number(q.get('bob')) : 1, cookie: q.get('cookie') ?? TORCH_LOOK.beam.cookie, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
+  ratCount: FAUNA.rats.perGroup, fleeDist: FAUNA.rats.fleeDist,
 };
 const pixels = new PixelPipeline({ renderer, camera, rows: state.rows });
 const look = new LookPost(renderer, { managed: false, exposure: state.exposure });
@@ -120,6 +145,12 @@ function apply() {
   scene.fog.density = state.fogDensity; scene.fog.color.set(state.fogColor); scene.background.set(state.fogColor);
   flashlight.baseIntensity = state.torch; if ((state.torch > 0) !== flashlight.on) flashlight.toggle();
   flashlight.light.angle = THREE.MathUtils.degToRad(state.torchCone);
+  // #239 Camera and beam: field of view, head bob (x the 2.5 cm default), the beam's pixel cookie.
+  if (camera.fov !== state.fov) { camera.fov = state.fov; camera.updateProjectionMatrix(); }
+  headBob.amp = TORCH_LOOK.bob.amp * state.bob;
+  if ((flashlight.light.map ? 'reflector' : 'plain') !== state.cookie) applyTorchBeam(flashlight.light, { cookie: state.cookie });
+  flashlight.light.penumbra = flashlight.light.map ? 0 : 1 - TORCH_LOOK.beam.innerDeg / TORCH_LOOK.beam.outerDeg;
+  torchModel.userData.setOn?.(state.torch > 0);
   workLamp.visible = state.workLamp;
   look.exposure = state.exposure;
   syncPanel();
@@ -162,14 +193,16 @@ Camera <button data-cam="1">1</button><button data-cam="2">2</button><button dat
 Render scale <button data-rows="360">360</button><button data-rows="540">540</button><button data-rows="720">720</button><br>
 Texel density <button data-texel="32">32 px/m</button><button data-texel="64">64 px/m</button><br>
 ${slider('tl-fog', 'Fog density', 0, 0.12, 0.005)}Fog colour <input id="tl-fogc" type="color"><br>
-${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}
+${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}<b>Camera</b> (#239)<br>${slider('tl-fov', 'Field of view°', 60, 90, 1)}${slider('tl-bob', 'Head bob ×', 0, 2, 0.1)}Beam cookie <button data-cookie="reflector">reflector</button><button data-cookie="plain">plain</button><br>
 <label><input id="tl-lamp" type="checkbox"> work lamp</label><br>
-${slider('tl-exp', 'Exposure', 0.5, 6, 0.1)}
+${slider('tl-exp', 'Exposure', 0.5, 6, 0.1)}<b>Rats &amp; bats</b> (#243)<br>
+<button id="tl-rats">Spawn rats</button><button id="tl-bats">Trigger bats</button><button id="tl-fauna-reset">Reset</button><br>
+${slider('tl-ratn', 'Rats per group', 1, 8, 1)}${slider('tl-flee', 'Flee distance m', 1, 10, 0.5)}
 <button id="tl-capture" style="margin-top:6px">Capture PNG</button> <a id="tl-dl" style="color:#5aa0ff"></a>`;
 document.body.append(panel);
 const readEl = document.createElement('div'); readEl.id = 'tl-read'; document.body.append(readEl);
 const help = document.createElement('div'); help.id = 'tl-help';
-help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F torch · click to look, WASD to walk';
+help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F torch · click to look, WASD to walk (Shift: sprint)';
 document.body.append(help);
 document.body.append(backToMenuLink({ href: '../' }));
 const $ = (id) => document.getElementById(id);
@@ -179,21 +212,32 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.cam) { setCam(Number(b.dataset.cam)); return; }
   if (b.dataset.rows) state.rows = Number(b.dataset.rows);
   if (b.dataset.texel) state.texel = Number(b.dataset.texel);
+  if (b.dataset.cookie) state.cookie = b.dataset.cookie;
   if (b.id === 'tl-capture') { capture(); return; }
+  if (b.id === 'tl-rats') { spawnRats(); return; }
+  if (b.id === 'tl-bats') { triggerBats(); return; }
+  if (b.id === 'tl-fauna-reset') { fauna.reset(); faunaLog = 'reset'; return; }
   apply();
 });
 const bindRange = (id, key) => $(id).addEventListener('input', (e) => { state[key] = Number(e.target.value); apply(); });
-bindRange('tl-fog', 'fogDensity'); bindRange('tl-torch', 'torch'); bindRange('tl-cone', 'torchCone'); bindRange('tl-exp', 'exposure');
+bindRange('tl-fog', 'fogDensity'); bindRange('tl-torch', 'torch'); bindRange('tl-cone', 'torchCone'); bindRange('tl-exp', 'exposure'); bindRange('tl-fov', 'fov'); bindRange('tl-bob', 'bob'); bindRange('tl-ratn', 'ratCount'); bindRange('tl-flee', 'fleeDist');
 $('tl-fogc').addEventListener('input', (e) => { state.fogColor = e.target.value; apply(); });
 $('tl-pixel').addEventListener('change', (e) => { state.pixel = e.target.checked; apply(); });
 $('tl-quant').addEventListener('change', (e) => { state.quantise = e.target.checked; apply(); });
 $('tl-lamp').addEventListener('change', (e) => { state.workLamp = e.target.checked; apply(); });
 function syncPanel() {
-  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === state.mode || Number(b.dataset.cam) === state.cam || Number(b.dataset.rows) === state.rows || Number(b.dataset.texel) === state.texel);
+  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === state.mode || Number(b.dataset.cam) === state.cam || Number(b.dataset.rows) === state.rows || Number(b.dataset.texel) === state.texel || b.dataset.cookie === state.cookie);
   $('tl-pixel').checked = state.pixel; $('tl-quant').checked = state.quantise; $('tl-lamp').checked = state.workLamp;
-  for (const [id, key, f] of [['tl-fog', 'fogDensity', 3], ['tl-torch', 'torch', 0], ['tl-cone', 'torchCone', 0], ['tl-exp', 'exposure', 1]]) { $(id).value = state[key]; $(`${id}-v`).textContent = Number(state[key]).toFixed(f); }
+  for (const [id, key, f] of [['tl-fog', 'fogDensity', 3], ['tl-torch', 'torch', 0], ['tl-cone', 'torchCone', 0], ['tl-exp', 'exposure', 1], ['tl-fov', 'fov', 0], ['tl-bob', 'bob', 1], ['tl-ratn', 'ratCount', 0], ['tl-flee', 'fleeDist', 1]]) { $(id).value = state[key]; $(`${id}-v`).textContent = Number(state[key]).toFixed(f); }
   $('tl-fogc').value = new THREE.Color(state.fogColor).getHexString().replace(/^/, '#');
 }
+function spawnRats() {
+  faunaAudio();
+  const g = fauna.spawnRatsNear(pos, state.ratCount, { x: -Math.sin(yaw), z: -Math.cos(yaw) });
+  faunaLog = g ? `${state.ratCount} rats at the wall ${Math.hypot(g.spot.x - pos.x, g.spot.z - pos.z).toFixed(1)} m off` : 'no wall spot near';
+  return g;
+}
+function triggerBats() { faunaAudio(); return fauna.burstBats('gym button', pos, { force: true }); }
 function capture() {
   const url = renderer.domElement.toDataURL('image/png');
   const a = $('tl-dl'); a.href = url; a.download = `tunnel-look-cam${state.cam}-${state.mode}.png`; a.textContent = 'saved';
@@ -223,20 +267,29 @@ addEventListener('mousemove', (e) => {
 // ---- loop + readout -------------------------------------------------------------------------------------------
 const clock = new THREE.Clock();
 let fps = 60;
+const perf = PerfReadout.fromQuery(renderer, scene, undefined, { corner: { left: '8px', bottom: '58px' } });   // clear of the gym's panel (top right) and help line
 function frame() {
+  perf?.frameStart();
   const dt = Math.min(0.05, clock.getDelta());
   fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.08;
   const fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-  if (fwd || side) { pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * 2.2 * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * 2.2 * dt; }
+  const walk = keys.has('ShiftLeft') ? 6.0 : 3.2;   // #239: Level 1's walk / sprint, so the bob reads at game pace
+  if (fwd || side) { pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * walk * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * walk * dt; }
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  headBob.update(dt, { speed: fwd || side ? walk : 0 });
   flashlight.update(dt);
+  fauna.update(dt, { pos, cam: camera, torchOn: state.torch > 0, noise: fwd || side ? (keys.has('ShiftLeft') ? 1 : 0.45) : 0, fleeDist: state.fleeDist });
+  if (faunaCtx) { const L = faunaCtx.listener, f = camera.getWorldDirection(new THREE.Vector3());
+    if (L.positionX) { L.positionX.value = pos.x; L.positionY.value = pos.y; L.positionZ.value = pos.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+    else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); } }
   renderer.info.reset();
   pixels.frame(() => look.render(scene, camera));
   const i = renderer.info.render;
   readEl.textContent = `${CAMS[state.cam]?.name ?? 'free camera'}\n${state.mode.toUpperCase()} · ${Math.round(fps)} FPS · ${i.calls} draw calls · ${i.triangles.toLocaleString()} triangles\n` +
-    `${pixels.width}×${pixels.height} render${state.pixel ? '' : ' (pixel filter off)'} · ${state.texel} px/m · quantise ${state.quantise ? 'on' : 'off'} · exposure ${state.exposure}`;
+    `${pixels.width}×${pixels.height} render${state.pixel ? '' : ' (pixel filter off)'} · ${state.texel} px/m · quantise ${state.quantise ? 'on' : 'off'} · exposure ${state.exposure}\nfauna: ${fauna.rats.filter((r) => r.state === 'idle').length} rats sitting · bats ${fauna.batsDone ? 'out' : 'roosting'} · last ${faunaLog}`;
+  perf?.frameEnd();
 }
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__look = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };
+window.__look = { perf, fauna, spawnRats, triggerBats, pos, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, headBob, torchModel, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };

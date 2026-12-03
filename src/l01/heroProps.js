@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { pixelTexture } from '../art/pixelTex.js';
 import { lightVolume } from '../art/look.js';
 import { tunnelMaterials, TUNNEL_PALETTE as P } from './tunnelMaterials.js';
+import { buildRubblePile } from './rubbleKit.js';
 
 // Hero props for Level 1's opening beats (#207), low-poly with pixel textures in the tunnel set (#206),
 // 64 texels per metre, rough and non-metallic except wet and metal. Each is built to read by its
 // silhouette under the torch from about 3 m:
-//   buildCollapse()   the entrance cave-in: a heap of brick and vault chunks, broken shoring timbers
-//                     jutting out, a slot of daylight above and dust hanging in its shaft
+//   buildCollapse()   the entrance cave-in (#240: the rubble kit's fallen brick vault, rubbleKit.js), a slot of daylight above and dust hanging in its shaft
 //   buildLunch()      your packed lunch: a brown paper bag, top rolled over, an apple beside it
 //   buildBottle()     a sealed 1 L bottle of cold water: faceted, shouldered, blue cap, label band
 //   buildExitGrate()  the top of the exit shaft: an iron grate over a patch of daylight, with the light
@@ -57,37 +57,11 @@ const shadowed = (m) => { m.castShadow = true; m.receiveShadow = true; return m;
 
 /** The entrance collapse, centred on the stair cell's floor (local origin). Faces +z (into the tunnel). */
 export function buildCollapse({ cell = 4, ceiling = 3.2 } = {}) {
-  const M = tunnelMaterials(), g = new THREE.Group(); g.name = 'entrance:rubble';
+  const g = new THREE.Group(); g.name = 'entrance:rubble';
   const rnd = (() => { let s = 2074; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-  // The heap: chunky bevelled lumps (brick clumps and vault pieces) in a mound that fills the stair to
-  // the vault at the back and spills 1.5 m out at the front.
-  const lump = new THREE.DodecahedronGeometry(1, 0);
-  for (let i = 0; i < 46; i++) {
-    const x = (rnd() - 0.5) * cell * 0.95, zf = rnd();                   // zf 0 = back of the stair, 1 = the spill front
-    const z = -cell / 2 + zf * (cell + 0.6);
-    const top = ceiling * (1 - Math.pow(zf, 1.6)) * (0.85 + rnd() * 0.15);  // the mound's height here
-    const s = 0.22 + rnd() * 0.4;
-    const m = shadowed(new THREE.Mesh(lump, M.rubble));
-    m.scale.set(s * (1 + rnd() * 0.6), s * (0.6 + rnd() * 0.4), s * (1 + rnd() * 0.5));
-    m.position.set(x, Math.max(s * 0.5, rnd() * top), z); m.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
-    g.add(m);
-  }
-  // Fallen vault slabs: flat brick plates, tilted, edge-on toward you (strong straight lines in the heap).
-  for (let i = 0; i < 4; i++) {
-    const slab = shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.2 + rnd() * 0.6, 0.18, 0.9), M.vault));
-    slab.position.set((i - 1.5) * 0.9, 0.5 + rnd() * 1.4, -0.6 + rnd() * 1.1); slab.rotation.set(0.4 + rnd() * 0.6, rnd() * 1.2, (rnd() - 0.5) * 0.9);
-    g.add(slab);
-  }
-  // Broken shoring timbers jutting out at angles: the silhouette's long diagonals, splintered ends.
-  const wood = std({ map: timberTexture() });
-  for (const [x, y, z, rx, rz, len] of [[-1.1, 1.3, 0.3, 0.5, 0.75, 2.6], [0.8, 0.9, 0.8, -0.2, -0.95, 2.2], [0.2, 2.2, -0.4, 0.9, 0.2, 2.0], [1.4, 0.45, 1.3, 0.1, -1.4, 1.6]]) {
-    const t = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.16, len, 0.16), wood));
-    const uv = t.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 0.5);
-    t.position.set(x, y, z); t.rotation.set(rx, 0, rz);
-    const split = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 4), wood));   // splintered tip
-    split.position.y = len / 2 + 0.14; split.rotation.y = Math.PI / 4; t.add(split);
-    g.add(t);
-  }
+  // #240: the fallen brick vault, from the rubble kit: vault slabs and mortared brick clumps up the slope,
+  // loose bricks, grit and dust at the foot, shoring timbers and a bent pipe. Brick walls, so no concrete.
+  g.add(buildRubblePile({ cell, ceiling, spill: 0.6, walls: 'brick' }));
   // The gap above: a slot of daylight in the vault where the cold collapse shaft comes in (the light and
   // its volume belong to the tunnel atmosphere), with dust motes hanging in that shaft.
   const gap = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.35), new THREE.MeshBasicMaterial({ color: '#b0a8e0' }));
