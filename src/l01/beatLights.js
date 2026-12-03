@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
+import { buildWorkLamp } from './propArt.js';   // #229 the caged lamp model
 
 // L01 beat lighting (#165): one strong, motivated light source per story beat, judged against the
 // reference shots in docs/art/l01-reference-shots/. The scene's lights use physical units (the torch is
@@ -43,8 +44,10 @@ export function addBeatLights(scene, map) {
     const p = mural.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(mural.getWorldQuaternion(new THREE.Quaternion()));
     const l = new THREE.PointLight(0xffc887, 26, 9, 1.6);
     l.position.copy(p).addScaledVector(n, 0.9); l.position.y = CEILING - 0.35;
-    const b = bulb(0xfff0c0, 0.045); b.position.copy(l.position);   // #236: a small hot core (6-10 render px), not a blown disc
-    root.add(l, b); lights.mural = l;
+    const b = bulb(0xfff0c0, 0.05);   // #229: inside its cage; #236: a small hot core (6-10 render px), not a blown disc
+    b.position.copy(l.position);
+    const cage = buildWorkLamp({ conduit: 0.12, reach: 0.88 }); cage.position.copy(l.position); cage.rotation.y = Math.atan2(n.x, n.z);   // #229: its cage and bracket
+    root.add(l, b, cage); lights.mural = l;
   }
 
   // The cold: a storm-drain shaft in the culvert roof over the deep stretch.
@@ -67,8 +70,9 @@ export function addBeatLights(scene, map) {
     const toWall = new THREE.Vector3(p.x - room.x, 0, p.z - room.z).normalize();   // from the room's middle out to the wheel's wall
     const l = new THREE.PointLight(0xffa24a, 48, 10, 1.5);
     l.position.copy(p).addScaledVector(toWall, 0.35); l.position.y = 2.2;
-    const b = bulb(0xffd890, 0.14); b.position.copy(l.position);
-    const cage = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0x2a2018, wireframe: true })); cage.position.copy(l.position);
+    const b = bulb(0xffd890, 0.075); b.position.copy(l.position);
+    const cage = buildWorkLamp({ conduit: CEILING - l.position.y - 0.15, reach: 0 }); cage.position.copy(l.position);   // #229: bracket, shade and wire cage
+    cage.rotation.y = Math.atan2(-toWall.x, -toWall.z);   // its bracket on the wall behind (local -z points at the wall)
     root.add(l, b, cage); lights.pump = l;
   }
 

@@ -1,0 +1,95 @@
+{
+  "capture": ".ballast/media/t233/cabbagetown-sewers-r4-pump-room.png",
+  "size": [
+    1920,
+    1080
+  ],
+  "palette_coverage": 0.975,
+  "palette_top": [
+    [
+      "nightFloor",
+      0.661
+    ],
+    [
+      "nightSkyLow",
+      0.141
+    ],
+    [
+      "ultramarineShadow",
+      0.072
+    ],
+    [
+      "violetAmbient",
+      0.032
+    ],
+    [
+      "bloodDark",
+      0.026
+    ],
+    [
+      "moonShaft",
+      0.012
+    ]
+  ],
+  "values": {
+    "dark_share": 0.933,
+    "mid_share": 0.064,
+    "light_share": 0.003,
+    "darkest": "#080820",
+    "brightest": "#f8f8f0",
+    "median_luminance": 11.4
+  },
+  "mean_saturation": 0.745,
+  "outline_darkness": 26.3,
+  "checks": {
+    "darkness_floor": {
+      "pass": true,
+      "below_floor_share": 0.0,
+      "pure_black": 0
+    },
+    "no_pure_white": {
+      "pass": true,
+      "pure_white": 0,
+      "near_white_share": 0.0001
+    },
+    "night_values": {
+      "pass": false,
+      "dark_share": 0.933,
+      "light_share": 0.003,
+      "want": "dark 0.60-0.75, light <= 0.08"
+    },
+    "cool_shadows": {
+      "pass": true,
+      "share": 0.892,
+      "want": ">= 0.80 of dark pixels blue-dominant"
+    },
+    "warm_cold_presence": {
+      "pass": false,
+      "warm_share": 0.005,
+      "cold_share": 0.797,
+      "want": "warm >= 0.02, cold >= 0.30"
+    },
+    "saturated_accent_budget": {
+      "pass": true,
+      "share": 0.016,
+      "want": "<= 0.06"
+    },
+    "focal_pool": {
+      "pass": true,
+      "share": 0.115,
+      "want": "0.05-0.20 of the frame at >= 6:1 linear contrast to the median (emitters excluded)"
+    },
+    "pixel_grid": {
+      "pass": true,
+      "scale": 2,
+      "single_colour_blocks": 1.0,
+      "want": ">= 0.99"
+    },
+    "quantisation": {
+      "pass": true,
+      "on_grid_share": 1.0,
+      "want": "channels multiples of 8 (+-1)"
+    }
+  },
+  "pass_count": "7/9"
+}

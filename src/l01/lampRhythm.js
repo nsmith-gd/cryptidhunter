@@ -16,6 +16,7 @@ export const LAMPS = {
   height: 2.3,         // lamp height on the wall
   radius: 3.0,         // reach of the pool
   strength: 5,      // how hard the rings warm the surface (pre tone map)
+  afterScale: 0.3,  // #233: on the brighter #206 material set (the default), the rings at 30% of that
   dead: 4,             // every 4th lamp is dead (a dark bulb, no pool): a dying service line
   max: 48,             // lamps shaded at once (nearest the camera)
   rings: ['#8a6010', '#c89a20', '#f0b040'],   // outer -> inner
@@ -117,6 +118,11 @@ export function buildLampRhythm(scene, { map, avoid = [] }) {
     uRing: { value: LAMPS.rings.map((c) => new THREE.Color(c)) },
   };
   for (const m of Object.values(map.art.materials)) patchMaterial(m, U);
+  // #233: the #206 material set (the default) is painted brighter than round 3's brick, so the same rings would
+  // light whole corridors; on it they're held to AFTER_SCALE of the strength, keeping the tunnels dark. The
+  // lamp list and ring colours are shared, so one update() drives both.
+  const U2 = { ...U, uLampK: { value: LAMPS.strength * LAMPS.afterScale } };
+  for (const m of Object.values(map.art.materialsAfter ?? {})) patchMaterial(m, U2);
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
   return {
     lamps, group, uniforms: U,
