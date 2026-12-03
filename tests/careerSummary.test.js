@@ -51,3 +51,17 @@ test('one save file: a damaged current file is restored from the kept copy, with
   const st2 = store({ [SAVE_KEY]: JSON.stringify({ money: 5, camp: { l01: l01() } }), [`${SAVE_KEY}.bak`]: doc() });
   assert.equal(savedCareer(st2).cash, 22500);
 });
+
+// #225 Continue's gate: a save it can't resume sends the tunnels back to the title with a one-time line.
+import { continueGate, NO_CAREER_NOTICE } from '../src/save/careerSummary.js';
+test('#225 Continue on a missing or corrupted save: no career, a notice for the title; a repairable one resumes', () => {
+  for (const st of [store(), store({ [SAVE_KEY]: '{{{' }), store({ [SAVE_KEY]: '{{{', [`${SAVE_KEY}.bak`]: 'also broken' })]) {
+    assert.equal(continueGate(st), null);
+    assert.equal(takeSaveNotice(st), NO_CAREER_NOTICE);
+    assert.match(continueHtml(savedCareer(st)), /disabled/, 'Continue greyed out on the title');
+  }
+  assert.equal(continueGate({ getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } }), null, 'blocked storage never throws');
+  const st = store({ [SAVE_KEY]: 'garbage', [`${SAVE_KEY}.bak`]: doc() });
+  assert.equal(continueGate(st).cash, 22500, 'the kept copy is resumed');
+  assert.equal(takeSaveNotice(st), RESTORED_NOTICE, 'and the restore notice is left to show');
+});

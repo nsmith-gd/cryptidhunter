@@ -41,7 +41,8 @@ import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
 import { Footsteps, onStairBox, FOOTSTEP_CUES } from './footsteps.js';
 import { Tension, TENSION } from './tension.js';
 import { Settings } from '../settings/settings.js';
-import { SaveService } from '../save/saveService.js';
+import { SaveService, takeSaveNotice } from '../save/saveService.js';
+import { continueGate } from '../save/careerSummary.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -96,9 +97,13 @@ const GYM = q.has('gym') || CREATURE_GYM;
 const PLAY = !GYM && q.has('play');                 // #160: one-step play test of Level 1
 const FIXTURED = GYM || PLAY;                       // both run on a throwaway in-session career
 const KEY_FIXTURE = PLAY ? 'l01-play-fixture' : CREATURE_GYM ? 'l01-creature-gym-fixture' : 'l01-gym-fixture';
+const CONTINUE = !FIXTURED && q.has('continue');     // #178: resumed from the menu's Continue: never the premise
+// #225 Continue needs a career to resume. Missing, or damaged beyond repair: back to the title (which greys
+// Continue out and says why) before anything here writes to the save or charges a trip.
+if (CONTINUE && !continueGate()) { location.replace('./'); throw new Error('Continue: no saved career to resume; back to the title.'); }
 
 // ---- career: the real save, or the gym's fixture (never touches the real save) --------------
-let camp = null, career, fixture = null;
+let camp = null, career, fixture = null, saveNotice = null;
 if (FIXTURED) {
   try { fixture = JSON.parse(sessionStorage.getItem(KEY_FIXTURE) ?? 'null'); } catch { fixture = null; }
   if (!fixture) {
@@ -110,6 +115,7 @@ if (FIXTURED) {
 } else {
   camp = new Camp();
   camp.state.l01 ??= freshL01();
+  saveNotice = takeSaveNotice();   // #225: the save was restored from its kept copy on this load (once)
   career = new TutorialCareer({ ledger: camp.ledger, state: camp.state.l01, newId: () => camp.newAttemptId() });
 }
 const saveCareer = () => {
@@ -161,7 +167,7 @@ const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palet
 sewerKey.name = 'sewer:cold-key';
 scene.add(sewerKey);
 
-const map = buildTunnelMap(scene, layout, { collapsed: false });
+const map = buildTunnelMap(scene, layout, { collapsed: false, materials: q.get('materials') ?? 'after' });   // ?materials=before: the #216 set (#206 comparison)
 const clueTrail = buildClueTrail(scene);   // #125 the evidence-teaching trail, junction -> pump room
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
@@ -810,6 +816,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
+  `${saveNotice ? `<span id="l01-save-notice" style="color:#ffe0a0">${saveNotice}</span><br>` : ''}` +
   `${restored ? `<span id="l01-restored" style="color:#9cf">Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
@@ -821,7 +828,6 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
 // story cards (the neighbour's sighting, the Crier's offer, $250 and the hand-me-down kit, the job);
 // Click / Space / E advances, the last hands over to the briefing, the next click starts. A Continue,
 // a reload mid-attempt and a retry after a blackout go straight to the briefing.
-const CONTINUE = !FIXTURED && q.has('continue');     // #178: resumed from the menu's Continue: never the premise
 let overlayStage = !CONTINUE && showPremise({ entry, career }) ? 'setup' : 'brief';
 let premiseCard = 0;
 const premiseArgs = { sightingImg: blurrySighting(), cash: career.ledger.cash + (entry.charged ?? 0) };

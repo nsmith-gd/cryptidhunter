@@ -1,4 +1,4 @@
-import { SAVE_KEY, SaveService, localStorageBackend } from './saveService.js';
+import { SAVE_KEY, NOTICE_KEY, SaveService, localStorageBackend } from './saveService.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 
 // The saved career, as the main menu needs it (#178 Continue). Reads the one career save file (#191)
@@ -32,6 +32,18 @@ export function savedCareer(storage = defaultStorage()) {
   } catch {
     return null;
   }
+}
+
+// #225 Continue's gate in the tunnels: a missing save, or one damaged beyond repair (both copies), can't be
+// resumed. The tunnels then go back to the title (Continue greyed out) with this one-time line, rather than
+// starting a career from nothing and charging a trip on it.
+export const NO_CAREER_NOTICE = 'There was no saved career to continue (the save is missing or damaged beyond repair). Start a New career.';
+
+/** The career Continue resumes (as savedCareer()), or null after leaving NO_CAREER_NOTICE for the title. */
+export function continueGate(storage = defaultStorage()) {
+  const c = savedCareer(storage);
+  if (!c) { try { storage?.setItem(NOTICE_KEY, NO_CAREER_NOTICE); } catch { /* blocked storage: the title still greys Continue */ } }
+  return c;
 }
 
 function defaultStorage() {
