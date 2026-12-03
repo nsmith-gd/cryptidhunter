@@ -4,7 +4,8 @@ import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
-import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
+import { addSewerVolumes } from './sewerVolumes.js';
+import { CreatureCues } from './creatureCues.js';   // #213 the creature's CC0 cues, positioned at its mesh   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { FixedStepLoop } from '../core/simLoop.js';
 import { setSeed, stream, randomSeed } from '../core/rng.js';
 import { setGroundHeight } from '../maps/ground.js';
@@ -222,6 +223,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   onEvent: (type, d) => {
     if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
+    cues.event(type);   // #213 flinch / startled / reveal / gone: the creature's own sounds at its mesh
     log(`creature-${type}`, data);
     if (type.startsWith('bluff') || type === 'swipe') { onBluff(type, data); return; }   // #200
     if (type === 'lunge-start') { audio.hiss(); fear.scare(LUNGE.fear, 'it lunged at you'); }
@@ -236,10 +238,10 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
       return;   // the bolt that follows says nothing more
     }
     if (type === 'startled' && /struck|lunged/.test(data.why)) return;
-    if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
+    if (type === 'startled') { toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
-    if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
+    if (type === 'reveal') { toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
     if (type === 'flinch' && data.during === 'reveal') toast('Its eyes flare in your torch. It doesn\'t run. Not yet.', 2);
     if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
@@ -248,6 +250,10 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
 creature.threatFast = q.get('threat') === 'fast';
+// #213 The creature's voice: the CC0 picks, played at its mesh, panned toward it and duller behind you.
+// ?audio=debug shows which cue fired, why, how far and which side.
+const cues = new CreatureCues({ getContext: audio.context, creature, camera, base: import.meta.env.BASE_URL,
+  onCue: (n, e) => log('creature-cue', { cue: n, clip: e.clip, dist: e.dist, pan: e.pan, behind: e.behind }), debug: q.get('audio') === 'debug' });
 // #199 Scare events: it kills a work lamp ahead, throws debris, crosses the tunnel, growls from a side passage.
 const SCARE_TOAST = { lamp: 'The work lamp ahead flickers and dies. Something scuttles through the dark.', debris: 'Grit and pebbles rattle down from the roof beside you.', growl: 'A low growl from the side passage ahead.', cross: null, 'lamp-back': null };
 const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, camera, rand: stream('l01-scares'), fast: creature.threatFast, lamps: () => [beatLights?.pump, beatLights?.mural],
@@ -811,7 +817,8 @@ function present(dt) {
   }
   torchBadge.update();
   water.update(dt);              // the standpipe's drip
-  audio.stare(dt);               // #189 its breathing and chitter while it watches you
+  audio.stare(dt);               // #198 its breathing and footsteps while it stalks you (the stare is now #213's scrapes)
+  cues.update(dt);               // #213 "it noticed you" and the edge-of-light scrapes
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
   pickTarget();
@@ -840,7 +847,7 @@ function makeAudio() {
   };
   // #189 The stare: soft breathing (filtered noise, slow swell) and a quiet chitter now and then,
   // panned toward it (and duller when it's behind you), growing the longer it watches you.
-  let st = null, level = 0, nextChit = 1.5, nextStep = 0;
+  let st = null, level = 0, nextStep = 0;
   const stareSetup = (c) => {
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -854,8 +861,11 @@ function makeAudio() {
     return { breath, out, pan, lp, t: 0 };
   };
   return {
+    context: get,   // #213 the shared context, for the creature's clip cues
     stare: (dt) => {
-      const watching = creature.watching, target = watching ? Math.min(1, 0.35 + creature.watchedFor / 4) : creature.stalking ? 0.45 : 0;   // #198 it breathes behind you while it stalks
+      // #213: while it watches you from the edge of the light you now hear its claw scrapes (creatureCues.js),
+      // not this synth breath; the breath stays only for #198's stalking, which is outside this cycle.
+      const watching = false, target = creature.stalking ? 0.45 : 0;   // #198 it breathes behind you while it stalks
       level += (target - level) * Math.min(1, dt * (watching ? 2 : 1.2));
       if (level < 0.005 && !st && !creature.stalking) return;
       const c = get(); if (!c || c.state !== 'running') return;
@@ -879,15 +889,6 @@ function makeAudio() {
         const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
         src.buffer = b; f.type = 'lowpass'; f.frequency.value = front < 0 ? 380 : 700; g.gain.value = 0.35;
         src.connect(f).connect(g).connect(st.pan); src.start();
-      }
-      if (watching && level > 0.3 && (nextChit -= dt) <= 0) {
-        nextChit = 2.5 + Math.random() * 3;
-        for (let i = 0; i < 3; i++) {
-          const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.06;
-          o.type = 'square'; o.frequency.setValueAtTime(700 + Math.random() * 400, t);
-          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.02 * level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-          o.connect(g).connect(front < 0 ? st.lp : st.pan); o.start(t); o.stop(t + 0.06);
-        }
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
@@ -941,7 +942,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { cues, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; } };
 
