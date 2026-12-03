@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 import { withRim, trackNearestPractical } from './tunnelMonsterRim.js';
+import { knucklerMotion } from './tunnelMonsterMotion.js';   // #237 skulk, charge, warning, expressions
 import { tmEarTexture, tmHideTexture, tmChestTexture, tmFaceTexture, tmBevelTexture, tmFurBaseTexture, tmFurShellTexture, TM_GUM, TM_HAIR, TM_FUR } from '../art/tunnelMonsterTex.js';
 
 // The Cabbagetown Tunnel Monster, art round 1 (#190): candidate A, "the Knuckler", redrawn after
@@ -92,6 +93,35 @@ function throughPost(hex, exposure = 3.2) {
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const n = parseInt(hex.slice(1), 16);
   return [n >> 16, (n >> 8) & 255, n & 255].map((v) => acesInv(lin(Math.min(v, 247) / 255)) / exposure);
+}
+
+/** #237 The eyeshine as seen from far off: a camera-facing glint, at least GLINT_PX render pixels across at any
+ *  distance (the modelled eye takes over inside GLINT_NEAR m), unfogged, hidden while the head faces away. */
+const GLINT_PX = 2, GLINT_GAP_PX = 5, GLINT_NEAR = 5, GLINT_ROWS = 540, GLINT_LIFT = 0.15;
+let glintMat = null;
+function eyeGlint(p) {
+  glintMat ??= new THREE.SpriteMaterial({ toneMapped: false, fog: false, depthWrite: false });
+  glintMat.color.setRGB(...throughPost(EYE_CORE));
+  const sp = new THREE.Sprite(glintMat); sp.name = 'eye-glint'; sp.position.set(...p); sp.scale.setScalar(1e-4);
+  sp.renderOrder = 5; sp.castShadow = false;
+  const base = new THREE.Vector3(...p), wp = new THREE.Vector3(), fwd = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), ws = new THREE.Vector3();
+  sp.onBeforeRender = (renderer, scene, camera) => {
+    const head = sp.parent; head.updateWorldMatrix(true, false);
+    head.getWorldScale(ws);
+    const px = THREE.MathUtils.degToRad(camera.fov ?? 70) / GLINT_ROWS;   // one render pixel, in radians
+    wp.copy(base).applyMatrix4(head.matrixWorld); const d = wp.distanceTo(camera.position);
+    // Far off, the pair is spread to stay GLINT_GAP_PX apart, so it reads as two eyes, not one spark.
+    const spread = Math.max(1, (GLINT_GAP_PX * px * d) / Math.max(1e-3, 2 * Math.abs(base.x) * ws.x));
+    wp.set(base.x * spread, base.y, base.z).applyMatrix4(head.matrixWorld);
+    head.getWorldQuaternion(q); fwd.set(0, 0, -1).applyQuaternion(q);
+    to.copy(camera.position).sub(wp).normalize();
+    const facing = fwd.dot(to) > 0.15;
+    const size = facing && d > GLINT_NEAR ? (GLINT_PX * px * d) / Math.max(1e-3, ws.x) : 1e-4;
+    // Lifted a hand's breadth toward you so the brow and the face plate never cut the glint in half.
+    sp.position.copy(head.worldToLocal(wp.addScaledVector(to, GLINT_LIFT)));
+    sp.scale.set(size, size, 1); sp.updateMatrixWorld();
+  };
+  return sp;
 }
 const FUR_SHELLS = 3;
 const TOOTH_TIP = '#a8987c';   // #234: paint; lit by the lamp it lands near #c8c0b0 on screen
@@ -264,7 +294,7 @@ function faceUV(geo, at, box) {
 export function buildTunnelMonsterKnuckler() {
   const M = mats();
   const g = new THREE.Group();
-  const furred = [], coats = [], faceParts = [], teeth = [], eyes = [];
+  const furred = [], coats = [], faceParts = [], teeth = [], eyes = [], lids = [];
   let seed = 1961; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
   // ---- hips and crouched legs ------------------------------------------------------------------
@@ -403,23 +433,36 @@ export function buildTunnelMonsterKnuckler() {
     e.castShadow = false; head.add(e); eyes.push(e);
     const core = mesh(sph(0.021, 8, 6), M.eyeCore, { p: [ex, ey + 0.001, ez - 0.004], r: [0, 0, tilt], s: [0.95, 0.45, 0.45] }); core.castShadow = false; head.add(core); eyes.push(core);
     const glow = mesh(sph(0.021, 8, 6), M.halo, { p: [ex, ey, ez + 0.003], r: [0, 0, tilt], s: [1.68, 0.92, 0.5] }); glow.castShadow = false; head.add(glow);
+    lids.push(e, core, glow);
+    // #237 (director round 6: "in the dark distance, those glowing eyes"): an eyeshine glint that never
+    // shrinks below two render pixels, cuts through the haze (no fog) and only shows while it faces you.
+    head.add(eyeGlint([ex, ey, ez - 0.006]));
   }
+  const earList = [];
   // Ears: small, pointed, swept back and out (Toronto Tunnel 1 and 4).
   // #232 (look critic: smooth dark cones read as armour studs): faceted five-sided ears, each facet edge with a
   // one-texel #4a4088 bevel highlight, and a ragged tuft of fur off the tip.
   for (const s of [-1, 1]) {
-    const ear = mesh(cone(0.04, 0.12, 5), M.ear, { p: [s * 0.15, 0.13, 0.04], r: [0.6, 0, -s * 1.0], s: [1, 1, 0.4], name: 'ear' }); head.add(ear);
+    const ear = mesh(cone(0.04, 0.12, 5), M.ear, { p: [s * 0.15, 0.13, 0.04], r: [0.6, 0, -s * 1.0], s: [1, 1, 0.4], name: 'ear' }); head.add(ear); earList.push(ear);
     sprout(ear, M.clump, rnd, { n: 3, len: [0.04, 0.07], r: [0.008, 0.012], flow: [0, 1, 0], lie: 0.7, where: (x, y) => y > 0.07 });
   }
   // The jaw split: a gash from cheek to cheek, its corners hooked down; blood-dark gums and throat and
   // irregular needle fangs (seeded, so every build is the same creature).
   // #219: the jaw now sits inside the face plate's drawn-down lower half (narrower than the cheeks), so
   // the face wraps the grin to the jaw corners instead of a separate box hanging under a disc.
+  // #237 (round 7, the mouth opens): the upper fangs, their gums and the mouth slit stay on the skull
+  // ('upper-jaw', the jaw's own frame at rest); only the lower row and its gums ride the jaw, and a blood-dark
+  // maw behind the slit grows as the jaw drops, so opening the jaw opens the mouth.
+  const upperJaw = joint(head, [0, -0.05, -0.066], 'upper-jaw');
+  upperJaw.scale.set(1.04, 1.15, 1.0);
   const jaw = joint(head, [0, -0.05, -0.066], 'jaw');
   jaw.scale.set(1.04, 1.15, 1.0);
   const HALF = 0.135, HOOK = 0.03;
-  const gash = mesh(droop(new THREE.SphereGeometry(0.115, 18, 4, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.4), HALF, HOOK), M.mouth, { p: [0, -0.005, -0.03], s: [1.12, 0.6, 0.6] });
-  jaw.add(gash); faceParts.push(gash);
+  const gashGeo = droop(new THREE.SphereGeometry(0.115, 18, 4, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.4), HALF, HOOK);
+  const gash = mesh(gashGeo, M.mouth, { p: [0, -0.005, -0.03], s: [1.12, 0.6, 0.6] });
+  upperJaw.add(gash); faceParts.push(gash);
+  const maw = mesh(gashGeo, M.mouth, { p: [0, -0.005, -0.028], s: [1.08, 0.6, 0.58], name: 'maw' });
+  maw.visible = false; upperJaw.add(maw);
   const N = 17;
   for (let i = 0; i < N; i++) {
     const t = i / (N - 1) - 0.5, a = t * 2.6;                 // across the split, following the face curve
@@ -429,8 +472,8 @@ export function buildTunnelMonsterKnuckler() {
     const old = rnd() < 0.22, chip = rnd() < 0.18 ? 0.6 : 1;       // #232: some darker, older teeth; some chipped short
     const L = (0.042 + rnd() * 0.03) * big * chip * (1 - Math.abs(t) * 0.5);   // sbs fix: fangs long enough to read at 10 m
     const tilt = (rnd() - 0.5) * 0.35, lean = (rnd() - 0.5) * 0.25;
-    const up = mesh(fang(0.009, L, old), M.tooth, { p: [x, 0.022 + hook, z], r: [Math.PI + lean, 0, tilt] }); jaw.add(up); teeth.push(up);
-    jaw.add(mesh(new THREE.BoxGeometry(0.022, 0.01, 0.012), M.gum, { p: [x, 0.026 + hook, z + 0.004], r: [0, -a, 0] }));
+    const up = mesh(fang(0.009, L, old), M.tooth, { p: [x, 0.022 + hook, z], r: [Math.PI + lean, 0, tilt] }); upperJaw.add(up); teeth.push(up);
+    upperJaw.add(mesh(new THREE.BoxGeometry(0.022, 0.01, 0.012), M.gum, { p: [x, 0.026 + hook, z + 0.004], r: [0, -a, 0] }));
     if (i > 0 && i < N - 1 && rnd() > 0.15) {                   // the odd gap in the lower row
       const Ll = (0.03 + rnd() * 0.024) * (1 - Math.abs(t) * 0.5);
       const lo = mesh(fang(0.0065, Ll, rnd() < 0.25), M.tooth, { p: [x * 0.97, -0.032 + hook, z + 0.004], r: [(rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.35] }); jaw.add(lo); teeth.push(lo);
@@ -488,7 +531,7 @@ export function buildTunnelMonsterKnuckler() {
   }
 
   trackNearestPractical(ribs);   // #234: aim the rim at the nearest warm lamp each frame
-  return { group: g, body: ribs, head: skull, features: [
+  return { group: g, body: ribs, head: skull, motion: knucklerMotion({ jaw, maw, brow, ears: earList, lids }), features: [
     { name: 'red eyes', parts: eyes },
     { name: 'needle grin', parts: teeth },
     { name: 'black wrinkled face', parts: faceParts },
