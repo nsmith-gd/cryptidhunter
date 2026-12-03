@@ -113,6 +113,42 @@ export const FIRST_PHOTO = {
   widenAfter: 10,         // s: ...unless nothing has been in that range this long, then GUARANTEE.windowRange
 };
 
+// #200 The bluff charge: a signalled, capped attack you learn to avoid. Two triggers: you CORNER it
+// (within cornerDist while its way to a den runs through you, or you walk into the den it's resting
+// in), or you stay in the DARK a long time with high FEAR. It WARNS first: rears up, hisses, eyes flare
+// (warn s; warnFirst before your first photo). Back away or put your beam on it and it breaks off and
+// bolts: that's the lesson. Ignore it and it CHARGES: a rush that usually pulls up short (a big fear
+// spike); sometimes, more often the more warnings you've ignored, it SWIPES: health -swipeDamage (never
+// below healthFloor from the creature), your torch knocked off for torchOff s, one food item dropped at
+// your feet. Then it flees to a den and rests. At most one swipe per swipeEvery s, no charge in the
+// first afterReveal s after the reveal; it never kills and never chases past the charge.
+export const BLUFF = {
+  cornerDist: 5,          // m
+  denDist: 4,             // m: this close to the den it's resting in counts as walking into it
+  routeClear: 2,          // m: its way home passing closer to you than this is "through you"
+  darkFear: 70,           // fear above this...
+  darkTime: 45,           // s ...unlit, this long in a row: it comes out at you
+  darkFrom: [7, 10],      // m: where it comes out to warn you, in sight of you
+  warn: 1.5,              // s of warning
+  warnFirst: 2.5,         // s of warning before your first photo
+  backAway: 1.5,          // m further from it than when the warning began counts as backing away
+  chargeSpeed: 8,         // m/s
+  pullUp: 1.8,            // m short of you where a charge stops
+  chargeMax: 2.5,         // s: the charge ends by then whatever
+  swipeBase: 0.2,         // chance of a swipe on the first ignored warning...
+  swipePerIgnore: 0.25,   // ...plus this per warning ignored before (capped at swipeMax)
+  swipeMax: 0.85,
+  swipeDamage: 12,
+  healthFloor: 50,
+  torchOff: 3,            // s
+  swipeEvery: 180,        // s: at most one swipe this often
+  afterReveal: 30,        // s after the reveal before any charge
+  fearSpike: 35,          // fear added by a charge (a swipe adds the same)
+  rest: 20,               // s it rests after a charge
+};
+// ?threat=fast (director test): shorter waits, and walking straight at it counts as cornering it.
+export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true };
+
 export const TUNNEL_PROFILE = makeProfile({
   id: 'tunnelMonster',
   name: 'Tunnel creature',
@@ -227,6 +263,41 @@ export function tunnelMonsterBrain(c) {
     return d >= T.showRange[0] && d <= T.showRange[1] ? last : null;
   };
 
+  // #200 the bluff charge -------------------------------------------------------------------------
+  const B = () => c.bluff ?? BLUFF;
+  c.ignored ??= 0; c.heeded ??= 0;
+  const canCharge = () => c.revealed && c.revealedAt != null && c.clock - c.revealedAt >= B().afterReveal;
+  const denAway = () => {
+    const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
+    const own = c.vantage?.den;
+    return own && away(own) ? own : [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? null;
+  };
+  // Cornered: no den on the far side from you, or the way to it runs past you. (Checked at most twice a second.)
+  const cornered = () => {
+    if (B().fastCorner) return true;
+    if (c.cornerAt != null && c.clock - c.cornerAt < 0.5) return c.cornerWas;
+    c.cornerAt = c.clock;
+    const den = denAway();
+    let trapped = !den;
+    if (den) {
+      const path = c.agent.grid.findPath(c.agent.x, c.agent.z, den.x, den.z);
+      const pts = path ? [{ x: c.agent.x, z: c.agent.z }, ...path] : null;
+      trapped = !pts || pts.some((q, i) => i > 0 && segDist(P(), pts[i - 1], q) < B().routeClear);
+    }
+    return (c.cornerWas = trapped);
+  };
+  const warn = (trigger) => {
+    c.agent.stop?.(); c.agent.path = null; c.mesh.visible = true;
+    c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger;
+    c.setState('warn', trigger);
+    log('bluff-warning', { trigger, distance: +c.playerDistance.toFixed(1), seconds: c.warnLeft, ignoredBefore: c.ignored });
+    return RUN;
+  };
+  const fleeHome = (state, why, rest) => {
+    const den = denAway() ?? nearestDen(c.agent);
+    goTo(den, c.profile.fleeSpeed, state, why);
+    c.restLeft = rest;
+  };
   const R = () => c.tunnel?.reveal;   // set after the brain is built
   // #189 Go to the edge of the light pool you're standing in. emerge: it's in a den (comes out of the
   // dark from the den nearest that spot, never right beside you). False if no spot in sight of you.
@@ -277,7 +348,7 @@ export function tunnelMonsterBrain(c) {
         c.plan = G.plan[Math.floor(c.rand() * G.plan.length)];   // seeded per attempt: where it favours showing next
         c.patience = G.patience[0] + c.rand() * (G.patience[1] - G.patience[0]);   // ...and how long it holds out for it
         c.agent.x = R().at.x; c.agent.z = R().at.z; c.agent.path = null; c.agent.stop?.();
-        c.mesh.visible = true; c.revealLeft = G.revealTime; c.revealFlinched = false;
+        c.mesh.visible = true; c.revealLeft = G.revealTime; c.revealFlinched = false; c.revealedAt = c.clock;
         c.setState('reveal', 'you walked in on it');
         log('reveal', { distance: +c.playerDistance.toFixed(1), plan: c.plan });
         return RUN;
@@ -300,6 +371,72 @@ export function tunnelMonsterBrain(c) {
           c.restLeft = rest[0] + c.rand() * (rest[1] - rest[0]);   // seeded: when it next shows differs per attempt
         }
         return RUN;
+      })),
+    // #200 The warning: reared up, hissing, eyes flaring. Back away or beam it and it bolts; else it charges.
+    seq('Warning', when('warning you', () => c.state === 'warn'),
+      act('rear up and hiss', () => {
+        c.faceToward(P().x, P().z, c.dt, 6);
+        c.warnLeft -= c.dt;
+        const backed = c.playerDistance >= c.warnFrom + B().backAway, beamed = (pc().beamLevel ?? 0) > 0;
+        if (backed || beamed) {
+          c.heeded++;
+          log('bluff-broken', { why: beamed ? 'your light' : 'you backed away', distance: +c.playerDistance.toFixed(1), heeded: c.heeded });
+          fleeHome('startled', 'warning heeded', T.rest[1]);
+          return RUN;
+        }
+        if (c.warnLeft > 0) return RUN;
+        c.ignored++;
+        // The charge: straight at where you stand now, stopping short of you. It never follows you after.
+        const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1;
+        const stop = Math.max(0, d - B().pullUp);
+        const to = c.agent.grid.sample(c.agent.x + (dx / d) * stop, c.agent.z + (dz / d) * stop, 1) ?? { x: c.agent.x, z: c.agent.z };
+        c.chargeLeft = B().chargeMax;
+        goTo(to, B().chargeSpeed, 'charge', 'you ignored its warning');
+        log('bluff-charge', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored });
+        return RUN;
+      })),
+    seq('Charging', when('charging', () => c.state === 'charge'),
+      act('rush you, then pull up or swipe', () => {
+        c.faceToward(P().x, P().z, c.dt, 10);
+        c.chargeLeft -= c.dt;
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.4 && c.chargeLeft > 0 && c.playerDistance > B().pullUp) return RUN;
+        c.agent.stop?.(); c.agent.path = null;
+        const sinceSwipe = c.lastSwipeAt == null ? Infinity : c.clock - c.lastSwipeAt;
+        const chance = Math.min(B().swipeMax, B().swipeBase + B().swipePerIgnore * (c.ignored - 1));
+        if (sinceSwipe >= B().swipeEvery && c.playerDistance < B().pullUp + 1.5 && c.rand() < chance) {
+          c.lastSwipeAt = c.clock;
+          c.setState('swipe', 'it lashes out');
+          c.swipeLeft = 0.45;
+          log('swipe', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, chance: +chance.toFixed(2) });
+        } else {
+          log('bluff-pulled-up', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, swipeIn: sinceSwipe >= B().swipeEvery ? 0 : Math.round(B().swipeEvery - sinceSwipe) });
+          fleeHome('withdraw', 'pulled up short', B().rest);
+        }
+        return RUN;
+      })),
+    seq('Swiping', when('swiping', () => c.state === 'swipe'),
+      act('one sweep of the arm, then away', () => {
+        c.faceToward(P().x, P().z, c.dt, 10);
+        if ((c.swipeLeft -= c.dt) > 0) return RUN;
+        fleeHome('withdraw', 'after the swipe', B().rest);
+        return RUN;
+      })),
+    // #200 Cornered: you're close and its way home runs through you (not while lured, not during the reveal).
+    seq('Cornered', when('you corner it', () => (c.state === 'creep' || c.state === 'linger' || c.state === 'flinch') && c.mesh.visible && canCharge()
+      && c.playerDistance < Math.max(B().cornerDist, B().fastCorner ? boltInside() + 0.5 : 0) && cornered()),
+      act('warn you off', () => warn('cornered'))),
+    // #200 Walked into its den, or long in the dark with high fear: it comes out at you.
+    seq('Den intruded', when('you walk into the den it rests in', () => c.state === 'den' && canCharge() && c.playerDistance < B().denDist
+      && c.tunnel.dens.some((d) => Math.hypot(d.x - c.agent.x, d.z - c.agent.z) < 3)),
+      act('out of the dark at you', () => { log('emerging', { vantage: 'den' }); c.vantage = { key: 'den', light: 'dark', den: nearestDen(c.agent), x: c.agent.x, z: c.agent.z }; return warn('in its den'); })),
+    seq('Dark pressure', when('long in the dark, very afraid', () => (c.state === 'den' || ((c.state === 'linger' || c.state === 'creep') && c.playerDistance <= 15)) && canCharge() && (c.darkFor ?? 0) >= B().darkTime && !c.lightLure),
+      act('come at you out of the dark', () => {
+        c.darkFor = 0;
+        const spot = c.tunnel.darkSpot?.(B().darkFrom);
+        if (!spot) return FAIL;
+        if (c.state === 'den') { c.agent.x = spot.x; c.agent.z = spot.z; log('emerging', { vantage: 'dark' }); }
+        c.vantage = { key: 'dark', light: 'dark', den: nearestDen(spot), x: c.agent.x, z: c.agent.z };
+        return warn('long in the dark');
       })),
     // Gone for good after too many scares: it stays deep in its den (never before the guaranteed windows).
     seq('Hiding for good', when('scared off too often', () => c.scares >= T.maxScares && !owed() && c.state !== 'startled'),
@@ -439,7 +576,7 @@ const segDist = (p, a, b) => {
   const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L2)) : 0;
   return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
 };
-const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal']);
+const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'warn', 'charge', 'swipe']);
 registerModel('tunnelMonster', buildTunnelMonsterModel);
 
 /**
@@ -451,7 +588,9 @@ export class TunnelMonster {
   /** look: which body to show (#174): 'a' | 'b' | 'c' (the #172 design candidates) or 'proxy' (the old spheres).
    *  Art only: the brain, senses, speeds, ranges and light aversion are the same for every look. */
   /** lightPools: () => [{ name, x, z, r, open? }] the light pools you can stand in (#189: the lure). */
-  constructor({ scene, colliders, senses, onEvent = () => {}, rand, look = 'proxy', lightPools = () => [] }) {
+  /** threat: 'fast' (#200 director test: BLUFF_FAST). darkFear: () => ({ fear, lit }) for the dark trigger. */
+  constructor({ scene, colliders, senses, onEvent = () => {}, rand, look = 'proxy', lightPools = () => [], threat = null, darkFear = () => ({ fear: 0, lit: true }) }) {
+    this.darkFear = darkFear;
     this.senses = senses;
     this.lightPools = lightPools;
     this.stillTime = 0; this.watching = false; this.inView = false; this.playerInLight = false; this.watchedFor = 0;
@@ -476,7 +615,8 @@ export class TunnelMonster {
       glow.position.set(w.x - (dx / d) * 0.4, 1.4, w.z - (dz / d) * 0.4); glow.name = 'pump-room-backlight';
       scene.add(glow);
     }
-    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from) };
+    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r) };
+    this.ai.bluff = threat === 'fast' ? BLUFF_FAST : BLUFF;
     if (CANDIDATES[look]) this.swapLook(scene, look);
     this.look = CANDIDATES[look] ? look : 'proxy';
     this.ai.mesh.visible = false;
@@ -492,7 +632,7 @@ export class TunnelMonster {
     m.add(tintProxy); m.userData.body = tintProxy;
     // The tunnel AI's states: running off (withdraw / bolting at speed) uses the flee pose, anything else idle.
     const animate = m.userData.animate;
-    m.userData.animate = (dt, speed, state) => animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+    m.userData.animate = (dt, speed, state) => animate(dt, speed, (state === 'withdraw' || state === 'charge') && speed > 0.5 ? 'flee' : state);
     old.removeFromParent();
     scene.add(m);
     this.ai.mesh = m;
@@ -560,6 +700,9 @@ export class TunnelMonster {
     this.stillTime = pool && stillDark ? this.stillTime + dt : 0;
     ai.lightLure = pool && this.stillTime >= T.lureStill ? { pool } : null;
     ai.lureHold = stillDark;
+    // #200 how long you've been unlit with high fear
+    const df = this.darkFear();
+    ai.darkFor = df.fear > ai.bluff.darkFear && !df.lit && !pool ? (ai.darkFor ?? 0) + dt : 0;
     ai.update(dt);
     // #189 The stare: it's out, close, can see you, and you are not looking at it (or your beam is on it).
     const m = ai.mesh.position, out = ai.mesh.visible && OUT_STATES.has(ai.state);
@@ -579,6 +722,21 @@ export class TunnelMonster {
     return dir.angleTo(to) < THREE.MathUtils.degToRad(TUNNEL_MONSTER.viewAngle);
   }
 
+  /** #200 A spot of floor in sight of you, r[0]..r[1] m away, behind you if possible (it comes out of the dark). */
+  darkSpot([lo, hi]) {
+    const p = this.senses.player.position, per = this.ai.perception, cam = this.senses.camera;
+    const f = cam.getWorldDirection(new THREE.Vector3());
+    let best = null, bs = -Infinity;
+    for (let r = lo; r <= hi; r += 1) for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      if (!this.grid.isWalkable(x, z) || !per.clearLine(x, z, p)) continue;
+      const front = (Math.cos(a) * f.x + Math.sin(a) * f.z) / (Math.hypot(f.x, f.z) || 1);
+      const sc = -front * 0.5 + this.ai.rand() * 0.2;   // a little behind or beside you: you turn to the hiss
+      if (sc > bs) { bs = sc; best = { x, z }; }
+    }
+    return best;
+  }
+
   /** Gym (#189): put it out at a vantage in sight of you, 10 to 30 m away, watching you. */
   respawnAtVantage() {
     const ai = this.ai, p = this.senses.player.position, per = ai.perception;
@@ -592,7 +750,7 @@ export class TunnelMonster {
     }
     if (!at) return false;
     const den = [...this.dens].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
-    Object.assign(ai, { revealed: true, windows: 99, grateShown: true, scares: 0, shown: true, lureMissAt: null });
+    Object.assign(ai, { revealed: true, revealedAt: ai.revealedAt ?? -999, windows: 99, grateShown: true, scares: 0, shown: true, lureMissAt: null });
     ai.vantage = { key: at.key, light: at.light, den, x: at.x, z: at.z }; ai.lastVantage = at.key;
     ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; ai.agent.stop?.();
     ai.mesh.position.set(at.x, 0, at.z); ai.mesh.visible = true;

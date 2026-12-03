@@ -146,7 +146,8 @@
     "lookdev": "vite --open /lookdev.html",
     "lookdev:capture": "vite build && node tools/capture-lookdev.mjs",
     "lookcheck": "python3 tools/lookcheck.py",
-    "sidebyside": "python3 tools/sidebyside.py"
+    "sidebyside": "python3 tools/sidebyside.py",
+    "check:t200": "vite build && node tools/check-t200.mjs"
   },
   "repository": {
     "type": "git",
