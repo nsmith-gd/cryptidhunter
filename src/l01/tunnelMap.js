@@ -113,7 +113,7 @@ class Batch {
 // #248 (look critic: the lit brick went saturated #c03018-ish over a third of the frame, louder than the creature's
 // eyes and rim): the walls are held as an RGB multiplier that pulls the red down and keeps some green, so the
 // brick lands on #6a2a1a lit and #3a1a1a in shadow.
-export const TUNNEL_DARK = { wallLow: [0.6, 1.9, 1.3], wallHigh: [0.6, 1.9, 1.3], wetStone: 1.0, floor: 0.6, vault: 1.0, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
+export const TUNNEL_DARK = { wallLow: [0.75, 1.3, 1.0], wallHigh: [0.75, 1.3, 1.0]   /* #250: #248's 1.9 green went olive */, wetStone: 1.0, floor: 0.6, vault: 1.0, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
 function darkened(set, mul) {
   const out = { ...set };
   for (const [k, v] of Object.entries(mul)) if (set[k]?.isMaterial) { out[k] = set[k].clone(); if (Array.isArray(v)) out[k].color.multiply(new THREE.Color().setRGB(...v)); else out[k].color.multiplyScalar(v); }
