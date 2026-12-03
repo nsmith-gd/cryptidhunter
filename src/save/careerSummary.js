@@ -24,7 +24,8 @@ export function savedCareer(storage = defaultStorage()) {
     const cash = ledger.cash;
     if (!Number.isFinite(cash)) return null;
     const died = !!l01.open?.died, free = !!l01.open?.freeRetry;
-    const where = l01.cleared ? 'Level 1 cleared · the Oro-Medonte lead'
+    const where = l01.pendingDebrief ? 'Level 1 · debrief waiting'   // #195: you climbed out; the debrief hasn't been dismissed
+      : l01.cleared ? 'Level 1 cleared · the Oro-Medonte lead'
       : l01.open ? (died ? 'Level 1 · back down after blacking out (free)' : free ? 'Level 1 · free retry for the photo' : 'Level 1 · mid-trip in the tunnels')
         : 'Level 1';
     return { cash, cashText: formatCAD(cash), l01: { attempts: l01.attempts, cleared: l01.cleared, open: !!l01.open, died }, where };

@@ -76,7 +76,10 @@ const saveCareer = () => {
   else camp.save();
 };
 
-const entry = career.enter();
+// #195: a debrief you haven't dismissed yet comes back on any load (same lines, same cash): no new
+// attempt, no trip fee, no second payment until you've read it.
+const PENDING_DEBRIEF = career.s.pendingDebrief ?? null;
+const entry = PENDING_DEBRIEF ? { ok: false, pendingDebrief: true, attemptId: PENDING_DEBRIEF.attemptId, reason: 'Your debrief is waiting.' } : career.enter();
 // One seed per attempt (a retry after a tutorial death replays the same tunnels).
 if (career.s.open && career.s.open.seed == null) career.s.open.seed = GYM ? (Number(q.get('seed')) || 101) : (Number(q.get('seed')) || randomSeed());
 saveCareer();
@@ -419,7 +422,6 @@ function escape(via) {
   const r = career.escape(evidence, via);
   if (career.s.open) delete career.s.open.checkpoint;   // #194: a free retry starts from the starting kit
   const backHome = unpack(career.s, nutrition.food);   // uneaten supplies from home come back (#88)
-  saveCareer();
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
   const st = r.settlement, paid = st.gross;
   document.exitPointerLock?.();
@@ -431,21 +433,37 @@ function escape(via) {
   const noHead = best && g.grade >= 2 && !best.quality.diagnostic ? 'it never shows its head: nothing in it says what it is' : null;
   debrief = debriefModel({ best, paid: paidLines, total: paid ?? paidLines.reduce((a, x) => a + x.cents, 0), freeRetry: r.freeRetry ?? null, accepted: !!r.documented, why: noHead });
   log('debrief', { accepted: debrief.accepted, grade: debrief.photo?.grade ?? null, paid: debrief.total, lead: !!debrief.lead, freeRetry: !!r.freeRetry });
-  const retryLine = r.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, your kit, <b>no new trip fee</b>.` : '';
+  // #195: the settlement (already in the ledger, keyed by attempt) and the debrief you're shown go into
+  // the save in ONE write, before the debrief appears. Until you dismiss it, any reload shows it again.
+  const view = { attemptId: entry.attemptId, via, time: fmtTime(simTime), debrief, expense: st.expense, cash: career.ledger.cash,
+    freeRetry: !!r.freeRetry, backHome: { lunch: backHome.lunch ?? 0, snack: backHome.snack ?? 0 } };
+  career.s.pendingDebrief = view;
+  saveCareer();
+  showDebrief(view);
+}
+/** #195 The debrief screen for a saved view (just now, or again after a reload). */
+function showDebrief(view) {
+  ended = true;
+  debrief = view.debrief;
+  const retryLine = view.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, your kit, <b>no new trip fee</b>.` : '';
   // Home first (#88): spend what you earned at the apartment, then go back down with it.
   const homeLine = `<br><button id="l01-to-camp" style="font:15px monospace;margin-top:8px;padding:5px 14px;cursor:pointer;background:#3a4a2a;color:#eee;border:1px solid #6a8">Go home: spend your earnings at the apartment</button>` +
-    (backHome.lunch || backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
-  endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}${retryLine}${homeLine}<br>` +
-    `<small>Trip cost ${formatCAD(-st.expense)} · cash now <b>${formatCAD(career.ledger.cash)}</b> · ` +
-    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (r.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" style="color:#9cf">Main menu</a>'}</small></div>`;
-  endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); openCamp(r.freeRetry); };
-  if (r.freeRetry) {
-    endScreen.classList.remove('hidden');
-    endScreen.onclick = () => location.reload();   // the same attempt, resumed free (#162, tutorialCareer.enter)
-    return;
-  }
+    (view.backHome.lunch || view.backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
+  endScreen.innerHTML = `<div>${renderDebrief(view.debrief, { via: view.via, time: view.time })}${retryLine}${homeLine}<br>` +
+    `<small>Trip cost ${formatCAD(-view.expense)} · cash now <b id="l01-cash-now">${formatCAD(view.cash)}</b> · ` +
+    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (view.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" class="l01-dismiss" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" class="l01-dismiss" style="color:#9cf">Main menu</a>'}</small></div>`;
+  endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); dismissDebrief('home'); openCamp(view.freeRetry); };
+  endScreen.querySelectorAll('a.l01-dismiss').forEach((a) => a.addEventListener('click', () => dismissDebrief('main menu')));
   endScreen.classList.remove('hidden');
-  if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
+  if (view.freeRetry) endScreen.onclick = () => { dismissDebrief('back down'); location.reload(); };   // the same attempt, resumed free (#162, tutorialCareer.enter)
+  else if (PLAY) endScreen.onclick = () => { dismissDebrief('play again'); resetGym(); };   // play test: straight into a fresh run
+}
+/** #195 You've read it: the pending debrief is cleared (Go home, go back down, Main menu). */
+function dismissDebrief(how) {
+  if (!career.s.pendingDebrief) return;
+  delete career.s.pendingDebrief;
+  saveCareer();
+  log('debrief-dismissed', { how });
 }
 // ---- home: the apartment between trips (#88) ---------------------------------------------------------
 // Spend your earnings on supplies and gear; "go back down" starts the next trip with them (a free retry
@@ -559,6 +577,7 @@ let overlayStage = !CONTINUE && showPremise({ entry, career }) ? 'setup' : 'brie
 let premiseCard = 0;
 const premiseArgs = { sightingImg: blurrySighting(), cash: career.ledger.cash + (entry.charged ?? 0) };
 overlay.innerHTML = overlayStage === 'setup' ? renderPremise(0, premiseArgs) : briefingHtml;
+if (PENDING_DEBRIEF) { overlay.classList.add('hidden'); showDebrief(PENDING_DEBRIEF); trace.push({ t: 0, type: 'debrief-restored', attemptId: PENDING_DEBRIEF.attemptId, cash: PENDING_DEBRIEF.cash }); }
 function advancePremise() {
   log('premise-card-read', { card: premiseCard + 1 });
   premiseCard++;
@@ -575,6 +594,7 @@ addEventListener('keydown', (e) => {
 });
 // Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
 const menuLink = backToMenuLink(CREATURE_GYM ? { href: '../' } : {});
+menuLink.addEventListener('click', () => { if (ended) dismissDebrief('main menu'); });   // #195
 document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
   menuLink.style.display = input.locked ? 'none' : '';
