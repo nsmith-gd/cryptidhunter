@@ -1,0 +1,237 @@
+import * as THREE from 'three';
+import { LOOK, LookPost, lightVolume } from '../art/look.js';
+import { pixelMaterial } from '../art/pixelTex.js';
+import { PixelPipeline } from '../render/pixelPipeline.js';
+import { Flashlight } from '../flashlight.js';
+import { buildTunnelMap, brickTexture, floorTexture, vaultTexture } from '../l01/tunnelMap.js';
+import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture } from '../l01/sewerArt.js';
+import { addBeatLights } from '../l01/beatLights.js';
+import { addSewerVolumes } from '../l01/sewerVolumes.js';
+import { layoutFor, cellToWorld, CEILING } from '../l01/tunnelLayout.js';
+import { stream, setSeed } from '../core/rng.js';
+import { installCrashGuard } from '../core/crashGuard.js';
+import { backToMenuLink } from '../menu.js';
+
+// Tunnel look gym (#205): gyms/tunnel-look.html. One segment of Level 1 (the collapsed entrance stair,
+// the straight brick run and the painted junction) built by the game's own tunnel code, lit and posted
+// through the look kit (#180) exactly as Level 1 does (#216): violet-over-ultramarine ambient, the beat
+// lights with their visible cones, ultramarine haze, the 540-row LookPost chain. On top of that the
+// segment gets the board's two missing lights: a caged work lamp in the run (toggle) and a cold
+// storm-drain shaft, so warm and cold can both be judged.
+// Live controls: pixel filter, render scale (rows), texel density (32 vs 64 px/m), palette quantise,
+// fog density and colour, torch intensity and cone, work lamp, exposure, and BEFORE/AFTER (the old
+// tunnel materials vs the #216 sewer textures and dressing). Readout: FPS, draw calls, triangles.
+// Keys 1-4: the four framed reference cameras that match the shots on the #204 reference board.
+// Capture saves a PNG of the current view. Mouse-look on click, WASD to walk (no collisions).
+installCrashGuard();
+const q = new URLSearchParams(location.search);
+
+// ---- renderer, scene, camera: as Level 1 -----------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.info.autoReset = false;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(LOOK.render.fov, 1, LOOK.render.near, 120);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+scene.add(new THREE.HemisphereLight(LOOK.light.hemisphere.sky, LOOK.light.hemisphere.ground, 1.6));
+setSeed(101);
+const layout = layoutFor(stream('l01-layout'));
+const map = buildTunnelMap(scene, layout, { collapsed: true });
+map.collapse();                                       // the entrance stair has caved in (the first-attempt state)
+const beat = addBeatLights(scene, map);
+scene.fog = new THREE.FogExp2(LOOK.light.fog.color, 0.045);
+scene.background = new THREE.Color(LOOK.palette.ultramarineShadow.hex);
+
+// ---- the segment's extra lights: a caged work lamp in the run and a cold storm-drain shaft --------------
+const W = (x, y) => cellToWorld({ x, y });
+const lampAt = W(32, 5.6);
+const workLamp = new THREE.Group(); workLamp.name = 'work-lamp';
+{
+  const p = new THREE.Vector3(lampAt.x - 1.3, CEILING - 0.35, lampAt.z);   // hung on the west wall
+  const light = new THREE.PointLight(LOOK.light.practical.color, LOOK.light.practical.intensity, LOOK.light.practical.distance, LOOK.light.practical.decay);
+  light.position.copy(p);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: LOOK.palette.warmHot.hex, toneMapped: false }));
+  bulb.position.copy(p);
+  const cage = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.24), new THREE.MeshStandardMaterial({ color: '#3a2a1a', roughness: 0.9, wireframe: true }));
+  cage.position.copy(p);
+  const cone = lightVolume({ color: LOOK.palette.practicalWarm.hex, length: p.y, radiusTop: 0.12, radiusBottom: 1.5, opacity: 0.16 });
+  cone.position.copy(p);
+  workLamp.add(light, bulb, cage, cone);
+  scene.add(workLamp);
+}
+const drainAt = W(32, 7.7);
+{
+  const p = new THREE.Vector3(drainAt.x + 0.9, CEILING - 0.02, drainAt.z);   // a grate off-centre, east side of the run
+  const spot = new THREE.SpotLight(LOOK.palette.coldFill.hex, 60, 10, 0.5, 0.35, 1.3);
+  spot.position.copy(p); spot.target.position.set(p.x, 0, p.z); spot.name = 'storm-drain';
+  const grate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#141a40' }));
+  grate.rotation.x = Math.PI / 2; grate.position.copy(p).add(new THREE.Vector3(0, -0.01, 0));
+  const shaft = lightVolume({ color: LOOK.palette.moonShaft.hex, length: p.y, radiusTop: 0.45, radiusBottom: 0.55, opacity: 0.14, sides: 8 });
+  shaft.position.copy(p);
+  scene.add(spot, spot.target, grate, shaft);
+}
+addSewerVolumes(scene, beat);
+
+// ---- the torch (the game's flashlight, set up as in Level 1) --------------------------------------------
+const flashlight = new Flashlight(camera, { locked: false })   // the gym owns F (torch on/off via the Torch slider state);
+flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.light.angle = THREE.MathUtils.degToRad(30);
+
+// ---- materials: BEFORE (the old textures) vs AFTER (the #216 sewer textures and dressing) ----------------
+const meshes = { walls: scene.getObjectByName('l01-walls'), floor: scene.getObjectByName('l01-floor'), vault: scene.getObjectByName('l01-vault') };
+const dressing = scene.getObjectByName('sewer-dressing');
+const after = { walls: meshes.walls.material, floor: meshes.floor.material, vault: meshes.vault.material };
+// The old wall UVs ran v = height / 2 m; the new ones run 0..1 floor to vault, so the old brick repeats CEILING / 2 times up the wall.
+const before = { walls: pixelMaterial(brickTexture(), { repeat: [1, CEILING / 2] }), floor: pixelMaterial(floorTexture()), vault: pixelMaterial(vaultTexture()) };
+before.walls.side = THREE.DoubleSide;
+const baseRepeat = new Map();
+for (const set of [after, before]) for (const m of Object.values(set)) if (m.map) baseRepeat.set(m, m.map.repeat.clone());
+
+// ---- the picture chain: pixel pipeline + LookPost, as Level 1 ----------------------------------------------
+const state = {
+  pixel: !q.has('nopixel'), rows: Number(q.get('rows')) || LOOK.render.rows, texel: 32, quantise: true, fogDensity: 0.045, fogColor: LOOK.light.fog.color,
+  torch: q.get('torch') === '0' ? 0 : 46, torchCone: 30, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
+};
+const pixels = new PixelPipeline({ renderer, camera, rows: state.rows });
+const look = new LookPost(renderer, { managed: false, exposure: state.exposure });
+pixels.onResize((w, h) => look.setSize(w, h));
+document.body.style.background = LOOK.render.letterbox;
+
+function apply() {
+  // Materials.
+  const set = state.mode === 'before' ? before : after;
+  for (const k of Object.keys(meshes)) meshes[k].material = set[k];
+  if (dressing) dressing.visible = state.mode === 'after';
+  // Texel density: 64 px/m tiles every texture twice as often (half-size texels and bricks).
+  const k = state.texel / 32;
+  for (const m of Object.values(set)) if (m.map) { const r = baseRepeat.get(m); m.map.repeat.set(r.x * k, r.y * k); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.needsUpdate = true; }
+  // Pixel filter and render scale.
+  pixels.rows = state.rows; pixels.forcedScale = state.pixel ? null : 1; pixels.snap = state.pixel; pixels.resize();
+  // Palette quantise.
+  look.quantise = state.quantise;
+  // Fog, torch, lamp, exposure.
+  scene.fog.density = state.fogDensity; scene.fog.color.set(state.fogColor); scene.background.set(state.fogColor);
+  flashlight.baseIntensity = state.torch; if ((state.torch > 0) !== flashlight.on) flashlight.toggle();
+  flashlight.light.angle = THREE.MathUtils.degToRad(state.torchCone);
+  workLamp.visible = state.workLamp;
+  look.exposure = state.exposure;
+  syncPanel();
+}
+
+// ---- the four framed reference cameras (#204 board) ---------------------------------------------------------
+const CAMS = {
+  1: { name: '1 · Brick run (board A: warm torch-on-brick)', at: W(32, 3.35), look: [W(32, 10), 1.25] },
+  2: { name: '2 · Junction sign (board A: the gap shot at the heron mural)', at: W(32, 8.1), look: [W(32, 10.45), 1.6] },
+  3: { name: '3 · Storm drain (board B: cold shaft and wet concrete)', at: W(31.85, 6.15), look: [W(32.22, 7.7), 1.2] },
+  4: { name: '4 · Collapse in one key light (board C: near-black, one hard key)', at: W(32, 2.9), look: [W(32, 1.0), 0.8] },
+};
+let yaw = 0, pitch = 0;
+const pos = new THREE.Vector3();
+function setCam(n) {
+  const c = CAMS[n]; if (!c) return;
+  state.cam = n;
+  pos.set(c.at.x, LOOK.render.eye, c.at.z);
+  const [t, ty] = c.look, dx = t.x - pos.x, dz = t.z - pos.z;
+  yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(ty - LOOK.render.eye, Math.hypot(dx, dz));
+  syncPanel();
+}
+
+// ---- panel ---------------------------------------------------------------------------------------------------
+const css = document.createElement('style');
+css.textContent = `
+#tl-panel { position: fixed; right: 10px; top: 10px; width: 300px; background: #0c0b1ee6; color: #e0dcd0; font: 12px monospace; padding: 10px 12px; border: 1px solid #2a1a6a; line-height: 1.75; z-index: 3; }
+#tl-panel b { color: #f0b040; } #tl-panel input[type=range] { width: 130px; vertical-align: middle; }
+#tl-panel button { font: 12px monospace; background: #141a40; color: #e0dcd0; border: 1px solid #5a5ab0; padding: 2px 7px; cursor: pointer; margin: 1px 2px 1px 0; }
+#tl-panel button.on { background: #8a6010; border-color: #f0b040; color: #fff2c0; }
+#tl-read { position: fixed; left: 10px; top: 10px; color: #e0dcd0; font: 12px monospace; text-shadow: 0 0 3px #0c0b1e; white-space: pre; pointer-events: none; z-index: 3; }
+#tl-help { position: fixed; left: 10px; bottom: 40px; color: #8a88a8; font: 11px monospace; pointer-events: none; z-index: 3; }`;
+document.head.append(css);
+const panel = document.createElement('div'); panel.id = 'tl-panel';
+const slider = (id, label, min, max, step) => `${label} <input id="${id}" type="range" min="${min}" max="${max}" step="${step}"> <span id="${id}-v"></span><br>`;
+panel.innerHTML = `<b>TUNNEL LOOK GYM</b><br>
+Materials <button data-mode="before">BEFORE</button><button data-mode="after">AFTER</button><br>
+Camera <button data-cam="1">1</button><button data-cam="2">2</button><button data-cam="3">3</button><button data-cam="4">4</button><br>
+<label><input id="tl-pixel" type="checkbox"> pixel filter</label> · <label><input id="tl-quant" type="checkbox"> palette quantise</label><br>
+Render scale <button data-rows="360">360</button><button data-rows="540">540</button><button data-rows="720">720</button><br>
+Texel density <button data-texel="32">32 px/m</button><button data-texel="64">64 px/m</button><br>
+${slider('tl-fog', 'Fog density', 0, 0.12, 0.005)}Fog colour <input id="tl-fogc" type="color"><br>
+${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}
+<label><input id="tl-lamp" type="checkbox"> work lamp</label><br>
+${slider('tl-exp', 'Exposure', 0.5, 6, 0.1)}
+<button id="tl-capture" style="margin-top:6px">Capture PNG</button> <a id="tl-dl" style="color:#5aa0ff"></a>`;
+document.body.append(panel);
+const readEl = document.createElement('div'); readEl.id = 'tl-read'; document.body.append(readEl);
+const help = document.createElement('div'); help.id = 'tl-help';
+help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F torch · click to look, WASD to walk';
+document.body.append(help);
+document.body.append(backToMenuLink({ href: '../' }));
+const $ = (id) => document.getElementById(id);
+panel.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mode) state.mode = b.dataset.mode;
+  if (b.dataset.cam) { setCam(Number(b.dataset.cam)); return; }
+  if (b.dataset.rows) state.rows = Number(b.dataset.rows);
+  if (b.dataset.texel) state.texel = Number(b.dataset.texel);
+  if (b.id === 'tl-capture') { capture(); return; }
+  apply();
+});
+const bindRange = (id, key) => $(id).addEventListener('input', (e) => { state[key] = Number(e.target.value); apply(); });
+bindRange('tl-fog', 'fogDensity'); bindRange('tl-torch', 'torch'); bindRange('tl-cone', 'torchCone'); bindRange('tl-exp', 'exposure');
+$('tl-fogc').addEventListener('input', (e) => { state.fogColor = e.target.value; apply(); });
+$('tl-pixel').addEventListener('change', (e) => { state.pixel = e.target.checked; apply(); });
+$('tl-quant').addEventListener('change', (e) => { state.quantise = e.target.checked; apply(); });
+$('tl-lamp').addEventListener('change', (e) => { state.workLamp = e.target.checked; apply(); });
+function syncPanel() {
+  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === state.mode || Number(b.dataset.cam) === state.cam || Number(b.dataset.rows) === state.rows || Number(b.dataset.texel) === state.texel);
+  $('tl-pixel').checked = state.pixel; $('tl-quant').checked = state.quantise; $('tl-lamp').checked = state.workLamp;
+  for (const [id, key, f] of [['tl-fog', 'fogDensity', 3], ['tl-torch', 'torch', 0], ['tl-cone', 'torchCone', 0], ['tl-exp', 'exposure', 1]]) { $(id).value = state[key]; $(`${id}-v`).textContent = Number(state[key]).toFixed(f); }
+  $('tl-fogc').value = new THREE.Color(state.fogColor).getHexString().replace(/^/, '#');
+}
+function capture() {
+  const url = renderer.domElement.toDataURL('image/png');
+  const a = $('tl-dl'); a.href = url; a.download = `tunnel-look-cam${state.cam}-${state.mode}.png`; a.textContent = 'saved';
+  a.click();
+  return url;
+}
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+  const k = e.code;
+  if (/^Digit[1-4]$/.test(k)) { setCam(Number(k.slice(-1))); return; }
+  if (k === 'KeyB') state.mode = state.mode === 'before' ? 'after' : 'before';
+  else if (k === 'KeyP') state.pixel = !state.pixel;
+  else if (k === 'KeyQ') state.quantise = !state.quantise;
+  else if (k === 'KeyL') state.workLamp = !state.workLamp;
+  else if (k === 'KeyF') { state.torch = state.torch > 0 ? 0 : 46; }
+  else { keys.add(k); return; }
+  apply();
+});
+const keys = new Set();
+addEventListener('keyup', (e) => keys.delete(e.code));
+renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock?.());
+addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  yaw -= e.movementX * 0.0022; pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.0022));
+});
+
+// ---- loop + readout -------------------------------------------------------------------------------------------
+const clock = new THREE.Clock();
+let fps = 60;
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+  fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.08;
+  const fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  if (fwd || side) { pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * 2.2 * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * 2.2 * dt; }
+  camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  flashlight.update(dt);
+  renderer.info.reset();
+  pixels.frame(() => look.render(scene, camera));
+  const i = renderer.info.render;
+  readEl.textContent = `${CAMS[state.cam]?.name ?? 'free camera'}\n${state.mode.toUpperCase()} · ${Math.round(fps)} FPS · ${i.calls} draw calls · ${i.triangles.toLocaleString()} triangles\n` +
+    `${pixels.width}×${pixels.height} render${state.pixel ? '' : ' (pixel filter off)'} · ${state.texel} px/m · quantise ${state.quantise ? 'on' : 'off'} · exposure ${state.exposure}`;
+}
+setCam(state.cam);
+apply();
+renderer.setAnimationLoop(frame);
+window.__look = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };

@@ -13,6 +13,7 @@ export default defineConfig({
         creatureGym: fileURLToPath(new URL('./gyms/creature.html', import.meta.url)),
         audioL01: fileURLToPath(new URL('./gyms/audio-l01.html', import.meta.url)), // #183 listening page
         saveGym: fileURLToPath(new URL('./gyms/save.html', import.meta.url)),
+        tunnelLookGym: fileURLToPath(new URL('./gyms/tunnel-look.html', import.meta.url)),   // #205
         tunnelCreatureGym: fileURLToPath(new URL('./gyms/tunnel-creature.html', import.meta.url)),   // #189
       },
     },

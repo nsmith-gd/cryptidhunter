@@ -60,8 +60,9 @@ export function onStairBox(box, p) {
 
 export class Footsteps {
   /** ctx: () => AudioContext | null (shared with the rest of the level's sound); base: the app's base URL. */
-  constructor({ ctx, base = '/', rand = Math.random } = {}) {
-    this.ctx = ctx; this.base = base; this.rand = rand;
+  constructor({ ctx, dest = null, base = '/', rand = Math.random } = {}) {
+    // dest: () => the node to play into (a mixer bus), else the speakers
+    this.ctx = ctx; this.dest = dest; this.base = base; this.rand = rand;
     this.clips = {};          // key → { buffer, slices } once loaded
     this.loading = null;
     this.acc = 0; this.moving = false;
@@ -74,7 +75,7 @@ export class Footsteps {
   load() {
     if (this.loading) return this.loading;
     const c = this.ctx(); if (!c) return null;
-    this.out = c.createGain(); this.out.gain.value = 1; this.out.connect(c.destination);
+    this.out = c.createGain(); this.out.gain.value = 1; this.out.connect(this.dest?.() ?? c.destination);
     this.loading = Promise.all(Object.entries(FOOTSTEP_CUES).map(async ([key, d]) => {
       try {
         const res = await fetch(`${this.base}audio/l01/${d.cue}/${d.file}.ogg`);

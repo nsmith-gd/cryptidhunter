@@ -21,7 +21,7 @@ try {
     const L = window.__l01;
     Object.defineProperty(L.input, 'locked', { get: () => true, set() {}, configurable: true });
     for (const e of document.querySelectorAll('.l01-screen, #l01-overlay, #back-to-menu')) e.style.display = 'none';
-    await L.footsteps.load();
+    L.sound.unlock(); for (let i = 0; i < 100 && !L.sound.ctx; i++) await new Promise((r) => setTimeout(r, 50)); await L.footsteps.load();
   });
   console.log('clips', await pg.evaluate(() => Object.keys(window.__l01.footsteps.clips).join(',')));
   const cue = () => pg.evaluate(() => document.querySelector('#l01-audio-debug')?.textContent ?? '');
@@ -61,6 +61,7 @@ try {
   const still = await pg.evaluate(async () => { const n = window.__l01.footsteps.steps; await new Promise((r) => setTimeout(r, 1500)); return window.__l01.footsteps.steps - n; });
   console.log(still === 0 ? 'ok  ' : 'FAIL', 'standing still: no steps', still); if (still) fail++;
   // Records: each gait at its in-tunnel speed, rendered offline from the same slices, stride, pitch and level spread as play().
+  await pg.waitForFunction(() => Object.keys(window.__l01.footsteps.clips).length === 5, null, { timeout: 30000 });
   const SPEED = { walk: 2.0, crouch: 1.0, sprint: 3.7, stair: 2.0, wet: 1.4 };
   for (const [gait, speed] of Object.entries(SPEED)) {
     const b64 = await pg.evaluate(async ({ gait, speed }) => {

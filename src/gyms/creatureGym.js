@@ -1,10 +1,14 @@
 import { requestLockSafely, installCrashGuard } from '../core/crashGuard.js';   // #112
 import * as THREE from 'three';
-import { pixelMaterial, metalTexture } from '../art/pixelTex.js';
+import { pixelMaterial, pixelTexture, metalTexture } from '../art/pixelTex.js';
 import { Flashlight } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
-import { brickTexture, floorTexture, vaultTexture } from '../l01/tunnelMap.js';
+import { floorTexture, vaultTexture } from '../l01/tunnelMap.js';
 import { CANDIDATES, buildCandidate } from '../l01/creatureCandidates.js';
+import { LOOK, LookPost } from '../art/look.js';
+import { bandSpotFalloff, fadingBandedVolume } from '../art/bandedLights.js';
+import { lightVolume } from '../art/look.js';
+bandSpotFalloff(4);   // #196: lamp pools and the torch in hard posterised rings
 
 // Creature lookdev gym (#173): gyms/creature.html. A short straight slice of the Level 1 tunnel with
 // the three lighting setups from the L01 beats, for judging the tunnel-creature candidates (#172) the
@@ -16,10 +20,14 @@ import { CANDIDATES, buildCandidate } from '../l01/creatureCandidates.js';
 // click the view for mouse-look (Esc to release); the panel has the same plus distance (3-25 m) and
 // fog density. The readout: candidate, distance, triangles, and whether each diagnostic feature is
 // visible from the camera (in view, not hidden behind the body or a wall) and how big it is on screen.
-// URL: ?c=a|b|c &light=pump|grate|dark &pose=idle|flee &d=8 &fog=0.035 &nopixel &torch=0|1
+// URL: ?c=a|b|c &light=pump|grate|dark &pose=idle|flee|warn|charge|swipe|duck &d=8 &fog=0.035 &nopixel &torch=0|1
 // Window hook for captures: __gym.set({ c, light, pose, d, fog, torch, pixel }), __gym.readout().
 
 const q = new URLSearchParams(location.search);
+// #201 body language: warn (the rear-up before a charge), charge, swipe, duck (ducking away). They play
+// their motion here (the hiss shiver, the arm sweeping across); clicking a pose again replays it.
+const POSES = ['idle', 'flee', 'warn', 'charge', 'swipe', 'duck'];
+const MOVING = new Set(['warn', 'charge', 'swipe', 'duck']);
 const CEIL = 3.2, HALF = 2, LEN = 40;          // tunnel width 4 m, as in Level 1
 const EYE = 1.6;
 const HAZE = 0x1a1f28;                         // the L01 beat fog colour
@@ -35,12 +43,49 @@ const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 120);
 camera.rotation.order = 'YXZ';
 camera.position.set(0, EYE, 0);
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0x46506a, 0x120c08, 0.22));   // the tunnel's base ambient (L01)
+const baseAmbient = new THREE.HemisphereLight(0x46506a, 0x120c08, 0.22); scene.add(baseAmbient);   // the tunnel's base ambient (L01; off under the sheet rig)
 const pixels = new PixelPipeline({ renderer, camera });
+// The look's picture chain (#196 grade): the sheet rig renders through it, as Level 1 does (#216).
+const look = new LookPost(renderer, { managed: false, exposure: 3.6 });
+pixels.onResize((w, h) => look.setSize(w, h));
+
+// ---- the capture wall (#196 step 2): the bible's old brick, desaturated and darkened (#6a2a1a lit,
+// umber and ultramarine in the breaks), floor-to-vault in one tile so the grime sits low on the wall:
+// blocky 2-6 texel damp and soot clumps, thickest at the floor. 16 texels/m like the Level 1 brick.
+// Local to the creature scene: the shared tunnel material set (#206) owns the Level 1 brick.
+function captureBrickTexture() {
+  // Round 3 (#219): brick and rust, not pink: #6a2a1a bodies with rust-brown variants, lit edges up to
+  // #8a4a2a, 1-texel #141a40 mortar; grime only in the bottom 30% and at the corners.
+  return pixelTexture('cg-brick-r3', 32, 52, (g, px, r, w, h) => {
+    g.fillStyle = '#141a40'; g.fillRect(0, 0, w, h);                       // 1-texel ultramarine mortar
+    const pal = ['#6a2a1a', '#6a2a1a', '#5a2a18', '#6a3a22', '#4a2a1a'];
+    const accent = '#7a3a22';                                              // a rusty brick now and then
+    for (let row = 0; row < 13; row++) {
+      const off = row % 2 ? 4 : 0;
+      for (let b = -1; b < 4; b++) {
+        const x0 = b * 8 + off, y0 = row * 4, c = r() < 0.05 ? accent : pal[Math.floor(r() * pal.length)];
+        for (let y = 0; y < 3; y++) for (let x = 0; x < 7; x++) px(x0 + x, y0 + y, c);
+        for (let x = 0; x < 6; x++) px(x0 + x, y0, '#8a4a2a');             // 1-texel lit top edge (rust)
+        for (let x = 1; x < 7; x++) px(x0 + x, y0 + 2, '#3a2a1a');         // umber underside
+        if (r() < 0.3) px(x0 + 1 + Math.floor(r() * 5), y0 + 1, '#3a2a1a'); // chips
+      }
+    }
+    // Grime: blocky clumps low on the wall (bottom 0.9 m), thicker toward the floor.
+    const grime = ['#2a2018', '#1e1a2a', '#3a2a1a', '#241c30'];
+    for (let i = 0; i < 34; i++) {
+      const bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 3);
+      const y = h - 1 - Math.floor(Math.pow(r(), 1.8) * 15), x = Math.floor(r() * w), c = grime[Math.floor(r() * grime.length)];   // bottom 30% (15 of 52 rows)
+      for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) if (y - yy >= 0) px(x + xx, y - yy, c);
+    }
+    for (let x = 0; x < w; x++) { px(x, h - 1, '#1e1a2a'); if (r() < 0.6) px(x, h - 2, '#2a2018'); }   // the wet tide line at the floor
+    // Edges: a blocky soot band along the vault corner (the top row of bricks), thin and broken.
+    for (let x = 0; x < w; x++) if (r() < 0.45) { px(x, 1, '#241c30'); if (r() < 0.4) px(x, 2, '#241c30'); }
+  }, { seed: 196 });
+}
 
 // ---- the tunnel slice: brick walls, concrete floor and vault, running ahead (-Z) -----------------
 {
-  const brick = pixelMaterial(brickTexture(), { repeat: [LEN / 2, CEIL / 2] });
+  const brick = pixelMaterial(captureBrickTexture(), { repeat: [LEN / 2, 1] });
   const floor = pixelMaterial(floorTexture(), { repeat: [2, LEN / 2] });
   const vault = pixelMaterial(vaultTexture(), { repeat: [2, LEN / 2] });
   const add = (geo, mat, p, r) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); m.receiveShadow = true; scene.add(m); return m; };
@@ -48,8 +93,8 @@ const pixels = new PixelPipeline({ renderer, camera });
   add(new THREE.PlaneGeometry(2 * HALF, LEN), vault, [0, CEIL, -LEN / 2 + 4], [Math.PI / 2, 0, 0]);
   add(new THREE.PlaneGeometry(LEN, CEIL), brick, [-HALF, CEIL / 2, -LEN / 2 + 4], [0, Math.PI / 2, 0]);
   add(new THREE.PlaneGeometry(LEN, CEIL), brick, [HALF, CEIL / 2, -LEN / 2 + 4], [0, -Math.PI / 2, 0]);
-  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(brickTexture(), { repeat: [2, 1.6] }), [0, CEIL / 2, -LEN + 4], [0, 0, 0]);
-  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(brickTexture(), { repeat: [2, 1.6] }), [0, CEIL / 2, 4], [0, Math.PI, 0]);
+  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(captureBrickTexture(), { repeat: [2, 1] }), [0, CEIL / 2, -LEN + 4], [0, 0, 0]);
+  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(captureBrickTexture(), { repeat: [2, 1] }), [0, CEIL / 2, 4], [0, Math.PI, 0]);
 }
 const walls = scene.children.filter((o) => o.isMesh);
 
@@ -85,28 +130,54 @@ for (const r of Object.values(rigs)) scene.add(r);
   rigs.grate.userData.place = (z) => rigs.grate.position.set(0, 0, z);
 }
 rigs.dark.userData.place = () => {};
-// Sheet (#190): the fixed look-bible rig for the turnaround captures, the same every art round so
-// rounds compare side by side. Violet hemisphere ambient, a cold fluorescent key low from the front
-// left, a sodium work lamp behind and right of the creature for the rim, its light cone as additive
-// geometry, ultramarine haze. Torch off.
+// Sheet (#190, night grade #196): the fixed look-bible rig for the turnaround captures, the same every
+// art round so rounds compare side by side. Night rig: violet-over-ultramarine ambient, a cold
+// fluorescent key from the front left that puts most of the frame in the blues, ultramarine haze and
+// walls. The sodium work lamp behind and right of the creature is the only warm pool: a shaded spot
+// with its hard additive cone. Rendered through the look's post chain (bloom on emitters, 5-bit Bayer).
 {
-  const hemi = new THREE.HemisphereLight(0x2a1a6a, 0x141a40, 0.5);
-  const key = new THREE.DirectionalLight(0x8090d0, 2.2); key.position.set(-3, 1.4, 3); key.castShadow = true;
+  const P = LOOK.palette;
+  const hemi = new THREE.HemisphereLight(P.violetAmbient.hex, P.ultramarineShadow.hex, 1.4);
+  const key = new THREE.DirectionalLight(P.coldFill.hex, 1.6); key.position.set(-3, 1.6, 3); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
-  const sodium = new THREE.PointLight(0xf0b040, 16, 9, 2); sodium.position.set(1.0, 2.6, -1.0);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: 0xfff2c0 })); bulb.position.copy(sodium.position);
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9, side: THREE.DoubleSide }));
+  const wash = new THREE.DirectionalLight(P.coldFill.hex, 0.35); wash.position.set(2.5, 3, 6);   // cold key raking the left wall down the tunnel (#219: halved; the tubes carry the far end)
+  const sodium = new THREE.SpotLight(P.practicalWarm.hex, 30, 9, THREE.MathUtils.degToRad(30), 1, 2);   // penumbra 1: four even rings
+  sodium.position.set(1.0, 2.7, -1.0); sodium.target.position.set(1.0, 0, -1.0); sodium.castShadow = true;
+  // #219: the bulb core lands on #fff2c0 after the post's exposure and ACES (set in linear, pre-compensated
+  // like the creature's eyes), never #ffffff.
+  const bulbMat = new THREE.MeshBasicMaterial({ toneMapped: false }); bulbMat.color.setRGB(1.2, 0.62, 0.17);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), bulbMat); bulb.position.set(1.0, 2.62, -1.0);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 8, 1, true), new THREE.MeshStandardMaterial({ color: P.umberShadow.hex, roughness: 0.9, side: THREE.DoubleSide }));
   shade.position.set(1.0, 2.68, -1.0);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xc89a20, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
-  cone.position.set(1.0, 2.6 - 1.3, -1.0);
-  rigs.sheet.add(hemi, key, key.target, sodium, bulb, shade, cone);
-  rigs.sheet.userData.place = (z) => { rigs.sheet.position.set(0, 0, z); key.target.position.set(0, 1, 0); };
+  // #219: the lamp cone as the Zellers lamp: #c89a20 in the throat stepping to #8a6010, 0.075 at the source (about 0.25 on screen after the post's exposure)
+  // and fading to nothing before the floor, in hard bands the dither breaks up.
+  const cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, length: 2.62, radiusTop: 0.14, radiusBottom: 1.4, opacity: 0.075, sides: 10 }, 5);
+  cone.position.set(1.0, 2.66, -1.0);
+  // #219: a real cold source down the tunnel instead of a soft blue glow: two hard-edged fluorescent tubes
+  // on the vault (#d8e4ff emitters) each with a cold light and a straight-sided additive shaft, at 5 m and
+  // 11 m behind the creature, so the corridor steps back through the #141a40 haze in value planes.
+  const tubes = new THREE.Group(); tubes.name = 'fluorescents';
+  for (const [dz, power] of [[-5, 6], [-11, 5]]) {
+    const tubeMat = new THREE.MeshBasicMaterial({ toneMapped: false }); tubeMat.color.setRGB(0.3, 0.36, 0.62);   // #d8e4ff-ish after the post
+    const tube = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.2), tubeMat); tube.position.set(-0.9, CEIL - 0.06, dz);
+    const fix = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 1.3), new THREE.MeshStandardMaterial({ color: P.lavenderAppliance.hex, roughness: 0.9 })); fix.position.set(-0.9, CEIL - 0.02, dz);
+    const light = new THREE.PointLight(P.coldFill.hex, power, 7, 2); light.position.set(-0.9, CEIL - 0.3, dz);
+    const shaft = lightVolume({ color: P.moonShaft.hex, length: CEIL - 0.08, radiusTop: 0.42, radiusBottom: 0.48, opacity: 0.12, sides: 4 });
+    shaft.rotation.y = Math.PI / 4; shaft.scale.set(0.35, 1, 1.6); shaft.position.set(-0.9, CEIL - 0.08, dz);
+    tubes.add(tube, fix, light, shaft);
+  }
+  rigs.sheet.add(hemi, key, key.target, wash, wash.target, sodium, sodium.target, bulb, shade, cone, tubes);
+  rigs.sheet.userData.place = (z) => { rigs.sheet.position.set(0, 0, z); key.target.position.set(0, 1, 0); wash.target.position.set(0, 0, -6); };
 }
 
 // ---- the torch (the game's own flashlight, set up as in Level 1) ----------------------------------
 const lockState = { locked: true };              // F always works here (not only under pointer lock)
 const flashlight = new Flashlight(camera, lockState);
-flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.light.angle = THREE.MathUtils.degToRad(30);
+flashlight.batteryLife = Infinity; flashlight.baseIntensity = 18;   // under the post chain's exposure: the eyes stay the brightest point
+// #196: the bible torch: a #fff2c0 hotspot in a hard 22 deg cone with a 12 deg core (banded by bandSpotFalloff).
+flashlight.light.color.set(LOOK.palette.warmHot.hex);
+flashlight.light.angle = THREE.MathUtils.degToRad(LOOK.light.flashlight.outerDeg);
+flashlight.light.penumbra = 1 - LOOK.light.flashlight.innerDeg / LOOK.light.flashlight.outerDeg;
 
 // ---- apply state ------------------------------------------------------------------------------------
 function apply() {
@@ -117,8 +188,8 @@ function apply() {
   m.userData.setPose(state.pose);
   for (const [k, r] of Object.entries(rigs)) { r.visible = k === state.light; r.userData.place(-state.d); }
   scene.fog.density = state.fog;
-  const haze = state.light === 'sheet' ? 0x141a40 : HAZE;       // bible ultramarine haze for the sheet rig
-  scene.fog.color.setHex(haze); scene.background.setHex(haze);
+  const haze = state.light === 'sheet' ? LOOK.palette.ultramarineShadow.hex : HAZE;       // bible ultramarine haze for the sheet rig
+  scene.fog.color.set(haze); scene.background.set(haze); baseAmbient.visible = state.light !== 'sheet';
   m.rotation.y = Math.PI + (state.turn ?? 0);                    // turnaround: 0 front, 45 three-quarter, 90 side (degrees in ?turn=)
   pixels.forcedScale = state.pixel ? null : 1; pixels.snap = state.pixel; pixels.resize();
   syncPanel();
@@ -174,7 +245,7 @@ const panel = document.createElement('div'); panel.id = 'cg-panel';
 panel.innerHTML = `<b>CREATURE LOOKDEV GYM</b><br>
 Candidate <span id="cg-c">${Object.keys(CANDIDATES).map((id) => `<button data-c="${id}">${id.toUpperCase()}</button>`).join('')}</span><br>
 Lighting <span id="cg-l"><button data-l="pump">pump</button><button data-l="grate">grate</button><button data-l="dark">dark</button><button data-l="sheet">sheet</button></span><br>
-Pose <span id="cg-p"><button data-p="idle">idle</button><button data-p="flee">flee</button></span><br>
+Pose <span id="cg-p">${POSES.map((p) => `<button data-p="${p}">${p}</button>`).join('')}</span><br>
 Distance <input id="cg-d" type="range" min="3" max="25" step="0.5"> <span id="cg-dv"></span><br>
 Fog <input id="cg-f" type="range" min="0" max="0.12" step="0.005"> <span id="cg-fv"></span><br>
 <label><input id="cg-x" type="checkbox"> pixel-art filter</label> · <label><input id="cg-t" type="checkbox"> torch (F)</label>`;
@@ -189,7 +260,7 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.c) state.c = b.dataset.c;
   if (b.dataset.l) state.light = b.dataset.l;
-  if (b.dataset.p) state.pose = b.dataset.p;
+  if (b.dataset.p) { state.pose = b.dataset.p; creature().userData.setPose('idle'); }   // (re)start its motion
   apply();
 });
 $('cg-d').addEventListener('input', (e) => { state.d = Number(e.target.value); apply(); });
@@ -207,7 +278,7 @@ addEventListener('keydown', (e) => {
   const k = e.code;
   if (k === 'Digit1' || k === 'Digit2' || k === 'Digit3') state.c = 'abc'[Number(k.slice(-1)) - 1];
   else if (k === 'KeyY') state.turn += Math.PI / 4;
-  else if (k === 'KeyP') state.pose = state.pose === 'idle' ? 'flee' : 'idle';
+  else if (k === 'KeyP') state.pose = POSES[(POSES.indexOf(state.pose) + 1) % POSES.length];
   else if (k === 'KeyL') state.light = { pump: 'grate', grate: 'dark', dark: 'sheet', sheet: 'pump' }[state.light];
   else if (k === 'KeyX') state.pixel = !state.pixel;
   else if (k === 'BracketLeft') state.d -= 1;
@@ -231,7 +302,8 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   flashlight.update(dt);
-  pixels.frame(() => renderer.render(scene, camera));
+  if (MOVING.has(state.pose)) creature().userData.animate(dt, 0, state.pose);   // #201
+  pixels.frame(() => (state.light === 'sheet' ? look.render(scene, camera) : renderer.render(scene, camera)));
   const r = readout();
   readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.torch ? ' · torch on' : ''}\n` +
     r.features.map((f) => `<span class="${f.visible ? 'y' : 'n'}">${f.visible ? '✔' : '✘'} ${f.name}</span>  ${f.visible ? `${f.partsSeen} parts · ${f.px} px` : 'not visible'}`).join('\n');
@@ -250,4 +322,6 @@ window.__gym = {
     if (o.yaw != null) yaw = o.yaw; if (o.pitch != null) pitch = o.pitch;
     apply(); frame(); return readout();
   },
+  /** #201 run the current pose's motion for secs (fixed steps), e.g. to catch the swipe mid-sweep. */
+  animate(secs, restart = true) { const m = creature(); if (restart) { m.userData.setPose('idle'); m.userData.setPose(state.pose); } for (let t = 0; t < secs; t += 1 / 60) m.userData.animate(1 / 60, 0, state.pose); pixels.frame(() => renderer.render(scene, camera)); return readout(); },
 };
