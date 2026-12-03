@@ -2,13 +2,18 @@
 // neither in the address none of this code runs. It only reads: frame timings, CPU time in update and render,
 // and the domain events the page reports (evidence, economy). It never writes game state.
 //
-// Per frame it does constant work: three numbers into fixed-size ring buffers (Float32Array) and a compare
-// against the stall line. Percentiles are only worked out when the panel refreshes (twice a second) or on export.
-// Times are monotonic ms from the start of recording (performance.now()).
+// Per frame it does constant work: a few numbers into fixed-size ring buffers and a compare against the stall
+// line. Percentiles are only worked out when the panel refreshes (twice a second) or on export.
+// Times are monotonic ms from the start of recording (performance.now(), carried across a retry reload).
+//
+// #282 Every frame is tagged with a segment (what part of the level, or which transition, it belongs to), the
+// recording can be staged in sessionStorage across a reload (so a retry keeps its run ID), and transitions
+// (loading, collapse, retry) are timed as spans of their own.
 
-export const SCHEMA_VERSION = '1.0.0';
+export const SCHEMA_VERSION = '1.1.0';
 export const STALL_MS = 100;            // a frame interval over this is a stall
 export const BUDGET_MS = 1000 / 75;     // 13.33 ms: the frame budget the panel compares against
+export const HZ60_MS = 1000 / 60;
 
 /** Nearest-rank percentile of a numeric array-like (p in 0..100); null when empty. */
 export function percentile(values, p) {
@@ -17,37 +22,45 @@ export function percentile(values, p) {
   const s = Float64Array.from(values).sort();
   return s[Math.min(n - 1, Math.max(0, Math.ceil((p / 100) * n) - 1))];
 }
-const round = (v, d = 3) => (Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
+export const round = (v, d = 3) => (Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
 const newRunId = () => `${Date.now().toString(36)}-${Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, '0')}`;
 
 export class FrameRecorder {
-  /** { maxFrames = 36000 (10 min at 60 Hz), maxEvents = 20000, maxStalls = 1000, runId?, now? } */
-  constructor({ maxFrames = 36000, maxEvents = 20000, maxStalls = 1000, runId = null, now = () => performance.now(), meta = {} } = {}) {
+  /** { maxFrames = 36000 (10 min at 60 Hz), maxEvents = 20000, maxStalls = 1000, segments = ['active'], playSegments, runId?, now? } */
+  constructor({ maxFrames = 36000, maxEvents = 20000, maxStalls = 1000, runId = null, now = () => performance.now(), meta = {},
+    segments = ['active'], playSegments = null, transitionSegments = [] } = {}) {
     this.maxFrames = maxFrames; this.maxEvents = maxEvents; this.maxStalls = maxStalls;
     this.now = now; this.meta = meta;
+    this.segments = segments; this.segIndex = Object.fromEntries(segments.map((s, i) => [s, i]));
+    this.playSegments = new Set(playSegments ?? segments); this.transitionSegments = new Set(transitionSegments);
     this.runId = runId ?? newRunId();
     this.interval = new Float32Array(maxFrames);   // ms between frame starts
     this.update = new Float32Array(maxFrames);     // CPU ms in the sim update(s) this frame
     this.render = new Float32Array(maxFrames);     // CPU ms in present/render this frame
     this.at = new Float32Array(maxFrames);         // t_ms of the frame start
+    this.seg = new Uint8Array(maxFrames);          // segment index of the frame
     this.writes = 0;
     this.stalls = []; this.stallsDropped = 0;
     this.events = []; this.eventsDropped = 0; this.nextEvent = 1;
     this.recording = false; this.startedAt = null; this.stoppedAt = null; this.startedUtc = null; this.gaps = 0;
+    this.offset = 0;                               // ms of the run recorded on earlier pages (a retry reload)
+    this.pages = 1; this.interruptions = [];
+    this.segment = segments[0]; this.transitions = []; this._open = null;
     this.lastFrame = null; this.skipNext = false;
     this._upd = 0; this._rnd = 0;
     this.longTasks = this._observeLongTasks();
   }
 
-  get elapsedMs() { return this.startedAt == null ? 0 : (this.stoppedAt ?? this.now()) - this.startedAt; }
-  tMs(t = this.now()) { return this.startedAt == null ? 0 : t - this.startedAt; }
+  get elapsedMs() { return this.startedAt == null ? this.offset : this.offset + (this.stoppedAt ?? this.now()) - this.startedAt; }
+  tMs(t = this.now()) { return this.startedAt == null ? this.offset : this.offset + t - this.startedAt; }
 
   start() {
     if (this.recording) return;
-    if (this.startedAt == null) { this.startedAt = this.now(); this.startedUtc = new Date().toISOString(); }
-    else this.gaps++;
+    if (this.startedAt == null) { this.startedAt = this.now(); this.startedUtc ??= new Date().toISOString(); }
+    else { this.gaps++; this.offset = this.elapsedMs; this.startedAt = this.now(); }
     this.stoppedAt = null; this.recording = true; this.lastFrame = null;
     this.event('recording_started', { gap: this.gaps > 0 });
+    if (this.transitionSegments.has(this.segment) && !this._open) this._openTransition(this.segment, 'recording started during it');
   }
   stop() {
     if (!this.recording) return;
@@ -58,6 +71,25 @@ export class FrameRecorder {
 
   /** The next frame interval spans time the page wasn't drawing (tab hidden): don't count it. */
   gap(reason) { this.skipNext = true; this.lastFrame = null; if (this.recording) this.event('frame_gap', { reason }); }
+
+  /** What the frames from now on belong to. Transitions (loading, collapse, retry) are timed as spans. */
+  setSegment(name) {
+    if (name === this.segment || !(name in this.segIndex)) return;
+    const from = this.segment; this.segment = name;
+    if (this._open && this._open.kind !== name) this._closeTransition();
+    if (this.transitionSegments.has(name) && !this._open) this._openTransition(name);
+    if (this.recording) this.event('segment_change', { from, to: name });
+  }
+  _openTransition(kind, note = null) {
+    if (!this.recording) return;
+    this._open = { kind, start_t_ms: round(this.tMs(), 1), end_t_ms: null, duration_ms: null, pages: 1, note };
+    this.transitions.push(this._open);
+  }
+  _closeTransition() {
+    const o = this._open; this._open = null;
+    if (!o) return;
+    o.end_t_ms = round(this.tMs(), 1); o.duration_ms = round(o.end_t_ms - o.start_t_ms, 1);
+  }
 
   // ---- per frame: constant work only ----
   frameStart(t = this.now()) {
@@ -73,11 +105,11 @@ export class FrameRecorder {
   frameEnd() {
     if (!this.recording || this._pending == null) return;
     const iv = this._pending, i = this.writes % this.maxFrames;
-    this.interval[i] = iv; this.update[i] = this._upd; this.render[i] = this._rnd; this.at[i] = this.tMs(this._t);
+    this.interval[i] = iv; this.update[i] = this._upd; this.render[i] = this._rnd; this.at[i] = this.tMs(this._t); this.seg[i] = this.segIndex[this.segment];
     this.writes++;
     this._pending = null;
     if (iv > STALL_MS) {
-      const s = { t_ms: round(this.tMs(this._t), 1), interval_ms: round(iv, 2), update_ms: round(this._upd, 2), render_ms: round(this._rnd, 2) };
+      const s = { t_ms: round(this.tMs(this._t), 1), interval_ms: round(iv, 2), update_ms: round(this._upd, 2), render_ms: round(this._rnd, 2), segment: this.segment };
       if (this.stalls.length < this.maxStalls) this.stalls.push(s); else this.stallsDropped++;
     }
   }
@@ -87,7 +119,7 @@ export class FrameRecorder {
     if (!this.recording && type !== 'recording_stopped') return null;
     if (this.events.length >= this.maxEvents) { this.eventsDropped++; return null; }
     const id = `${this.runId}-e${this.nextEvent++}`;
-    this.events.push({ event_id: id, t_ms: round(this.tMs(), 2), category, type, data });
+    this.events.push({ event_id: id, t_ms: round(this.tMs(), 2), segment: this.segment, category, type, data });
     return id;
   }
 
@@ -101,7 +133,7 @@ export class FrameRecorder {
         if (!this.recording) return;
         for (const e of l.getEntries()) {
           lt.count++; lt.total_ms += e.duration; lt.max_ms = Math.max(lt.max_ms, e.duration);
-          if (lt.list.length < 500) lt.list.push({ t_ms: round(this.tMs(e.startTime), 1), duration_ms: round(e.duration, 1) }); else lt.dropped++;
+          if (lt.list.length < 500) lt.list.push({ t_ms: round(this.tMs(e.startTime), 1), duration_ms: round(e.duration, 1), segment: this.segment }); else lt.dropped++;
         }
       }).observe({ type: 'longtask', buffered: false });
     } catch (e) { return { supported: false, reason: `longtask observer failed: ${e.message}`, count: null, total_ms: null, max_ms: null, list: null }; }
@@ -113,7 +145,7 @@ export class FrameRecorder {
   /** The last n kept values of a ring (oldest first). */
   tail(arr, n = this.frameCount) {
     n = Math.min(n, this.frameCount);
-    const out = new Float32Array(n), end = this.writes;
+    const out = new arr.constructor(n), end = this.writes;
     for (let k = 0; k < n; k++) out[k] = arr[(end - n + k) % this.maxFrames];
     return out;
   }
@@ -121,33 +153,49 @@ export class FrameRecorder {
   live(window = 600) {
     const iv = this.tail(this.interval, window);
     let worst = 0; for (const v of iv) if (v > worst) worst = v;
-    return { frames: this.writes, p95: percentile(iv, 95), worst: iv.length ? worst : null, stalls: this.stalls.length + this.stallsDropped, events: this.events.length };
+    return { frames: this.writes, p95: percentile(iv, 95), worst: iv.length ? worst : null, stalls: this.stalls.length + this.stallsDropped, events: this.events.length, segment: this.segment };
   }
 
-  /** Everything worked out at once: only on export. */
-  summary() {
-    const dist = (a) => (a.length ? { count: a.length, p50_ms: round(percentile(a, 50)), p95_ms: round(percentile(a, 95)), p99_ms: round(percentile(a, 99)), max_ms: round(Math.max(...a)) } : { count: 0, p50_ms: null, p95_ms: null, p99_ms: null, max_ms: null });
-    const iv = this.tail(this.interval), up = this.tail(this.update), rn = this.tail(this.render);
-    const cpu = iv.map((_, k) => up[k] + rn[k]);
-    const over = iv.length ? iv.filter((v) => v > BUDGET_MS).length / iv.length * 100 : null;
-    const lt = this.longTasks;
+  /** The kept frames as columns, oldest first. */
+  frames() { return { interval: this.tail(this.interval), update: this.tail(this.update), render: this.tail(this.render), at: this.tail(this.at), seg: this.tail(this.seg) }; }
+
+  // ---- staging across a reload (sessionStorage), bounded ----
+  /** A compact snapshot of the run so far; at most `maxRows` frames and `maxEvents` events (the newest). */
+  stage({ reason, maxRows = 18000, maxEvents = 4000 } = {}) {
+    const f = this.frames(), n = f.interval.length, k0 = Math.max(0, n - maxRows), r = (v) => Math.round(v * 100) / 100;
+    const rows = [];
+    for (let k = k0; k < n; k++) rows.push([r(f.at[k]), r(f.interval[k]), r(f.update[k]), r(f.render[k]), f.seg[k]]);
+    const ev = this.events.length > maxEvents ? this.events.slice(-maxEvents) : this.events;
     return {
-      schema_version: SCHEMA_VERSION, run_id: this.runId, started_utc: this.startedUtc, ...this.meta,
-      duration_ms: round(this.elapsedMs, 1), recording_gaps: this.gaps,
-      frames_recorded: this.writes, frames_kept: this.frameCount, frames_truncated: Math.max(0, this.writes - this.maxFrames),
-      budget_ms: round(BUDGET_MS, 2), frames_over_budget_pct: round(over, 2),
-      frame_interval: dist(iv), cpu_update: dist(up), cpu_render: dist(rn), cpu_total: dist(cpu),
-      stall_threshold_ms: STALL_MS, stalls: this.stalls, stalls_dropped: this.stallsDropped,
-      long_tasks: lt.supported ? { supported: true, count: lt.count, total_ms: round(lt.total_ms, 1), max_ms: round(lt.max_ms, 1), entries: lt.list, dropped: lt.dropped }
-        : { supported: false, reason: lt.reason, count: null, total_ms: null, max_ms: null },
-      event_counts: this.events.reduce((c, e) => ((c[e.type] = (c[e.type] ?? 0) + 1), c), {}),
-      events_dropped: this.eventsDropped,
+      v: SCHEMA_VERSION, runId: this.runId, startedUtc: this.startedUtc, reason, wall: Date.now(), elapsed: this.elapsedMs, recording: this.recording,
+      segments: this.segments, rows, writes: this.writes, dropped: { rows: this.writes - rows.length, events: this.eventsDropped + (this.events.length - ev.length) },
+      events: ev, nextEvent: this.nextEvent, stalls: this.stalls, stallsDropped: this.stallsDropped, gaps: this.gaps, pages: this.pages,
+      interruptions: this.interruptions, transitions: this.transitions, open: this._open ? this.transitions.indexOf(this._open) : -1,
+      segment: this.segment, longTasks: this.longTasks.supported ? { count: this.longTasks.count, total_ms: this.longTasks.total_ms, max_ms: this.longTasks.max_ms, list: this.longTasks.list, dropped: this.longTasks.dropped } : null,
     };
   }
-  /** { summary, events, frames } as plain objects, for a download. */
-  exportData() {
-    const iv = this.tail(this.interval), up = this.tail(this.update), rn = this.tail(this.render), at = this.tail(this.at);
-    const frames = Array.from(iv, (v, k) => [round(at[k], 1), round(v, 2), round(up[k], 2), round(rn[k], 2)]);
-    return { summary: this.summary(), events: this.events, frames: { columns: ['t_ms', 'interval_ms', 'update_ms', 'render_ms'], rows: frames } };
+  /** Carry on a staged run on this page: same run ID, times continue from where it left off. */
+  resume(st, { interrupted = null } = {}) {
+    this.runId = st.runId; this.startedUtc = st.startedUtc; this.pages = (st.pages ?? 1) + 1;
+    // The time between the old page going away and this one: wall clock (performance.now() restarts per page).
+    const away = Math.max(0, Date.now() - st.wall - performance.now());
+    this.offset = st.elapsed + away;
+    const map = st.segments.map((s) => this.segIndex[s] ?? 0);
+    for (const [t, iv, up, rn, sg] of st.rows) {
+      const i = this.writes % this.maxFrames;
+      this.at[i] = t; this.interval[i] = iv; this.update[i] = up; this.render[i] = rn; this.seg[i] = map[sg] ?? 0; this.writes++;
+    }
+    this.restoredDropped = st.dropped ?? { rows: 0, events: 0 };
+    this.events = st.events ?? []; this.nextEvent = st.nextEvent ?? this.events.length + 1;
+    this.stalls = st.stalls ?? []; this.stallsDropped = st.stallsDropped ?? 0; this.gaps = st.gaps ?? 0;
+    this.interruptions = st.interruptions ?? []; this.transitions = st.transitions ?? [];
+    this._open = st.open >= 0 ? this.transitions[st.open] : null;
+    if (st.segment in this.segIndex) this.segment = st.segment;
+    if (this._open) this._open.pages = (this._open.pages ?? 1) + 1;
+    if (st.longTasks && this.longTasks.supported) Object.assign(this.longTasks, st.longTasks);
+    if (interrupted) this.interruptions.push({ t_ms: round(this.offset, 1), reason: interrupted });
+    this.startedAt = this.now(); this.stoppedAt = null;
+    if (st.recording) { this.recording = true; this.event('recording_resumed', { after: st.reason, page: this.pages, away_ms: round(away, 1) }); }
+    else this.stoppedAt = this.startedAt;
   }
 }
