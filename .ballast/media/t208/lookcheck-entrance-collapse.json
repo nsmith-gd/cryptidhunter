@@ -1,0 +1,95 @@
+{
+  "capture": ".ballast/media/t208/tunnel-entrance-collapse-new.png",
+  "size": [
+    1920,
+    1080
+  ],
+  "palette_coverage": 0.981,
+  "palette_top": [
+    [
+      "nightFloor",
+      0.77
+    ],
+    [
+      "violetAmbient",
+      0.092
+    ],
+    [
+      "nightSkyLow",
+      0.062
+    ],
+    [
+      "ultramarineShadow",
+      0.054
+    ],
+    [
+      "swampWater",
+      0.007
+    ],
+    [
+      "umberShadow",
+      0.004
+    ]
+  ],
+  "values": {
+    "dark_share": 0.974,
+    "mid_share": 0.026,
+    "light_share": 0.0,
+    "darkest": "#080820",
+    "brightest": "#d0f0f0",
+    "median_luminance": 10.3
+  },
+  "mean_saturation": 0.748,
+  "outline_darkness": 36.6,
+  "checks": {
+    "darkness_floor": {
+      "pass": true,
+      "below_floor_share": 0.0,
+      "pure_black": 0
+    },
+    "no_pure_white": {
+      "pass": true,
+      "pure_white": 0,
+      "near_white_share": 0.0
+    },
+    "night_values": {
+      "pass": false,
+      "dark_share": 0.974,
+      "light_share": 0.0,
+      "want": "dark 0.60-0.75, light <= 0.08"
+    },
+    "cool_shadows": {
+      "pass": true,
+      "share": 0.955,
+      "want": ">= 0.80 of dark pixels blue-dominant"
+    },
+    "warm_cold_presence": {
+      "pass": false,
+      "warm_share": 0.0,
+      "cold_share": 0.858,
+      "want": "warm >= 0.02, cold >= 0.30"
+    },
+    "saturated_accent_budget": {
+      "pass": true,
+      "share": 0.008,
+      "want": "<= 0.06"
+    },
+    "focal_pool": {
+      "pass": true,
+      "share": 0.052,
+      "want": "0.05-0.20 of the frame at >= 6:1 linear contrast to the median (emitters excluded)"
+    },
+    "pixel_grid": {
+      "pass": true,
+      "scale": 2,
+      "single_colour_blocks": 1.0,
+      "want": ">= 0.99"
+    },
+    "quantisation": {
+      "pass": true,
+      "on_grid_share": 1.0,
+      "want": "channels multiples of 8 (+-1)"
+    }
+  },
+  "pass_count": "7/9"
+}
