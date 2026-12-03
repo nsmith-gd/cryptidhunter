@@ -64,13 +64,30 @@ export const TUNNEL_MONSTER = {
   edgeCloser: 0.35,       // m/s it edges toward you while you're perfectly still and dark
   closest: 9,             // m: it never edges closer than this
   emergeFrom: 12,         // m: it never comes out of a den closer to you than this
+  // #189 The one learnable rule. It STARES: while it's out within stareRange and you are not looking
+  // at it (or your beam is on it), it watches you: fear climbs at stareFear per second on top of the
+  // light rule, and you hear it breathing and chittering from its side. Look at it and that stops.
+  // The LURE: stand still in a light pool with the torch off for lureStill seconds and, if it's out
+  // (or next time it comes out), it creeps to the edge of that light facing you and holds there for
+  // as long as you stay still and dark: lit by the lamp, the good photo. Beam it or move fast and the
+  // flinch-and-bolt applies; move at all and it goes back to its ordinary linger.
+  stareRange: 20,         // m
+  stareFear: 7,           // fear per second while it watches you
+  viewAngle: 38,          // degrees off the middle of your view that still counts as looking at it
+  lureStill: 3,           // s standing still in the light, torch off, before it comes
+  stillSpeed: 0.3,        // m/s: slower than this counts as standing still (looking around is fine)
+  lureReach: 5,           // m beyond the light pool's edge it may hold (the edge of the light)
+  lureDist: 5.5,          // m from you it holds when lured (closer than its usual bolt distance: you're still and dark)...
+  lureBolt: 4,            // m: ...and while lured it only bolts for closeness inside this
+  lureTravel: 45,         // m: it only comes if it can get there this quickly (else it shows itself elsewhere)
 };
 
 // #163: the guaranteed beats.
 export const GUARANTEE = {
   revealRadius: 10,       // m: entering the pump room this close triggers the reveal (once per attempt)...
   revealFrom: 7,          // m: ...while you're still at least this far from the wheel (it never appears in your face)
-  revealTime: 2.6,        // s it holds still against the wheel before it's gone
+  revealTime: 6,          // s it holds still against the wheel before it's gone (#188: was 2.6, long enough to raise the camera)
+  revealFlinchHold: 2,    // s: your torch on it during the reveal makes it flinch, then it holds at least this long (#188)
   revealBolt: 6,          // m: come this close and it's gone at once (it never gets nearer you than this)
   windows: 2,             // later showings guaranteed after the reveal...
   grate: true,            // ...one of them at the streetlight grate
@@ -78,6 +95,22 @@ export const GUARANTEE = {
   windowRange: [10, 40],  // m: a guaranteed window is close enough to photograph (and to scare)
   plan: ['east-gallery', 'lower-junction', 'alcove-passage'],   // the seeded pick for the non-grate window
   patience: [8, 30],      // s it holds out for the planned spot before showing somewhere else in range
+};
+
+// #188: a forgiving first encounter. Until you have one photo with the creature in it
+// (TunnelMonster.photographed), it doesn't count as scared: your light makes it flinch longer, it only
+// bolts if you come very close, noise and rushing don't startle it, and instead of bolting it backs
+// off a few metres and keeps facing you. Its first window after the reveal comes sooner and nearer.
+// Once a creature photo exists, the TUNNEL_MONSTER rules above apply again.
+export const FIRST_PHOTO = {
+  flinch: 3,              // s your beam can rest on it before it backs off
+  boltInside: 4,          // m: closer than this and it backs off (it bolts only if it can't)
+  revealBolt: 4,          // m: during the reveal, closer than this and it's gone
+  backOff: 3.5,           // m it backs away from you, still facing you
+  maxBackOffs: 4,         // per showing: after this many it slips away quietly (never a scare)
+  rest: [4, 6],           // s after the reveal before the first window
+  windowRange: [10, 25],  // m: the first window is this close to you...
+  widenAfter: 10,         // s: ...unless nothing has been in that range this long, then GUARANTEE.windowRange
 };
 
 export const TUNNEL_PROFILE = makeProfile({
@@ -130,6 +163,11 @@ export function tunnelMonsterBrain(c) {
   const nearestDen = (from) => [...c.tunnel.dens].sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0];
   const G = GUARANTEE;
   c.windows ??= 0; c.grateShown ??= false;
+  const F = FIRST_PHOTO;
+  const forgiving = () => !c.firstPhoto;                       // #188: no creature photo yet
+  const flinchTime = () => (forgiving() ? F.flinch : T.flinch);
+  const boltInside = () => (forgiving() ? F.boltInside : T.boltInside);
+  const windowRange = () => (forgiving() && (c.narrowWait ?? 0) < F.widenAfter ? F.windowRange : G.windowRange);
   const owed = () => c.windows < G.windows || (G.grate && !c.grateShown);   // guaranteed showings still due
   const startle = (why) => {
     c.scares++;
@@ -154,7 +192,13 @@ export function tunnelMonsterBrain(c) {
       // A guaranteed window: only somewhere close enough to photograph. The grate as soon as you're in
       // range of it; otherwise this attempt's planned spot first, after a seeded wait any other in
       // range, or back to where it last showed. The grate stays owed until it has shown there.
-      const near = c.tunnel.vantages.filter((vp) => { const d = Math.hypot(vp.x - p.x, vp.z - p.z); return d >= G.windowRange[0] && d <= G.windowRange[1] && vp.key !== 'pump-passage'; });   // later windows are away from the reveal room
+      const [lo, hi] = windowRange();
+      const near = c.tunnel.vantages.filter((vp) => { const d = Math.hypot(vp.x - p.x, vp.z - p.z); return d >= lo && d <= hi && (vp.key !== 'pump-passage' || forgiving()); });   // later windows are away from the reveal room (#188: except the first, which comes back near you)
+      if (forgiving()) {
+        // #188: the first window comes to you: the nearest spot in range, no holding out for the plan.
+        if (!near.length) { c.narrowWait = (c.narrowWait ?? 0) + 1.5; return null; }
+        return [...near].sort((a, b) => (a.key === c.lastVantage) - (b.key === c.lastVantage) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      }
       const inRange = near.filter((vp) => vp.key !== c.lastVantage);
       const grate = inRange.find((vp) => vp.key === 'grate');
       if (G.grate && !c.grateShown && grate) return grate;
@@ -184,6 +228,34 @@ export function tunnelMonsterBrain(c) {
   };
 
   const R = () => c.tunnel?.reveal;   // set after the brain is built
+  // #189 Go to the edge of the light pool you're standing in. emerge: it's in a den (comes out of the
+  // dark from the den nearest that spot, never right beside you). False if no spot in sight of you.
+  const lureTo = ({ emerge = false } = {}) => {
+    const pool = c.lightLure.pool;
+    let from = c.agent, spot = null;
+    if (emerge) {
+      // Out of the den nearest your light that isn't right beside you, by a way that keeps its distance.
+      const dens = [...c.tunnel.dens].filter((d) => Math.hypot(d.x - P().x, d.z - P().z) >= T.emergeFrom)
+        .sort((a, b) => Math.hypot(a.x - pool.x, a.z - pool.z) - Math.hypot(b.x - pool.x, b.z - pool.z));
+      for (const d of dens) {
+        const f = c.agent.grid.sample(d.x, d.z, 2) ?? d;
+        spot = c.tunnel.lureSpot?.(pool, f);
+        if (spot) { from = f; break; }
+      }
+    } else spot = c.tunnel.lureSpot?.(pool, from);
+    if (!spot) { c.lureMissAt = c.clock; return false; }
+    const den = nearestDen(spot);
+    if (emerge) {
+      c.agent.x = from.x; c.agent.z = from.z; c.agent.path = null;
+      c.mesh.visible = true; c.shown = false;
+      log('emerging', { vantage: 'lure' });
+    }
+    c.vantage = { key: `lure:${c.lightLure.pool.name}`, light: c.lightLure.pool.name, den, x: spot.x, z: spot.z };
+    c.lureArrived = false;
+    goTo(spot, c.profile.roamSpeed * 0.8, 'lure', 'drawn to the edge of your light');
+    log('lured', { pool: c.lightLure.pool.name, distance: +c.playerDistance.toFixed(1) });
+    return true;
+  };
   // One showing per emergence: it counts the moment you actually see it (or it settles at its vantage),
   // so a window you spend scaring it off is still a window you had.
   const showWindow = (how) => {
@@ -205,7 +277,7 @@ export function tunnelMonsterBrain(c) {
         c.plan = G.plan[Math.floor(c.rand() * G.plan.length)];   // seeded per attempt: where it favours showing next
         c.patience = G.patience[0] + c.rand() * (G.patience[1] - G.patience[0]);   // ...and how long it holds out for it
         c.agent.x = R().at.x; c.agent.z = R().at.z; c.agent.path = null; c.agent.stop?.();
-        c.mesh.visible = true; c.revealLeft = G.revealTime;
+        c.mesh.visible = true; c.revealLeft = G.revealTime; c.revealFlinched = false;
         c.setState('reveal', 'you walked in on it');
         log('reveal', { distance: +c.playerDistance.toFixed(1), plan: c.plan });
         return RUN;
@@ -214,11 +286,18 @@ export function tunnelMonsterBrain(c) {
       act('hold, then gone', () => {
         c.faceToward(P().x, P().z, c.dt, 3);
         c.revealLeft -= c.dt;
-        if (c.revealLeft <= 0 || c.playerDistance < G.revealBolt || (pc().beamLevel ?? 0) > 0 && c.revealLeft < G.revealTime - T.flinch) {
+        // #188: your torch on it makes it flinch (eyes flare) and hold at least revealFlinchHold more,
+        // never vanish on contact; it goes when its time is up or you come right up to it.
+        if ((pc().beamLevel ?? 0) > 0 && !c.revealFlinched) {
+          c.revealFlinched = true; c.revealLeft = Math.max(c.revealLeft, G.revealFlinchHold);
+          log('flinch', { distance: +c.playerDistance.toFixed(1), during: 'reveal' });
+        }
+        if (c.revealLeft <= 0 || c.playerDistance < (forgiving() ? F.revealBolt : G.revealBolt)) {
           log('reveal-gone', {});
           goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
           c.mesh.visible = false;   // one blink and the wheel stands alone: it's gone into the dark behind it
-          c.restLeft = T.rest[0] + c.rand() * (T.rest[1] - T.rest[0]);   // seeded: when it next shows differs per attempt
+          const rest = forgiving() ? F.rest : T.rest;               // #188: the first window comes sooner
+          c.restLeft = rest[0] + c.rand() * (rest[1] - rest[0]);   // seeded: when it next shows differs per attempt
         }
         return RUN;
       })),
@@ -229,28 +308,72 @@ export function tunnelMonsterBrain(c) {
     seq('Going home', when('startled or withdrawing', () => c.state === 'startled' || c.state === 'withdraw'),
       act('scuttle to its den', () => {
         // Its way home runs past you in a narrow tunnel: it drops out of sight (a side drain, the dark) rather than brush by you.
-        if (c.mesh.visible && c.playerDistance < T.boltInside + 1) c.mesh.visible = false;
+        if (c.mesh.visible && c.playerDistance < boltInside() + 1) c.mesh.visible = false;
         if (c.agent.hasPath && c.agent.remainingDistance > 0.6) return RUN;
         c.setState('den', 'safe in its den'); c.mesh.visible = false; return OK;
       })),
+    // #188: backing off (no photo yet): a few metres away from you, still facing you, then it watches again.
+    seq('Backing off', when('backing off', () => c.state === 'backoff'),
+      act('back away, facing you', () => {
+        c.faceToward(P().x, P().z, c.dt, 5);
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.4) return RUN;
+        c.setState('linger', 'watching you again'); c.lingerLeft = Math.max(c.lingerLeft ?? 0, T.linger); c.flinchLeft = flinchTime();
+        return RUN;
+      })),
     // Out in the open (creeping or lingering): anything careless startles it.
     seq('Spooked', when('out and you are careless', () => {
-      if (c.state !== 'creep' && c.state !== 'linger' && c.state !== 'flinch') return false;
+      if (c.state !== 'creep' && c.state !== 'linger' && c.state !== 'flinch' && c.state !== 'lure') return false;
       const pl = pc().player, v = pl.velocity, d = c.playerDistance;
       const toX = c.agent.x - P().x, toZ = c.agent.z - P().z;
       const rushing = (v.x * toX + v.z * toZ) / (d || 1) > T.rush;
-      c.spookWhy = d < T.boltInside ? 'you came too close' : (pc().hearLevel ?? 0) > T.loud ? 'your noise' : rushing ? 'you rushed it'
-        : c.state === 'flinch' && c.flinchLeft <= 0 ? 'your light' : null;
+      c.spookWhy = d < (c.state === 'lure' ? T.lureBolt : boltInside()) ? 'you came too close' : forgiving() ? null : (pc().hearLevel ?? 0) > T.loud ? 'your noise' : rushing ? 'you rushed it' : null;   // #188: no noise or rush startles before the first photo
+      if (!c.spookWhy && c.state === 'flinch' && c.flinchLeft <= 0) c.spookWhy = 'your light';
       return !!c.spookWhy;
-    }), act('chitter and bolt', () => startle(c.spookWhy))),
+    }), act('chitter and bolt', () => {
+      if (!forgiving()) return startle(c.spookWhy);
+      // #188: no photo yet, so it isn't scared: it backs off a few metres, facing you. If it has backed
+      // off enough this showing, it slips quietly back to its den (a withdrawal, not a scare).
+      c.backOffs = (c.backOffs ?? 0) + 1;
+      const dx = c.agent.x - P().x, dz = c.agent.z - P().z, d = Math.hypot(dx, dz) || 1;
+      const to = c.backOffs <= F.maxBackOffs && c.agent.grid.sample(c.agent.x + (dx / d) * F.backOff, c.agent.z + (dz / d) * F.backOff, 1);
+      if (!to) {
+        log('slipped-away', { why: c.spookWhy, backOffs: c.backOffs });
+        goTo(c.vantage?.den ?? nearestDen(c.agent), c.profile.roamSpeed * 1.5, 'withdraw', 'backed off enough');
+        c.restLeft = F.rest[0] + c.rand() * (F.rest[1] - F.rest[0]);
+        return RUN;
+      }
+      log('backed-off', { why: c.spookWhy, distance: +c.playerDistance.toFixed(1), backOffs: c.backOffs });
+      goTo(to, c.profile.roamSpeed * 1.2, 'backoff', c.spookWhy);
+      return RUN;
+    })),
     // Your beam lands on it: it flinches (rears, eyes flare) for a moment first.
-    seq('Flinch', when('beam on it', () => (c.state === 'linger' || c.state === 'creep') && (pc().beamLevel ?? 0) > 0),
-      act('flinch from the light', () => { c.setState('flinch', 'your light'); c.flinchLeft = T.flinch; c.agent.stop?.(); log('flinch', { distance: +c.playerDistance.toFixed(1) }); return RUN; })),
+    seq('Flinch', when('beam on it', () => (c.state === 'linger' || c.state === 'creep' || c.state === 'lure') && (pc().beamLevel ?? 0) > 0),
+      act('flinch from the light', () => { c.setState('flinch', 'your light'); c.flinchLeft = flinchTime(); c.agent.stop?.(); log('flinch', { distance: +c.playerDistance.toFixed(1) }); return RUN; })),
     seq('Flinching', when('flinching', () => c.state === 'flinch'),
       act('rear in the light', () => {
         c.flinchLeft -= c.dt;
         c.faceToward(P().x, P().z, c.dt, 4);
         if ((pc().beamLevel ?? 0) <= 0) { c.setState('linger', 'light moved off it'); }
+        return RUN;
+      })),
+    // #189 The lure: you have stood still in a light pool, torch off, for lureStill seconds.
+    seq('Lured', when('you stand still in the light, torch off', () => (c.state === 'linger' || c.state === 'creep') && c.revealed && !!c.lightLure
+      && !(c.lureMissAt != null && c.clock - c.lureMissAt < 1)),
+      act('creep to the edge of your light', () => lureTo() ? RUN : FAIL)),
+    seq('Luring', when('lured', () => c.state === 'lure'),
+      act('hold at the edge of the light', () => {
+        if (!c.lureHold) {   // you moved or put your torch on: its ordinary curiosity again
+          c.setState('linger', 'you moved'); c.lingerLeft = T.linger; c.lingerTime = 0; c.agent.stop?.();
+          log('lure-broken', { distance: +c.playerDistance.toFixed(1) });
+          return RUN;
+        }
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) return RUN;
+        c.faceToward(P().x, P().z, c.dt, 3);
+        if (!c.lureArrived) {
+          c.lureArrived = true;
+          if (!c.shown) showWindow('lured to the light');
+          log('lure-hold', { distance: +c.playerDistance.toFixed(1), pool: c.lightLure?.pool.name ?? null });
+        }
         return RUN;
       })),
     // At its vantage: watching you, the photo opportunity.
@@ -280,7 +403,7 @@ export function tunnelMonsterBrain(c) {
         c.lingerLeft = T.linger; c.lingerTime = 0;
         // A guaranteed window has to be one you could take: if you've moved on out of range, it slips
         // back and comes out again nearer you instead.
-        if (!c.shown && c.revealed && owed() && c.playerDistance > G.windowRange[1]) {
+        if (!c.shown && c.revealed && owed() && c.playerDistance > windowRange()[1] + (forgiving() ? 5 : 0)) {
           goTo(c.vantage.den, c.profile.roamSpeed, 'withdraw', 'you moved on'); c.restLeft = 1.5; c.mesh.visible = false; return RUN;
         }
         if (!c.shown) showWindow('at its vantage');
@@ -291,16 +414,18 @@ export function tunnelMonsterBrain(c) {
       if (c.state !== 'den') { c.setState('den', 'resting'); c.mesh.visible = false; c.restLeft ??= T.rest[0] + c.rand() * (T.rest[1] - T.rest[0]); }
       if (R() && !c.revealed) return RUN;   // nobody sees it before the pump room: the reveal is the first sighting
       if ((c.restLeft -= c.dt) > 0) return RUN;
+      // #189 You're waiting still in the light: it comes out to the edge of it.
+      if (c.lightLure && !(c.lureMissAt != null && c.clock - c.lureMissAt < 1) && lureTo({ emerge: true })) return RUN;
       const vp = pickVantage();
       if (!vp) { c.restLeft = 1.5; return RUN; }
       // It comes out from the vantage's own den side, so it emerges from the dark.
       const from = c.agent.grid.sample(vp.den.x, vp.den.z, 2) ?? vp.den;
       // Never step out of the dark right beside you: if you're by that den, it waits.
       if (Math.hypot(from.x - P().x, from.z - P().z) < T.emergeFrom) { c.restLeft = 1.5; return RUN; }
-      c.vantage = vp; c.lastVantage = vp.key; c.shown = false;
+      c.vantage = vp; c.lastVantage = vp.key; c.shown = false; c.backOffs = 0; c.narrowWait = 0;
       c.mesh.visible = true;
       c.agent.x = from.x; c.agent.z = from.z; c.agent.path = null;
-      goTo(vp, c.profile.roamSpeed * 0.8, 'creep', `heading for ${vp.key}`);
+      goTo(vp, c.profile.roamSpeed * (forgiving() ? 1.3 : 0.8), 'creep', `heading for ${vp.key}`);   // #188: the first window doesn't keep you waiting
       log('emerging', { vantage: vp.key });
       return RUN;
     }),
@@ -309,6 +434,12 @@ export function tunnelMonsterBrain(c) {
 }
 
 registerBrain('tunnelMonster', tunnelMonsterBrain);
+const segDist = (p, a, b) => {
+  const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz;
+  const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L2)) : 0;
+  return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
+};
+const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal']);
 registerModel('tunnelMonster', buildTunnelMonsterModel);
 
 /**
@@ -319,7 +450,11 @@ registerModel('tunnelMonster', buildTunnelMonsterModel);
 export class TunnelMonster {
   /** look: which body to show (#174): 'a' | 'b' | 'c' (the #172 design candidates) or 'proxy' (the old spheres).
    *  Art only: the brain, senses, speeds, ranges and light aversion are the same for every look. */
-  constructor({ scene, colliders, senses, onEvent = () => {}, rand, look = 'proxy' }) {
+  /** lightPools: () => [{ name, x, z, r, open? }] the light pools you can stand in (#189: the lure). */
+  constructor({ scene, colliders, senses, onEvent = () => {}, rand, look = 'proxy', lightPools = () => [] }) {
+    this.senses = senses;
+    this.lightPools = lightPools;
+    this.stillTime = 0; this.watching = false; this.inView = false; this.playerInLight = false; this.watchedFor = 0;
     this.grid = new NavGrid(colliders, { halfSize: 130, cellSize: 0.5, agentRadius: 0.45 });
     this.dens = TUNNEL_MONSTER.dens.map(cellToWorld);
     this.vantages = TUNNEL_MONSTER.vantages.map((v) => ({ ...v, ...cellToWorld(v.at), den: cellToWorld(v.den) }));
@@ -341,7 +476,7 @@ export class TunnelMonster {
       glow.position.set(w.x - (dx / d) * 0.4, 1.4, w.z - (dz / d) * 0.4); glow.name = 'pump-room-backlight';
       scene.add(glow);
     }
-    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal };
+    this.ai.tunnel = { dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from) };
     if (CANDIDATES[look]) this.swapLook(scene, look);
     this.look = CANDIDATES[look] ? look : 'proxy';
     this.ai.mesh.visible = false;
@@ -363,13 +498,106 @@ export class TunnelMonster {
     this.ai.mesh = m;
   }
 
+  /** #188: you have a photo with the creature in it. From now on it scares as usual (TUNNEL_MONSTER). */
+  photographed() { this.ai.firstPhoto = true; }
+  get firstPhoto() { return !!this.ai.firstPhoto; }
+
   get mesh() { return this.ai.mesh; }
   get state() { return this.ai.state; }
   get events() { return this.ai.events ?? []; }
 
+  /** #189 The light pool you are standing in, or null. */
+  poolAt(p) {
+    let best = null, bd = Infinity;
+    for (const l of this.lightPools()) {
+      if (l.open && !l.open()) continue;
+      const d = Math.hypot(l.x - p.x, l.z - p.z);
+      if (d < l.r && d < bd) { best = l; bd = d; }
+    }
+    return best;
+  }
+
+  /** #189 Where it holds when lured: the edge of the light pool, facing you, in clear sight of you,
+   *  just outside the distance it bolts at, as near the light's middle as that allows. */
+  lureSpot(pool, from = this.ai.agent) {
+    const T = TUNNEL_MONSTER, p = this.senses.player.position, per = this.ai.perception;
+    const hold = T.lureDist;
+    const cands = [];
+    for (let r = 0; r <= pool.r + T.lureReach; r += 0.75) {
+      const n = r === 0 ? 1 : 20;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2, x = pool.x + Math.cos(a) * r, z = pool.z + Math.sin(a) * r;
+        if (!this.grid.isWalkable(x, z)) continue;
+        const d = Math.hypot(x - p.x, z - p.z);
+        if (d < hold || d > hold + 8) continue;
+        cands.push({ x, z, score: -r - 0.4 * (d - hold) });
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    // In sight of you, and reachable without passing closer to you than it would bolt at.
+    const keep = T.lureBolt + 0.5;
+    let tries = 0;
+    for (const c of cands) {
+      if (!per.clearLine(c.x, c.z, p)) continue;
+      if (++tries > 8) break;
+      const path = this.grid.findPath(from.x, from.z, c.x, c.z);
+      if (!path) continue;
+      const pts = [{ x: from.x, z: from.z }, ...path];
+      let ok = true, len = 0;
+      for (let i = 1; i < pts.length && ok; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (segDist(p, pts[i - 1], pts[i]) < keep || len > T.lureTravel) ok = false; }
+      if (ok) return { x: c.x, z: c.z };
+    }
+    return null;
+  }
+
   update(dt) {
-    this.ai.update(dt);
+    const T = TUNNEL_MONSTER, ai = this.ai, s = this.senses, p = s.player.position;
+    // #189 The lure: still, torch off, in a light pool.
+    const pool = this.poolAt(p);
+    this.playerInLight = !!pool;
+    const v = s.player.velocity ?? { x: 0, z: 0 };
+    const stillDark = Math.hypot(v.x, v.z) < T.stillSpeed && !s.flashlight?.on;
+    this.stillTime = pool && stillDark ? this.stillTime + dt : 0;
+    ai.lightLure = pool && this.stillTime >= T.lureStill ? { pool } : null;
+    ai.lureHold = stillDark;
+    ai.update(dt);
+    // #189 The stare: it's out, close, can see you, and you are not looking at it (or your beam is on it).
+    const m = ai.mesh.position, out = ai.mesh.visible && OUT_STATES.has(ai.state);
+    const sees = out && ai.playerDistance < T.stareRange && ai.perception.clearLine(m.x, m.z, p);
+    this.inView = sees && this.lookingAt(m);
+    this.watching = sees && !(this.inView && !((ai.perception.beamLevel ?? 0) > 0));
+    this.watchedFor = this.watching ? this.watchedFor + dt : 0;
     if (this.ai.mesh.visible && this.ai.playerDistance < this.closest) { this.closest = this.ai.playerDistance; this.closestWhen = { state: this.ai.state, t: +this.ai.clock.toFixed(1), vantage: this.ai.vantage?.key ?? null }; }
+  }
+
+  /** #189 Is it near the middle of your view? */
+  lookingAt(m) {
+    const cam = this.senses.camera;
+    cam.updateMatrixWorld?.();
+    const dir = cam.getWorldDirection(new THREE.Vector3());
+    const to = new THREE.Vector3(m.x - cam.position.x, 0.8 - cam.position.y, m.z - cam.position.z);
+    return dir.angleTo(to) < THREE.MathUtils.degToRad(TUNNEL_MONSTER.viewAngle);
+  }
+
+  /** Gym (#189): put it out at a vantage in sight of you, 10 to 30 m away, watching you. */
+  respawnAtVantage() {
+    const ai = this.ai, p = this.senses.player.position, per = ai.perception;
+    const inSight = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); return d >= 10 && d <= 30 && per.clearLine(x, z, p); };
+    let at = this.vantages.filter((v) => inSight(v.x, v.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    if (!at) {   // no named vantage in sight: any spot of floor in sight of you, 12 to 18 m off
+      for (let r = 12; r <= 18 && !at; r += 1) for (let k = 0; k < 24 && !at; k++) {
+        const a = (k / 24) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+        if (this.grid.isWalkable(x, z) && inSight(x, z)) at = { key: 'gym-spot', light: 'dark', x, z };
+      }
+    }
+    if (!at) return false;
+    const den = [...this.dens].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
+    Object.assign(ai, { revealed: true, windows: 99, grateShown: true, scares: 0, shown: true, lureMissAt: null });
+    ai.vantage = { key: at.key, light: at.light, den, x: at.x, z: at.z }; ai.lastVantage = at.key;
+    ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; ai.agent.stop?.();
+    ai.mesh.position.set(at.x, 0, at.z); ai.mesh.visible = true;
+    ai.setState('linger', 'gym respawn'); ai.lingerLeft = TUNNEL_MONSTER.linger; ai.lingerTime = 0;
+    return at.key;
   }
 
   /** For the camera: the creature as a photo subject while it's out. */
@@ -386,7 +614,8 @@ function addWorkLamp(scene, v) {
   const g = new THREE.Group(); g.name = `work-lamp:${v.key}`;
   const cage = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.22), new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.8, wireframe: true }));
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
-  const light = new THREE.PointLight(0xffb060, 3.2, 9, 1.4);
+  const light = new THREE.PointLight(0xffb060, 4.5, 11, 1.4);   // #189 a touch stronger: the lure's photo is lit by it
+  light.name = `work-lamp:${v.key}`;   // its floor pool (#185) carries this name
   g.add(cage, bulb, light);
   g.position.set(v.x, 2.7, v.z);
   scene.add(g);

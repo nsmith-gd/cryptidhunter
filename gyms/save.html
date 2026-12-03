@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cryptid Hunter · Save gym</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #0b0b0b; color: #ddd; font: 14px monospace; }
+    body { display: flex; justify-content: center; }
+    .box { width: min(720px, calc(100vw - 32px)); padding: 24px 0; line-height: 1.6; }
+    h1 { font-size: 20px; letter-spacing: 3px; color: #f2ead2; }
+    table { border-collapse: collapse; margin: 8px 0 16px; } td { padding: 2px 14px 2px 0; vertical-align: top; } td:first-child { color: #8fa8b8; }
+    .btn { display: inline-block; padding: 12px 20px; margin: 6px 8px 6px 0; background: #ffd88a; color: #1a140c; font: bold 15px monospace; text-decoration: none; border: 1px solid #7a6440; cursor: pointer; }
+    .btn.off { background: #222; color: #666; border-color: #333; pointer-events: none; }
+    .btn.alt { background: #1a2630; color: #cfe3f0; border-color: #345; }
+    pre { background: #111; border: 1px solid #333; padding: 8px; max-height: 320px; overflow: auto; font-size: 11px; color: #9aa; }
+    small { color: #888; }
+  </style>
+</head>
+<body>
+  <div class="box" id="save-gym"></div>
+  <script type="module" src="/src/gyms/saveGym.js"></script>
+</body>
+</html>

@@ -13,10 +13,11 @@ import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, cellToWorld } from './tunnelLayout.js';
 import { buildTunnelMap } from './tunnelMap.js';
 import { addBeatLights } from './beatLights.js';
+import { buildExitTrail } from './exitTrail.js';   // painted floor arrows to the ladder (#187)
 import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
 import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
 import { Hydration, HYDRATION } from '../survival/hydration.js';
-import { TunnelMonster } from './tunnelMonster.js';
+import { TunnelMonster, TUNNEL_MONSTER } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { lightPools, poolAt } from './lightPools.js';
@@ -25,7 +26,24 @@ import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { backToMenuLink } from '../menu.js';   // #111
 import { installCrashGuard } from '../core/crashGuard.js';   // #112: errors and lost graphics show a message, never a silent freeze
+import { showCrashPanel, errorLine } from '../core/crashPanel.js';
 installCrashGuard();
+// The crash panel (#192): any uncaught error, unhandled promise rejection or exception in the frame loop
+// stops the game, releases the mouse and shows "Something went wrong." with Back to menu. From then on
+// nothing is written to the save: the last good save (the last checkpoint) stays exactly as it was.
+let crashed = false;
+const crash = (err) => {
+  if (crashed) return;
+  crashed = true;
+  try { renderer?.setAnimationLoop(null); } catch { /* not built yet */ }
+  try { if (typeof camp !== 'undefined' && camp) camp.save = () => false; } catch { /* before the career exists */ }
+  try { trace?.push({ t: +simTime.toFixed(2), type: 'crash', error: errorLine(err) }); } catch { /* early */ }
+  showCrashPanel(err);
+};
+addEventListener('error', (e) => crash(e.error ?? e.message));
+addEventListener('unhandledrejection', (e) => crash(e.reason ?? 'Unhandled promise rejection'));
+// Test only (#192): ?crash=N throws inside the frame loop N seconds after the hunt starts.
+const CRASH_AT = new URLSearchParams(location.search).has('crash') ? Number(new URLSearchParams(location.search).get('crash')) || 10 : null;
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';   // the New Career premise cards (#177)
@@ -45,13 +63,16 @@ import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 //      ?survival=fast (#169 test option: hunger (and thirst) run to empty in about a minute, health drains faster)
 //      ?creature=a|b|c|proxy (#174: the creature's look; default a, the proposed favourite)
 //      ?continue (#178: the main menu's Continue: the saved career, straight to the briefing)
+//      ?crash=N (#192 test only: throws inside the frame loop N seconds into the hunt; the crash panel shows)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
-const GYM = q.has('gym');
+// #189 gyms/tunnel-creature.html: the same tunnels, the creature already revealed, live tuning sliders.
+const CREATURE_GYM = !!globalThis.__TUNNEL_CREATURE_GYM;
+const GYM = q.has('gym') || CREATURE_GYM;
 const PLAY = !GYM && q.has('play');                 // #160: one-step play test of Level 1
 const FIXTURED = GYM || PLAY;                       // both run on a throwaway in-session career
-const KEY_FIXTURE = PLAY ? 'l01-play-fixture' : 'l01-gym-fixture';
+const KEY_FIXTURE = PLAY ? 'l01-play-fixture' : CREATURE_GYM ? 'l01-creature-gym-fixture' : 'l01-gym-fixture';
 
 // ---- career: the real save, or the gym's fixture (never touches the real save) --------------
 let camp = null, career, fixture = null;
@@ -59,7 +80,7 @@ if (FIXTURED) {
   try { fixture = JSON.parse(sessionStorage.getItem(KEY_FIXTURE) ?? 'null'); } catch { fixture = null; }
   if (!fixture) {
     fixture = { ledger: new Ledger().toJSON(), l01: freshL01(), seq: 0 };
-    if (q.has('cleared')) fixture.l01.cleared = true;
+    if (q.has('cleared') || CREATURE_GYM) fixture.l01.cleared = true;   // the creature gym: the stair stays open
   }
   const ledger = Ledger.fromJSON(fixture.ledger) ?? new Ledger();
   career = new TutorialCareer({ ledger, state: fixture.l01, newId: () => `${PLAY ? 'PLAY' : 'G01'}-A${++fixture.seq}` });
@@ -69,11 +90,15 @@ if (FIXTURED) {
   career = new TutorialCareer({ ledger: camp.ledger, state: camp.state.l01, newId: () => camp.newAttemptId() });
 }
 const saveCareer = () => {
+  if (crashed) return;                                 // #192: never write state from a broken session
   if (FIXTURED) { fixture.ledger = career.ledger.toJSON(); try { sessionStorage.setItem(KEY_FIXTURE, JSON.stringify(fixture)); } catch { /* private mode */ } }
   else camp.save();
 };
 
-const entry = career.enter();
+// #195: a debrief you haven't dismissed yet comes back on any load (same lines, same cash): no new
+// attempt, no trip fee, no second payment until you've read it.
+const PENDING_DEBRIEF = career.s.pendingDebrief ?? null;
+const entry = PENDING_DEBRIEF ? { ok: false, pendingDebrief: true, attemptId: PENDING_DEBRIEF.attemptId, reason: 'Your debrief is waiting.' } : career.enter();
 // One seed per attempt (a retry after a tutorial death replays the same tunnels).
 if (career.s.open && career.s.open.seed == null) career.s.open.seed = GYM ? (Number(q.get('seed')) || 101) : (Number(q.get('seed')) || randomSeed());
 saveCareer();
@@ -108,6 +133,7 @@ const map = buildTunnelMap(scene, layout, { collapsed: false });
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
 const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons
+const exitTrail = buildExitTrail(scene, layout.grid);   // faded yellow chevrons and EXIT stencils from the collapse to the ladder (#187)
 setGroundHeight(map.heightAt);
 
 const input = new Input(renderer.domElement);
@@ -163,25 +189,45 @@ const audio = makeAudio();
 // It never attacks; scare it off often enough and it stays hidden; the level goes on either way.
 // The creature's look (#174, art only): ?creature=a|b|c picks a #172 design candidate, ?creature=proxy the
 // old sphere body for before/after; the default is the proposed favourite, A (the Knuckler).
-const CREATURE_LOOK = ['a', 'b', 'c', 'proxy'].includes(q.get('creature')) ? q.get('creature') : 'a';
+const CREATURE_LOOK = ['a', 'a0', 'b', 'c', 'proxy'].includes(q.get('creature')) ? q.get('creature') : 'a';
 const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'), look: CREATURE_LOOK,
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
+  lightPools: () => LIGHT_POOLS,          // #189: the light you stand in to lure it
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone'].includes(type)) return;
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
     log(`creature-${type}`, data);
     if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
-    if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); }
-    if (type === 'reveal-gone') toast('And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.', 4);
+    if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
+    if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
+    if (type === 'flinch' && data.during === 'reveal') toast('Its eyes flare in your torch. It doesn\'t run. Not yet.', 2);
+    if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
+    if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12,
   evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
-  onPhoto: (r) => log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score }) });
+  onPhoto: (r) => {
+    log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
+    // #188: the first photo with the creature in it. From here on it scares as usual.
+    if (r.subject && !creature.firstPhoto) {
+      const rec = photo.records.filter((x) => x.kind === 'creature').at(-1), g = rec && gradeOf(rec.quality.Q);
+      creature.photographed();
+      log('first-photo', { grade: g?.grade ?? null, gradeName: g?.name ?? null, Q: rec?.quality.Q ?? null, distance: +r.distance.toFixed(1) });
+      photoHint(0);
+    }
+    checkpoint('photo');   // #194: the frame and its evidence record go into the open attempt
+  } });
+// #188: the "raise the camera" hint, shown at the pump-room reveal until you raise it (or it's gone).
+const photoHintEl = Object.assign(document.createElement('div'), { id: 'l01-photo-hint', textContent: 'Raise the camera: right mouse' });
+Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', font: 'bold 15px monospace', color: '#ffd88a', textShadow: '0 0 4px #000', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s', zIndex: 5 });
+document.body.append(photoHintEl);
+let photoHintLeft = 0;
+function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
 
 // ---- fear (#168) ------------------------------------------------------------------------------
 // The shared Fear meter (hunt/fear.js): it climbs in the dark (torch off, away from the beat lights),
@@ -197,8 +243,13 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
 let LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt });
 let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
+// #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
+// fear climbs fast and you hear it. Turn and look at it and that climb stops.
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
-  getThreats: () => (creature.mesh.visible ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+  getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+// The teaching line (#189), once, a few seconds after the reveal.
+const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
+let ruleToastIn = -1;
 fear.lampLight = () => {
   inPool = poolAt(LIGHT_POOLS, player.position.x, player.position.z);
   return inPool ? Math.max(0.3, Math.min(1, inPool.depth * 1.6)) : 0;   // anywhere in the pool is lit; brighter toward its middle
@@ -256,7 +307,8 @@ function renderHud() {
   w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
-  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `packed lunch ×${nutrition.food.packedLunch}${pack.lunch ? '' : ' (one dropped by the stair!)'}`, `trail snack ×${nutrition.food.trailSnack ?? 0}`, `chocolate bar ×${nutrition.food.chocolateBar ?? 0}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
+  // The pack line lists only the food you carry (#186).
+  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
   packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
 }
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
@@ -274,6 +326,8 @@ const interactables = () => {
   if (!pack.lunch) list.push({ id: 'lunch', obj: map.props.lunch, text: 'E · pick up your packed lunch' });
   if (pack.waterL == null) list.push({ id: 'bottle', obj: water.bottle, text: 'E · pick up the sealed water bottle', reach: 2.2 });
   list.push({ id: 'standpipe', pos: water.spout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });
+  if (!pack.bottle2) list.push({ id: 'bottle2', obj: water.bottle2, text: 'E · pick up the sealed water bottle', reach: 2.2 });   // #186
+  list.push({ id: 'tap', pos: water.tapSpout(), text: 'E · drink from the dripping tap (clean, cold)', reach: 2.2 });
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
@@ -311,6 +365,13 @@ function interact() {
   } else if (target.id === 'bottle') {
     pack.waterL = L01_WATER.bottleL; water.bottle.visible = false;
     toast(`A sealed bottle of water, ${L01_WATER.bottleL} L. Into the pack. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottleL });
+  } else if (target.id === 'bottle2') {
+    pack.bottle2 = true; pack.waterL = (pack.waterL ?? 0) + L01_WATER.bottle2L; water.bottle2.visible = false;
+    toast(`Another sealed bottle, ${L01_WATER.bottle2L} L, under the mural. ${pack.waterL.toFixed(2)} L of water now. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottle2L, where: 'the junction' });
+  } else if (target.id === 'tap') {
+    const r = hydration.drinkSource('tap', L01_WATER.tapGulp);
+    toast(`You drink from the dripping tap. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s.`, 5);
+    log('drink', { src: 'tap', gain: r.gain, before: Math.round(hydration.value) });
   } else if (target.id === 'standpipe') {
     const r = hydration.drinkSource('standpipe', L01_WATER.standpipeGulp);
     toast(`You cup your hands under the tap and drink. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
@@ -323,6 +384,7 @@ function interact() {
     toast('A tuft of coarse, oily fur, caught on the grate. Not a raccoon. Into the sample pouch.'); log('pickup', { item: 'fur sample', optionalEvidence: true });
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
+  if (!['exit', 'stair', 'foul', 'tap', 'standpipe'].includes(target?.id)) checkpoint(`picked up ${target?.id}`);
 }
 addEventListener('keydown', (e) => {
   if (!input.locked || e.repeat || ended) return;
@@ -330,20 +392,20 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') {
     const r = nutrition.eat();
     toast(r ? `You eat your ${r.name.toLowerCase()}. +${r.energy} HUNGER back over the next ${NUTRITION.absorbTime} seconds.` : nutrition.foodLeft === 0 && !pack.lunch ? 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.' : 'Nothing left to eat.', 5);
-    if (r) log('eat', { food: r.name, energy: r.energy, before: Math.round(nutrition.energy) });
+    if (r) { log('eat', { food: r.name, energy: r.energy, before: Math.round(nutrition.energy) }); checkpoint('ate'); }
   }
   if (e.code === 'KeyQ') {
     if (pack.waterL == null) toast('No water on you: your bottle is by the stair. The pump-room standpipe is clean (E).');
     else {
       const r = hydration.drink();
       toast(r.ok ? `A swallow of cold water. +${Math.round(HYDRATION.sip * HYDRATION.perLitre)} THIRST back over ${HYDRATION.absorbTime} s. ${pack.waterL.toFixed(2)} L left.` : 'The bottle is empty. The pump-room standpipe is clean (E).', 4);
-      if (r.ok) log('drink', { src: 'bottle', left: pack.waterL, before: Math.round(hydration.value) });
+      if (r.ok) { log('drink', { src: 'bottle', left: pack.waterL, before: Math.round(hydration.value) }); checkpoint('drank'); }
     }
   }
   if (e.code === 'KeyX') {
     if (!pack.dryChanges) toast('You already changed into your dry clothes.');
     else if (thermo.inWater !== 'dry') toast('Not while you\'re standing in water.');
-    else { pack.dryChanges--; pack.dryClothes = pack.dryChanges > 0; const was = thermo.wetness; thermo.wetness = 0; toast(was > 10 ? 'You change into your dry clothes. Much better.' : 'You change into your dry clothes (you were barely damp).'); log('dry-clothes', { wetnessBefore: Math.round(was) }); }
+    else { pack.dryChanges--; pack.dryClothes = pack.dryChanges > 0; const was = thermo.wetness; thermo.wetness = 0; toast(was > 10 ? 'You change into your dry clothes. Much better.' : 'You change into your dry clothes (you were barely damp).'); log('dry-clothes', { wetnessBefore: Math.round(was) }); checkpoint('dry clothes'); }
   }
   if (e.code === 'Tab') { e.preventDefault(); renderNotes(); notesEl.style.display = notesEl.style.display === 'block' ? 'none' : 'block'; }
 });
@@ -377,8 +439,8 @@ function escape(via) {
   const g = best && gradeOf(best.quality.Q);
   if (best && g.M > 0) evidence.push({ kind: 'photo', eventId: best.eventId, cents: Math.round(250 * 0.01 * 35 * g.M) * 100, label: `Creature photo (${g.name}, quality ${best.quality.Q})`, grade: g, Q: best.quality.Q, diagnostic: !!best.quality.diagnostic });
   const r = career.escape(evidence, via);
+  if (career.s.open) delete career.s.open.checkpoint;   // #194: a free retry starts from the starting kit
   const backHome = unpack(career.s, nutrition.food);   // uneaten supplies from home come back (#88)
-  saveCareer();
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
   const st = r.settlement, paid = st.gross;
   document.exitPointerLock?.();
@@ -390,21 +452,37 @@ function escape(via) {
   const noHead = best && g.grade >= 2 && !best.quality.diagnostic ? 'it never shows its head: nothing in it says what it is' : null;
   debrief = debriefModel({ best, paid: paidLines, total: paid ?? paidLines.reduce((a, x) => a + x.cents, 0), freeRetry: r.freeRetry ?? null, accepted: !!r.documented, why: noHead });
   log('debrief', { accepted: debrief.accepted, grade: debrief.photo?.grade ?? null, paid: debrief.total, lead: !!debrief.lead, freeRetry: !!r.freeRetry });
-  const retryLine = r.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, your kit, <b>no new trip fee</b>.` : '';
+  // #195: the settlement (already in the ledger, keyed by attempt) and the debrief you're shown go into
+  // the save in ONE write, before the debrief appears. Until you dismiss it, any reload shows it again.
+  const view = { attemptId: entry.attemptId, via, time: fmtTime(simTime), debrief, expense: st.expense, cash: career.ledger.cash,
+    freeRetry: !!r.freeRetry, backHome: { lunch: backHome.lunch ?? 0, snack: backHome.snack ?? 0 } };
+  career.s.pendingDebrief = view;
+  saveCareer();
+  showDebrief(view);
+}
+/** #195 The debrief screen for a saved view (just now, or again after a reload). */
+function showDebrief(view) {
+  ended = true;
+  debrief = view.debrief;
+  const retryLine = view.freeRetry ? `<br><b id="l01-try-again" style="cursor:pointer;color:#ffd88a">Click to go back down</b>: the same stair, your kit, <b>no new trip fee</b>.` : '';
   // Home first (#88): spend what you earned at the apartment, then go back down with it.
   const homeLine = `<br><button id="l01-to-camp" style="font:15px monospace;margin-top:8px;padding:5px 14px;cursor:pointer;background:#3a4a2a;color:#eee;border:1px solid #6a8">Go home: spend your earnings at the apartment</button>` +
-    (backHome.lunch || backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
-  endScreen.innerHTML = `<div>${renderDebrief(debrief, { via, time: fmtTime(simTime) })}${retryLine}${homeLine}<br>` +
-    `<small>Trip cost ${formatCAD(-st.expense)} · cash now <b>${formatCAD(career.ledger.cash)}</b> · ` +
-    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (r.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" style="color:#9cf">Main menu</a>'}</small></div>`;
-  endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); openCamp(r.freeRetry); };
-  if (r.freeRetry) {
-    endScreen.classList.remove('hidden');
-    endScreen.onclick = () => location.reload();   // the same attempt, resumed free (#162, tutorialCareer.enter)
-    return;
-  }
+    (view.backHome.lunch || view.backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
+  endScreen.innerHTML = `<div>${renderDebrief(view.debrief, { via: view.via, time: view.time })}${retryLine}${homeLine}<br>` +
+    `<small>Trip cost ${formatCAD(-view.expense)} · cash now <b id="l01-cash-now">${formatCAD(view.cash)}</b> · ` +
+    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (view.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" class="l01-dismiss" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" class="l01-dismiss" style="color:#9cf">Main menu</a>'}</small></div>`;
+  endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); dismissDebrief('home'); openCamp(view.freeRetry); };
+  endScreen.querySelectorAll('a.l01-dismiss').forEach((a) => a.addEventListener('click', () => dismissDebrief('main menu')));
   endScreen.classList.remove('hidden');
-  if (PLAY) endScreen.onclick = () => resetGym();   // play test: straight into a fresh run
+  if (view.freeRetry) endScreen.onclick = () => { dismissDebrief('back down'); location.reload(); };   // the same attempt, resumed free (#162, tutorialCareer.enter)
+  else if (PLAY) endScreen.onclick = () => { dismissDebrief('play again'); resetGym(); };   // play test: straight into a fresh run
+}
+/** #195 You've read it: the pending debrief is cleared (Go home, go back down, Main menu). */
+function dismissDebrief(how) {
+  if (!career.s.pendingDebrief) return;
+  delete career.s.pendingDebrief;
+  saveCareer();
+  log('debrief-dismissed', { how });
 }
 // ---- home: the apartment between trips (#88) ---------------------------------------------------------
 // Spend your earnings on supplies and gear; "go back down" starts the next trip with them (a free retry
@@ -440,6 +518,7 @@ function die(cause = 'cold') {
   ended = true;
   const B = BLACKOUT[cause] ?? BLACKOUT.cold;
   const r = career.die(B.career);
+  if (career.s.open) delete career.s.open.checkpoint;   // #194: a tutorial retry starts from the starting kit
   unpack(career.s, nutrition.food);   // uneaten supplies from home go back on the shelf (#88)
   saveCareer();
   log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
@@ -451,6 +530,48 @@ function die(cause = 'cold') {
   endScreen.onclick = () => location.reload();
 }
 
+// ---- mid-trip checkpoint (#194) -------------------------------------------------------------------
+// While an attempt is open, what you carry is written into it (same attempt ID) whenever it changes:
+// a pickup, eating or drinking a supply, changing clothes, a photo (film used, the frame and its
+// evidence record with the grade data), a trace bagged. Also when the tab is hidden or closed. A plain
+// reload or Continue of the same attempt (same retry) puts it all back: you restart at the tunnel entry
+// with what you were carrying. A blackout or a climb out starts the next go from the starting kit.
+function checkpoint(why) {
+  const o = career.s.open;
+  if (!o || ended || !entry.ok) return;
+  o.checkpoint = {
+    retries: o.retries ?? 0, why, at: +simTime.toFixed(1),
+    pack: { ...pack }, food: { ...nutrition.food }, foundFood: [...foundFood],
+    photo: { film: photo.film, records: photo.records,
+      log: photo.log.map(({ result, subject, distance, score, frame, thumb, evidence }) => ({ result, subject, distance, score, frame, thumb: evidence ? null : thumb, evidenceId: evidence?.id ?? null })) },
+  };
+  saveCareer();
+}
+function restoreCheckpoint() {
+  const o = career.s.open, cp = o?.checkpoint;
+  if (!entry.ok || !entry.resumed || !cp || cp.retries !== (o.retries ?? 0)) return false;
+  Object.assign(pack, cp.pack);
+  for (const k of Object.keys(nutrition.food)) nutrition.food[k] = 0;
+  Object.assign(nutrition.food, cp.food);
+  for (const id of cp.foundFood ?? []) { foundFood.add(id); if (foodProps[id]) foodProps[id].obj.visible = false; }
+  if (pack.lunch) map.props.lunch.visible = false;
+  if (pack.waterL != null && water.bottle) water.bottle.visible = false;
+  if (pack.bottle2 && water.bottle2) water.bottle2.visible = false;
+  if (pack.furSample) map.props.fur.visible = false;
+  if (cp.photo) {
+    photo.film = cp.photo.film;
+    photo.records = cp.photo.records ?? [];
+    photo.log = (cp.photo.log ?? []).map((e) => { const ev = photo.records.find((x) => x.id === e.evidenceId) ?? null; return { ...e, thumb: e.thumb ?? ev?.thumb ?? null, evidence: ev }; });
+    photo.renderFilm();
+    if (photo.records.some((x) => x.kind === 'creature')) creature.photographed?.();   // #188: you already have your first creature photo
+  }
+  trace.push({ t: 0, type: 'checkpoint-restored', attemptId: o.id, savedAt: cp.at, why: cp.why, photos: photo.log.length, records: photo.records.length });   // (not log(): the gym panel isn't built yet)
+  return true;
+}
+const restored = restoreCheckpoint();
+addEventListener('pagehide', () => checkpoint('page closed'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') checkpoint('tab hidden'); });
+
 // ---- start / pause overlay ------------------------------------------------------------------------
 const overlay = screen('l01-overlay');
 overlay.classList.remove('hidden');
@@ -459,6 +580,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
+  `${restored ? `<span id="l01-restored" style="color:#9cf">Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
   `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
@@ -474,6 +596,7 @@ let overlayStage = !CONTINUE && showPremise({ entry, career }) ? 'setup' : 'brie
 let premiseCard = 0;
 const premiseArgs = { sightingImg: blurrySighting(), cash: career.ledger.cash + (entry.charged ?? 0) };
 overlay.innerHTML = overlayStage === 'setup' ? renderPremise(0, premiseArgs) : briefingHtml;
+if (PENDING_DEBRIEF) { overlay.classList.add('hidden'); showDebrief(PENDING_DEBRIEF); trace.push({ t: 0, type: 'debrief-restored', attemptId: PENDING_DEBRIEF.attemptId, cash: PENDING_DEBRIEF.cash }); }
 function advancePremise() {
   log('premise-card-read', { card: premiseCard + 1 });
   premiseCard++;
@@ -489,7 +612,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); advancePremise(); }
 });
 // Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
-const menuLink = backToMenuLink();
+const menuLink = backToMenuLink(CREATURE_GYM ? { href: '../' } : {});
+menuLink.addEventListener('click', () => { if (ended) dismissDebrief('main menu'); });   // #195
 document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
   menuLink.style.display = input.locked ? 'none' : '';
@@ -499,7 +623,7 @@ document.addEventListener('pointerlockchange', () => {
 let started = false;
 
 // ---- G01 gym panel ------------------------------------------------------------------------------
-const gymPanel = GYM ? (() => {
+const gymPanel = GYM && !CREATURE_GYM ? (() => {
   const p = el('l01-gym');
   return { render() { p.textContent = `G01 TUNNEL GYM · seed ${seed}\nt ${fmtTime(simTime)} · ${trace.length} events · last: ${trace.at(-1)?.type ?? '-'}\nF9 reset · F7 export trace`; } };
 })() : null;
@@ -522,6 +646,7 @@ let lastBand = thermo.band, lastSurface = 'dry', lastHeat = null;
 function simulate(dt) {
   if (ended || !input.locked) return;
   simTime += dt;
+  if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
   thermo.update(dt);
   hydration.update(dt);
@@ -546,9 +671,16 @@ function simulate(dt) {
   creature.update(dt);
   refreshPools(dt);
   fear.update(dt);
+  if (creature.watching) {   // #189 the stare, on top of the light rule
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * dt);
+    if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
+  }
+  if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
+  if (ruleToastIn > 0 && (ruleToastIn -= dt) <= 0) { toast(RULE_TOAST, 7); log('rule-taught', {}); }
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
   if (fearBand(fear.value) !== lastFearBand) { lastFearBand = fearBand(fear.value); log('fear', { band: lastFearBand, value: Math.round(fear.value), why: fear.reasons?.join(', ') ?? '' }); }
   photo.update(dt);
+  if (photoHintLeft > 0 && ((photoHintLeft -= dt) <= 0 || photo.raised)) photoHint(0);   // #188
   maybeCollapse();
   // Landmarks and places (S04 navigation: they go in your field notes).
   const c = map.cellAt(player.position.x, player.position.z);
@@ -566,11 +698,12 @@ function simulate(dt) {
   if (thermo.band !== lastBand) { log('temperature', { band: thermo.band, core: +thermo.core.toFixed(2) }); lastBand = thermo.band; }
   if (nutrition.band !== lastHunger) { log('hunger', { band: nutrition.band, energy: Math.round(nutrition.energy) }); lastHunger = nutrition.band; }
 }
-let lastHunger = nutrition.band;
+let lastHunger = nutrition.band, wasWatched = false;
 function present(dt) {
   flashlight.update(dt);
   torchBadge.update();
   water.update(dt);              // the standpipe's drip
+  audio.stare(dt);               // #189 its breathing and chitter while it watches you
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
   pickTarget();
@@ -581,7 +714,7 @@ function present(dt) {
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
 const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => sim.frame(clock.getDelta()));
+renderer.setAnimationLoop(() => { try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
 // ---- sound (no files: a little WebAudio) ----------------------------------------------------------
@@ -596,7 +729,49 @@ function makeAudio() {
     src.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = gain;
     src.connect(f).connect(g).connect(c.destination); src.start();
   };
+  // #189 The stare: soft breathing (filtered noise, slow swell) and a quiet chitter now and then,
+  // panned toward it (and duller when it's behind you), growing the longer it watches you.
+  let st = null, level = 0, nextChit = 1.5;
+  const stareSetup = (c) => {
+    const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = b; src.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.8;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
+    const breath = c.createGain(); breath.gain.value = 0;
+    const out = c.createGain(); out.gain.value = 0;
+    const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+    src.connect(bp).connect(breath).connect(lp).connect(out).connect(pan).connect(c.destination); src.start();
+    return { breath, out, pan, lp, t: 0 };
+  };
   return {
+    stare: (dt) => {
+      const watching = creature.watching, target = watching ? Math.min(1, 0.35 + creature.watchedFor / 4) : 0;
+      level += (target - level) * Math.min(1, dt * (watching ? 2 : 1.2));
+      if (level < 0.005 && !st) return;
+      const c = get(); if (!c || c.state !== 'running') return;
+      st ??= stareSetup(c);
+      // Where it is relative to where you face: -1 left .. 1 right; behind you sounds duller.
+      const m = creature.mesh.position, f = new THREE.Vector3(); camera.getWorldDirection(f);
+      const tx = m.x - camera.position.x, tz = m.z - camera.position.z, tl = Math.hypot(tx, tz) || 1;
+      const side = (-f.z * tx + f.x * tz) / (Math.hypot(f.x, f.z) * tl) || 0;     // cross: + = to your right
+      const front = (f.x * tx + f.z * tz) / (Math.hypot(f.x, f.z) * tl) || 0;
+      if (st.pan.pan) st.pan.pan.value = Math.max(-1, Math.min(1, side));
+      st.lp.frequency.value = front < 0 ? 900 : 3000;
+      st.t += dt;
+      const swell = 0.5 - 0.5 * Math.cos(st.t * Math.PI * 2 / 3.2);     // one slow breath every ~3 s
+      st.breath.gain.value = 0.15 + 0.85 * swell * swell;
+      st.out.gain.value = 0.22 * level;
+      if (watching && level > 0.3 && (nextChit -= dt) <= 0) {
+        nextChit = 2.5 + Math.random() * 3;
+        for (let i = 0; i < 3; i++) {
+          const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.06;
+          o.type = 'square'; o.frequency.setValueAtTime(700 + Math.random() * 400, t);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.02 * level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+          o.connect(g).connect(front < 0 ? st.lp : st.pan); o.start(t); o.stop(t + 0.06);
+        }
+      }
+    },
     rumble: () => noise(2.5, 220, 0.9),
     chitter: () => {
       const c = get(); if (!c) return;
@@ -612,6 +787,6 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; } };

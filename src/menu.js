@@ -6,6 +6,7 @@
 import { Camp } from './hunt/camp.js';
 import { hasCareer, startNewCareer, careerLine } from './career/newCareer.js';
 import { savedCareer } from './save/careerSummary.js';
+import { takeSaveNotice } from './save/saveService.js';
 
 export const MENU_ITEMS = {
   // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
@@ -13,8 +14,10 @@ export const MENU_ITEMS = {
   play: { id: 'play-level1', href: 'tunnel.html?play', label: '▶ PLAY LEVEL 1 · quick test', sub: 'a throwaway run of the Cabbagetown tunnels · never touches your career' },
   gyms: [
     { id: 'gym-level1', href: 'tunnel.html?gym', label: 'Level 1 tunnel gym', sub: 'the same tunnels on a fixed layout, with a test readout (F9 resets)' },
+    { id: 'gym-tunnel-creature', href: 'gyms/tunnel-creature.html', label: 'Tunnel creature gym', sub: 'its stare and the light lure, with live tuning sliders' },
     { id: 'gym-creature', href: 'gyms/creature.html', label: 'Creature gym', sub: 'look at the tunnel monster designs up close' },
     { id: 'gym-audio', href: 'gyms/audio-l01.html', label: 'Level 1 listening page', sub: 'hear each tunnel sound and its free candidates' },
+    { id: 'gym-save', href: 'gyms/save.html', label: 'Save gym', sub: 'the career save file and its kept copy; crash-test the tunnel' },
     { id: 'gym-outdoor', href: './?outdoor', label: 'Outdoor prototype', sub: 'the older Pine Hollow night hunt (Bigfoot) and its shop' },
   ],
 };
@@ -55,9 +58,10 @@ export function continueHtml(career) {
 }
 
 /** The menu markup (pure, for tests). career: savedCareer() (save/careerSummary.js) or null. */
-export function menuHtml({ career = null } = {}) {
+export function menuHtml({ career = null, notice = null } = {}) {
   const p = MENU_ITEMS.play;
   return `<div class="box"><h1>CRYPTID HUNTER</h1><div class="tag">Toronto. Something lives under the park.</div>` +
+    (notice ? `<div id="save-notice" style="margin:0 0 12px;padding:8px 10px;border:1px solid #a08040;background:#2a2010;color:#ffe0a0;font-size:12px">${notice}</div>` : '') +
     `<button class="big" id="new-career">NEW CAREER<small>$250 in savings, a hand-me-down kit, and the Cabbagetown tunnels</small></button>` +
     continueHtml(career) +
     `<a class="play" id="${p.id}" href="${p.href}">${p.label}<small>${p.sub}</small></a>` +
@@ -75,7 +79,8 @@ export function showMainMenu() {
   const m = document.createElement('div');
   m.id = 'main-menu';
   const career = savedCareer();      // null when missing or unreadable: Continue stays greyed out (#178)
-  m.innerHTML = menuHtml({ career });
+  const notice = takeSaveNotice();   // #191: once, after a damaged save was restored from its kept copy
+  m.innerHTML = menuHtml({ career, notice });
   document.body.append(m);
   document.title = 'Cryptid Hunter';
   m.querySelector('#new-career').onclick = () => newCareerFlow(camp);
