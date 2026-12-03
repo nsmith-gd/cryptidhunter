@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
 import { cellToWorld, CELL, PLACES } from './tunnelLayout.js';
 import { tunnelMaterials } from './tunnelMaterials.js';
-import { bevelBox, buildHairHank } from './propArt.js';   // #229
+import { bevelBox, buildHairHank, buildFurTuft, buildNest } from './propArt.js';   // #229, #289
 import { batchStatic } from '../render/batchStatic.js';   // #238
 
 // Level 1 evidence teaching (#125): a guided clue trail from the painted junction to the pump room,
@@ -18,6 +18,14 @@ import { batchStatic } from '../render/batchStatic.js';   // #238
 //   sighting   a tunnel worker's chalk scrawl by the PUMP RM sign: what they saw, and where. Look closer
 //              (E): the pump room is just ahead.
 //
+// #289 Before the trail, on the main route from the stair to the heron junction, three signs teach the
+// difference between the target's sign and an ordinary animal's:
+//   rats       droppings and a chewed paper rat nest under the RAT BAIT plate in the stair passage: ordinary.
+//   nest       a few metres on, a nest of rags and paper with shed black fur, knuckle-scuffed: the target's.
+//   fur        a tuft of long black fur snagged on a floor grate by the junction, glinting in your beam: the
+//              target's. Look closer (E), then bag it (E). Collected: a fur sample (evidence).
+// Each of the three can be photographed as a clue: the first clue photo says which kind of sign it was.
+//
 // The first time you look closer at a clue, take one, or note one, the E prompt carries a short light
 // line that says what that kind of interaction is for (TEACH). Pure data plus the props; main.js wires
 // the interactions, and what the two collected kinds pay is in tutorialCareer.js (L01.evidence).
@@ -25,6 +33,23 @@ import { batchStatic } from '../render/batchStatic.js';   // #238
 /** The stops, in walking order. `at`: cell; `wall`: which wall the clue is on (null: on the floor);
  *  `along`: metres along the tunnel from the cell centre (+x east or +z south). */
 export const CLUES = [
+  { id: 'rats', kind: 'rats', sign: 'ordinary', at: { x: 32, y: 8 }, wall: null,
+    look: 'E · look closer at the droppings by the bait box',
+    inspect: 'Small dark droppings, rice-sized, and a wad of shredded paper chewed into a ball under the RAT BAIT plate. Rats. Ordinary: not what you\'re after.',
+    note: 'Ordinary: rats. Small droppings, shredded paper. Not what you\'re after.',
+    photo: 'an ordinary rat sign (droppings and a chewed paper nest). Not what you\'re after' },
+  { id: 'nest', kind: 'nest', sign: 'target', at: { x: 32, y: 9 }, wall: null,
+    look: 'E · look closer at the heap of rags',
+    inspect: 'A nest, 1.3 m across: rags and newspaper trodden into a hollow, long black hairs matted in it, the floor round it scuffed by knuckles. Nothing a rat could make. This is the target\'s.',
+    note: 'The target\'s sign: a nest, 1.3 m across. Black hair in it, the floor knuckle-scuffed.',
+    photo: 'the target\'s sign (its nest)' },
+  { id: 'fur', kind: 'fur', sign: 'target', at: { x: 31, y: 10 }, wall: null,
+    look: 'E · look closer at the floor grate',
+    inspect: 'A tuft of fur snagged on the grate bars: long, black and coarse as a broom, oily to the touch. Not a raccoon. Not a dog. The target\'s.',
+    take: 'E · bag the tuft of fur (sample pouch)',
+    taken: 'You work the tuft off the bars and seal it in the sample pouch.',
+    note: 'The target\'s sign: fur on a grate by the heron junction. Long, black, coarse.',
+    photo: 'the target\'s sign (its fur on the grate)' },
   { id: 'tracks', kind: 'track', at: { x: 30, y: 10 }, wall: null, along: -0.6,
     look: 'E · look closer at the tracks in the mud',
     inspect: 'A long, narrow footprint, five splayed toes, pressed deep in the mud. Beside it, four round dents: knuckles. It walks on its hands too. The prints lead west.',
@@ -122,6 +147,7 @@ const WALL = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
  * prints: Mesh[] }. Every clue obj is named `clue:<id>`.
  */
 export function buildClueTrail(scene) {
+  const glints = [];
   const group = new THREE.Group(); group.name = 'l01-clue-trail'; scene.add(group);
   const foot = pixelMaterial(footTexture(), { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
   const knuckle = pixelMaterial(knuckleTexture(), { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -147,7 +173,8 @@ export function buildClueTrail(scene) {
   const clues = CLUES.map((c) => {
     const w = cellToWorld(c.at), along = c.along ?? 0;
     let obj, pos, takenObj = null;
-    if (!c.wall) {
+    if (SIGN_PROPS[c.kind]) ({ obj, pos, takenObj } = SIGN_PROPS[c.kind](w, glints));
+    else if (!c.wall) {
       // The clear track: one big deep print (larger than the trail's) with its knuckle dents, at the junction end.
       const x = w.x + along, z = w.z + 0.3;
       obj = new THREE.Group();
@@ -190,5 +217,90 @@ export function buildClueTrail(scene) {
   });
   // The print line never changes once laid: draw it as two instanced batches (feet, knuckles), #238.
   batchStatic(group, (o) => o.name === 'print:foot' || o.name === 'print:knuckle');
-  return { group, clues, prints, end: cellToWorld(PLACES.pumpRoom) };
+  /** #289 The fur's glint: it catches your beam when the torch is on and pointed near it. */
+  const update = (dt, { eye, fwd, torchOn }) => {
+    for (const g of glints) {
+      const p = g.getWorldPosition(_g), dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z, d = Math.hypot(dx, dy, dz);
+      const cos = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / (d || 1);
+      const lit = torchOn && d < GLINT.reach && cos > Math.cos(GLINT.cone) && g.parent?.visible !== false;
+      g.userData.t = (g.userData.t ?? 0) + dt;
+      g.visible = lit;
+      if (lit) { const tw = 0.6 + 0.4 * Math.abs(Math.sin(g.userData.t * 7.3) * Math.sin(g.userData.t * 2.1)); g.material.opacity = tw; g.scale.setScalar(0.09 + 0.05 * tw); }
+    }
+  };
+  return { group, clues, prints, glints, update, end: cellToWorld(PLACES.pumpRoom) };
 }
+
+const _g = new THREE.Vector3();
+/** #289 The fur's glint in the beam: within this distance and this angle (radians) of where the torch points. */
+export const GLINT = { reach: 14, cone: 0.32 };
+
+/** A small four-point star, white with alpha, for the glint. */
+function glintTexture() {
+  return pixelTexture('clueGlint1', 8, 8, (g, px) => {
+    g.clearRect(0, 0, 8, 8);
+    for (let i = 0; i < 8; i++) { px(i, 3, i === 3 || i === 4 ? '#ffffff' : '#c8d0e0'); px(3, i, i === 3 || i === 4 ? '#ffffff' : '#c8d0e0'); }
+    px(4, 4, '#ffffff'); px(2, 2, '#a0a8b8'); px(5, 5, '#a0a8b8'); px(2, 5, '#a0a8b8'); px(5, 2, '#a0a8b8');
+  }, { seed: 1289, alpha: true });
+}
+/** Droppings, 24 x 16 with alpha: a scatter of small dark rice-shaped pellets. */
+function droppingsTexture(seed, n) {
+  return pixelTexture(`clueDroppings${seed}`, 24, 16, (g, px, r) => {
+    g.clearRect(0, 0, 24, 16);
+    for (let i = 0; i < n; i++) { const x = 1 + Math.floor(r() * 21), y = 1 + Math.floor(r() * 14); px(x, y, '#140e0c'); px(x + 1, y, '#241a14'); }
+  }, { seed, alpha: true });
+}
+
+/** #289 The main-route signs' props. Each takes the cell centre and returns { obj, pos, takenObj }. */
+const SIGN_PROPS = {
+  // Under the RAT BAIT plate on the stair passage's west wall (propArt dressProps): droppings and a chewed paper ball.
+  rats(w) {
+    const obj = new THREE.Group(), x = w.x - 1.45, z = w.z + 0.95;
+    const drop = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), pixelMaterial(droppingsTexture(1289, 22), { roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
+    drop.rotation.set(-Math.PI / 2, 0, 0.4); drop.position.set(0, 0.013, 0);
+    const paper = new THREE.MeshStandardMaterial({ color: 0xb8b0a0, roughness: 1, flatShading: true });
+    const ball = new THREE.Group();
+    for (let i = 0; i < 9; i++) {   // shredded paper, chewed into a loose ball about 20 cm across
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.035), paper); m.material.side = THREE.DoubleSide;
+      m.position.set(Math.sin(i * 2.4) * 0.07, 0.03 + (i % 3) * 0.025, Math.cos(i * 2.4) * 0.06); m.rotation.set(i * 0.9, i * 1.7, i * 0.4);
+      ball.add(m);
+    }
+    ball.position.set(-0.25, 0, 0.12);
+    obj.add(drop, ball); obj.position.set(x, 0, z);
+    return { obj, pos: new THREE.Vector3(x, 0.25, z) };
+  },
+  // A few metres on, against the passage's east wall: the target's nest (smaller than its den's), shed black fur.
+  nest(w) {
+    const obj = new THREE.Group(), x = w.x + 1.25, z = w.z - 0.4;
+    const nest = buildNest(2891); nest.scale.setScalar(0.85); obj.add(nest);
+    const fur = buildFurTuft(2892); fur.position.set(0.15, 0.06, -0.1); fur.rotation.z = Math.PI / 2; obj.add(fur);
+    const fur2 = buildFurTuft(2893); fur2.position.set(-0.3, 0.08, 0.2); fur2.rotation.set(0, 1.2, Math.PI / 2); fur2.scale.setScalar(0.7); obj.add(fur2);
+    // Knuckle scuffs round it.
+    const knuckle = pixelMaterial(knuckleTexture(), { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
+    for (const [kx, kz, yaw] of [[-0.95, 0.4, 0.3], [-0.8, -0.55, -0.6], [0.1, 0.85, 1.4]]) {
+      const k = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.11), knuckle); k.rotation.set(-Math.PI / 2, 0, yaw); k.position.set(kx, 0.013, kz); obj.add(k);
+    }
+    obj.position.set(x, 0, z);
+    return { obj, pos: new THREE.Vector3(x, 0.3, z) };
+  },
+  // On the floor by the heron junction: an iron floor grate over black, the tuft snagged on a bar, a glint in your beam.
+  fur(w, glints) {
+    const obj = new THREE.Group(), x = w.x + 0.2, z = w.z + 1.1;   // the south side: the junction locker is on the north wall
+    const iron = tunnelMaterials().rust;
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ color: 0x050407 }));
+    hole.rotation.x = -Math.PI / 2; hole.position.y = 0.006; obj.add(hole);
+    for (let i = 0; i < 4; i++) {   // the frame
+      const b = new THREE.Mesh(bevelBox(i < 2 ? 0.7 : 0.06, 0.03, i < 2 ? 0.06 : 0.7, 0.008), iron);
+      b.position.set(i === 2 ? -0.32 : i === 3 ? 0.32 : 0, 0.015, i === 0 ? -0.32 : i === 1 ? 0.32 : 0); obj.add(b);
+    }
+    for (let i = -2; i <= 2; i++) { const b = new THREE.Mesh(bevelBox(0.035, 0.025, 0.6, 0.006), iron); b.position.set(i * 0.12, 0.016, 0); obj.add(b); }
+    for (const m of obj.children) { m.receiveShadow = true; }
+    const takenObj = new THREE.Group();
+    const fur = buildFurTuft(); fur.rotation.x = -Math.PI / 2 + 0.25; fur.position.set(0.06, 0.05, 0.02); takenObj.add(fur);
+    const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTexture(), transparent: true, depthWrite: false, opacity: 0.9 }));
+    glint.name = 'glint:fur'; glint.position.set(0.1, 0.09, 0.0); glint.scale.setScalar(0.12); glint.visible = false; takenObj.add(glint);
+    glints.push(glint);
+    obj.add(takenObj); obj.position.set(x, 0, z);
+    return { obj, pos: new THREE.Vector3(x, 0.15, z), takenObj };
+  },
+};

@@ -27,6 +27,9 @@ export const L01 = Object.freeze({
     // #125 the clue trail's two collectable kinds (provisional, like the fur; inside the per-attempt ceiling).
     track: { cents: 1500, label: 'Track sketch (31 cm foot, knuckle prints)' },
     hair: { cents: 2000, label: 'Hair sample (coarse, black)' },
+    // #289 photos of the target's signs on the main route (an ordinary rat sign pays nothing).
+    nestPhoto: { cents: 1000, label: 'Photo of its nest (the target\'s sign)' },
+    furPhoto: { cents: 500, label: 'Photo of its fur on the grate (the target\'s sign)' },
   },
   kit: ['Everyday jacket', 'Walking shoes', 'Dry clothes', '12 L pack', 'Packed lunch', 'Flashlight', 'Camera', 'Sketchbook', 'Sample pouch'],
 });
