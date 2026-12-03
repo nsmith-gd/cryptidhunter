@@ -15,7 +15,8 @@ import { furTexture, skinTexture } from '../art/pixelTex.js';
 //   B  The Gnawer     a giant rat that rears up to look at you: long orange incisors, a naked ringed
 //                     tail, round bare ears
 //   C  The Delver     a mole-thing grown huge in the dark: spade claws for digging, a star of pink
-//                     feeler tendrils round its nose, no eyes you can see
+//                     feeler tendrils round its nose, small eyes deep in its fur
+//   All three have red glowing eyes (the director's call on #174: classic for this monster).
 //
 // Interface (the same as the L01 model, so the tunnel can swap it in):
 //   userData.body / userData.head    the main body and head (state tint, head tilt)
@@ -34,7 +35,8 @@ function materials() {
   const pink = new THREE.MeshStandardMaterial({ map: skinTexture(), color: 0xd89a8e, roughness: 0.7, flatShading: true });
   const tooth = new THREE.MeshStandardMaterial({ color: 0xd8902a, roughness: 0.45, flatShading: true });
   const claw = new THREE.MeshStandardMaterial({ color: 0x2a221c, roughness: 0.4, flatShading: true });
-  const eye = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+  // Red glowing eyes (director, on #174: "red glowing eyes is classic for this monster").
+  const eye = new THREE.MeshBasicMaterial({ color: 0xff2a12, fog: false });
   const socket = new THREE.MeshStandardMaterial({ color: 0x0c0806, roughness: 1, flatShading: true });
   return { fur, darkFur, skin, pink, tooth, claw, eye, socket };
 }
@@ -51,6 +53,26 @@ const sph = (r, w = 7, h = 5) => new THREE.SphereGeometry(r, w, h);
 const cyl = (r0, r1, len, seg = 6) => { const g = new THREE.CylinderGeometry(r1, r0, len, seg); g.translate(0, -len / 2, 0); return g; };   // hangs down from its joint
 const cone = (r, len, seg = 5) => { const g = new THREE.ConeGeometry(r, len, seg); g.translate(0, len / 2, 0); return g; };
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+
+// A soft round red glow in front of an eye (additive, unfogged, stepped alpha) so the eyes carry in the dark.
+let GLOW_TEX = null;
+function glowTexture() {
+  if (GLOW_TEX || typeof document === 'undefined') return GLOW_TEX;
+  const c = Object.assign(document.createElement('canvas'), { width: 16, height: 16 }), g = c.getContext('2d');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const a = Math.max(0, 1 - Math.hypot(x - 7.5, y - 7.5) / 8);
+    g.fillStyle = `rgba(255,60,30,${(Math.round(a * a * 4) / 4).toFixed(2)})`; g.fillRect(x, y, 1, 1);
+  }
+  GLOW_TEX = new THREE.CanvasTexture(c); GLOW_TEX.magFilter = THREE.NearestFilter;
+  return GLOW_TEX;
+}
+function eyeGlow(parent, p, size) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xff4020, transparent: true, opacity: 1,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  m.position.set(p[0], p[1], p[2] - 0.01); m.castShadow = false; m.name = '';
+  parent.add(m);
+  return m;
+}
 
 function countTris(root) {
   let n = 0;
@@ -124,7 +146,8 @@ function buildKnuckler() {
   const eyes = [];
   for (const s of [-1, 1]) {
     const so = mesh(sph(0.032, 6, 4), M.socket, { p: [s * 0.058, 0.025, -0.175], s: [1.2, 0.8, 0.6] }); head.add(so);
-    const e = mesh(sph(0.012, 5, 3), M.eye, { p: [s * 0.058, 0.025, -0.19] }); head.add(e); eyes.push(so, e);
+    const e = mesh(sph(0.014, 5, 3), M.eye, { p: [s * 0.058, 0.025, -0.19] }); head.add(e); eyes.push(so, e);
+    eyeGlow(head, [s * 0.058, 0.025, -0.19], 0.17);
   }
   // Long arms it walks on, ending in long-fingered hands (diagnostic).
   const hands = [];
@@ -198,7 +221,8 @@ function buildGnawer() {
   const ears = [];
   for (const s of [-1, 1]) {
     const e = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.015, 9), M.pink, { p: [s * 0.1, 0.13, 0.0], r: [Math.PI / 2 - 0.3, 0, s * 0.5] }); head.add(e); ears.push(e);
-    head.add(mesh(sph(0.022, 5, 4), M.eye, { p: [s * 0.075, 0.04, -0.15] }));
+    head.add(mesh(sph(0.022, 5, 4), M.eye, { p: [s * 0.07, 0.05, -0.2] }));      // on the front of the skull, either side of the snout
+    eyeGlow(head, [s * 0.07, 0.05, -0.21], 0.18);
   }
   // Whiskers.
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) head.add(mesh(cyl(0.004, 0.002, 0.22, 3), M.claw, { p: [s * 0.05, -0.02, -0.3], r: [0, 0, s * (1.25 + k * 0.2)] }));
@@ -260,7 +284,7 @@ function buildDelver() {
   const neck = joint(chest, [0, 0.46, -0.4], 'neck');
   const head = joint(neck, [0, 0.02, -0.06], 'head');
   head.rotation.x = 0.25;
-  // A long pointed head with no eyes you can see, ending in the star of feelers.
+  // A long pointed head, small red eyes sunk in the fur, ending in the star of feelers.
   const skull = mesh(sph(0.16, 8, 6), M.darkFur, { p: [0, 0, -0.04], s: [1.05, 0.85, 1.15] }); head.add(skull);
   const snout = mesh(cone(0.08, 0.2, 7), M.darkFur, { p: [0, -0.02, -0.12], r: [-Math.PI / 2, 0, 0] }); head.add(snout);
   // Star nose (diagnostic): a ring of 11 pink fleshy tendrils round the nostrils.
@@ -272,8 +296,8 @@ function buildDelver() {
     t.rotateX(-0.5);
     head.add(t); star.push(t);
   }
-  // Vestigial eyes: two pinpricks in the fur (not a feature: it doesn't need them).
-  for (const s of [-1, 1]) head.add(mesh(sph(0.008, 4, 3), M.socket, { p: [s * 0.07, 0.04, -0.17] }));
+  // Small eyes deep in the fur that glow red in the dark (director's call, #174).
+  for (const s of [-1, 1]) { head.add(mesh(sph(0.014, 4, 3), M.eye, { p: [s * 0.075, 0.05, -0.2] })); eyeGlow(head, [s * 0.075, 0.05, -0.21], 0.15); }
   // Huge spade forepaws turned outward, five long digging claws each (diagnostic).
   const spades = [];
   for (const s of [-1, 1]) {

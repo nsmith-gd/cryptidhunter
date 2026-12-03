@@ -19,6 +19,7 @@ import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
+import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
@@ -189,23 +190,18 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
 // the mural bulb, the pump-room lamp, the exit shaft). Above 35 the view sways (the photo feels it).
 // The lamps here are pools on the floor, not the Fear class's point-light scan: the grate and exit
 // are spotlights from high above, and the alcove's warmth is a heat source.
-const LIGHT_POOLS = (() => {
-  const pools = [];
-  const w = (k, r) => { const c = cellToWorld(PLACES[k]); pools.push({ name: k, x: c.x, z: c.z, r }); };
-  w('grate', 3.2); w('alcove', 3.6); w('pumpRoom', 3.5);
-  const L = beatLights ?? {};
-  if (L.mural) pools.push({ name: 'mural', x: L.mural.position.x, z: L.mural.position.z, r: 3 });
-  if (L.exit) { const t = L.exit.target.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'exit', x: t.x, z: t.z, r: 2.8 }); }
-  if (L.descent) { const d = L.descent.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'descent', x: d.x, z: d.z, r: 3, open: () => !collapsed }); }
-  return pools;
-})();
+// Light pools (#185): every placed light makes a pool on the floor (lightPools.js): the beat lights, the
+// creature's vantage work lamps, the pump-room backlight, the alcove's steam glow... Inside any pool
+// you count as lit: FEAR never rises there, torch on or off (only the creature close and showing still
+// raises it). Refreshed twice a second, so lights that go out (the stair light after the collapse) drop.
+let LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt });
+let poolsAge = 0, inPool = null;
+const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.mesh.visible ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 fear.lampLight = () => {
-  const p = player.position;
-  let best = 0;
-  for (const l of LIGHT_POOLS) if (!l.open || l.open()) best = Math.max(best, 1 - Math.hypot(l.x - p.x, l.z - p.z) / l.r);
-  return Math.max(0, Math.min(1, best * 1.6));        // most of the pool counts as fully lit
+  inPool = poolAt(LIGHT_POOLS, player.position.x, player.position.z);
+  return inPool ? Math.max(0.3, Math.min(1, inPool.depth * 1.6)) : 0;   // anywhere in the pool is lit; brighter toward its middle
 };
 const FEAR_COLLAPSE = 35;                              // the stair caving in behind you
 const fearBand = (v) => (v < FEAR.swayStart ? 'calm' : v < 70 ? 'uneasy' : 'terrified');
@@ -242,7 +238,7 @@ function renderHud() {
   const e = nutrition.energy, core = thermo.core;
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
   const fv = fear.value;
-  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}<br>`;
+  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 4px;font-size:10px">IN LIGHT</span>' : ''}<br>`;
   h += `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
   { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
@@ -558,6 +554,7 @@ function simulate(dt) {
   wasDeprived = dep.causes.length > 0;
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   creature.update(dt);
+  refreshPools(dt);
   fear.update(dt);
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
   if (fearBand(fear.value) !== lastFearBand) { lastFearBand = fearBand(fear.value); log('fear', { band: lastFearBand, value: Math.round(fear.value), why: fear.reasons?.join(', ') ?? '' }); }
@@ -627,4 +624,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
