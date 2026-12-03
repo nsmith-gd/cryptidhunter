@@ -198,6 +198,7 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
       log('first-photo', { grade: g?.grade ?? null, gradeName: g?.name ?? null, Q: rec?.quality.Q ?? null, distance: +r.distance.toFixed(1) });
       photoHint(0);
     }
+    checkpoint('photo');   // #194: the frame and its evidence record go into the open attempt
   } });
 // #188: the "raise the camera" hint, shown at the pump-room reveal until you raise it (or it's gone).
 const photoHintEl = Object.assign(document.createElement('div'), { id: 'l01-photo-hint', textContent: 'Raise the camera: right mouse' });
@@ -361,6 +362,7 @@ function interact() {
     toast('A tuft of coarse, oily fur, caught on the grate. Not a raccoon. Into the sample pouch.'); log('pickup', { item: 'fur sample', optionalEvidence: true });
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
+  if (!['exit', 'stair', 'foul', 'tap', 'standpipe'].includes(target?.id)) checkpoint(`picked up ${target?.id}`);
 }
 addEventListener('keydown', (e) => {
   if (!input.locked || e.repeat || ended) return;
@@ -368,20 +370,20 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') {
     const r = nutrition.eat();
     toast(r ? `You eat your ${r.name.toLowerCase()}. +${r.energy} HUNGER back over the next ${NUTRITION.absorbTime} seconds.` : nutrition.foodLeft === 0 && !pack.lunch ? 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.' : 'Nothing left to eat.', 5);
-    if (r) log('eat', { food: r.name, energy: r.energy, before: Math.round(nutrition.energy) });
+    if (r) { log('eat', { food: r.name, energy: r.energy, before: Math.round(nutrition.energy) }); checkpoint('ate'); }
   }
   if (e.code === 'KeyQ') {
     if (pack.waterL == null) toast('No water on you: your bottle is by the stair. The pump-room standpipe is clean (E).');
     else {
       const r = hydration.drink();
       toast(r.ok ? `A swallow of cold water. +${Math.round(HYDRATION.sip * HYDRATION.perLitre)} THIRST back over ${HYDRATION.absorbTime} s. ${pack.waterL.toFixed(2)} L left.` : 'The bottle is empty. The pump-room standpipe is clean (E).', 4);
-      if (r.ok) log('drink', { src: 'bottle', left: pack.waterL, before: Math.round(hydration.value) });
+      if (r.ok) { log('drink', { src: 'bottle', left: pack.waterL, before: Math.round(hydration.value) }); checkpoint('drank'); }
     }
   }
   if (e.code === 'KeyX') {
     if (!pack.dryChanges) toast('You already changed into your dry clothes.');
     else if (thermo.inWater !== 'dry') toast('Not while you\'re standing in water.');
-    else { pack.dryChanges--; pack.dryClothes = pack.dryChanges > 0; const was = thermo.wetness; thermo.wetness = 0; toast(was > 10 ? 'You change into your dry clothes. Much better.' : 'You change into your dry clothes (you were barely damp).'); log('dry-clothes', { wetnessBefore: Math.round(was) }); }
+    else { pack.dryChanges--; pack.dryClothes = pack.dryChanges > 0; const was = thermo.wetness; thermo.wetness = 0; toast(was > 10 ? 'You change into your dry clothes. Much better.' : 'You change into your dry clothes (you were barely damp).'); log('dry-clothes', { wetnessBefore: Math.round(was) }); checkpoint('dry clothes'); }
   }
   if (e.code === 'Tab') { e.preventDefault(); renderNotes(); notesEl.style.display = notesEl.style.display === 'block' ? 'none' : 'block'; }
 });
@@ -415,6 +417,7 @@ function escape(via) {
   const g = best && gradeOf(best.quality.Q);
   if (best && g.M > 0) evidence.push({ kind: 'photo', eventId: best.eventId, cents: Math.round(250 * 0.01 * 35 * g.M) * 100, label: `Creature photo (${g.name}, quality ${best.quality.Q})`, grade: g, Q: best.quality.Q, diagnostic: !!best.quality.diagnostic });
   const r = career.escape(evidence, via);
+  if (career.s.open) delete career.s.open.checkpoint;   // #194: a free retry starts from the starting kit
   const backHome = unpack(career.s, nutrition.food);   // uneaten supplies from home come back (#88)
   saveCareer();
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
@@ -478,6 +481,7 @@ function die(cause = 'cold') {
   ended = true;
   const B = BLACKOUT[cause] ?? BLACKOUT.cold;
   const r = career.die(B.career);
+  if (career.s.open) delete career.s.open.checkpoint;   // #194: a tutorial retry starts from the starting kit
   unpack(career.s, nutrition.food);   // uneaten supplies from home go back on the shelf (#88)
   saveCareer();
   log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
@@ -489,6 +493,48 @@ function die(cause = 'cold') {
   endScreen.onclick = () => location.reload();
 }
 
+// ---- mid-trip checkpoint (#194) -------------------------------------------------------------------
+// While an attempt is open, what you carry is written into it (same attempt ID) whenever it changes:
+// a pickup, eating or drinking a supply, changing clothes, a photo (film used, the frame and its
+// evidence record with the grade data), a trace bagged. Also when the tab is hidden or closed. A plain
+// reload or Continue of the same attempt (same retry) puts it all back: you restart at the tunnel entry
+// with what you were carrying. A blackout or a climb out starts the next go from the starting kit.
+function checkpoint(why) {
+  const o = career.s.open;
+  if (!o || ended || !entry.ok) return;
+  o.checkpoint = {
+    retries: o.retries ?? 0, why, at: +simTime.toFixed(1),
+    pack: { ...pack }, food: { ...nutrition.food }, foundFood: [...foundFood],
+    photo: { film: photo.film, records: photo.records,
+      log: photo.log.map(({ result, subject, distance, score, frame, thumb, evidence }) => ({ result, subject, distance, score, frame, thumb: evidence ? null : thumb, evidenceId: evidence?.id ?? null })) },
+  };
+  saveCareer();
+}
+function restoreCheckpoint() {
+  const o = career.s.open, cp = o?.checkpoint;
+  if (!entry.ok || !entry.resumed || !cp || cp.retries !== (o.retries ?? 0)) return false;
+  Object.assign(pack, cp.pack);
+  for (const k of Object.keys(nutrition.food)) nutrition.food[k] = 0;
+  Object.assign(nutrition.food, cp.food);
+  for (const id of cp.foundFood ?? []) { foundFood.add(id); if (foodProps[id]) foodProps[id].obj.visible = false; }
+  if (pack.lunch) map.props.lunch.visible = false;
+  if (pack.waterL != null && water.bottle) water.bottle.visible = false;
+  if (pack.bottle2 && water.bottle2) water.bottle2.visible = false;
+  if (pack.furSample) map.props.fur.visible = false;
+  if (cp.photo) {
+    photo.film = cp.photo.film;
+    photo.records = cp.photo.records ?? [];
+    photo.log = (cp.photo.log ?? []).map((e) => { const ev = photo.records.find((x) => x.id === e.evidenceId) ?? null; return { ...e, thumb: e.thumb ?? ev?.thumb ?? null, evidence: ev }; });
+    photo.renderFilm();
+    if (photo.records.some((x) => x.kind === 'creature')) creature.photographed?.();   // #188: you already have your first creature photo
+  }
+  trace.push({ t: 0, type: 'checkpoint-restored', attemptId: o.id, savedAt: cp.at, why: cp.why, photos: photo.log.length, records: photo.records.length });   // (not log(): the gym panel isn't built yet)
+  return true;
+}
+const restored = restoreCheckpoint();
+addEventListener('pagehide', () => checkpoint('page closed'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') checkpoint('tab hidden'); });
+
 // ---- start / pause overlay ------------------------------------------------------------------------
 const overlay = screen('l01-overlay');
 overlay.classList.remove('hidden');
@@ -497,6 +543,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
+  `${restored ? `<span id="l01-restored" style="color:#9cf">Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
   `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
@@ -702,4 +749,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; } };
