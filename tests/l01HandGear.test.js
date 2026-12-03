@@ -75,8 +75,8 @@ test('torch setOn toggles the lens between warm hot and dark glass', { skip }, (
   assert.equal(m.color.getHexString(), new THREE.Color('#fff2c0').getHexString());
   assert.equal(m.toneMapped, false);
   t.userData.setOn(false);
-  assert.equal(m.color.getHexString(), new THREE.Color('#2a2a40').getHexString());
-  assert.equal(m.toneMapped, true);
+  assert.equal(m.color.getHexString(), new THREE.Color('#1a1a2a').getHexString());
+  assert.equal(m.toneMapped, false, '#257: the same shader on and off (no rebuild on F)');
   assert.equal(t.userData.on, false);
   t.userData.setOn(true);
   assert.equal(m.color.getHexString(), new THREE.Color('#fff2c0').getHexString());

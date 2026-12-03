@@ -142,10 +142,12 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
   // The torch's look: warm, hard cone. Applied only for the draw.
   const torch = flashlight?.light, saved = {};
 
-  let collapsed = false, t = 0, flick = 0, nextFlick = 4;
+  let collapsed = false, warming = false, t = 0, flick = 0, nextFlick = 4;
   const dims = [];                         // [light, k]: gameplay lights drawn dimmer (look only, #220)
   return {
     root, lights, shaft, lampCone, junctionLamp: jl,
+    /** #257: draw the collapse shaft (and light) during load so its shader and geometry are ready before the cave-in. */
+    set warming(v) { warming = !!v; },
     /** Draw a gameplay light at k x its intensity (only while the frame draws; the sim keeps its real value). */
     dim(light, k) { if (light) dims.push([light, k, 0]); },
     /** Per frame: the dying lamp's stutter; the collapse shaft once the stair has fallen in. */
@@ -162,7 +164,9 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
       for (const d of dims) { d[2] = d[0].intensity; d[0].intensity *= d[1]; }
       if (ambient) { saved.fill = ambient.intensity; ambient.intensity *= A.fill; }
       for (const l of lights) l.visible = true;
-      collapseLight.visible = collapsed; shaft.visible = collapsed;
+      // #257: the collapse light is always in the scene (intensity 0 until the stair falls). Showing it only after
+      // the collapse changed the scene's light count, and three.js recompiled every material's shader that frame.
+      collapseLight.intensity = collapsed || warming ? A.collapse.intensity : 0; shaft.visible = collapsed || warming;
       lampCone.visible = jl.intensity > A.junctionLamp.intensity * 0.5;
       if (torch) {
         saved.angle = torch.angle; saved.penumbra = torch.penumbra; saved.color = torch.color.getHex(); saved.intensity = torch.intensity;
