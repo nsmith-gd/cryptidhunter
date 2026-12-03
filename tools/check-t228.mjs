@@ -78,7 +78,7 @@ try {
   await page.addInitScript(LOCK);
   await page.goto(`${base}/tunnel.html?gym&cleared&seed=1&audio=debug`);
   await page.waitForFunction(() => window.__l01);
-  await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
   const cellXZ = (x, y) => ({ x: (x - 32 + 0.5) * 4, z: (y - 24 + 0.5) * 4 });
   const areas = {};
   for (const [name, cell, id] of [['pump room', [14, 24], 'area:pump'], ['grate', [58, 20], 'area:grate-traffic'], ['culvert', [18, 36], 'area:culvert'], ['warm alcove', [27, 24], 'area:steam'], ['exit ladder', [58, 43], 'area:exit']]) {

@@ -65,7 +65,7 @@ try {
   await page.addInitScript(LOCK);
   await page.goto(`${base}/tunnel.html?gym&cleared&seed=1`);
   await page.waitForFunction(() => window.__l01);
-  await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(() => { const S = __l01.sound, ctx = S.ctx, oc = ctx.createPanner.bind(ctx); window.__panners = 0; ctx.createPanner = () => { window.__panners++; return oc(); }; });
   const placed = await page.evaluate(() => ({ groups: __l01.fauna.groups.length, rats: __l01.fauna.rats.length, bats: __l01.fauna.bats.length }));
   const before = await page.evaluate(() => ({ spook: __l01.creature.ai.spook?.level ?? 0, fear: __l01.fear?.value ?? null }));

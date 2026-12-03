@@ -162,7 +162,9 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
       for (const d of dims) { d[2] = d[0].intensity; d[0].intensity *= d[1]; }
       if (ambient) { saved.fill = ambient.intensity; ambient.intensity *= A.fill; }
       for (const l of lights) l.visible = true;
-      collapseLight.visible = collapsed; shaft.visible = collapsed;
+      // #253 the cave-in light is always in the count (dark until the collapse): a light appearing changes the
+      // count and recompiles every material, the frame drop at the collapse.
+      collapseLight.intensity = collapsed ? A.collapse.intensity : 0; shaft.visible = collapsed;
       lampCone.visible = jl.intensity > A.junctionLamp.intensity * 0.5;
       if (torch) {
         saved.angle = torch.angle; saved.penumbra = torch.penumbra; saved.color = torch.color.getHex(); saved.intensity = torch.intensity;

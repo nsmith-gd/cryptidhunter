@@ -67,7 +67,7 @@ export class CreatureVoice {
   }
 
   /** Fetch and decode all six clips (call on the first user gesture, once the context exists). */
-  preload() { for (const k of Object.values(CREATURE_CUES)) this.load(k.clip); }
+  preload() { this.preloaded = true; return Promise.all(Object.values(CREATURE_CUES).map((k) => this.load(k.clip))); }   // #253: resolves when all are decoded
 
   /** Play cue `name` at world position `pos` (default: the creature's mesh). */
   play(name, pos = this.creature.mesh.position, { gain = 1 } = {}) {

@@ -68,7 +68,7 @@ export function creatureCues(getCtx, base = import.meta.env?.BASE_URL ?? '/') {
   return {
     names: Object.keys(CUES),
     /** Start loading the clips (call once the audio context exists). */
-    preload() { for (const k of Object.keys(CLIPS)) load(k); },
+    preload() { for (const k of Object.keys(CLIPS)) load(k); return Promise.all(Object.values(loading)); },   // #253: resolves when all are decoded
     get loaded() { return Object.keys(buffers); },
     play(name, opts = {}) { const c = getCtx(); if (!c || !CUES[name]) return; CUES[name](c, opts); },
   };

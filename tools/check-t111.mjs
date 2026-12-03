@@ -58,7 +58,7 @@ check('the Developer page (#221): the PLAY LEVEL 1 quick test, then 7 test areas
 await Promise.all([page.waitForNavigation(), page.click('#play-level1')]);
 await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
 while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
-await page.click('#l01-overlay');
+await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked, null, { timeout: 30000 });
 const inGame = await page.evaluate(() => ({ locked: __l01.input.locked, link: getComputedStyle(document.getElementById('back-to-menu')).display }));
 await page.evaluate(() => document.exitPointerLock());   // Esc

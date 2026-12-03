@@ -51,7 +51,7 @@ const shot = async (name, at = 'tc-ro') => { await page.evaluate((id) => { windo
 try {
   await page.goto(`http://localhost:${PORT}/gyms/tunnel-creature.html`);
   await page.waitForFunction(() => window.__l01 && window.__tcGym);
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(HELPERS);
   await page.evaluate(() => { __tcGym.drv.auto = false; document.getElementById('tc-auto').checked = false; });
@@ -179,7 +179,7 @@ try {
   // ---- 7. The level itself: reveal, then walk off; no page errors, and the reveal doesn't blink. ---
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&cleared&seed=101`);
   await page.waitForFunction(() => window.__l01);
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(HELPERS);
   const lvl = await page.evaluate(() => {

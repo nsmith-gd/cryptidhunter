@@ -69,7 +69,7 @@ async function start(seed) {
   await page.waitForFunction(() => window.__l01, null, { timeout: 60000 });
   await page.evaluate(HELPERS);
   while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 });
 }
 const SEED = Number(process.env.SEED ?? 211);

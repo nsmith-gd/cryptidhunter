@@ -4,6 +4,7 @@ import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { PerfReadout } from '../render/perfReadout.js';
+import { warmUp, keepLightCount } from '../render/warmup.js';   // #253 build everything behind the premise cards
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
 import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { bandLights } from '../art/bandedLights.js';
@@ -916,6 +917,14 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const overlay = screen('l01-overlay');
 overlay.classList.remove('hidden');
 overlay.style.cursor = 'pointer';
+// #253 Warm-up: while the premise cards and the briefing are up, build everything the first minutes draw
+// and decode every sound, so nothing is built mid-play (the hitches at the first step, the collapse and the
+// creature's first appearance). The cards show at once and never wait; "Click to start" waits for it.
+const warm = { ready: false, progress: 0, report: null };
+function startLine() {
+  return warm.ready ? '<b>Click to start</b>' : `<span id="l01-warmup" style="color:#a8b0d8">Getting your kit together… ${Math.round(warm.progress * 100)}%</span>`;
+}
+function renderStart() { const e = document.getElementById('l01-start'); if (e) e.innerHTML = startLine(); }
 const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><i>Toronto · ${entry.resumed && career.s.open?.retries ? 'second try' : 'late evening'}</i><br><br>` +
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
   `<b>Get back out.</b> Keep fed and keep warm; your torch and the old painted signs are all you have to find the way.<br>` +
@@ -924,7 +933,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `${restored ? `<span id="l01-restored" style="color:#9cf">Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `Something lives down here. If it shows itself, a clear photo is worth money, but it is shy: move quietly, keep your light off it, and let it come to the edge of the light.<br><br>` +
-  `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><b>Click to start</b>` +
+  `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><span id="l01-start">${startLine()}</span>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
   `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch</small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
@@ -936,16 +945,17 @@ let overlayStage = !CONTINUE && showPremise({ entry, career }) ? 'setup' : 'brie
 let premiseCard = 0;
 const premiseArgs = { sightingImg: blurrySighting(), cash: career.ledger.cash + (entry.charged ?? 0) };
 overlay.innerHTML = overlayStage === 'setup' ? renderPremise(0, premiseArgs) : briefingHtml;
+renderStart();
 if (PENDING_DEBRIEF) { overlay.classList.add('hidden'); showDebrief(PENDING_DEBRIEF); trace.push({ t: 0, type: 'debrief-restored', attemptId: PENDING_DEBRIEF.attemptId, cash: PENDING_DEBRIEF.cash }); }
 function advancePremise() {
   log('premise-card-read', { card: premiseCard + 1 });
   premiseCard++;
   if (premiseCard < PREMISE.cards) { overlay.innerHTML = renderPremise(premiseCard, premiseArgs); return; }
-  overlayStage = 'brief'; overlay.innerHTML = briefingHtml; log('setup-read', {});
+  overlayStage = 'brief'; overlay.innerHTML = briefingHtml; renderStart(); log('setup-read', {});
 }
 overlay.addEventListener('click', () => {
   if (overlayStage === 'setup') { advancePremise(); return; }
-  if (entry.ok && !ended) input.requestLock();
+  if (entry.ok && !ended && warm.ready) input.requestLock();   // #253 not until the kit is together
 });
 addEventListener('keydown', (e) => {
   if (overlayStage !== 'setup' || input.locked || e.repeat) return;
@@ -1120,6 +1130,20 @@ function refreshStaticShadows() {
 renderer.setAnimationLoop(() => { perf?.frameStart(); refreshStaticShadows(); try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } perf?.frameEnd(); });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
+// #253 The creature's eye light rides on its head: keep the scene's light count the same whether it is
+// shown or hidden (a change recompiles every material: the hitch when it first appeared).
+keepLightCount(scene, [creature.ai?.mesh?.getObjectByName('eye-flare-light')]);
+requestAnimationFrame(() => requestAnimationFrame(() => {   // after the first frame is on screen
+  const w = warmUp({ renderer, scene, camera, target: look.target, before: () => atmosphere?.show(), after: () => atmosphere?.hide(),
+    // The sound context is made now (it stays silent until your first key or click), so every clip is
+    // fetched and decoded behind the cards: the bed, the cave-in, footsteps, the creature's voice and cues.
+    sounds: () => { sound.unlock(); return [...Object.values(sound._pending ?? {}), footsteps.load(), voice.preload(), audio.preloadCues()]; },
+    onProgress: (p) => { warm.progress = p; renderStart(); } });
+  const finish = (why) => { if (warm.ready) return; warm.ready = true; warm.report = { ...w.report, why }; renderStart(); log('warmed-up', { ...w.report, why }); };
+  w.done.then(() => finish('ready'), (e) => { console.warn('warm-up failed', e); finish('failed: ' + e.message); });
+  setTimeout(() => finish('timed out'), 45000);   // never keep you out of the game
+}));
+
 // ---- sound (no files: a little WebAudio) ----------------------------------------------------------
 function makeAudio() {
   // #210 The old synth sounds, now on the clip player's context and buses; they stay as the fallback
@@ -1159,6 +1183,7 @@ function makeAudio() {
   };
   return {
     context: get,   // #213 the shared context, for the creature's clip cues
+    preloadCues: () => { get(); return cues.preload(); },   // #253 the warm-up waits for these
     get breath() { return level; },   // #228 (checks): how loud its breathing is now, 0..0.45
     stare: (dt) => {
       // #213: while it watches you from the edge of the light you now hear its claw scrapes (creatureVoice.js),
@@ -1253,7 +1278,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { warmup: warm, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239

@@ -46,7 +46,7 @@ await tunnelReady();
 let s = await tunnelState();
 ok('the first trip opens on the premise cards and charges $25 once ($225)', s.stage === 'setup' && s.charged === 2500 && s.cash === 22500, JSON.stringify(s));
 await snap('t225-01-new-career-premise');
-for (let i = 0; i < 6 && (await tunnelState()).stage === 'setup'; i++) await page.click('#l01-overlay');
+for (let i = 0; i < 6 && (await tunnelState()).stage === 'setup'; i++) await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 ok('the premise hands over to the briefing', (await tunnelState()).stage === 'brief');
 
 // 2. Into the tunnels for a 5-minute session (sim time), walking a little first.

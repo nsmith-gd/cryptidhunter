@@ -40,7 +40,7 @@ try {
   // ---- 1. the gym --------------------------------------------------------------------------------
   await page.goto(`http://localhost:${PORT}/gyms/tunnel-creature.html`);
   await page.waitForFunction(() => window.__l01 && window.__tcGym);
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(HELPERS);
   const s0 = await page.evaluate(() => ({ state: __l01.creature.state, visible: __l01.creature.mesh.visible, vantage: __l01.creature.ai.vantage?.key, inLight: __l01.creature.update && __l01.creature.poolAt(__l01.player.position)?.name }));
@@ -93,7 +93,7 @@ try {
   await page.evaluate(() => { try { sessionStorage.clear(); } catch {} });
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=1&cleared`);
   await page.waitForFunction(() => window.__l01);
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(HELPERS);
   const taught = await page.evaluate(() => {

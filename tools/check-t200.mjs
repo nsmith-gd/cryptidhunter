@@ -43,7 +43,7 @@ async function open(url) {
   await page.goto(url);
   await page.waitForFunction(() => window.__l01);
   while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(HELPERS);
   await page.evaluate(() => sessionStorage.clear());

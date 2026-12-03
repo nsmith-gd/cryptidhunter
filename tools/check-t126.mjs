@@ -21,7 +21,7 @@ const run = (secs) => page.evaluate((n) => { for (let i = 0; i < n; i++) __l01.s
 try {
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&cleared&seed=1`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
-  await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(() => { const g = __l01; const h = g.map.heat[0]; g.player.position.set(h.x, 0, h.z); g.sim.step(); });   // the warm alcove: dry, quiet
   await page.screenshot({ path: `${process.argv[2] ?? '.'}/hud.png` }).catch(() => {});
   const hud = await page.evaluate(() => document.getElementById('l01-hud').innerText);

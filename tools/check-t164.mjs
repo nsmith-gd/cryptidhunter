@@ -29,7 +29,7 @@ async function attempt({ Q = null, fur = false, name, setupShot = false }) {
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=101`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
   await page.waitForTimeout(1200);
-  await page.click('#l01-overlay');                                   // #177: the neighbour's sighting, then the newsletter
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');                                   // #177: the neighbour's sighting, then the newsletter
   const setup = await page.evaluate(() => ({ stage: __l01.overlayStage, text: document.querySelector('#l01-overlay').innerText, img: !!document.querySelector('.l01-news-img') }));
   if (setupShot) await page.screenshot({ path: `${out}/01-setup-the-newsletter-and-the-offer.png` });
   while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
