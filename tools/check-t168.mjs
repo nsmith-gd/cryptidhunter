@@ -71,12 +71,19 @@ check('the warm steam alcove calms you too (torch off)', a10.fear < 30, { a10 })
 // 5. The creature showing itself close by, in the dark: FEAR climbs faster than the dark alone.
 const c = await page.evaluate(() => {
   const L = __l01; standAt(32, 6); L.fear.value = 0; steps(1 / 60);
-  // #189: it frightens you while it WATCHES you: out (lingering), close, and you not looking at it.
-  const m = L.creature.mesh, p = L.player.position, ai = L.creature.ai; m.visible = true; m.position.set(p.x, 0, p.z - 9);
-  ai.agent.x = p.x; ai.agent.z = p.z - 9; ai.agent.path = null; ai.setState('linger', 'check'); ai.lingerLeft = 99; ai.revealed = true; ai.windows = 99; ai.grateShown = true;
-  L.player.yaw = Math.PI; L.player.pitch = 0;   // facing away from it
+  // #189: it frightens you while it WATCHES you: out (lingering) within ~20 m, in sight of you, and you not looking at it.
+  const putOut = () => {
+    delete L.creature.update;   // the real creature again (stubbed out above)
+    const c = L.creature, ai = c.ai, p = L.player.position;
+    let at = null;
+    for (let r = 8; r <= 14 && !at; r += 1) for (let k = 0; k < 24 && !at; k++) { const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (c.grid.isWalkable(x, z) && ai.perception.clearLine(x, z, p)) at = { x, z }; }
+    Object.assign(ai, { revealed: true, windows: 99, grateShown: true, lingerLeft: 99, vantage: { key: 'check', light: 'dark', den: c.dens[0] } });
+    ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; c.mesh.position.set(at.x, 0, at.z); c.mesh.visible = true; ai.setState('linger', 'check');
+    L.player.yaw = Math.atan2(at.x - p.x, at.z - p.z); L.player.pitch = 0;   // facing away from it
+  };
+  putOut(); const m = L.creature.mesh;
   const f0 = L.fear.value; steps(3); const near = L.fear.value - f0;
-  m.visible = false; L.fear.value = 0; steps(3); const alone = L.fear.value;
+  L.creature.update = () => {}; L.creature.watching = false; m.visible = false; L.fear.value = 0; steps(3); const alone = L.fear.value;
   return { near: +near.toFixed(1), alone: +alone.toFixed(1) };
 });
 check('the creature watching you from close by makes FEAR climb faster than the dark alone (it never attacks)', c.near > c.alone * 2, c);

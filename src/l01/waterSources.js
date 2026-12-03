@@ -12,6 +12,8 @@ import { cellToWorld } from './tunnelLayout.js';
 export const L01_WATER = {
   bottleL: 1,                                    // the sealed bottle
   standpipeGulp: 0.5,                            // litres per E at the standpipe
+  bottle2L: 1,                                   // a second sealed bottle, under the junction mural's bulb (#186)
+  tapGulp: 0.5,                                  // litres per E at the grate-chamber tap (#186)
 };
 
 export function buildWaterSources(scene) {
@@ -44,6 +46,23 @@ export function buildWaterSources(scene) {
   stand.add(pipe, tapArm, spout, wheel, puddle, drop);
   stand.position.set(x, 0, z);
   root.add(stand);
+  // #186: a second sealed bottle on the floor under the heron mural (its caged bulb lights it).
+  const m = cellToWorld({ x: 33, y: 10 });
+  const bottle2 = bottle.clone(); bottle2.name = 'water:bottle2';
+  bottle2.position.set(m.x + 1.2, 0, m.z + 1.5); bottle2.rotation.z = 0;
+  root.add(bottle2);
+  // #186: a dripping tap on the grate chamber's north wall, in the streetlight's pool.
+  const g = cellToWorld({ x: 57, y: 19 });   // the chamber's north wall west of the gallery mouth
+  const tap = new THREE.Group(); tap.name = 'water:tap';
+  const tPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 6), iron); tPipe.rotation.x = Math.PI / 2; tPipe.position.set(0, 1.0, 0.1);
+  const tSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), iron); tSpout.position.set(0, 0.95, 0.33);
+  const tWheel = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 4, 8), mat(0x2a6ab0)); tWheel.position.set(0, 1.09, 0.2); tWheel.rotation.x = Math.PI / 2;
+  const tPuddle = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), mat(0x6a9ab8, { transparent: true, opacity: 0.7, roughness: 0.1, metalness: 0.3 }));
+  tPuddle.rotation.x = -Math.PI / 2; tPuddle.position.set(0, 0.012, 0.36);
+  const tDrop = drop.clone(); tDrop.position.set(0, 0.89, 0.33);
+  tap.add(tPipe, tSpout, tWheel, tPuddle, tDrop);
+  tap.position.set(g.x, 0, g.z - 1.9);
+  root.add(tap);
   let t = 0;
 
   return {
@@ -51,12 +70,18 @@ export function buildWaterSources(scene) {
     standpipe: stand,
     /** The point to look at to drink (the spout). */
     spout: () => spout.getWorldPosition(new THREE.Vector3()),
+    bottle2,
+    tap,
+    /** The grate tap's spout (#186). */
+    tapSpout: () => tSpout.getWorldPosition(new THREE.Vector3()),
     /** Animate the drip: a drop falls from the spout into the puddle about once a second. */
     update(dt) {
       t = (t + dt) % 1.1;
       const fall = Math.max(0, t - 0.6) / 0.5;           // hangs, then falls
       drop.position.y = 0.97 - 0.95 * fall * fall;
       drop.scale.setScalar(t < 0.6 ? 0.6 + t / 1.5 : 1);
+      const t2 = (t + 0.5) % 1.1, f2 = Math.max(0, t2 - 0.6) / 0.5;
+      tDrop.position.y = 0.89 - 0.87 * f2 * f2;
     },
   };
 }

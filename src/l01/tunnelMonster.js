@@ -552,6 +552,7 @@ function addWorkLamp(scene, v) {
   const cage = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.22), new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.8, wireframe: true }));
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
   const light = new THREE.PointLight(0xffb060, 4.5, 11, 1.4);   // #189 a touch stronger: the lure's photo is lit by it
+  light.name = `work-lamp:${v.key}`;   // its floor pool (#185) carries this name
   g.add(cage, bulb, light);
   g.position.set(v.x, 2.7, v.z);
   scene.add(g);
