@@ -32,9 +32,9 @@ import { creatureCues } from './creatureCues.js';   // #201 its sounds from the 
 import { ScareEvents } from './scareEvents.js';
 import { SoundPlayer } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
 import { TunnelAmbience } from './tunnelAmbience.js';
-import { buildTorchViewmodel, paintCameraBody } from './handGear.js';   // #220 the torch and camera in your hands
+import { buildTorchViewmodel, paintCameraBody, VIEWMODEL_FILL } from './handGear.js';   // #220 the torch and camera in your hands
 import { buildLampRhythm } from './lampRhythm.js';   // #220: a row of caged lamps, ringed pools on walls, floor and vault
-import { buildTunnelAtmosphere, applyTunnelGrade, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
+import { buildTunnelAtmosphere, applyTunnelGrade, addCeilingFill, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
@@ -223,10 +223,12 @@ if (atmosphere) for (const l of [sewerKey, ...Object.values(sewerLightsR2 ?? {})
 if (scene.fog && 'density' in scene.fog) scene.fog.density = Number(q.get('fog')) || 0.045;   // #220: 20 m steps back through 3+ value planes
 // #226 The tunnel grade without the purple: grey-green haze, brick-brown/grey ambient, cold white key, slate darks.
 if (!q.has('violet')) applyTunnelGrade({ scene, ambient: sewerAmbient, coldKey: sewerKey, coldLights: [sewerLightsR2?.junction], post: look });
+// #236 A cold fill from below so the vault reads (look only, like the cold key).
+if (atmosphere && !q.has('violet')) { const fill = addCeilingFill(scene, { intensity: Number(q.get('ceilfill') ?? 1.1) }); fill.userData.lookOnly = true; fill.visible = false; atmosphere.lights.push(fill); }
 // #220 The lamp row: caged service lamps every ~7 m on alternating walls, clear of the beat lights' own pools.
 const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, avoid: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {}), atmosphere?.junctionLamp].filter(Boolean).map((l) => l.getWorldPosition(new THREE.Vector3())) });
-// #220 The junction: the mural's bulb drawn at 15% (the sim keeps its full light for pools and photos).
-atmosphere?.dim(beatLights?.mural, 0.15);
+// #220 The junction: the mural's bulb drawn dimmer (the sim keeps its full light for pools and photos).
+atmosphere?.dim(beatLights?.mural, 0.03);   // #236: 0.03, so the vault over it and the mural top out near #c8a888
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -361,7 +363,7 @@ camera.add(torchModel);
 // blow them to white, and the hand gear should read the same in every beat.
 for (const g of [torchModel, photo.body]) g.traverse((o) => {
   if (!o.isMesh || !o.material?.isMeshStandardMaterial) return;
-  o.material = new THREE.MeshBasicMaterial({ map: o.material.map, color: '#6a6890', fog: false });
+  o.material = new THREE.MeshBasicMaterial({ map: o.material.map, color: VIEWMODEL_FILL, fog: false });
 });
 // #188: the "raise the camera" hint, shown at the pump-room reveal until you raise it (or it's gone).
 const photoHintEl = Object.assign(document.createElement('div'), { id: 'l01-photo-hint', textContent: 'Raise the camera: right mouse' });

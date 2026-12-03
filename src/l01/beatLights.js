@@ -43,7 +43,7 @@ export function addBeatLights(scene, map) {
     const p = mural.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(mural.getWorldQuaternion(new THREE.Quaternion()));
     const l = new THREE.PointLight(0xffc887, 26, 9, 1.6);
     l.position.copy(p).addScaledVector(n, 0.9); l.position.y = CEILING - 0.35;
-    const b = bulb(0xfff0c0); b.position.copy(l.position);
+    const b = bulb(0xfff0c0, 0.045); b.position.copy(l.position);   // #236: a small hot core (6-10 render px), not a blown disc
     root.add(l, b); lights.mural = l;
   }
 

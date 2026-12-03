@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pixelTexture } from '../art/pixelTex.js';
 import { lookMaterial } from '../art/look.js';
+import { hardMetal } from './hardMetal.js';
 
 // Cabbagetown Sewers, round 3 (#220): tunnel shape and wall dressing after the Toronto Tunnel refs.
 //   haunches     a 0.6 m 45-degree brick chamfer where every wall meets the vault, and a 0.25 m cove at
@@ -111,14 +112,14 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
   inst('haunch', new THREE.PlaneGeometry(cell, 0.6), haunchMat);
   inst('cove', new THREE.PlaneGeometry(cell, 0.25), lookMaterial({ color: '#3a3858', side: THREE.DoubleSide }));
   const pipe = (r, sides = 8) => { const g = new THREE.CylinderGeometry(r, r, cell, sides); g.rotateZ(Math.PI / 2); return g; };
-  inst('pipeA', pipe(0.09, 10), lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-a-r3', ['#2a2a48', '#34324e', '#5a5878']) }));
-  inst('pipeB', pipe(0.05), lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-b-r3', ['#3a2a1a', '#4a3424', '#a07a48']) }));
-  inst('pipeC', pipe(0.035), lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-c-r3', ['#4a1a28', '#5a2230', '#8a3c28']) }));
+  inst('pipeA', pipe(0.09, 10), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-a-r3', ['#2a2a48', '#34324e', '#5a5878']) })));
+  inst('pipeB', pipe(0.05), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-b-r3', ['#3a2a1a', '#4a3424', '#a07a48']) })));
+  inst('pipeC', pipe(0.035), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-c-r3', ['#4a1a28', '#5a2230', '#8a3c28']) })));
   inst('bracket', new THREE.BoxGeometry(0.06, 0.42, 0.34), lookMaterial({ kind: 'metal', color: '#3a3a48' }));
   const valveGeo = new THREE.TorusGeometry(0.13, 0.018, 4, 10); const spoke = new THREE.BoxGeometry(0.24, 0.02, 0.02);
   inst('valve', valveGeo, lookMaterial({ kind: 'metal', color: '#7a2018' }));
   inst('valve', spoke, lookMaterial({ kind: 'metal', color: '#4a0e14' }));
-  const tray = new THREE.BoxGeometry(cell, 0.05, 0.3); inst('tray', tray, lookMaterial({ kind: 'metal', color: '#46445e' }));
+  const tray = new THREE.BoxGeometry(cell, 0.05, 0.3); inst('tray', tray, hardMetal(lookMaterial({ kind: 'metal', color: '#46445e' })));
   inst('cable', pipe(0.05, 6), lookMaterial({ color: '#1c1828' }));
   const rustMat = lookMaterial({ color: '#ffffff', map: rustTexture() }); rustMat.transparent = false; rustMat.alphaTest = 0.5; rustMat.polygonOffset = true; rustMat.polygonOffsetFactor = -2; rustMat.polygonOffsetUnits = -4;
   inst('rust', new THREE.PlaneGeometry(0.12, 0.6), rustMat);

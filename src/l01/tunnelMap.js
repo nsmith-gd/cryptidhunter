@@ -1,6 +1,6 @@
 import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
-import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } from '../art/pixelTex.js';
+import { pixelTexture, pixelMaterial, metalTexture, furTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
@@ -211,7 +211,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     const ax = x0(cx), az = z0(cy), bx = ax + CELL, bz = az + CELL, b = k === 3 ? wDeep : wShallow;
     b.quad([ax, WATER_Y, bz], [bx, WATER_Y, bz], [bx, WATER_Y, az], [ax, WATER_Y, az], [0, 1, 0], [[ax / 3, bz / 3], [bx / 3, bz / 3], [bx / 3, az / 3], [ax / 3, az / 3]]);
   }
-  const waterMat = (deep) => new THREE.MeshStandardMaterial({ map: waterTexture(deep), roughness: 0.12, metalness: 0.25, transparent: true, opacity: deep ? 0.92 : 0.8, depthWrite: false });
+  const waterMat = (deep) => new THREE.MeshStandardMaterial({ map: TM.culvertWaterTexture(deep), roughness: 0.12, metalness: 0.25, transparent: true, opacity: deep ? 0.92 : 0.8, depthWrite: false });
   root.add(wShallow.mesh(waterMat(false), 'l01-water'), wDeep.mesh(waterMat(true), 'l01-water-deep'));
 
   // ---- props helpers ----
