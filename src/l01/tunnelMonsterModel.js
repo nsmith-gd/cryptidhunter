@@ -46,21 +46,31 @@ function mats() {
   face.color.set('#ffd8b0'); face.emissive.set('#3a2418');
   // #248 (look critic: pink-maroon): no warm multiplier any more; the paint carries the grey-green leather.
   face.color.set('#e8e2c8'); face.emissive.set('#12100a');
+  // #263 (look critic: cold grey robot mask): warm leather, #d0b098 lit and #5a3a2a creases (the bible's face ramp).
+  face.color.set('#fff0e0'); face.emissive.set('#4a3020');
   // Fur (#230): every furred part wears an opaque fur coat (furBody / furLimb tile it at about 120 texels/m),
   // then FUR_SHELLS alpha-cut shells pushed out along its normals, thinning outward, so the outline is a
   // ragged fringe growing out of the body. Clumps are vertex-coloured low-poly spikes.
   // #232: tiled at about 64 texels/m (bible: creature body fur): a 32 x 64 tile over ~0.5 x 1 m.
   const furBody = pixelMaterial(tmFurBaseTexture(), { roughness: 1, flatShading: true, repeat: [3, 1] });
   const furLimb = pixelMaterial(tmFurBaseTexture(), { roughness: 1, flatShading: true, repeat: [1, 1] });
+  // #263 (look critic: the coat read as a navy speckle field): a faint warm floor from its own paint, so in
+  // the cold fill the strand clumps stay brown (violet-shifted) instead of dropping to navy.
+  for (const m of [furBody, furLimb]) { m.emissiveMap = m.map; m.emissive.set('#6a4a30'); }
   const shellBody = [], shellLimb = [];
   for (let k = 1; k <= FUR_SHELLS; k++) {
     shellBody.push(pixelMaterial(tmFurShellTexture(k, FUR_SHELLS), { roughness: 1, repeat: [3, 1] }));
     shellLimb.push(pixelMaterial(tmFurShellTexture(k, FUR_SHELLS), { roughness: 1, repeat: [1, 1] }));
+    for (const m of [shellBody.at(-1), shellLimb.at(-1)]) { m.emissiveMap = m.map; m.emissive.set('#6a4a30'); }   // #263
   }
   // #245: fur cards (alpha-cut locks laid along the body), replacing the vertex-coloured spikes.
   const clump = pixelMaterial(tmFurCardTexture(), { roughness: 1, alphaTest: 0.5, side: THREE.DoubleSide });
+  clump.emissiveMap = clump.map; clump.emissive.set('#6a4a30');   // #263
   // #249: long grey wisps for the halo round the head and shoulders (Toronto Tunnel 4); they take the rim.
   const wisp = pixelMaterial(tmWispTexture(), { roughness: 1, alphaTest: 0.5, side: THREE.DoubleSide });
+  // #263 (look critic: the halo vanished against the night): the pale tips carry a cold floor so the crown fan
+  // reads as a backlit halo (Toronto Tunnel 4); the dark roots stay dark.
+  wisp.emissiveMap = wisp.map; wisp.emissive.set('#9a98b8');
   const pupil = new THREE.MeshBasicMaterial({ color: TM_PUPIL });
   // Limbs and fingers (#196 step 5): 8-sided facets, each edge with a 1-texel bevel highlight.
   const bevel = pixelMaterial(tmBevelTexture(), { roughness: 0.8, flatShading: true, repeat: [1, 3] });
@@ -68,7 +78,7 @@ function mats() {
   // Brow ridge (#219): skin, not a plank. Vertex colours run the face ramp: lit #d0b098 top and front,
   // the crease colour on its underside, so it carves a #5a3a2a shadow into the sockets; flat-shaded so
   // the furrow and planes catch the lamp and the torch separately. Self-lit floor only on the lit side.
-  const brow = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#f4f0e4', emissive: 0x14120c, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });   // #248: grey-green leather
+  const brow = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#fff0e0', emissive: 0x1a100a, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });   // #248: grey-green leather
   // Needle fangs: vertex colours from a dirty root up to #e0dcd0 tips.
   // #234 (look critic: the teeth clipped to near-white and outshone the eyes): rough, no wet sheen, and a
   // dimmer paint, so lit tips land on #c8c0b0 with #e0dcd0 the brightest pixel.
@@ -93,14 +103,19 @@ function mats() {
   // cold fill alone, so no card or inner shell lights up in the middle of the body.
   for (const m of [furBody, furLimb, shellBody.at(-1), shellLimb.at(-1), wisp]) withRim(m);
   for (const m of [hide, hideRep, ...shellBody.slice(0, -1), ...shellLimb.slice(0, -1), clump, ear, bevel, finger, chest]) withRim(m, { rim: false });
-  return { wisp, pupil, ear, ribRidge, hide, hideRep, chest, face, furBody, furLimb, shellBody, shellLimb, clump, bevel, finger, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
+  // #263: modelled lid rings and the pale lip/gum band round the grin: warm leather, flat-shaded so the torch carves them.
+  const lid = new THREE.MeshStandardMaterial({ color: '#c0a084', emissive: 0x1a100a, roughness: 0.85, flatShading: true });
+  const lip = new THREE.MeshStandardMaterial({ color: '#d0b098', emissive: 0x1a100a, roughness: 0.85, flatShading: true });
+  return { lid, lip, wisp, pupil, ear, ribRidge, hide, hideRep, chest, face, furBody, furLimb, shellBody, shellLimb, clump, bevel, finger, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
 }
 
 // #230: red. TM_EYE #f03020 run backwards through the look post (exposure 3.2, ACES), so the eyes land on
 // red on screen and not orange-white. (Round 3's amber was [0.786, 0.12, 0.0077].)
 const EYE_LINEAR = [0.452, 0.012, 0.0077];   // (round 4's red, kept for reference)
 // #232: each eye colour run backwards through the look post (exposure 3.2, ACES, sRGB), so it lands on its hex.
-const EYE_CORE = '#ffb020', EYE_RING = '#e0601a', EYE_HALO = '#7a2018';
+// #263 (look critic: the cores rendered red-orange and read red in the warning): eyeshine amber all through,
+// #ffb020, with a one-pixel #8a6010 bloom ring; the slit pupil #3a1408 (TM_PUPIL).
+const EYE_CORE = '#ffb020', EYE_RING = '#ffb020', EYE_HALO = '#8a6010';
 function throughPost(hex, exposure = 3.2) {
   const acesInv = (y) => { let lo = 0, hi = 16; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, a = (m * (2.51 * m + 0.03)) / (m * (2.43 * m + 0.59) + 0.14); if (a < y) lo = m; else hi = m; } return (lo + hi) / 2; };
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -110,7 +125,7 @@ function throughPost(hex, exposure = 3.2) {
 
 /** #237 The eyeshine as seen from far off: a camera-facing glint, at least GLINT_PX render pixels across at any
  *  distance (the modelled eye takes over inside GLINT_NEAR m), unfogged, hidden while the head faces away. */
-const GLINT_PX = 2, GLINT_GAP_PX = 5, GLINT_NEAR = 5, GLINT_ROWS = 540, GLINT_LIFT = 0.15;
+const GLINT_PX = 3, GLINT_GAP_PX = 5, GLINT_NEAR = 5, GLINT_ROWS = 540, GLINT_LIFT = 0.15;
 let glintMat = null;
 function eyeGlint(p) {
   glintMat ??= new THREE.SpriteMaterial({ toneMapped: false, fog: false, depthWrite: false });
@@ -262,7 +277,7 @@ function fang(r, len, old = false) {
 // #245 (look critic): the lit brow toward #d0b098 / #c8a888, its underside the crease colour, so brow to socket
 // reads well past 3:1.
 // #248: grey-green leather (#b8b098 lit, #d0b098 on the top), underside #3a2814 so the sockets sit 3:1 or darker.
-const BROW_TOP = new THREE.Color('#d0b098'), BROW_FRONT = new THREE.Color('#b8b098'), BROW_UNDER = new THREE.Color('#3a2814');
+const BROW_TOP = new THREE.Color('#d0b098'), BROW_FRONT = new THREE.Color('#c0a084'), BROW_UNDER = new THREE.Color('#3a2814');   // #263: warm, not grey-green
 function browRidge({ y = 0.104, proud = 0.038, surfZ }) {
   const pos = [], col = [];
   const quad = (a, b, c, d, shade) => { for (const v of [a, c, b, b, c, d]) { pos.push(v[0], v[1], v[2]); col.push(shade.r, shade.g, shade.b); } };
@@ -413,7 +428,10 @@ export function buildTunnelMonsterKnuckler() {
     for (let i = 0; i < p.count; i++) { const yl = p.getY(i) / 0.15; p.setXYZ(i, p.getX(i) * taperX(yl), lowY(p.getY(i)), p.getZ(i)); }
     faceGeo.computeVertexNormals(); }
   frontUV(faceGeo);
-  const face = mesh(faceGeo, M.face, { p: FACE.c, s: [1.26, 1.18, 0.62] });   // #249: wider, a broad frog-like head (Toronto Tunnel 3) head.add(face); faceParts.push(face);
+  const face = mesh(faceGeo, M.face, { p: FACE.c, s: [1.26, 1.18, 0.62] });   // #249: wider, a broad frog-like head (Toronto Tunnel 3)
+  // #263: round 10 lost this line inside the comment above, so the bare face never rendered (the critic's
+  // "narrow grey mask over a void"): the plate is back, and its pale leather reaches the cheek fur.
+  head.add(face); faceParts.push(face);
   // #230: the cowl. The face plate's outer ring is furred (an opaque fur skin a hair proud of it, then the
   // shells), leaving bare only the mask from the brow to the chin, so the face looks out of the fur
   // (Toronto Tunnel 3) instead of sitting on it as a disc. Short clumps lie back along the fur's edge.
@@ -437,7 +455,11 @@ export function buildTunnelMonsterKnuckler() {
     for (const c of [hood, crown]) if (c) { c.name = 'fur-hood'; furred.push(c); }
     // #249: the grey halo carries over the crown and down the cheeks, wisps longer than the hood's locks.
     const halo = sprout(faceFur, M.wisp, rnd2, { n: 34, len: [0.12, 0.2], r: [0.008, 0.012], flow: [0, 0.3, 1], lie: 0.25, maxLen: 0.2, where: (x, y) => !mask(x * 0.92, y * 0.92) });
-    if (halo) { halo.name = 'fur-wisps'; furred.push(halo); } }
+    if (halo) { halo.name = 'fur-wisps'; furred.push(halo); }
+    // #263 (Toronto Tunnel 4's crown: a pale backlit fan about 1.3x the head's width): long wisps standing up
+    // and out off the crown and temples.
+    const fan = sprout(skull, M.wisp, rnd2, { n: 30, len: [0.16, 0.24], r: [0.009, 0.013], flow: [0, 1, 0.3], lie: 0.05, maxLen: 0.24, where: (x, y, z, nx, ny) => ny > 0.15 && z > -0.09 });
+    if (fan) { fan.name = 'fur-wisps'; furred.push(fan); } }
   faceGeo.computeBoundingBox();
   const faceBox = faceGeo.boundingBox.clone(); faceBox.min.multiply(face.scale).add(face.position); faceBox.max.multiply(face.scale).add(face.position);
   const surfZ = (x, y = 0.11) => {
@@ -472,6 +494,12 @@ export function buildTunnelMonsterKnuckler() {
     // #237 (director round 6: "in the dark distance, those glowing eyes"): an eyeshine glint that never
     // shrinks below two render pixels, cuts through the haze (no fog) and only shows while it faces you.
     head.add(eyeGlint([ex, ey, ez - 0.006]));
+    // #263 (look critic): 2-3 modelled lid wrinkle rings round each eye, each a little proud of the last, so
+    // the torch carves concentric folds round the glare (Toronto Tunnel 3). They ride with the lids.
+    [1.18, 1.42, 1.68].forEach((k, j) => {
+      const ring = mesh(new THREE.TorusGeometry(0.021 * E * k, 0.0032 - j * 0.0004, 3, 12), M.lid, { p: [ex, ey - 0.002 * j, ez + 0.002 + j * 0.003], r: [0, 0, tilt], s: [1.5, 0.82 + j * 0.06, 1], name: 'lid-ring' });
+      ring.castShadow = false; head.add(ring); faceParts.push(ring);
+    });
   }
   const earList = [];
   // Ears: small, pointed, swept back and out (Toronto Tunnel 1 and 4).
@@ -492,13 +520,21 @@ export function buildTunnelMonsterKnuckler() {
   upperJaw.scale.set(1.2, 1.15, 1.0);   // #249: the grin runs cheek to cheek in the broader face
   const jaw = joint(head, [0, -0.05, -0.066], 'jaw');
   jaw.scale.set(1.2, 1.15, 1.0);
-  const HALF = 0.135, HOOK = -0.012;   // #249: the corners pull up and back into a leer (Toronto Tunnel 3/4), not down
+  const HALF = 0.135, HOOK = -0.042;   // #263: corners rise ~5 cm (6-8 face texels) to just under the eyes   // #249: the corners pull up and back into a leer (Toronto Tunnel 3/4), not down
   const gashGeo = droop(new THREE.SphereGeometry(0.115, 18, 4, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.4), HALF, HOOK);
   const gash = mesh(gashGeo, M.mouth, { p: [0, -0.005, -0.03], s: [1.12, 0.6, 0.6] });
   upperJaw.add(gash); faceParts.push(gash);
   const maw = mesh(gashGeo, M.mouth, { p: [0, -0.005, -0.028], s: [1.08, 0.6, 0.58], name: 'maw' });
   maw.visible = false; upperJaw.add(maw);
   const N = 17;
+  // #263 (look critic: the teeth hung in a dark void under the face): a pale #d0b098 lip-and-gum band along
+  // both tooth rows, so the needles sit in a lit face; the corners ride the leer up toward the eyes.
+  for (const [parent, y0, r0] of [[upperJaw, 0.03, 0.0075], [jaw, -0.038, 0.009]]) {
+    const pts = [];
+    for (let k = 0; k <= 16; k++) { const a = (k / 16 - 0.5) * 2.75, x = Math.sin(a) * 0.128; pts.push(new THREE.Vector3(x, y0 - HOOK * Math.min(1, (x / HALF) ** 2) * (y0 < 0 ? 1.15 : 1), -Math.cos(a) * 0.08 - 0.03)); }
+    const band = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r0, 4, false), M.lip, { name: 'lip-band' });
+    band.castShadow = false; parent.add(band); faceParts.push(band);
+  }
   for (let i = 0; i < N; i++) {
     const t = i / (N - 1) - 0.5, a = t * 2.6;                 // across the split, following the face curve
     const x = Math.sin(a) * 0.125, z = -Math.cos(a) * 0.08 - 0.035;
@@ -510,8 +546,8 @@ export function buildTunnelMonsterKnuckler() {
     const up = mesh(fang(0.009, L, old), M.tooth, { p: [x, 0.022 + hook, z], r: [Math.PI + lean, 0, tilt] }); upperJaw.add(up); teeth.push(up);
     upperJaw.add(mesh(new THREE.BoxGeometry(0.022, 0.01, 0.012), M.gum, { p: [x, 0.026 + hook, z + 0.004], r: [0, -a, 0] }));
     if (i > 0 && i < N - 1 && rnd() > 0.15) {                   // the odd gap in the lower row
-      const Ll = (0.03 + rnd() * 0.024) * (1 - Math.abs(t) * 0.5);
-      const lo = mesh(fang(0.0065, Ll, rnd() < 0.25), M.tooth, { p: [x * 0.97, -0.032 + hook, z + 0.004], r: [(rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.35] }); jaw.add(lo); teeth.push(lo);
+      const Ll = (0.036 + rnd() * 0.026) * (1 - Math.abs(t) * 0.45);   // #263: a lower row that reads
+      const lo = mesh(fang(0.0065, Ll, rnd() < 0.25), M.tooth, { p: [x * 0.99, -0.034 + hook, z - 0.004], r: [(rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.35] }); jaw.add(lo); teeth.push(lo);
       jaw.add(mesh(new THREE.BoxGeometry(0.02, 0.009, 0.012), M.gum, { p: [x * 0.97, -0.036 + hook, z + 0.006], r: [0, -a, 0] }));
     }
   }

@@ -98,14 +98,15 @@ export function tmChestTexture() {
 // #245 (look critic: a flat lavender-grey mask): pale leathery bands, lit planes painted toward #d0b098.
 // #248 (look critic: a flat pink-maroon mask): pale leather shifted grey-green (Toronto Tunnel 3/4), lit planes
 // #b8b098 up to #d0b098, creases #5a3a2a; no pink anywhere in the ramp.
-export const TM_FACE_BANDS = ['#5a4a3a', '#7a7060', '#a09c84', '#b8b098'];
+// #263 (look critic: cold grey robot mask): the bible's warm cryptid face ramp, #5a3a2a creases up to #d0b098 lit.
+export const TM_FACE_BANDS = ['#5a3a2a', '#7a5840', '#a4846a', '#c0a084'];
 export const TM_FACE_HI = '#d0b098';
 export const TM_CREASE = '#5a3a2a';
 // #232: socket paint, deepest at the centre under the brow: #0c0b1e to #1a1030.
 // #245: the socket falls into the bible's crease colour, darkest under the brow.
 export const TM_SOCKET = ['#3a2814', '#3a2814', '#5a3a2a'];   // #248: #3a2814 under the brow, #5a3a2a at the rim
 export function tmFaceTexture() {
-  return pixelTexture('tmFace9', 48, 56, (g, px, r, w, h) => {
+  return pixelTexture('tmFace11', 48, 56, (g, px, r, w, h) => {
     const B = TM_FACE_BANDS, C = TM_CREASE, LIP = TM_FACE_HI, DEEP = '#3a0a10';   // #248: creases get a lit #d0b098 lip; the grin's dark is blood-dark, not maroon
     const cx = 23.5;
     // Base: lit from above, rolling off at the temples and under the cheekbones, in 4 hard bands.
@@ -299,17 +300,32 @@ function furClump(px, r, x0, y0, width, { minLen = 7, maxLen = 12, lean = 0 } = 
 /** Body fur, 32 x 64, opaque: worn at about 64 texels/m. Shingled rows of clumps over #0c0b1e roots: each
  *  row of clumps tucks its roots under the locks of the row above, offset half a clump. */
 export function tmFurBaseTexture() {
-  return pixelTexture('tmFurBase9', 32, 64, (g, px, r, w, h) => {
-    g.fillStyle = TM_FUR.root; g.fillRect(0, 0, w, h);
-    for (let row = 0; row < 8; row++) {
-      let x = (row & 1) * 6 + Math.floor(r() * 3);
-      while (x < (row & 1) * 6 + w) {
-        const cw = 8 + Math.floor(r() * 7);
-        furClump((xx, yy, c) => px(xx, ((yy % h) + h) % h, c), r, x, row * 8 - 2, cw - 1, { minLen: 8, maxLen: 12 });
-        x += cw;
+  // #263 (look critic: the coat rendered as a navy speckle with random amber pixels): quiet #3a2814 between the
+  // clumps (not night-floor), clumps 6-12 texels wide with 2-4 texel quiet gaps, a one-texel #0c0b1e line only
+  // under each clump's roots, and the #a07a48 tips at the END of each lock (a lit run of 2 texels), so the coat
+  // reads as vertical strand clumps of brown: #3a2814 roots, #6a4a28 bodies, #a07a48 tips.
+  return pixelTexture('tmFurBase11', 32, 64, (g, px, r, w, h) => {
+    g.fillStyle = TM_FUR.root2; g.fillRect(0, 0, w, h);
+    const wrap = (xx, yy, c) => px(((xx % w) + w) % w, ((yy % h) + h) % h, c);
+    for (let row = 0; row < 6; row++) {
+      let x = (row & 1) * 5 + Math.floor(r() * 3);
+      while (x < (row & 1) * 5 + w) {
+        const cw = 6 + Math.floor(r() * 7), y0 = row * 11 + Math.floor(r() * 3);
+        for (let k = 0; k < cw; k++) wrap(x + k, y0 - 1, TM_FUR.root);       // the shadow line under the roots
+        let lx = x, i = 0;
+        while (lx < x + cw) {
+          const lw = r() < 0.5 ? 2 : 3, len = 6 + Math.floor(r() * 7), lean = (r() - 0.5) * 0.12;
+          for (let y = 0; y < len; y++) for (let k = 0; k < lw; k++) {
+            if (y === len - 1 && k !== Math.floor((lw - 1) / 2)) continue;
+            const c = y < 2 ? TM_FUR.root2 : y >= len - 2 && k === 0 ? TM_FUR.tip : k === lw - 1 ? TM_FUR.root2 : i & 1 ? TM_FUR.body2 : TM_FUR.body;
+            wrap(lx + k + Math.round(y * lean), y0 + y, c);
+          }
+          lx += lw; i++;
+        }
+        x += cw + 2 + Math.floor(r() * 3);                                     // a quiet gap before the next clump
       }
     }
-  }, { seed: 2481 });
+  }, { seed: 2631 });
 }
 
 /** The clump layout every shell shares: one set of spots, so shell k's clumps sit on top of shell k-1's and the
@@ -363,16 +379,18 @@ export function tmFurCardTexture() {
 /** Round 10 (#249, Toronto Tunnel 4's halo of wispy grey hair): a long wisp card, 8 x 32 with alpha. Two or three
  *  1-2 texel strands, dark at the root (#3a2814 -> #3a3440) and greying out to #8a88a8 over the outer third, so the
  *  head and shoulders carry a ragged grey fringe against the dark while the coat stays black-brown. */
-export const TM_WISP = ['#1a1426', '#3a3440', '#5a5058', '#8a88a8'];
+// #263 (look critic: the halo was thin dark spikes lost in the night): #3a2814 at the root, greying through
+// #8a88a8 to #b0a8e0 tips that catch the cold rim; strands two texels wide over most of their length.
+export const TM_WISP = ['#3a2814', '#5a5058', '#8a88a8', '#b0a8e0'];
 export function tmWispTexture() {
-  return pixelTexture('tmWisp10', 8, 32, (g, px, r, w, h) => {
+  return pixelTexture('tmWisp11', 8, 32, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     for (let k = 0; k < 3; k++) {
       let fx = 2 + k * 2 + Math.floor(r() * 2);
-      const len = h - Math.floor(r() * 10), wide = r() < 0.5 ? 2 : 1;
+      const len = h - Math.floor(r() * 10), wide = 2;
       for (let y = 0; y < len; y++) {
         fx += (r() - 0.5) * 0.5;
-        const t = y / len, c = t < 0.2 ? TM_WISP[0] : t < 0.5 ? TM_WISP[1] : t < 0.75 ? TM_WISP[2] : TM_WISP[3];
+        const t = y / len, c = t < 0.25 ? TM_WISP[0] : t < 0.45 ? TM_WISP[1] : t < 0.7 ? TM_WISP[2] : TM_WISP[3];
         for (let x = 0; x < (t > 0.85 ? 1 : wide); x++) px(Math.max(0, Math.min(w - 1, Math.round(fx) + x)), y, c);
       }
     }
@@ -380,4 +398,4 @@ export function tmWispTexture() {
 }
 
 /** Round 10 (#249, Toronto Tunnel 3's slit pupils): the eye's vertical pupil, painted blood-dark. */
-export const TM_PUPIL = '#2a0810';
+export const TM_PUPIL = '#3a1408';   // #263: the bible's slit, #3a1408
