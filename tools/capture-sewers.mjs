@@ -34,7 +34,8 @@ const BEATS = [
   { id: '06-exit', title: 'The exit', cam: { x: 58, y: 41.4, h: 1.6 }, look: { x: 58, y: 43.4, h: 3.6 }, torch: false, creature: null,
     lead: 'The ladder up the maintenance shaft into cold blue night air from the street hatch: the rungs silhouetted against the sky light. Relief: the light is outside.' },
 ];
-for (const beat of BEATS) {
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+for (const beat of BEATS.filter((b) => !ONLY || ONLY.includes(VIEW[b.id]))) {
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&cleared&seed=101${extra}`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
   await page.evaluate(() => {
@@ -56,7 +57,7 @@ for (const beat of BEATS) {
     const mesh = L.creature.ai.mesh;
     if (b.creature) {
       const c = w(b.creature); mesh.visible = true; mesh.position.set(c.x, 0, c.z);
-      mesh.rotation.y = Math.atan2(cam.x - c.x, cam.z - c.z);
+      mesh.rotation.y = Math.atan2(-(cam.x - c.x), -(cam.z - c.z));   // #279: as the game turns it to you (its face is -z); rounds before showed its back
       mesh.traverse((o) => { o.visible = true; });
     } else mesh.visible = false;
     L.sim.frame(0);
