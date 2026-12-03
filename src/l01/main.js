@@ -163,7 +163,7 @@ const audio = makeAudio();
 // It never attacks; scare it off often enough and it stays hidden; the level goes on either way.
 // The creature's look (#174, art only): ?creature=a|b|c picks a #172 design candidate, ?creature=proxy the
 // old sphere body for before/after; the default is the proposed favourite, A (the Knuckler).
-const CREATURE_LOOK = ['a', 'b', 'c', 'proxy'].includes(q.get('creature')) ? q.get('creature') : 'a';
+const CREATURE_LOOK = ['a', 'a0', 'b', 'c', 'proxy'].includes(q.get('creature')) ? q.get('creature') : 'a';
 const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'), look: CREATURE_LOOK,
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
   onEvent: (type, d) => {
