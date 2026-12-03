@@ -1,0 +1,659 @@
+{
+  "summary": {
+    "schema_version": "1.0.0",
+    "run_id": "mx866yhw-31vm",
+    "started_utc": "2026-12-03T23:12:41.970Z",
+    "build": "build 588 · 5bd1378 · 2026-12-03 23:12 UTC",
+    "level": "l01_tunnel",
+    "platform": "desktop",
+    "seed": 101,
+    "duration_ms": 16360.2,
+    "recording_gaps": 0,
+    "frames_recorded": 43,
+    "frames_kept": 43,
+    "frames_truncated": 0,
+    "budget_ms": 13.33,
+    "frames_over_budget_pct": 100,
+    "frame_interval": {
+      "count": 43,
+      "p50_ms": 211.4,
+      "p95_ms": 1449.6,
+      "p99_ms": 2846.2,
+      "max_ms": 2846.2
+    },
+    "cpu_update": {
+      "count": 43,
+      "p50_ms": 0,
+      "p95_ms": 0,
+      "p99_ms": 0.1,
+      "max_ms": 0.1
+    },
+    "cpu_render": {
+      "count": 43,
+      "p50_ms": 8,
+      "p95_ms": 14,
+      "p99_ms": 19.4,
+      "max_ms": 19.4
+    },
+    "cpu_total": {
+      "count": 43,
+      "p50_ms": 8,
+      "p95_ms": 14,
+      "p99_ms": 19.4,
+      "max_ms": 19.4
+    },
+    "stall_threshold_ms": 100,
+    "stalls": [
+      {
+        "t_ms": 206.9,
+        "interval_ms": 203.1,
+        "update_ms": 0,
+        "render_ms": 7.3
+      },
+      {
+        "t_ms": 406.5,
+        "interval_ms": 199.6,
+        "update_ms": 0,
+        "render_ms": 7.1
+      },
+      {
+        "t_ms": 636.7,
+        "interval_ms": 230.2,
+        "update_ms": 0,
+        "render_ms": 5.9
+      },
+      {
+        "t_ms": 848,
+        "interval_ms": 211.3,
+        "update_ms": 0,
+        "render_ms": 6.8
+      },
+      {
+        "t_ms": 1061.4,
+        "interval_ms": 213.4,
+        "update_ms": 0,
+        "render_ms": 11.6
+      },
+      {
+        "t_ms": 1271.2,
+        "interval_ms": 209.8,
+        "update_ms": 0,
+        "render_ms": 6.2
+      },
+      {
+        "t_ms": 1469.3,
+        "interval_ms": 198.1,
+        "update_ms": 0,
+        "render_ms": 6.7
+      },
+      {
+        "t_ms": 1675.1,
+        "interval_ms": 205.8,
+        "update_ms": 0,
+        "render_ms": 8.1
+      },
+      {
+        "t_ms": 1875.7,
+        "interval_ms": 200.6,
+        "update_ms": 0,
+        "render_ms": 14
+      },
+      {
+        "t_ms": 2090.8,
+        "interval_ms": 215.1,
+        "update_ms": 0,
+        "render_ms": 8.7
+      },
+      {
+        "t_ms": 2292.9,
+        "interval_ms": 202.1,
+        "update_ms": 0.1,
+        "render_ms": 8.5
+      },
+      {
+        "t_ms": 2504.3,
+        "interval_ms": 211.4,
+        "update_ms": 0,
+        "render_ms": 19.4
+      },
+      {
+        "t_ms": 2738.5,
+        "interval_ms": 234.2,
+        "update_ms": 0,
+        "render_ms": 9.9
+      },
+      {
+        "t_ms": 2941.2,
+        "interval_ms": 202.7,
+        "update_ms": 0,
+        "render_ms": 9.3
+      },
+      {
+        "t_ms": 3150.9,
+        "interval_ms": 209.7,
+        "update_ms": 0,
+        "render_ms": 7.7
+      },
+      {
+        "t_ms": 4600.5,
+        "interval_ms": 1449.6,
+        "update_ms": 0,
+        "render_ms": 10.2
+      },
+      {
+        "t_ms": 4810.7,
+        "interval_ms": 210.2,
+        "update_ms": 0,
+        "render_ms": 9
+      },
+      {
+        "t_ms": 5020.6,
+        "interval_ms": 209.9,
+        "update_ms": 0,
+        "render_ms": 6.4
+      },
+      {
+        "t_ms": 5853.7,
+        "interval_ms": 833.1,
+        "update_ms": 0,
+        "render_ms": 6.8
+      },
+      {
+        "t_ms": 6644.7,
+        "interval_ms": 791,
+        "update_ms": 0,
+        "render_ms": 7.5
+      },
+      {
+        "t_ms": 6862.7,
+        "interval_ms": 218,
+        "update_ms": 0,
+        "render_ms": 7.2
+      },
+      {
+        "t_ms": 9708.9,
+        "interval_ms": 2846.2,
+        "update_ms": 0,
+        "render_ms": 13.8
+      },
+      {
+        "t_ms": 11821.9,
+        "interval_ms": 2113,
+        "update_ms": 0,
+        "render_ms": 10
+      },
+      {
+        "t_ms": 12043.2,
+        "interval_ms": 221.3,
+        "update_ms": 0,
+        "render_ms": 8.5
+      },
+      {
+        "t_ms": 12259.6,
+        "interval_ms": 216.4,
+        "update_ms": 0,
+        "render_ms": 11.3
+      },
+      {
+        "t_ms": 12466.6,
+        "interval_ms": 207,
+        "update_ms": 0,
+        "render_ms": 8.3
+      },
+      {
+        "t_ms": 12691,
+        "interval_ms": 224.4,
+        "update_ms": 0,
+        "render_ms": 15.9
+      },
+      {
+        "t_ms": 12901.9,
+        "interval_ms": 210.9,
+        "update_ms": 0,
+        "render_ms": 9.2
+      },
+      {
+        "t_ms": 13135.5,
+        "interval_ms": 233.6,
+        "update_ms": 0,
+        "render_ms": 6.4
+      },
+      {
+        "t_ms": 13365.2,
+        "interval_ms": 229.7,
+        "update_ms": 0,
+        "render_ms": 10.9
+      },
+      {
+        "t_ms": 13568.6,
+        "interval_ms": 203.4,
+        "update_ms": 0,
+        "render_ms": 6.5
+      },
+      {
+        "t_ms": 13766.6,
+        "interval_ms": 198,
+        "update_ms": 0,
+        "render_ms": 10.5
+      },
+      {
+        "t_ms": 13976.8,
+        "interval_ms": 210.2,
+        "update_ms": 0,
+        "render_ms": 8
+      },
+      {
+        "t_ms": 14186.4,
+        "interval_ms": 209.6,
+        "update_ms": 0,
+        "render_ms": 6.6
+      },
+      {
+        "t_ms": 14410.8,
+        "interval_ms": 224.4,
+        "update_ms": 0,
+        "render_ms": 7.8
+      },
+      {
+        "t_ms": 14623.3,
+        "interval_ms": 212.5,
+        "update_ms": 0,
+        "render_ms": 9.6
+      },
+      {
+        "t_ms": 14857.6,
+        "interval_ms": 234.3,
+        "update_ms": 0,
+        "render_ms": 8
+      },
+      {
+        "t_ms": 15066.3,
+        "interval_ms": 208.7,
+        "update_ms": 0,
+        "render_ms": 7.8
+      },
+      {
+        "t_ms": 15286.1,
+        "interval_ms": 219.8,
+        "update_ms": 0,
+        "render_ms": 7
+      },
+      {
+        "t_ms": 15490.6,
+        "interval_ms": 204.5,
+        "update_ms": 0,
+        "render_ms": 6.3
+      },
+      {
+        "t_ms": 15711.6,
+        "interval_ms": 221,
+        "update_ms": 0,
+        "render_ms": 6.3
+      },
+      {
+        "t_ms": 15918.6,
+        "interval_ms": 207,
+        "update_ms": 0.1,
+        "render_ms": 7.4
+      },
+      {
+        "t_ms": 16147.4,
+        "interval_ms": 228.8,
+        "update_ms": 0,
+        "render_ms": 9.1
+      }
+    ],
+    "stalls_dropped": 0,
+    "long_tasks": {
+      "supported": true,
+      "count": 46,
+      "total_ms": 16704,
+      "max_ms": 2845,
+      "entries": [
+        {
+          "t_ms": -646.6,
+          "duration_ms": 232
+        },
+        {
+          "t_ms": -413.2,
+          "duration_ms": 204
+        },
+        {
+          "t_ms": -206.7,
+          "duration_ms": 206
+        },
+        {
+          "t_ms": 3.1,
+          "duration_ms": 203
+        },
+        {
+          "t_ms": 206.8,
+          "duration_ms": 199
+        },
+        {
+          "t_ms": 406.4,
+          "duration_ms": 225
+        },
+        {
+          "t_ms": 636.1,
+          "duration_ms": 211
+        },
+        {
+          "t_ms": 847.9,
+          "duration_ms": 205
+        },
+        {
+          "t_ms": 1060.8,
+          "duration_ms": 210
+        },
+        {
+          "t_ms": 1271.1,
+          "duration_ms": 197
+        },
+        {
+          "t_ms": 1469.1,
+          "duration_ms": 205
+        },
+        {
+          "t_ms": 1675,
+          "duration_ms": 199
+        },
+        {
+          "t_ms": 1875,
+          "duration_ms": 215
+        },
+        {
+          "t_ms": 2090.7,
+          "duration_ms": 201
+        },
+        {
+          "t_ms": 2292.4,
+          "duration_ms": 211
+        },
+        {
+          "t_ms": 2503.9,
+          "duration_ms": 234
+        },
+        {
+          "t_ms": 2738.4,
+          "duration_ms": 202
+        },
+        {
+          "t_ms": 2941.1,
+          "duration_ms": 209
+        },
+        {
+          "t_ms": 3150.7,
+          "duration_ms": 1449
+        },
+        {
+          "t_ms": 4600,
+          "duration_ms": 210
+        },
+        {
+          "t_ms": 4810.6,
+          "duration_ms": 208
+        },
+        {
+          "t_ms": 5020.1,
+          "duration_ms": 833
+        },
+        {
+          "t_ms": 5853.7,
+          "duration_ms": 789
+        },
+        {
+          "t_ms": 6644.3,
+          "duration_ms": 215
+        },
+        {
+          "t_ms": 6862.2,
+          "duration_ms": 2845
+        },
+        {
+          "t_ms": 9708.7,
+          "duration_ms": 2111
+        },
+        {
+          "t_ms": 11821.5,
+          "duration_ms": 215
+        },
+        {
+          "t_ms": 12043,
+          "duration_ms": 211
+        },
+        {
+          "t_ms": 12259.4,
+          "duration_ms": 206
+        },
+        {
+          "t_ms": 12466.5,
+          "duration_ms": 200
+        },
+        {
+          "t_ms": 12690.4,
+          "duration_ms": 210
+        },
+        {
+          "t_ms": 12901.8,
+          "duration_ms": 231
+        },
+        {
+          "t_ms": 13135.1,
+          "duration_ms": 229
+        },
+        {
+          "t_ms": 13365.1,
+          "duration_ms": 202
+        },
+        {
+          "t_ms": 13568,
+          "duration_ms": 198
+        },
+        {
+          "t_ms": 13766.5,
+          "duration_ms": 209
+        },
+        {
+          "t_ms": 13976.6,
+          "duration_ms": 209
+        },
+        {
+          "t_ms": 14185.9,
+          "duration_ms": 224
+        },
+        {
+          "t_ms": 14410.7,
+          "duration_ms": 212
+        },
+        {
+          "t_ms": 14623.2,
+          "duration_ms": 233
+        },
+        {
+          "t_ms": 14857.1,
+          "duration_ms": 209
+        },
+        {
+          "t_ms": 15066.2,
+          "duration_ms": 219
+        },
+        {
+          "t_ms": 15285.6,
+          "duration_ms": 204
+        },
+        {
+          "t_ms": 15490.1,
+          "duration_ms": 221
+        },
+        {
+          "t_ms": 15711.5,
+          "duration_ms": 206
+        },
+        {
+          "t_ms": 15918.1,
+          "duration_ms": 228
+        }
+      ],
+      "dropped": 0
+    },
+    "event_counts": {
+      "recording_started": 1,
+      "photo": 1
+    },
+    "events_dropped": 0
+  },
+  "events": [
+    {
+      "event_id": "mx866yhw-31vm-e1",
+      "t_ms": 2.8,
+      "category": null,
+      "type": "recording_started",
+      "data": {
+        "gap": false
+      }
+    },
+    {
+      "event_id": "mx866yhw-31vm-e2",
+      "t_ms": 6644.2,
+      "category": "evidence",
+      "type": "photo",
+      "data": {
+        "subject": "tunnel-monster",
+        "distance": 6.2,
+        "score": 71
+      }
+    }
+  ],
+  "frames": {
+    "columns": [
+      "t_ms",
+      "interval_ms",
+      "update_ms",
+      "render_ms"
+    ],
+    "first_rows": [
+      [
+        206.9,
+        203.1,
+        0,
+        7.3
+      ],
+      [
+        406.5,
+        199.6,
+        0,
+        7.1
+      ],
+      [
+        636.7,
+        230.2,
+        0,
+        5.9
+      ],
+      [
+        848,
+        211.3,
+        0,
+        6.8
+      ],
+      [
+        1061.4,
+        213.4,
+        0,
+        11.6
+      ],
+      [
+        1271.2,
+        209.8,
+        0,
+        6.2
+      ],
+      [
+        1469.3,
+        198.1,
+        0,
+        6.7
+      ],
+      [
+        1675.1,
+        205.8,
+        0,
+        8.1
+      ],
+      [
+        1875.7,
+        200.6,
+        0,
+        14
+      ],
+      [
+        2090.8,
+        215.1,
+        0,
+        8.7
+      ],
+      [
+        2292.9,
+        202.1,
+        0.1,
+        8.5
+      ],
+      [
+        2504.3,
+        211.4,
+        0,
+        19.4
+      ],
+      [
+        2738.5,
+        234.2,
+        0,
+        9.9
+      ],
+      [
+        2941.2,
+        202.7,
+        0,
+        9.3
+      ],
+      [
+        3150.9,
+        209.7,
+        0,
+        7.7
+      ],
+      [
+        4600.5,
+        1449.6,
+        0,
+        10.2
+      ],
+      [
+        4810.7,
+        210.2,
+        0,
+        9
+      ],
+      [
+        5020.6,
+        209.9,
+        0,
+        6.4
+      ],
+      [
+        5853.7,
+        833.1,
+        0,
+        6.8
+      ],
+      [
+        6644.7,
+        791,
+        0,
+        7.5
+      ]
+    ],
+    "rows_total": 43
+  }
+}
