@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+import { LOOK, PALETTE_LIST, lookMaterial, lightRig, lightVolume, LookPost } from '../art/look.js';
+
+// Look-development scene (#180): every art round renders here, so rounds compare.
+//   lookdev.html                      grey ball, chrome ball and the palette chart under the bible's rig
+//   ?subject=<name>                   load an asset: dweller, knuckler, gnawer, delver, bigfoot, tunnel-monster
+//   ?cam=<preset>                     close, mid, play, chart, slurpee, zellers   (keys 1-6 too)
+//   ?angle=<deg>                      fix the turntable angle (default: it turns; T toggles)
+//   ?clean                            no HUD (for captures)
+// window.__lookdev = { setCam, setSubject, setAngle, presets, subjects, ready }
+
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;            // hard PCF (bible: crisp edges at render resolution)
+document.body.prepend(renderer.domElement);
+const post = new LookPost(renderer);
+
+const scene = new THREE.Scene();
+const rig = lightRig(scene);
+const P = LOOK.palette;
+
+// ---- set: concrete floor, an old brick wall, a sodium lamp with its pool and cone, a moon shaft ----
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), lookMaterial({ color: '#80807a' }));   // neutral asphalt: a sodium pool on it reads amber
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 0.4), lookMaterial({ color: P.concreteCold.hex }));
+wall.position.set(0, 2.5, -4.2); wall.receiveShadow = true; scene.add(wall);
+let lamp = null;
+{
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 8), lookMaterial({ kind: 'metal', color: P.umberShadow.hex }));
+  pole.position.set(-2.6, 1.7, -1.6); pole.castShadow = true; scene.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.08), pole.material); arm.position.set(-2.3, 3.35, -1.6); scene.add(arm);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), lookMaterial({ kind: 'emitter', color: P.warmHot.hex }));
+  bulb.position.set(-2.0, 3.25, -1.6); scene.add(bulb);
+  lamp = rig.addPractical(new THREE.Vector3(-2.0, 3.1, -1.6), { castShadow: true, intensity: 45, distance: 12, spot: { angleDeg: 34, penumbra: 0.3 } });
+  const cone = lightVolume({ length: 3.2, radiusTop: 0.12, radiusBottom: 1.3 }); cone.position.set(-2.0, 3.2, -1.6); scene.add(cone);
+  const shaft = lightVolume({ color: P.moonShaft.hex, length: 7, radiusTop: 0.5, radiusBottom: 0.5, opacity: 0.12, sides: 4 });
+  shaft.position.set(3.2, 6.2, -2.2); shaft.rotation.z = 0.45; scene.add(shaft);
+}
+
+// ---- probes: grey ball (18% grey, rough) and chrome ball ----
+const probes = new THREE.Group(); scene.add(probes);
+const grey = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), new THREE.MeshStandardMaterial({ color: '#777777', roughness: 0.9, metalness: 0 }));
+const chrome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), lookMaterial({ kind: 'probe-chrome' }));
+grey.position.set(-0.45, 0.32, 0.6); chrome.position.set(0.45, 0.32, 0.6);
+for (const m of [grey, chrome]) { m.castShadow = true; probes.add(m); }
+
+// ---- palette chart: row 1 exact (unlit, pre-compensated so each lands on its hex after the post
+// chain), row 2 the same colours as rough lit surfaces under the rig ----
+const acesInv = (y) => { let lo = 0, hi = 16; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, a = (m * (2.51 * m + 0.03)) / (m * (2.43 * m + 0.59) + 0.14); if (a < y) lo = m; else hi = m; } return (lo + hi) / 2; };
+const srgbToLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+function exactColor(hex) {
+  const c = new THREE.Color(hex);   // three stores linear; we need the sRGB values
+  const s = c.clone().convertLinearToSRGB();
+  const e = LOOK.render.exposure;   // the post pass multiplies by exposure before the tone curve
+  return new THREE.Color(acesInv(srgbToLin(s.r)) / e, acesInv(srgbToLin(s.g)) / e, acesInv(srgbToLin(s.b)) / e);   // linear input that maps to hex
+}
+const chart = new THREE.Group(); chart.name = 'palette-chart'; scene.add(chart);
+{
+  const cols = 16, sw = 0.22, gap = 0.03;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(cols * (sw + gap) + 0.1, 2 * (sw + gap) + 0.1, 0.04), lookMaterial({ color: P.nightFloor.hex }));
+  chart.add(frame);
+  PALETTE_LIST.forEach((p, i) => {
+    const x = (i % cols - (cols - 1) / 2) * (sw + gap), row = Math.floor(i / cols);
+    const exact = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw * 0.45), new THREE.MeshBasicMaterial({ color: exactColor(p.hex) }));
+    exact.position.set(x, (0.5 - row) * (sw + gap) + sw * 0.25, 0.021); exact.name = `swatch-exact:${p.key}`;
+    const lit = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw * 0.45), lookMaterial({ color: p.hex }));
+    lit.position.set(x, (0.5 - row) * (sw + gap) - sw * 0.25, 0.021); lit.name = `swatch-lit:${p.key}`;
+    chart.add(exact, lit);
+  });
+  chart.position.set(0, 1.35, -2.9);
+}
+
+// ---- subjects ----
+const SUBJECTS = {
+  balls: async () => null,
+  dweller: async () => (await import('../art/tunnelMonsterSheet.js')).buildDweller(),
+  knuckler: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('a'),
+  gnawer: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('b'),
+  delver: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('c'),
+  'tunnel-monster': async () => (await import('../l01/tunnelMonster.js')).buildTunnelMonsterModel(),
+  bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
+};
+const turntable = new THREE.Group(); scene.add(turntable);
+let subjectName = 'balls', subject = null;
+async function setSubject(name) {
+  if (!SUBJECTS[name]) throw new Error(`unknown subject ${name}: ${Object.keys(SUBJECTS).join(', ')}`);
+  if (subject) turntable.remove(subject);
+  subject = await SUBJECTS[name]();
+  subjectName = name;
+  if (subject) {
+    subject.rotation.y += Math.PI;   // models face -Z; turn them to face the cameras at angle 0
+    subject.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); turntable.add(subject);
+  }
+  probes.position.x = subject ? 1.6 : 0;   // probes step aside when a subject is on the turntable
+  hud();
+}
+
+// ---- camera presets (vertical FOV 70, eye 1.65 m, per the bible) ----
+const camera = new THREE.PerspectiveCamera(LOOK.render.fov, 16 / 9, LOOK.render.near, 100);
+const PRESETS = {
+  close: { pos: [0, 1.1, 2.4], look: [0, 0.8, 0] },
+  mid: { pos: [0, 1.65, 4.6], look: [0, 0.9, 0] },
+  play: { pos: [0, LOOK.render.eye, 8], look: [0, 1.0, 0] },
+  chart: { pos: [0, 1.35, -0.6], look: [0, 1.35, -2.9], fov: 70 },
+  slurpee: { pos: [3.2, 0.9, 6.5], look: [-0.8, 1.4, -1] },   // low, wide, horizon on the lower third, lit pool off-centre
+  zellers: { pos: [2.8, 1.65, 7.5], look: [-1.2, 1.6, -1.5] }, // lamp cone left, subject right of centre
+};
+let camName = 'mid';
+function setCam(name) {
+  const p = PRESETS[name]; if (!p) throw new Error(`unknown camera ${name}`);
+  camName = name; camera.fov = p.fov ?? LOOK.render.fov;
+  camera.position.set(...p.pos); camera.lookAt(...p.look); camera.updateProjectionMatrix();
+  hud();
+}
+let angle = q.has('angle') ? Number(q.get('angle')) : null, spin = angle === null;
+function setAngle(deg) { angle = deg; spin = false; turntable.rotation.y = THREE.MathUtils.degToRad(deg); }
+
+const hudEl = document.getElementById('ld-hud');
+function hud() {
+  if (q.has('clean')) { hudEl.textContent = ''; return; }
+  hudEl.textContent = `LOOK-DEV · subject ${subjectName} · camera ${camName} · ${post.width}x${post.height} x${post.scale}\n` +
+    `keys 1-6 cameras (${Object.keys(PRESETS).join(', ')}) · T turntable · ?subject=${Object.keys(SUBJECTS).join('|')}`;
+}
+addEventListener('keydown', (e) => {
+  const i = Number(e.key) - 1; const names = Object.keys(PRESETS);
+  if (i >= 0 && i < names.length) setCam(names[i]);
+  if (e.code === 'KeyT') spin = !spin;
+});
+addEventListener('resize', () => { post.resize(camera); hud(); });
+
+post.resize(camera);
+setCam(q.get('cam') ?? 'mid');
+if (angle !== null) setAngle(angle);
+const ready = setSubject(q.get('subject') ?? 'balls');
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (spin) turntable.rotation.y += dt * THREE.MathUtils.degToRad(20);
+  post.render(scene, camera);
+});
+window.__lookdev = { setCam, setSubject, setAngle, presets: Object.keys(PRESETS), subjects: Object.keys(SUBJECTS), ready, post, scene, camera, rig, get lamp() { return lamp; } };

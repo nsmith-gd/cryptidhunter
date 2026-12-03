@@ -142,7 +142,11 @@
     "check:t189": "vite build && node tools/check-t189.mjs",
     "check:t194": "vite build && node tools/check-t194.mjs",
     "check:t192": "node tools/check-t192.mjs",
-    "check:t195": "vite build && node tools/check-t195.mjs"
+    "check:t195": "vite build && node tools/check-t195.mjs",
+    "lookdev": "vite --open /lookdev.html",
+    "lookdev:capture": "vite build && node tools/capture-lookdev.mjs",
+    "lookcheck": "python3 tools/lookcheck.py",
+    "sidebyside": "python3 tools/sidebyside.py"
   },
   "repository": {
     "type": "git",
