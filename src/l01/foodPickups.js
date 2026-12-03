@@ -19,7 +19,7 @@ export const L01_FOODS = [
   { id: 'soupFlask', kind: 'soupFlask', name: 'flask of soup', where: 'the warm alcove',
     prompt: 'E · take the flask of soup', toast: 'A dented flask on the warm steam main, still hot inside. Soup. Into the pack. (Z to eat)' },
   { id: 'energyBar', kind: 'energyBar', name: 'energy bar', where: 'the grate',
-    prompt: 'E · take the energy bar', toast: 'An energy bar in the streetlight under the grate, dropped through from the street. Into the pack. (Z to eat)' },
+    prompt: 'E · take the energy bar', toast: 'An energy bar on a ledge in the streetlight under the grate, dropped through from the street. Into the pack. (Z to eat)' },
 ];
 
 export function buildFoodPickups(scene) {
@@ -74,13 +74,15 @@ export function buildFoodPickups(scene) {
     root.add(flask);
     out.soupFlask = { obj: flask, pos: flask.position.clone() };
   }
-  // The energy bar: on an upturned crate in the grate chamber, in the streetlight's pool.
+  // The energy bar: on a brick ledge on the grate chamber's south wall, in the streetlight's pool.
+  // (A ledge, not a crate on the floor: nothing solid in the chamber, so the creature's grate vantage and
+  // the photo sightlines stay exactly as they were.)
   {
-    const c = cellToWorld({ x: 57, y: 21 }), x = c.x + 0.4, z = c.z - 0.2;
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.5), mat(0x6a4a2a)); crate.position.set(x, 0.225, z); crate.name = 'grate:crate';
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.025, 0.07), wrapper(0x2a5ab0)); bar.position.set(x, 0.465, z); bar.rotation.y = -0.5; bar.name = 'food:energyBar';
-    root.add(crate, bar);
-    out.energyBar = { obj: bar, pos: bar.position.clone(), collider: new THREE.Box3().setFromObject(crate) };
+    const c = cellToWorld({ x: 57, y: 21 }), x = c.x + 0.6, z = c.z + 1.75;
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.3), mat(0x6a4a3a)); ledge.position.set(x, 0.9, z); ledge.name = 'grate:ledge';
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.025, 0.07), wrapper(0x2a5ab0)); bar.position.set(x, 0.955, z - 0.02); bar.rotation.y = -0.3; bar.name = 'food:energyBar';
+    root.add(ledge, bar);
+    out.energyBar = { obj: bar, pos: bar.position.clone() };
   }
   return out;
 }
