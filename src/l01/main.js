@@ -20,7 +20,8 @@ import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along 
 import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
 import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
-import { creatureCues } from './creatureCues.js';   // #201 its sounds from the L01 CC0 set
+import { creatureCues } from './creatureCues.js';
+import { landmarkAudio } from './landmarkAudio.js';   // #214 grate, steam, culvert, pump room, exit shaft, ladder   // #201 its sounds from the L01 CC0 set
 import { ScareEvents } from './scareEvents.js';
 import { buildTunnelAtmosphere, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
@@ -208,6 +209,8 @@ let collapsed = false, ended = false, debrief = null;   // debrief: the editor's
 
 // ---- the creature ----------------------------------------------------------------------------
 const audio = makeAudio();
+// #214 Looping sounds at the landmarks, heard down the passages that lead to them (?audio=debug shows a readout).
+const landmarkSounds = landmarkAudio(audio.context, { grid: layout.grid, camera, warming: () => !!thermo.nearHeat, debug: q.get('audio') === 'debug' });
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
 // the more careful you are), flinches from your torch and bolts from noise, rushing or closeness.
@@ -538,6 +541,7 @@ function escape(via) {
   const r = career.escape(evidence, via);
   if (career.s.open) delete career.s.open.checkpoint;   // #194: a free retry starts from the starting kit
   const backHome = unpack(career.s, nutrition.food);   // uneaten supplies from home come back (#88)
+  landmarkSounds.ladder();   // #214 the rungs as you climb out
   log('escaped', { via, minutes: +(simTime / 60).toFixed(1), evidence: evidence.map((x) => x.kind), creatureClosest: +creature.closest.toFixed(1) });
   const st = r.settlement, paid = st.gross;
   document.exitPointerLock?.();
@@ -812,6 +816,7 @@ function present(dt) {
   }
   torchBadge.update();
   water.update(dt);              // the standpipe's drip
+  landmarkSounds.update(dt, player);   // #214
   audio.stare(dt);               // #189 its breathing and chitter while it watches you
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
@@ -831,6 +836,9 @@ gymPanel?.render();
 function makeAudio() {
   let ctx = null;
   const get = () => { try { if (!ctx) { ctx = new AudioContext(); cues.preload(); } } catch { ctx = null; } return ctx; };
+  // #214 The context is made before you click (the game loop asks for it), so the browser starts it suspended:
+  // wake it on your first click or key (the premise card, the briefing), or nothing in the tunnel is heard.
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (ctx?.state === 'suspended') ctx.resume().catch(() => {}); }, { capture: true });
   const cues = creatureCues(get);   // #201: hiss, roar, step, debris, buzz
   const noise = (secs, freq, gain) => {
     const c = get(); if (!c) return;
@@ -917,6 +925,7 @@ function makeAudio() {
     // #200 placeholders (greybox): a hiss (bright noise), a roar (low noise + growl), a thud on a swipe.
     hiss: () => cues.play('hiss'),   // the lunge and the #200 warning (#201: the CC0 spitting hiss)
     roar: () => cues.play('roar'),   // the #200 charge (#201: an intake of breath, a growl, a low rumble)
+    context: get,                    // #214 the shared audio context (landmark loops)
     cues,                            // #201 debris, buzz, ... for scare events and the gym
     thud: () => noise(0.5, 900, 1.0),
     chitter: () => {
@@ -933,7 +942,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { landmarkSounds, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
