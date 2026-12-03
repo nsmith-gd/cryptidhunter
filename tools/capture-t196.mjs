@@ -34,6 +34,11 @@ for (const [v, turn] of Object.entries(views)) {
 await page.evaluate(() => __gym.set({ turn: 0, d: 1.2, pitch: -0.1, yaw: 0 }));
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/cabbagetown-tunnel-monster-${round}-face.png` });
+// Torch (#196 step 3): the sheet rig with the bible torch on, 4 m.
+await page.evaluate(() => __gym.set({ turn: 0, d: 4, pitch: -0.12, yaw: 0, torch: true }));
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${out}/cabbagetown-tunnel-monster-${round}-torch.png` });
+await page.evaluate(() => __gym.set({ torch: false }));
 console.log('tris', await page.evaluate(() => __gym.readout().tris));
 console.log(errors.length ? `ERRORS ${JSON.stringify(errors)}` : 'no page errors');
 await browser.close();

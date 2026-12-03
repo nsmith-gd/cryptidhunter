@@ -5,7 +5,9 @@ import { Flashlight } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { floorTexture, vaultTexture } from '../l01/tunnelMap.js';
 import { CANDIDATES, buildCandidate } from '../l01/creatureCandidates.js';
-import { LOOK, LookPost, lightVolume } from '../art/look.js';
+import { LOOK, LookPost } from '../art/look.js';
+import { bandSpotFalloff, bandedVolume } from '../art/bandedLights.js';
+bandSpotFalloff(4);   // #196: lamp pools and the torch in hard posterised rings
 
 // Creature lookdev gym (#173): gyms/creature.html. A short straight slice of the Level 1 tunnel with
 // the three lighting setups from the L01 beats, for judging the tunnel-creature candidates (#172) the
@@ -135,12 +137,12 @@ rigs.dark.userData.place = () => {};
   const key = new THREE.DirectionalLight(P.coldFill.hex, 1.6); key.position.set(-3, 1.6, 3); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
   const wash = new THREE.DirectionalLight(P.coldFill.hex, 0.7); wash.position.set(2.5, 3, 6);   // cold key raking the left wall down the tunnel
-  const sodium = new THREE.SpotLight(P.practicalWarm.hex, 22, 9, THREE.MathUtils.degToRad(30), 0.15, 2);
+  const sodium = new THREE.SpotLight(P.practicalWarm.hex, 30, 9, THREE.MathUtils.degToRad(30), 1, 2);   // penumbra 1: four even rings
   sodium.position.set(1.0, 2.7, -1.0); sodium.target.position.set(1.0, 0, -1.0); sodium.castShadow = true;
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: P.warmHot.hex, toneMapped: false })); bulb.position.set(1.0, 2.62, -1.0);
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 8, 1, true), new THREE.MeshStandardMaterial({ color: P.umberShadow.hex, roughness: 0.9, side: THREE.DoubleSide }));
   shade.position.set(1.0, 2.68, -1.0);
-  const cone = lightVolume({ color: P.sodiumMid.hex, length: 2.6, radiusTop: 0.14, radiusBottom: 1.4, opacity: 0.16, sides: 10 });
+  const cone = bandedVolume({ color: P.sodiumMid.hex, length: 2.6, radiusTop: 0.14, radiusBottom: 1.4, opacity: 0.12, sides: 10 }, 4);
   cone.position.set(1.0, 2.66, -1.0);
   rigs.sheet.add(hemi, key, key.target, wash, wash.target, sodium, sodium.target, bulb, shade, cone);
   rigs.sheet.userData.place = (z) => { rigs.sheet.position.set(0, 0, z); key.target.position.set(0, 1, 0); wash.target.position.set(0, 0, -6); };
@@ -149,7 +151,11 @@ rigs.dark.userData.place = () => {};
 // ---- the torch (the game's own flashlight, set up as in Level 1) ----------------------------------
 const lockState = { locked: true };              // F always works here (not only under pointer lock)
 const flashlight = new Flashlight(camera, lockState);
-flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.light.angle = THREE.MathUtils.degToRad(30);
+flashlight.batteryLife = Infinity; flashlight.baseIntensity = 18;   // under the post chain's exposure: the eyes stay the brightest point
+// #196: the bible torch: a #fff2c0 hotspot in a hard 22 deg cone with a 12 deg core (banded by bandSpotFalloff).
+flashlight.light.color.set(LOOK.palette.warmHot.hex);
+flashlight.light.angle = THREE.MathUtils.degToRad(LOOK.light.flashlight.outerDeg);
+flashlight.light.penumbra = 1 - LOOK.light.flashlight.innerDeg / LOOK.light.flashlight.outerDeg;
 
 // ---- apply state ------------------------------------------------------------------------------------
 function apply() {
