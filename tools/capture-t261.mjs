@@ -13,7 +13,8 @@ const tag = process.argv[2] ?? 'after', root = resolve(process.argv[3] ?? '.');
 const out = resolve('.ballast/media/t261', tag);
 mkdirSync(out, { recursive: true });
 const PORT = tag === 'before' ? 4871 : 4872;
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', cwd: root });
+// A plain static server on <root>/dist (vite preview from a worktree can pick up the main checkout's build).
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', resolve(root, 'dist')], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 3000));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -26,7 +27,7 @@ await page.addInitScript(() => {
 });
 const only = process.env.ONLY ?? '';
 const load = async (extra = '') => {
-  await page.goto(`http://localhost:${PORT}/tunnel.html?play&seed=101${extra}`);
+  await page.goto(`http://127.0.0.1:${PORT}/tunnel.html?play&seed=101${extra}`);
   await page.waitForFunction(() => window.__l01?.sim && (window.__l01.warmup?.ready ?? true), null, { timeout: 240000 });
 };
 const enter = async () => {
