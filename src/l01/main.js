@@ -36,6 +36,7 @@ import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
 import { Footsteps, onStairBox, FOOTSTEP_CUES } from './footsteps.js';
+import { Tension, TENSION } from './tension.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -235,6 +236,8 @@ const audio = makeAudio();
 // #211 Your footsteps: one step per stride from the CC0 library clips (on #210's effects bus); the surface from where you stand.
 const footsteps = new Footsteps({ ctx: () => sound.ctx, dest: () => sound.out('effects'), base: import.meta.env.BASE_URL });
 let stairBox = null, footstepLine = '-';
+// #212 Tension: the fear-driven dread drone, the cave-in at the stair, and deliberate silences.
+const tension = new Tension({ sound, rumble: () => audio.rumble() });
 const footstepState = () => {
   const st = map.props.entrance?.stair;
   if (st && !stairBox) stairBox = new THREE.Box3().setFromObject(st).expandByScalar(0.35);
@@ -249,7 +252,7 @@ const audioDebug = q.get('audio') === 'debug' ? (() => {
   return (dt) => { if ((t -= dt) > 0) return; t = 0.25;
     const rows = sound.playing(), ctx = sound.ctx ? sound.ctx.state : 'waiting for a click or key';
     el.textContent = `AUDIO ${ctx} · ${rows.length} playing · drips ${ambience.dense ? 'dense' : 'normal'}\n` + 'pri cue/file                 bus       vol\n' +
-      `footsteps ${footstepLine}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
+      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
 })() : null;
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
@@ -575,7 +578,7 @@ function maybeCollapse() {
   collapsed = true;
   map.collapse();
   shake = 0.9;
-  audio.rumble();
+  tension.caveIn(map.props.entrance.position);   // #212 the cave-in at the stair (the old rumble if the clip isn't ready), then a hush
   fear.scare(FEAR_COLLAPSE, 'the stair caved in');
   toast('With a roar, the stairway behind you caves in. Dust everywhere. You\'ll have to find another way out.', 7);
   log('entrance-collapsed', {});
@@ -884,6 +887,11 @@ function present(dt) {
   atmosphere?.update(dt, { collapsed });
   sound.setListener(camera);     // #210 positional sound follows the camera
   ambience.update(dt, { pos: player.position, down: collapsed || player.position.z > cellToWorld(PLACES.start).z + 2 });
+  { const down = collapsed || player.position.z > cellToWorld(PLACES.start).z + 2;   // #212
+    if (thermo.inWater !== 'dry') tension.silence('culvert');   // your first steps into the water
+    const pr = cellToWorld(PLACES.pumpRoom);
+    if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
+    tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); }
   audioDebug?.(dt);
   pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } });
 }
@@ -1012,7 +1020,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
