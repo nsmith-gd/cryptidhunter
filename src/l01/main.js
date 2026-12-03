@@ -4,6 +4,7 @@ import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
+import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { FixedStepLoop } from '../core/simLoop.js';
 import { setSeed, stream, randomSeed } from '../core/rng.js';
 import { setGroundHeight } from '../maps/ground.js';
@@ -20,8 +21,10 @@ import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: t
 import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { creatureCues } from './creatureCues.js';   // #201 its sounds from the L01 CC0 set
+import { ScareEvents } from './scareEvents.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
+import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -237,7 +240,16 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
-creature.threatFast = q.get('threat') === 'fast';   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
+creature.threatFast = q.get('threat') === 'fast';
+// #199 Scare events: it kills a work lamp ahead, throws debris, crosses the tunnel, growls from a side passage.
+const SCARE_TOAST = { lamp: 'The work lamp ahead flickers and dies. Something scuttles through the dark.', debris: 'Grit and pebbles rattle down from the roof beside you.', growl: 'A low growl from the side passage ahead.', cross: null, 'lamp-back': null };
+const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, camera, rand: stream('l01-scares'), fast: creature.threatFast, lamps: () => [beatLights?.pump, beatLights?.mural],
+  sound: { growl: (pan, chit) => audio.growl(pan, chit), clatter: (pan) => audio.clatter(pan), scuttle: (pan) => audio.scuttle(pan), flicker: (pan) => audio.flicker(pan) },
+  onScare: (kind, d) => {
+    log(kind === 'lamp-back' ? 'scare-lamp-back' : 'scare', { ...d });
+    if (d.fear) { fear.value = Math.min(100, fear.value + d.fear); }
+    if (SCARE_TOAST[kind]) toast(SCARE_TOAST[kind], 3);
+  } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12,
@@ -319,7 +331,7 @@ const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 // The teaching line (#189), once, a few seconds after the reveal.
 // The lunge (director, cycle 2): threatening, not deadly on Level 1.
-const LUNGE = { fear: 20, hitFear: 15, damage: 12, floor: 25 };
+const LUNGE = { fear: 20, hitFear: 15, damage: 12, get floor() { return CREATURE_BEHAVIOUR.healthFloor; } };   // #202: one health floor for every hit it lands (gym slider)
 const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
 let ruleToastIn = -1;
 fear.lampLight = () => {
@@ -746,6 +758,7 @@ function simulate(dt) {
   wasDeprived = dep.causes.length > 0;
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   creature.update(dt);
+  scares.update(dt, { simTime, fear: fear.value });   // #199
   refreshPools(dt);
   fear.update(dt);
   if (creature.watching) {   // #189 the stare, on top of the light rule
@@ -864,6 +877,31 @@ function makeAudio() {
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
+    // #199 scare sounds, panned toward where they come from (-1 left .. 1 right)
+    ...(() => {
+      const panned = (c, pan) => { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; p.connect(c.destination); return p; };
+      const burst = (c, dest, t, secs, freq, gain, type = 'lowpass') => {
+        const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * secs)), c.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = b; f.type = type; f.frequency.value = freq; g.gain.value = gain;
+        src.connect(f).connect(g).connect(dest); src.start(t);
+      };
+      return {
+        growl: (pan = 0, chit = false) => {
+          const c = get(); if (!c) return; const out = panned(c, pan), t0 = c.currentTime;
+          const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(72, t0); o.frequency.linearRampToValueAtTime(58, t0 + 1.6);
+          lp.type = 'lowpass'; lp.frequency.value = 420; lfo.frequency.value = 9; lg.gain.value = 0.05; lfo.connect(lg).connect(g.gain);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.8);
+          o.connect(lp).connect(g).connect(out); o.start(t0); lfo.start(t0); o.stop(t0 + 1.9); lfo.stop(t0 + 1.9);
+          if (chit) for (let i = 0; i < 4; i++) { const q = c.createOscillator(), qg = c.createGain(), t = t0 + 1.7 + i * 0.07; q.type = 'square'; q.frequency.setValueAtTime(800 + Math.random() * 400, t); qg.gain.setValueAtTime(0.0001, t); qg.gain.exponentialRampToValueAtTime(0.03, t + 0.01); qg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); q.connect(qg).connect(out); q.start(t); q.stop(t + 0.06); }
+        },
+        clatter: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 9; i++) burst(c, out, c.currentTime + 0.25 + i * (0.05 + Math.random() * 0.09), 0.03, 2500 + Math.random() * 2500, 0.25 - i * 0.02, 'bandpass'); },
+        scuttle: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 14; i++) burst(c, out, c.currentTime + i * 0.075, 0.04, 900, 0.18); },
+        flicker: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 6; i++) burst(c, out, c.currentTime + i * 0.2 + Math.random() * 0.1, 0.05, 5000, 0.05, 'highpass'); },
+      };
+    })(),
     // #200 placeholders (greybox): a hiss (bright noise), a roar (low noise + growl), a thud on a swipe.
     hiss: () => cues.play('hiss'),   // the lunge and the #200 warning (#201: the CC0 spitting hiss)
     roar: () => cues.play('roar'),   // the #200 charge (#201: an intake of breath, a growl, a low rumble)
@@ -883,33 +921,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
-/**
- * Visible light volumes on the story-beat lights (#216, look bible): hard-edged additive cones and
- * shafts colour-matched to each light. Geometry only: no lights are added or moved, so light pools,
- * fear and the creature's lure (which read the scene's lights) play exactly as before.
- */
-function addSewerVolumes(scene, beat) {
-  if (!beat) return;
-  for (const name of ['landmark:grate-beam']) { const o = scene.getObjectByName(name); if (o) o.visible = false; }   // the old soft beam
-  scene.traverse((o) => { if (o.isMesh && o.geometry?.type === 'ConeGeometry' && o.material?.blending === THREE.AdditiveBlending && o.parent?.name === 'l01:beat-lights') o.visible = false; });
-  const add = (light, { color, length, top, bottom, opacity, sides = 12 }) => {
-    if (!light) return;
-    const p = light.getWorldPosition(new THREE.Vector3());
-    const v = lightVolume({ color: color ?? '#' + light.color.getHexString(), length, radiusTop: top, radiusBottom: bottom, opacity, sides });
-    v.position.copy(p); v.name = `sewer:volume:${light.name || 'light'}`;
-    scene.add(v);
-  };
-  scene.updateMatrixWorld(true);
-  const lights = []; scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.intensity > 0 && !o.parent?.isCamera) lights.push(o); });   // not the torch (it rides the camera)
-  for (const l of lights) {
-    const p = l.getWorldPosition(new THREE.Vector3());
-    const h = Math.max(1.2, p.y);
-    // Shafts from above (grate, storm drain, exit hatch): straight-sided, no wider than the shaft they fall through.
-    if (l.isSpotLight) add(l, { length: Math.min(12, p.y + 0.2), top: Math.min(1.2, 0.25 + Math.tan(l.angle) * 0.5), bottom: Math.min(1.6, Math.tan(l.angle) * Math.min(12, p.y)), opacity: 0.14, sides: 8 });
-    else if (p.y > 2.2) add(l, { length: h, top: 0.12, bottom: 1.5, opacity: 0.14 });   // ceiling bulbs and lamps: a cone to the floor
-  }
-}

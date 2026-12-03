@@ -188,12 +188,12 @@ export class LookPost {
         uVig: { value: new THREE.Vector2(R.vignette.start, R.vignette.corner) },
         uVigTint: { value: new THREE.Color(LOOK.palette.nightFloor.hex) },
         uStep: { value: (1 << (8 - R.quantBits)) / 255 }, uDither: { value: R.ditherLevel }, uExposure: { value: exposure }, uSat: { value: R.saturation },
-        uFloor: { value: new THREE.Vector3(...f) },
+        uFloor: { value: new THREE.Vector3(...f) }, uQuant: { value: 1 },
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tScene; uniform vec2 uRes; uniform vec3 uBloom; uniform vec2 uVig; uniform vec3 uVigTint;
-        uniform float uStep; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; varying vec2 vUv;
+        uniform float uStep; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; uniform float uQuant; varying vec2 vUv;
         vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
         float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -220,8 +220,11 @@ export class LookPost {
           c = mix(uVigTint, c, v);
           // Quantise to 5 bits per channel (multiples of 8, 0..248: never #ffffff) with a
           // screen-locked 4x4 Bayer dither (+-0.5 level), then hold the coloured night floor.
-          c = floor(c / uStep + 0.5 + bayer(gl_FragCoord.xy) * 2.0 * uDither) * uStep;
-          c = clamp(c, uFloor, vec3(31.0 * uStep));
+          // (uQuant 0: comparison only, e.g. the tunnel look gym #205 - full 8-bit, no dither, same floor.)
+          if (uQuant > 0.5) {
+            c = floor(c / uStep + 0.5 + bayer(gl_FragCoord.xy) * 2.0 * uDither) * uStep;
+            c = clamp(c, uFloor, vec3(31.0 * uStep));
+          } else c = max(c, uFloor);
           gl_FragColor = vec4(c, 1.0);
         }`,
       depthTest: false, depthWrite: false,
@@ -231,6 +234,10 @@ export class LookPost {
     this.qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     if (managed) this.resize();
   }
+
+  /** Palette quantise + dither on (the look) or off (8-bit, for before/after comparisons only). */
+  get quantise() { return this.material.uniforms.uQuant.value > 0.5; }
+  set quantise(on) { this.material.uniforms.uQuant.value = on ? 1 : 0; }
 
   /** Size the post chain to an externally managed render size (managed: false). */
   setSize(w, h) {
