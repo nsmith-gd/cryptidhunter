@@ -58,12 +58,17 @@ export function sleekFurTexture() {
 const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...extra });
 
 /** C: the Dweller (recommended). Hunched pose, ~1.3 m at the crest, 1.75 m if it rears up. */
-export function buildDweller({ eyeGlow = 1 } = {}) {
+/**
+ * Variant switches for the #170 reference board: eyeColor (eyeshine), mouth ('none' | 'chitter' a
+ * slack slit with a few small teeth | 'grin' a wide toothy grin), gaunt (thinner, longer limbs, after
+ * Tunnel 4) and ears (small swept ears, after Tunnel 1).
+ */
+export function buildDweller({ eyeGlow = 1, eyeColor = P.eye, mouth = 'none', gaunt = false, ears = false } = {}) {
   const root = new THREE.Group(); root.name = 'dweller';
   const coat = new THREE.MeshStandardMaterial({ map: sleekFurTexture(), roughness: 0.6, metalness: 0.05, flatShading: true });
   const crestMat = new THREE.MeshStandardMaterial({ map: guardHairTexture(), roughness: 1, flatShading: true, side: THREE.DoubleSide });
   const face = std(P.face), claw = std(P.claw, { roughness: 0.5 }), wet = std(P.wet, { roughness: 0.35 });
-  const eye = new THREE.MeshStandardMaterial({ color: '#0b0d08', emissive: P.eye, emissiveIntensity: eyeGlow, roughness: 0.2 });
+  const eye = new THREE.MeshStandardMaterial({ color: '#0b0d08', emissive: eyeColor, emissiveIntensity: eyeGlow, roughness: 0.2 });
 
   // Spine: hips -> shoulders, pitched forward.
   const hips = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), coat); hips.scale.set(1.1, 1, 1.05); hips.position.set(0, 0.72, 0.35);
@@ -79,6 +84,20 @@ export function buildDweller({ eyeGlow = 1 } = {}) {
     const e = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 5), eye); e.position.set(s * 0.085, 0.04, -0.245); e.name = 'eyeshine'; head.add(e);
   }
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), wet); nose.scale.set(1.3, 0.8, 1); nose.position.set(0, -0.07, -0.25); head.add(nose);
+  if (mouth !== 'none') {
+    const wide = mouth === 'grin', mouthW = wide ? 0.3 : 0.11, teeth = wide ? 12 : 4;
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(mouthW, wide ? 0.07 : 0.025, 0.02), std('#110c0c')); slit.position.set(0, -0.13, -0.24); head.add(slit);
+    for (let k = 0; k < teeth; k++) {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(wide ? 0.013 : 0.009, wide ? 0.05 : 0.025, 4), claw);
+      const x = -mouthW / 2 + (k + 0.5) * (mouthW / teeth), top = k % 2 === 0;
+      t.position.set(x, -0.13 + (top ? 1 : -1) * (wide ? 0.022 : 0.006), -0.252); t.rotation.z = top ? Math.PI : 0; head.add(t);
+    }
+    if (wide) disc.scale.set(1.25, 1.25, 1.15);
+  }
+  if (ears) for (const s2 of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 4), coat); ear.scale.set(1, 1, 0.35);
+    ear.position.set(s2 * 0.19, 0.15, -0.02); ear.rotation.z = -s2 * 0.6; head.add(ear);
+  }
   // Banded crest: coarse guard hair standing along the spine, crown to rump.
   const crest = new THREE.Group(); crest.name = 'crest'; root.add(crest);
   const spine = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.24, -0.72), new THREE.Vector3(0, 1.34, -0.35), new THREE.Vector3(0, 1.26, 0.05), new THREE.Vector3(0, 1.02, 0.42), new THREE.Vector3(0, 0.82, 0.62)]);
@@ -115,6 +134,10 @@ export function buildDweller({ eyeGlow = 1 } = {}) {
   }
   // A thick, short tapering tail held low (a rudder in water).
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.45, 6), coat); tail.position.set(0, 0.5, 0.78); tail.rotation.x = -2.0; root.add(tail);
+  if (gaunt) {   // Tunnel 4: a thinner, starved build with longer limbs (head and crest kept)
+    torso.scale.multiply(new THREE.Vector3(0.72, 0.8, 0.95)); hips.scale.multiply(new THREE.Vector3(0.75, 0.85, 0.85));
+    root.traverse((o) => { if (o.isMesh && o.geometry.type === 'CylinderGeometry') o.scale.set(0.7, 1.12, 0.7); });
+  }
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return root;
 }
