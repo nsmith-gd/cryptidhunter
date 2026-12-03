@@ -8,10 +8,21 @@
 // voice budget is full, a new sound steals the least important voice, or is dropped if it is itself
 // the least important.
 
+/** #273 Schedule a gain envelope from t0: steps [[dt, value], ...] (the first is set, the rest are linear ramps). */
+export function ramp(param, t0, steps, reset = true) {
+  if (!param.setValueAtTime) { param.value = steps[steps.length - 1][1]; return; }
+  if (reset) param.cancelScheduledValues?.(t0);
+  let t = t0;
+  steps.forEach(([dt, v], i) => { t += dt; if (i === 0) param.setValueAtTime(v, t); else param.linearRampToValueAtTime(v, t); });
+}
+
 export const SOUND = {
   base: 'audio/l01/',
   buses: { ambience: 0.8, effects: 0.9, creature: 1.0, music: 0.8 },   // #254 music: the title and story-card bed
   master: 0.9,
+  // #273 No clicks: every voice goes through its own envelope. Loops fade in (a bed never cuts in), a clip
+  // started mid-file or cut short gets a few ms of attack/release, and a stopped or stolen voice fades out.
+  env: { loopIn: 1.0, attack: 0.006, release: 0.015, stop: 0.05 },
   maxVoices: 24,
   panner: { refDistance: 2, rolloffFactor: 1.2, maxDistance: 40, distanceModel: 'inverse', panningModel: 'HRTF' },
 };
@@ -127,6 +138,10 @@ export class SoundPlayer {
     if (v === null) { this.stats.dropped++; return null; }
     if (v >= 0) { this.stop(this.voices[v]); this.stats.stolen++; }
     const gain = c.createGain(); gain.gain.value = volume;
+    const env = c.createGain(), E = SOUND.env, t0 = c.currentTime ?? 0, len = loop ? Infinity : (duration ?? null);
+    ramp(env.gain, t0, [[0, 0], [loop ? (opts.fadeIn ?? E.loopIn) : E.attack, 1]]);
+    if (Number.isFinite(len) && len > E.attack + E.release) ramp(env.gain, t0 + len - E.release, [[0, 1], [E.release, 0]], false);
+    env.connect(gain);
     let panner = null, head = gain;
     if (position) {
       panner = c.createPanner(); Object.assign(panner, SOUND.panner);
@@ -134,13 +149,13 @@ export class SoundPlayer {
       gain.connect(panner); head = panner;
     }
     head.connect(this.out(bus));
-    const voice = { id, cue, file, bus, priority, volume, loop, gain, panner, position, src: null, synth: false, endsAt: Infinity };
+    const voice = { id, cue, file, bus, priority, volume, loop, gain, env, panner, position, src: null, synth: false, endsAt: Infinity };
     if (st === 'failed') {
       this.stats.fallback++; voice.synth = true; voice.endsAt = this.now() + (opts.synthSecs ?? 1.5);
-      try { fallback?.(gain); } catch { /* a bad synth never breaks the game */ }
+      try { fallback?.(env); } catch { /* a bad synth never breaks the game */ }
     } else {
       const b = this.buffers.get(`${cue}/${file}`), src = c.createBufferSource();
-      src.buffer = b; src.loop = loop; src.connect(gain);
+      src.buffer = b; src.loop = loop; src.connect(env);
       if (loop) src.start(0, offset % b.duration); else src.start(0, offset, duration ?? b.duration - offset);
       voice.src = src; voice.endsAt = loop ? Infinity : this.now() + (duration ?? b.duration - offset);
       src.onended = () => { voice.endsAt = 0; };
@@ -149,10 +164,19 @@ export class SoundPlayer {
     return voice;
   }
 
-  stop(voice) {
+  /** Stop a voice, fading it out over `fade` s (#273: never a hard cut, which clicks). */
+  stop(voice, fade = SOUND.env.stop) {
     if (!voice) return;
-    try { voice.src?.stop(); } catch { /* already stopped */ }
-    try { (voice.panner ?? voice.gain).disconnect(); } catch { /* fine */ }
+    const c = this.ctx, t = c?.currentTime ?? 0, ended = voice.endsAt <= this.now();
+    const out = voice.panner ?? voice.gain;
+    if (ended || !voice.env?.gain?.setValueAtTime || !(fade > 0)) {
+      try { voice.src?.stop(); } catch { /* already stopped */ }
+      try { out.disconnect(); } catch { /* fine */ }
+    } else {
+      const g = voice.env.gain; g.cancelScheduledValues?.(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + fade);
+      try { voice.src?.stop(t + fade + 0.01); } catch { /* already stopped */ }
+      setTimeout(() => { try { out.disconnect(); } catch { /* fine */ } }, (fade + 0.1) * 1000);
+    }
     voice.endsAt = 0; this.voices = this.voices.filter((v) => v !== voice);
   }
   byId(id) { return this.voices.find((v) => v.id === id) ?? null; }

@@ -15,7 +15,7 @@ export const BED = Object.freeze({
   rumble: { cues: [['collapse', 'low-rumbling'], ['collapse', 'rumble-long']], gain: 0.55, lowpass: 170, rate: 0.7, every: [18, 40], first: [6, 12], rise: 2.5, fall: 3.5 },
   gust: { cue: 'grate', file: 'wind', gain: 0.16, band: 650, every: [14, 35], first: [9, 16], rise: 2, hold: 1.5, fall: 3 },
   fadeIn: 3,          // s for the bed to come up when it starts
-  paper: { gain: 0.11, secs: 0.32 },
+  paper: { gain: 0.06, secs: 0.32 },   // #273 softer (it was ~9 dB over the bed), and it follows the bed's fade-in
 });
 
 const between = (rand, [a, b]) => a + rand() * (b - a);
@@ -39,9 +39,12 @@ export class TitleBed {
     const s = this.sound, c = s.ctx, bus = s.out('music');
     if (this.playing || !c || !bus) return false;
     this.playing = true;
-    this.out = c.createGain(); this.out.gain.setValueAtTime(0, c.currentTime); this.out.gain.linearRampToValueAtTime(1, c.currentTime + BED.fadeIn); this.out.connect(bus);
+    this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(bus);
     await this.load();
     if (!this.playing) return false;
+    // #273 The fade-in starts once the clips are decoded and playing, not when start() was called: decoding takes
+    // a moment, and a ramp that had already finished let the bed burst in at full level.
+    { const t = c.currentTime; this.out.gain.cancelScheduledValues(t); this.out.gain.setValueAtTime(0, t); this.out.gain.linearRampToValueAtTime(1, t + BED.fadeIn); }
     this.loop(BED.room); this.loop(BED.drips);
     this.schedule('rumble', between(this.rand, BED.rumble.first));
     this.schedule('gust', between(this.rand, BED.gust.first));
@@ -113,7 +116,8 @@ export class TitleBed {
       x[i] = (Math.random() * 2 - 1) * (0.55 * swish + 0.6 * crink);
     }
     const src = c.createBufferSource(), hp = c.createBiquadFilter(), bp = c.createBiquadFilter(), g = c.createGain();
-    src.buffer = b; hp.type = 'highpass'; hp.frequency.value = 900; bp.type = 'peaking'; bp.frequency.value = 3800; bp.gain.value = 4; g.gain.value = P.gain;
+    src.buffer = b; hp.type = 'highpass'; hp.frequency.value = 900; bp.type = 'peaking'; bp.frequency.value = 3800; bp.gain.value = 4;
+    g.gain.value = P.gain * Math.max(0.25, Math.min(1, this.out?.gain.value ?? 0.25));   // never louder than the bed it turns over
     src.connect(hp).connect(bp).connect(g).connect(dest); src.start();
     this.stats.papers++;
   }

@@ -41,6 +41,7 @@ import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { creatureCues } from './creatureCues.js';   // #201 its sounds from the L01 CC0 set
 import { ScareEvents } from './scareEvents.js';
+import { calmIn, tunnelMix } from './calmIn.js';   // #273 no abrupt sound in the first minutes
 import { SoundPlayer, SOUND } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
 import { TunnelAmbience } from './tunnelAmbience.js';
 import { buildTorchViewmodel, paintCameraBody, VIEWMODEL_FILL } from './handGear.js';   // #220 the torch and camera in your hands
@@ -295,6 +296,7 @@ let collapsed = false, ended = false, debrief = null;   // debrief: the editor's
 // ---- the creature ----------------------------------------------------------------------------
 // #210 Sound: a clip player on three buses; the AudioContext starts on the first click or key.
 const sound = new SoundPlayer({ base: `${import.meta.env.BASE_URL}audio/l01/` });
+const calm = calmIn(), mix = tunnelMix(sound);   // #273 the calm first 20 s; the pause duck and the one-time handover
 // #228 Settings: master volume (everything) and effects volume (footsteps, interactions, the creature).
 const applyVolumes = (st) => {
   sound.setVolume('master', SOUND.master * (st.masterVolume ?? 1));
@@ -316,11 +318,11 @@ const footstepState = () => {
   return { speed: Math.hypot(player.velocity.x, player.velocity.z), grounded: player.grounded !== false, onStair: !!st?.parent && onStairBox(stairBox, player.position),
     inWater: thermo.inWater, crouching: player.crouching, sprinting: player.sprinting };
 };
-const ambience = new TunnelAmbience({ sound, rand: stream('l01-ambience'), synth: { roomTone: (d) => audio.roomToneSynth(d), drip: (d) => audio.dripSynth(d) } });
+const ambience = new TunnelAmbience({ sound, gate: calm, rand: stream('l01-ambience'), synth: { roomTone: (d) => audio.roomToneSynth(d), drip: (d) => audio.dripSynth(d) } });
 // #228 The bed varied by area (pump hum, grate traffic and wind, culvert water, steam, exit-shaft air)
 // and the street above before you're down the stair (premise cards and briefing too, so it ticks on a
 // timer, not the sim). Interaction sounds: every action makes one (interactionSounds.js).
-const areaSounds = new AreaSounds({ sound, rand: stream('l01-area'), grid: layout.grid });   // #214 heard down the tunnels, by walking distance
+const areaSounds = new AreaSounds({ sound, gate: calm, rand: stream('l01-area'), grid: layout.grid });   // #214 heard down the tunnels, by walking distance
 const isDown = () => collapsed || player.position.z > cellToWorld(PLACES.start).z + 2;
 setInterval(() => areaSounds.update({ pos: player.position, down: isDown(), collapsed, warming: !!thermo.nearHeat }), 250);
 const fx = makeInteractionSounds({ ctx: () => sound.ctx, dest: () => sound.out('effects') });
@@ -333,7 +335,7 @@ const fauna = q.has('nofauna') ? null : new Fauna({ scene, grid: layout.grid, ra
 // #242 A lived-in tunnel: a work lamp, a valve, a dripping pipe, a tarp, a service door and a breaker along the
 // route to the ladder (E on each), plus cables, tags, cobwebs, a ladder, litter and dust in the beam. ?nolivedin hides it.
 const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m),
-  getCtx: () => sound.ctx, dest: () => sound.out('effects'),
+  getCtx: () => sound.ctx, dest: () => sound.out('effects'), gate: calm,
   avoid: [...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), water.bottle, water.bottle2, water.standpipe, water.tap, map.props.lunch, map.props.fur]
     .filter(Boolean).map((o) => (o.isObject3D ? o.getWorldPosition(new THREE.Vector3()) : o)).concat(clueTrail.clues.map((c) => c.pos)) });
 // #259 A ceiling source over every puddle (weeping pipe joint, cracked vault, mineral straws) with drops that fall
@@ -408,7 +410,7 @@ const voice = new CreatureVoice({ getContext: audio.context, creature, camera, b
 // creature-presence trace event and a caption with a direction (settings: Captions for sounds).
 const captions = new Captions({ player });
 settings.onChange((st) => { captions.enabled = st.captions; });
-const presence = new CreaturePresence({ sound, grid: layout.grid, log, captions, rand: stream('l01-presence') });
+const presence = new CreaturePresence({ sound, gate: calm, grid: layout.grid, log, captions, rand: stream('l01-presence') });
 // #199 Scare events: it kills a work lamp ahead, throws debris, crosses the tunnel, growls from a side passage.
 const SCARE_TOAST = { lamp: 'The work lamp ahead flickers and dies. Something scuttles through the dark.', debris: 'Grit and pebbles rattle down from the roof beside you.', growl: 'A low growl from the side passage ahead.', cross: null, 'lamp-back': null };
 const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, camera, rand: stream('l01-scares'), fast: creature.threatFast, lamps: () => [beatLights?.pump, beatLights?.mural],
@@ -1026,16 +1028,22 @@ addEventListener('keydown', (e) => {
 // Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
 // #222 'Quit to title': before leaving, write the trip state so the save holds your cash and place (Continue resumes it).
 const menuLink = backToMenuLink({ ...(CREATURE_GYM ? { href: '../' } : {}), label: '◀ Quit to title' });
-menuLink.addEventListener('click', () => {
+menuLink.addEventListener('click', (e) => {
   if (ended) { dismissDebrief('main menu'); return; }   // #195
   log('quit-to-title', { at: +simTime.toFixed(1) });
   checkpoint('quit to title');   // no-op outside a career trip (quick test, gyms)
+  // #273 fade the tunnel (and the story-card bed) out, then go: no cut as the page changes.
+  if (!sound.running || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  if (titleBed.playing) titleBed.stop(0.5);
+  mix.leave().then(() => location.assign(menuLink.href));
 });
 document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
   if (input.locked) footsteps.load();   // #211 decode the footstep clips on the first click (a user gesture)
   menuLink.style.display = input.locked ? 'none' : '';
   overlay.classList.toggle('hidden', input.locked || ended);
+  if (started) mix.pause(!input.locked && !ended);   // #273 Esc ducks the tunnel over 0.3 s; clicking back in restores it
   if (input.locked && !started) { started = true; handOverSound(); log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
 });
 let started = false;
@@ -1050,7 +1058,8 @@ sound.whenReady((c) => {
   go(); c.addEventListener?.('statechange', go);
 });
 function handOverSound() {
-  sound.fade('ambience', 1, BED_HANDOVER);
+  calm.start();
+  if (!mix.handover(BED_HANDOVER)) return;   // #273 once only, however often you Esc and click back in
   if (titleBed.playing) { sound.fade('music', 0, BED_HANDOVER); setTimeout(() => { titleBed.stop(0.1); sound.fade('music', 1); }, BED_HANDOVER * 1000 + 200); }
   log('sound-handover', { bed: titleBed.playing, secs: BED_HANDOVER });
 }
@@ -1086,6 +1095,7 @@ function simulate(dt) {
   if (ended || !input.locked) return;
   if (pendingCam) { if (pendingCam === 1 && !collapsed) { collapsed = true; map.collapse(); } placeLookCamera(pendingCam, { camera, player }); pendingCam = null; }
   simTime += dt;
+  calm.update(dt);   // #273
   if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
   headBob.update(dt, { speed: Math.hypot(player.velocity.x, player.velocity.z), grounded: player.grounded });   // #239
@@ -1122,7 +1132,7 @@ function simulate(dt) {
     if (ev.loud) creature.bump();
     if (ev.type !== 'wall' || ev.loud) log(`litter-${ev.type}`, { what: ev.pc.name.replace(/^.*:/, ''), speed: ev.speed, loud: ev.loud });
   }
-  gust?.update(dt, { pos: player.position, blow: kick ? (o, d, opt) => kick.blow(o, d, opt) : null, log });
+  if (calm.level() > 0) gust?.update(dt, { pos: player.position, blow: kick ? (o, d, opt) => kick.blow(o, d, opt) : null, log });
   creature.update(dt);
   presence.update(dt, { at: creature.ai.agent, state: creature.state, pos: player.position, yaw: player.yaw,   // #267 (in the sim: its events are in the trace)
     speed: Math.hypot(player.velocity.x, player.velocity.z), down: isDown() });

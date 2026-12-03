@@ -93,8 +93,8 @@ export function soundFrom(field, place, pos) {
 
 export class AreaSounds {
   /** grid: the tunnel grid (#214: sound by walking distance); without it, #228's straight-line rule. */
-  constructor({ sound, rand = Math.random, grid = null }) {
-    this.sound = sound; this.rand = rand; this.grid = grid;
+  constructor({ sound, rand = Math.random, grid = null, gate = null }) {
+    this.sound = sound; this.rand = rand; this.grid = grid; this.gate = gate;   // #273 gate: the calm-in for the hiss bursts
     this.fields = {}; this.state = {}; this.nextHiss = 0;
     if (grid) for (const k of new Set([...AREA.loops, AREA.steamHiss].map((l) => l.place))) this.fields[k] = distances(grid, PLACES[k]);
     sound.whenReady(() => { for (const l of [...AREA.loops, ...AREA.street, AREA.steamHiss]) sound.load(l.cue, l.file); });
@@ -126,8 +126,8 @@ export class AreaSounds {
     // #214 the steam main's hiss, in bursts.
     const h = AREA.steamHiss, f = from?.[h.place];
     if (down && f && f.m >= 0 && f.m <= h.reach && (this.nextHiss -= dt) <= 0) {
-      const g = falloff(f.m, h.reach) * (warming ? 1 : AREA.warmScale);
-      const v = S.play({ cue: h.cue, file: h.file, bus: 'ambience', priority: h.priority, volume: h.volume * g, position: { x: f.x, y: h.y, z: f.z } });
+      const g = falloff(f.m, h.reach) * (warming ? 1 : AREA.warmScale) * (this.gate ? this.gate.gain() : 1);
+      const v = this.gate && !this.gate.allow(this.rand) ? null : S.play({ cue: h.cue, file: h.file, bus: 'ambience', priority: h.priority, volume: h.volume * g, position: { x: f.x, y: h.y, z: f.z } });
       if (v?.panner) v.panner.rolloffFactor = 0;
       const [a, b] = warming ? h.warmEvery : h.every; this.nextHiss = a + this.rand() * (b - a);
       this.state[h.id] = { m: f.m, gain: +g.toFixed(2), at: performance.now?.() ?? 0 };
