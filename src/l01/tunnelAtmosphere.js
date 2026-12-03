@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { torchDrawLook } from './torchLook.js';   // #258 the one torch look
 import { LOOK, lightVolume } from '../art/look.js';
 import { hazeVolume, preExposure } from '../art/bandedLights.js';
 import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
@@ -24,8 +25,7 @@ export const ATMOSPHERE = {
   // 87-98%): the look-only fill is lifted (x40 of the 0.12 gameplay ambient, slate sky/ground below) so the brick between pools reads in low mid-tones instead of a void.
   // Look only: fear, the photo meter and the creature still see the gameplay ambient.
   fill: Number(new URLSearchParams(globalThis.location?.search ?? '').get('fill')) || 40,
-  torch: { boost: 0.45,  // #220: the hotspot on a pale wall tops out near #c8a888 (was 1.7)
-    color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
+  // #258: the torch's look lives in torchLook.js (TORCH_LOOK.beam), shared with the tunnel look gym.
   fog: { color: '#1a1f22', density: 0.045 },                        // #226: far ends dissolve to a cold grey-green haze (was #141a40 ultramarine)
   collapse: { color: '#b8c8f0', intensity: 30, distance: 11, angleDeg: 14, shaft: 0.16 },   // cold daylight through the rubble
   junctionLamp: { cell: { x: 32, y: 12 }, color: '#f0b040', intensity: 12, distance: 10, decay: 1.8 },   // the dying work lamp behind the junction
@@ -173,7 +173,10 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
       lampCone.visible = jl.intensity > A.junctionLamp.intensity * 0.5;
       if (torch) {
         saved.angle = torch.angle; saved.penumbra = torch.penumbra; saved.color = torch.color.getHex(); saved.intensity = torch.intensity;
-        torch.angle = THREE.MathUtils.degToRad(A.torch.outerDeg); torch.penumbra = torch.map ? 0 : 1 - A.torch.innerDeg / A.torch.outerDeg;   // #239: with a beam cookie the cookie shapes the cone (hot spot, ring, soft stepped edge) torch.color.set(A.torch.color); torch.intensity *= A.torch.boost;
+        // #258: the shared torch look (torchLook.js TORCH_LOOK.beam), the same call the tunnel look gym makes. (The old
+        // colour and boost here had slipped into the end-of-line comment above and never ran.)
+        saved.distance = torch.distance; saved.decay = torch.decay;
+        torchDrawLook(torch);
       }
     },
     /** Straight after the draw: back to the gameplay lights only. */
@@ -182,7 +185,7 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
       if (ambient && saved.fill != null) { ambient.intensity = saved.fill; saved.fill = null; }
       for (const l of lights) l.visible = false;
       shaft.visible = false; lampCone.visible = false;
-      if (torch && saved.angle != null) { torch.angle = saved.angle; torch.penumbra = saved.penumbra; torch.color.setHex(saved.color); torch.intensity = saved.intensity; }
+      if (torch && saved.angle != null) { torch.angle = saved.angle; torch.penumbra = saved.penumbra; torch.color.setHex(saved.color); torch.intensity = saved.intensity; torch.distance = saved.distance; torch.decay = saved.decay; }
     },
   };
 }
