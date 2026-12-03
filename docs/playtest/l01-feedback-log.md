@@ -57,3 +57,51 @@ the steps are in [l01-checklist.md](l01-checklist.md).
 5. `[art] L01: readable darkness, the junction sign and the heron mural` (L01-007)
 6. `[gameplay] L01: story intro and closing beat for the Cabbagetown tunnels` (L01-010, L01-011)
 7. `[gameplay] L01: start-of-level polish, the lunch cue and hunger pressure` (L01-009, L01-013)
+
+---
+
+## Run 2 — human playtest of C3, C4 and C6 (NOT PLAYED YET: fill in)
+
+Prepared by the #291 ticket. A person (not the automated pass) fills this in after one full Level 1 run,
+played normally: no debug keys, no `?gym`, no `?audio=debug`, no F6 profiler.
+Play only once #287, #288, #289 and #290 (and the reveal flinch, #286) are all on main.
+
+- **Build:** main at `_______` (`git log -1 --format=%h`), date `____`. **Who:** `____`. **Seed:** new career default.
+  **Length:** `__ min __ s` in the tunnels. **Captures:** `.ballast/media/t291/`.
+- **How:** main menu > New career > ▶ PLAY LEVEL 1. Play through the Cabbagetown tunnels once, to the ladder or a blackout.
+- **Outcome:** `____`
+
+### Creature sightings (stopwatch from the moment you see it against the pump-room wheel)
+
+| # | When (s after the reveal) | Where | Distance (m, rough) | Torch on/off | Clear view? | Photo taken / grade |
+|---|---|---|---|---|---|---|
+| Reveal | 0 | Pump room wheel | | | | |
+| 1 | | | | | | |
+| 2 | | | | | | |
+
+### Checklist results
+
+| Step | Result | Notes |
+|---|---|---|
+| C3 Follow the trail | | |
+| C4 Light and torch | | |
+| C6 The right photo | | |
+
+### Run 1 findings re-checked
+
+| ID | Run 1 problem (short) | Fixed / Still open | Notes |
+|---|---|---|---|
+| L01-003 | No trail of creature signs on the main route | | |
+| L01-004 | Creature in clear view only once, 7.5 min in, 44 m | | |
+| L01-005 | Following the briefing's advice gives a "too dark" photo | | |
+| L01-006 | Photo feedback doesn't say how close is close enough | | |
+| L01-008 | The fur tuft on the grate can't be seen | | |
+| L01-012 | Torch scares it off from 28–30 m; "gone deep" for good | | |
+
+### Findings
+
+| ID | Step | What happened | Where | Severity | Suggested fix | Capture |
+|---|---|---|---|---|---|---|
+| L01-014 | | | | | | |
+
+Goal for this run: no **Major** findings on C3, C4 or C6.
