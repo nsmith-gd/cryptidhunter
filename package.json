@@ -141,6 +141,7 @@
     "check:t198": "node tools/check-t198.mjs",
     "check:t199": "node tools/check-t199.mjs",
     "check:t210": "node tools/check-t210.mjs",
+    "check:t126": "node tools/check-t126.mjs",
     "check:t220": "node tools/check-t220.mjs",
     "capture:t208": "vite build && node tools/capture-t208.mjs",
     "check:t191": "node tools/check-t191.mjs",
