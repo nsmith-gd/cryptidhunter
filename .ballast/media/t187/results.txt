@@ -1,0 +1,4 @@
+PASS New Career opens the tunnels, and the stair collapses as you set off {"landed":"/tunnel.html","collapsed":true}
+PASS following only the floor arrows (torch on) leads to the exit ladder without a wrong turn or a side branch {"steps":108,"end":{"x":58,"y":42},"offRoute":[]}
+PASS an EXIT stencil at each junction on the way, pointing the way out {"stencils":["32,6S","32,10W","14,10S","14,23S","15,24E","20,24E","26,24E","28,24E","40,20S","40,32E","52,32S"]}
+PASS no page errors []

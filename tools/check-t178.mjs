@@ -82,7 +82,7 @@ await page.click('#continue-career'); const c5 = await inTunnel();
 check('after clearing Level 1, Continue shows it and the collapse is gone in the tunnels', /cleared/.test(m4.text) && c5.cleared && !c5.collapses && c5.stage === 'brief', { m4: m4.text, c5 });
 
 // 6. Corrupt saves: Continue disabled, nothing throws.
-for (const [name, set] of [['corrupt camp state', () => localStorage.setItem('cryptidhunter.camp.v1', '{oops')], ['corrupt save file', () => localStorage.setItem('cryptidhunter.save.json', 'not json at all')], ['missing save', () => localStorage.clear()]]) {
+for (const [name, set] of [['corrupt save file and backup (#191)', () => { localStorage.setItem('cryptidhunter.save.json', '{oops'); localStorage.setItem('cryptidhunter.save.json.bak', 'not json at all'); }], ['corrupt save file, no backup', () => { localStorage.setItem('cryptidhunter.save.json', 'not json at all'); localStorage.removeItem('cryptidhunter.save.json.bak'); }], ['missing save', () => localStorage.clear()]]) {
   await page.goto(root); await page.evaluate(set); await page.goto(root);
   const m = await menu();
   check(`${name}: Continue stays disabled`, m.disabled && !m.href, m);
