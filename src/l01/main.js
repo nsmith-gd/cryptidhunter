@@ -450,10 +450,14 @@ settings.onChange((st) => {
 // The teaching line (#189), once, a few seconds after the reveal.
 // The lunge (director, cycle 2): threatening, not deadly on Level 1.
 const LUNGE = { fear: 20, hitFear: 15, damage: 12, get floor() { return CREATURE_BEHAVIOUR.healthFloor; } };   // #202: one health floor for every hit it lands (gym slider)
+const LAMP_POOL_R = 2.2;   // a wall lamp's pool on the floor, metres (inside its painted rings, radius 3)
 const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
 let ruleToastIn = -1;
+// #220 (director): the wall lamps are light for fear: standing in one eases it and the HUD says IN LIGHT.
+// Fear only: the creature's lure still answers to the story lamps (LIGHT_POOLS), as before.
+const LAMP_POOLS = (lampRow?.lamps ?? []).filter((l) => l.on).map((l) => ({ name: 'wall-lamp', x: l.x + l.n[0] * 0.9, z: l.z + l.n[2] * 0.9, r: LAMP_POOL_R }));   // centred on the floor in front of the lamp
 fear.lampLight = () => {
-  inPool = poolAt(LIGHT_POOLS, player.position.x, player.position.z);
+  inPool = poolAt(LIGHT_POOLS, player.position.x, player.position.z) ?? poolAt(LAMP_POOLS, player.position.x, player.position.z);   // #220: the wall lamps count for fear
   return inPool ? Math.max(0.3, Math.min(1, inPool.depth * 1.6)) : 0;   // anywhere in the pool is lit; brighter toward its middle
 };
 const FEAR_COLLAPSE = 35;                              // the stair caving in behind you
@@ -1104,7 +1108,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { lampRow, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { LAMP_POOLS, lampRow, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
