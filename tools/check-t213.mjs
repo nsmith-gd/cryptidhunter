@@ -40,13 +40,13 @@ await page.addInitScript(() => {
 const base = `http://localhost:${PORT}/`;
 try {
   await page.goto(`${base}gyms/tunnel-creature.html?audio=debug`);
-  await page.waitForFunction(() => window.__tcGym && window.__l01?.cues, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__tcGym && window.__l01?.voice, null, { timeout: 120000 });
   await page.evaluate(() => { const i = window.__l01.input; Object.defineProperty(i, 'locked', { get: () => true, set() {}, configurable: true }); for (const e of document.querySelectorAll('#l01-overlay, .l01-screen')) e.style.display = 'none'; window.__tcGym.drv.auto = false; });
   await page.mouse.click(640, 360);   // a gesture for the audio context
   const L = '__l01';
   // 1) The six clips load and decode.
   const clips = await page.evaluate(async () => {
-    const c = window.__l01.cues, ctx = c.getContext(); await ctx.resume?.();
+    const c = window.__l01.voice, ctx = c.getContext(); await ctx.resume?.();
     c.preload(); await Promise.all([...c.loading.values()]);
     return [...c.buffers].map(([k, b]) => [k, b ? +b.duration.toFixed(2) : null]);
   });
@@ -55,15 +55,15 @@ try {
   // 2) Out at a vantage in sight: intake once as it notices you, then the scrapes.
   const out1 = await page.evaluate(async (L) => {
     const g = window[L], cr = g.creature;
-    cr.ai.perception.setStage('unaware'); g.cues.wasAware = false;
+    cr.ai.perception.setStage('unaware'); g.voice.wasAware = false;
     const ok = cr.respawnAtVantage();
     const t0 = performance.now(); const seen = new Set();
     while (performance.now() - t0 < 25000) {
       await new Promise((r) => setTimeout(r, 250));
-      for (const e of g.cues.log) seen.add(e.name);
-      if (seen.has('notices') && g.cues.log.filter((e) => e.name === 'edge').length >= 2) break;
+      for (const e of g.voice.log) seen.add(e.name);
+      if (seen.has('notices') && g.voice.log.filter((e) => e.name === 'edge').length >= 2) break;
     }
-    return { ok, state: cr.state, stage: cr.ai.perception.stage, log: g.cues.log.map((e) => `${e.name}@${e.dist}m`), notices: g.cues.log.filter((e) => e.name === 'notices').length, edge: g.cues.log.filter((e) => e.name === 'edge').length };
+    return { ok, state: cr.state, stage: cr.ai.perception.stage, log: g.voice.log.map((e) => `${e.name}@${e.dist}m`), notices: g.voice.log.filter((e) => e.name === 'notices').length, edge: g.voice.log.filter((e) => e.name === 'edge').length };
   }, L);
   check('it notices you: one intake as its perception crosses aware', out1.ok && out1.notices === 1, out1);
   check('while it is out at the edge of the light, the claw scrapes repeat at its position', out1.edge >= 2, out1.log);
@@ -77,11 +77,11 @@ try {
     const left = new g.THREE.Vector3(f.z, 0, -f.x);                          // 90° to the left of where you face
     const put = (v, d) => { m.position.set(cam.position.x + v.x * d, 0, cam.position.z + v.z * d); m.visible = true; };
     const res = {};
-    put(left, 6); cr.ai.emit('flinch', {}); res.flinch = g.cues.log.at(-1);
-    put(f, 8); cr.ai.emit('startled', { why: 'your light' }); res.startled = g.cues.log.at(-1);
-    put(f.clone().negate(), 7); cr.ai.emit('reveal', {}); res.reveal = g.cues.log.at(-1);
+    put(left, 6); cr.ai.emit('flinch', {}); res.flinch = g.voice.log.at(-1);
+    put(f, 8); cr.ai.emit('startled', { why: 'your light' }); res.startled = g.voice.log.at(-1);
+    put(f.clone().negate(), 7); cr.ai.emit('reveal', {}); res.reveal = g.voice.log.at(-1);
     put(f, 12); const seenAt = m.position.clone(); cr.ai.emit('reveal-gone', {}); m.visible = false; m.position.set(0, -50, 0);
-    cr.ai.emit('gone', {}); res.gone = g.cues.log.at(-1); res.goneAt = Math.hypot(seenAt.x - cam.position.x, seenAt.z - cam.position.z).toFixed(1);
+    cr.ai.emit('gone', {}); res.gone = g.voice.log.at(-1); res.goneAt = Math.hypot(seenAt.x - cam.position.x, seenAt.z - cam.position.z).toFixed(1);
     await new Promise((r) => setTimeout(r, 600));
     return res;
   }, L);
@@ -95,8 +95,8 @@ try {
 
   // 4) The tunnel itself: tunnel.html?play&audio=debug carries the same cues and readout.
   await page.goto(`${base}tunnel.html?play&audio=debug`);
-  await page.waitForFunction(() => window.__l01?.cues, null, { timeout: 120000 });
-  check('tunnel.html?play&audio=debug has the creature cues and the readout', await page.evaluate(() => !!document.getElementById('creature-cues') && !!window.__l01.cues), null);
+  await page.waitForFunction(() => window.__l01?.voice, null, { timeout: 120000 });
+  check('tunnel.html?play&audio=debug has the creature cues and the readout', await page.evaluate(() => !!document.getElementById('creature-cues') && !!window.__l01.voice), null);
   check('no page errors', errors.length === 0, errors);
 } catch (e) {
   check('run', false, String(e.stack || e));

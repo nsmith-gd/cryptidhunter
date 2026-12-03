@@ -1,134 +1,75 @@
-import * as THREE from 'three';
+// The tunnel creature's sound cues (#201), from the Level 1 CC0 set (public/audio/l01, credits in each
+// folder's CREDITS.md; listen to them all on gyms/audio-l01.html) with greybox placeholders where the
+// set has nothing yet:
+//   hiss      the warning before a charge, and the lunge       flinch/hiss-spit (CC0)
+//   roar      the charge                                       notices/intake + a synthesized growl (placeholder) under collapse/low-rumbling (CC0)
+//   step      its footsteps behind you while it stalks          footsteps-crouch/concrete-soft, one step (CC0)
+//   debris    something thrown or knocked down the tunnel       collapse/cave-in, the first clatter (CC0)
+//   buzz      a work lamp failing                               a synthesized mains buzz with flicker (placeholder)
+// play(name, { pan, muffled, gain, dest }): pan -1 (left) .. 1 (right); muffled = behind you (duller).
+// Clips load on first use; until a clip has loaded, its synthesized stand-in plays instead.
 
-// The Tunnel Monster's voice (#213): the CC0 picks from the Level 1 listening page (gyms/audio-l01.html,
-// docs/audio/l01-tunnel-priorities.md), each played as a positioned sound at the creature's mesh.
-// They replace the square-wave chitters and the synth stare breathing.
-//
-//   priority  cue / clip                        fires on
-//   14        notices / intake                  its perception crosses "aware" (stage identified/engaged)
-//   8         edge-of-light / scrapes-a         while it is showing or creeping out (out, visible, in range)
-//   15        flinch / hiss-spit                creature `flinch`
-//   4         retreat-chitter / chitter-scuttle-a   creature `startled`
-//   5         wheel-reveal / breath-creak       creature `reveal`
-//   20        gone / far-scrape                 creature `gone`, quiet, where it was last seen
-//
-// Positioning keeps the tunnel's existing rule: panned toward it (-1 left .. 1 right of where you face)
-// and duller (low-passed) when it's behind you; quieter with distance.
-// No new behaviour: this only listens to the creature, it never changes what it does.
-//
-// ?audio=debug shows a small readout of the last cues: which clip, why, how far and which side.
-
-export const CREATURE_CUES = {
-  notices: { clip: 'notices/intake', gain: 0.9, priority: 14, trigger: 'perception crosses "aware"' },
-  edge: { clip: 'edge-of-light/scrapes-a', gain: 0.55, priority: 8, trigger: 'showing or creeping out' },
-  flinch: { clip: 'flinch/hiss-spit', gain: 1.0, priority: 15, trigger: 'creature flinch' },
-  retreat: { clip: 'retreat-chitter/chitter-scuttle-a', gain: 0.95, priority: 4, trigger: 'creature startled' },
-  reveal: { clip: 'wheel-reveal/breath-creak', gain: 1.0, priority: 5, trigger: 'creature reveal' },
-  gone: { clip: 'gone/far-scrape', gain: 0.35, priority: 20, trigger: 'creature gone (quiet, last seen)' },
+const CLIPS = {
+  hiss: { file: 'flinch/hiss-spit', gain: 0.9 },
+  intake: { file: 'notices/intake', gain: 0.8 },
+  rumbleLayer: { file: 'collapse/low-rumbling', gain: 0.5, dur: 1.6 },
+  step: { file: 'footsteps-crouch/concrete-soft', gain: 1.4, dur: 0.38 },
+  debris: { file: 'collapse/cave-in', gain: 0.9, dur: 1.4 },
 };
-export const EDGE_STATES = new Set(['creep', 'linger', 'lure']);   // out of its den, working along the edge of your light
-const AWARE = new Set(['identified', 'engaged']);
-const NOTICE_COOLDOWN = 20;      // s between two "it noticed you" intakes
-const EDGE_GAP = [2.6, 4.6];     // s between edge scrapes
-const EDGE_RANGE = 28;           // m: past this the scrapes are lost in the tunnel
 
-/** Pan and muffle for a sound at `pos` heard from `camera`: { pan -1..1, behind, dist }. */
-export function placeFor(camera, pos) {
-  const f = new THREE.Vector3(); camera.getWorldDirection(f);
-  const tx = pos.x - camera.position.x, tz = pos.z - camera.position.z, tl = Math.hypot(tx, tz) || 1, fl = Math.hypot(f.x, f.z) || 1;
-  const side = (-f.z * tx + f.x * tz) / (fl * tl) || 0;       // + = to your right
-  const front = (f.x * tx + f.z * tz) / (fl * tl) || 0;
-  return { pan: Math.max(-1, Math.min(1, side)), behind: front < 0, dist: Math.hypot(tx, pos.y - camera.position.y, tz) };
-}
-
-export class CreatureCues {
-  /**
-   * getContext: () => AudioContext | null (the level's shared one). creature: the TunnelMonster.
-   * base: the site base URL (import.meta.env.BASE_URL). onCue(name, info): for the trace.
-   */
-  constructor({ getContext, creature, camera, base = '/', onCue = () => {}, debug = false }) {
-    Object.assign(this, { getContext, creature, camera, base, onCue });
-    this.buffers = new Map(); this.loading = new Map();
-    this.wasAware = false; this.lastNotice = -Infinity; this.nextEdge = 0.8; this.time = 0;
-    this.lastSeen = null; this.log = [];
-    this.el = debug ? makeReadout() : null;
-  }
-
-  url(clip) { return `${this.base}audio/l01/${clip}.ogg`; }
-
-  load(clip) {
-    if (this.buffers.has(clip) || this.loading.has(clip)) return this.loading.get(clip);
-    const c = this.getContext(); if (!c) return null;
-    const p = fetch(this.url(clip)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${clip}`))))
-      .then((b) => c.decodeAudioData(b)).then((buf) => { this.buffers.set(clip, buf); return buf; })
-      .catch((e) => { console.warn('creature cue failed to load', clip, e.message); this.buffers.set(clip, null); return null; });
-    this.loading.set(clip, p);
-    return p;
-  }
-
-  /** Fetch and decode all six clips (call on the first user gesture, once the context exists). */
-  preload() { for (const k of Object.values(CREATURE_CUES)) this.load(k.clip); }
-
-  /** Play cue `name` at world position `pos` (default: the creature's mesh). */
-  play(name, pos = this.creature.mesh.position, { gain = 1 } = {}) {
-    const cue = CREATURE_CUES[name], c = this.getContext();
-    const where = placeFor(this.camera, pos);
-    const entry = { t: +this.time.toFixed(1), name, clip: cue.clip, why: cue.trigger, dist: +where.dist.toFixed(1), pan: +where.pan.toFixed(2), behind: where.behind };
-    this.log.push(entry); if (this.log.length > 8) this.log.shift();
-    this.onCue(name, entry); this.drawReadout();
-    if (c?.state === 'suspended') c.resume?.().catch(() => {});
-    if (!c || c.state === 'closed') return entry;
-    if (!this.preloaded) { this.preloaded = true; this.preload(); }   // fetch all six on the first cue (after a gesture), not at load
-    const go = (buf) => {
-      if (!buf) return;
-      const src = c.createBufferSource(); src.buffer = buf;
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = where.behind ? 900 : 12000;   // duller behind you
-      const g = c.createGain(); g.gain.value = cue.gain * gain / (1 + Math.max(0, where.dist - 2) * 0.12);       // gentle roll-off with distance
-      const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (pan.pan) pan.pan.value = where.pan;
-      src.connect(lp).connect(g).connect(pan).connect(c.destination); src.start();
-    };
-    const buf = this.buffers.get(cue.clip);
-    if (buf !== undefined) go(buf); else this.load(cue.clip)?.then(go);
-    return entry;
-  }
-
-  /** The creature's event stream (wire to its onEvent): the one-shot cues. */
-  event(type) {
-    const m = this.creature.mesh;
-    if (m?.visible) this.lastSeen = m.position.clone();
-    if (type === 'flinch') this.play('flinch');
-    else if (type === 'startled') this.play('retreat');
-    else if (type === 'reveal') this.play('reveal');
-    else if (type === 'gone') this.play('gone', this.lastSeen ?? m.position);
-  }
-
-  /** Per frame: the "noticed you" crossing and the scrapes while it's out at the edge of your light. */
-  update(dt) {
-    this.time += dt;
-    const cr = this.creature, m = cr.mesh;
-    if (m?.visible) this.lastSeen = (this.lastSeen ?? new THREE.Vector3()).copy(m.position);
-    const stage = cr.ai?.perception?.stage ?? cr.ai?.stage;
-    const aware = AWARE.has(stage);
-    if (aware && !this.wasAware && this.time - this.lastNotice > NOTICE_COOLDOWN) { this.lastNotice = this.time; this.play('notices'); }
-    this.wasAware = aware;
-    const out = EDGE_STATES.has(cr.state) && m?.visible && placeFor(this.camera, m.position).dist < EDGE_RANGE;
-    if (out) {
-      if ((this.nextEdge -= dt) <= 0) { this.nextEdge = EDGE_GAP[0] + Math.random() * (EDGE_GAP[1] - EDGE_GAP[0]); this.play('edge'); }
-    } else this.nextEdge = Math.min(this.nextEdge, 0.8);   // the first scrape comes soon after it shows
-  }
-
-  drawReadout() {
-    if (!this.el) return;
-    const side = (e) => `${e.behind ? 'behind' : 'ahead'}, ${e.pan < -0.3 ? 'left' : e.pan > 0.3 ? 'right' : 'centre'}`;
-    this.el.textContent = `creature cues (?audio=debug)\n${this.log.slice().reverse().map((e) => `${e.t.toFixed(1).padStart(6)} s  ${e.clip.padEnd(34)} ${String(e.dist).padStart(5)} m  ${side(e)}`).join('\n')}`;
-  }
-}
-
-function makeReadout() {
-  const el = document.createElement('pre');
-  el.id = 'creature-cues';
-  Object.assign(el.style, { position: 'fixed', left: '10px', bottom: '130px', margin: 0, padding: '6px 8px', font: '11px monospace', color: '#e0dcd0', background: '#0c0b1ecc', border: '1px solid #2a1a6a', zIndex: 5, pointerEvents: 'none', whiteSpace: 'pre' });
-  el.textContent = 'creature cues (?audio=debug)\n  (none yet)';
-  document.body.append(el);
-  return el;
+export function creatureCues(getCtx, base = import.meta.env?.BASE_URL ?? '/') {
+  const buffers = {}, loading = {};
+  const load = (key) => {
+    const c = getCtx(); if (!c || buffers[key] || loading[key]) return;
+    loading[key] = fetch(`${base}audio/l01/${CLIPS[key].file}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then((a) => c.decodeAudioData(a)).then((b) => { buffers[key] = b; }).catch(() => { /* the stand-in keeps playing */ });
+  };
+  const chain = (c, { pan = 0, muffled = false, gain = 1, dest = null } = {}) => {
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = muffled ? 900 : 16000;
+    const g = c.createGain(); g.gain.value = gain;
+    const p = c.createStereoPanner ? c.createStereoPanner() : null;
+    if (p) p.pan.value = Math.max(-1, Math.min(1, pan));
+    f.connect(g); (p ? g.connect(p) : g).connect(dest ?? c.destination);
+    return f;
+  };
+  const clip = (c, key, opts, at = 0) => {
+    const b = buffers[key]; if (!b) { load(key); return false; }
+    const s = c.createBufferSource(); s.buffer = b;
+    s.connect(chain(c, { ...opts, gain: (opts.gain ?? 1) * CLIPS[key].gain }));
+    s.start(c.currentTime + at, 0, CLIPS[key].dur ?? b.duration);
+    return true;
+  };
+  const noise = (c, secs, freq, gain, opts, type = 'lowpass') => {
+    const b = c.createBuffer(1, Math.floor(c.sampleRate * secs), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = b; f.type = type; f.frequency.value = freq;
+    s.connect(f).connect(chain(c, { ...opts, gain: (opts.gain ?? 1) * gain })); s.start();
+  };
+  const growl = (c, opts) => {   // placeholder: a falling sawtooth growl
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 1.2);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+    o.connect(g).connect(chain(c, opts)); o.start(t); o.stop(t + 1.35);
+  };
+  const CUES = {
+    hiss: (c, o) => clip(c, 'hiss', o) || noise(c, 0.7, 2600, 0.5, o, 'highpass'),
+    roar: (c, o) => { clip(c, 'intake', o); growl(c, o); clip(c, 'rumbleLayer', o, 0.05) || noise(c, 1.4, 320, 1.0, o); },
+    step: (c, o) => clip(c, 'step', o) || noise(c, 0.09, 600, 0.35, o),
+    debris: (c, o) => clip(c, 'debris', o) || noise(c, 1.2, 1800, 0.8, o),
+    buzz: (c, o) => {   // a failing lamp: 100 Hz mains buzz, stuttering, for about 1.5 s
+      const osc = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+      osc.type = 'square'; osc.frequency.value = 100;
+      g.gain.setValueAtTime(0, t);
+      for (let k = 0; k < 14; k++) g.gain.setValueAtTime(Math.random() < 0.7 ? 0.05 : 0, t + k * 0.1);
+      g.gain.setValueAtTime(0, t + 1.5);
+      osc.connect(g).connect(chain(c, o)); osc.start(t); osc.stop(t + 1.55);
+    },
+  };
+  return {
+    names: Object.keys(CUES),
+    /** Start loading the clips (call once the audio context exists). */
+    preload() { for (const k of Object.keys(CLIPS)) load(k); },
+    get loaded() { return Object.keys(buffers); },
+    play(name, opts = {}) { const c = getCtx(); if (!c || !CUES[name]) return; CUES[name](c, opts); },
+  };
 }

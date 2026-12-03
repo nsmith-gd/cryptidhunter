@@ -207,18 +207,38 @@ export function buildTunnelMonsterModel() {
   const eye = new THREE.MeshBasicMaterial({ color: 0xffd27a });
   for (const s of [-0.1, 0.1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 4), eye); e.position.set(s * 1.2, 0.05, -0.24); head.add(e); }
   g.add(body, head);
+  const arms = [], eyes = head.children.slice();
   for (const s of [-1, 1]) {
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.8, 5), fur);
-    arm.position.set(s * 0.42, 0.42, -0.3); arm.rotation.x = 0.4; g.add(arm);
+    arm.position.set(s * 0.42, 0.42, -0.3); arm.rotation.x = 0.4; g.add(arm); arms.push(arm);
   }
   g.userData.body = body;
   g.userData.head = head;
-  // A little life: head tilt while it watches, a scuttle bob when it runs.
+  // A little life: head tilt while it watches, a scuttle bob when it runs. #201 body language for the
+  // bluff charge and the stalk: warn = reared tall, head low, arms spread, eyes swollen bright;
+  // charge = low and fast; swipe = one arm sweeping across; duck = dropped low and turned away.
+  const eyeMat = eyes[0]?.material;
   g.userData.animate = (dt, speed, state) => {
-    g.userData.t = (g.userData.t ?? 0) + dt;
-    head.rotation.z = state === 'linger' ? Math.sin(g.userData.t * 2.2) * 0.25 : 0;
-    body.position.y = 0.72 + (speed > 2 ? Math.abs(Math.sin(g.userData.t * 14)) * 0.06 : 0);
-    body.scale.y = state === 'flinch' ? 1.3 : 1.15;      // rears up when your beam hits it
+    const u = g.userData;
+    u.t = (u.t ?? 0) + dt;
+    if (state !== u.last) { u.last = state; u.inState = 0; } else u.inState = (u.inState ?? 0) + dt;
+    const t = u.t, warn = state === 'warn', charge = state === 'charge' || state === 'lunge', swipe = state === 'swipe', duck = state === 'duck';
+    head.rotation.set(warn ? 0.5 : charge ? -0.2 : 0, duck ? 1.0 : 0, state === 'linger' ? Math.sin(t * 2.2) * 0.25 : 0);
+    head.position.set(0, warn ? 1.42 : charge ? 0.8 : duck ? 0.62 : 1.12, charge ? -0.62 : -0.42);
+    body.scale.y = warn ? 1.5 : state === 'flinch' ? 1.3 : charge || duck ? 0.85 : 1.15;
+    body.rotation.set(charge ? -0.5 : 0, duck ? 1.0 : 0, warn ? Math.sin(t * 38) * 0.03 : 0);
+    body.position.y = (warn ? 0.85 : charge || duck ? 0.5 : 0.72) + (speed > 2 || charge ? Math.abs(Math.sin(t * 16)) * 0.06 : 0);
+    const k = Math.min(1, (u.inState ?? 0) / 0.4), sweep = k * k * (3 - 2 * k);
+    arms.forEach((a, i) => {
+      const s = i ? 1 : -1;
+      if (warn) { a.position.set(s * 0.62, 1.05, -0.2); a.rotation.set(0, 0, s * 1.2); }
+      else if (swipe && s === 1) { a.position.set(0.5 - 0.8 * sweep, 0.95, -0.55); a.rotation.set(1.2, 0, 1.3 - 2.6 * sweep); }
+      else if (charge) { a.position.set(s * 0.35, 0.35, -0.7); a.rotation.set(1.2, 0, 0); }
+      else { a.position.set(s * 0.42, duck ? 0.3 : 0.42, -0.3); a.rotation.set(0.4, 0, 0); }
+    });
+    const flare = warn ? 1 : swipe ? 0.8 : charge ? 0.5 : 0;
+    for (const e of eyes) e.scale.setScalar(1 + 0.8 * flare);
+    if (eyeMat) eyeMat.color.setHex(flare ? 0xfff0b0 : 0xffd27a);
   };
   return g;
 }
@@ -778,9 +798,10 @@ export class TunnelMonster {
     // The AI tints userData.body by state (debug); keep that off the candidate's textured fur, as Bigfoot does.
     const tintProxy = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial({ visible: false }));
     m.add(tintProxy); m.userData.body = tintProxy;
-    // The tunnel AI's states: running off (withdraw / bolting at speed) uses the flee pose, anything else idle.
+    // The tunnel AI's states: running off (withdraw at speed) uses the flee pose; warn, charge, swipe and duck
+    // have their own (#201); anything else idle.
     const animate = m.userData.animate;
-    m.userData.animate = (dt, speed, state) => animate(dt, speed, (state === 'withdraw' || state === 'charge') && speed > 0.5 ? 'flee' : state);
+    m.userData.animate = (dt, speed, state) => animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
     old.removeFromParent();
     scene.add(m);
     this.ai.mesh = m;
@@ -846,7 +867,21 @@ export class TunnelMonster {
     return null;
   }
 
+  /** #201 Gym: hold it where it is and play one pose (warn, charge, swipe, duck) for secs, facing you. */
+  previewPose(state, secs = 3) {
+    this.preview = { state, left: secs };
+    this.ai.agent.stop?.(); this.ai.agent.path = null; this.ai.mesh.visible = true;
+    this.ai.mesh.userData.setPose?.('idle');   // restart its motion
+  }
+
   update(dt) {
+    if (this.preview) {   // #201 the gym's pose preview: the AI waits, the body plays the pose
+      const m = this.ai.mesh, p = this.senses.player.position;
+      m.rotation.y = Math.atan2(-(p.x - m.position.x), -(p.z - m.position.z));
+      m.userData.animate?.(dt, this.preview.state === 'charge' ? 6 : 0, this.preview.state);
+      if ((this.preview.left -= dt) <= 0) this.preview = null;
+      return;
+    }
     const T = TUNNEL_MONSTER, ai = this.ai, s = this.senses, p = s.player.position;
     // #189 The lure: still, torch off, in a light pool.
     const pool = this.poolAt(p);

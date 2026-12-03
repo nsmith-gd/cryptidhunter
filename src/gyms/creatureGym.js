@@ -20,10 +20,14 @@ bandSpotFalloff(4);   // #196: lamp pools and the torch in hard posterised rings
 // click the view for mouse-look (Esc to release); the panel has the same plus distance (3-25 m) and
 // fog density. The readout: candidate, distance, triangles, and whether each diagnostic feature is
 // visible from the camera (in view, not hidden behind the body or a wall) and how big it is on screen.
-// URL: ?c=a|b|c &light=pump|grate|dark &pose=idle|flee &d=8 &fog=0.035 &nopixel &torch=0|1
+// URL: ?c=a|b|c &light=pump|grate|dark &pose=idle|flee|warn|charge|swipe|duck &d=8 &fog=0.035 &nopixel &torch=0|1
 // Window hook for captures: __gym.set({ c, light, pose, d, fog, torch, pixel }), __gym.readout().
 
 const q = new URLSearchParams(location.search);
+// #201 body language: warn (the rear-up before a charge), charge, swipe, duck (ducking away). They play
+// their motion here (the hiss shiver, the arm sweeping across); clicking a pose again replays it.
+const POSES = ['idle', 'flee', 'warn', 'charge', 'swipe', 'duck'];
+const MOVING = new Set(['warn', 'charge', 'swipe', 'duck']);
 const CEIL = 3.2, HALF = 2, LEN = 40;          // tunnel width 4 m, as in Level 1
 const EYE = 1.6;
 const HAZE = 0x1a1f28;                         // the L01 beat fog colour
@@ -241,7 +245,7 @@ const panel = document.createElement('div'); panel.id = 'cg-panel';
 panel.innerHTML = `<b>CREATURE LOOKDEV GYM</b><br>
 Candidate <span id="cg-c">${Object.keys(CANDIDATES).map((id) => `<button data-c="${id}">${id.toUpperCase()}</button>`).join('')}</span><br>
 Lighting <span id="cg-l"><button data-l="pump">pump</button><button data-l="grate">grate</button><button data-l="dark">dark</button><button data-l="sheet">sheet</button></span><br>
-Pose <span id="cg-p"><button data-p="idle">idle</button><button data-p="flee">flee</button></span><br>
+Pose <span id="cg-p">${POSES.map((p) => `<button data-p="${p}">${p}</button>`).join('')}</span><br>
 Distance <input id="cg-d" type="range" min="3" max="25" step="0.5"> <span id="cg-dv"></span><br>
 Fog <input id="cg-f" type="range" min="0" max="0.12" step="0.005"> <span id="cg-fv"></span><br>
 <label><input id="cg-x" type="checkbox"> pixel-art filter</label> · <label><input id="cg-t" type="checkbox"> torch (F)</label>`;
@@ -256,7 +260,7 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.c) state.c = b.dataset.c;
   if (b.dataset.l) state.light = b.dataset.l;
-  if (b.dataset.p) state.pose = b.dataset.p;
+  if (b.dataset.p) { state.pose = b.dataset.p; creature().userData.setPose('idle'); }   // (re)start its motion
   apply();
 });
 $('cg-d').addEventListener('input', (e) => { state.d = Number(e.target.value); apply(); });
@@ -274,7 +278,7 @@ addEventListener('keydown', (e) => {
   const k = e.code;
   if (k === 'Digit1' || k === 'Digit2' || k === 'Digit3') state.c = 'abc'[Number(k.slice(-1)) - 1];
   else if (k === 'KeyY') state.turn += Math.PI / 4;
-  else if (k === 'KeyP') state.pose = state.pose === 'idle' ? 'flee' : 'idle';
+  else if (k === 'KeyP') state.pose = POSES[(POSES.indexOf(state.pose) + 1) % POSES.length];
   else if (k === 'KeyL') state.light = { pump: 'grate', grate: 'dark', dark: 'sheet', sheet: 'pump' }[state.light];
   else if (k === 'KeyX') state.pixel = !state.pixel;
   else if (k === 'BracketLeft') state.d -= 1;
@@ -298,6 +302,7 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   flashlight.update(dt);
+  if (MOVING.has(state.pose)) creature().userData.animate(dt, 0, state.pose);   // #201
   pixels.frame(() => (state.light === 'sheet' ? look.render(scene, camera) : renderer.render(scene, camera)));
   const r = readout();
   readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.torch ? ' · torch on' : ''}\n` +
@@ -317,4 +322,6 @@ window.__gym = {
     if (o.yaw != null) yaw = o.yaw; if (o.pitch != null) pitch = o.pitch;
     apply(); frame(); return readout();
   },
+  /** #201 run the current pose's motion for secs (fixed steps), e.g. to catch the swipe mid-sweep. */
+  animate(secs, restart = true) { const m = creature(); if (restart) { m.userData.setPose('idle'); m.userData.setPose(state.pose); } for (let t = 0; t < secs; t += 1 / 60) m.userData.animate(1 / 60, 0, state.pose); pixels.frame(() => renderer.render(scene, camera)); return readout(); },
 };
