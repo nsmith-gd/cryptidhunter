@@ -3,6 +3,7 @@ import { Input } from '../input.js';
 import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
+import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
 import { FixedStepLoop } from '../core/simLoop.js';
 import { setSeed, stream, randomSeed } from '../core/rng.js';
 import { setGroundHeight } from '../maps/ground.js';
@@ -125,14 +126,21 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 120);
+const camera = new THREE.PerspectiveCamera(LOOK.render.fov, 1, LOOK.render.near, 120);   // bible: 70 deg, a more cinematic frame
 scene.add(camera);                 // the torch rides on the camera
-scene.add(new THREE.HemisphereLight(0x46506a, 0x120c08, 0.22));   // just enough to read the tunnel's shape (GDD 12.1: navigable darkness)
+// Ambient (look bible): violet sky over ultramarine ground, so every shadow stays coloured, never black.
+const SEWER_AMBIENT = Number(q.get('ambient')) || 1.6;
+const sewerAmbient = new THREE.HemisphereLight(LOOK.light.hemisphere.sky, LOOK.light.hemisphere.ground, SEWER_AMBIENT);
+scene.add(sewerAmbient);
 
 const map = buildTunnelMap(scene, layout, { collapsed: false });
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
 const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons
+// Haze (look bible): exponential fog in the night shadow colour, so the tunnels step back in value planes.
+scene.fog = new THREE.FogExp2(LOOK.light.fog.color, 0.045);
+scene.background = new THREE.Color(LOOK.palette.ultramarineShadow.hex);
+addSewerVolumes(scene, beatLights);
 const exitTrail = buildExitTrail(scene, layout.grid);   // faded yellow chevrons and EXIT stencils from the collapse to the ladder (#187)
 setGroundHeight(map.heightAt);
 
@@ -152,7 +160,11 @@ const torchSlot = document.createElement('div');   // filled into the HUD column
 const torchBadge = torchIndicator(flashlight, { parent: torchSlot });   // always on screen: on/off and the key (#113)
 let torchOffHinted = false;
 flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Torch off. Press F to turn it back on.', 3); } };
-const pixels = new PixelPipeline({ renderer, camera });
+const pixels = new PixelPipeline({ renderer, camera, rows: LOOK.render.rows });   // bible: 540 rows, exact integer upscale
+// The look's picture chain (#216): emitter bloom, tone curve, night grade, vignette, 5-bit Bayer bands.
+const look = new LookPost(renderer, { managed: false, exposure: Number(q.get('exposure')) || 2.8 });
+pixels.onResize((w, h) => look.setSize(w, h));
+document.body.style.background = LOOK.render.letterbox;
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -709,7 +721,7 @@ function present(dt) {
   pickTarget();
   renderHud();
   if (gymPanel && Math.floor(simTime * 4) !== Math.floor((simTime - dt) * 4)) gymPanel.render();
-  pixels.frame(() => renderer.render(scene, camera));
+  pixels.frame(() => look.render(scene, camera));
 }
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
 const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
@@ -787,6 +799,33 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; } };
+
+/**
+ * Visible light volumes on the story-beat lights (#216, look bible): hard-edged additive cones and
+ * shafts colour-matched to each light. Geometry only: no lights are added or moved, so light pools,
+ * fear and the creature's lure (which read the scene's lights) play exactly as before.
+ */
+function addSewerVolumes(scene, beat) {
+  if (!beat) return;
+  for (const name of ['landmark:grate-beam']) { const o = scene.getObjectByName(name); if (o) o.visible = false; }   // the old soft beam
+  scene.traverse((o) => { if (o.isMesh && o.geometry?.type === 'ConeGeometry' && o.material?.blending === THREE.AdditiveBlending && o.parent?.name === 'l01:beat-lights') o.visible = false; });
+  const add = (light, { color, length, top, bottom, opacity, sides = 12 }) => {
+    if (!light) return;
+    const p = light.getWorldPosition(new THREE.Vector3());
+    const v = lightVolume({ color: color ?? '#' + light.color.getHexString(), length, radiusTop: top, radiusBottom: bottom, opacity, sides });
+    v.position.copy(p); v.name = `sewer:volume:${light.name || 'light'}`;
+    scene.add(v);
+  };
+  scene.updateMatrixWorld(true);
+  const lights = []; scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.intensity > 0 && !o.parent?.isCamera) lights.push(o); });   // not the torch (it rides the camera)
+  for (const l of lights) {
+    const p = l.getWorldPosition(new THREE.Vector3());
+    const h = Math.max(1.2, p.y);
+    // Shafts from above (grate, storm drain, exit hatch): straight-sided, no wider than the shaft they fall through.
+    if (l.isSpotLight) add(l, { length: Math.min(12, p.y + 0.2), top: Math.min(1.2, 0.25 + Math.tan(l.angle) * 0.5), bottom: Math.min(1.6, Math.tan(l.angle) * Math.min(12, p.y)), opacity: 0.14, sides: 8 });
+    else if (p.y > 2.2) add(l, { length: h, top: 0.12, bottom: 1.5, opacity: 0.14 });   // ceiling bulbs and lamps: a cone to the floor
+  }
+}
