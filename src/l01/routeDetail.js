@@ -273,7 +273,7 @@ export function buildRouteDetail(scene, { layout, shade = () => {}, avoid = [], 
       LIT.paper.push(placed(new THREE.BoxGeometry(0.2, 0.008, 0.14), floorAt(wl, 0.35, 0.5), [0, -0.5, 0.15]));
       LIT.cup.push(placed(new THREE.CylinderGeometry(0.04, 0.03, 0.11, 8), [...floorAt(wl, -0.3, 0.45)].map((v, k) => (k === 1 ? 0.04 : v)), [0, 0.8, Math.PI / 2]));
     }],
-    ['a dropped work glove and a dead torch, its batteries rolled out', (wl) => {
+    ['a dropped work glove and a dead flashlight, its batteries rolled out', (wl) => {
       LIT.dark.push(placed(new THREE.BoxGeometry(0.16, 0.035, 0.1), floorAt(wl, 0, 0.3), [0, 0.6, 0]));
       for (let k = 0; k < 4; k++) LIT.dark.push(placed(new THREE.BoxGeometry(0.06, 0.02, 0.018), floorAt(wl, 0.08 + k * 0.02, 0.3 + (k - 1.5) * 0.022), [0, 0.6 + (k - 1.5) * 0.25, 0]));
       LIT.red.push(placed(new THREE.CylinderGeometry(0.028, 0.028, 0.24, 8), [...floorAt(wl, -0.4, 0.5)].map((v, k) => (k === 1 ? 0.028 : v)), [0, 1.1, Math.PI / 2]));

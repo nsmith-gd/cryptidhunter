@@ -669,7 +669,7 @@ export function tunnelMonsterBrain(c) {
         return RUN;
       })),
     // #189 The lure: you have stood still in a light pool, torch off, for lureStill seconds.
-    seq('Lured', when('you stand still in the light, torch off', () => (c.state === 'linger' || c.state === 'creep') && c.revealed && !!c.lightLure
+    seq('Lured', when('you stand still in the light, flashlight off', () => (c.state === 'linger' || c.state === 'creep') && c.revealed && !!c.lightLure
       && !(c.lureMissAt != null && c.clock - c.lureMissAt < 1)),
       act('creep to the edge of your light', () => lureTo() ? RUN : FAIL)),
     seq('Luring', when('lured', () => c.state === 'lure'),

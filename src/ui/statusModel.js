@@ -142,7 +142,7 @@ export class StatusModel {
       const effects = ['hands unsteady: photos blur more, slower to cast, bag samples and unfold the map',
         'breathing loud: anything close can hear you', 'stamina recovers slower', 'fear comes quicker', 'the fog feels closer'];
       if (dr.stage >= 2) effects.push('it is getting bolder');
-      if (dr.stage >= 3) effects.push('your torch stutters');
+      if (dr.stage >= 3) effects.push('your flashlight stutters');
       add({ id: 'dread', stage: 'now', severity: dr.value >= 75 ? 2 : dr.value >= 50 ? 1 : 0, name: `${fb.label.split(':')[0]} (dread)`,
         cause: dr.depth() > 0.35 ? 'Deep in the woods, a long time out' : 'A long time out in the dark',
         effect: effects.join(', ').replace(/^./, (c) => c.toUpperCase()),
@@ -159,9 +159,9 @@ export class StatusModel {
 
     if (f) {
       const cause = f.reasons?.includes('cryptid near') ? 'Something big is close'
-        : f.reasons?.includes('dark') ? 'Darkness: your torch is off'
+        : f.reasons?.includes('dark') ? 'Darkness: your flashlight is off'
           : f.lastReason ? `Scare: ${String(f.lastReason).replace(/\b\w/g, (c) => c.toUpperCase())}` : 'Nerves';
-      const fixFear = 'Turn your torch on, stand in lamplight, or get back to the van';
+      const fixFear = 'Turn your flashlight on, stand in lamplight, or get back to the van';
       if (f.value > FEAR.swayStart) {
         add({ id: 'fear', stage: 'now', severity: f.value > 70 ? 2 : 1, name: f.value > 70 ? 'Terrified' : 'Scared',
           cause, effect: 'Your hands shake: aim sways and photos blur', fix: fixFear });
@@ -171,11 +171,11 @@ export class StatusModel {
     }
 
     if (fl) {
-      const spares = fl.spares > 0 ? `Swap in a spare battery (R): ${fl.spares} left` : 'No spares left: switch the torch off (F) to save it';
+      const spares = fl.spares > 0 ? `Swap in a spare battery (R): ${fl.spares} left` : 'No spares left: switch the flashlight off (F) to save it';
       if (fl.battery <= 0) {
-        add({ id: 'battery', stage: 'now', severity: 2, name: 'Torch dead', cause: 'Battery empty', effect: 'No light', fix: spares });
+        add({ id: 'battery', stage: 'now', severity: 2, name: 'Flashlight dead', cause: 'Battery empty', effect: 'No light', fix: spares });
       } else if (fl.battery < FLASHLIGHT.lowLevel) {
-        add({ id: 'battery', stage: 'now', severity: 1, name: 'Torch failing', cause: 'Battery nearly empty', effect: 'Beam dims and flickers', fix: spares });
+        add({ id: 'battery', stage: 'now', severity: 1, name: 'Flashlight failing', cause: 'Battery nearly empty', effect: 'Beam dims and flickers', fix: spares });
       } else if (fl.battery < STATUS.batterySoon && fl.on) {
         add({ id: 'battery', stage: 'soon', severity: 0, name: 'Battery low', cause: 'Battery running down', effect: `Beam will dim in about ${this.torchMinutes(FLASHLIGHT.lowLevel)}`, fix: spares });
       }
@@ -202,7 +202,7 @@ export class StatusModel {
       if (s.fatigue) a.push({ id: 'fatigue', name: 'Fatigue', value: s.fatigue.value / 100, text: `${Math.round(s.fatigue.value)} (${s.fatigue.band}${s.fatigue.asleep ? ', asleep' : ''}) · low is good` });
     }
     if (f) a.push({ id: 'fear', name: 'Fear', value: f.value / 100, text: `${Math.round(f.value)} (${f.value > 70 ? 'terrified' : f.value > FEAR.swayStart ? 'scared' : f.value > STATUS.fearSoon ? 'uneasy' : 'calm'})` });
-    if (fl) a.push({ id: 'battery', name: 'Torch battery', value: fl.battery, text: `${Math.round(fl.battery * 100)}% · ${this.torchMinutes()} of light · ${fl.spares} spare${fl.spares === 1 ? '' : 's'}` });
+    if (fl) a.push({ id: 'battery', name: 'Flashlight battery', value: fl.battery, text: `${Math.round(fl.battery * 100)}% · ${this.torchMinutes()} of light · ${fl.spares} spare${fl.spares === 1 ? '' : 's'}` });
     return a;
   }
 

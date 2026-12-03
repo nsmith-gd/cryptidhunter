@@ -90,7 +90,7 @@ export function creatureQuality({ shot, light, steadiness, committed = true }) {
   const P = clamp01((committed ? 0.7 : 0.35) + ((shot.screenSize ?? 0) < 0.85 ? 0.3 : 0.1));
   const comp = { C: +C.toFixed(3), I: +I.toFixed(3), K: +K.toFixed(3), P: +P.toFixed(3) };
   const problems = [];
-  if (light < PHOTO_EVIDENCE.darkBelow) problems.push('Too dark: light the subject (torch, lamp or night vision)');
+  if (light < PHOTO_EVIDENCE.darkBelow) problems.push('Too dark: light the subject (flashlight, lamp or night vision)');
   if (steadiness < PHOTO_EVIDENCE.blurBelow) problems.push('Blurred: hold still while you shoot');
   if (shot.visible / Math.max(1, shot.samples) < PHOTO_EVIDENCE.coverBelow) problems.push('Partly hidden or cut off: get a clear view of all of it');
   if ((shot.screenSize ?? 0) < PHOTO_EVIDENCE.smallBelow) problems.push('Too small in the frame: get closer or zoom in');
@@ -114,7 +114,7 @@ export function clueQuality({ view, light, steadiness, committed = true }) {
   const P = clamp01(committed ? 0.85 : 0.45);
   const comp = { C: +C.toFixed(3), I: +I.toFixed(3), K: +K.toFixed(3), P: +P.toFixed(3) };
   const problems = [];
-  if (light < PHOTO_EVIDENCE.darkBelow) problems.push('Too dark: shine your torch on it');
+  if (light < PHOTO_EVIDENCE.darkBelow) problems.push('Too dark: shine your flashlight on it');
   if (steadiness < PHOTO_EVIDENCE.blurBelow) problems.push('Blurred: hold still while you shoot');
   if (view.inFrame * view.unobstructed < PHOTO_EVIDENCE.coverBelow) problems.push('Not all of it is in the frame');
   if (near < 0.5) problems.push('Too far away to read the detail: step closer');

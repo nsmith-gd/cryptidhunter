@@ -261,11 +261,11 @@ Pose <span id="cg-p">${POSES.map((p) => `<button data-p="${p}">${p}</button>`).j
 Face <span id="cg-fc">${FACES.map((f) => `<button data-fc="${f}">${f}</button>`).join('')}</span><br>
 Distance <input id="cg-d" type="range" min="3" max="25" step="0.5"> <span id="cg-dv"></span><br>
 Fog <input id="cg-f" type="range" min="0" max="0.12" step="0.005"> <span id="cg-fv"></span><br>
-<label><input id="cg-x" type="checkbox"> pixel-art filter</label> · <label><input id="cg-t" type="checkbox"> torch (F)</label>`;
+<label><input id="cg-x" type="checkbox"> pixel-art filter</label> · <label><input id="cg-t" type="checkbox"> flashlight (F)</label>`;
 document.body.append(panel);
 const readEl = document.createElement('div'); readEl.id = 'cg-read'; document.body.append(readEl);
 const help = document.createElement('div'); help.id = 'cg-help';
-help.textContent = '1/2/3 candidate · P pose · L lighting · F torch · X pixel filter · click the view to look around (Esc releases) · [ ] distance';
+help.textContent = '1/2/3 candidate · P pose · L lighting · F flashlight · X pixel filter · click the view to look around (Esc releases) · [ ] distance';
 document.body.append(help);
 const cross = document.createElement('div'); cross.id = 'cg-cross'; document.body.append(cross);
 const $ = (id) => document.getElementById(id);
@@ -320,7 +320,7 @@ function frame() {
   if (MOVING.has(state.pose) || creature().userData.motion) creature().userData.animate(dt, POSE_SPEED[state.pose] ?? 0, state.pose);
   pixels.frame(() => (state.light === 'sheet' ? look.render(scene, camera) : renderer.render(scene, camera)));
   const r = readout();
-  readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.face ? ` · face ${r.face}` : ''}${r.torch ? ' · torch on' : ''}\n` +
+  readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.face ? ` · face ${r.face}` : ''}${r.torch ? ' · flashlight on' : ''}\n` +
     r.features.map((f) => `<span class="${f.visible ? 'y' : 'n'}">${f.visible ? '✔' : '✘'} ${f.name}</span>  ${f.visible ? `${f.partsSeen} parts · ${f.px} px` : 'not visible'}`).join('\n');
 }
 if (state.light !== 'dark' && state.light !== 'sheet' && !q.has('torch')) flashlight.toggle();     // judge the lit setups by their own light

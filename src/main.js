@@ -684,7 +684,7 @@ const wearState = { shots: photo.log.length, last: player.position.clone(), dunk
 // fail; walk out of range and they come back. The film camera and the paper map and compass are
 // analogue: never affected. Only devices inside the field are touched.
 const interference = new InterferenceField({ sources: () => (mothman.mesh.visible ? [mothman.mesh.position] : []) });
-const deviceSay = { torch: ['Your torch flickers.', 'Your torch dies. The bulb is fine, the light just stops.', 'Your torch comes back on.'],
+const deviceSay = { torch: ['Your flashlight flickers.', 'Your flashlight dies. The bulb is fine, the light just stops.', 'Your flashlight comes back on.'],
   nightVision: ['The night vision fizzes with static.', 'Night vision: nothing but static.', 'The night vision clears.'],
   recorder: ['The recorder hisses.', 'The recorder has died mid-take.', 'The recorder powers back up.'] };
 function updateInterference(dt) {
@@ -774,7 +774,7 @@ expedition = new Expedition({ camp, loadout, target: huntTarget,
       { name: 'Way back to the van', required: true, ok: true, note: 'map & compass (M), always with you' },
       { name: 'Camera with film', required: false, ok: (g.camera ?? 0) > 0, note: `${photo.filmTotal} shots` },
       { name: 'Water, 1 L or more', required: false, ok: loadout.water >= 1, note: `${loadout.water} L packed` },
-      { name: 'Spare battery packed', required: false, ok: carried.includes('spareBatteries'), note: 'the torch runs down' },
+      { name: 'Spare battery packed', required: false, ok: carried.includes('spareBatteries'), note: 'the flashlight runs down' },
       { name: 'Load under half your limit', required: false, ok: loadout.load.ratio < 0.5, note: `${Math.round(loadout.load.ratio * 100)}%` },
     ];
   } });
