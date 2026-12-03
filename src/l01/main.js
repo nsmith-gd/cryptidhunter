@@ -206,9 +206,21 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
   lightPools: () => LIGHT_POOLS,          // #189: the light you stand in to lure it
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end'].includes(type)) return;
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
     log(`creature-${type}`, data);
+    if (type === 'lunge-start') { audio.hiss(); fear.scare(LUNGE.fear, 'it lunged at you'); }
+    if (type === 'lunge') {
+      if (data.hit) {
+        // Threatening, never lethal on Level 1: a small hit that never takes you below LUNGE.floor.
+        const dmg = Math.max(0, Math.min(LUNGE.damage, health - LUNGE.floor));
+        health -= dmg; shake = 0.6; fear.scare(LUNGE.hitFear, 'it struck you');
+        toast('It lunges out of the light and rakes your arm, then it\'s gone. Don\'t rush it.', 5);
+        log('creature-hit', { damage: +dmg.toFixed(1), health: Math.round(health) });
+      } else toast('It lunges at you, hissing, and veers off into the dark. Don\'t crowd it.', 4);
+      return;   // the bolt that follows says nothing more
+    }
+    if (type === 'startled' && /struck|lunged/.test(data.why)) return;
     if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
@@ -262,6 +274,8 @@ const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGH
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 // The teaching line (#189), once, a few seconds after the reveal.
+// The lunge (director, cycle 2): threatening, not deadly on Level 1.
+const LUNGE = { fear: 20, hitFear: 15, damage: 12, floor: 25 };
 const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
 let ruleToastIn = -1;
 fear.lampLight = () => {
@@ -689,6 +703,10 @@ function simulate(dt) {
     fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * dt);
     if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
   }
+  if (creature.close) {   // very close and in sight: a modest rise even while you look at it
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * dt);
+    if (!fear.reasons.includes('it is right there')) fear.reasons.push('it is right there');
+  }
   if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
   if (ruleToastIn > 0 && (ruleToastIn -= dt) <= 0) { toast(RULE_TOAST, 7); log('rule-taught', {}); }
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
@@ -796,6 +814,7 @@ function makeAudio() {
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
+    hiss: () => noise(0.7, 2600, 0.5),   // the lunge: a sharp hiss
     chitter: () => {
       const c = get(); if (!c) return;
       for (let i = 0; i < 5; i++) {
