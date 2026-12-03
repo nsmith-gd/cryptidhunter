@@ -600,7 +600,9 @@ export class CryptidAI {
     if (bar && this.perception) {
       bar.position.set(this.agent.x, this.profile.height + 0.35, this.agent.z);
       const a = this.perception.awareness;
-      bar.visible = a > 0.02;
+      // #184: only over a creature you can actually see: noticing you, out of its den (mesh shown) and with a
+      // clear line between you (the perception's own line-of-sight test), so it never floats where nothing is.
+      bar.visible = a > 0.02 && this.mesh.visible && this.perception.clearLine(this.agent.x, this.agent.z, this.perception.player.position);
       bar.userData.fill.scale.x = Math.max(0.001, a);
       bar.userData.fill.material.color.set(this.perception.detected ? 0xff3b2f : this.perception.seen ? 0xffc23a : 0xd8d8d8);
     }
@@ -610,8 +612,9 @@ export class CryptidAI {
   buildAwarenessBar() {
     const g = new THREE.Group();
     const w = 1.0, h = 0.16;
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x111111, fog: false, depthTest: false, transparent: true, opacity: 0.7 }));
-    const fill = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(w / 2, 0, 0), new THREE.MeshBasicMaterial({ color: 0xd8d8d8, fog: false, depthTest: false }));
+    // Depth-tested (#184): walls hide it like anything else; it never draws through the tunnel.
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x111111, fog: false, depthWrite: false, transparent: true, opacity: 0.7 }));
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(w / 2, 0, 0), new THREE.MeshBasicMaterial({ color: 0xd8d8d8, fog: false, depthWrite: false }));
     fill.position.x = -w / 2;
     fill.position.z = 0.001;
     back.renderOrder = fill.renderOrder = 10;
