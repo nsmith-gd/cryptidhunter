@@ -20,6 +20,7 @@ import { Nutrition, NUTRITION } from '../survival/nutrition.js';
 import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
+import { TEACH126, SurvivalTeacher, packLitres, fits, compassStrip, compassWord, bearingDeg, nearestPlace } from './survivalTeach.js';   // #126 survival teaching
 import { buildTunnelMap } from './tunnelMap.js';
 import { buildClueTrail, TEACH } from './clueTrail.js';
 import { addBeatLights } from './beatLights.js';
@@ -189,7 +190,10 @@ player.yaw = map.playerStart.yaw;
 // No stamina in the tutorial (GDD 2.10): sprinting never runs out (it just burns food faster).
 player.updateStamina = function () { this.stamina = 1; this.exhausted = false; };
 const flashlight = new Flashlight(camera, input);
-flashlight.batteryLife = Infinity;      // the torch is not a meter in the tutorial (GDD 5.3)
+// #126 the torch is a gentle meter in Level 1: ~7 min of light per battery, one spare (R); it drains only
+// while on, and the wall lamps let you walk with it off. ?torch=fast: 20 s batteries (test option).
+flashlight.batteryLife = CREATURE_GYM ? Infinity : q.get('torch') === 'fast' ? 20 : TEACH126.torch.life;
+flashlight.spares = TEACH126.torch.spares;
 flashlight.baseIntensity = 46;          // close brick walls soak up light: a stronger throw down here
 flashlight.light.angle = THREE.MathUtils.degToRad(30);
 const torchSlot = document.createElement('div');   // filled into the HUD column below the meters
@@ -504,6 +508,9 @@ function renderHud() {
   { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
   if (thermo.wetness > 1) h += `WET&nbsp;&nbsp;&nbsp; ${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
+  { const b = flashlight.battery; h += `TORCH&nbsp; ${bar(b * 100, b > 0.5 ? '#ffd88a' : b > TEACH126.hints.torchLow ? '#dc6' : '#e64')} ${flashlight.batteryLife === Infinity ? 'full' : `${Math.round(b * 100)}%`}${flashlight.on ? '' : ' · off'} · spare ×${flashlight.spares}${flashlight.spares ? ' (R)' : ''}<br>`; }
+  { const l = packLitres(packState()), cap = TEACH126.pack.capacity; h += `PACK&nbsp;&nbsp; ${bar(l / cap * 100, l / cap < TEACH126.pack.nearlyFull ? '#a9a' : '#dc6')} ${l.toFixed(1)} / ${cap} L<br>`; }
+  { const d = new THREE.Vector3(); camera.getWorldDirection(d); h += `<span id="l01-compass">COMPASS ${compassStrip(bearingDeg(d.x, d.z))}</span><br>`; }
   if (health < 100 || draining) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
   hud.innerHTML = h; hud.appendChild(torchSlot);   // the torch badge rides under the meters (#113)
   // Warnings name their cause (GDD 2.11).
@@ -519,14 +526,25 @@ function renderHud() {
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
   // The pack line lists only the food you carry (#186).
   const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${[pack.furSample && 'fur', pack.hairSample && 'black hair'].filter(Boolean).map((x) => `: ${x}`).join(',') || ''}`, 'torch (F)', 'camera', `sketchbook${pack.trackSketch ? ': track' : ''}`];
-  packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
+  packEl.textContent = `PACK ${packLitres(packState()).toFixed(1)}/${TEACH126.pack.capacity} L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
 }
+/** #126 what's in the pack, for its litres. */
+function packState() { return { food: nutrition.food, bottles: (pack.waterL != null ? 1 : 0) + (pack.bottle2 ? 1 : 0), dryChanges: pack.dryChanges, spares: flashlight.spares }; }
+/** #126 the places you've found, in world metres (for compass bearings). */
+function foundPlaces() { return Object.values(PLACES).filter((p) => p.name && found.has(p.name)).map((p) => { const w = cellToWorld(p); return { name: p.name, x: w.x, z: w.z }; }); }
+/** #126 refuse a pickup that won't fit; true if it fits. */
+function roomFor(litres, what) {
+  if (fits(packState(), litres)) return true;
+  toast(`No room in your pack for the ${what} (${packLitres(packState()).toFixed(1)} of ${TEACH126.pack.capacity} L). Eat something (Z) to make space.`, 5); log('pack-full', { item: what, litres: packLitres(packState()) });
+  return false;
+}
+const teacher = new SurvivalTeacher();
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
 
 function renderNotes() {
   const places = [...found];
   const clueNotes = clueTrail.clues.filter((c) => pack.clues.includes(c.id)).map((c) => `· ${c.note}`);   // #125
-  notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? places.join(', ') : 'none yet'}<br>` +
+  notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? '<br>' + foundPlaces().map((p) => { const dx = p.x - player.position.x, dz = p.z - player.position.z; return `&nbsp;· ${p.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>') : 'none yet'}<br>` +
     (clueNotes.length ? `Clues:<br>${clueNotes.join('<br>')}<br>` : '') +
     `Cash: ${formatCAD(career.ledger.cash)} · trip cost ${formatCAD(L01.tripCents)} (attempt ${career.s.open?.id ?? '-'})<br>` +
     `Kit: ${(camp?.state.kit ?? L01.kit).join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
@@ -588,12 +606,14 @@ function interact() {
     toast(`You snatch up your ${f.name.toLowerCase()}. Back in the pack.`); log('pickup', { item: f.name, where: 'dropped by the swipe' });
   } else if (target.id.startsWith('food:')) {
     const f = L01_FOODS.find((x) => `food:${x.id}` === target.id);
+    if (!roomFor(TEACH126.pack.food[f.kind] ?? 0.3, f.name.toLowerCase())) return;   // #126 the pack has a limit
     foundFood.add(f.id); nutrition.food[f.kind] = (nutrition.food[f.kind] ?? 0) + 1; foodProps[f.id].obj.visible = false;
     toast(f.toast); log('pickup', { item: f.name, where: f.where });
   } else if (target.id === 'bottle') {
     pack.waterL = L01_WATER.bottleL; water.bottle.visible = false;
     toast(`A sealed bottle of water, ${L01_WATER.bottleL} L. Into the pack. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottleL });
   } else if (target.id === 'bottle2') {
+    if (!roomFor(TEACH126.pack.bottle, 'water bottle')) return;
     pack.bottle2 = true; pack.waterL = (pack.waterL ?? 0) + L01_WATER.bottle2L; water.bottle2.visible = false;
     toast(`Another sealed bottle, ${L01_WATER.bottle2L} L, under the mural. ${pack.waterL.toFixed(2)} L of water now. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottle2L, where: 'the junction' });
   } else if (target.id === 'tap') {
@@ -942,13 +962,20 @@ function simulate(dt) {
   maybeCollapse();
   // Landmarks and places (S04 navigation: they go in your field notes).
   const c = map.cellAt(player.position.x, player.position.z);
+  let newPlace = false;
   for (const k of ['junction', 'pumpRoom', 'grate', 'alcove', 'culvert']) {
     const pl = PLACES[k];
     if (!found.has(pl.name) && Math.abs(c.x - pl.x) <= 1 && Math.abs(c.y - pl.y) <= 1) {
-      found.add(pl.name);
+      found.add(pl.name); newPlace = true;
       toast({ junction: 'A faded mural of a heron. The tunnel splits three ways here.', pumpRoom: 'The old pump room. A rusted wheel as tall as you.', grate: 'Streetlight falls through an iron grate, high above. You can hear a car pass.', alcove: 'Warm air. An old steam main still runs hot along the wall.', culvert: 'The culvert is flooded. Freezing water over your boots.' }[k], 5);
       log('place-found', { place: pl.name, landmark: pl.landmark ?? null });
     }
+  }
+  { // #126 one short hint the first time each survival threshold is crossed
+    const near = nearestPlace(foundPlaces(), player.position.x, player.position.z);
+    const hint = teacher.step(dt, { energy: nutrition.energy, food: nutrition.foodLeft, core: thermo.core, wetness: thermo.wetness, battery: flashlight.batteryLife === Infinity ? 1 : flashlight.battery, spares: flashlight.spares,
+      packRatio: packLitres(packState()) / TEACH126.pack.capacity, newPlace: newPlace || (near && near.dist < 6), nearestFound: near, atExit: ended });
+    if (hint) { toast(hint.text, 7); log('survival-hint', { id: hint.id }); }
   }
   const s = thermo.inWater;
   if (s !== lastSurface) { log(s === 'dry' ? 'left-water' : 'entered-water', { surface: s }); lastSurface = s; }
@@ -1110,7 +1137,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { LAMP_POOLS, lampRow, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
