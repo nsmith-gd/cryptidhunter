@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PLACES, path, open, cellToWorld } from './tunnelLayout.js';
 import { batchStatic } from '../render/batchStatic.js';   // #238
+import { FONT } from './tunnelMaterials.js';   // #261 the sign font
 
 // L01 painted exit trail (#187): faded maintenance-yellow chevrons on the tunnel floor from where you get
 // control back after the stair collapses to the maintenance ladder, plus "EXIT ↑" stencils just past each
@@ -13,7 +14,7 @@ export const TRAIL = {
   via: PLACES.pumpRoom,                     // the story route: the pump room (the reveal), then on to the ladder
   to: { x: 58, y: 42 },                     // the foot of the exit shaft
   chevron: 1.4,                             // metres across
-  stencil: 1.7,
+  stencil: 1.8,                             // metres across (#261: and 1.5x that, scaled, along the floor)
 };
 
 const dry = (g) => (x, y) => g[y * 64 + x] >= 2;   // keep out of the culvert water
@@ -60,24 +61,39 @@ function chevronTexture() {
   wear(g, 32, 32, 7);
   return tex(c);
 }
+// #261 The stencil in the 5 x 7 sign font, each font pixel 2 texels across and 3 along the floor: the letters
+// are drawn long because you read them at a low angle (road paint does the same), so they hold at 5 m.
+// The arrow is a solid pixel shape. Wear dims the paint but never knocks a hole in a letter or the arrow.
+export const STENCIL_TEX = { w: 56, h: 54 };
 function stencilTexture(turn = 'straight') {
-  const c = Object.assign(document.createElement('canvas'), { width: 48, height: 32 }), g = c.getContext('2d');
+  const { w, h } = STENCIL_TEX, sx = 2, sy = 3;
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
   g.fillStyle = '#c8a23a';
-  g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillText('EXIT', 24, 30);
-  // a stencil arrow above the word: up (straight on), or pointing left / right (the turn), as read on approach
-  g.save(); g.translate(24, 10); g.rotate(turn === 'right' ? Math.PI / 2 : turn === 'left' ? -Math.PI / 2 : 0);
-  g.fillRect(-2, -3, 4, 11); g.beginPath(); g.moveTo(-9, -1); g.lineTo(0, -9); g.lineTo(9, -1); g.closePath(); g.fill();
-  g.restore();
-  wear(g, 48, 32, 11);
+  const cell = (x, y, cw = sx, ch = sy) => g.fillRect(x, y, cw, ch);
+  // EXIT, nearest you (the bottom of the texture is the side you arrive from).
+  const word = 'EXIT', ox = Math.floor((w - (word.length * 6 - 1) * sx) / 2), oy = h - 2 - 7 * sy;
+  [...word].forEach((ch, i) => { const f = FONT[ch]; for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) if (f[gy * 5 + gx] === '1') cell(ox + (i * 6 + gx) * sx, oy + gy * sy); });
+  // The arrow above it: up (straight on) or pointing left / right (the turn), drawn on a 7 x 7 grid.
+  const A = turn === 'straight' ? ['0001000', '0011100', '0111110', '1111111', '0011100', '0011100', '0011100']
+    : ['0001000', '0011000', '0111111', '1111111', '0111111', '0011000', '0001000'];
+  const ax = Math.floor((w - 7 * 3) / 2), ay = 2;
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+    const bit = A[y][turn === 'right' ? 6 - x : x];
+    if (bit === '1') cell(ax + x * 3, ay + y * sy, 3, sy);
+  }
+  wear(g, w, h, 11, true);
   return tex(c);
 }
-function wear(g, w, h, seed) {
-  // Faded, chipped paint: knock random pixels out and dim others (deterministic).
+function wear(g, w, h, seed, keep = false) {
+  // Faded, chipped paint: knock random pixels out and dim others (deterministic). keep (#261): only dim, so
+  // lettering never loses a texel; the paint is fainter in patches instead.
   const img = g.getImageData(0, 0, w, h), d = img.data; let s = seed;
   for (let i = 0; i < d.length; i += 4) {
     s = (s * 16807) % 2147483647; const r = s / 2147483647;
-    if (d[i + 3] > 0) { if (r < 0.22) d[i + 3] = 0; else { d[i + 3] = 150 + r * 70; const k = 0.75 + r * 0.25; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } }
+    if (d[i + 3] > 0) {
+      if (!keep && r < 0.22) d[i + 3] = 0;
+      else { d[i + 3] = keep ? 255 : 150 + r * 70; const k = keep ? 0.82 + r * 0.18 : 0.75 + r * 0.25; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; }
+    }
   }
   g.putImageData(img, 0, 0);
 }
@@ -93,7 +109,7 @@ export function buildExitTrail(scene, grid) {
   for (const m of marks) {
     const w = cellToWorld(m.cell), st = m.kind === 'stencil';
     const quad = st
-      ? new THREE.Mesh(new THREE.PlaneGeometry(TRAIL.stencil, TRAIL.stencil * 32 / 48), sten[m.turn])
+      ? new THREE.Mesh(new THREE.PlaneGeometry(TRAIL.stencil, TRAIL.stencil * STENCIL_TEX.h / STENCIL_TEX.w * 1.5), sten[m.turn])   // #261: drawn long, read at a low angle
       : new THREE.Mesh(new THREE.PlaneGeometry(TRAIL.chevron, TRAIL.chevron), chev);
     quad.rotation.x = -Math.PI / 2;
     const holder = new THREE.Group();

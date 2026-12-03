@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LOOK, lookMaterial, lightVolume } from '../art/look.js';
 import { pixelTexture } from '../art/pixelTex.js';
-import { CELL, W, CEILING, PLACES, SIGNS, cellToWorld, path, open } from './tunnelLayout.js';
+import { CELL, W, CEILING, PLACES, SIGNS, SIGN_Y, cellToWorld, path, open } from './tunnelLayout.js';
 import { signSize } from './tunnelMaterials.js';
 import { makeRng } from '../core/rng.js';
 
@@ -613,7 +613,7 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
       // Chalk marks just beside the sign at its height, if there's room; a tin tag on a nail lower down; a tag sprayed low.
       if (room > 0.55) add(chalkTexture(i % 3), 0.6, 0.2, at(sgn * (sz.w / 2 + 0.42), 2.1), FACE[face].rotY);
       add(tagTexture(i % 4), 0.12, 0.1, at(-sgn * (sz.w / 2 + 0.2) * (room > 0.3 ? 1 : 0.5), 1.55, 0.04), FACE[face].rotY);
-      add(graffitiTexture(i), 1.1, 0.41, at(sgn * 0.6, 0.85 + (i % 3) * 0.12), FACE[face].rotY);
+      add(graffitiTexture(i), 1.1, 0.41, at(sgn * 0.6, Math.min(0.85 + (i % 3) * 0.12, SIGN_Y - sz.h / 2 - 0.27)), FACE[face].rotY);   // #261: always below the sign, never on it
       decals.push({ sign: s.text, face });
       i++;
     }

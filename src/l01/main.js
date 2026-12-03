@@ -437,7 +437,7 @@ for (const g of [torchModel, photo.body]) g.traverse((o) => {
 });
 // #188: the "raise the camera" hint, shown at the pump-room reveal until you raise it (or it's gone).
 const photoHintEl = Object.assign(document.createElement('div'), { id: 'l01-photo-hint', textContent: 'Raise the camera: right mouse' });
-Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', font: 'bold 15px monospace', color: '#ffd88a', textShadow: '0 0 4px #000', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s', zIndex: 5 });
+Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', font: 'bold clamp(17px, 1.9vh, 36px) monospace', color: '#fff2c0', textShadow: '1px 1px 0 #0c0b1e', background: 'rgba(12, 11, 30, 0.86)', padding: '6px 16px', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s', zIndex: 5 });
 document.body.append(photoHintEl);
 let photoHintLeft = 0;
 function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
@@ -547,22 +547,27 @@ let lastFearBand = 'calm';
 // ---- HUD ---------------------------------------------------------------------------------------
 const css = document.createElement('style');
 css.textContent = `
-#l01-hud { position: fixed; left: 10px; top: 10px; color: #d6d0c0; font: 12px monospace; text-shadow: 0 0 3px #000; line-height: 1.5; pointer-events: none; }
-#l01-hud .bar { display: inline-block; width: 90px; height: 7px; background: #0008; border: 1px solid #fff3; vertical-align: middle; margin: 0 6px; }
+/* #261 Readable text: bigger, bolder, higher contrast, each block on a dark ultramarine backing
+   (#0c0b1e, the bible's night floor) so it holds over the torch hotspot and the lit brick. Sizes follow the
+   window height (1.6vh = 17 px at 1080p), never smaller than 15 px. */
+#l01-hud { position: fixed; left: 10px; top: 10px; color: #e0dcd0; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 6px 12px 8px; border-left: 3px solid #c89a20; }
+#l01-hud .bar { display: inline-block; width: 7.5em; height: 0.6em; background: #0c0b1e; border: 1px solid #8a88a8; vertical-align: middle; margin: 0 8px; }
 #l01-hud .bar i { display: block; height: 100%; }
-#l01-warn { position: fixed; left: 10px; top: 136px; font: 12px monospace; color: #ffcf7a; text-shadow: 0 0 3px #000; pointer-events: none; max-width: 46vw; }
-#l01-warn .n2 { color: #ff8a6a; }
-#l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: 13px monospace; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; }
-#l01-prompt:not(:empty) { background: rgba(12, 11, 30, 0.72); padding: 4px 10px; }   /* #125: readable over the torch hotspot */
-#l01-prompt small { display: block; margin-top: 4px; font-size: 11px; color: #d8cca8; opacity: 0.85; }
-#l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: 13px monospace; color: #f2ead2; text-shadow: 0 0 4px #000; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
-#l01-pack { position: fixed; left: 10px; bottom: 10px; font: 11px monospace; color: #b8b2a2; text-shadow: 0 0 3px #000; pointer-events: none; }
+#l01-warn { position: fixed; left: 10px; top: 136px; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; color: #f0b040; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; max-width: 46vw; }
+#l01-warn:not(:empty) { background: rgba(12, 11, 30, 0.8); padding: 4px 12px; }
+#l01-warn .n2 { color: #ff9070; }
+#l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: bold clamp(17px, 1.9vh, 36px) monospace; color: #fff2c0; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; text-align: center; }
+#l01-prompt:not(:empty) { background: rgba(12, 11, 30, 0.86); padding: 6px 16px; border: 1px solid #5a5ab0; }   /* #125, #261: readable over the torch hotspot */
+#l01-prompt small { display: block; margin-top: 4px; font-size: 0.8em; color: #d8c8a0; }
+#l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: bold clamp(16px, 1.75vh, 34px)/1.4 monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
+#l01-toast:not(:empty) { background: rgba(12, 11, 30, 0.84); padding: 6px 16px; }
+#l01-pack { position: fixed; left: 10px; bottom: 10px; font: bold clamp(14px, 1.45vh, 28px) monospace; color: #d0c8b4; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 4px 10px; }
 #l01-cross { position: fixed; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1px; background: #fff7; }
-.l01-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000c; color: #ddd; font: 14px monospace; text-align: center; line-height: 1.6; z-index: 5; }
+.l01-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(12, 11, 30, 0.9); color: #e0dcd0; font: clamp(16px, 1.75vh, 32px) monospace; text-align: center; line-height: 1.6; z-index: 5; }
 .l01-screen.hidden { display: none; }
-.l01-screen > div { max-width: 600px; padding: 16px; }
-.l01-screen b.t { font-size: 20px; letter-spacing: 3px; }
-#l01-notes { position: fixed; right: 12px; top: 40px; font: 12px monospace; color: #d6d0c0; background: #000b; padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
+.l01-screen > div { max-width: min(860px, 92vw); padding: 16px; }
+.l01-screen b.t { font-size: 1.45em; letter-spacing: 3px; }
+#l01-notes { position: fixed; right: 12px; top: 40px; font: bold clamp(15px, 1.6vh, 30px) monospace; color: #e0dcd0; background: rgba(12, 11, 30, 0.9); padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
 css.textContent += DEBRIEF_CSS + CAMP_CSS + PREMISE_CSS;
@@ -577,7 +582,7 @@ function renderHud() {
   const e = nutrition.energy, core = thermo.core;
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
   const fv = fear.value;
-  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 4px;font-size:10px">IN LIGHT</span>' : ''}<br>`;
+  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}<br>`;
   h += `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
   { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
@@ -598,6 +603,7 @@ function renderHud() {
   w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
+  warnEl.style.top = `${hud.offsetTop + hud.offsetHeight + 8}px`;   // #261: below the (now bigger) HUD, whatever its height
   // The pack line lists only the food you carry (#186).
   const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${[pack.furSample && 'fur', pack.hairSample && 'black hair'].filter(Boolean).map((x) => `: ${x}`).join(',') || ''}`, 'torch (F)', 'camera', `sketchbook${pack.trackSketch ? ': track' : ''}`];
   packEl.textContent = `PACK ${packLitres(packState()).toFixed(1)}/${TEACH126.pack.capacity} L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
