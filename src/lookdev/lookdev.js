@@ -11,6 +11,8 @@ bandLights({ spot: 4, point: 1 });
 //   ?cam=<preset>                     close, mid, play, chart, slurpee, zellers   (keys 1-6 too)
 //   ?angle=<deg>                      fix the turntable angle (default: it turns; T toggles)
 //   ?clean                            no HUD (for captures)
+//   ?night                            (#245) the set graded to night values: wall ~#141a40, floor ~#0c0b1e-#141a40,
+//                                     no smooth probe balls, so a dark creature is judged on value
 // window.__lookdev = { THREE, turntable, setCam, setSubject, setAngle, presets, subjects, ready }
 
 const q = new URLSearchParams(location.search);
@@ -23,11 +25,12 @@ const post = new LookPost(renderer);
 const scene = new THREE.Scene();
 const rig = lightRig(scene);
 const P = LOOK.palette;
+const NIGHT = q.has('night');
 
 // ---- set: concrete floor, an old brick wall, a sodium lamp with its pool and cone, a moon shaft ----
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), lookMaterial({ color: '#80807a' }));   // neutral asphalt: a sodium pool on it reads amber
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), lookMaterial({ color: NIGHT ? '#3a3c38' : '#80807a' }));   // neutral asphalt: a sodium pool on it reads amber
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 0.4), lookMaterial({ color: P.concreteCold.hex }));
+const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 0.4), lookMaterial({ color: NIGHT ? '#30303e' : P.concreteCold.hex }));
 wall.position.set(0, 2.5, -4.2); wall.receiveShadow = true; scene.add(wall);
 let lamp = null;
 {
@@ -52,6 +55,7 @@ const grey = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), new THREE.Me
 const chrome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), lookMaterial({ kind: 'probe-chrome' }));
 grey.position.set(-0.45, 0.32, 0.6); chrome.position.set(0.45, 0.32, 0.6);
 for (const m of [grey, chrome]) { m.castShadow = true; probes.add(m); }
+probes.visible = !NIGHT;
 
 // ---- palette chart: row 1 exact (unlit, pre-compensated so each lands on its hex after the post
 // chain), row 2 the same colours as rough lit surfaces under the rig ----

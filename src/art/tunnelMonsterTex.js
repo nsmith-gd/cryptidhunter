@@ -95,12 +95,14 @@ export function tmChestTexture() {
 // #230: the round 3 layout repainted in the black leather ramp (the creases are near the night floor).
 // #234 (look critic: the lit face read flat lavender, a mask): a pale leathery ramp, warm-grey not violet, so
 // lit planes land near #b0a8a0 under cold light and #d0b098 under the sodium lamp.
-export const TM_FACE_BANDS = ['#3a2e28', '#5a4a40', '#7a6454', '#988070'];
+// #245 (look critic: a flat lavender-grey mask): pale leathery bands, lit planes painted toward #d0b098.
+export const TM_FACE_BANDS = ['#4a3226', '#6a4a38', '#a08068', '#d0b098'];
 export const TM_CREASE = '#100c18';
 // #232: socket paint, deepest at the centre under the brow: #0c0b1e to #1a1030.
-export const TM_SOCKET = ['#0c0b1e', '#140e26', '#1a1030'];
+// #245: the socket falls into the bible's crease colour, darkest under the brow.
+export const TM_SOCKET = ['#1e1210', '#3a2420', '#5a3a2a'];
 export function tmFaceTexture() {
-  return pixelTexture('tmFace5', 48, 56, (g, px, r, w, h) => {
+  return pixelTexture('tmFace8', 48, 56, (g, px, r, w, h) => {
     const B = TM_FACE_BANDS, C = TM_CREASE, LIP = '#5a3a2a', DEEP = '#2a0c14';
     const cx = 23.5;
     // Base: lit from above, rolling off at the temples and under the cheekbones, in 4 hard bands.
@@ -254,7 +256,10 @@ export function tmEyeTexture() {
  *  the tips go warm (the light and the rim pass do that, not the paint). */
 // The rig's cold key and violet ambient tint everything blue, so the paint leans warm-grey to land on the critic's
 // screen values (body #3a3858-#4a4868, tips #8a88a8) under cold light instead of saturated blue.
-export const TM_FUR = { root: '#0c0b1e', root2: '#1c1a28', body: '#4a443e', body2: '#58504a', tip: '#8e8478' };
+// Round 8 (#245, look critic: the coat read as blue-black confetti with lavender flecks): the bible's fur ramp
+// itself, #3a2814 roots, #6a4a28 body (two tones), #a07a48 tips, over a #1e140e floor between clumps, so the coat
+// sits at #3a2814-#6a4a28 on screen: dark brown-black fur, not navy noise. No cold or lavender paint at all.
+export const TM_FUR = { root: '#1e140e', root2: '#3a2814', body: '#6a4a28', body2: '#5a3e22', tip: '#a07a48' };
 
 /** One strand clump, painted down from (x0, y0): `cw` texels wide (2-3), `len` long (6-12), leaning a
  *  texel or so over its length; bands root (two tones) -> body -> tip and the last row ragged. `alt` picks the
@@ -276,7 +281,7 @@ function strandClump(px, x0, y0, cw, len, lean, alt = 0) {
  *  2-3 texels wide and 6-12 long, overlapping like shingles over a root-dark base: each clump reads as a
  *  whole shape at render resolution instead of single-texel speckle. */
 export function tmFurBaseTexture() {
-  return pixelTexture('tmFurBase6', 32, 64, (g, px, r, w, h) => {
+  return pixelTexture('tmFurBase8', 32, 64, (g, px, r, w, h) => {
     g.fillStyle = TM_FUR.root2; g.fillRect(0, 0, w, h);
     // Rows of clumps, each row's roots tucked under the tips of the row above (shingled).
     for (let row = 0; row < 9; row++) for (let x = 0; x < w; x += 3) {
@@ -299,7 +304,7 @@ function shellTufts(r, w, h) {
  *  and shortening outward (3 texels wide on the first shell, the centre strand on the last), each a single
  *  connected 6-12 texel shape, so a tuft seen edge-on is one ragged lock attached to the coat below it. */
 export function tmFurShellTexture(k = 1, n = 3) {
-  return pixelTexture(`tmFurShell6-${k}-${n}`, 32, 64, (g, px, r, w, h) => {
+  return pixelTexture(`tmFurShell8-${k}-${n}`, 32, 64, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     const t = (k - 1) / Math.max(1, n - 1);
     for (const c of shellTufts(r, w, h)) {
@@ -313,7 +318,27 @@ export function tmFurShellTexture(k = 1, n = 3) {
 /** Ear, 20 x 16 (#232): wrapped round a five-sided cone, 4 texels a facet: violet-black hide with a one-texel
  *  #4a4088 bevel highlight on each facet's leading edge, so the ear is a faceted low-poly shape, not a stud. */
 export function tmEarTexture() {
-  return pixelTexture('tmEar5', 20, 16, (g, px, r, w, h) => {
+  return pixelTexture('tmEar8', 20, 16, (g, px, r, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, x % 4 === 0 ? TM_FUR.tip : x % 4 === 3 ? TM_FUR.root : dith(x, y, 0.4, TM_FUR.root2, TM_FUR.body));
   }, { seed: 2325 });
+}
+
+/** Fur card, 16 x 32 with alpha (#245, look critic: clumps stuck out as random shards): one lock of fur for a
+ *  card that lies along the body, combed down and back. Rooted along the top edge (the card's root, v = 1),
+ *  four or five overlapping strand clumps 2-3 texels wide and 6-12 long on the fur ramp, hanging to ragged
+ *  #a07a48 tips. Alpha-cut at 0.5, so the outline is hard pixel strands, connected at the root. */
+export function tmFurCardTexture() {
+  return pixelTexture('tmFurCard8', 16, 32, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let y = 0; y < 3; y++) for (let x = 2; x < w - 2; x++) px(x, y, TM_FUR.root);         // the root, buried in the coat
+    for (let k = 0; k < 6; k++) {
+      const x0 = 1 + Math.floor(r() * (w - 4)), len = 14 + Math.floor(r() * 16);
+      for (let seg = 0, y = 1; y < len && y < h; seg++) {                                    // a lock: clumps end to end
+        const l = Math.min(len - y, 6 + Math.floor(r() * 7));
+        if (l < 3) break;
+        strandClump(px, x0 + Math.round((y / h) * (r() - 0.5) * 3), y, r() < 0.5 ? 2 : 3, l, (r() - 0.5) * 0.15, (k + seg) & 1);
+        y += Math.max(2, l - 1);
+      }
+    }
+  }, { seed: 2451, alpha: true });
 }
