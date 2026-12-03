@@ -43,7 +43,7 @@ await page.waitForFunction(() => __l01.input.locked, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 const b0 = await badge();
 await page.screenshot({ path: `${out}/01-level1-torch-on.png` });
-check('Level 1: the torch badge is on screen from the start, says the torch is ON and which key switches it', b0?.visible && b0.state === 'on' && /TORCH ON/.test(b0.text) && /F/.test(b0.text), b0);
+check('Level 1: the torch badge is on screen from the start, says the torch is ON and which key switches it', b0?.visible && b0.state === 'on' && /FLASHLIGHT ON/.test(b0.text) && /F/.test(b0.text), b0);
 
 await page.evaluate(() => { __l01.flashlight.clicks.length = 0; });
 await page.keyboard.press('KeyF');
@@ -51,8 +51,8 @@ await page.waitForTimeout(700);
 const b1 = await badge();
 const off = await page.evaluate(() => ({ on: __l01.flashlight.on, lit: __l01.flashlight.lit, clicks: [...__l01.flashlight.clicks], toast: document.getElementById('l01-toast')?.textContent ?? '' }));
 await page.screenshot({ path: `${out}/02-level1-torch-off-press-F.png` });
-check('F (real key): the torch goes OFF with a click, the badge turns to a pulsing "TORCH OFF · press F to turn it on", and a toast says how to get it back',
-  !off.on && !off.lit && off.clicks.includes('off') && b1.state === 'off' && /TORCH OFF/.test(b1.text) && /press F/.test(b1.text) && /Press F to turn it back on/.test(off.toast), { badge: b1, ...off });
+check('F (real key): the torch goes OFF with a click, the badge turns to a pulsing "FLASHLIGHT OFF · press F to turn it on", and a toast says how to get it back',
+  !off.on && !off.lit && off.clicks.includes('off') && b1.state === 'off' && /FLASHLIGHT OFF/.test(b1.text) && /press F/.test(b1.text) && /Press F to turn it back on/.test(off.toast), { badge: b1, ...off });
 
 await page.keyboard.press('KeyF');
 await page.waitForTimeout(500);
@@ -80,7 +80,7 @@ if (hasFl) {
   await page.waitForTimeout(400);
   const b4 = await badge();
   await page.screenshot({ path: `${out}/04-outdoor-torch-dead-press-F.png` });
-  check('outdoor game: when the battery runs flat the badge says TORCH DEAD and that F or R puts in a spare', !flat.on && b4?.visible && b4.state === 'dead-spare' && /DEAD/.test(b4.text) && /F or R/.test(b4.text), { flat, badge: b4 });
+  check('outdoor game: when the battery runs flat the badge says FLASHLIGHT DEAD and that F or R puts in a spare', !flat.on && b4?.visible && b4.state === 'dead-spare' && /DEAD/.test(b4.text) && /F or R/.test(b4.text), { flat, badge: b4 });
   const back = await page.evaluate(() => { const f = __game.flashlight; f.toggle(); f.update(0.016); return { on: f.on, battery: f.battery, spares: f.spares, clicks: f.clicks.slice(-2) }; });
   await page.waitForTimeout(400);
   const b5 = await badge();

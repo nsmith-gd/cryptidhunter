@@ -117,7 +117,7 @@ try {
     await page.evaluate(() => {
       const g = __l01, b = g.water?.bottle; if (!b) return;
       const p = b.getWorldPosition(new g.THREE.Vector3()); g.player.position.set(p.x + 1.1, 0, p.z); __frames(1); __look(p.x, p.y, p.z); __frames(4);
-      g.toast?.('Your torch flickers back on.', 5); __frames(1);
+      g.toast?.('Your flashlight flickers back on.', 5); __frames(1);
     });
     await shoot(`hud${suffix}`);
     if (only === 'quick') break;

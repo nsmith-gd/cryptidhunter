@@ -221,7 +221,7 @@ flashlight.light.angle = THREE.MathUtils.degToRad(30);
 const torchSlot = document.createElement('div');   // filled into the HUD column below the meters
 const torchBadge = torchIndicator(flashlight, { parent: torchSlot });   // always on screen: on/off and the key (#113)
 let torchOffHinted = false;
-flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Torch off. Press F to turn it back on.', 3); } };
+flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Flashlight off. Press F to turn it back on.', 3); } };
 // #208 ?pixel=0: the pixel filter off (full-resolution render, no dither) for comparison; the grade stays.
 const PIXEL = q.get('pixel') !== '0';
 const pixels = new PixelPipeline({ renderer, camera, rows: PIXEL ? LOOK.render.rows : Math.round(innerHeight * (devicePixelRatio || 1)), snap: PIXEL });   // bible: 540 rows, exact integer upscale
@@ -389,16 +389,16 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     }
     if (type === 'startled' && /struck|lunged/.test(data.why)) return;
     if (type === 'startled') { toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
-    if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
+    if (type === 'flinch') toast('Eyes flare in your flashlight beam. It rears back. Quick.', 2);
     if (type === 'drain') toast('It drops through a drain grating in the floor, and it\'s gone.', 2.5);   // #227
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
     if (type === 'reveal') { toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
-    if (type === 'flinch' && data.during === 'reveal') toast('Its eyes flare in your torch. It doesn\'t run. Not yet.', 2);
+    if (type === 'flinch' && data.during === 'reveal') toast('Its eyes flare in your flashlight. It doesn\'t run. Not yet.', 2);
     if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
     if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
-    if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
+    if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your flashlight off it and frame it in that light.', 3);
   } });
 creature.threatFast = q.get('threat') === 'fast';
 // #213 The creature's voice: the CC0 picks, played at its mesh, panned toward it and duller behind you.
@@ -494,7 +494,7 @@ function swipeHit() {
     lost = NUTRITION.foods[kind]?.name ?? kind;
     dropped.push({ kind, name: lost, obj });
   }
-  toast(`It swipes you! Claws across your arm (-${Math.round(before - health)} health), your torch goes dark${lost ? `, your ${lost.toLowerCase()} spills on the floor` : ''}. Then it's gone.`, 5);
+  toast(`It swipes you! Claws across your arm (-${Math.round(before - health)} health), your flashlight goes dark${lost ? `, your ${lost.toLowerCase()} spills on the floor` : ''}. Then it's gone.`, 5);
   log('swiped', { damage: +(before - health).toFixed(1), health: Math.round(health), dropped: lost, torchOff: BLUFF.torchOff });
 }
 
@@ -548,7 +548,7 @@ settings.onChange((st) => {
 // The lunge (director, cycle 2): threatening, not deadly on Level 1.
 const LUNGE = { fear: 20, hitFear: 15, damage: 12, get floor() { return CREATURE_BEHAVIOUR.healthFloor; } };   // #202: one health floor for every hit it lands (gym slider)
 const LAMP_POOL_R = 2.2;   // a wall lamp's pool on the floor, metres (inside its painted rings, radius 3)
-const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
+const RULE_TOAST = 'It watches from the dark. Stand still in the light, flashlight off, and it may come to the edge of it.';
 let ruleToastIn = -1;
 // #220 (director): the wall lamps are light for fear: standing in one eases it and the HUD says IN LIGHT.
 // Fear only: the creature's lure still answers to the story lamps (LIGHT_POOLS), as before.
@@ -568,6 +568,7 @@ css.textContent = `
    (#0c0b1e, the bible's night floor) so it holds over the torch hotspot and the lit brick. Sizes follow the
    window height (1.6vh = 17 px at 1080p), never smaller than 15 px. */
 #l01-hud { position: fixed; left: 10px; top: 10px; color: #e0dcd0; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 6px 12px 8px; border-left: 3px solid #c89a20; }
+#l01-hud .lbl { display: inline-block; width: 10ch; }   /* #274 one label column, wide enough for FLASHLIGHT */
 #l01-hud .bar { display: inline-block; width: 7.5em; height: 0.6em; background: #0c0b1e; border: 1px solid #8a88a8; vertical-align: middle; margin: 0 8px; }
 #l01-hud .bar i { display: block; height: 100%; }
 #l01-warn { position: fixed; left: 10px; top: 136px; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; color: #f0b040; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; max-width: 46vw; }
@@ -599,15 +600,16 @@ function renderHud() {
   const e = nutrition.energy, core = thermo.core;
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
   const fv = fear.value;
-  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}<br>`;
-  h += `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
-  { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
-  h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
-  if (thermo.wetness > 1) h += `WET&nbsp;&nbsp;&nbsp; ${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
-  { const b = flashlight.battery; h += `TORCH&nbsp; ${bar(b * 100, b > 0.5 ? '#ffd88a' : b > TEACH126.hints.torchLow ? '#dc6' : '#e64')} ${flashlight.batteryLife === Infinity ? 'full' : `${Math.round(b * 100)}%`}${flashlight.on ? '' : ' · off'} · spare ×${flashlight.spares}${flashlight.spares ? ' (R)' : ''}<br>`; }
-  { const l = packLitres(packState()), cap = TEACH126.pack.capacity; h += `PACK&nbsp;&nbsp; ${bar(l / cap * 100, l / cap < TEACH126.pack.nearlyFull ? '#a9a' : '#dc6')} ${l.toFixed(1)} / ${cap} L<br>`; }
+  const lbl = (t) => `<span class="lbl">${t}</span>`;   // #274 a fixed label column (FLASHLIGHT is the longest)
+  let h = `${lbl('FEAR')}${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}<br>`;
+  h += `${lbl('HUNGER')}${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
+  { const v = hydration.value; h += `${lbl('THIRST')}${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
+  h += `${lbl('BODY')}${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
+  if (thermo.wetness > 1) h += `${lbl('WET')}${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
+  { const b = flashlight.battery; h += `${lbl('FLASHLIGHT')}${bar(b * 100, b > 0.5 ? '#ffd88a' : b > TEACH126.hints.torchLow ? '#dc6' : '#e64')} ${flashlight.batteryLife === Infinity ? 'full' : `${Math.round(b * 100)}%`}${flashlight.on ? '' : ' · off'} · spare ×${flashlight.spares}${flashlight.spares ? ' (R)' : ''}<br>`; }
+  { const l = packLitres(packState()), cap = TEACH126.pack.capacity; h += `${lbl('PACK')}${bar(l / cap * 100, l / cap < TEACH126.pack.nearlyFull ? '#a9a' : '#dc6')} ${l.toFixed(1)} / ${cap} L<br>`; }
   { const d = new THREE.Vector3(); camera.getWorldDirection(d); h += `<span id="l01-compass">COMPASS ${compassStrip(bearingDeg(d.x, d.z))}</span><br>`; }
-  if (health < 100 || draining) h += `HEALTH ${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
+  if (health < 100 || draining) h += `${lbl('HEALTH')}${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
   hud.innerHTML = h; hud.appendChild(torchSlot);   // the torch badge rides under the meters (#113)
   // Warnings name their cause (GDD 2.11).
   const w = [...thermo.warnings(), ...nutrition.warnings().map((x) => ({ ...x, text: x.text.replace('stamina recovers slower', 'you tire and slow down').replace('stamina recovers much slower', 'you are slow and weak') }))];
@@ -622,7 +624,7 @@ function renderHud() {
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
   warnEl.style.top = `${hud.offsetTop + hud.offsetHeight + 8}px`;   // #261: below the (now bigger) HUD, whatever its height
   // The pack line lists only the food you carry (#186).
-  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${[pack.furSample && 'fur', pack.hairSample && 'black hair'].filter(Boolean).map((x) => `: ${x}`).join(',') || ''}`, 'torch (F)', 'camera', `sketchbook${pack.trackSketch ? ': track' : ''}`];
+  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${[pack.furSample && 'fur', pack.hairSample && 'black hair'].filter(Boolean).map((x) => `: ${x}`).join(',') || ''}`, 'flashlight (F)', 'camera', `sketchbook${pack.trackSketch ? ': track' : ''}`];
   packEl.textContent = `PACK ${packLitres(packState()).toFixed(1)}/${TEACH126.pack.capacity} L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
 }
 /** #126 what's in the pack, for its litres. */
@@ -988,15 +990,15 @@ function startLine() {
 function renderStart() { const e = document.getElementById('l01-start'); if (e) e.innerHTML = startLine(); }
 const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><i>Toronto · ${entry.resumed && career.s.open?.retries ? 'second try' : 'late evening'}</i><br><br>` +
   `A neighbour swears something lives in the old service tunnels under the park. You've come down the maintenance stair with your hand-me-down kit to see for yourself.<br><br>` +
-  `<b>Get back out.</b> The tunnels are cold and wet; hunger and thirst creep up, and ignoring them will put you on the floor. Your torch and the old painted signs are all you have to find the way.<br>` +
+  `<b>Get back out.</b> The tunnels are cold and wet; hunger and thirst creep up, and ignoring them will put you on the floor. Your flashlight and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
   `${saveNotice ? `<span id="l01-save-notice" style="color:#ffe0a0">${saveNotice}</span><br>` : ''}` +
-  `${restored ? `<span id="l01-restored" style="color:#9cf">${resumedAt ? `Same trip: back where you left off, ${resumedAt.place}${resumedAt.moved ? ' (as near as is safe)' : ''}. No new fee; your pack, camera, torch and how hungry, thirsty, cold and wet you were are as you left them` : 'Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them'}: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
+  `${restored ? `<span id="l01-restored" style="color:#9cf">${resumedAt ? `Same trip: back where you left off, ${resumedAt.place}${resumedAt.moved ? ' (as near as is safe)' : ''}. No new fee; your pack, camera, flashlight and how hungry, thirsty, cold and wet you were are as you left them` : 'Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them'}: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${!restored && entry.resumed && career.s.open?.retries ? `<span id="l01-came-to" style="color:#9cf">You came to at the bottom of the stair, with the kit you started with.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `<b>Something lives down here, and it knows you're here.</b> It watches from the dark and follows you when your light is off. Crowd it or linger unlit and it gets bolder: it rears up and hisses, then charges if you don't back off. It can hurt you.<br>` +
-  `A clear photo is worth money: stand still in a pool of light, torch off, and it may step out to the edge of it.<br><br>` +
-  `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F torch · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><span id="l01-start">${startLine()}</span>` +
+  `A clear photo is worth money: stand still in a pool of light, flashlight off, and it may step out to the edge of it.<br><br>` +
+  `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F flashlight · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><span id="l01-start">${startLine()}</span>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
   `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch</small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
@@ -1184,7 +1186,7 @@ function present(dt) {
   flashlight.update(dt);
   if (torchKnock > 0) {   // #200 knocked off by a swipe: dark until it comes back on by itself
     if ((torchKnock -= dt) > 0) { flashlight.on = false; flashlight.setLit(false); }
-    else { flashlight.on = torchWasOn || flashlight.on; flashlight.setLit(flashlight.on); if (flashlight.on) toast('Your torch flickers back on.', 2); }
+    else { flashlight.on = torchWasOn || flashlight.on; flashlight.setLit(flashlight.on); if (flashlight.on) toast('Your flashlight flickers back on.', 2); }
   }
   torchBadge.update();
   if (torchModel.userData.on !== flashlight.on) torchModel.userData.setOn(flashlight.on);
