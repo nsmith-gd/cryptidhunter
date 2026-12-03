@@ -168,6 +168,9 @@ function titleSound(settings) {
   });
   const wake = () => { if (sound.unlock()) bed.start(); };
   for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, wake, { capture: true });
+  // #273 Coming back from the tunnels (Quit to title) the browser usually lets sound start at once: bring the bed
+  // back in (it fades up over 3 s) without waiting for a key. If it doesn't, the first key or click does it.
+  try { sound.unlock(); sound.whenReady((c) => { const go = () => { if (c.state === 'running') bed.start(); }; go(); c.addEventListener?.('statechange', go); }); } catch { /* no audio */ }
   let leaving = false;
   return {
     sound, bed,

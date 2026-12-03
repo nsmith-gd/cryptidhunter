@@ -23,8 +23,8 @@ export function dripDense(pos, D = AMBIENCE.drips) {
 
 export class TunnelAmbience {
   /** sound: a SoundPlayer; synth: { roomTone(dest), drip(dest) } fallbacks for files that fail to load. */
-  constructor({ sound, rand = Math.random, synth = {} }) {
-    this.sound = sound; this.rand = rand; this.synth = synth;
+  constructor({ sound, rand = Math.random, synth = {}, gate = null }) {
+    this.sound = sound; this.rand = rand; this.synth = synth; this.gate = gate;   // #273 gate: the calm-in (calmIn.js)
     this.nextDrip = 1; this.drips = 0; this.scheduled = 0; this.dense = false;
     sound.whenReady(() => { sound.load(AMBIENCE.roomTone.cue, AMBIENCE.roomTone.file); sound.load(AMBIENCE.drips.cue, AMBIENCE.drips.file); });
   }
@@ -38,9 +38,11 @@ export class TunnelAmbience {
     this.dense = dripDense(pos);
     if ((this.nextDrip -= dt) > 0) return;
     this.nextDrip = lerp(this.dense ? D.denseGap : D.gap, this.rand()); this.scheduled++;
+    if (this.gate && !this.gate.allow(this.rand)) { this.held = (this.held ?? 0) + 1; return; }   // #273 none in the first 20 s, then gradually
+    const calmGain = this.gate ? this.gate.gain() : 1;
     const a = this.rand() * Math.PI * 2, d = lerp(D.dist, this.rand());
     const on = S.onsets.get(`${D.cue}/${D.file}`) ?? [], t = on.length ? on[Math.floor(this.rand() * on.length)] : this.rand() * 14;
-    const v = S.play({ ...D, volume: D.volume * (0.6 + 0.4 * this.rand()), position: { x: pos.x + Math.cos(a) * d, y: lerp(D.height, this.rand()), z: pos.z + Math.sin(a) * d },
+    const v = S.play({ ...D, volume: D.volume * (0.6 + 0.4 * this.rand()) * calmGain, position: { x: pos.x + Math.cos(a) * d, y: lerp(D.height, this.rand()), z: pos.z + Math.sin(a) * d },
       offset: Math.max(0, t - 0.02), duration: D.slice, fallback: this.synth.drip, synthSecs: 0.4 });
     if (v) this.drips++;
   }
