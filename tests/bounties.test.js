@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BountyBoard, STARTER_BOUNTIES, ACTIVE_COUNT } from '../src/hunt/bounties.js';
 import { Camp, CAMP } from '../src/hunt/camp.js';
-import { SaveService, memoryBackend } from '../src/save/saveService.js';
+import { SaveService, memoryBackend, SAVE_VERSION } from '../src/save/saveService.js';
 import { bountyLines } from '../src/hunt/bountyPanel.js';
 
 // A board with just the ticket's bounty: "Bigfoot photo 70+".
@@ -89,5 +89,5 @@ test('board panel lists target, threshold, bonus and claimed state', () => {
 test('saves without any claimed bounty keep the minimal format', () => {
   const backend = memoryBackend();
   new SaveService(backend).save({ money: 5, bountiesDone: [] });
-  assert.deepEqual(JSON.parse(backend.read()), { version: 1, money: 5 });
+  assert.deepEqual(JSON.parse(backend.read()), { version: SAVE_VERSION, money: 5 });
 });

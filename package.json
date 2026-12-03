@@ -135,7 +135,8 @@
     "check:t186": "node tools/check-t186.mjs",
     "check:t184": "node tools/check-t184.mjs",
     "check:t185": "node tools/check-t185.mjs",
-    "check:t187": "node tools/check-t187.mjs"
+    "check:t187": "node tools/check-t187.mjs",
+    "check:t191": "node tools/check-t191.mjs"
   },
   "repository": {
     "type": "git",

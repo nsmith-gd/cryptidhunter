@@ -1,0 +1,102 @@
+{
+  "version": 2,
+  "money": 225,
+  "ledger": {
+    "v": 1,
+    "cash": 22500,
+    "seq": 2,
+    "tx": [
+      {
+        "id": "open:start",
+        "kind": "start",
+        "cents": 25000,
+        "attemptId": null,
+        "memo": "Starting savings",
+        "seq": 1
+      },
+      {
+        "id": "trip:A1",
+        "kind": "trip",
+        "cents": -2500,
+        "attemptId": "A1",
+        "memo": "Trip cost",
+        "seq": 2
+      }
+    ],
+    "reserved": {},
+    "attempts": {
+      "A1": {
+        "tripCents": 2500,
+        "state": "committed",
+        "settlement": null
+      }
+    },
+    "assets": {}
+  },
+  "camp": {
+    "gear": {
+      "camera": 1,
+      "flashlight": 1,
+      "bait": 3,
+      "spareBatteries": 1,
+      "trailCamera": 2,
+      "audioLure": 1,
+      "nightVision": 1,
+      "knockStick": 1,
+      "dryClothes": 1,
+      "whistle": 1,
+      "canteen": 1
+    },
+    "hunts": [],
+    "reputation": 0,
+    "map": null,
+    "research": {
+      "credibility": 0,
+      "awarded": [],
+      "species": {}
+    },
+    "extractedFrom": [],
+    "l01": {
+      "attempts": 1,
+      "cleared": false,
+      "unlocked": [],
+      "open": {
+        "id": "A1",
+        "died": false,
+        "retries": 0,
+        "postEntryCents": 22500,
+        "seed": 965470089
+      },
+      "history": [],
+      "camp": {
+        "stock": {
+          "lunch": 0,
+          "snack": 0
+        },
+        "owned": [],
+        "packed": {
+          "trip": "A1#0",
+          "lunch": 0,
+          "snack": 0
+        },
+        "bought": []
+      }
+    },
+    "kit": [
+      "Everyday jacket",
+      "Walking shoes",
+      "Dry clothes",
+      "12 L pack",
+      "Packed lunch",
+      "Flashlight",
+      "Camera",
+      "Sketchbook",
+      "Sample pouch"
+    ],
+    "career": {
+      "startedAt": 1796261788716,
+      "version": 1
+    },
+    "attemptSeq": 1
+  }
+}
