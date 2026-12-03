@@ -8,7 +8,7 @@ import { dressSewersR8 } from './sewerR8.js';
 import * as TM from './tunnelMaterials.js';
 import { buildKerb, buildWaterline, buildArchRibs } from './tunnelTrim.js';
 import { buildCollapse, buildLunch, buildExitGrate, ladderBrackets } from './heroProps.js';
-import { buildDrainGrate, buildFurTuft, dressProps } from './propArt.js';   // #229 props and dressing
+import { buildDrainGrate, dressProps } from './propArt.js';   // #229 props and dressing
 
 // Materials (#206): the tunnel material set (tunnelMaterials.js, 64 texels/m) with trim (tunnelTrim.js)
 // is 'after'; the round-1 set (#216, 32 texels/m, no trim) is kept as 'before' so the two compare from
@@ -395,7 +395,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     if (collapsed) colliders.push(props.rubbleCollider);
   }
 
-  // Your packed lunch (dropped in the scramble) and the optional trace (fur caught on a drain grate).
+  // Your packed lunch (dropped in the scramble) and the drain grate in the cold wet detour.
   {
     const p = at(layout.lunch);
     const bag = buildLunch();   // #207: a paper lunch bag, top rolled over, an apple beside it
@@ -405,12 +405,11 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   }
   {
     const c = layout.trace, face = rockSide(c, 'S'), { p, rotY } = wallPoint(c, face, 0.35, 0.12);
-    // #229: a rusted drain grate over a black hole, one bar bent out, the fur tuft snagged on it.
+    // #229: a rusted drain grate over a black hole, one bar bent out. (#289: the fur tuft that was snagged on it
+    // is now on the main route, on a floor grate by the heron junction: clueTrail.js. main.js sets props.fur.)
     const grate = buildDrainGrate(rust); grate.position.copy(p); grate.rotation.y = rotY;
-    const fur = buildFurTuft(); fur.position.set(0.02, 0.22, 0.09);
-    grate.add(fur);
     root.add(grate);
-    props.fur = fur;
+    props.fur = null;
   }
 
   // #229 dressing: the creature's nest in its pump-passage den, crates, the rat-bait sign, a sealed door.

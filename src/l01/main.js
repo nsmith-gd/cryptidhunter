@@ -61,6 +61,8 @@ import { continueGate } from '../save/careerSummary.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
+import { lightAt, clueQuality, photoRecord, PHOTO_EVIDENCE } from '../evidence/photoEvidence.js';   // #289 clue photos
+import { clueView } from '../evidence/evidence.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { backToMenuLink } from '../menu.js';   // #111
 import { installCrashGuard } from '../core/crashGuard.js';   // #112: errors and lost graphics show a message, never a silent freeze
@@ -201,6 +203,11 @@ scene.add(sewerKey);
 
 const map = buildTunnelMap(scene, layout, { collapsed: false, materials: q.get('materials') ?? 'after' });   // ?materials=before: the #216 set (#206 comparison)
 const clueTrail = buildClueTrail(scene);   // #125 the evidence-teaching trail, junction -> pump room
+// #289 The fur tuft now sits on a floor grate on the main route by the heron junction (a clue on the trail).
+map.props.fur = clueTrail.clues.find((c) => c.id === 'fur')?.takenObj ?? map.props.fur;
+const _fwd289 = new THREE.Vector3();
+/** #289 Which pack slot a takeable clue fills. */
+const TAKEN = { track: 'trackSketch', hair: 'hairSample', fur: 'furSample' };
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
 const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons
@@ -439,6 +446,7 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
   evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
   onPhoto: (r) => {
     log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
+    if (!r.subject) clueShot();   // #289 a photo of one of the signs on the main route
     // #188: the first photo with the creature in it. From here on it scares as usual.
     if (r.subject && !creature.firstPhoto) {
       const rec = photo.records.filter((x) => x.kind === 'creature').at(-1), g = rec && gradeOf(rec.quality.Q);
@@ -662,6 +670,42 @@ function renderHud() {
 function packState() { return { food: nutrition.food, bottles: (pack.waterL != null ? 1 : 0) + (pack.bottle2 ? 1 : 0), dryChanges: pack.dryChanges, spares: flashlight.spares }; }
 /** #126 the places you've found, in world metres (for compass bearings). */
 function foundPlaces() { return Object.values(PLACES).filter((p) => p.name && found.has(p.name)).map((p) => { const w = cellToWorld(p); return { name: p.name, x: w.x, z: w.z }; }); }
+/**
+ * #289 A shot with no creature in it may be of one of the signs on the main route (the rat sign, the nest,
+ * the fur on its grate): graded as a clue photo (clueQuality, light measured on it) and kept on the roll.
+ * The first one says what kind of sign it was; the target's signs pay at the exit, an ordinary one doesn't.
+ */
+function clueShot() {
+  const shot = photo.log.at(-1); if (!shot) return null;
+  const ctx = photo.evidenceContext?.() ?? {}, eye = camera.getWorldPosition(new THREE.Vector3()), fwd = camera.getWorldDirection(new THREE.Vector3());
+  let best = null;
+  for (const c of clueTrail.clues) {
+    if (!c.photo) continue;
+    const at = { x: c.pos.x, y: 0.02, z: c.pos.z, object: c.obj };
+    const view = clueView(photo, at);
+    if (!view.inFrame || !view.unobstructed || view.distance > PHOTO_EVIDENCE.clueReach) continue;
+    const off = fwd.angleTo(new THREE.Vector3(at.x - eye.x, at.y - eye.y, at.z - eye.z));
+    if (!best || off < best.off) best = { c, at, view, off };
+  }
+  if (!best) return null;
+  const { c, at, view } = best;
+  const light = lightAt(scene, new THREE.Vector3(at.x, at.y + 0.03, at.z), { ambient: ctx.ambient ?? 0.03 });
+  const quality = clueQuality({ view, light, steadiness: shot.steadiness ?? 1, committed: true });
+  const rec = photoRecord({ id: `${ctx.attemptId ?? 'L01'}-F${shot.frame}-clue-${c.id}`, kind: 'disturbance',
+    source: { kind: 'clue', id: c.id, actual: c.sign === 'target' ? 'tunnel-monster' : 'rats', origin: c.sign === 'target' ? 'target' : 'ordinary' },
+    eventId: `clue:${c.id}`, attemptId: ctx.attemptId ?? null, time: simTime, location: eye, frame: shot.frame, quality, thumb: shot.thumb });
+  photo.records.push(rec); shot.clueEvidence = rec;
+  const g = gradeOf(quality.Q), first = !pack.clueShot;
+  pack.clueShot = true;
+  const what = `Clue photo: ${c.photo}.`;
+  const grade = `Grade: ${g.name}${quality.problems.length ? ` (${quality.problems[0].toLowerCase()})` : ''}.`;
+  const pays = c.sign === 'target' ? (g.M > 0 ? ' It pays when you get out.' : ' Too poor to pay: try again.') : ' An ordinary animal\'s sign pays nothing.';
+  photo.toast(`${what}\n${grade}`, 'hit');
+  toast(`${what} ${grade}${pays}${first ? ' The target\'s signs are what you\'re after: fur, its nest, its tracks.' : ''}`, first ? 8 : 5);
+  log('clue-photo', { clue: c.id, sign: c.sign, grade: g.grade, gradeName: g.name, Q: quality.Q, light: quality.light, distance: +view.distance.toFixed(1), first });
+  return rec;
+}
+
 /** #126 refuse a pickup that won't fit; true if it fits. */
 function roomFor(litres, what) {
   if (fits(packState(), litres)) return true;
@@ -690,14 +734,13 @@ const interactables = () => {
   list.push({ id: 'tap', pos: water.tapSpout(), text: 'E · drink from the dripping tap (clean, cold)', reach: 2.2 });
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   for (const [i, f] of dropped.entries()) list.push({ id: `dropped:${i}`, obj: f.obj, text: `E · pick up your ${f.name.toLowerCase()}`, reach: 2.2 });   // #200
-  if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
   // #125 the clue trail: look closer first; the clues you can carry then offer to be taken. The first
   // time each kind of interaction comes up, the prompt carries a light line saying what it's for.
   for (const c of clueTrail.clues) {
     if (!pack.clues.includes(c.id)) {
       const teach = c.take ? 'inspect' : pack.taught.inspect ? 'note' : 'inspect';
       list.push({ id: `clue:${c.id}`, pos: c.pos, text: c.look, hint: pack.taught[teach] ? null : TEACH[teach], reach: 2.4 });
-    } else if (c.take && !(c.kind === 'track' ? pack.trackSketch : pack.hairSample)) {
+    } else if (c.take && !pack[TAKEN[c.kind]]) {
       list.push({ id: `take:${c.id}`, pos: c.pos, text: c.take, hint: pack.taught.take ? null : TEACH.take, reach: 2.4 });
     }
   }
@@ -770,9 +813,6 @@ function interact() {
   } else if (target.id === 'foul') {
     toast('Too foul to drink: oily, stagnant culvert water. Find clean water: the standpipe in the pump room drips clean.', 5);
     log('refused-water', { src: 'culvert' });
-  } else if (target.id === 'fur') {
-    pack.furSample = { kind: 'fur', eventId: `fur-${seed}-${layout.trace.x}-${layout.trace.y}` }; map.props.fur.visible = false;
-    toast('A tuft of coarse, oily fur, caught on the grate. Not a raccoon. Into the sample pouch.'); log('pickup', { item: 'fur sample', optionalEvidence: true });
   } else if (target.id.startsWith('clue:')) {   // #125 look closer
     const c = clueTrail.clues.find((x) => `clue:${x.id}` === target.id);
     pack.clues.push(c.id);
@@ -781,10 +821,10 @@ function interact() {
   } else if (target.id.startsWith('take:')) {   // #125 take it as evidence
     const c = clueTrail.clues.find((x) => `take:${x.id}` === target.id);
     const ev = { kind: c.kind, eventId: `${c.kind}-${seed}-${c.at.x}-${c.at.y}` };
-    if (c.kind === 'track') pack.trackSketch = ev; else pack.hairSample = ev;
+    pack[TAKEN[c.kind]] = ev;
     if (c.takenObj) c.takenObj.visible = false;
     pack.taught.take = true;
-    toast(c.taken, 6); log('pickup', { item: c.kind === 'track' ? 'track sketch' : 'hair sample', evidence: true, clue: c.id });
+    toast(c.taken, 6); log('pickup', { item: { track: 'track sketch', hair: 'hair sample', fur: 'fur sample' }[c.kind], evidence: true, clue: c.id });
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
   else if (target.id.startsWith('lived:')) {   // #242 it moves or answers; nothing in the hunt changes
@@ -840,6 +880,11 @@ function escape(via) {
   if (ended) return;
   ended = true;
   const evidence = [pack.furSample, pack.trackSketch, pack.hairSample].filter(Boolean);   // #125: the trail's track sketch and hair sample
+  // #289 Your best photo of each of the target's signs (an ordinary rat sign pays nothing).
+  for (const k of ['nest', 'fur']) {
+    const best = photo.records.filter((x) => x.source?.kind === 'clue' && x.source.id === k).sort((a, b) => b.quality.Q - a.quality.Q)[0];
+    if (best && gradeOf(best.quality.Q).M > 0) evidence.push({ kind: `${k}Photo`, eventId: best.eventId });
+  }
   photo.wantRaised = false; photo.enabled = false; if (photo.overlay) photo.overlay.style.opacity = '0';   // put the camera away
   // Your best photo of the creature (one sighting event): its grade sets the offer, GDD 4.7
   // round(T × 0.01 × 35 × M) with T = $250 at L01. A grade-0 frame is no evidence.
@@ -975,9 +1020,8 @@ function restoreCheckpoint() {
   if (pack.lunch) map.props.lunch.visible = false;
   if (pack.waterL != null && water.bottle) water.bottle.visible = false;
   if (pack.bottle2 && water.bottle2) water.bottle2.visible = false;
-  if (pack.furSample) map.props.fur.visible = false;
   pack.clues ??= []; pack.taught ??= {};
-  if (pack.hairSample) for (const c of clueTrail.clues) if (c.kind === 'hair' && c.takenObj) c.takenObj.visible = false;
+  for (const c of clueTrail.clues) if (TAKEN[c.kind] && pack[TAKEN[c.kind]] && c.takenObj) c.takenObj.visible = false;
   if (cp.photo) {
     photo.film = cp.photo.film;
     photo.records = cp.photo.records ?? [];
@@ -1157,6 +1201,7 @@ function simulate(dt) {
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   // #227 Walk into the floor junk upright and it clatters: you hear it, and so does the creature.
   fauna?.update(dt, { pos: player.position, cam: camera, torchOn: flashlight.on, noise: player.noise ?? 0 });
+  clueTrail.update(dt, { eye: camera.position, fwd: camera.getWorldDirection(_fwd289), torchOn: flashlight.on });   // #289 the fur's glint
   for (const it of bumpsAt(DEBRIS_ITEMS, player.position, { speed: Math.hypot(player.velocity.x, player.velocity.z), crouching: player.crouching }, simTime)) {
     creature.bump(); audio.cues?.play('debris', { gain: 0.45 });
     log('debris-bump', { x: +it.x.toFixed(1), z: +it.z.toFixed(1), spook: +(creature.ai.spook?.level ?? 0).toFixed(2) });
