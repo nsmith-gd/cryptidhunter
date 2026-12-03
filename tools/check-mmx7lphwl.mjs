@@ -27,7 +27,7 @@ await page.addInitScript(() => {
 try {
   await page.goto(`http://localhost:${PORT}/gyms/tunnel-creature.html`);
   await page.waitForFunction(() => window.__l01 && window.__tcGym);
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(() => {
     const g = __l01;
@@ -77,7 +77,7 @@ try {
   // 4. Before the first photo (#188 forgiving): rushing it never sets off a lunge.
   await page.goto(`http://localhost:${PORT}/gyms/tunnel-creature.html`);
   await page.waitForFunction(() => window.__l01 && window.__tcGym);
-  await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
   const forgiving = await page.evaluate(() => { const g = __l01, c = g.creature, ai = c.ai, m = c.mesh.position, p = g.player.position;
     const face = () => { g.player.yaw = Math.atan2(-(m.x - p.x), -(m.z - p.z)); };
     g.input.keys.add('KeyW'); g.input.keys.add('ShiftLeft');

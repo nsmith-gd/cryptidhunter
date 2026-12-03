@@ -43,6 +43,11 @@ export class ScareEvents {
     this.recent = [];            // kinds, newest last (so it varies them)
     this.lampsOut = [];          // { light, bulb, color, intensity, left, flick }
     this.pebbles = [];
+    // #253 One pebble material and shape made now (scaled per pebble), plus a hidden pebble in the scene,
+    // so the warm-up behind the premise cards builds them and the first clatter costs nothing to draw.
+    this.pebbleMat = new THREE.MeshStandardMaterial({ color: 0x4a4048, roughness: 1, flatShading: true });
+    this.pebbleGeo = new THREE.DodecahedronGeometry(1, 0);
+    const warm = new THREE.Mesh(this.pebbleGeo, this.pebbleMat); warm.visible = false; warm.name = 'scare:pebble-warm'; scene.add(warm);
     this.entrance = cellToWorld(PLACES.entrance);
     this.log = [];
   }
@@ -144,10 +149,9 @@ export class ScareEvents {
     const at = { x: p.x + (dx / d) * r, z: p.z + (dz / d) * r };
     // Stay inside the tunnel: pull it in toward you until the spot's cell is open.
     for (let k = 0; k < 6 && !open(this.grid, worldToCell(at.x, at.z).x, worldToCell(at.x, at.z).y); k++) { at.x = (at.x + p.x) / 2; at.z = (at.z + p.z) / 2; }
-    const mat = new THREE.MeshStandardMaterial({ color: 0x4a4048, roughness: 1, flatShading: true });
     for (let i = 0; i < 7; i++) {
       const s = 0.03 + this.rand() * 0.05;
-      const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), mat);
+      const peb = new THREE.Mesh(this.pebbleGeo, this.pebbleMat); peb.scale.setScalar(s);
       peb.position.set(at.x + (this.rand() - 0.5) * 0.8, 3.0 - this.rand() * 0.2, at.z + (this.rand() - 0.5) * 0.8);
       peb.name = 'scare:pebble';
       this.scene.add(peb);

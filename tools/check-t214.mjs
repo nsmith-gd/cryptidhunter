@@ -72,7 +72,7 @@ try {
   await page.goto(`http://localhost:${PORT}/tunnel.html?play&audio=debug`);
   await page.waitForFunction(() => window.__l01);
   while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(HELPERS);
   await page.evaluate(() => { __l01.creature.ai.mesh.visible = false; __l01.creature.preview = { state: 'idle', left: 1e9 }; });   // keep it out of the way

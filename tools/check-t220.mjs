@@ -18,7 +18,7 @@ await page.addInitScript(() => { let l = null; Object.defineProperty(Document.pr
 try {
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&cleared&seed=1`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
-  await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay'); await page.waitForFunction(() => __l01.input.locked);
   const r = await page.evaluate(() => {
     const g = __l01; if (g.flashlight.on) g.flashlight.toggle();
     const lamp = g.LAMP_POOLS.find((p) => !g.LIGHT_POOLS.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.r + 1) && g.creature.grid.isWalkable(p.x, p.z));

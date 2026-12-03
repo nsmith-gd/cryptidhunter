@@ -38,7 +38,7 @@ await page.evaluate(() => sessionStorage.clear());
 await page.goto(`http://localhost:${PORT}/tunnel.html?play`);
 await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
 while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
-await page.click('#l01-overlay');
+await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 const b0 = await badge();

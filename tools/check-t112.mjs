@@ -38,7 +38,7 @@ await page.addInitScript(() => {
 const AREAS = {
   'gym-level1': { ready: () => !!window.__l01, start: async () => {
     while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // the premise cards (#177)
-    await page.click('#l01-overlay'); } },
+    await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay'); } },
   'gym-creature': { ready: () => !!document.querySelector('canvas'), start: async () => { await page.mouse.click(640, 300); } },
   'gym-audio': null,   // a plain page with buttons, no 3D scene or mouse lock: covered by check:t183
   'gym-outdoor': { ready: () => !!window.__game, start: async () => {
@@ -97,12 +97,12 @@ await page.evaluate(() => {
   };
 });
 const e1 = errors.length;
-await page.click('#l01-overlay');
+await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 await page.waitForTimeout(500);
 const refused = await page.evaluate(() => ({ locked: !!document.pointerLockElement, msg: document.getElementById('lock-refused')?.innerText ?? '', overlay: getComputedStyle(document.getElementById('l01-overlay')).display }));
 await page.screenshot({ path: `${out}/02-click-too-soon-after-esc.png` });
 await page.waitForTimeout(400);
-await page.click('#l01-overlay');
+await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 await page.waitForTimeout(500);
 const second = await locked();
 check('clicking to start too soon after Esc: no silent freeze; the screen says "click again" and the next click starts the game (no uncaught error)',

@@ -89,7 +89,7 @@ for (const [k, seed] of SEEDS.map((s, n) => [n + 1, s])) {
   await page.waitForFunction(() => window.__l01, null, { timeout: 60000 });
   await page.evaluate(HELPERS);
   while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // #164: the newsletter first
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked, null, { timeout: 10000 });
   // #188: before your first creature photo it can't be scared off (it backs off instead). This check is
   // about the rules after that, so count the first photo as taken (check:t188 covers the forgiving part).

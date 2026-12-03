@@ -31,7 +31,7 @@ await page.addInitScript(() => {
 try {
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=1&cleared&threat=fast`);
   await page.waitForFunction(() => window.__l01);
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   // A screenshot the moment each kind first happens.
   await page.evaluate(() => {

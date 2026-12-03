@@ -32,7 +32,7 @@ try {
   await page.waitForFunction(() => window.__l01);
   const before = await page.evaluate(() => ({ ctx: !!__l01.sound.ctx, overlay: document.getElementById('l01-audio-debug')?.textContent ?? null }));
   check('no audio before the first click or key; the debug overlay says it is waiting', !before.ctx && /waiting/.test(before.overlay ?? ''), before);
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   const unlocked = await page.evaluate(() => ({ state: __l01.sound.ctx?.state, buses: Object.keys(__l01.sound.buses) }));
   check('the first click starts the AudioContext, with ambience/effects/creature buses', unlocked.state === 'running' && unlocked.buses.join() === 'ambience,effects,creature', unlocked);

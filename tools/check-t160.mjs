@@ -53,7 +53,7 @@ const briefing0 = await page.evaluate(() => document.getElementById('l01-overlay
 check('PLAY LEVEL 1 on the main menu opens the Cabbagetown tunnels in play-test mode (fresh kit, trip covered by the test career, no HQ)',
   /tunnel\.html\?play/.test(s0.url) && /CABBAGETOWN TUNNELS/.test(briefing0) && /PLAY TEST/.test(briefing0) && /F9/.test(briefing0) && /^PLAY-A/.test(s0.attempt ?? ''), { ...s0, overlay: s0.overlay.slice(0, 80), briefing: briefing0.slice(0, 80), loadedS: loaded });
 // Click into the game: you're playing.
-await page.evaluate(() => { while (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay');
+await page.evaluate(() => { while (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked, null, { timeout: 30000 });
 await page.keyboard.down('KeyW'); await page.waitForTimeout(2500); await page.keyboard.up('KeyW');
 const s1 = await state();
@@ -66,7 +66,7 @@ await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
 const s2 = await state();
 check('F9 restarts the level from scratch: back at the entry, a fresh attempt and event log', /\?play/.test(s2.url) && Math.hypot(s2.pos.x - s0.pos.x, s2.pos.z - s0.pos.z) < 0.5 && s2.attempt === s0.attempt && s2.events <= s0.events + 1, { s0: s0.pos, s2: s2.pos, attempt: s2.attempt });
 // ...and Shift+Backspace too, from inside the game.
-await page.evaluate(() => { while (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.click('#l01-overlay');
+await page.evaluate(() => { while (window.__l01?.overlayStage === 'setup') document.querySelector('#l01-overlay').click(); }); await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked, null, { timeout: 30000 });
 await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW');
 await Promise.all([page.waitForNavigation(), page.keyboard.press('Shift+Backspace')]);

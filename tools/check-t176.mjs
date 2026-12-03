@@ -40,7 +40,7 @@ async function toTunnel(sel, shots) {
   while (await page.evaluate(() => __l01.overlayStage === 'setup')) {   // the premise cards (#177)
     cards.push(await page.evaluate(() => document.getElementById('l01-overlay').innerText.replace(/\s+/g, ' ').slice(0, 70)));
     if (shots && cards.length === 1) await page.screenshot({ path: `${out}/02-premise-card-1.png` });
-    await page.click('#l01-overlay');
+    await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   }
   const t = await page.evaluate(() => ({ url: location.pathname + location.search, brief: document.getElementById('l01-overlay').innerText.replace(/\s+/g, ' '),
     cash: __l01.career.ledger.cash, entry: __l01.entry, tx: __l01.career.ledger.tx.map((x) => x.kind), collapses: __l01.career.entranceCollapses, trips: __l01.career.ledger.tx.filter((x) => x.kind === 'trip').length,
@@ -63,7 +63,7 @@ check('the $25 entry is charged once: $250 -> $225, shown on the briefing (the p
   t1.cash === 22500 && t1.entry.charged === 2500 && t1.trips === 1 && /Trip cost \$25 \(paid\) · cash \$225/.test(t1.brief) && t1.collapses, { cash: t1.cash / 100, entry: t1.entry, brief: t1.brief.match(/Trip cost[^·]*·[^A-Z]*/)?.[0] });
 await page.screenshot({ path: `${out}/04-tunnel-briefing-cash-225.png` });
 // Start, open the field notes (Tab): the nine-item kit.
-await page.click('#l01-overlay');
+await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
 await page.waitForFunction(() => __l01.input.locked);
 await page.keyboard.press('Tab');
 await page.waitForTimeout(300);

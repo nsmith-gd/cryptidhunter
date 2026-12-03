@@ -21,7 +21,7 @@ for (const [variant, extra] of [['new', ''], ['old', '&noatmo']]) {
   await page.addInitScript(() => { let locked = null; Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => locked, configurable: true }); Element.prototype.requestPointerLock = function () { locked = this; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange'))); }; });
   await page.goto(`http://localhost:${PORT}/tunnel.html?gym&seed=101&cleared${extra}`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
-  await page.click('#l01-overlay');
+  await page.waitForFunction(() => window.__l01?.warmup?.ready ?? true, null, { timeout: 120000 }); await page.click('#l01-overlay');
   await page.waitForFunction(() => __l01.input.locked);
   await page.evaluate(() => { for (const el of document.querySelectorAll('.l01-screen, #l01-hud, #l01-warn, #l01-pack, #l01-gym, #l01-cross, #l01-toast, #l01-prompt, #back-to-menu, #l01-notes')) el.style.display = 'none'; __l01.renderer.setAnimationLoop(null); });
   for (const n of [1, 2, 3, 4]) {
