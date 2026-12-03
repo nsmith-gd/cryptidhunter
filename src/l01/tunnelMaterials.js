@@ -70,7 +70,7 @@ function grime(px, r, w, h, n, { color = P.grime, lowBias = 2.2, cover = 0.8, ro
 export const BRICK_RAMP = ['#1e1420', '#3a2a1a', '#4e2a1c', '#6a2a1a', '#7a3424', '#8a4030'];
 export const BRICK_HIGHLIGHT = '#a04a30';
 const BRICK_GRIME = '#20160e';   // wet soot-brown, not violet (#226)
-function paintBrick(px, r, w, h, { course0 = 0, base = 0.62, spread = 0.18, shade = null, ramp = BRICK_RAMP, spall = 0, highlight = BRICK_HIGHLIGHT } = {}) {
+export function paintBrick(px, r, w, h, { course0 = 0, base = 0.62, spread = 0.18, shade = null, ramp = BRICK_RAMP, spall = 0, highlight = BRICK_HIGHLIGHT } = {}) {
   const n = ramp.length;
   for (let fy = 0; fy < h; fy++) {
     const k = course0 + Math.floor(fy / 4), ry = fy % 4;           // course, row within it (0 = mortar bed, 3 = top)
@@ -234,10 +234,12 @@ export function waterlineTexture() {
   }, { seed: 2066, alpha: true });
 }
 
-/** Rubble, 64 x 64 texels (1 m): broken brick, stone and mortar fragments, a lit edge on each. */
+/** Rubble, 64 x 64 texels (1 m, #240): what a fallen brick vault breaks into. Broken brick fragments on the
+ *  wall's own ramp, lumps of old lime mortar, and pale brick-and-mortar dust packed between them. No concrete:
+ *  the walls and vault here are brick. */
 export function rubbleTexture() {
-  return pixelTexture('t206-rubble', 64, 64, (g, px, r, w, h) => {
-    const pts = Array.from({ length: 34 }, () => ({ x: r() * w, y: r() * h, kind: r() < 0.55 ? 'brick' : r() < 0.7 ? 'stone' : 'dust', v: 0.35 + r() * 0.45 }));
+  return pixelTexture('t240-rubble', 64, 64, (g, px, r, w, h) => {
+    const pts = Array.from({ length: 40 }, () => ({ x: r() * w, y: r() * h, kind: r() < 0.62 ? 'brick' : r() < 0.55 ? 'mortar' : 'dust', v: 0.3 + r() * 0.5 }));
     const near = (x, y) => {
       let best = null, d1 = Infinity, d2 = Infinity;
       for (const p of pts) for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
@@ -246,16 +248,17 @@ export function rubbleTexture() {
       }
       return { p: best, edge: Math.sqrt(d2) - Math.sqrt(d1) };
     };
+    const DUST = ['#2a2024', '#3a2e2a', '#4e4038', '#5e5048'];               // brick dust and lime, warm grey
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const { p, edge } = near(x + 0.5, y + 0.5);
-      const ramp = p.kind === 'brick' ? P.brick : p.kind === 'stone' ? P.concrete : P.mortar;
+      if (edge < 1) { px(x, y, p.kind === 'dust' ? DUST[0] : P.night); continue; }   // the cracks between fragments
+      const ramp = p.kind === 'brick' ? BRICK_RAMP.slice(1) : p.kind === 'mortar' ? P.mortar : DUST;
       let v = p.v;
-      if (edge < 1) { px(x, y, P.night); continue; }                         // the cracks between fragments
-      if (edge < 2 && (x + y) % 2 === 0) v += 0.2;                             // a lit chipped edge
+      if (edge < 2 && (x + y) % 2 === 0) v += 0.22;                                  // a lit chipped edge
       px(x, y, ramp[band(clamp01(v), ramp.length, x, y)]);
     }
-    for (let i = 0; i < 60; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.5 ? P.mortar[3] : P.silt[2]);   // grit and mortar dust
-  }, { seed: 2067 });
+    for (let i = 0; i < 70; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.6 ? DUST[3] : P.mortar[3]);   // grit and mortar crumbs
+  }, { seed: 2401 });
 }
 
 /** Rusted iron, 64 x 64 texels (1 m): rust bands, flaking old paint, pits, a rivet row (focal). */
