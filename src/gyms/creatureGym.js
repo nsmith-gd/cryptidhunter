@@ -1,9 +1,9 @@
 import { requestLockSafely, installCrashGuard } from '../core/crashGuard.js';   // #112
 import * as THREE from 'three';
-import { pixelMaterial, metalTexture } from '../art/pixelTex.js';
+import { pixelMaterial, pixelTexture, metalTexture } from '../art/pixelTex.js';
 import { Flashlight } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
-import { brickTexture, floorTexture, vaultTexture } from '../l01/tunnelMap.js';
+import { floorTexture, vaultTexture } from '../l01/tunnelMap.js';
 import { CANDIDATES, buildCandidate } from '../l01/creatureCandidates.js';
 import { LOOK, LookPost, lightVolume } from '../art/look.js';
 
@@ -39,12 +39,47 @@ scene.add(camera);
 const baseAmbient = new THREE.HemisphereLight(0x46506a, 0x120c08, 0.22); scene.add(baseAmbient);   // the tunnel's base ambient (L01; off under the sheet rig)
 const pixels = new PixelPipeline({ renderer, camera });
 // The look's picture chain (#196 grade): the sheet rig renders through it, as Level 1 does (#216).
-const look = new LookPost(renderer, { managed: false, exposure: 2.8 });
+const look = new LookPost(renderer, { managed: false, exposure: 3.6 });
 pixels.onResize((w, h) => look.setSize(w, h));
+
+// ---- the capture wall (#196 step 2): the bible's old brick, desaturated and darkened (#6a2a1a lit,
+// umber and ultramarine in the breaks), floor-to-vault in one tile so the grime sits low on the wall:
+// blocky 2-6 texel damp and soot clumps, thickest at the floor. 16 texels/m like the Level 1 brick.
+// Local to the creature scene: the shared tunnel material set (#206) owns the Level 1 brick.
+function captureBrickTexture() {
+  return pixelTexture('cg-brick-r2', 32, 52, (g, px, r, w, h) => {
+    g.fillStyle = '#0e0f24'; g.fillRect(0, 0, w, h);                       // 1-texel dark breaks (#141a40 once lit)
+    const pal = ['#6a2a1a', '#5e2818', '#542616', '#4a2a1a', '#3a2a1a'];
+    const accent = '#7a2018';                                              // a rare saturated brick (accent budget)
+    for (let row = 0; row < 13; row++) {
+      const off = row % 2 ? 4 : 0;
+      for (let b = -1; b < 4; b++) {
+        const x0 = b * 8 + off, y0 = row * 4, c = r() < 0.05 ? accent : pal[Math.floor(r() * pal.length)];
+        for (let y = 0; y < 3; y++) for (let x = 0; x < 7; x++) px(x0 + x, y0 + y, c);
+        for (let x = 0; x < 6; x++) px(x0 + x, y0, '#7a3a26');             // 1-texel lit top edge
+        for (let x = 1; x < 7; x++) px(x0 + x, y0 + 2, '#3a2a1a');         // umber underside
+        if (r() < 0.3) px(x0 + 1 + Math.floor(r() * 5), y0 + 1, '#3a2a1a'); // chips
+      }
+    }
+    // Grime: blocky clumps low on the wall (bottom 0.9 m), thicker toward the floor.
+    const grime = ['#2a2018', '#1e1a2a', '#3a2a1a', '#241c30'];
+    for (let i = 0; i < 34; i++) {
+      const bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 3);
+      const y = h - 1 - Math.floor(Math.pow(r(), 1.8) * 15), x = Math.floor(r() * w), c = grime[Math.floor(r() * grime.length)];
+      for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) if (y - yy >= 0) px(x + xx, y - yy, c);
+    }
+    for (let x = 0; x < w; x++) { px(x, h - 1, '#1e1a2a'); if (r() < 0.6) px(x, h - 2, '#2a2018'); }   // the wet tide line at the floor
+    // Seepage: a few dark runs from the vault, 1-2 texels wide, blocky steps.
+    for (let i = 0; i < 3; i++) {
+      let x = Math.floor(r() * w); const len = 6 + Math.floor(r() * 14);
+      for (let y = 0; y < len; y++) { px(x, y, '#241c30'); if (r() < 0.4) px(x + 1, y, '#241c30'); if (r() < 0.1) x += 1; }
+    }
+  }, { seed: 196 });
+}
 
 // ---- the tunnel slice: brick walls, concrete floor and vault, running ahead (-Z) -----------------
 {
-  const brick = pixelMaterial(brickTexture(), { repeat: [LEN / 2, CEIL / 2] });
+  const brick = pixelMaterial(captureBrickTexture(), { repeat: [LEN / 2, 1] });
   const floor = pixelMaterial(floorTexture(), { repeat: [2, LEN / 2] });
   const vault = pixelMaterial(vaultTexture(), { repeat: [2, LEN / 2] });
   const add = (geo, mat, p, r) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); m.receiveShadow = true; scene.add(m); return m; };
@@ -52,8 +87,8 @@ pixels.onResize((w, h) => look.setSize(w, h));
   add(new THREE.PlaneGeometry(2 * HALF, LEN), vault, [0, CEIL, -LEN / 2 + 4], [Math.PI / 2, 0, 0]);
   add(new THREE.PlaneGeometry(LEN, CEIL), brick, [-HALF, CEIL / 2, -LEN / 2 + 4], [0, Math.PI / 2, 0]);
   add(new THREE.PlaneGeometry(LEN, CEIL), brick, [HALF, CEIL / 2, -LEN / 2 + 4], [0, -Math.PI / 2, 0]);
-  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(brickTexture(), { repeat: [2, 1.6] }), [0, CEIL / 2, -LEN + 4], [0, 0, 0]);
-  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(brickTexture(), { repeat: [2, 1.6] }), [0, CEIL / 2, 4], [0, Math.PI, 0]);
+  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(captureBrickTexture(), { repeat: [2, 1] }), [0, CEIL / 2, -LEN + 4], [0, 0, 0]);
+  add(new THREE.PlaneGeometry(2 * HALF, CEIL), pixelMaterial(captureBrickTexture(), { repeat: [2, 1] }), [0, CEIL / 2, 4], [0, Math.PI, 0]);
 }
 const walls = scene.children.filter((o) => o.isMesh);
 
@@ -96,11 +131,11 @@ rigs.dark.userData.place = () => {};
 // with its hard additive cone. Rendered through the look's post chain (bloom on emitters, 5-bit Bayer).
 {
   const P = LOOK.palette;
-  const hemi = new THREE.HemisphereLight(P.violetAmbient.hex, P.ultramarineShadow.hex, 0.9);
+  const hemi = new THREE.HemisphereLight(P.violetAmbient.hex, P.ultramarineShadow.hex, 1.4);
   const key = new THREE.DirectionalLight(P.coldFill.hex, 1.6); key.position.set(-3, 1.6, 3); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
   const wash = new THREE.DirectionalLight(P.coldFill.hex, 0.7); wash.position.set(2.5, 3, 6);   // cold key raking the left wall down the tunnel
-  const sodium = new THREE.SpotLight(P.practicalWarm.hex, 30, 9, THREE.MathUtils.degToRad(34), 0.15, 2);
+  const sodium = new THREE.SpotLight(P.practicalWarm.hex, 22, 9, THREE.MathUtils.degToRad(30), 0.15, 2);
   sodium.position.set(1.0, 2.7, -1.0); sodium.target.position.set(1.0, 0, -1.0); sodium.castShadow = true;
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: P.warmHot.hex, toneMapped: false })); bulb.position.set(1.0, 2.62, -1.0);
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 8, 1, true), new THREE.MeshStandardMaterial({ color: P.umberShadow.hex, roughness: 0.9, side: THREE.DoubleSide }));

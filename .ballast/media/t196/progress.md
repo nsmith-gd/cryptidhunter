@@ -1,2 +1,3 @@
 # #196 progress (one line per pushed step)
 1. Grade: the capture rig is now the night rig (violet/ultramarine ambient, cold #8090d0 key, ultramarine haze and shadowed walls, the sodium lamp the only warm pool) through the look's picture chain. Front view: 64% of the frame in the blues, 17% warm, nothing below the #0c0b1e floor. (step1-grade-front.png)
+2. Brick and grime: the capture wall is now dark desaturated brick (#6a2a1a lit, umber undersides, dark ultramarine breaks, rare signal-red brick) floor to vault, with blocky 2-6 texel grime and a wet tide line low on the wall. Accent budget now passes (lookcheck 7/9; the frame is still a little dark: 82% below 64 vs the 75% cap). Local to the creature scene because #206 owns the Level 1 brick. (step2-brick-front.png)
