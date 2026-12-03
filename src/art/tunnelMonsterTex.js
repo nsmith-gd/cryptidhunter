@@ -174,6 +174,17 @@ export function tmHairShellTexture(shell = 0, shells = 5) {
   }, { seed: 1960 + shell * 7, alpha: true });
 }
 
+/** Bevelled limb hide, 16 x 32 (#196), wrapped round an 8-sided limb (2 texels per facet): each facet
+ *  carries a 1-texel lit bevel highlight on its leading edge and hide mid beside it, so every hard
+ *  facet edge catches a thin line of light; knuckle creases break the length in places. */
+export function tmBevelTexture() {
+  return pixelTexture('tmBevel2b', 16, 32, (g, px, r, w, h) => {
+    const P = TM_HIDE;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, x % 2 === 0 ? P[4] : dith(x, y, 0.4, P[2], P[1]));
+    for (let i = 0; i < 6; i++) { const y = Math.floor(r() * h), x0 = Math.floor(r() * w); for (let k = 0; k < 3; k++) px(x0 + k, y, P[1]); }
+  }, { seed: 1964 });
+}
+
 /** Short body hair card, 16 x 32 with alpha: the sparse matted tufts on forearms, shins and spine. */
 export function tmTuftTexture() {
   return pixelTexture('tmTuft1', 16, 32, (g, px, r, w, h) => {

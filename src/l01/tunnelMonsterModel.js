@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pixelMaterial } from '../art/pixelTex.js';
-import { tmHideTexture, tmChestTexture, tmFaceTexture, tmHairShellTexture, tmTuftTexture, TM_GUM, TM_EYE } from '../art/tunnelMonsterTex.js';
+import { tmHideTexture, tmChestTexture, tmFaceTexture, tmHairShellTexture, tmBevelTexture, tmTuftTexture, TM_GUM, TM_EYE } from '../art/tunnelMonsterTex.js';
 
 // The Cabbagetown Tunnel Monster, art round 1 (#190): candidate A, "the Knuckler", redrawn after
 // the director's four Toronto Tunnel references.
@@ -35,6 +35,9 @@ function mats() {
   const SHELLS = 5;
   const shell = Array.from({ length: SHELLS }, (_, k) => pixelMaterial(tmHairShellTexture(k, SHELLS), { roughness: 1, side: THREE.DoubleSide, repeat: [2, 1] }));
   const tuft = pixelMaterial(tmTuftTexture(), { roughness: 1, side: THREE.DoubleSide });
+  // Limbs and fingers (#196 step 5): 8-sided facets, each edge with a 1-texel bevel highlight.
+  const bevel = pixelMaterial(tmBevelTexture(), { roughness: 0.8, flatShading: true, repeat: [1, 3] });
+  const finger = pixelMaterial(tmBevelTexture(), { roughness: 0.7, flatShading: true });
   // Brow ridge: the face's lit pale, flat-shaded so its top, front and underside read as three planes.
   const brow = new THREE.MeshStandardMaterial({ color: 0xa08068, roughness: 0.8, flatShading: true, side: THREE.DoubleSide });
   // Needle fangs: vertex colours from a dirty root up to #e0dcd0 tips.
@@ -46,7 +49,7 @@ function mats() {
   const eyeCore = new THREE.MeshBasicMaterial({ color: 0xfff2c0, toneMapped: false });
   const halo = new THREE.MeshBasicMaterial({ color: TM_EYE, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const claw = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.4, flatShading: true });
-  return { hide, hideRep, chest, face, shell, tuft, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
+  return { hide, hideRep, chest, face, shell, tuft, bevel, finger, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
 }
 
 function mesh(geo, mat, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], name = '' } = {}) {
@@ -58,6 +61,11 @@ function mesh(geo, mat, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], name = ''
 function joint(parent, p = [0, 0, 0], name = '') { const g = new THREE.Group(); g.position.set(...p); g.name = name; parent.add(g); return g; }
 const sph = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
 const limb = (r0, r1, len, seg = 6) => { const g = new THREE.CylinderGeometry(r1, r0, len, seg, 2); g.translate(0, -len / 2, 0); return g; };
+/** A faceted limb segment hanging down from its joint: `sides`-sided lathe through (t, r) profile points
+ *  (t 0 at the joint .. 1 at the far end), so thighs and calves can bulge and taper. */
+const lathe = (profile, len, sides = 8) => new THREE.LatheGeometry(profile.map(([t, r]) => new THREE.Vector2(r, -t * len)).reverse(), sides);
+/** A knuckled, bevelled joint: a faceted knob (dodecahedron), squashed along the limb. */
+const knuckle = (r) => new THREE.DodecahedronGeometry(r, 0);
 const cone = (r, len, seg = 4) => { const g = new THREE.ConeGeometry(r, len, seg); g.translate(0, len / 2, 0); return g; };
 /** Planar UVs from the front (x -> u, y -> v) so a painted face or chest lands where it's drawn. */
 function frontUV(geo) {
@@ -125,11 +133,14 @@ export function buildTunnelMonsterKnuckler() {
   for (const s of [-1, 1]) {
     const hip = joint(hips, [s * 0.13, -0.03, 0], `hip${s}`);
     hip.rotation.set(1.05, 0, s * 0.18);                       // thighs forward and splayed
-    hip.add(mesh(limb(0.075, 0.05, 0.42, 6), M.hideRep));
-    hip.add(mesh(sph(0.06, 6, 4), M.hide, { p: [0, -0.42, 0] }));   // knobbly knee
+    // Thigh: full at the hip, a lean muscle bulge, tapering hard into the knee.
+    hip.add(mesh(lathe([[0, 0.068], [0.2, 0.074], [0.45, 0.062], [0.8, 0.045], [1, 0.038]], 0.42, 8), M.bevel));
+    hip.add(mesh(knuckle(0.055), M.bevel, { p: [0, -0.42, 0], s: [1, 0.8, 1.1] }));   // knuckled knee
     const kn = joint(hip, [0, -0.42, 0], `knee${s}`);
     kn.rotation.x = -1.75;                                     // shins folded back under
-    kn.add(mesh(limb(0.045, 0.03, 0.46, 6), M.hideRep));
+    // Calf: a bulge under the knee, then a long thin shin into a knobbed ankle.
+    kn.add(mesh(lathe([[0, 0.036], [0.18, 0.048], [0.4, 0.04], [0.75, 0.026], [1, 0.022]], 0.46, 8), M.bevel));
+    kn.add(mesh(knuckle(0.03), M.bevel, { p: [0, -0.46, 0], s: [1, 0.8, 1] }));
     kn.add(mesh(card(0.08, 0.16), M.tuft, { p: [0, -0.02, 0.04], r: [0.25, 0, 0] }));
     const an = joint(kn, [0, -0.46, 0], `ankle${s}`);
     an.rotation.x = 0.75;
@@ -226,26 +237,42 @@ export function buildTunnelMonsterKnuckler() {
   for (const s of [-1, 1]) {
     const sh = joint(chest, [s * 0.2, 0.55, -0.02], `shoulder${s}`);
     sh.rotation.set(0.62, 0, s * 0.12);                       // undo the hunch: arms hang down, a little forward
-    sh.add(mesh(sph(0.055, 6, 4), M.hide));
-    sh.add(mesh(limb(0.05, 0.035, 0.38, 6), M.hideRep));
+    sh.add(mesh(knuckle(0.05), M.bevel, { s: [1, 0.85, 1] }));
+    sh.add(mesh(lathe([[0, 0.045], [0.25, 0.048], [0.7, 0.034], [1, 0.03]], 0.38, 8), M.bevel));
     const el = joint(sh, [0, -0.38, 0], `elbow${s}`);
     el.rotation.x = 0.3;
-    el.add(mesh(sph(0.035, 5, 4), M.hide));
-    el.add(mesh(limb(0.036, 0.026, 0.38, 6), M.hideRep));
+    el.add(mesh(knuckle(0.036), M.bevel, { s: [1, 0.8, 1.15] }));   // pointed bony elbow
+    el.add(mesh(lathe([[0, 0.032], [0.2, 0.036], [0.7, 0.024], [1, 0.022]], 0.38, 8), M.bevel));
+    el.add(mesh(knuckle(0.026), M.bevel, { p: [0, -0.38, 0], s: [1.2, 0.7, 1] }));   // knobbed wrist
     for (let k = 0; k < 2; k++) {                               // tufts along the forearm
       el.add(mesh(card(0.08, 0.14), M.tuft, { p: [0, -0.05 - k * 0.15, 0.03], r: [0.3, k * 0.8, 0] }));
     }
     const wr = joint(el, [0, -0.38, 0], `wrist${s}`);
     wr.rotation.x = 0.1;
-    const palm = mesh(new THREE.BoxGeometry(0.07, 0.09, 0.03), M.hide, { p: [0, -0.045, 0] }); wr.add(palm);
+    const palm = mesh(new THREE.BoxGeometry(0.07, 0.09, 0.03), M.finger, { p: [0, -0.045, 0] }); wr.add(palm);
     const parts = [palm];
+    // Long fingers: three faceted phalanges each, a knuckle at every joint, curling a little more at
+    // each one; the middle two longest; dark hooked nails.
+    const FL = [0.15, 0.19, 0.18, 0.13];
     for (let f = 0; f < 4; f++) {
-      const fj = joint(wr, [(f - 1.5) * 0.018, -0.09, 0]);
-      fj.rotation.set(0.25 + f * 0.05, 0, (f - 1.5) * -0.06);
-      const fg = mesh(limb(0.009, 0.006, 0.16, 4), M.hide); fj.add(fg); parts.push(fg);
-      fj.add(mesh(cone(0.007, 0.03), M.claw, { p: [0, -0.16, 0], r: [Math.PI, 0, 0] }));
+      let fj = joint(wr, [(f - 1.5) * 0.019, -0.09, 0]);
+      fj.rotation.set(0.2 + f * 0.04, 0, (f - 1.5) * -0.07);
+      const seg = [0.42, 0.33, 0.25].map((k) => k * FL[f]);
+      seg.forEach((L, j) => {
+        const r0 = 0.0095 - j * 0.0018;
+        const kn = mesh(knuckle(r0 * 1.25), M.finger, { s: [1, 0.8, 1] }); fj.add(kn); parts.push(kn);
+        const ph = mesh(lathe([[0, r0], [0.5, r0 * 0.85], [1, r0 * 0.8]], L, 6), M.finger); fj.add(ph); parts.push(ph);
+        const next = joint(fj, [0, -L, 0]); next.rotation.x = 0.22 + j * 0.08; fj = next;
+      });
+      fj.add(mesh(cone(0.006, 0.03), M.claw, { r: [Math.PI - 0.4, 0, 0] }));
     }
-    const th = mesh(limb(0.01, 0.007, 0.08, 4), M.hide, { p: [s * -0.035, -0.04, -0.015], r: [0.3, 0, s * 0.5] }); wr.add(th); parts.push(th);
+    const thj = joint(wr, [s * -0.035, -0.04, -0.012]); thj.rotation.set(0.3, 0, s * 0.55);
+    for (let j = 0, tj = thj; j < 2; j++) {
+      const L = j ? 0.04 : 0.06, r0 = 0.01 - j * 0.002;
+      const kn = mesh(knuckle(r0 * 1.2), M.finger); tj.add(kn); parts.push(kn);
+      const ph = mesh(lathe([[0, r0], [1, r0 * 0.8]], L, 6), M.finger); tj.add(ph); parts.push(ph);
+      const next = joint(tj, [0, -L, 0]); next.rotation.x = 0.25; tj = next;
+    }
     hands.push(...parts);
   }
 
