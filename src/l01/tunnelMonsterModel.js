@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { pixelMaterial } from '../art/pixelTex.js';
 import { withRim, trackNearestPractical } from './tunnelMonsterRim.js';
 import { knucklerMotion } from './tunnelMonsterMotion.js';   // #237 skulk, charge, warning, expressions
-import { tmEarTexture, tmHideTexture, tmChestTexture, tmFaceTexture, tmBevelTexture, tmFurBaseTexture, tmFurShellTexture, tmFurCardTexture, TM_GUM, TM_HAIR, TM_FUR } from '../art/tunnelMonsterTex.js';
+import { tmEarTexture, tmHideTexture, tmChestTexture, tmFaceTexture, tmBevelTexture, tmFurBaseTexture, tmFurShellTexture, tmFurCardTexture, tmWispTexture, TM_PUPIL, TM_GUM, TM_HAIR, TM_FUR } from '../art/tunnelMonsterTex.js';
 
 // The Cabbagetown Tunnel Monster, art round 1 (#190): candidate A, "the Knuckler", redrawn after
 // the director's four Toronto Tunnel references.
@@ -59,6 +59,9 @@ function mats() {
   }
   // #245: fur cards (alpha-cut locks laid along the body), replacing the vertex-coloured spikes.
   const clump = pixelMaterial(tmFurCardTexture(), { roughness: 1, alphaTest: 0.5, side: THREE.DoubleSide });
+  // #249: long grey wisps for the halo round the head and shoulders (Toronto Tunnel 4); they take the rim.
+  const wisp = pixelMaterial(tmWispTexture(), { roughness: 1, alphaTest: 0.5, side: THREE.DoubleSide });
+  const pupil = new THREE.MeshBasicMaterial({ color: TM_PUPIL });
   // Limbs and fingers (#196 step 5): 8-sided facets, each edge with a 1-texel bevel highlight.
   const bevel = pixelMaterial(tmBevelTexture(), { roughness: 0.8, flatShading: true, repeat: [1, 3] });
   const finger = pixelMaterial(tmBevelTexture(), { roughness: 0.7, flatShading: true });
@@ -88,9 +91,9 @@ function mats() {
   // #234 rim pass: fur, shells, clumps and hide pick up the nearest warm practical on the silhouette.
   // #248: the rim only on the coat and the outermost shell (their smooth silhouettes); everything else takes the
   // cold fill alone, so no card or inner shell lights up in the middle of the body.
-  for (const m of [furBody, furLimb, shellBody.at(-1), shellLimb.at(-1)]) withRim(m);
+  for (const m of [furBody, furLimb, shellBody.at(-1), shellLimb.at(-1), wisp]) withRim(m);
   for (const m of [hide, hideRep, ...shellBody.slice(0, -1), ...shellLimb.slice(0, -1), clump, ear, bevel, finger, chest]) withRim(m, { rim: false });
-  return { ear, ribRidge, hide, hideRep, chest, face, furBody, furLimb, shellBody, shellLimb, clump, bevel, finger, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
+  return { wisp, pupil, ear, ribRidge, hide, hideRep, chest, face, furBody, furLimb, shellBody, shellLimb, clump, bevel, finger, brow, tooth, gum, mouth, eye, eyeCore, halo, claw };
 }
 
 // #230: red. TM_EYE #f03020 run backwards through the look post (exposure 3.2, ACES), so the eyes land on
@@ -268,7 +271,7 @@ function browRidge({ y = 0.104, proud = 0.038, surfZ }) {
     const rows = [];
     for (let i = 0; i <= COLS; i++) {
       const t = i / COLS;                                                      // 0 at the nose root .. 1 at the temple
-      const x = s * (0.014 + t * 0.104), z0 = surfZ(x);
+      const x = s * (0.014 + t * 0.118), z0 = surfZ(x);   // #249: spans the wider-set eyes
       const hood = Math.max(0, 1 - Math.abs(t - 0.42) / 0.62);                // fullest over the eye
       const pr = proud * (0.35 + 0.65 * hood);
       const dy = -0.018 * (1 - t) ** 2 - 0.012 * t * t + 0.005 * Math.sin(t * Math.PI);   // scowl: inner end down, outer end falls away
@@ -311,6 +314,7 @@ export function buildTunnelMonsterKnuckler() {
   const g = new THREE.Group();
   const furred = [], coats = [], faceParts = [], teeth = [], eyes = [], lids = [];
   let seed = 1961; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let seed2 = 2490; const rnd2 = () => ((seed2 = (seed2 * 16807) % 2147483647) / 2147483647);   // #249 the wisps' own stream, so the rest of the build is unchanged
 
   // ---- hips and crouched legs ------------------------------------------------------------------
   const hips = joint(g, [0, 0.66, 0.08], 'hips');
@@ -376,6 +380,8 @@ export function buildTunnelMonsterKnuckler() {
   // Clumps: a ridge of longer fur standing up along the hump and spine (the torch silhouette's ragged top
   // line), and shaggy clumps hanging off the flanks.
   sprout(hump, M.clump, rnd, { n: 30, len: [0.07, 0.14], r: [0.014, 0.026], flow: [0, 0.3, 1], lie: 0.45, where: (x, y, z, nx, ny) => ny > 0.1 });
+  // #249 (Toronto Tunnel 4): a halo of long grey wisps standing off the hump and shoulders.
+  { const w = sprout(hump, M.wisp, rnd2, { n: 26, len: [0.14, 0.22], r: [0.008, 0.012], flow: [0, 0.5, 1], lie: 0.2, maxLen: 0.22, where: (x, y, z, nx, ny) => ny > 0.2 }); if (w) { w.name = 'fur-wisps'; furred.push(w); } }
   sprout(ribFur, M.clump, rnd, { n: 18, len: [0.06, 0.12], flow: [0, -1, 0.5], lie: 0.55, where: (x, y, z, nx, ny, nz) => nz > -0.2 && !bareChest(x, y, z) });
   sprout(waist, M.clump, rnd, { n: 8, len: [0.05, 0.1], flow: [0, -1, 0.3], where: (x, y, z, nx, ny, nz) => nz > -0.3 });
   // Collarbones and shoulder knobs.
@@ -399,7 +405,7 @@ export function buildTunnelMonsterKnuckler() {
   // The face plate (#219): one piece from brow to chin. Broad at the cheekbones, its lower half drawn down
   // over the jaw and tapering into the jaw corners, so the grin wraps the skull instead of hanging under a
   // disc. Painted with the wrinkled pale hide (about 130 texels/m), projected from the front.
-  const FACE = { c: [0, 0.045, -0.075], r: [0.168, 0.177, 0.093], chin: 1.3, taper: 0.32 };
+  const FACE = { c: [0, 0.045, -0.075], r: [0.189, 0.177, 0.093], chin: 1.3, taper: 0.32 };
   const lowY = (y) => (y < 0 ? y * FACE.chin : y);                                  // sphere-local y -> drawn-down y
   const taperX = (yl) => 1 - FACE.taper * Math.max(0, -yl) ** 1.5;                  // yl in -1..1: narrower toward the chin
   const faceGeo = sph(0.15, 14, 12);
@@ -407,11 +413,11 @@ export function buildTunnelMonsterKnuckler() {
     for (let i = 0; i < p.count; i++) { const yl = p.getY(i) / 0.15; p.setXYZ(i, p.getX(i) * taperX(yl), lowY(p.getY(i)), p.getZ(i)); }
     faceGeo.computeVertexNormals(); }
   frontUV(faceGeo);
-  const face = mesh(faceGeo, M.face, { p: FACE.c, s: [1.12, 1.18, 0.62] }); head.add(face); faceParts.push(face);
+  const face = mesh(faceGeo, M.face, { p: FACE.c, s: [1.26, 1.18, 0.62] });   // #249: wider, a broad frog-like head (Toronto Tunnel 3) head.add(face); faceParts.push(face);
   // #230: the cowl. The face plate's outer ring is furred (an opaque fur skin a hair proud of it, then the
   // shells), leaving bare only the mask from the brow to the chin, so the face looks out of the fur
   // (Toronto Tunnel 3) instead of sitting on it as a disc. Short clumps lie back along the fur's edge.
-  { const mask = (x, y) => (x / 0.112) ** 2 + ((y + 0.03) / 0.128) ** 2 < 1 + (hj(x, y, 1) - 0.5) * 0.25;
+  { const mask = (x, y) => (x / 0.13) ** 2 + ((y + 0.03) / 0.128) ** 2 < 1 + (hj(x, y, 1) - 0.5) * 0.25;
     const fg = faceGeo.clone(), o = fg.attributes.position, idx = Array.from(fg.index.array), kept = [];
     for (let i = 0; i < o.count; i++) o.setXYZ(i, o.getX(i) * 1.015, o.getY(i) * 1.015, o.getZ(i) * 1.04);
     for (let t = 0; t < idx.length; t += 3) {
@@ -428,7 +434,10 @@ export function buildTunnelMonsterKnuckler() {
     // of a dark frame of fur instead of floating as a plate.
     const hood = sprout(faceFur, M.clump, rnd, { n: 44, len: [0.09, 0.16], r: [0.014, 0.022], flow: [0, -1, 0.7], lie: 0.55, maxLen: 0.16, where: (x, y) => !mask(x * 0.95, y * 0.95) && y < 0.1 });
     const crown = sprout(faceFur, M.clump, rnd, { n: 16, len: [0.08, 0.13], r: [0.014, 0.022], flow: [0, 0.4, 1], lie: 0.5, maxLen: 0.14, where: (x, y) => !mask(x * 0.95, y * 0.95) && y >= 0.1 });
-    for (const c of [hood, crown]) if (c) { c.name = 'fur-hood'; furred.push(c); } }
+    for (const c of [hood, crown]) if (c) { c.name = 'fur-hood'; furred.push(c); }
+    // #249: the grey halo carries over the crown and down the cheeks, wisps longer than the hood's locks.
+    const halo = sprout(faceFur, M.wisp, rnd2, { n: 34, len: [0.12, 0.2], r: [0.008, 0.012], flow: [0, 0.3, 1], lie: 0.25, maxLen: 0.2, where: (x, y) => !mask(x * 0.92, y * 0.92) });
+    if (halo) { halo.name = 'fur-wisps'; furred.push(halo); } }
   faceGeo.computeBoundingBox();
   const faceBox = faceGeo.boundingBox.clone(); faceBox.min.multiply(face.scale).add(face.position); faceBox.max.multiply(face.scale).add(face.position);
   const surfZ = (x, y = 0.11) => {
@@ -451,12 +460,15 @@ export function buildTunnelMonsterKnuckler() {
   // shell about one render pixel proud of the ring at face distance. No soft glow: the post's emitter bloom
   // gives the only halo beyond that, and it stays pixelated.
   for (const s of [-1, 1]) {
-    const ex = s * 0.06, ey = 0.066, ez = surfZ(ex, ey) + 0.012, tilt = s * 0.22;
-    const e = mesh(sph(0.021, 8, 6), M.eye, { p: [ex, ey, ez], r: [0, 0, tilt], s: [1.5, 0.75, 0.5] });
+    const ex = s * 0.066, ey = 0.064, ez = surfZ(ex, ey) + 0.012, tilt = s * 0.22;   // #249: set wider in the broader face
+    const E = 1.3;   // #249: bigger eyes (Toronto Tunnel 3), still hooded by the brow and narrowed, never round
+    const e = mesh(sph(0.021 * E, 8, 6), M.eye, { p: [ex, ey, ez], r: [0, 0, tilt], s: [1.5, 0.8, 0.5] });
     e.castShadow = false; head.add(e); eyes.push(e);
-    const core = mesh(sph(0.021, 8, 6), M.eyeCore, { p: [ex, ey + 0.001, ez - 0.004], r: [0, 0, tilt], s: [0.95, 0.45, 0.45] }); core.castShadow = false; head.add(core); eyes.push(core);
-    const glow = mesh(sph(0.021, 8, 6), M.halo, { p: [ex, ey, ez + 0.003], r: [0, 0, tilt], s: [1.68, 0.92, 0.5] }); glow.castShadow = false; head.add(glow);
-    lids.push(e, core, glow);
+    const core = mesh(sph(0.021 * E, 8, 6), M.eyeCore, { p: [ex, ey + 0.001, ez - 0.004], r: [0, 0, tilt], s: [0.95, 0.5, 0.45] }); core.castShadow = false; head.add(core); eyes.push(core);
+    const glow = mesh(sph(0.021 * E, 8, 6), M.halo, { p: [ex, ey, ez + 0.003], r: [0, 0, tilt], s: [1.68, 0.97, 0.5] }); glow.castShadow = false; head.add(glow);
+    // #249: a vertical slit pupil (Toronto Tunnel 3), blood-dark, splitting the eyeshine core.
+    const slit = mesh(new THREE.BoxGeometry(0.0055, 0.03, 0.002), M.pupil, { p: [ex, ey + 0.001, ez - 0.018], r: [0, 0, tilt * 0.5], name: 'pupil' }); slit.castShadow = false; head.add(slit);
+    lids.push(e, core, glow, slit);
     // #237 (director round 6: "in the dark distance, those glowing eyes"): an eyeshine glint that never
     // shrinks below two render pixels, cuts through the haze (no fog) and only shows while it faces you.
     head.add(eyeGlint([ex, ey, ez - 0.006]));
@@ -477,10 +489,10 @@ export function buildTunnelMonsterKnuckler() {
   // ('upper-jaw', the jaw's own frame at rest); only the lower row and its gums ride the jaw, and a blood-dark
   // maw behind the slit grows as the jaw drops, so opening the jaw opens the mouth.
   const upperJaw = joint(head, [0, -0.05, -0.066], 'upper-jaw');
-  upperJaw.scale.set(1.04, 1.15, 1.0);
+  upperJaw.scale.set(1.2, 1.15, 1.0);   // #249: the grin runs cheek to cheek in the broader face
   const jaw = joint(head, [0, -0.05, -0.066], 'jaw');
-  jaw.scale.set(1.04, 1.15, 1.0);
-  const HALF = 0.135, HOOK = 0.03;
+  jaw.scale.set(1.2, 1.15, 1.0);
+  const HALF = 0.135, HOOK = -0.012;   // #249: the corners pull up and back into a leer (Toronto Tunnel 3/4), not down
   const gashGeo = droop(new THREE.SphereGeometry(0.115, 18, 4, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.4), HALF, HOOK);
   const gash = mesh(gashGeo, M.mouth, { p: [0, -0.005, -0.03], s: [1.12, 0.6, 0.6] });
   upperJaw.add(gash); faceParts.push(gash);
