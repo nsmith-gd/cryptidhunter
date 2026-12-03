@@ -1,0 +1,680 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "mx86spji-4k0f",
+  "build_id": "dev",
+  "config_hash": null,
+  "started_utc": "2026-12-03T23:29:56.496Z",
+  "gym_id": "l01",
+  "scenario_id": "gym",
+  "seed": 101,
+  "platform": {
+    "mode": "desktop",
+    "device_class": null,
+    "browser_version": null,
+    "quality_preset": null,
+    "target_hz": null,
+    "gpu_timer_supported": false
+  },
+  "capture": {
+    "preset": "summary",
+    "duration_ms": 22191.5,
+    "complete": true,
+    "dropped_events": 0,
+    "frames_recorded": 53,
+    "frames_kept": 53,
+    "frames_truncated": 0,
+    "recording_gaps": 0,
+    "stall_threshold_ms": 100
+  },
+  "metrics": {
+    "frame_interval_ms": {
+      "status": "measured",
+      "count": 53,
+      "p50": 412.5,
+      "p95": 483.6,
+      "p99": 511.3,
+      "max": 511.3
+    },
+    "cpu_app_ms": {
+      "status": "measured",
+      "count": 53,
+      "p50": 11.2,
+      "p95": 17.3,
+      "p99": 19.8,
+      "max": 19.8
+    },
+    "gpu_ms": {
+      "status": "unsupported",
+      "p95": null,
+      "reason": "timer query not instrumented"
+    },
+    "stalls_over_100ms": {
+      "status": "measured",
+      "count": 53,
+      "max_interval_ms": 511.3
+    },
+    "estimated_missed_cadence_pct": {
+      "status": "estimated",
+      "value": 0,
+      "method": "intervals_over_1.5x_median"
+    },
+    "compositor_dropped_frames": {
+      "status": "unsupported",
+      "value": null
+    }
+  },
+  "stalls": [
+    {
+      "t_ms": 0.6,
+      "tick": 392,
+      "interval_ms": 149.6,
+      "area": "start"
+    },
+    {
+      "t_ms": 422.2,
+      "tick": 400,
+      "interval_ms": 428.6,
+      "area": "start"
+    },
+    {
+      "t_ms": 828.6,
+      "tick": 408,
+      "interval_ms": 402,
+      "area": "start"
+    },
+    {
+      "t_ms": 1296.3,
+      "tick": 416,
+      "interval_ms": 472.5,
+      "area": "start"
+    },
+    {
+      "t_ms": 1747.9,
+      "tick": 424,
+      "interval_ms": 451,
+      "area": "start"
+    },
+    {
+      "t_ms": 2170.6,
+      "tick": 432,
+      "interval_ms": 424,
+      "area": "start"
+    },
+    {
+      "t_ms": 2594.1,
+      "tick": 440,
+      "interval_ms": 418.6,
+      "area": "start"
+    },
+    {
+      "t_ms": 3006,
+      "tick": 448,
+      "interval_ms": 413.4,
+      "area": "start"
+    },
+    {
+      "t_ms": 3416.7,
+      "tick": 456,
+      "interval_ms": 412.5,
+      "area": "start"
+    },
+    {
+      "t_ms": 3825.6,
+      "tick": 464,
+      "interval_ms": 409.4,
+      "area": "start"
+    },
+    {
+      "t_ms": 4244.7,
+      "tick": 472,
+      "interval_ms": 415.7,
+      "area": "start"
+    },
+    {
+      "t_ms": 4664.5,
+      "tick": 480,
+      "interval_ms": 424.2,
+      "area": "start"
+    },
+    {
+      "t_ms": 5096,
+      "tick": 488,
+      "interval_ms": 425.3,
+      "area": "start"
+    },
+    {
+      "t_ms": 5509.8,
+      "tick": 496,
+      "interval_ms": 418.8,
+      "area": "start"
+    },
+    {
+      "t_ms": 5939.4,
+      "tick": 504,
+      "interval_ms": 427.2,
+      "area": "start"
+    },
+    {
+      "t_ms": 6361.4,
+      "tick": 512,
+      "interval_ms": 423.9,
+      "area": "start"
+    },
+    {
+      "t_ms": 6792.4,
+      "tick": 520,
+      "interval_ms": 428.9,
+      "area": "start"
+    },
+    {
+      "t_ms": 7228.4,
+      "tick": 528,
+      "interval_ms": 438.6,
+      "area": "tunnels"
+    },
+    {
+      "t_ms": 7667.5,
+      "tick": 536,
+      "interval_ms": 438.4,
+      "area": "tunnels"
+    },
+    {
+      "t_ms": 8097.7,
+      "tick": 544,
+      "interval_ms": 432.5,
+      "area": "mural"
+    },
+    {
+      "t_ms": 8564,
+      "tick": 552,
+      "interval_ms": 457.3,
+      "area": "mural"
+    },
+    {
+      "t_ms": 9030.3,
+      "tick": 560,
+      "interval_ms": 474.3,
+      "area": "mural"
+    },
+    {
+      "t_ms": 9513.1,
+      "tick": 568,
+      "interval_ms": 483.6,
+      "area": "mural"
+    },
+    {
+      "t_ms": 10010.1,
+      "tick": 576,
+      "interval_ms": 494.7,
+      "area": "mural"
+    },
+    {
+      "t_ms": 10519.2,
+      "tick": 584,
+      "interval_ms": 511.3,
+      "area": "mural"
+    },
+    {
+      "t_ms": 10970.9,
+      "tick": 592,
+      "interval_ms": 447.9,
+      "area": "mural"
+    },
+    {
+      "t_ms": 11426.8,
+      "tick": 600,
+      "interval_ms": 455.4,
+      "area": "mural"
+    },
+    {
+      "t_ms": 11875.7,
+      "tick": 608,
+      "interval_ms": 453.8,
+      "area": "mural"
+    },
+    {
+      "t_ms": 12276.3,
+      "tick": 616,
+      "interval_ms": 402.1,
+      "area": "mural"
+    },
+    {
+      "t_ms": 12644.3,
+      "tick": 624,
+      "interval_ms": 367,
+      "area": "mural"
+    },
+    {
+      "t_ms": 13023.7,
+      "tick": 632,
+      "interval_ms": 375.7,
+      "area": "mural"
+    },
+    {
+      "t_ms": 13416.7,
+      "tick": 640,
+      "interval_ms": 397.5,
+      "area": "mural"
+    },
+    {
+      "t_ms": 13805.5,
+      "tick": 648,
+      "interval_ms": 382.1,
+      "area": "mural"
+    },
+    {
+      "t_ms": 14181.5,
+      "tick": 656,
+      "interval_ms": 381.5,
+      "area": "mural"
+    },
+    {
+      "t_ms": 14572.8,
+      "tick": 664,
+      "interval_ms": 386.4,
+      "area": "mural"
+    },
+    {
+      "t_ms": 14957.3,
+      "tick": 672,
+      "interval_ms": 391,
+      "area": "mural"
+    },
+    {
+      "t_ms": 15350.8,
+      "tick": 680,
+      "interval_ms": 393.3,
+      "area": "mural"
+    },
+    {
+      "t_ms": 15751.3,
+      "tick": 688,
+      "interval_ms": 401.5,
+      "area": "mural"
+    },
+    {
+      "t_ms": 16143.3,
+      "tick": 696,
+      "interval_ms": 390.8,
+      "area": "mural"
+    },
+    {
+      "t_ms": 16548.2,
+      "tick": 704,
+      "interval_ms": 405.7,
+      "area": "mural"
+    },
+    {
+      "t_ms": 16954.6,
+      "tick": 712,
+      "interval_ms": 405.5,
+      "area": "mural"
+    },
+    {
+      "t_ms": 17400.9,
+      "tick": 720,
+      "interval_ms": 447.5,
+      "area": "mural"
+    },
+    {
+      "t_ms": 17786.7,
+      "tick": 728,
+      "interval_ms": 382.3,
+      "area": "mural"
+    },
+    {
+      "t_ms": 18232.4,
+      "tick": 736,
+      "interval_ms": 449.1,
+      "area": "mural"
+    },
+    {
+      "t_ms": 18602.2,
+      "tick": 744,
+      "interval_ms": 370.1,
+      "area": "mural"
+    },
+    {
+      "t_ms": 19001.6,
+      "tick": 752,
+      "interval_ms": 399.7,
+      "area": "mural"
+    },
+    {
+      "t_ms": 19400,
+      "tick": 760,
+      "interval_ms": 397.1,
+      "area": "mural"
+    },
+    {
+      "t_ms": 19783.1,
+      "tick": 768,
+      "interval_ms": 382.7,
+      "area": "mural"
+    },
+    {
+      "t_ms": 20170.4,
+      "tick": 776,
+      "interval_ms": 389.1,
+      "area": "tunnels"
+    },
+    {
+      "t_ms": 20556.2,
+      "tick": 784,
+      "interval_ms": 384.7,
+      "area": "tunnels"
+    },
+    {
+      "t_ms": 20951,
+      "tick": 792,
+      "interval_ms": 394.2,
+      "area": "tunnels"
+    },
+    {
+      "t_ms": 21348.3,
+      "tick": 800,
+      "interval_ms": 397.8,
+      "area": "tunnels"
+    },
+    {
+      "t_ms": 21740.7,
+      "tick": 808,
+      "interval_ms": 392.7,
+      "area": "tunnels"
+    }
+  ],
+  "totals": {
+    "evidence": {
+      "photos_taken": 0,
+      "photos_hit": 0,
+      "best_photo_score": null,
+      "clues_logged": 0
+    },
+    "economy": {
+      "sales": 0,
+      "revenue": 0,
+      "bounties_paid": 0,
+      "purchases": 0,
+      "spent": 0
+    }
+  },
+  "event_counts": {
+    "recording_started": 1,
+    "segment_change": 1,
+    "stall": 53
+  },
+  "assertions": [
+    {
+      "id": "frames_recorded",
+      "status": "pass"
+    },
+    {
+      "id": "gpu_budget",
+      "status": "not_evaluated",
+      "reason": "unsupported"
+    }
+  ],
+  "verdict": "INCOMPLETE: 0.4 min of 15 min; not reached: pump room, grate, exit (failing so far: 53 stalls >100 ms (mural 511 ms, mural 495 ms, mural 484 ms, +50 more); p95 17.3 ms; p99 interval 511.3 ms; 100% missed intervals)",
+  "gate_60hz": {
+    "gate": {
+      "hz": 60,
+      "intervalMs": 16.666666666666668,
+      "p95WorkMs": 13.33,
+      "p99IntervalMs": 25,
+      "missedOverMs": 25,
+      "missedPct": 1,
+      "stallMs": 100,
+      "minRunMs": 900000,
+      "minAreaFrames": 60
+    },
+    "status": "INCOMPLETE",
+    "reasons": [
+      "0.4 min of 15 min",
+      "not reached: pump room, grate, exit",
+      "53 stalls >100 ms (mural 511 ms, mural 495 ms, mural 484 ms, +50 more)",
+      "p95 17.3 ms",
+      "p99 interval 511.3 ms",
+      "100% missed intervals"
+    ],
+    "stats": {
+      "frames": 53,
+      "p95_work_ms": 17.3,
+      "work_source": "cpu_frame_work",
+      "p99_interval_ms": 511.3,
+      "missed_pct": 100,
+      "stalls": 53,
+      "worst_ms": 511.3,
+      "duration_ms": 21901
+    },
+    "areas": {
+      "start": {
+        "frames": 17,
+        "p95_work_ms": 18.5,
+        "p99_interval_ms": 472.5,
+        "worst_ms": 472.5
+      },
+      "tunnels": {
+        "frames": 7,
+        "p95_work_ms": 13,
+        "p99_interval_ms": 438.6,
+        "worst_ms": 438.6
+      },
+      "mural": {
+        "frames": 29,
+        "p95_work_ms": 15.9,
+        "p99_interval_ms": 511.3,
+        "worst_ms": 511.3
+      }
+    },
+    "stalls": [
+      {
+        "area": "mural",
+        "interval_ms": 511.3
+      },
+      {
+        "area": "mural",
+        "interval_ms": 494.7
+      },
+      {
+        "area": "mural",
+        "interval_ms": 483.6
+      },
+      {
+        "area": "mural",
+        "interval_ms": 474.3
+      },
+      {
+        "area": "start",
+        "interval_ms": 472.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 457.3
+      },
+      {
+        "area": "mural",
+        "interval_ms": 455.4
+      },
+      {
+        "area": "mural",
+        "interval_ms": 453.8
+      },
+      {
+        "area": "start",
+        "interval_ms": 451
+      },
+      {
+        "area": "mural",
+        "interval_ms": 449.1
+      },
+      {
+        "area": "mural",
+        "interval_ms": 447.9
+      },
+      {
+        "area": "mural",
+        "interval_ms": 447.5
+      },
+      {
+        "area": "tunnels",
+        "interval_ms": 438.6
+      },
+      {
+        "area": "tunnels",
+        "interval_ms": 438.4
+      },
+      {
+        "area": "mural",
+        "interval_ms": 432.5
+      },
+      {
+        "area": "start",
+        "interval_ms": 428.9
+      },
+      {
+        "area": "start",
+        "interval_ms": 428.6
+      },
+      {
+        "area": "start",
+        "interval_ms": 427.2
+      },
+      {
+        "area": "start",
+        "interval_ms": 425.3
+      },
+      {
+        "area": "start",
+        "interval_ms": 424.2
+      },
+      {
+        "area": "start",
+        "interval_ms": 424
+      },
+      {
+        "area": "start",
+        "interval_ms": 423.9
+      },
+      {
+        "area": "start",
+        "interval_ms": 418.8
+      },
+      {
+        "area": "start",
+        "interval_ms": 418.6
+      },
+      {
+        "area": "start",
+        "interval_ms": 415.7
+      },
+      {
+        "area": "start",
+        "interval_ms": 413.4
+      },
+      {
+        "area": "start",
+        "interval_ms": 412.5
+      },
+      {
+        "area": "start",
+        "interval_ms": 409.4
+      },
+      {
+        "area": "mural",
+        "interval_ms": 405.7
+      },
+      {
+        "area": "mural",
+        "interval_ms": 405.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 402.1
+      },
+      {
+        "area": "start",
+        "interval_ms": 402
+      },
+      {
+        "area": "mural",
+        "interval_ms": 401.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 399.7
+      },
+      {
+        "area": "tunnels",
+        "interval_ms": 397.8
+      },
+      {
+        "area": "mural",
+        "interval_ms": 397.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 397.1
+      },
+      {
+        "area": "tunnels",
+        "interval_ms": 394.2
+      },
+      {
+        "area": "mural",
+        "interval_ms": 393.3
+      },
+      {
+        "area": "tunnels",
+        "interval_ms": 392.7
+      },
+      {
+        "area": "mural",
+        "interval_ms": 391
+      },
+      {
+        "area": "mural",
+        "interval_ms": 390.8
+      },
+      {
+        "area": "tunnels",
+        "interval_ms": 389.1
+      },
+      {
+        "area": "mural",
+        "interval_ms": 386.4
+      },
+      {
+        "area": "tunnels",
+        "interval_ms": 384.7
+      },
+      {
+        "area": "mural",
+        "interval_ms": 382.7
+      },
+      {
+        "area": "mural",
+        "interval_ms": 382.3
+      },
+      {
+        "area": "mural",
+        "interval_ms": 382.1
+      },
+      {
+        "area": "mural",
+        "interval_ms": 381.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 375.7
+      }
+    ],
+    "required_areas": [
+      "start",
+      "mural",
+      "pump room",
+      "grate",
+      "exit"
+    ],
+    "capture_complete": true
+  }
+}
