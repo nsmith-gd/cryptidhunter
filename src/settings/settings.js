@@ -31,7 +31,7 @@ export const ACTIONS = [
 ];
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  fov: 75,                // degrees
+  fov: 70,                // degrees (look bible v1: 70 by default, a more cinematic frame)
   lookSensitivity: 1,     // x the base mouse sensitivity
   padLookSpeed: 1,        // x the base gamepad turn speed
   invertY: false,

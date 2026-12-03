@@ -4,13 +4,16 @@ import { PAD_LAYOUT } from './gamepad.js';
 // Settings panel on the start / pause screen (#76). Esc during a hunt returns to this screen.
 // Click a key to rebind it, then press the new key (Esc cancels); a key already in use swaps.
 
-export function showSettingsPanel(settings, { root = document.querySelector('#overlay > div') } = {}) {
+/** full: #223 the title's full-screen settings: always open, the three sliders first (brightness, mouse
+ *  sensitivity, field of view, each with its value), then captions, reduced shake and the rest, keys, and
+ *  a 'Reset to defaults' button. */
+export function showSettingsPanel(settings, { root = document.querySelector('#overlay > div'), full = false } = {}) {
   if (!root) return null;
   const el = document.createElement('div');
   el.id = 'settings-panel';
   Object.assign(el.style, { margin: '0 auto 16px', padding: '8px 12px', border: '1px solid #556', background: '#10141bcc',
     textAlign: 'left', font: '12px/1.7 monospace', color: '#ddd', cursor: 'default' });
-  let open = false, waiting = null;
+  let open = full, waiting = null;
   const slider = (k, label, step, fmt = (v) => v) => `<label style="display:flex;gap:8px;align-items:center">
     <span style="width:150px">${label}</span><input type="range" data-k="${k}" min="${LIMITS[k][0]}" max="${LIMITS[k][1]}" step="${step}" value="${settings.get(k)}">
     <span style="width:60px">${fmt(settings.get(k))}</span></label>`;
@@ -18,6 +21,7 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
   const render = () => {
     if (!open) { el.innerHTML = '<button data-act="open" style="font:12px monospace;cursor:pointer;padding:2px 8px">SETTINGS ▸</button> <span style="color:#888">field of view, look, brightness, captions, keys, gamepad</span>'; return; }
     const s = settings.values;
+    if (full) { el.innerHTML = fullHtml(s); return; }
     el.innerHTML = `<div><button data-act="close" style="font:12px monospace;cursor:pointer;padding:2px 8px">SETTINGS ▾</button></div>` +
       slider('fov', 'Field of view', 1, (v) => `${v}°`) +
       slider('lookSensitivity', 'Mouse look', 0.05, (v) => `×${(+v).toFixed(2)}`) +
@@ -38,6 +42,21 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
       `<div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:0 10px;color:#bbb">` +
       PAD_LAYOUT.map(([b, a]) => `<div><span style="color:#ffd88a">${b}</span> ${a}</div>`).join('') + `</div>`;
   };
+  const keysHtml = (s) => `<div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:2px 10px">` +
+      ACTIONS.map((a) => `<div>${a.name} <button data-bind="${a.id}" style="font:11px monospace;cursor:pointer;min-width:58px;
+        background:${waiting === a.id ? '#f0b040' : s.bindings[a.id] ? '#8090d0' : '#2a1a6a'};color:${waiting === a.id || s.bindings[a.id] ? '#0c0b1e' : '#d8e4ff'};border:1px solid #5a5ab0">
+        ${waiting === a.id ? 'press…' : keyLabel(keyFor(s, a.id))}</button></div>`).join('') + `</div>`;
+  const fullHtml = (s) =>
+      slider('brightness', 'Brightness', 0.05, (v) => `×${(+v).toFixed(2)}`) +
+      slider('lookSensitivity', 'Mouse sensitivity', 0.05, (v) => `×${(+v).toFixed(2)}`) +
+      slider('fov', 'Field of view', 1, (v) => `${v}°`) +
+      `<div style="color:#8a88a8;margin:2px 0 10px">Brightness changes the picture only: what the creatures can see doesn't change.</div>` +
+      check('captions', 'Captions for sounds', '(with a direction arrow)') +
+      check('reducedShake', 'Reduce camera shake', '(on-screen sway and bob only; a shaking hand still blurs photos)') +
+      check('invertY', 'Invert vertical look', '') +
+      slider('padLookSpeed', 'Gamepad look', 0.05, (v) => `×${(+v).toFixed(2)}`) +
+      `<div style="margin-top:10px">KEYS <span style="color:#8a88a8">click one, then press the new key (Esc cancels)</span></div>` + keysHtml(s) +
+      `<div style="margin-top:14px"><button data-act="reset-all" id="settings-reset" style="font:bold 13px monospace;cursor:pointer;padding:6px 14px;background:#141a40;color:#d8e4ff;border:1px solid #8090d0">Reset to defaults</button></div>`;
   el.addEventListener('click', (e) => {
     e.stopPropagation();                      // don't start the hunt
     const b = e.target.closest('button');
@@ -66,6 +85,7 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
     render();
   }, true);
   render();
+  if (full) Object.assign(el.style, { margin: '0', border: 'none', background: 'transparent', color: '#c8a888', font: '14px/1.9 monospace' });
   const after = root.querySelector('#loadout-picker') ?? root.querySelector('#camp-panel');
   if (after) after.after(el); else root.append(el);
   return { el, open: () => { open = true; render(); }, get waiting() { return waiting; }, set waiting(v) { waiting = v; render(); } };
