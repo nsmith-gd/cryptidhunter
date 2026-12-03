@@ -27,7 +27,7 @@ import { Thermoregulation, THERMO } from '../survival/thermoregulation.js';
 import { Nutrition, NUTRITION } from '../survival/nutrition.js';
 import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
-import { layoutFor, audit, PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
+import { layoutFor, audit, PLACES, cellToWorld, worldToCell, CEILING } from './tunnelLayout.js';
 import { TEACH126, SurvivalTeacher, packLitres, fits, compassStrip, compassWord, bearingDeg, nearestPlace } from './survivalTeach.js';   // #126 survival teaching
 import { buildTunnelMap } from './tunnelMap.js';
 import { buildClueTrail, TEACH } from './clueTrail.js';
@@ -157,7 +157,10 @@ saveCareer();
 const seed = career.s.open?.seed ?? (Number(q.get('seed')) || 101);
 // #281 The F6 profile recorder: loaded (a separate chunk) only with ?perf or ?profile; otherwise `profiler` stays null.
 let profiler = null;
-if (profilerWanted(q)) import('../profiler/tunnel.js').then((m) => { profiler = m.startTunnelProfiler({ q, build: BUILD_STAMP, seed }); }).catch((e) => console.warn('profiler failed to load', e));
+// #282 What the recorder reads each frame to name the part of the level (plain functions: no allocation per frame).
+const profilerCtx = { started: () => started, ended: () => ended, locked: () => input.locked, creatureState: () => creature.state,
+  cell: () => worldToCell(player.position.x, player.position.z) };
+if (profilerWanted(q)) import('../profiler/tunnel.js').then((m) => { profiler = m.startTunnelProfiler({ q, build: BUILD_STAMP, seed, renderer, ctx: profilerCtx }); }).catch((e) => console.warn('profiler failed to load', e));
 // What you bought at home (#88): supplies packed for this trip (once per trip, not per page load), gear you own.
 const kitFromHome = entry.ok ? packForTrip(career.s, `${career.s.open?.id}#${career.s.open?.retries ?? 0}`) : null;
 saveCareer();

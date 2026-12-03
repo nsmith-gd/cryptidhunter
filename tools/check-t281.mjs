@@ -43,10 +43,9 @@ try {
     await page.waitForTimeout(3000);
     await page.evaluate(() => window.__l01.profiler.panel.render());
     const t2 = await page.evaluate(() => ({ stats: document.querySelector('#profiler-panel [data-k="stats"]').textContent }));
-    const data = await page.evaluate(() => window.__l01.profiler.rec.exportData());
-    writeFileSync(`${out}/t281-sample-export.json`, JSON.stringify({ summary: data.summary, events: data.events, frames: { columns: data.frames.columns, first_rows: data.frames.rows.slice(0, 20), rows_total: data.frames.rows.length } }, null, 2));
+    const data = await page.evaluate(() => ({ summary: { frames_recorded: window.__l01.profiler.rec.writes, live: window.__l01.profiler.rec.live() } }));   // #282: the full export is the F7 ZIP (tools/check-t282.mjs)
     results.perf = { panelDisplay: shown, labelAtStart: t0.label, ticksAdvanced: t1.tick - t0.tick, live: t1.live, statsAt6s: t1.stats, statsAt9s: t2.stats, pointerLockTaken: t1.lock, focusedElement: t1.focus, events: t1.events,
-      summary: { frames: data.summary.frames_recorded, interval: data.summary.frame_interval, update: data.summary.cpu_update, render: data.summary.cpu_render, stalls: data.summary.stalls.length, long_tasks: data.summary.long_tasks.supported ? { count: data.summary.long_tasks.count } : data.summary.long_tasks }, errors };
+      summary: data.summary, errors };
     await page.close();
   }
 } finally { await browser.close(); server.kill(); }

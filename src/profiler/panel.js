@@ -8,15 +8,15 @@ import { BUDGET_MS } from './frameRecorder.js';
 //   Shift+F6  start / stop recording
 // The numbers refresh twice a second (the percentile sort happens then, never per frame).
 export class ProfilerPanel {
-  constructor(rec, { onExport = null, keys = true } = {}) {
+  constructor(rec, { onExport = null, keys = true, exportLabel = 'Export' } = {}) {
     this.rec = rec; this.onExport = onExport; this.visible = false;
     const el = this.el = document.createElement('div');
     el.id = 'profiler-panel';
     Object.assign(el.style, { position: 'fixed', left: '8px', top: '8px', zIndex: 70, minWidth: '250px', padding: '6px 8px',
       background: '#0c0b1ee6', color: '#d8e4ff', font: '12px/1.45 monospace', border: '1px solid #5a5ab0', display: 'none', userSelect: 'none' });
     el.innerHTML = `<div data-k="label" style="font-weight:bold"></div><div data-k="stats" style="white-space:pre"></div>
-      <div style="margin-top:4px;display:flex;gap:6px"><button data-a="rec" tabindex="-1"></button><button data-a="export" tabindex="-1">Export</button></div>
-      <div style="margin-top:3px;color:#8a88a8;font-size:11px">F6 hide · Shift+F6 start/stop</div>`;
+      <div style="margin-top:4px;display:flex;gap:6px"><button data-a="rec" tabindex="-1"></button><button data-a="export" tabindex="-1">${exportLabel}</button></div>
+      <div style="margin-top:3px;color:#8a88a8;font-size:11px">F6 hide · Shift+F6 start/stop${onExport ? ' · F7 save' : ''}</div>`;
     for (const b of el.querySelectorAll('button')) Object.assign(b.style, { font: '12px monospace', background: '#141a40', color: '#d8e4ff', border: '1px solid #5a5ab0', padding: '1px 8px', cursor: 'pointer' });
     const stop = (e) => { e.stopPropagation(); e.preventDefault(); };
     for (const t of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick']) el.addEventListener(t, stop);
@@ -49,6 +49,7 @@ export class ProfilerPanel {
       `p95   ${s(L.p95)} ms  vs ${BUDGET_MS.toFixed(2)}${L.p95 == null ? '' : over(L.p95)}`,
       `worst ${s(L.worst)} ms  vs ${BUDGET_MS.toFixed(2)}${L.worst == null ? '' : over(L.worst)}`,
       `stalls >100 ms ${L.stalls}   events ${L.events}`,
+      `segment ${L.segment}${r.pages > 1 ? `   page ${r.pages} of this run` : ''}`,
     ].join('\n');
     this.el.querySelector('button[data-a="rec"]').textContent = r.recording ? 'Stop' : 'Start';
   }
