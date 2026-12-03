@@ -106,6 +106,14 @@ class Batch {
  * layout: tunnelLayout.layoutFor(rand). opts: { collapsed } (the entrance stair is rubble).
  * Returns the map interface the L01 page uses.
  */
+/** #233: albedo multipliers for the #206 surfaces in Level 1 (1 = as painted). */
+export const TUNNEL_DARK = { wallLow: 0.5, wallHigh: 0.45, wetStone: 0.6, floor: 0.6, vault: 0.5, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
+function darkened(set, mul) {
+  const out = { ...set };
+  for (const [k, v] of Object.entries(mul)) if (set[k]?.isMaterial) { out[k] = set[k].clone(); out[k].color.multiplyScalar(v); }
+  return out;
+}
+
 export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'after' } = {}) {
   const g = layout.grid, colliders = [], props = {}, root = new THREE.Group();
   root.name = 'l01-tunnels';
@@ -171,7 +179,10 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   // Round 1 sewer art (#216): bible-ramp pixel textures at 32 texels/m, rough, non-metallic.
   const brick = pixelMaterial(sewerBrickTexture(), { roughness: 0.92 }), floorMat = pixelMaterial(sewerFloorTexture(), { roughness: 0.85 }), vaultMat = pixelMaterial(sewerVaultTexture(), { roughness: 0.95 });
   brick.side = THREE.DoubleSide;   // step faces are seen from both sides
-  const M = TM.tunnelMaterials();
+  // #233 (director: "keep the tunnel feeling dark"): Level 1 wears the #206 set with its surfaces held darker,
+  // closer to round 3's dark brick, so the 64 texels/m detail reads inside the light pools and the torch while
+  // the walls between them still fall back into the dark. Clones, so the look-dev subject keeps the raw set.
+  const M = darkened(TM.tunnelMaterials(), TUNNEL_DARK);
   // Two sets of surfaces: 'before' (#216) and 'after' (#206). Hidden meshes cost no draws.
   const before = new THREE.Group(), after = new THREE.Group();
   before.name = 'l01-materials:before'; after.name = 'l01-materials:after';
@@ -387,7 +398,8 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
 
   return {
     root, colliders, props, heat, surfaceAt, heightAt, speedAt, cellAt, setMaterials, get materials() { return materialSet; },
-    art: { wallSegs, floorCells, materials: { brick, floor: floorMat, vault: vaultMat, ...Object.fromEntries(Object.entries(M).filter(([, m]) => m?.isMeshStandardMaterial)) } },   // #220: the lamp rhythm shades these (both sets)
+    // #220/#233: the lamp rhythm shades both sets; the 'after' #206 set (the default) at a lower ring strength.
+    art: { wallSegs, floorCells, materials: { brick, floor: floorMat, vault: vaultMat }, materialsAfter: Object.fromEntries(Object.entries(M).filter(([, m]) => m?.isMeshStandardMaterial)) },
     playerStart: { ...at(PLACES.start), yaw: Math.PI },       // facing south, down the tunnel
     environment: { background: 0x020203, fog: { color: 0x020203, near: 3, far: 26 }, airTemp: 8 },
     /** Make the entrance collapse now (the first-attempt event). */

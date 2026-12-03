@@ -97,8 +97,12 @@ export function sewerFloorTexture() {
  *  mid values (the caged bulb above it must not blow it out), with a painted border, flaking paint
  *  (seeded, blocky) and a tag sprayed over one corner. Alpha-cut where the paint has flaked off. */
 export function sewerMuralTexture() {
-  return pixelTexture('sewer-mural-r2', 192, 96, (g, px, r, w, h) => {
-    g.clearRect(0, 0, w, h);
+  // Round 4 (#233): 384 x 192, 64 texels/m. The round 2 painting is laid in at 2 x 2, then a fine pass at full
+  // density paints over it: brush dabs in the sky and water, feather strokes on the heron, finer flaking.
+  return pixelTexture('sewer-mural-r4', 384, 192, (g, pxFine, r, W2, H2) => {
+    g.clearRect(0, 0, W2, H2);
+    const w = 192, h = 96;
+    const px = (x, y, c) => { pxFine(x * 2, y * 2, c); pxFine(x * 2 + 1, y * 2, c); pxFine(x * 2, y * 2 + 1, c); pxFine(x * 2 + 1, y * 2 + 1, c); };
     const sky = ['#46445e', '#5a5878'], water = ['#2a3a5a', '#3a4a6a', '#5a6a8a'], reed = ['#3a4a2a', '#5a6a3a', '#8a8a40'];
     const body = ['#5a5a80', '#7a7aa0', '#a8a6c0'], ochre = ['#8a6010', '#c89a20'], ink = '#2a2440';
     // Ground: a pale painted sky band and the river.
@@ -127,11 +131,26 @@ export function sewerMuralTexture() {
     for (let y = 2; y < 94; y++) { px(2, y, ink); px(3, y, ochre[0]); px(188, y, ochre[0]); px(189, y, ink); }
     // A tag sprayed over the lower right corner.
     for (let k = 0; k < 26; k++) { const x = 150 + k, y = 78 + Math.round(Math.sin(k * 0.6) * 4); px(x, y, '#7a2018'); px(x, y + 1, '#7a2018'); }
-    // Flaking: blocky 2-6 texel chips of bare wall, more toward the bottom (damp).
-    const d = g.getImageData(0, 0, w, h);
-    for (let i = 0; i < 150; i++) {
-      const x0 = Math.floor(r() * w), y0 = Math.floor(Math.pow(r(), 0.6) * h), bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 3);
-      for (let y = y0; y < Math.min(h, y0 + bh); y++) for (let x = x0; x < Math.min(w, x0 + bw); x++) d.data[(y * w + x) * 4 + 3] = 0;
+    // Fine pass (64 texels/m): brush dabs of the neighbouring tone across the sky and the river, feather
+    // strokes down the heron's body and neck, a lit edge along its back.
+    for (let i = 0; i < 900; i++) {
+      const x = 8 + Math.floor(r() * 368), y = 8 + Math.floor(r() * 176), len = 2 + Math.floor(r() * 4);
+      const hx = x / 2, hy = y / 2;
+      if (heron(hx, hy)) continue;
+      const c = hy < 66 ? sky[r() < 0.5 ? 0 : 1] : water[Math.floor(r() * 3)];
+      for (let k = 0; k < len; k++) pxFine(x + k, y, c);
+    }
+    for (let y = 4; y < 140; y++) for (let x = 120; x < 280; x++) {
+      const hx = x / 2, hy = y / 2;
+      if (!heron(hx, hy)) continue;
+      if (r() < 0.035 && heron(hx, hy + 2.5)) { const len = 3 + Math.floor(r() * 4); for (let k = 0; k < len; k++) pxFine(x + (k > 2 ? 1 : 0), y + k, k === 0 ? body[2] : body[0]); }   // feather strokes, scattered
+      if (!heron(hx, hy - 1) && heron(hx, hy + 1)) pxFine(x, y + 1, body[2]);                                         // lit back edge
+    }
+    // Flaking: blocky chips of bare wall at full density (2-10 texels), more toward the bottom (damp).
+    const d = g.getImageData(0, 0, W2, H2);
+    for (let i = 0; i < 260; i++) {
+      const x0 = Math.floor(r() * W2), y0 = Math.floor(Math.pow(r(), 0.6) * H2), bw = 2 + Math.floor(r() * 7), bh = 2 + Math.floor(r() * 4);
+      for (let y = y0; y < Math.min(H2, y0 + bh); y++) for (let x = x0; x < Math.min(W2, x0 + bw); x++) if (!((x === x0 || x === x0 + bw - 1) && (y === y0 || y === y0 + bh - 1))) d.data[(y * W2 + x) * 4 + 3] = 0;
     }
     g.putImageData(d, 0, 0);
   }, { seed: 2182, alpha: true });
