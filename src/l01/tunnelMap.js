@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
+import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, dressSewers } from './sewerArt.js';
+import { makeRng } from '../core/rng.js';
 
 // Builds the L01 Cabbagetown tunnels (greybox+, L1 functional) from the authored grid:
 // brick walls, a concrete floor and vault, flooded culvert water, the three landmarks, the warm
@@ -72,7 +74,8 @@ function muralTexture() {
   return pixelTexture('l01-mural', 64, 32, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     // A faded heron standing in reeds, painted decades ago (pale blue, white and ochre).
-    const body = '#8fa7b3', light = '#d9d7c7', ochre = '#b58a3a', reed = '#5d7a52';
+    // Faded paint (#216): values held to mid so the caged bulb doesn't blow the heron out to white.
+    const body = '#6a6890', light = '#a8a298', ochre = '#8a6010', reed = '#4a5a40';
     for (let y = 8; y < 20; y++) for (let x = 24; x < 38; x++) if (((x - 31) / 7) ** 2 + ((y - 14) / 6) ** 2 < 1) px(x, y, body);
     for (let y = 2; y < 10; y++) { px(35 + Math.floor((y - 2) / 3), y, body); px(36 + Math.floor((y - 2) / 3), y, body); }  // neck
     for (let x = 37; x < 46; x++) px(x, 3, ochre);                                                                       // bill
@@ -121,12 +124,14 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   const special = new Set([`${PLACES.grate.x},${PLACES.grate.y}`, `${PLACES.exit.x},${PLACES.exit.y}`, `${PLACES.entrance.x},${PLACES.entrance.y}`]);
 
   const walls = new Batch(), floors = new Batch(), vault = new Batch();
+  const wallSegs = [], floorCells = [];   // for the set dressing (#216)
   const T = 2;                                                  // texture tile size (m)
   for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
     const k = kind(cx, cy);
     if (!k) continue;
     const ax = x0(cx), az = z0(cy), bx = ax + CELL, bz = az + CELL, fy = floorOf(cx, cy);
     floors.quad([ax, fy, bz], [bx, fy, bz], [bx, fy, az], [ax, fy, az], [0, 1, 0], [[ax / T, bz / T], [bx / T, bz / T], [bx / T, az / T], [ax / T, az / T]]);
+    floorCells.push({ x: ax + CELL / 2, z: az + CELL / 2, y: fy, kind: k });
     if (!special.has(`${cx},${cy}`)) {
       vault.quad([ax, CEILING, az], [bx, CEILING, az], [bx, CEILING, bz], [ax, CEILING, bz], [0, -1, 0], [[ax / T, az / T], [bx / T, az / T], [bx / T, bz / T], [ax / T, bz / T]]);
     }
@@ -142,8 +147,10 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
       const ua = (s.n[0] ? s.a[1] : s.a[0]) / T, ub = (s.n[0] ? s.b[1] : s.b[0]) / T;
       if (!nk) {
         const lo = fy;
+        // The wall texture spans floor to vault (#216: plinth, tide line and grime sit low, as the bible asks).
         walls.quad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
-          [[ua, lo / T], [ub, lo / T], [ub, CEILING / T], [ua, CEILING / T]]);
+          [[ua, 0], [ub, 0], [ub, 1], [ua, 1]]);
+        wallSegs.push({ a: s.a, b: s.b, n: s.n, floor: lo });
         // Collider: a slab just behind the wall face.
         const t = 0.5, box = new THREE.Box3();
         if (s.n[2]) box.set(new THREE.Vector3(ax, -2, s.a[1] - (s.n[2] > 0 ? t : 0)), new THREE.Vector3(bx, CEILING + 2, s.a[1] + (s.n[2] > 0 ? 0 : t)));
@@ -152,13 +159,16 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
       } else {
         const nf = floorOf(cx + s.dx, cy + s.dy);
         if (nf < fy) walls.quad([s.a[0], nf, s.a[1]], [s.b[0], nf, s.b[1]], [s.b[0], fy, s.b[1]], [s.a[0], fy, s.a[1]], s.n.map((v) => -v),
-          [[ua, nf / T], [ub, nf / T], [ub, fy / T], [ua, fy / T]]);
+          [[ua, 0], [ub, 0], [ub, (fy - nf) / CEILING], [ua, (fy - nf) / CEILING]]);
       }
     }
   }
-  const brick = pixelMaterial(brickTexture()), floorMat = pixelMaterial(floorTexture()), vaultMat = pixelMaterial(vaultTexture());
+  // Round 1 sewer art (#216): bible-ramp pixel textures at 32 texels/m, rough, non-metallic.
+  const brick = pixelMaterial(sewerBrickTexture(), { roughness: 0.92 }), floorMat = pixelMaterial(sewerFloorTexture(), { roughness: 0.85 }), vaultMat = pixelMaterial(sewerVaultTexture(), { roughness: 0.95 });
   brick.side = THREE.DoubleSide;   // step faces are seen from both sides
   root.add(walls.mesh(brick, 'l01-walls'), floors.mesh(floorMat, 'l01-floor'), vault.mesh(vaultMat, 'l01-vault'));
+  // Set dressing (#216): conduit, junction boxes, puddles, litter. Visual only, its own seed (never the game's streams).
+  dressSewers(root, { walls: wallSegs.filter((w) => w.floor === 0), floors: floorCells, rand: makeRng(216) });
 
   // ---- flooded culvert water ----
   const wShallow = new Batch(), wDeep = new Batch();
@@ -197,7 +207,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   // Landmark 1: the painted junction (a faded heron mural on the wall you face as you arrive).
   {
     const c = { x: 33, y: 10 }, { p, rotY } = wallPoint(c, rockSide(c, 'S'), 1.5);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ map: muralTexture(), transparent: true, alphaTest: 0.5, roughness: 1 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ map: muralTexture(), color: '#8a8280', transparent: true, alphaTest: 0.5, roughness: 1 }));
     m.position.copy(p); m.position.x += 2; m.rotation.y = rotY; m.name = 'landmark:mural';
     root.add(m);
   }

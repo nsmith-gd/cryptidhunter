@@ -169,9 +169,15 @@ export function lightVolume({ color = LOOK.light.practical.color, length = 4, ra
  * Usage: const post = new LookPost(renderer); post.render(scene, camera);  (call post.resize() on resize)
  */
 export class LookPost {
-  constructor(renderer, { rows = LOOK.render.rows, canvasSize = null } = {}) {
+  /**
+   * managed: false when another component (e.g. render/pixelPipeline.js) already sizes the canvas and
+   * snaps the camera; then call setSize(w, h) with its render size. exposure overrides the bible default
+   * for scenes whose lights were authored at a different level.
+   */
+  constructor(renderer, { rows = LOOK.render.rows, canvasSize = null, managed = true, exposure = LOOK.render.exposure } = {}) {
     this.renderer = renderer;
     this.rows = rows;
+    this.managed = managed;
     this.canvasSize = canvasSize;            // { width, height } device px to fit, or null for the window
     this.target = new THREE.WebGLRenderTarget(1, 1, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, type: THREE.HalfFloatType, samples: 0 });
     const R = LOOK.render, f = R.floorRGB.map((v) => v / 255);
@@ -181,7 +187,7 @@ export class LookPost {
         uBloom: { value: new THREE.Vector3(R.bloom.threshold, R.bloom.radius, R.bloom.intensity) },
         uVig: { value: new THREE.Vector2(R.vignette.start, R.vignette.corner) },
         uVigTint: { value: new THREE.Color(LOOK.palette.nightFloor.hex) },
-        uStep: { value: (1 << (8 - R.quantBits)) / 255 }, uDither: { value: R.ditherLevel }, uExposure: { value: R.exposure }, uSat: { value: R.saturation },
+        uStep: { value: (1 << (8 - R.quantBits)) / 255 }, uDither: { value: R.ditherLevel }, uExposure: { value: exposure }, uSat: { value: R.saturation },
         uFloor: { value: new THREE.Vector3(...f) },
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -223,8 +229,18 @@ export class LookPost {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     this.qScene = new THREE.Scene(); this.qScene.add(this.quad);
     this.qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.resize();
+    if (managed) this.resize();
   }
+
+  /** Size the post chain to an externally managed render size (managed: false). */
+  setSize(w, h) {
+    this.width = w; this.height = h;
+    this.target.setSize(w, h);
+    this.material.uniforms.uRes.value.set(w, h);
+  }
+
+  set exposure(v) { this.material.uniforms.uExposure.value = v; }
+  get exposure() { return this.material.uniforms.uExposure.value; }
 
   /** Low-res size from the canvas/window height and an exact integer upscale; letterbox in night floor. */
   resize(camera = null) {
@@ -246,6 +262,7 @@ export class LookPost {
 
   render(scene, camera) {
     const r = this.renderer;
+    if (r.xr?.isPresenting) { r.render(scene, camera); return; }   // headsets draw straight (no screen-space post in VR)
     const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping;   // tone mapping happens in the post pass
     r.setRenderTarget(this.target); r.render(scene, camera);
     r.setRenderTarget(null); r.render(this.qScene, this.qCam);
