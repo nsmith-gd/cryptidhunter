@@ -125,7 +125,20 @@ export function dressSewersR8(root, { walls, floors, shafts = [], exitLamp = nul
     group.add(poolRings({ x: exitLamp.x, y: 0, z: exitLamp.z, radii: [0.55, 0.95, 1.35, 1.75], colors: ['#f0b040', '#c89a20', '#8a6010', '#3a2a1a'], alphas: [0.42, 0.34, 0.26, 0.3], sides: 12 }));
   }
   // #276: a warm gameplay pool graded to the bible's sodium rings (#f0b040 core, #c89a20, #8a6010 outer), as at the exit.
-  for (const p of warmPools) group.add(poolRings({ x: p.x + (p.dx ?? 0), y: 0, z: p.z + (p.dz ?? 0), radii: [0.7, 1.25, 1.8, 2.3], colors: ['#f0b040', '#c89a20', '#8a6010', '#3a2a1a'], alphas: [0.34, 0.28, 0.22, 0.2], sides: 12 }));
+  for (const p of warmPools) {
+    const px0 = p.x + (p.dx ?? 0), pz0 = p.z + (p.dz ?? 0), k = p.scale ?? 1;
+    group.add(poolRings({ x: px0, y: p.y ?? 0, z: pz0, radii: [0.7, 1.25, 1.8, 2.3].map((r) => r * k), colors: ['#f0b040', '#c89a20', '#8a6010', '#3a2a1a'], alphas: p.alphas ?? [0.34, 0.28, 0.22, 0.2], sides: 12, scaleZ: p.scaleZ ?? 1 }));
+    // #279 (critic r10: warm and cold must both read in the culvert pool): hard 1-3 texel #8090d0 glints on the water.
+    if (p.glints) {
+      const gm = new THREE.MeshBasicMaterial({ color: preExposure('#8090d0'), toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 });
+      let gs = 9157; const grnd = () => ((gs = (gs * 1664525 + 1013904223) >>> 0) / 4294967296);   // own stream: the dressing layout stays put
+      for (let i = 0; i < p.glints; i++) {
+        const a = grnd() * Math.PI * 2, d = (0.8 + grnd() * 1.8) * k, len = 0.04 + grnd() * 0.06;
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.03), gm); gl.rotation.x = -Math.PI / 2;
+        gl.position.set(px0 + Math.cos(a) * d, (p.y ?? 0) + 0.02, pz0 + Math.sin(a) * d); group.add(gl);
+      }
+    }
+  }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const lists = {}; const push = (k, m) => (lists[k] ??= []).push(m.clone());
   const tagMats = [0, 1, 2].map((k) => decalMat(tagTexture(k)));
@@ -178,6 +191,37 @@ export function dressSewersR8(root, { walls, floors, shafts = [], exitLamp = nul
       for (let i = 0; i < k; i++) push(rnd() < 0.6 ? 'scum' : 'twig', m4.compose(along(rnd(), 0.08 + rnd() * 0.22, waterY + 0.012), q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, rnd() * 6)), new THREE.Vector3(0.6 + rnd(), 0.6 + rnd() * 0.6, 1)));
     }
   }
+  // #279 (critic r10: midground floors in the culvert, grate and pump room were nearly bare): ex4-level clutter,
+  // 1-3 items per 2 m of dry walkway, on its own random stream so the earlier dressing stays where it was:
+  // drain grates by the kerb, puddles with hard #8090d0 glints, cable bundles along the wall foot, and rust
+  // drips (#6a2a1a, 2-6 texel blocks) low on the brick under the pipe line.
+  {
+    let cs = 27901; const cr = () => ((cs = (cs * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (const w of walls) {
+      if (w.floor !== 0) continue;
+      const [ax, az] = w.a, [bx, bz] = w.b, n = w.n, len = Math.hypot(bx - ax, bz - az);
+      const along = (t, off, y) => v.set(ax + (bx - ax) * t + n[0] * off, y, az + (bz - az) * t + n[2] * off);
+      const yaw = Math.atan2(n[0], n[2]);
+      for (let m = 0.5; m < len; m += 1) {
+        const t = m / len, roll = cr();
+        if (roll < 0.22) push('drain', m4.compose(along(t, 0.55, 0.008), q.setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(1, 1, 1)));
+        else if (roll < 0.5) {
+          const off = 0.6 + cr() * 0.5, sx = 0.6 + cr() * 0.8;
+          push('puddle', m4.compose(along(t, off, 0.006), q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, cr() * 6)), new THREE.Vector3(sx, 0.5 + cr() * 0.4, 1)));
+          for (let k = 0; k < 2 + Math.floor(cr() * 2); k++) push('glint', m4.compose(along(t + (cr() - 0.5) * 0.08, off + (cr() - 0.5) * 0.2, 0.01), q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, yaw)), new THREE.Vector3(1 + cr() * 1.5, 1, 1)));
+        } else if (roll < 0.7) {
+          for (let k = 0; k < 3; k++) push('cable', m4.compose(along(t, 0.05 + k * 0.035, 0.03 + (k & 1) * 0.03), q.setFromEuler(new THREE.Euler(0, yaw + Math.PI / 2, Math.PI / 2)), new THREE.Vector3(1, 1.0, 1)));
+        }
+        if (cr() < 0.55) {   // rust drips under the pipe line, gathered low
+          const t1 = t + (cr() - 0.5) * 0.15;
+          for (let k = 0; k < 2 + Math.floor(cr() * 3); k++) {
+            const hgt = 0.12 + cr() * 0.5;
+            push('drip', m4.compose(along(t1 + k * 0.02, 0.012, 1.7 - hgt / 2 - cr() * 0.4), q.setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(0.04 + cr() * 0.06, hgt, 1)));
+          }
+        }
+      }
+    }
+  }
   const inst = (k, geo, mat) => {
     const list = lists[k]; if (!list?.length) return;
     const im = new THREE.InstancedMesh(geo, mat, list.length); im.name = `sewer:r8-${k}`;
@@ -194,6 +238,13 @@ export function dressSewersR8(root, { walls, floors, shafts = [], exitLamp = nul
   const bottle = new THREE.CylinderGeometry(0.035, 0.035, 0.24, 8); inst('bottle', bottle, lookMaterial({ kind: 'glass', color: '#3a5a4a' }));
   inst('scum', new THREE.PlaneGeometry(0.18, 0.08), two(lookMaterial({ color: '#4a4a30' })));
   inst('twig', new THREE.PlaneGeometry(0.4, 0.03), two(lookMaterial({ color: '#3a2814' })));
+  {
+    inst('drain', new THREE.BoxGeometry(0.42, 0.016, 0.3), Object.assign(lookMaterial({ kind: 'metal', color: '#2a2a3a' }), { flatShading: true }));
+    inst('puddle', new THREE.CircleGeometry(0.3, 10), Object.assign(lookMaterial({ kind: 'wet', color: '#141a40' }), { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+    inst('glint', new THREE.PlaneGeometry(0.035, 0.018), new THREE.MeshBasicMaterial({ color: preExposure('#8090d0'), toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -10 }));
+    inst('cable', new THREE.CylinderGeometry(0.016, 0.016, 1, 6, 1), lookMaterial({ color: '#1c1828' }));
+    inst('drip', new THREE.PlaneGeometry(1, 1), Object.assign(lookMaterial({ color: '#6a2a1a' }), { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  }
   root.add(group);
   return group;
 }
