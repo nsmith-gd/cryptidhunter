@@ -25,14 +25,14 @@ GDD 13.3: *"Sound playback and perception use shared source events."* Every trig
 - #264: menu and title level
 - #265: clean footsteps
 - #266: the de-jump-scare pass
-- #267: creature presence
+- #267: creature presence (landed: in build)
 - #268: tension builds
 
 The listening page shows the same badge on every row.
 
 ## The top five (must, in this order)
 
-1. **Creature presence: breathing and murmurs.** The most important sound in the level, and the one the director singled out. It tells you it's near, without showing it. It also points the way, because it comes from a direction. **in build** (#267)
+1. **Creature presence: breathing and murmurs.** The most important sound in the level, and the one the director singled out. It tells you it's near, without showing it. It also points the way, because it comes from a direction. **in build** (#267: carried down the tunnels from where it is, rarer and muffled in its den, closer and clearer as it creeps out)
 2. **Footsteps on the dry floor.** Your own body in the dark, and how you learn that you make noise. They must be clean impacts with no cloth rustle, so they never sound like something else moving. **in build**, with the clean set coming in #265.
 3. **The dread layer.** A low bed that grows the longer you stay in the dark, tied to Fear. It's the main build-up tool. **in build**
 4. **Tunnel room tone.** The bed every other cue sits on. Its absence is what makes silence meaningful. **in build**
@@ -52,7 +52,7 @@ Kind:
 
 | # | Tier | Cue | What the player hears | Why (what it tells them) | Where (tunnel beat) | Trigger (source event) | Kind | Status |
 |---:|:---:|---|---|---|---|---|:---:|---|
-| 1 | must | **Creature presence** | Slow breathing, a low wet exhale, a faint wordless murmur or hum, soft shuffles, from down a passage or around the next corner. Rare and muffled while it rests, nearer and clearer as it creeps out; close breathing at the edge of your light that stops when you stop. It never comes from in front of the torch. | Threat and direction: it's near, it's *there*. Follow it for the photo, or back away. | Wherever it is: its den, the passage it creeps along, the edge of your light | Creature state and position, by tunnel: every 12–22 s in its den, 3.5–6.5 s creeping, every 4 s at the edge of the light while you move, fading as it leaves (#267) | pos (by tunnel) | **in build**: `presence/breath-slow` + `breath-deep` + `exhale-wet` + `murmur` + `hum` + `shuffle` + `shuffle-b` |
+| 1 | must | **Creature presence** | Slow, wet breathing from a side passage or around the next corner, and now and then a low, wordless murmur, almost a voice. It stops when you stop. It never comes from in front of the torch. | Threat and direction: it's near, it's *there*. Follow it for the photo, or back away. | Junction mouths, side passages, the pump-room doorway, the grate corridor | Creature state (den, creeping, at the edge of the light, leaving) and its position; it is carried down the tunnels from where it is, not through rock (#267) | pos (by tunnel) | **in build**: `presence/breath-slow` + `breath-deep` + `exhale-wet` + `murmur` + `hum` + `shuffle` + `shuffle-b` (#267) |
 | 2 | must | Footsteps, walk (dry) | One clean heel-and-toe impact on gritty concrete per stride. No cloth, no jingle, no scuff tail. A little tunnel slap. | Your own body and pace; you make noise the creature can hear | Everywhere dry | Player stride; the same step feeds the creature's hearing | pos (at you) | **in build**: `footsteps-walk/concrete-a`; clean set in #265 |
 | 3 | must | Dread layer | A low drone that swells and gets grainier the longer you're in the dark, and falls back when you reach light | You are getting scared: get to light (it mirrors the FEAR meter, never replaces it) | Long dark stretches: junction to pump room, the culvert detour, the east side passage | Fear value and time out of the light | bed | **in build**: `dread-layer/drone-deep` + `grain-dark` |
 | 4 | must | Tunnel room tone | A near-silent hollow air bed | You are underground and enclosed; it drops out on purpose before the reveal | Whole level | `attempt-start` | bed | **in build**: `room-tone/dungeon` |
