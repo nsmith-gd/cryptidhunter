@@ -79,7 +79,7 @@ await page.waitForSelector('#back-to-menu', { state: 'visible' });
 await Promise.all([page.waitForNavigation(), page.click('#back-to-menu')]);
 await page.waitForSelector('#main-menu');
 const m1 = await menuState();
-check('back at the menu: CONTINUE CAREER shows the career ($225, in the tunnels)', /CONTINUE CAREER/.test(m1.cont ?? '') && /\$225/.test(m1.cont) && m1.cash === 22500, m1);
+check('back at the menu: CONTINUE CAREER shows the career ($225, in the tunnels)', /CONTINUE/.test(m1.cont ?? '') && /\$225/.test(m1.cont) && m1.cash === 22500, m1);
 await page.click('#new-career');
 const ask = await page.evaluate(() => document.getElementById('ch-modal')?.innerText.replace(/\s+/g, ' ') ?? '');
 await page.screenshot({ path: `${out}/06-new-career-confirm.png` });

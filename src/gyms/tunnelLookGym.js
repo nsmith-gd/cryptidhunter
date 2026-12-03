@@ -13,6 +13,8 @@ import { layoutFor, cellToWorld, CEILING } from '../l01/tunnelLayout.js';
 import { stream, setSeed } from '../core/rng.js';
 import { installCrashGuard } from '../core/crashGuard.js';
 import { backToMenuLink } from '../menu.js';
+import { buildTorchViewmodel, VIEWMODEL_FILL } from '../l01/handGear.js';
+import { TORCH_LOOK, applyTorchBeam, holdTorch, createHeadBob } from '../l01/torchLook.js';
 
 // Tunnel look gym (#205): gyms/tunnel-look.html. One segment of Level 1 (the collapsed entrance stair,
 // the straight brick run and the painted junction) built by the game's own tunnel code, lit and posted
@@ -81,6 +83,12 @@ addSewerVolumes(scene, beat);
 // ---- the torch (the game's flashlight, set up as in Level 1) --------------------------------------------
 const flashlight = new Flashlight(camera, { locked: false })   // the gym owns F (torch on/off via the Torch slider state);
 flashlight.batteryLife = Infinity; flashlight.baseIntensity = 46; flashlight.light.angle = THREE.MathUtils.degToRad(30);
+flashlight.light.color.set(TORCH_LOOK.beam.color);
+// #239 the held torch (lower right, unlit like Level 1's) and the head bob, both live below.
+const torchModel = holdTorch(buildTorchViewmodel({ on: true }));
+torchModel.traverse((o) => { if (o.isMesh && o.material?.isMeshStandardMaterial) o.material = new THREE.MeshBasicMaterial({ map: o.material.map, color: VIEWMODEL_FILL, fog: false }); });
+camera.add(torchModel);
+const headBob = createHeadBob({ camera, model: torchModel });
 
 // ---- materials: BEFORE (#216 sewer textures) vs AFTER (#206 material set), via map.setMaterials ----------------
 const meshes = { walls: scene.getObjectByName('l01-walls'), floor: scene.getObjectByName('l01-floor'), vault: scene.getObjectByName('l01-vault') };
@@ -95,7 +103,7 @@ for (const set of [after, before]) for (const m of Object.values(set)) if (m.map
 // ---- the picture chain: pixel pipeline + LookPost, as Level 1 ----------------------------------------------
 const state = {
   pixel: !q.has('nopixel'), rows: Number(q.get('rows')) || LOOK.render.rows, texel: 32, quantise: true, fogDensity: 0.045, fogColor: q.has('violet') ? LOOK.light.fog.color : TUNNEL_GRADE.haze,
-  torch: q.get('torch') === '0' ? 0 : 46, torchCone: 30, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
+  torch: q.get('torch') === '0' ? 0 : 46, torchCone: TORCH_LOOK.beam.outerDeg, fov: Number(q.get('fov')) || TORCH_LOOK.fov, bob: q.has('bob') ? Number(q.get('bob')) : 1, cookie: q.get('cookie') ?? TORCH_LOOK.beam.cookie, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
 };
 const pixels = new PixelPipeline({ renderer, camera, rows: state.rows });
 const look = new LookPost(renderer, { managed: false, exposure: state.exposure });
@@ -121,6 +129,12 @@ function apply() {
   scene.fog.density = state.fogDensity; scene.fog.color.set(state.fogColor); scene.background.set(state.fogColor);
   flashlight.baseIntensity = state.torch; if ((state.torch > 0) !== flashlight.on) flashlight.toggle();
   flashlight.light.angle = THREE.MathUtils.degToRad(state.torchCone);
+  // #239 Camera and beam: field of view, head bob (x the 2.5 cm default), the beam's pixel cookie.
+  if (camera.fov !== state.fov) { camera.fov = state.fov; camera.updateProjectionMatrix(); }
+  headBob.amp = TORCH_LOOK.bob.amp * state.bob;
+  if ((flashlight.light.map ? 'reflector' : 'plain') !== state.cookie) applyTorchBeam(flashlight.light, { cookie: state.cookie });
+  flashlight.light.penumbra = flashlight.light.map ? 0 : 1 - TORCH_LOOK.beam.innerDeg / TORCH_LOOK.beam.outerDeg;
+  torchModel.userData.setOn?.(state.torch > 0);
   workLamp.visible = state.workLamp;
   look.exposure = state.exposure;
   syncPanel();
@@ -163,14 +177,14 @@ Camera <button data-cam="1">1</button><button data-cam="2">2</button><button dat
 Render scale <button data-rows="360">360</button><button data-rows="540">540</button><button data-rows="720">720</button><br>
 Texel density <button data-texel="32">32 px/m</button><button data-texel="64">64 px/m</button><br>
 ${slider('tl-fog', 'Fog density', 0, 0.12, 0.005)}Fog colour <input id="tl-fogc" type="color"><br>
-${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}
+${slider('tl-torch', 'Torch', 0, 120, 1)}${slider('tl-cone', 'Torch cone°', 10, 45, 1)}<b>Camera</b> (#239)<br>${slider('tl-fov', 'Field of view°', 60, 90, 1)}${slider('tl-bob', 'Head bob ×', 0, 2, 0.1)}Beam cookie <button data-cookie="reflector">reflector</button><button data-cookie="plain">plain</button><br>
 <label><input id="tl-lamp" type="checkbox"> work lamp</label><br>
 ${slider('tl-exp', 'Exposure', 0.5, 6, 0.1)}
 <button id="tl-capture" style="margin-top:6px">Capture PNG</button> <a id="tl-dl" style="color:#5aa0ff"></a>`;
 document.body.append(panel);
 const readEl = document.createElement('div'); readEl.id = 'tl-read'; document.body.append(readEl);
 const help = document.createElement('div'); help.id = 'tl-help';
-help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F torch · click to look, WASD to walk';
+help.textContent = '1-4 reference cameras · B before/after · P pixel filter · Q quantise · L work lamp · F torch · click to look, WASD to walk (Shift: sprint)';
 document.body.append(help);
 document.body.append(backToMenuLink({ href: '../' }));
 const $ = (id) => document.getElementById(id);
@@ -180,19 +194,20 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.cam) { setCam(Number(b.dataset.cam)); return; }
   if (b.dataset.rows) state.rows = Number(b.dataset.rows);
   if (b.dataset.texel) state.texel = Number(b.dataset.texel);
+  if (b.dataset.cookie) state.cookie = b.dataset.cookie;
   if (b.id === 'tl-capture') { capture(); return; }
   apply();
 });
 const bindRange = (id, key) => $(id).addEventListener('input', (e) => { state[key] = Number(e.target.value); apply(); });
-bindRange('tl-fog', 'fogDensity'); bindRange('tl-torch', 'torch'); bindRange('tl-cone', 'torchCone'); bindRange('tl-exp', 'exposure');
+bindRange('tl-fog', 'fogDensity'); bindRange('tl-torch', 'torch'); bindRange('tl-cone', 'torchCone'); bindRange('tl-exp', 'exposure'); bindRange('tl-fov', 'fov'); bindRange('tl-bob', 'bob');
 $('tl-fogc').addEventListener('input', (e) => { state.fogColor = e.target.value; apply(); });
 $('tl-pixel').addEventListener('change', (e) => { state.pixel = e.target.checked; apply(); });
 $('tl-quant').addEventListener('change', (e) => { state.quantise = e.target.checked; apply(); });
 $('tl-lamp').addEventListener('change', (e) => { state.workLamp = e.target.checked; apply(); });
 function syncPanel() {
-  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === state.mode || Number(b.dataset.cam) === state.cam || Number(b.dataset.rows) === state.rows || Number(b.dataset.texel) === state.texel);
+  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === state.mode || Number(b.dataset.cam) === state.cam || Number(b.dataset.rows) === state.rows || Number(b.dataset.texel) === state.texel || b.dataset.cookie === state.cookie);
   $('tl-pixel').checked = state.pixel; $('tl-quant').checked = state.quantise; $('tl-lamp').checked = state.workLamp;
-  for (const [id, key, f] of [['tl-fog', 'fogDensity', 3], ['tl-torch', 'torch', 0], ['tl-cone', 'torchCone', 0], ['tl-exp', 'exposure', 1]]) { $(id).value = state[key]; $(`${id}-v`).textContent = Number(state[key]).toFixed(f); }
+  for (const [id, key, f] of [['tl-fog', 'fogDensity', 3], ['tl-torch', 'torch', 0], ['tl-cone', 'torchCone', 0], ['tl-exp', 'exposure', 1], ['tl-fov', 'fov', 0], ['tl-bob', 'bob', 1]]) { $(id).value = state[key]; $(`${id}-v`).textContent = Number(state[key]).toFixed(f); }
   $('tl-fogc').value = new THREE.Color(state.fogColor).getHexString().replace(/^/, '#');
 }
 function capture() {
@@ -230,8 +245,10 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.08;
   const fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-  if (fwd || side) { pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * 2.2 * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * 2.2 * dt; }
+  const walk = keys.has('ShiftLeft') ? 6.0 : 3.2;   // #239: Level 1's walk / sprint, so the bob reads at game pace
+  if (fwd || side) { pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * walk * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * walk * dt; }
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  headBob.update(dt, { speed: fwd || side ? walk : 0 });
   flashlight.update(dt);
   renderer.info.reset();
   pixels.frame(() => look.render(scene, camera));
@@ -243,4 +260,4 @@ function frame() {
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__look = { perf, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };
+window.__look = { perf, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, headBob, torchModel, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };
