@@ -103,7 +103,7 @@ Legend: **I** = introduced and engaged; **A** = previously introduced and active
 **Introduces:** Nutrition, Thermoregulation, Inventory & load, Navigation & orientation, Illumination & visibility  
 **Economic context:** $25 operating cost / $250 maximum payout (CAD; provisional).
 
-Escape the tunnels. Hunger and body temperature are the only metabolic pressures; inventory, light and navigation support the escape. The creature retreats rather than hunts. Basic evidence is optional.
+Escape the tunnels. Hunger and body temperature are the only metabolic pressures; inventory, light and navigation support the escape. The creature threatens but never kills (director decision, #203). It stalks you in the dark and ducks away when your light finds it. It puts on scare events: it kills a lamp ahead, throws debris, crosses the tunnel, or growls from a side passage. It also makes signalled bluff charges: it rears up first, and if you back off or put your light on it, it pulls up short. A swipe that lands does capped damage. It never takes health below the floor, so the creature can never kill you. Basic evidence is optional.
 
 #### 02. Sidehill Gouger
 
@@ -908,7 +908,7 @@ Behaviour selection: hierarchical goals (natural activity, respond, evade, defen
 
 | Level / cryptid | Natural routine and perception | Signature rule / escalation | Evidence generated | Counterplay / system pressure |
 |---|---|---|---|---|
-| 01 Cabbagetown Tunnel Monster | Shelters in side chambers; avoids light and nearby noise; brief curiosity | Observe, vocalize, retreat; no deliberate attacks or chase in tutorial | Fur, tracks, disturbed scene, glimpses; voice journal note (recorder later) | Escape route, food and warmth; optional observation only; S01–05 |
+| 01 Cabbagetown Tunnel Monster | Shelters in side chambers; avoids light and nearby noise; brief curiosity | Observe, vocalize, retreat; stalks in the dark, scare events (lamp out, debris, crossing, growl), signalled bluff charges with a rear-up warning; a swipe does capped damage on a cooldown and never kills (health floor); always avoidable by backing off or using your light | Fur, tracks, disturbed scene, glimpses; voice journal note (recorder later) | Escape route, food and warmth; optional observation only; S01–05 |
 | 02 Sidehill Gouger | Grazes, follows hillside contour in one direction; acute sound | Flee along traversable slopes when startled; no predator threat | Tracks, hair, distinctive locomotion | Predict route, quiet observation, safe return; S04/S06/S07/S08 |
 | 03 Igopogo | Cyclic surfacing and rest; avoids noisy shoreline activity | Brief surface windows; withdraws if disturbed | Shore traces, calls, surface photo | Observe from shore, plan camp and wait; S09/S10; no required swimming/boat |
 | 04 Old Yellow Top | Roams remote paths, rests in cover; detects activity and devices | Avoids repeatedly disturbed routes, explores unattended camp; not an active hunter | Hair, tracks, remote camera events | Alternate observation sites, retrieve gear; S11; no perimeter security requirement |
@@ -936,7 +936,7 @@ Simulation fidelity: close range uses locomotion, perception and active interact
 
 ### 5.7 AI acceptance criteria
 
-- L01 escape possible with no encounter, no damage from creature, and only hunger/temperature as physiological pressures.
+- L01 escape possible with no encounter and only hunger/temperature as physiological pressures. The creature's harm is capped and avoidable. Every charge is signalled by a rear-up warning, and backing off or putting your light on it during the warning makes it pull up short. A swipe that lands does capped damage on a cooldown and never takes health below the floor, so the creature can never kill you.
 - L02 creature follows plausible contour and leaves trace; the player can predict a route without a scripted encounter.
 - L03 surface windows produce evidence from dry land; L05 disturbance and power pressures do not make a boat unavoidable without a briefing.
 - L06 warnings and territory boundaries readable; lost contact/disengage demonstrable. L07 scent follows actual traces rather than hidden inventory queries.
@@ -1341,7 +1341,7 @@ G08's headless ledger tests can run from day one; the ordered list prioritizes p
 
 #### G01 — Cabbagetown tutorial gym
 
-- Space: compact branching fictional tunnel, three landmarks, cold wet detour, dry recovery alcove, one packed lunch, optional trace and harmless fleeing proxy, alternate exit; entrance closes on first attempt.
+- Space: compact branching fictional tunnel, three landmarks, cold wet detour, dry recovery alcove, one packed lunch, optional trace and a creature proxy that stalks and bluff-charges but never kills (capped, avoidable swipe), alternate exit; entrance closes on first attempt.
 - Engaged: S01–S05 only, X01/02/04/05/08/11. Food and core temperature are the only active physiological pressures; no stamina, hydration, sleep, medical or fuel demands.
 - Tasks: escape with no evidence; take detour for trace; recover warmth; navigate without explicit arrow; repeat empty extraction and tutorial failure.
 - Pass: every seed has reachable exit and useful recovery; empty escape unlocks next trip; no required creature encounter; 4/5 first-time testers identify exit route and at least one warmth/food response within 25 minutes; no untelegraphed lethal state. Observe whether optional evidence entices risk without blocking learning.

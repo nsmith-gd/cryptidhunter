@@ -19,9 +19,11 @@ import { buildExitTrail } from './exitTrail.js';   // painted floor arrows to th
 import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
 import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
 import { Hydration, HYDRATION } from '../survival/hydration.js';
-import { TunnelMonster, TUNNEL_MONSTER } from './tunnelMonster.js';
+import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
+import { ScareEvents } from './scareEvents.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
+import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -64,6 +66,7 @@ import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 //             the real save; F9 or Shift+Backspace restarts the level from scratch. `npm run play`)
 //      ?survival=fast (#169 test option: hunger (and thirst) run to empty in about a minute, health drains faster)
 //      ?creature=a|b|c|proxy (#174: the creature's look; default a, the proposed favourite)
+//      ?threat=fast (#200 test option: the bluff charge without the long waits; walking straight at it counts as cornering it)
 //      ?continue (#178: the main menu's Continue: the saved career, straight to the briefing)
 //      ?crash=N (#192 test only: throws inside the frame loop N seconds into the hunt; the crash panel shows)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
@@ -206,10 +209,25 @@ const CREATURE_LOOK = ['a', 'a0', 'b', 'c', 'proxy'].includes(q.get('creature'))
 const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'), look: CREATURE_LOOK,
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
   lightPools: () => LIGHT_POOLS,          // #189: the light you stand in to lure it
+  threat: q.get('threat'),                // #200 ?threat=fast
+  darkFear: () => ({ fear: fear.value, lit: !!inPool || flashlight.on }),   // #200 the dark trigger
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end'].includes(type)) return;
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
     log(`creature-${type}`, data);
+    if (type.startsWith('bluff') || type === 'swipe') { onBluff(type, data); return; }   // #200
+    if (type === 'lunge-start') { audio.hiss(); fear.scare(LUNGE.fear, 'it lunged at you'); }
+    if (type === 'lunge') {
+      if (data.hit) {
+        // Threatening, never lethal on Level 1: a small hit that never takes you below LUNGE.floor.
+        const dmg = Math.max(0, Math.min(LUNGE.damage, health - LUNGE.floor));
+        health -= dmg; shake = 0.6; fear.scare(LUNGE.hitFear, 'it struck you');
+        toast('It lunges out of the light and rakes your arm, then it\'s gone. Don\'t rush it.', 5);
+        log('creature-hit', { damage: +dmg.toFixed(1), health: Math.round(health) });
+      } else toast('It lunges at you, hissing, and veers off into the dark. Don\'t crowd it.', 4);
+      return;   // the bolt that follows says nothing more
+    }
+    if (type === 'startled' && /struck|lunged/.test(data.why)) return;
     if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
@@ -221,7 +239,16 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
-creature.threatFast = q.get('threat') === 'fast';   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
+creature.threatFast = q.get('threat') === 'fast';
+// #199 Scare events: it kills a work lamp ahead, throws debris, crosses the tunnel, growls from a side passage.
+const SCARE_TOAST = { lamp: 'The work lamp ahead flickers and dies. Something scuttles through the dark.', debris: 'Grit and pebbles rattle down from the roof beside you.', growl: 'A low growl from the side passage ahead.', cross: null, 'lamp-back': null };
+const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, camera, rand: stream('l01-scares'), fast: creature.threatFast, lamps: () => [beatLights?.pump, beatLights?.mural],
+  sound: { growl: (pan, chit) => audio.growl(pan, chit), clatter: (pan) => audio.clatter(pan), scuttle: (pan) => audio.scuttle(pan), flicker: (pan) => audio.flicker(pan) },
+  onScare: (kind, d) => {
+    log(kind === 'lamp-back' ? 'scare-lamp-back' : 'scare', { ...d });
+    if (d.fear) { fear.value = Math.min(100, fear.value + d.fear); }
+    if (SCARE_TOAST[kind]) toast(SCARE_TOAST[kind], 3);
+  } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12,
@@ -244,6 +271,45 @@ document.body.append(photoHintEl);
 let photoHintLeft = 0;
 function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
 
+// ---- #200 the bluff charge: warning, charge, swipe ---------------------------------------------------
+let torchKnock = 0, torchWasOn = false;
+const dropped = [];   // food knocked out of your pack by a swipe, on the floor to pick back up
+function onBluff(type, data) {
+  if (type === 'bluff-warning') {
+    audio.hiss();
+    toast(data.trigger === 'cornered' ? 'It rears up and hisses: you have it cornered. Back away, or put your light on it.'
+      : data.trigger === 'in its den' ? 'You\'ve walked into its den. It rears up out of the dark, hissing. Back away, or light it.'
+        : 'A hiss in the dark, close. It rears up, eyes blazing. Back away, or put your light on it.', Math.max(2, data.seconds + 0.5));
+  }
+  if (type === 'bluff-broken') toast(data.why === 'your light' ? 'Your light hits it mid-hiss. It breaks off and bolts.' : 'You back off. It drops down and bolts into the dark.', 3);
+  if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); fear.scare(BLUFF.fearSpike, 'it charged you'); toast('It charges!', 1.5); }
+  if (type === 'bluff-pulled-up') toast('It pulls up an arm\'s length short, roars in your face, and is gone. Next time, heed the warning.', 4);
+  if (type === 'swipe') swipeHit();
+}
+function swipeHit() {
+  // Never below BLUFF.healthFloor from the creature (if you're already lower, it costs nothing).
+  const before = health;
+  health = Math.max(Math.min(health, BLUFF.healthFloor), health - BLUFF.swipeDamage);
+  audio.thud(); shake = Math.max(shake, 1.1); fear.scare(BLUFF.fearSpike, 'it swiped you');
+  // The torch is knocked off for a few seconds.
+  if (torchKnock <= 0) torchWasOn = flashlight.on;
+  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.light.visible = false;
+  // One food item out of the pack, onto the floor at your feet.
+  const kind = Object.keys(nutrition.food).find((k) => nutrition.food[k] > 0);
+  let lost = null;
+  if (kind) {
+    nutrition.food[kind]--;
+    const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
+    const at = new THREE.Vector3(player.position.x + f.x * 0.7, 0.04, player.position.z + f.z * 0.7);
+    const obj = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.1), new THREE.MeshStandardMaterial({ color: 0xd8a020, emissive: 0x2a1a00, roughness: 0.8 }));
+    obj.position.copy(at); obj.rotation.y = Math.random() * 3; obj.name = `dropped:${kind}`; scene.add(obj);
+    lost = NUTRITION.foods[kind]?.name ?? kind;
+    dropped.push({ kind, name: lost, obj });
+  }
+  toast(`It swipes you! Claws across your arm (-${Math.round(before - health)} health), your torch goes dark${lost ? `, your ${lost.toLowerCase()} spills on the floor` : ''}. Then it's gone.`, 5);
+  log('swiped', { damage: +(before - health).toFixed(1), health: Math.round(health), dropped: lost, torchOff: BLUFF.torchOff });
+}
+
 // ---- fear (#168) ------------------------------------------------------------------------------
 // The shared Fear meter (hunt/fear.js): it climbs in the dark (torch off, away from the beat lights),
 // faster while the creature is showing itself close by, and jumps when the stair caves in. It falls
@@ -263,6 +329,8 @@ const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGH
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 // The teaching line (#189), once, a few seconds after the reveal.
+// The lunge (director, cycle 2): threatening, not deadly on Level 1.
+const LUNGE = { fear: 20, hitFear: 15, damage: 12, get floor() { return CREATURE_BEHAVIOUR.healthFloor; } };   // #202: one health floor for every hit it lands (gym slider)
 const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
 let ruleToastIn = -1;
 fear.lampLight = () => {
@@ -344,6 +412,7 @@ const interactables = () => {
   if (!pack.bottle2) list.push({ id: 'bottle2', obj: water.bottle2, text: 'E · pick up the sealed water bottle', reach: 2.2 });   // #186
   list.push({ id: 'tap', pos: water.tapSpout(), text: 'E · drink from the dripping tap (clean, cold)', reach: 2.2 });
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
+  for (const [i, f] of dropped.entries()) list.push({ id: `dropped:${i}`, obj: f.obj, text: `E · pick up your ${f.name.toLowerCase()}`, reach: 2.2 });   // #200
   if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
   if (!collapsed && !career.entranceCollapses) list.push({ id: 'stair', pos: map.props.entrance.position, text: 'E · climb back up the stair to the street', reach: 3 });
@@ -373,6 +442,10 @@ function interact() {
   if (target.id === 'lunch') {
     pack.lunch = true; nutrition.food.packedLunch = (nutrition.food.packedLunch ?? 0) + 1; map.props.lunch.visible = false;
     toast('Your packed lunch. It must have flown out of your pack when the stair went. (Z to eat)'); log('pickup', { item: 'packed lunch' });
+  } else if (target.id.startsWith('dropped:')) {   // #200 food the swipe knocked out of your pack
+    const [f] = dropped.splice(Number(target.id.slice(8)), 1);
+    nutrition.food[f.kind] = (nutrition.food[f.kind] ?? 0) + 1; f.obj.removeFromParent();
+    toast(`You snatch up your ${f.name.toLowerCase()}. Back in the pack.`); log('pickup', { item: f.name, where: 'dropped by the swipe' });
   } else if (target.id.startsWith('food:')) {
     const f = L01_FOODS.find((x) => `food:${x.id}` === target.id);
     foundFood.add(f.id); nutrition.food[f.kind] = (nutrition.food[f.kind] ?? 0) + 1; foodProps[f.id].obj.visible = false;
@@ -684,11 +757,16 @@ function simulate(dt) {
   wasDeprived = dep.causes.length > 0;
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   creature.update(dt);
+  scares.update(dt, { simTime, fear: fear.value });   // #199
   refreshPools(dt);
   fear.update(dt);
   if (creature.watching) {   // #189 the stare, on top of the light rule
     fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * dt);
     if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
+  }
+  if (creature.close) {   // very close and in sight: a modest rise even while you look at it
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * dt);
+    if (!fear.reasons.includes('it is right there')) fear.reasons.push('it is right there');
   }
   if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
   if (ruleToastIn > 0 && (ruleToastIn -= dt) <= 0) { toast(RULE_TOAST, 7); log('rule-taught', {}); }
@@ -716,6 +794,10 @@ function simulate(dt) {
 let lastHunger = nutrition.band, wasWatched = false;
 function present(dt) {
   flashlight.update(dt);
+  if (torchKnock > 0) {   // #200 knocked off by a swipe: dark until it comes back on by itself
+    if ((torchKnock -= dt) > 0) { flashlight.on = false; flashlight.light.visible = false; }
+    else { flashlight.on = torchWasOn || flashlight.on; flashlight.light.visible = flashlight.on; if (flashlight.on) toast('Your torch flickers back on.', 2); }
+  }
   torchBadge.update();
   water.update(dt);              // the standpipe's drip
   audio.stare(dt);               // #189 its breathing and chitter while it watches you
@@ -797,6 +879,42 @@ function makeAudio() {
       }
     },
     rumble: () => noise(2.5, 220, 0.9),
+    // #199 scare sounds, panned toward where they come from (-1 left .. 1 right)
+    ...(() => {
+      const panned = (c, pan) => { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; p.connect(c.destination); return p; };
+      const burst = (c, dest, t, secs, freq, gain, type = 'lowpass') => {
+        const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * secs)), c.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        src.buffer = b; f.type = type; f.frequency.value = freq; g.gain.value = gain;
+        src.connect(f).connect(g).connect(dest); src.start(t);
+      };
+      return {
+        growl: (pan = 0, chit = false) => {
+          const c = get(); if (!c) return; const out = panned(c, pan), t0 = c.currentTime;
+          const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(72, t0); o.frequency.linearRampToValueAtTime(58, t0 + 1.6);
+          lp.type = 'lowpass'; lp.frequency.value = 420; lfo.frequency.value = 9; lg.gain.value = 0.05; lfo.connect(lg).connect(g.gain);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.8);
+          o.connect(lp).connect(g).connect(out); o.start(t0); lfo.start(t0); o.stop(t0 + 1.9); lfo.stop(t0 + 1.9);
+          if (chit) for (let i = 0; i < 4; i++) { const q = c.createOscillator(), qg = c.createGain(), t = t0 + 1.7 + i * 0.07; q.type = 'square'; q.frequency.setValueAtTime(800 + Math.random() * 400, t); qg.gain.setValueAtTime(0.0001, t); qg.gain.exponentialRampToValueAtTime(0.03, t + 0.01); qg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); q.connect(qg).connect(out); q.start(t); q.stop(t + 0.06); }
+        },
+        clatter: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 9; i++) burst(c, out, c.currentTime + 0.25 + i * (0.05 + Math.random() * 0.09), 0.03, 2500 + Math.random() * 2500, 0.25 - i * 0.02, 'bandpass'); },
+        scuttle: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 14; i++) burst(c, out, c.currentTime + i * 0.075, 0.04, 900, 0.18); },
+        flicker: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 6; i++) burst(c, out, c.currentTime + i * 0.2 + Math.random() * 0.1, 0.05, 5000, 0.05, 'highpass'); },
+      };
+    })(),
+    // #200 placeholders (greybox): a hiss (bright noise), a roar (low noise + growl), a thud on a swipe.
+    hiss: () => noise(0.7, 2600, 0.5),   // the lunge and the #200 warning: a sharp hiss
+    roar: () => {
+      noise(1.4, 320, 1.2);
+      const c = get(); if (!c) return;
+      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 1.2);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1.35);
+    },
+    thud: () => noise(0.5, 900, 1.0),
     chitter: () => {
       const c = get(); if (!c) return;
       for (let i = 0; i < 5; i++) {
@@ -811,7 +929,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; } };
 
