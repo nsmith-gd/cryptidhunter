@@ -133,7 +133,7 @@ const SEWER_AMBIENT = Number(q.get('ambient')) || 1.6;
 const sewerAmbient = new THREE.HemisphereLight(LOOK.light.hemisphere.sky, LOOK.light.hemisphere.ground, SEWER_AMBIENT);
 scene.add(sewerAmbient);
 
-const map = buildTunnelMap(scene, layout, { collapsed: false });
+const map = buildTunnelMap(scene, layout, { collapsed: false, materials: q.get('materials') ?? 'after' });   // ?materials=before: the #216 set (#206 comparison)
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
 const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons

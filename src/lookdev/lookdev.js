@@ -3,7 +3,7 @@ import { LOOK, PALETTE_LIST, lookMaterial, lightRig, lightVolume, LookPost } fro
 
 // Look-development scene (#180): every art round renders here, so rounds compare.
 //   lookdev.html                      grey ball, chrome ball and the palette chart under the bible's rig
-//   ?subject=<name>                   load an asset: dweller, knuckler, gnawer, delver, bigfoot, tunnel-monster
+//   ?subject=<name>                   load an asset: dweller, knuckler, gnawer, delver, bigfoot, tunnel-monster, tunnel-materials
 //   ?cam=<preset>                     close, mid, play, chart, slurpee, zellers   (keys 1-6 too)
 //   ?angle=<deg>                      fix the turntable angle (default: it turns; T toggles)
 //   ?clean                            no HUD (for captures)
@@ -79,6 +79,7 @@ const SUBJECTS = {
   gnawer: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('b'),
   delver: async () => (await import('../l01/creatureCandidates.js')).buildCandidate('c'),
   'tunnel-monster': async () => (await import('../l01/tunnelMonster.js')).buildTunnelMonsterModel(),
+  'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);
