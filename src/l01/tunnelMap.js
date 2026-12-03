@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
-import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, dressSewers } from './sewerArt.js';
+import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
 import * as TM from './tunnelMaterials.js';
 import { buildKerb, buildWaterline, buildArchRibs } from './tunnelTrim.js';
@@ -73,26 +73,6 @@ function oldSignTexture(text) {
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
-
-function muralTexture() {
-  return pixelTexture('l01-mural', 64, 32, (g, px, r, w, h) => {
-    g.clearRect(0, 0, w, h);
-    // A faded heron standing in reeds, painted decades ago (pale blue, white and ochre).
-    // Faded paint (#216): values held to mid so the caged bulb doesn't blow the heron out to white.
-    const body = '#6a6890', light = '#a8a298', ochre = '#8a6010', reed = '#4a5a40';
-    for (let y = 8; y < 20; y++) for (let x = 24; x < 38; x++) if (((x - 31) / 7) ** 2 + ((y - 14) / 6) ** 2 < 1) px(x, y, body);
-    for (let y = 2; y < 10; y++) { px(35 + Math.floor((y - 2) / 3), y, body); px(36 + Math.floor((y - 2) / 3), y, body); }  // neck
-    for (let x = 37; x < 46; x++) px(x, 3, ochre);                                                                       // bill
-    px(37, 2, light); px(38, 2, light);
-    for (let y = 19; y < 28; y++) { px(29, y, ochre); px(33, y, ochre); }                                               // legs
-    for (let i = 0; i < 14; i++) { const x = 8 + Math.floor(r() * 50); for (let y = 18 + Math.floor(r() * 6); y < 31; y++) px(x, y, reed); }
-    for (let x = 4; x < 60; x++) if (r() < 0.6) px(x, 30, '#4f6f7a');                                                  // water line
-    // Flaking: knock out patches.
-    const d = g.getImageData(0, 0, w, h);
-    for (let i = 0; i < d.data.length; i += 4) if (Math.random() < 0.22) d.data[i + 3] = 0;
-    g.putImageData(d, 0, 0);
-  }, { seed: 5, alpha: true });
 }
 
 // ---- geometry helpers --------------------------------------------------------------------------
@@ -268,7 +248,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   // Landmark 1: the painted junction (a faded heron mural on the wall you face as you arrive).
   {
     const c = { x: 33, y: 10 }, { p, rotY } = wallPoint(c, rockSide(c, 'S'), 1.5);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ map: muralTexture(), color: '#8a8280', transparent: true, alphaTest: 0.5, roughness: 1 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ map: sewerMuralTexture(), color: '#8a8280', alphaTest: 0.5, roughness: 1 })   /* #218: repainted at 32 texels/m */);
     m.position.copy(p); m.position.x += 2; m.rotation.y = rotY; m.name = 'landmark:mural';
     root.add(m);
   }

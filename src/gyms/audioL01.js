@@ -149,6 +149,8 @@ async function playSilenceDemo(btn) {
 const esc = (s) => String(s).replace(/[<&]/g, (ch) => (ch === '<' ? '&lt;' : '&amp;'));
 function rowHtml(r) {
   const today = r.today ? `<button class="today" data-today="${r.today}">&#9654; Today: placeholder ${r.today}</button>` : '<span class="none">Today: none</span>';
+  // #213: cues wired into the game: the chosen clip and what triggers it, positioned at the creature.
+  const inGame = r.inGame ? `<div class="ingame"><b>In the game (#213):</b> <button data-file="${r.inGame.file}">&#9654; ${esc(r.cands.find((c) => c.file === r.inGame.file)?.label ?? r.inGame.file)}</button> ${esc(r.inGame.trigger)}; played at the creature, panned toward it, duller behind you.</div>` : '';
   const cands = r.cands.map((c) => `<button data-file="${c.file}">&#9654; ${esc(c.label)}${r.kind === 'bed' ? ' (loop)' : ''}</button>`).join('');
   const srcKeys = [...new Set(r.cands.flatMap((c) => c.src))];
   const src = r.cands.length
@@ -165,6 +167,7 @@ function rowHtml(r) {
     <div>
       <h2><span class="tier ${r.tier}">${r.tier}</span>${esc(r.title)}</h2>
       <div class="meta"><b>Plays at:</b> ${esc(r.where)} · <b>Trigger:</b> ${esc(r.trigger)}</div>
+      ${inGame}
       <div class="btns">${today}${cands}${demo}</div>
       ${extra}
       <div class="src">${src}</div>

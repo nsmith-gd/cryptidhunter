@@ -1,0 +1,121 @@
+{
+  "base": {
+    "mean": 20.4,
+    "warm": 417,
+    "cold": 87,
+    "sig": 320032280,
+    "info": {
+      "frame": 484,
+      "calls": 39,
+      "triangles": 19798,
+      "points": 0,
+      "lines": 72
+    }
+  },
+  "camStats": {
+    "after1": {
+      "mean": 20.4,
+      "warm": 417,
+      "cold": 87,
+      "sig": 320032280,
+      "info": {
+        "frame": 48,
+        "calls": 39,
+        "triangles": 19798,
+        "points": 0,
+        "lines": 72
+      }
+    },
+    "after2": {
+      "mean": 26.4,
+      "warm": 1105,
+      "cold": 12,
+      "sig": 844814356,
+      "info": {
+        "frame": 104,
+        "calls": 33,
+        "triangles": 19652,
+        "points": 0,
+        "lines": 36
+      }
+    },
+    "after3": {
+      "mean": 21,
+      "warm": 23,
+      "cold": 754,
+      "sig": 947215600,
+      "info": {
+        "frame": 158,
+        "calls": 38,
+        "triangles": 19514,
+        "points": 0,
+        "lines": 0
+      }
+    },
+    "after4": {
+      "mean": 21.5,
+      "warm": 378,
+      "cold": 58,
+      "sig": 953749126,
+      "info": {
+        "frame": 212,
+        "calls": 72,
+        "triangles": 21006,
+        "points": 0,
+        "lines": 0
+      }
+    },
+    "before1": {
+      "mean": 22.8,
+      "warm": 1255,
+      "cold": 87,
+      "sig": 354272148,
+      "info": {
+        "frame": 268,
+        "calls": 32,
+        "triangles": 2910,
+        "points": 0,
+        "lines": 72
+      }
+    },
+    "before2": {
+      "mean": 29.9,
+      "warm": 1537,
+      "cold": 0,
+      "sig": 338497484,
+      "info": {
+        "frame": 322,
+        "calls": 26,
+        "triangles": 2764,
+        "points": 0,
+        "lines": 36
+      }
+    },
+    "before3": {
+      "mean": 23.8,
+      "warm": 433,
+      "cold": 713,
+      "sig": 491563524,
+      "info": {
+        "frame": 376,
+        "calls": 31,
+        "triangles": 2626,
+        "points": 0,
+        "lines": 0
+      }
+    },
+    "before4": {
+      "mean": 24.1,
+      "warm": 833,
+      "cold": 0,
+      "sig": 255463840,
+      "info": {
+        "frame": 430,
+        "calls": 66,
+        "triangles": 4226,
+        "points": 0,
+        "lines": 0
+      }
+    }
+  }
+}
