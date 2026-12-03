@@ -1,0 +1,389 @@
+{
+ "pump-passage": {
+  "state": {
+   "pump-passage": "done",
+   "culvert": "ready",
+   "east-passage": "ready"
+  },
+  "line": "builds (#268) pump-passage done · culvert ready · east-passage ready",
+  "trace": [
+   {
+    "t": 12.12,
+    "type": "tension-build",
+    "build": "pump-passage",
+    "stage": "start",
+    "share": 0.13
+   },
+   {
+    "t": 18.53,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-deep",
+    "mode": "creep",
+    "m": 56,
+    "gain": 0.56,
+    "cut": 1189,
+    "side": "behind you",
+    "how": "far off, around the corner",
+    "caption": "slow breathing, far off, around the corner: behind you",
+    "at": {
+     "x": 2,
+     "z": -90
+    },
+    "from": {
+     "x": 36.7,
+     "z": -54
+    },
+    "build": "pump-passage"
+   },
+   {
+    "t": 26.52,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-slow",
+    "mode": "creep",
+    "m": 40,
+    "gain": 0.64,
+    "cut": 1682,
+    "side": "behind you",
+    "how": "around the corner",
+    "caption": "slow breathing, around the corner: behind you",
+    "at": {
+     "x": 2,
+     "z": -62
+    },
+    "from": {
+     "x": 11.5,
+     "z": -54
+    },
+    "build": "pump-passage"
+   },
+   {
+    "t": 31.32,
+    "type": "tension-build",
+    "build": "pump-passage",
+    "stage": "knock",
+    "played": true,
+    "at": {
+     "x": -74,
+     "z": -54
+    },
+    "dist": 40
+   },
+   {
+    "t": 33.88,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "exhale-wet",
+    "mode": "creep",
+    "m": 24,
+    "gain": 0.72,
+    "cut": 2378,
+    "side": "behind you",
+    "how": "down the passage",
+    "caption": "a low wet exhale, down the passage: behind you",
+    "at": {
+     "x": -14,
+     "z": -54
+    },
+    "from": {
+     "x": -12.5,
+     "z": -54
+    },
+    "build": "pump-passage"
+   },
+   {
+    "t": 40.28,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-slow",
+    "mode": "linger",
+    "m": 12,
+    "gain": 0.71,
+    "cut": 6063,
+    "side": "behind you",
+    "how": "down the passage",
+    "caption": "slow breathing, down the passage: behind you",
+    "at": {
+     "x": -30,
+     "z": -54
+    },
+    "from": {
+     "x": -31.8,
+     "z": -54
+    },
+    "build": "pump-passage"
+   },
+   {
+    "t": 44.13,
+    "type": "tension-build",
+    "build": "pump-passage",
+    "stage": "peak"
+   },
+   {
+    "t": 49.65,
+    "type": "tension-build",
+    "build": "pump-passage",
+    "stage": "release"
+   }
+  ]
+ },
+ "culvert": {
+  "state": {
+   "pump-passage": "ready",
+   "culvert": "done",
+   "east-passage": "ready"
+  },
+  "line": "builds (#268) pump-passage ready · culvert done · east-passage ready",
+  "trace": [
+   {
+    "t": 2.38,
+    "type": "tension-build",
+    "build": "culvert",
+    "stage": "start",
+    "share": 0.06
+   },
+   {
+    "t": 7.2,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-deep",
+    "mode": "creep",
+    "m": 56,
+    "gain": 0.56,
+    "cut": 1189,
+    "side": "behind you",
+    "how": "far down the passage",
+    "caption": "slow breathing, far down the passage: behind you",
+    "at": {
+     "x": -70,
+     "z": -46
+    },
+    "from": {
+     "x": -70,
+     "z": -45.7
+    },
+    "build": "culvert"
+   },
+   {
+    "t": 13.18,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-slow",
+    "mode": "creep",
+    "m": 40,
+    "gain": 0.64,
+    "cut": 1682,
+    "side": "behind you",
+    "how": "far down the passage",
+    "caption": "slow breathing, far down the passage: behind you",
+    "at": {
+     "x": -70,
+     "z": -22
+    },
+    "from": {
+     "x": -70,
+     "z": -22.8
+    },
+    "build": "culvert"
+   },
+   {
+    "t": 16.78,
+    "type": "tension-build",
+    "build": "culvert",
+    "stage": "knock",
+    "played": true,
+    "at": {
+     "x": -58,
+     "z": 50
+    },
+    "dist": 31
+   },
+   {
+    "t": 18.72,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "exhale-wet",
+    "mode": "creep",
+    "m": 24,
+    "gain": 0.72,
+    "cut": 2378,
+    "side": "behind you",
+    "how": "down the passage",
+    "caption": "a low wet exhale, down the passage: behind you",
+    "at": {
+     "x": -70,
+     "z": -2
+    },
+    "from": {
+     "x": -70,
+     "z": -0.4
+    },
+    "build": "culvert"
+   },
+   {
+    "t": 23.52,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-slow",
+    "mode": "linger",
+    "m": 12,
+    "gain": 0.71,
+    "cut": 6063,
+    "side": "behind you",
+    "how": "down the passage",
+    "caption": "slow breathing, down the passage: behind you",
+    "at": {
+     "x": -70,
+     "z": 18
+    },
+    "from": {
+     "x": -70,
+     "z": 17.1
+    },
+    "build": "culvert"
+   },
+   {
+    "t": 26.4,
+    "type": "tension-build",
+    "build": "culvert",
+    "stage": "peak"
+   },
+   {
+    "t": 31.92,
+    "type": "tension-build",
+    "build": "culvert",
+    "stage": "release"
+   }
+  ]
+ },
+ "east-passage": {
+  "state": {
+   "pump-passage": "ready",
+   "culvert": "ready",
+   "east-passage": "done"
+  },
+  "line": "builds (#268) pump-passage ready · culvert ready · east-passage done",
+  "trace": [
+   {
+    "t": 15.58,
+    "type": "tension-build",
+    "build": "east-passage",
+    "stage": "start",
+    "share": 0.14
+   },
+   {
+    "t": 21.2,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-deep",
+    "mode": "creep",
+    "m": 56,
+    "gain": 0.56,
+    "cut": 1189,
+    "side": "behind you",
+    "how": "far off, around the corner",
+    "caption": "slow breathing, far off, around the corner: behind you",
+    "at": {
+     "x": 2,
+     "z": -86
+    },
+    "from": {
+     "x": -29.6,
+     "z": -54
+    },
+    "build": "east-passage"
+   },
+   {
+    "t": 28.18,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-slow",
+    "mode": "creep",
+    "m": 40,
+    "gain": 0.64,
+    "cut": 1682,
+    "side": "behind you",
+    "how": "around the corner",
+    "caption": "slow breathing, around the corner: behind you",
+    "at": {
+     "x": 2,
+     "z": -62
+    },
+    "from": {
+     "x": -5.5,
+     "z": -54
+    },
+    "build": "east-passage"
+   },
+   {
+    "t": 32.38,
+    "type": "tension-build",
+    "build": "east-passage",
+    "stage": "knock",
+    "played": true,
+    "at": {
+     "x": 74,
+     "z": -58
+    },
+    "dist": 35
+   },
+   {
+    "t": 34.63,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "exhale-wet",
+    "mode": "creep",
+    "m": 24,
+    "gain": 0.72,
+    "cut": 2378,
+    "side": "behind you",
+    "how": "down the passage",
+    "caption": "a low wet exhale, down the passage: behind you",
+    "at": {
+     "x": 18,
+     "z": -54
+    },
+    "from": {
+     "x": 17.8,
+     "z": -54
+    },
+    "build": "east-passage"
+   },
+   {
+    "t": 40.23,
+    "type": "creature-presence",
+    "source": "creature",
+    "sound": "breath-slow",
+    "mode": "linger",
+    "m": 12,
+    "gain": 0.71,
+    "cut": 6063,
+    "side": "behind you",
+    "how": "down the passage",
+    "caption": "slow breathing, down the passage: behind you",
+    "at": {
+     "x": 38,
+     "z": -54
+    },
+    "from": {
+     "x": 36.2,
+     "z": -54
+    },
+    "build": "east-passage"
+   },
+   {
+    "t": 43.6,
+    "type": "tension-build",
+    "build": "east-passage",
+    "stage": "peak"
+   },
+   {
+    "t": 49.12,
+    "type": "tension-build",
+    "build": "east-passage",
+    "stage": "release"
+   }
+  ]
+ }
+}

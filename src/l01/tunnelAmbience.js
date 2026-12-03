@@ -26,6 +26,7 @@ export class TunnelAmbience {
   constructor({ sound, rand = Math.random, synth = {}, gate = null }) {
     this.sound = sound; this.rand = rand; this.synth = synth; this.gate = gate;   // #273 gate: the calm-in (calmIn.js)
     this.nextDrip = 1; this.drips = 0; this.scheduled = 0; this.dense = false;
+    this.dripGapScale = 1;   // #268 a tension build thins the drips out (gaps up to this many times longer)
     sound.whenReady(() => { sound.load(AMBIENCE.roomTone.cue, AMBIENCE.roomTone.file); sound.load(AMBIENCE.drips.cue, AMBIENCE.drips.file); });
   }
   /** pos: the player's position; down: past the stair (room tone on). */
@@ -37,7 +38,7 @@ export class TunnelAmbience {
     const D = AMBIENCE.drips, lerp = (a, t) => a[0] + (a[1] - a[0]) * t;
     this.dense = dripDense(pos);
     if ((this.nextDrip -= dt) > 0) return;
-    this.nextDrip = lerp(this.dense ? D.denseGap : D.gap, this.rand()); this.scheduled++;
+    this.nextDrip = lerp(this.dense ? D.denseGap : D.gap, this.rand()) * this.dripGapScale; this.scheduled++;
     if (this.gate && !this.gate.allow(this.rand)) { this.held = (this.held ?? 0) + 1; return; }   // #273 none in the first 20 s, then gradually
     const calmGain = this.gate ? this.gate.gain() : 1;
     const a = this.rand() * Math.PI * 2, d = lerp(D.dist, this.rand());
