@@ -9,6 +9,9 @@
 // All numbers live in CREATURE_BEHAVIOUR (src/l01/creatureBehaviourTuning.js), read every tick.
 import { CREATURE_BEHAVIOUR as T, planNext, swipeHealth } from '../l01/creatureBehaviourTuning.js';
 
+// The creature brain's own events worth seeing in the gym's list (#198 stalking, the director's lunge).
+const BRAIN_EVENTS = new Set(['stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'startled', 'showing', 'lured']);
+
 export class BehaviourDriver {
   constructor(L, { rand = Math.random } = {}) {
     this.L = L; this.THREE = L.THREE; this.rand = rand;
@@ -85,6 +88,7 @@ export class BehaviourDriver {
     if (!make) return false;
     const b = make();
     if (!b) { this.log('no-room', { kind }); return false; }
+    if (b.handOff) { this.log(kind, { ...(forced ? { forced: true } : {}), by: 'creature brain' }); this.last = kind; return true; }
     this.active = { kind, variant, phase: b.phase ?? kind, t: 0, forced, ...b };
     this.log(kind, { ...(variant ? { variant } : {}), ...(forced ? { forced: true } : {}) });
     this.last = kind;
@@ -105,6 +109,9 @@ export class BehaviourDriver {
 
   tick(dt) {
     this.clock += dt;
+    const ev = this.ai.events ?? [];
+    for (let i = this.seenEvents ?? ev.length; i < ev.length; i++) if (BRAIN_EVENTS.has(ev[i].type)) { const { t, type, ...d } = ev[i]; this.log(type, d); }
+    this.seenEvents = ev.length;
     this.cooldownLeft = Math.max(0, this.cooldownLeft - dt);
     for (const d of this.debris) this.stepDebris(d, dt);
     this.debris = this.debris.filter((d) => d.life > 0 || (d.mesh.removeFromParent(), false));
@@ -126,6 +133,15 @@ export class BehaviourDriver {
 
   // ---- STALK: it follows behind you at stalkDistance and ducks away when you turn to it -------------
   stalk() {
+    const S = this.L.TUNNEL_MONSTER?.stalk;
+    if (S) {   // #198 is in: put it behind you and let the real brain stalk (footsteps, breathing, duck-away)
+      const at = this.spotAlong(this.forward().negate(), Math.max(S.follow[0], T.stalkDistance), { min: 3 });
+      if (!at) return null;
+      this.place(at.x, at.z); this.face(this.p.x, this.p.z);
+      Object.assign(this.ai, { stalkLeft: S.length[1], stalkGoalAt: -1, stalkFor: 0, revealed: true });
+      this.ai.setState('stalk', 'gym: forced stalk');
+      return { handOff: true };
+    }
     const back = this.forward().negate();
     const at = this.spotAlong(back, T.stalkDistance, { min: 3 });
     if (!at) return null;

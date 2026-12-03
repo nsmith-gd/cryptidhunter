@@ -13,6 +13,7 @@ const { creature, player, camera, fear, photo, TUNNEL_MONSTER: T, flashlight } =
 const ai = creature.ai;
 // #202: stalk, scare events, warning and bluff charge, forced from the panel or planned on their own.
 const drv = new BehaviourDriver(L);
+if (T.stalk) B.stalkDistance = T.stalk.follow[0];   // #198 is in: the slider drives its real stalk distance
 
 // Start beside the east gallery's work lamp, facing down the tunnel it lights, creature out and watching.
 const lamp = creature.lamps.find((l) => l.name === 'work-lamp:east-gallery') ?? creature.lamps[0];
@@ -79,7 +80,7 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<div class="sec">FORCE A BEHAVIOUR</div>` +
   FORCE.map(([id, label], i) => `<button data-force="${id}">${i + 1} ${label}</button>`).join('') +
   `<label><input type="checkbox" id="tc-auto" checked> plan behaviours on its own</label>` +
-  `<button id="tc-respawn">Respawn it at a vantage</button><button id="tc-fear">Reset fear</button><button id="tc-health">Reset health</button>` +
+  `<button id="tc-respawn">Respawn it at a vantage</button><button id="tc-fear">Reset fear</button><button id="tc-health">Reset health</button><button id="tc-photo">Count first photo taken (it can lunge)</button>` +
   `<div class="ro" id="tc-ro"></div>` +
   `<div class="hint">The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off or put your torch on it during the rear-up.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the torch off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
 document.body.append(panel);
@@ -92,7 +93,8 @@ document.body.append(panel);
 for (const e of panel.querySelectorAll('button, input')) { e.addEventListener('click', (ev) => ev.stopPropagation()); e.addEventListener('mousedown', (ev) => ev.stopPropagation()); }
 for (const [k, , , , , tb = T] of SLIDERS) {
   const inp = panel.querySelector(`#tc-${k}`);
-  inp.addEventListener('input', () => { tb[k] = Number(inp.value); panel.querySelector(`#tc-v-${k}`).textContent = inp.value; });
+  inp.addEventListener('input', () => { tb[k] = Number(inp.value);
+    if (k === 'stalkDistance' && T.stalk) { const w = T.stalk.follow[1] - T.stalk.follow[0]; T.stalk.follow = [tb[k], tb[k] + w]; }   // #198's real stalk: nearest distance panel.querySelector(`#tc-v-${k}`).textContent = inp.value; });
 }
 panel.querySelector('#tc-respawn').onclick = () => { const v = creature.respawnAtVantage(); L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-respawn', vantage: v || null }); };
 panel.querySelector('#tc-fear').onclick = () => { fear.value = 0; };
@@ -105,6 +107,7 @@ addEventListener('keydown', (e) => {
   const [k, v] = FORCE[i - 1][0].split(':'); drv.force(k, v ?? null); render();
 });
 panel.querySelector('#tc-auto').onchange = (e) => { drv.auto = e.target.checked; };
+panel.querySelector('#tc-photo').onclick = (e) => { creature.photographed(); e.target.textContent = 'First photo counted: rush it and it lunges'; };
 
 const yn = (b) => (b ? '<span class="yes">yes</span>' : 'no');
 const ro = panel.querySelector('#tc-ro');
@@ -127,7 +130,7 @@ function render() {
     `watching you    ${yn(creature.watching)}\n` +
     `you're in light ${yn(creature.playerInLight)}${creature.playerInLight ? ` · still ${creature.stillTime.toFixed(1)} s` : ''}\n` +
     `torch           ${flashlight.on ? 'on' : 'off'}${flashlight.on && creature.inView ? ' · on it' : ''}\n` +
-    `health          ${Math.round(L.health)} (floor ${B.healthFloor})\n` +
+    `health          ${Math.round(L.health)} (floor ${B.healthFloor})${creature.firstPhoto ? '' : ' · no lunges before your first photo'}\n` +
     `fear            ${Math.round(fear.value)}${fear.reasons?.length ? ' · ' + fear.reasons.join(', ') : ''}\n` +
     `last photo      ${lastGrade()}\n` +
     `<span class="sec">LAST 10 EVENTS</span>\n<span class="ev">` + (drv.events.slice().reverse().map((e) => `${e.t.toFixed(1).padStart(6)}  ${e.type}${fmt(e)}${e.forced ? " (forced)" : ""}`).join('\n') || '  none yet') + '</span>';
