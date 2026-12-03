@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import { LOOK, lookMaterial } from '../art/look.js';
+import { pixelTexture } from '../art/pixelTex.js';
+
+// Cabbagetown Sewers, round 3 (#220): a row of caged service lamps along the tunnels, one every 6-10 m on
+// alternating walls, so a corridor has rhythm and steps back in depth. Each lamp lays a posterised sodium
+// pool on the surfaces it reaches: rings of #f0b040 -> #c89a20 -> #8a6010 -> ambient on the wall beside it
+// (a wall wash), the floor under it and the vault above. That shading is a material patch on the brick,
+// floor and vault (the nearest LAMPS.max lamps to the camera), not three.js lights: it only colours the
+// picture. No Light objects are added, so the light pools (fear, "in light", the lure), the photo meter
+// and the creature's senses are exactly as before.
+
+export const LAMPS = {
+  spacing: 7,          // metres between lamps along a run (6-10 m)
+  clearOf: 3,          // keep this far from the beat lights (their own pools carry those spaces)
+  height: 2.3,         // lamp height on the wall
+  radius: 3.0,         // reach of the pool
+  strength: 5,      // how hard the rings warm the surface (pre tone map)
+  dead: 4,             // every 4th lamp is dead (a dark bulb, no pool): a dying service line
+  max: 48,             // lamps shaded at once (nearest the camera)
+  rings: ['#8a6010', '#c89a20', '#f0b040'],   // outer -> inner
+};
+
+/** Pick lamp spots along the walls. Pure. walls: [{a,b,n,floor}], avoid: [{x,z}] beat-light spots. */
+export function pickLamps(walls, { avoid = [], spacing = LAMPS.spacing, clearOf = LAMPS.clearOf, dead = LAMPS.dead } = {}) {
+  const segs = walls.filter((w) => w.floor === 0)
+    .map((w) => ({ x: (w.a[0] + w.b[0]) / 2, z: (w.a[1] + w.b[1]) / 2, n: w.n }))
+    .sort((p, q) => p.z - q.z || p.x - q.x);
+  const out = [];
+  for (const s of segs) {
+    // Alternate walls: a lamp goes on a wall only where its cell's parity says so, then spacing thins it.
+    if (avoid.some((a) => Math.hypot(a.x - s.x, a.z - s.z) < clearOf)) continue;
+    if (out.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < spacing)) continue;
+    out.push({ x: s.x + s.n[0] * 0.2, z: s.z + s.n[2] * 0.2, n: s.n, on: true });
+  }
+  out.forEach((l, i) => { l.on = (i % dead) !== dead - 1; });
+  return out;
+}
+
+/** Cage texture, 16 x 16 (64 texels/m on a 0.25 m cage): dark wire bars with a lit 1-texel edge. */
+function cageTexture() {
+  return pixelTexture('sewer-lamp-cage-r3', 16, 16, (g, px) => {
+    g.clearRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (const x of [0, 5, 10, 15]) { px(x, y, '#2a2a40'); if (x < 15) px(x + 1, y, '#6a6880'); }
+    for (let x = 0; x < 16; x++) for (const y of [0, 7, 15]) { px(x, y, '#2a2a40'); }
+  }, { seed: 2201, alpha: true });
+}
+
+/** Patch a MeshStandardMaterial so the lamps' rings shade it. Shares one uniform block across materials. */
+function patchMaterial(mat, U) {
+  if (mat.userData.lampRings) return;
+  mat.userData.lampRings = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    Object.assign(sh.uniforms, U);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform int uLampN; uniform vec4 uLamps[${LAMPS.max}]; uniform vec3 uRing[3]; uniform float uLampK;
+float lampBayer(vec2 p) { int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0)); int i = x + y * 4;
+  float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.;
+  for (int k = 0; k < 16; k++) if (k == i) return (b[k] + 0.5) / 16.0; return 0.5; }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{
+  vec3 P = -vViewPosition; float best = 0.0; float facing = 0.0;
+  for (int i = 0; i < ${LAMPS.max}; i++) {
+    if (i >= uLampN) break;
+    vec3 L = uLamps[i].xyz - P; float d = length(L) / uLamps[i].w;
+    if (d < 1.0) { float k = 1.0 - d; if (k > best) { best = k; facing = dot(normal, L / max(length(L), 1e-4)); } }
+  }
+  if (best > 0.0) {
+    float ring = floor(best * 3.0 + (lampBayer(gl_FragCoord.xy) - 0.5) * 0.7);   // 0..2: posterised, dithered edges
+    if (ring >= 0.0) {
+      vec3 rc = ring >= 2.0 ? uRing[2] : ring >= 1.0 ? uRing[1] : uRing[0];
+      float f = facing > 0.35 ? 1.0 : facing > -0.05 ? 0.55 : 0.25;           // faces turned toward the lamp warm most
+      reflectedLight.directDiffuse += diffuseColor.rgb * rc * uLampK * f * (ring >= 2.0 ? 1.0 : ring >= 1.0 ? 0.5 : 0.22);   // hard steps
+    }
+  }
+}`);
+  };
+  const key = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => `${key ? key() : ''}lamp-rings-${LAMPS.max}`;
+  mat.needsUpdate = true;
+}
+
+/**
+ * Build the lamp row. map: the tunnel map (map.art.wallSegs, map.art.materials). avoid: beat-light spots.
+ * Returns { lamps, group, update(camera) } - call update once per frame before the draw.
+ */
+export function buildLampRhythm(scene, { map, avoid = [] }) {
+  const lamps = pickLamps(map.art.wallSegs, { avoid });
+  const group = new THREE.Group(); group.name = 'sewer:lamp-row';
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+  const bracket = [], cage = [], bulbOn = [], bulbOff = [];
+  for (const l of lamps) {
+    q.setFromAxisAngle(up, Math.atan2(l.n[0], l.n[2]));
+    bracket.push(m4.compose(v.set(l.x - l.n[0] * 0.1, LAMPS.height + 0.2, l.z - l.n[2] * 0.1), q, s).clone());
+    cage.push(m4.compose(v.set(l.x, LAMPS.height, l.z), q, s).clone());
+    (l.on ? bulbOn : bulbOff).push(m4.compose(v.set(l.x, LAMPS.height, l.z), q, s).clone());
+  }
+  const inst = (geo, mat, list, name) => {
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(geo, mat, list.length); im.name = name;
+    list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; group.add(im);
+  };
+  inst(new THREE.BoxGeometry(0.06, 0.06, 0.3), lookMaterial({ kind: 'metal', color: '#3a3a48' }), bracket, 'sewer:lamp-bracket');
+  const cageMat = lookMaterial({ kind: 'metal', color: '#ffffff', map: cageTexture() }); cageMat.alphaTest = 0.5; cageMat.side = THREE.DoubleSide;
+  inst(new THREE.CylinderGeometry(0.1, 0.12, 0.24, 8, 1, false), cageMat, cage, 'sewer:lamp-cage');
+  inst(new THREE.SphereGeometry(0.06, 8, 4), new THREE.MeshBasicMaterial({ color: LOOK.palette.warmHot.hex, toneMapped: false }), bulbOn, 'sewer:lamp-bulb');
+  inst(new THREE.SphereGeometry(0.06, 8, 4), lookMaterial({ color: '#3a2a1a' }), bulbOff, 'sewer:lamp-bulb-dead');
+  scene.add(group);
+
+  const lit = lamps.filter((l) => l.on).map((l) => new THREE.Vector3(l.x, LAMPS.height, l.z));
+  const U = {
+    uLampN: { value: 0 }, uLampK: { value: LAMPS.strength },
+    uLamps: { value: Array.from({ length: LAMPS.max }, () => new THREE.Vector4()) },
+    uRing: { value: LAMPS.rings.map((c) => new THREE.Color(c)) },
+  };
+  for (const m of Object.values(map.art.materials)) patchMaterial(m, U);
+  const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
+  return {
+    lamps, group, uniforms: U,
+    /** The nearest lamps to the camera, in view space, for this frame's draw. */
+    update(camera) {
+      camera.updateMatrixWorld(); inv.copy(camera.matrixWorld).invert(); const cp = camera.getWorldPosition(new THREE.Vector3());
+      const near = lit.map((p) => [p, p.distanceToSquared(cp)]).sort((a, b) => a[1] - b[1]).slice(0, LAMPS.max);
+      near.forEach(([p], i) => { tmp.copy(p).applyMatrix4(inv); U.uLamps.value[i].set(tmp.x, tmp.y, tmp.z, LAMPS.radius); });
+      U.uLampN.value = near.length;
+    },
+  };
+}

@@ -18,10 +18,11 @@ import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 // meter and the creature's beam check only ever see the gameplay lights, exactly as before.
 
 export const ATMOSPHERE = {
-  exposure: 3.6,
-  fill: 2.2,                                                         // look-only multiplier on the sewer ambient while the frame draws                                                     // a touch more than #216's 2.8: night values, not black
-  torch: { boost: 1.7, color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
-  fog: { color: '#0c0b1e', density: 0.05 },                         // far ends dissolve to the night floor
+  exposure: 2.8,                                                     // #220: back to #216's 2.8 (darker is scarier)
+  fill: 1,                                                           // #220: no extra fill; the lamps and practicals light the walls, the rest falls to #141a40
+  torch: { boost: 0.45,  // #220: the hotspot on a pale wall tops out near #c8a888 (was 1.7)
+    color: LOOK.light.flashlight.color, outerDeg: LOOK.light.flashlight.outerDeg, innerDeg: LOOK.light.flashlight.innerDeg },
+  fog: { color: '#141a40', density: 0.045 },                        // far ends dissolve to the ultramarine shadow (#220: bible haze)
   collapse: { color: '#b8c8f0', intensity: 30, distance: 11, angleDeg: 14, shaft: 0.16 },   // cold daylight through the rubble
   junctionLamp: { cell: { x: 32, y: 12 }, color: '#f0b040', intensity: 12, distance: 10, decay: 1.8 },   // the dying work lamp behind the junction
   exit: { color: '#c8d8ff' },                                        // the exit shaft's sky light, recoloured to cold daylight
@@ -87,8 +88,11 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
   const torch = flashlight?.light, saved = {};
 
   let collapsed = false, t = 0, flick = 0, nextFlick = 4;
+  const dims = [];                         // [light, k]: gameplay lights drawn dimmer (look only, #220)
   return {
     root, lights, shaft, lampCone, junctionLamp: jl,
+    /** Draw a gameplay light at k x its intensity (only while the frame draws; the sim keeps its real value). */
+    dim(light, k) { if (light) dims.push([light, k, 0]); },
     /** Per frame: the dying lamp's stutter; the collapse shaft once the stair has fallen in. */
     update(dt, { collapsed: c = collapsed } = {}) {
       collapsed = c; t += dt;
@@ -100,6 +104,7 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
     },
     /** Just before the draw: switch on the look-only lights and the torch's look cone. */
     show() {
+      for (const d of dims) { d[2] = d[0].intensity; d[0].intensity *= d[1]; }
       if (ambient) { saved.fill = ambient.intensity; ambient.intensity *= A.fill; }
       for (const l of lights) l.visible = true;
       collapseLight.visible = collapsed; shaft.visible = collapsed;
@@ -111,6 +116,7 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
     },
     /** Straight after the draw: back to the gameplay lights only. */
     hide() {
+      for (const d of dims) d[0].intensity = d[2];
       if (ambient && saved.fill != null) { ambient.intensity = saved.fill; saved.fill = null; }
       for (const l of lights) l.visible = false;
       shaft.visible = false; lampCone.visible = false;

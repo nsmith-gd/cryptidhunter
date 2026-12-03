@@ -1,3 +1,4 @@
+import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
@@ -149,6 +150,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   root.add(walls.mesh(brick, 'l01-walls'), floors.mesh(floorMat, 'l01-floor'), vault.mesh(vaultMat, 'l01-vault'));
   // Set dressing (#216): conduit, junction boxes, puddles, litter. Visual only, its own seed (never the game's streams).
   dressSewers(root, { walls: wallSegs.filter((w) => w.floor === 0), floors: floorCells, rand: makeRng(216) });
+  dressSewersR3(root, { walls: wallSegs, rand: makeRng(220), cell: CELL, ceiling: CEILING });   // #220: haunches, pipe bundles, trays, signs, valves, rust
 
   // ---- flooded culvert water ----
   const wShallow = new Batch(), wDeep = new Batch();
@@ -208,7 +210,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
   // Landmark 3: the grate (a shaft up to an iron street grate; amber streetlight falls through it).
   {
     const c = PLACES.grate, p = at(c), shaftH = 9;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), new THREE.MeshStandardMaterial({ map: brickTexture(), side: THREE.BackSide, roughness: 1 }));
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), new THREE.MeshStandardMaterial({ map: sewerBrickTexture(), side: THREE.BackSide, roughness: 1 }));
     shaft.position.set(p.x, CEILING + shaftH / 2, p.z); shaft.name = 'landmark:grate-shaft';
     const grate = new THREE.Group(); grate.name = 'landmark:grate';
     for (let i = -4; i <= 4; i++) {
@@ -248,7 +250,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
     for (const sx of [-0.35, 0.35]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, CEILING + shaftH, 0.06), rust); rail.position.set(sx, (CEILING + shaftH) / 2, 0); ladder.add(rail); }
     for (let y = 0.3; y < CEILING + shaftH; y += 0.35) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.04), rust); rung.position.set(0, y, 0); ladder.add(rung); }
     ladder.position.copy(wp); ladder.rotation.y = rotY;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), new THREE.MeshStandardMaterial({ map: brickTexture(), side: THREE.BackSide, roughness: 1 }));
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), new THREE.MeshStandardMaterial({ map: sewerBrickTexture(), side: THREE.BackSide, roughness: 1 }));
     shaft.position.set(p.x, CEILING + shaftH / 2, p.z);
     const sky = new THREE.SpotLight(0x9fb8ff, 8, 18, 0.5, 0.7, 1.3);
     sky.position.set(p.x, CEILING + shaftH, p.z); sky.target.position.set(p.x, 0, p.z - 1);
@@ -314,6 +316,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true } = {}) {
 
   return {
     root, colliders, props, heat, surfaceAt, heightAt, speedAt, cellAt,
+    art: { wallSegs, floorCells, materials: { brick, floor: floorMat, vault: vaultMat } },   // #220: the lamp rhythm shades these
     playerStart: { ...at(PLACES.start), yaw: Math.PI },       // facing south, down the tunnel
     environment: { background: 0x020203, fog: { color: 0x020203, near: 3, far: 26 }, airTemp: 8 },
     /** Make the entrance collapse now (the first-attempt event). */
