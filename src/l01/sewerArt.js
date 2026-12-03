@@ -428,10 +428,10 @@ function encode(hex) {
   e = rgbHex(throughPost(hex).map(enc)); encodeCache.set(hex, e); return e;
 }
 export function sewerMuralTextureR9() {
-  return pixelTexture('sewer-mural-r9', 384, 192, (g, px, r, W, H) => {
+  return pixelTexture('sewer-mural-r12', 384, 192, (g, px, r, W, H) => {
     const out = new Array(W * H).fill(null), put = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = c; };
     const wall = ['#1e1630', '#2a1a3a', '#3a2a1a'], sky = ['#1a1838', '#22203e', '#2a2440'], water = ['#141a40', '#1a2048', '#22284e'];
-    const reed = ['#1e2418', '#2a3220', '#3a4226'], herB = ['#5a4a3a', '#8a7458', '#b09870'], herHi = '#c8a888', feather = '#3a2814', ink = '#141226', ochre = ['#8a6010', '#c89a20'];
+    const reed = ['#1e2418', '#2a3220', '#3a4226'], herB = ['#6a5028', '#a08048', '#c8a868'], herHi = '#c8a868', feather = '#3a2814', ink = '#141226', ochre = ['#8a6010', '#c89a20'];
     const horizon = 128, cx = 184, cy = 88;
     // The painting's ground: sky bands, river bands, ripple strokes; a dull moon.
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(x, y, y < horizon ? sky[band(1 - y / horizon, 3, x, y, 0.25)] : water[band(1 - (y - horizon) / (H - horizon), 3, x, y, 0.25)]);
@@ -455,6 +455,8 @@ export function sewerMuralTextureR9() {
       const v = 0.55 - (y - cy) / 70 + (x - cx) / 170 - (inTail(x, y) && !inBody(x, y) ? 0.3 : 0);   // lit from the upper right
       put(x, y, herB[band(Math.max(0, Math.min(0.99, v)), 3, x, y, 0.3)]);
     }
+    const isHeron = new Uint8Array(W * H);   // #280: the heron keeps its own ramp; the light rings only tint the ground
+    for (let y = 0; y < horizon + 10; y++) for (let x = 90; x < 260; x++) if (heron(x, y)) isHeron[y * W + x] = 1;
     for (let y = 1; y < horizon + 10; y++) for (let x = 90; x < 260; x++) if (!heron(x, y) && (heron(x + 1, y) || heron(x - 1, y) || heron(x, y + 1) || heron(x, y - 1))) put(x, y, ink);
     // Feathers: rows of 1-texel #3a2814 strokes over the wing and the breast, the plume and a lit back edge.
     for (let row = 0; row < 5; row++) for (let k = 0; k < 9; k++) {
@@ -475,12 +477,23 @@ export function sewerMuralTextureR9() {
     // The light: the cone's ellipse round the heron in 4 rings; outside it the paint sinks toward the dark wall.
     const RINGS = [['#f0b040', 0.42, 1.05], ['#c89a20', 0.62, 0.95], ['#8a6010', 0.82, 0.8], ['#3a2a1a', 1.0, 0.62]];   // [tint, radius, value]
     const ex = cx + 6, ey = cy - 18, rx = 150, ry = 92;
+    // #280 (critic r11: the backing outside the light was a #2e2a3e/#3a3448 checker): flat lime plaster in three
+    // bands, lighter toward the bulb at the top, with blocky 3-8 texel peel showing the brick behind (a dark face, a
+    // #6a2a1a lip along each patch's top edge).
+    const PLASTER = ['#221a30', '#2a2238', '#322a40'];
+    const peel = new Uint8Array(W * H);
+    for (let i = 0; i < 26; i++) {
+      const px0 = Math.floor(r() * W), py0 = Math.floor(r() * H), pw = 3 + Math.floor(r() * 6), ph = 2 + Math.floor(r() * 4);
+      for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) if (px0 + x < W && py0 + y < H) peel[(py0 + y) * W + px0 + x] = y === 0 ? 2 : 1;
+    }
+    const plaster = (x, y) => peel[y * W + x] === 2 ? '#6a2a1a' : peel[y * W + x] ? '#3a1a2a' : PLASTER[2 - band(y / H, 3, x, y, 0.3)];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const c = out[y * W + x]; if (!c) continue;
       const d = Math.hypot((x - ex) / rx, (y - ey) / ry) + (bayer(x, y) - 0.5) * 0.05;
       const ring = RINGS.findIndex((q) => d < q[1]);
       let rgb = hexRGB(c);
-      if (ring < 0) { const wv = hexRGB(wall[(x >> 3) + (y >> 3) & 1 ? 1 : 0]); rgb = rgb.map((v, i) => v * 0.35 + wv[i] * 0.5); }
+      if (ring < 0) { const wv = hexRGB(plaster(x, y)); rgb = rgb.map((v, i) => v * 0.2 + wv[i] * 0.8); }
+      else if (isHeron[y * W + x] && ring < 3) { if (ring === 2) rgb = rgb.map((v) => v * 0.85); }
       else { const [tint, , val] = RINGS[ring], t = hexRGB(tint), mix = ring === 3 ? 0.25 : 0.18; rgb = rgb.map((v, i) => v * val * (1 - mix) + t[i] * mix); }
       const lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2], cap = 0.2126 * 200 + 0.7152 * 168 + 0.0722 * 136;   // never above #c8a888
       if (lum > cap) rgb = rgb.map((v) => v * cap / lum);

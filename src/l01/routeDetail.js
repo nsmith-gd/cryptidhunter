@@ -67,12 +67,18 @@ function calciteTexture() {   // 8 x 16: the straws, banded calcite with a wet t
     }
   }, { seed: 2593 });
 }
+// #280 (critic r11: the start ceiling stain read as a #c0b8d0/#3a3a5a checkerboard): a solid blotch built from
+// 2-6 texel blocks, #8a88a8 at the heart -> #6a6880 -> #4a4a6a, dithered only in its outer 1-2 texels.
 function crustTexture() {   // 32 x 32 alpha: the calcite crust on the vault round the straws
-  return pixelTexture('t259-crust', 32, 32, (g, px, r, w, h) => {
+  return pixelTexture('t280-crust', 32, 32, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
+    const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], by = (x, y) => (B[(x & 3) + (y & 3) * 4] + 0.5) / 16;
+    const lump = Array.from({ length: 64 }, () => r());          // a 3-texel-block wobble on the outline
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const d = Math.hypot(x - 16, y - 16) / 16 + (r() - 0.5) * 0.18;
-      if (d < 1 && dith(x, y, 1.15 - d)) px(x, y, d < 0.35 ? '#e0dcd0' : d < 0.65 ? '#c8c0b0' : '#8a8a78');
+      const d = Math.hypot(x - 16, y - 16) / 15 + (lump[((x / 4) | 0) + ((y / 4) | 0) * 8] - 0.5) * 0.22;
+      if (d >= 1) continue;
+      if (d > 0.88 && by(x, y) > (1 - d) / 0.12) continue;        // the Bayer edge, 1-2 texels wide
+      px(x, y, d < 0.4 ? '#8a88a8' : d < 0.7 ? '#6a6880' : '#4a4a6a');
     }
   }, { seed: 2594, alpha: true });
 }
