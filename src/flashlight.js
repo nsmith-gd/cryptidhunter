@@ -27,23 +27,23 @@ export class Flashlight {
     this.batteryLife = FLASHLIGHT.batteryLife;   // seconds per battery (shop upgrade)
     this.spares = FLASHLIGHT.startSpares;
     this.on = true;
-    this.light.visible = this.on;
+    this.lit = this.on; this.light.visible = true;   // #238: always in the scene; setLit() turns it on and off
     this.t = 0;
     addEventListener('keydown', (e) => {
       if (!input.locked || e.repeat) return;
       if (e.code === 'KeyF') this.toggle();
-      if (e.code === 'KeyR') { const dead = this.battery <= 0; if (this.swapBattery()) { if (dead) { this.on = true; this.light.visible = true; } clickSound('swap'); this.changed(); } }
+      if (e.code === 'KeyR') { const dead = this.battery <= 0; if (this.swapBattery()) { if (dead) { this.on = true; this.setLit(true); } clickSound('swap'); this.changed(); } }
     });
   }
 
   toggle() {
     if (!this.on && this.battery <= 0) {
       // Flat battery: F swaps in a spare if you have one, so the light always comes back on.
-      if (this.swapBattery()) { this.swappedByF = true; this.on = true; this.light.visible = true; clickSound('swap'); this.changed(); return; }
+      if (this.swapBattery()) { this.swappedByF = true; this.on = true; this.setLit(true); clickSound('swap'); this.changed(); return; }
       clickSound('dead'); this.changed('dead'); return;   // dead and no spare: a dull clack, nothing happens
     }
     this.on = !this.on;
-    this.light.visible = this.on;
+    this.setLit(this.on);
     clickSound(this.on ? 'on' : 'off');
     this.changed();
   }
@@ -73,7 +73,7 @@ export class Flashlight {
       this.battery = Math.max(0, this.battery - dt / this.batteryLife);
       if (this.battery === 0) { this.on = false; clickSound('dead'); this.changed('ran-out'); }
     }
-    this.light.visible = this.on;
+    this.setLit(this.on);
     // Low battery: beam dims and stutters so the player knows to swap.
     let k = 1;
     if (this.battery < FLASHLIGHT.lowLevel) {
@@ -84,7 +84,18 @@ export class Flashlight {
     const out = this.output ?? 1;
     k *= out;
     if (out < 0.66 && Math.sin(this.t * 17) * Math.sin(this.t * 5.1) > 0.9) k *= 0.4;
-    this.light.intensity = this.baseIntensity * k * (this.dreadDim ?? 1);   // dread (#114): the torch stutters at the worst of it
+    this.light.intensity = this.lit ? this.baseIntensity * k * (this.dreadDim ?? 1) : 0;   // dread (#114): the torch stutters at the worst of it
+  }
+
+  /** #238 Light the beam or put it out. The spotlight never leaves the scene (visible stays true): taking it
+   *  out changes the scene's light count, and three.js then recompiles every material's shader on the spot,
+   *  the frame drop you felt pressing F. Off is intensity 0 and its shadow map stops re-rendering. */
+  setLit(v) {
+    this.lit = !!v;
+    if (!this.lit) this.light.intensity = 0;
+    else if (this.light.intensity === 0) this.light.intensity = this.baseIntensity * (this.output ?? 1) * (this.dreadDim ?? 1);
+    this.light.shadow.autoUpdate = this.lit;
+    if (this.lit) this.light.shadow.needsUpdate = true;
   }
 }
 
