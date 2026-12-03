@@ -22,6 +22,8 @@ import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
+import { Footsteps, onStairBox, FOOTSTEP_CUES } from './footsteps.js';
+import { makeAudioDebug } from './audioDebug.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -197,6 +199,16 @@ let collapsed = false, ended = false, debrief = null;   // debrief: the editor's
 
 // ---- the creature ----------------------------------------------------------------------------
 const audio = makeAudio();
+// #211 Your footsteps: one step per stride from the CC0 library clips; the surface from where you stand.
+const audioDebug = makeAudioDebug(q.get('audio') === 'debug');
+const footsteps = new Footsteps({ ctx: audio.ctx, base: import.meta.env.BASE_URL });
+let stairBox = null;
+const footstepState = () => {
+  const st = map.props.entrance?.stair;
+  if (st && !stairBox) stairBox = new THREE.Box3().setFromObject(st).expandByScalar(0.35);
+  return { speed: Math.hypot(player.velocity.x, player.velocity.z), grounded: player.grounded !== false, onStair: !!st?.parent && onStairBox(stairBox, player.position),
+    inWater: thermo.inWater, crouching: player.crouching, sprinting: player.sprinting };
+};
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
 // the more careful you are), flinches from your torch and bolts from noise, rushing or closeness.
@@ -693,6 +705,7 @@ const menuLink = backToMenuLink(CREATURE_GYM ? { href: '../' } : {});
 menuLink.addEventListener('click', () => { if (ended) dismissDebrief('main menu'); });   // #195
 document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
+  if (input.locked) footsteps.load();   // #211 decode the footstep clips on the first click (a user gesture)
   menuLink.style.display = input.locked ? 'none' : '';
   overlay.classList.toggle('hidden', input.locked || ended);
   if (input.locked && !started) { started = true; log('attempt-start', { attemptId: entry.attemptId, resumed: entry.resumed, charged: entry.charged, cash: career.ledger.cash, seed, collapses: career.entranceCollapses }); }
@@ -726,6 +739,8 @@ function simulate(dt) {
   if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
   thermo.update(dt);
+  { const fs = footstepState(), k = footsteps.update(dt, fs);   // #211
+    if (audioDebug.enabled) audioDebug.set('footsteps', `${footsteps.cueName}${k ? ' ·' : '  '} ${fs.speed > 0.35 ? `${fs.onStair ? 'stair' : fs.inWater !== 'dry' ? `water (${fs.inWater})` : fs.crouching ? 'crouch' : fs.sprinting ? 'sprint' : 'walk'} · ${fs.speed.toFixed(1)} m/s` : 'still'} · steps ${footsteps.steps}`); }
   hydration.update(dt);
   nutrition.update(dt);
   // Hunger and cold slow you a little (capability; the GDD's floor still applies in the player).
@@ -781,6 +796,7 @@ function simulate(dt) {
 }
 let lastHunger = nutrition.band, wasWatched = false;
 function present(dt) {
+  audioDebug.render();   // #211
   flashlight.update(dt);
   if (torchKnock > 0) {   // #200 knocked off by a swipe: dark until it comes back on by itself
     if ((torchKnock -= dt) > 0) { flashlight.on = false; flashlight.light.visible = false; }
@@ -830,6 +846,7 @@ function makeAudio() {
     return { breath, out, pan, lp, t: 0 };
   };
   return {
+    ctx: get,   // #211 the shared AudioContext (footsteps)
     stare: (dt) => {
       const watching = creature.watching, target = watching ? Math.min(1, 0.35 + creature.watchedFor / 4) : creature.stalking ? 0.45 : 0;   // #198 it breathes behind you while it stalks
       level += (target - level) * Math.min(1, dt * (watching ? 2 : 1.2));
@@ -892,7 +909,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { footsteps, FOOTSTEP_CUES, audioDebug, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; } };
 
