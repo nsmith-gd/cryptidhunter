@@ -411,9 +411,12 @@ export function archSoffitTexture() {
 }
 
 // ---- painted signs ------------------------------------------------------------------------------
-// A 5 x 7 pixel font, hand-drawn, painted onto the wall at 64 texels per metre
-// 64 texels per metre)... at 2 texels per font pixel: letters 14 texels (22 cm) tall, strokes 3 cm, crisp.
-const FONT = {
+// #261 Readable at torch distance. A 5 x 7 pixel font painted at 4 texels per font pixel (64 texels/m):
+// letters 28 texels (44 cm) tall with 4-texel (6 cm) strokes. Dark ink on a cream panel, or cream on
+// signal red for warnings with a 1-texel dark keyline so the letters hold under the torch's hotspot.
+// Wear (chips, the panel worn through to brick, paint runs, grime) is kept two texels clear of every
+// letter: it never eats a stroke. Text too long for one 4 m wall wraps to two or three balanced lines.
+export const FONT = {
   A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110', C: '01111100001000010000100001000001111',
   D: '11110100011000110001100011000111110', E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000',
   G: '01111100001000010111100011000101111', H: '10001100011000111111100011000110001', I: '01110001000010000100001000010001110',
@@ -425,58 +428,95 @@ const FONT = {
   0: '01110100011001110101110011000101110', 1: '00100011000010000100001000010001110', 2: '01110100010000100010001000100011111',
   3: '11110000010000101110000010000111110', 4: '00010001100101010010111110001000010', 5: '11111100001111000001000011000101110',
   6: '01110100001000011110100011000101110', 7: '11111000010001000100010000100001000', 8: '01110100011000101110100011000101110',
-  9: '01110100011000101111000010000101110', '-': '00000000000000011111000000000000000', '<': '00010001000100010000010000010000010',
-  '>': '01000001000001000001000100010001000', '↓': '00100001000010000100101010111000100', ' ': '00000000000000000000000000000000000',
+  9: '01110100011000101111000010000101110', '-': '00000000000000011111000000000000000', '<': '00000001000100011111010000010000000',
+  '>': '00000001000001011111000100010000000', '↓': '00100001000010000100101010111000100', '↑': '00100011101010100100001000010000100', ' ': '00000000000000000000000000000000000',
 };
 const GLYPH_W = 5, GLYPH_H = 7, MAX_W = 3.8 * 64;          // a sign fits one 4 m wall
 const tidy = (t) => t.replace(/\s+/g, ' ').trim();
-const S = 3;                                                // 3 texels per font pixel: letters 21 texels (33 cm) tall
-const lineW = (t) => t.length * (GLYPH_W + 1) * S;
-/** Words that don't fit one 4 m wall at full size wrap to two balanced lines. */
-function signLines(text) {
-  if (lineW(text) + 4 * S <= MAX_W) return [text];
-  let best = null;
-  for (let i = 1; i < text.length - 1; i++) if (text[i] === ' ') { const a = text.slice(0, i), b = text.slice(i + 1), m = Math.max(a.length, b.length); if (!best || m < best.m) best = { m, lines: [a, b] }; }
-  return best ? best.lines : [text];
+const S = 4;                                                // 4 texels per font pixel: letters 28 texels (44 cm) tall
+const PAD = 3 * S;                                          // panel margin round the lettering
+const lineW = (t) => t.length * (GLYPH_W + 1) * S - S;
+const fits = (t) => lineW(t) + 2 * PAD <= MAX_W;
+const trimDash = (l) => l.replace(/\s+-$/, '').replace(/^-\s+/, '').trim();
+/** Lines for a sign: one if it fits a 4 m wall, else the most balanced split into 2 (then 3) lines. */
+export function signLines(text) {
+  if (fits(text)) return [text];
+  const words = text.split(' ');
+  const splits = (n, from = 0) => {   // every way to cut words[from..] into n lines
+    if (n === 1) return [[words.slice(from).join(' ')]];
+    const out = [];
+    for (let i = from + 1; i <= words.length - n + 1; i++) for (const rest of splits(n - 1, i)) out.push([words.slice(from, i).join(' '), ...rest]);
+    return out;
+  };
+  for (const n of [2, 3]) {
+    let best = null;
+    for (const ls of splits(n)) {
+      const lines = ls.map(trimDash).filter(Boolean);
+      if (!lines.every(fits)) continue;
+      const m = Math.max(...lines.map((l) => l.length));
+      if (!best || m < best.m) best = { m, lines };
+    }
+    if (best) return best.lines;
+  }
+  return [text];
 }
-const signDims = (text) => { const lines = signLines(text); return { lines, w: Math.max(...lines.map(lineW)) + 4 * S, h: lines.length * GLYPH_H * S + (lines.length - 1) * 3 * S + 4 * S }; };
+const LINE_GAP = 3 * S;
+const signDims = (text) => { const lines = signLines(text); return { lines, w: Math.max(...lines.map(lineW)) + 2 * PAD, h: lines.length * GLYPH_H * S + (lines.length - 1) * LINE_GAP + 2 * PAD }; };
 /** Plane size (m) for a sign's text at 64 texels per metre. */
 export function signSize(text) { const d = signDims(tidy(text)); return { w: d.w / TEXELS_PER_M, h: d.h / TEXELS_PER_M }; }
-const DANGER = /DANGER|NO EXIT|SEALED/;
+const DANGER = /DANGER|NO EXIT|NO ENTRY|SEALED|DO NOT/;
 const STENCIL = new Set([...'OQDB0PRA869G']);   // letters with closed counters get a stencil bridge top and bottom
+/** Which texels of a sign are lettering: { lines, w, h, ink: Uint8Array(w*h) } (pure, for the tests too). */
+export function signLayout(text) {
+  text = tidy(text);
+  const { lines, w, h } = signDims(text), ink = new Uint8Array(w * h);
+  lines.forEach((line, li) => {
+    const ox = PAD + Math.floor((w - 2 * PAD - lineW(line)) / 2), oy = PAD + li * (GLYPH_H * S + LINE_GAP);
+    [...line].forEach((ch, i) => {
+      const f = FONT[ch] ?? FONT[ch.toUpperCase()] ?? FONT[' '];
+      for (let gy = 0; gy < GLYPH_H; gy++) for (let gx = 0; gx < GLYPH_W; gx++) {
+        if (f[gy * GLYPH_W + gx] !== '1') continue;
+        if (STENCIL.has(ch) && gx === 2 && (gy === 0 || gy === 6)) continue;   // #207: stencil bridges hold the counters in
+        for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) ink[(oy + gy * S + sy) * w + ox + (i * (GLYPH_W + 1) + gx) * S + sx] = 1;
+      }
+    });
+  });
+  return { lines, w, h, ink };
+}
 /** A painted maintenance sign: a weathered paint panel, hand-lettered, chipped and dripping (alpha). */
 export function signTexture(text) {
   text = tidy(text);
   const red = DANGER.test(text);
-  const { lines, w, h } = signDims(text);
-  return pixelTexture(`t206-sign:${text}`, w, h, (g, px, r) => {
+  const { w, h, ink } = signLayout(text);
+  // Keep-clear mask: lettering grown by two texels. Nothing that wears or stains may touch it.
+  const near = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) near[yy * w + xx] = 1;
+  }
+  return pixelTexture(`t261-sign:${text}`, w, h, (g, px, r) => {
     g.clearRect(0, 0, w, h);
-    const ground = red ? P.signal : [P.paint[1], P.paint[2]], ink = red ? P.paint[2] : P.brick[0];
-    // The panel: paint ground, worn through more toward the bottom and the edges (alpha chips).
+    const ground = red ? [P.signal[1], '#8a2a1e'] : [P.paint[2], '#d8c0a0'];
+    const letter = red ? '#e0dcd0' : P.brick[0], keyline = red ? P.signal[0] : null;
+    // The panel: solid paint under and round the lettering; worn through to the brick toward its edges.
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const edge = Math.min(x, w - 1 - x, y, h - 1 - y), wear = 0.04 + (y / h) * 0.14 + (edge < 2 ? 0.3 : 0);
-      if (bayer(x, y) * 0.5 + r() * 0.5 < wear) continue;
-      px(x, y, ground[(y < 2 || (x + y) % 11 === 0) ? 1 : 0]);
+      const edge = Math.min(x, w - 1 - x, y, h - 1 - y), keep = near[y * w + x];
+      const wear = edge < 2 ? 0.45 : 0.03 + (y / h) * 0.08;
+      if (!keep && bayer(x, y) * 0.5 + r() * 0.5 < wear) continue;
+      px(x, y, ground[(y < 2 || (!keep && (x * 3 + y * 7) % 23 === 0)) ? 1 : 0]);
     }
-    // Lettering, each line centred.
-    lines.forEach((line, li) => {
-      const ox = 2 * S + Math.floor((w - 4 * S - lineW(line)) / 2), oy = 2 * S + li * (GLYPH_H + 3) * S;
-      [...line].forEach((ch, i) => {
-        const f = FONT[ch] ?? FONT[ch.toUpperCase()] ?? FONT[' '];
-        for (let gy = 0; gy < GLYPH_H; gy++) for (let gx = 0; gx < GLYPH_W; gx++) {
-          if (f[gy * GLYPH_W + gx] !== '1') continue;
-          if (STENCIL.has(ch) && gx === 2 && (gy === 0 || gy === 6)) continue;   // #207: stencil bridges hold the counters in
-          for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
-            if (r() < 0.06) continue;                                    // chipped
-            px(ox + (i * (GLYPH_W + 1) + gx) * S + sx, oy + gy * S + sy, ink);
-          }
-        }
-        // A paint run under some letters.
-        if (ch !== ' ' && r() < 0.35) { const x = ox + (i * (GLYPH_W + 1) + 2) * S, y0 = oy + GLYPH_H * S; for (let y = y0; y < y0 + 2 + Math.floor(r() * 4) && y < h; y++) px(x, y, ink); }
-      });
-    });
-    // Grime washes up over the bottom edge.
-    for (let i = 0; i < Math.floor(w / 6); i++) { const x = Math.floor(r() * w); for (let k = 0; k < 2 + Math.floor(r() * 3); k++) px(x + (k & 1), h - 1 - (k >> 1), P.grime); }
+    // A painted border line, one texel, inset: frames the panel against the brick.
+    for (let x = 2; x < w - 2; x++) for (const y of [2, h - 3]) if (r() > 0.12) px(x, y, red ? P.signal[0] : P.paint[1]);
+    for (let y = 2; y < h - 2; y++) for (const x of [2, w - 3]) if (r() > 0.12) px(x, y, red ? P.signal[0] : P.paint[1]);
+    // A paint run under a few letters, kept off the line below.
+    for (let x = 0; x < w; x++) for (let y = 1; y < h; y++) {
+      if (!ink[(y - 1) * w + x] || ink[y * w + x] || x % S !== 1 || r() > 0.05) continue;
+      for (let k = 0; k < 2 + Math.floor(r() * 4) && y + k < h && !near[(y + k + 2 < h ? y + k + 2 : y + k) * w + x] ; k++) px(x, y + k, red ? letter : P.brick[1]);
+    }
+    // Lettering: solid, never chipped. On red, a dark keyline one texel down and right.
+    if (keyline) for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) if (ink[y * w + x] && !ink[(y + 1) * w + x + 1]) px(x + 1, y + 1, keyline);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) px(x, y, letter);
+    // Grime washes up over the bottom edge, below the lettering.
+    for (let i = 0; i < Math.floor(w / 5); i++) { const x = Math.floor(r() * w); for (let k = 0; k < 2 + Math.floor(r() * 3); k++) { const xx = x + (k & 1), yy = h - 1 - (k >> 1); if (xx < w && !near[yy * w + xx]) px(xx, yy, P.grime); } }
   }, { seed: 2072 + text.length, alpha: true });
 }
 
