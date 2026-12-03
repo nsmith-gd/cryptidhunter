@@ -42,3 +42,44 @@ test('base camp money persists through the save service', () => {
   assert.equal(b.state.money, 777);
   assert.equal(JSON.parse(backend.read()).money, 777);
 });
+
+test('#191 every write keeps the previous good file as the backup, then writes the new one', () => {
+  const be = memoryBackend();
+  const sv = new SaveService(be);
+  sv.save({ money: 1 });
+  assert.equal(be.readBackup(), null, 'nothing to keep on the very first write');
+  sv.save({ money: 2 });
+  assert.equal(JSON.parse(be.readBackup()).money, 1);
+  assert.equal(JSON.parse(be.read()).money, 2);
+  assert.equal(JSON.parse(be.read()).version, SAVE_VERSION);
+});
+
+test('#191 a damaged current file loads the backup, rewrites it as current and leaves a notice; both bad -> defaults', () => {
+  const dir = tmp(), file = join(dir, 'save.json');
+  const sv = new SaveService(fileBackend(file));
+  sv.save({ money: 10 }); sv.save({ money: 20 });               // backup holds 10, current 20
+  writeFileSync(file, '{"version": 2, "money": 2');            // a crash mid-write
+  const back = new SaveService(fileBackend(file));
+  assert.equal(back.load().money, 10);
+  assert.equal(back.restored, true);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).money, 10, 'rewritten as the current file');
+  writeFileSync(file, 'junk'); writeFileSync(`${file}.bak`, 'junk too');
+  assert.equal(new SaveService(fileBackend(file)).load().money, 0);
+  rmSync(dir, { recursive: true });
+});
+
+test('#191 an old two-key career migrates into the one file (cash, ledger, L01 record, kit), and the old key stops being written', () => {
+  const be = memoryBackend(JSON.stringify({ version: 1, money: 225 }));
+  const st = { o: { 'cryptidhunter.camp.v1': JSON.stringify({ l01: { attempts: 1, cleared: false, unlocked: [], open: { id: 'A1', died: true }, history: [] }, kit: ['Flashlight', 'Camera'] }) },
+    getItem(k) { return this.o[k] ?? null; }, setItem(k, v) { this.o[k] = v; }, removeItem(k) { delete this.o[k]; } };
+  const camp = new Camp(st, new SaveService(be));
+  assert.equal(camp.state.l01.open.died, true);
+  const file = JSON.parse(be.read());
+  assert.equal(file.version, SAVE_VERSION);
+  assert.deepEqual(file.camp.kit, ['Flashlight', 'Camera']);
+  assert.equal(file.camp.l01.attempts, 1);
+  assert.equal(st.o['cryptidhunter.camp.v1'], undefined, 'the old key is removed once migrated');
+  const again = new Camp(st, new SaveService(be));             // a later session reads the one file
+  assert.equal(again.state.l01.open.died, true);
+  assert.equal(again.ledger.cash, camp.ledger.cash);
+});

@@ -85,11 +85,21 @@ check('step into the dark (torch off): FEAR climbs again and IN LIGHT goes away'
 // The creature close and showing still frightens you inside a pool.
 const near = await page.evaluate((t) => {
   const L = __l01; stand(t.x, t.z); if (L.flashlight.on) L.flashlight.toggle();
-  const m = L.creature.mesh; m.visible = true; m.position.set(t.x + 3, 0, t.z);
-  L.fear.value = 20; steps(3); const f = L.fear.value; m.visible = false;
+  // #189: it frightens you while it WATCHES you: out (lingering) within ~20 m, in sight of you, and you not looking at it.
+  const putOut = () => {
+    delete L.creature.update;   // the real creature again (stubbed out above)
+    const c = L.creature, ai = c.ai, p = L.player.position;
+    let at = null;
+    for (let r = 8; r <= 14 && !at; r += 1) for (let k = 0; k < 24 && !at; k++) { const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (c.grid.isWalkable(x, z) && ai.perception.clearLine(x, z, p)) at = { x, z }; }
+    Object.assign(ai, { revealed: true, windows: 99, grateShown: true, lingerLeft: 99, vantage: { key: 'check', light: 'dark', den: c.dens[0] } });
+    ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; c.mesh.position.set(at.x, 0, at.z); c.mesh.visible = true; ai.setState('linger', 'check');
+    L.player.yaw = Math.atan2(at.x - p.x, at.z - p.z); L.player.pitch = 0;   // facing away from it
+  };
+  putOut(); const m = L.creature.mesh;
+  L.fear.value = 20; steps(3); const f = L.fear.value; L.creature.update = () => {}; L.creature.watching = false; m.visible = false;
   return { fear: +f.toFixed(1) };
 }, targets[targets.length - 1]);
-check('in a pool, the creature close and showing still raises FEAR', near.fear > 20, near);
+check('in a pool, the creature close and watching you still raises FEAR (#189)', near.fear > 20, near);
 check('no page errors', errors.length === 0, errors);
 console.log(results.join('\n'));
 await browser.close(); server.kill(); process.exit(0);

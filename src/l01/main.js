@@ -13,10 +13,11 @@ import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, cellToWorld } from './tunnelLayout.js';
 import { buildTunnelMap } from './tunnelMap.js';
 import { addBeatLights } from './beatLights.js';
+import { buildExitTrail } from './exitTrail.js';   // painted floor arrows to the ladder (#187)
 import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
 import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
 import { Hydration, HYDRATION } from '../survival/hydration.js';
-import { TunnelMonster } from './tunnelMonster.js';
+import { TunnelMonster, TUNNEL_MONSTER } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { lightPools, poolAt } from './lightPools.js';
@@ -48,10 +49,12 @@ import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
-const GYM = q.has('gym');
+// #189 gyms/tunnel-creature.html: the same tunnels, the creature already revealed, live tuning sliders.
+const CREATURE_GYM = !!globalThis.__TUNNEL_CREATURE_GYM;
+const GYM = q.has('gym') || CREATURE_GYM;
 const PLAY = !GYM && q.has('play');                 // #160: one-step play test of Level 1
 const FIXTURED = GYM || PLAY;                       // both run on a throwaway in-session career
-const KEY_FIXTURE = PLAY ? 'l01-play-fixture' : 'l01-gym-fixture';
+const KEY_FIXTURE = PLAY ? 'l01-play-fixture' : CREATURE_GYM ? 'l01-creature-gym-fixture' : 'l01-gym-fixture';
 
 // ---- career: the real save, or the gym's fixture (never touches the real save) --------------
 let camp = null, career, fixture = null;
@@ -59,7 +62,7 @@ if (FIXTURED) {
   try { fixture = JSON.parse(sessionStorage.getItem(KEY_FIXTURE) ?? 'null'); } catch { fixture = null; }
   if (!fixture) {
     fixture = { ledger: new Ledger().toJSON(), l01: freshL01(), seq: 0 };
-    if (q.has('cleared')) fixture.l01.cleared = true;
+    if (q.has('cleared') || CREATURE_GYM) fixture.l01.cleared = true;   // the creature gym: the stair stays open
   }
   const ledger = Ledger.fromJSON(fixture.ledger) ?? new Ledger();
   career = new TutorialCareer({ ledger, state: fixture.l01, newId: () => `${PLAY ? 'PLAY' : 'G01'}-A${++fixture.seq}` });
@@ -108,6 +111,7 @@ const map = buildTunnelMap(scene, layout, { collapsed: false });
 scene.background = new THREE.Color(map.environment.background);
 scene.fog = new THREE.Fog(map.environment.fog.color, map.environment.fog.near, map.environment.fog.far);
 const beatLights = q.has('nobeatlights') ? null : addBeatLights(scene, map);   // one strong light per story beat, a cold haze for fog (#165); ?nobeatlights = the old greybox lighting, for comparisons
+const exitTrail = buildExitTrail(scene, layout.grid);   // faded yellow chevrons and EXIT stencils from the collapse to the ladder (#187)
 setGroundHeight(map.heightAt);
 
 const input = new Input(renderer.domElement);
@@ -166,17 +170,28 @@ const audio = makeAudio();
 const CREATURE_LOOK = ['a', 'a0', 'b', 'c', 'proxy'].includes(q.get('creature')) ? q.get('creature') : 'a';
 const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stream('l01-creature'), look: CREATURE_LOOK,
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
+  lightPools: () => LIGHT_POOLS,          // #189: the light you stand in to lure it
   onEvent: (type, d) => {
+<<<<<<< HEAD
     if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off'].includes(type)) return;
+=======
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'lured', 'lure-hold', 'lure-broken'].includes(type)) return;
+>>>>>>> origin/main
     const { cryptid, name, ...data } = d; void cryptid; void name;
     log(`creature-${type}`, data);
     if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
+<<<<<<< HEAD
     if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
     if (type === 'flinch' && data.during === 'reveal') toast('Its eyes flare in your torch. It doesn\'t run. Not yet.', 2);
     if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); }
+=======
+    if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); }
+    if (type === 'reveal-gone') { toast('And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.', 4); ruleToastIn = 4.5; }
+    if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
+>>>>>>> origin/main
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
@@ -214,8 +229,13 @@ function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = sec
 let LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt });
 let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
+// #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
+// fear climbs fast and you hear it. Turn and look at it and that climb stops.
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
-  getThreats: () => (creature.mesh.visible ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+  getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+// The teaching line (#189), once, a few seconds after the reveal.
+const RULE_TOAST = 'It watches from the dark. Stand still in the light, torch off, and it may come to the edge of it.';
+let ruleToastIn = -1;
 fear.lampLight = () => {
   inPool = poolAt(LIGHT_POOLS, player.position.x, player.position.z);
   return inPool ? Math.max(0.3, Math.min(1, inPool.depth * 1.6)) : 0;   // anywhere in the pool is lit; brighter toward its middle
@@ -516,7 +536,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); advancePremise(); }
 });
 // Always a way back (#111): "◀ Main menu" whenever you're not in the game (briefing, pause, end screens).
-const menuLink = backToMenuLink();
+const menuLink = backToMenuLink(CREATURE_GYM ? { href: '../' } : {});
 document.body.append(menuLink);
 document.addEventListener('pointerlockchange', () => {
   menuLink.style.display = input.locked ? 'none' : '';
@@ -526,7 +546,7 @@ document.addEventListener('pointerlockchange', () => {
 let started = false;
 
 // ---- G01 gym panel ------------------------------------------------------------------------------
-const gymPanel = GYM ? (() => {
+const gymPanel = GYM && !CREATURE_GYM ? (() => {
   const p = el('l01-gym');
   return { render() { p.textContent = `G01 TUNNEL GYM · seed ${seed}\nt ${fmtTime(simTime)} · ${trace.length} events · last: ${trace.at(-1)?.type ?? '-'}\nF9 reset · F7 export trace`; } };
 })() : null;
@@ -573,6 +593,12 @@ function simulate(dt) {
   creature.update(dt);
   refreshPools(dt);
   fear.update(dt);
+  if (creature.watching) {   // #189 the stare, on top of the light rule
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * dt);
+    if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
+  }
+  if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
+  if (ruleToastIn > 0 && (ruleToastIn -= dt) <= 0) { toast(RULE_TOAST, 7); log('rule-taught', {}); }
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
   if (fearBand(fear.value) !== lastFearBand) { lastFearBand = fearBand(fear.value); log('fear', { band: lastFearBand, value: Math.round(fear.value), why: fear.reasons?.join(', ') ?? '' }); }
   photo.update(dt);
@@ -594,11 +620,12 @@ function simulate(dt) {
   if (thermo.band !== lastBand) { log('temperature', { band: thermo.band, core: +thermo.core.toFixed(2) }); lastBand = thermo.band; }
   if (nutrition.band !== lastHunger) { log('hunger', { band: nutrition.band, energy: Math.round(nutrition.energy) }); lastHunger = nutrition.band; }
 }
-let lastHunger = nutrition.band;
+let lastHunger = nutrition.band, wasWatched = false;
 function present(dt) {
   flashlight.update(dt);
   torchBadge.update();
   water.update(dt);              // the standpipe's drip
+  audio.stare(dt);               // #189 its breathing and chitter while it watches you
   if (shake > 0) { shake -= dt; camera.rotation.z = Math.sin(performance.now() / 25) * 0.02 * Math.max(0, shake); }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.style.opacity = '0'; }
   pickTarget();
@@ -624,7 +651,49 @@ function makeAudio() {
     src.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = gain;
     src.connect(f).connect(g).connect(c.destination); src.start();
   };
+  // #189 The stare: soft breathing (filtered noise, slow swell) and a quiet chitter now and then,
+  // panned toward it (and duller when it's behind you), growing the longer it watches you.
+  let st = null, level = 0, nextChit = 1.5;
+  const stareSetup = (c) => {
+    const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = b; src.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.8;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
+    const breath = c.createGain(); breath.gain.value = 0;
+    const out = c.createGain(); out.gain.value = 0;
+    const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+    src.connect(bp).connect(breath).connect(lp).connect(out).connect(pan).connect(c.destination); src.start();
+    return { breath, out, pan, lp, t: 0 };
+  };
   return {
+    stare: (dt) => {
+      const watching = creature.watching, target = watching ? Math.min(1, 0.35 + creature.watchedFor / 4) : 0;
+      level += (target - level) * Math.min(1, dt * (watching ? 2 : 1.2));
+      if (level < 0.005 && !st) return;
+      const c = get(); if (!c || c.state !== 'running') return;
+      st ??= stareSetup(c);
+      // Where it is relative to where you face: -1 left .. 1 right; behind you sounds duller.
+      const m = creature.mesh.position, f = new THREE.Vector3(); camera.getWorldDirection(f);
+      const tx = m.x - camera.position.x, tz = m.z - camera.position.z, tl = Math.hypot(tx, tz) || 1;
+      const side = (-f.z * tx + f.x * tz) / (Math.hypot(f.x, f.z) * tl) || 0;     // cross: + = to your right
+      const front = (f.x * tx + f.z * tz) / (Math.hypot(f.x, f.z) * tl) || 0;
+      if (st.pan.pan) st.pan.pan.value = Math.max(-1, Math.min(1, side));
+      st.lp.frequency.value = front < 0 ? 900 : 3000;
+      st.t += dt;
+      const swell = 0.5 - 0.5 * Math.cos(st.t * Math.PI * 2 / 3.2);     // one slow breath every ~3 s
+      st.breath.gain.value = 0.15 + 0.85 * swell * swell;
+      st.out.gain.value = 0.22 * level;
+      if (watching && level > 0.3 && (nextChit -= dt) <= 0) {
+        nextChit = 2.5 + Math.random() * 3;
+        for (let i = 0; i < 3; i++) {
+          const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.06;
+          o.type = 'square'; o.frequency.setValueAtTime(700 + Math.random() * 400, t);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.02 * level, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+          o.connect(g).connect(front < 0 ? st.lp : st.pan); o.start(t); o.stop(t + 0.06);
+        }
+      }
+    },
     rumble: () => noise(2.5, 220, 0.9),
     chitter: () => {
       const c = get(); if (!c) return;
@@ -640,6 +709,6 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
