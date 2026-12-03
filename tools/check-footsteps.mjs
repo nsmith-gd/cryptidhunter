@@ -46,9 +46,9 @@ try {
     return t;
   };
   const checks = [
-    ['dry-walk', 'dry', ['KeyW'], 'footsteps-walk/concrete-a'],
-    ['dry-crouch', 'dry', ['KeyC', 'KeyW'], 'footsteps-crouch/concrete-soft'],
-    ['dry-sprint', 'dry', ['ShiftLeft', 'KeyW'], 'footsteps-sprint/concrete-fast'],
+    ['dry-walk', 'dry', ['KeyW'], 'footsteps-walk/step-'],
+    ['dry-crouch', 'dry', ['KeyC', 'KeyW'], 'footsteps-crouch/soft-'],
+    ['dry-sprint', 'dry', ['ShiftLeft', 'KeyW'], 'footsteps-sprint/heavy-'],
     ['stair', 'stair', ['KeyW'], 'footsteps-stair/hollow-treads'],
     ['culvert-wading', 'wet', ['KeyW'], 'footsteps-wet/wading-a'],
   ];
@@ -71,7 +71,7 @@ try {
       while (t < secs - 1) {
         let i = Math.floor(Math.random() * clip.slices.length); if (clip.slices.length > 1 && i === last) i = (i + 1) % clip.slices.length; last = i;
         const sl = clip.slices[i], src = oc.createBufferSource(), g = oc.createGain();
-        src.buffer = clip.buffer; src.playbackRate.value = 0.93 + Math.random() * 0.14; g.gain.value = d.gain * (0.8 + Math.random() * 0.2);
+        const j = d.jitter ?? 0.07; src.buffer = sl.buffer; src.playbackRate.value = 1 - j + Math.random() * 2 * j; g.gain.value = d.gain * (0.8 + Math.random() * 0.2);
         src.connect(g).connect(oc.destination); src.start(t, sl.start, sl.end - sl.start);
         t += d.stride / speed;
       }

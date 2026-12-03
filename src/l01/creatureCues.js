@@ -3,7 +3,7 @@
 // set has nothing yet:
 //   hiss      the warning before a charge, and the lunge       flinch/hiss-spit (CC0)
 //   roar      the charge                                       notices/intake + a synthesized growl (placeholder) under collapse/low-rumbling (CC0)
-//   step      its footsteps behind you while it stalks          footsteps-crouch/concrete-soft, one step (CC0)
+//   step      its footsteps behind you while it stalks          footsteps-crouch/soft-2, one step (CC0, #265)
 //   debris    something thrown or knocked down the tunnel       collapse/cave-in, the first clatter (CC0)
 //   buzz      a work lamp failing                               a synthesized mains buzz with flicker (placeholder)
 // play(name, { pan, muffled, gain, dest }): pan -1 (left) .. 1 (right); muffled = behind you (duller).
@@ -13,7 +13,7 @@ const CLIPS = {
   hiss: { file: 'flinch/hiss-spit', gain: 0.9 },
   intake: { file: 'notices/intake', gain: 0.8 },
   rumbleLayer: { file: 'collapse/low-rumbling', gain: 0.5, dur: 1.6 },
-  step: { file: 'footsteps-crouch/concrete-soft', gain: 1.4, dur: 0.38 },
+  step: { file: 'footsteps-crouch/soft-2', gain: 1.4 },
   debris: { file: 'collapse/cave-in', gain: 0.9, dur: 1.4 },
 };
 

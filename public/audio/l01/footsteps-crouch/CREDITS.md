@@ -1,14 +1,18 @@
 # Footsteps, crouch: credits
 
-Candidates for the Level 1 listening page (gyms/audio-l01.html), cue #16 (should) in docs/audio/l01-tunnel-priorities.md.
+Cue #16 (should) in docs/audio/l01-tunnel-priorities.md. In the tunnel since #211; replaced with clean single steps in #265.
 Plays at: Anywhere; best taught near the junction.
 
 | File | Made from | Author | Licence | Source |
 |---|---|---|---|---|
-| concrete-soft.ogg | 01-footstep_0.ogg + 02-footstep.ogg, sequenced, −10 dB | GboxMikeFozzy | CC0 1.0 (public domain) | "Footsteps", https://opengameart.org/content/footsteps-0 |
+| soft-1.ogg | concrete1.ogg, low-passed at 2.2 kHz, 6 ms fade-in, -10 dB (soft) | Kenney | CC0 1.0 (public domain) | "Impact Sounds" 1.0, https://kenney.nl/assets/impact-sounds; retrieved from github.com/sh-ayu/Footfall, resource_packs/FootfallSounds/sounds/footfall/concrete/concrete1.ogg (that repo's CREDITS.md: Kenney Impact Sounds, CC0, converted to mono and trimmed) |
+| soft-2.ogg | concrete2.ogg, low-passed at 2.2 kHz, 6 ms fade-in, -10 dB (soft) | Kenney | CC0 1.0 (public domain) | "Impact Sounds" 1.0, https://kenney.nl/assets/impact-sounds; retrieved from github.com/sh-ayu/Footfall, resource_packs/FootfallSounds/sounds/footfall/concrete/concrete2.ogg (that repo's CREDITS.md: Kenney Impact Sounds, CC0, converted to mono and trimmed) |
+| soft-3.ogg | concrete3.ogg, low-passed at 2.2 kHz, 6 ms fade-in, -10 dB (soft) | Kenney | CC0 1.0 (public domain) | "Impact Sounds" 1.0, https://kenney.nl/assets/impact-sounds; retrieved from github.com/sh-ayu/Footfall, resource_packs/FootfallSounds/sounds/footfall/concrete/concrete3.ogg (that repo's CREDITS.md: Kenney Impact Sounds, CC0, converted to mono and trimmed) |
+| soft-4.ogg | concrete4.ogg, low-passed at 2.2 kHz, 6 ms fade-in, -10 dB (soft) | Kenney | CC0 1.0 (public domain) | "Impact Sounds" 1.0, https://kenney.nl/assets/impact-sounds; retrieved from github.com/sh-ayu/Footfall, resource_packs/FootfallSounds/sounds/footfall/concrete/concrete4.ogg (that repo's CREDITS.md: Kenney Impact Sounds, CC0, converted to mono and trimmed) |
+| soft-5.ogg | concrete5.ogg, low-passed at 2.2 kHz, 6 ms fade-in, -10 dB (soft) | Kenney | CC0 1.0 (public domain) | "Impact Sounds" 1.0, https://kenney.nl/assets/impact-sounds; retrieved from github.com/sh-ayu/Footfall, resource_packs/FootfallSounds/sounds/footfall/concrete/concrete5.ogg (that repo's CREDITS.md: Kenney Impact Sounds, CC0, converted to mono and trimmed) |
 
-Downloaded unmodified from OpenGameArt, where each page lists the licence as CC0 (public domain).
-Processing (tools/build-audio-l01.py, ffmpeg): mixed to mono at 44.1 kHz, trimmed, short single
-sounds laid out in sequence where noted, levelled (one-shots peak at -1 dBFS, beds at a -24 dB mean),
-short fades, Ogg Vorbis q4. Distance, echo and gain are shaped at playback.
+Processing (tools/build-footsteps-l01.py, ffmpeg): mono 44.1 kHz; each clip is one heel-and-toe step
+plus a short baked tunnel slap (two low-passed reflections at ~35 and ~70 ms, -12 to -21 dB), cut at
+0.32 s with a fade, peak -1 dBFS (crouch then -10 dB), Ogg Vorbis q4. No fabric swish, no scrape tail.
+Pitch (±4%) and level (up to -2 dB) vary at playback; never the same step twice running.
 CC0 needs no attribution; credited anyway.
