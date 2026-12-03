@@ -1,7 +1,7 @@
 // A forgiving first encounter and first photo (#188). Run: npm run check:t188 [outDir]
 // G01 gym fixture (fixed seed). New attempt, walk into the pump room:
 //  1. the reveal holds about 6 s if you just stand there, and the "Raise the camera: right mouse" hint shows;
-//  2. a second attempt: torch straight on it during the reveal: it flinches and holds at least 2 s more;
+//  2. a second attempt: torch straight on it during the reveal: it flinches, then bolts (#286: was 'holds 2 s more');
 //  3. it comes back within about 30 s, within 25 m of you;
 //  4. before any photo, torch held on it and walking at it: it backs off facing you, never "startled";
 //  5. raise the camera (right mouse) with the torch ON, fumbling the aim a little, and shoot: a creature
@@ -85,11 +85,11 @@ check('the reveal shows "Raise the camera: right mouse"', hint.text === 'Raise t
 const lasts = await page.evaluate(() => 0.2 + __revealLasts(false));
 check('standing still, the reveal holds about 6 s (was 2.6)', lasts >= 5.3 && lasts <= 6.6, { seconds: lasts });
 
-// 2. Torch on it at the reveal: flinch, hold >= 2 s.
+// 2. Torch on it at the reveal: flinch, then it bolts within about a second (#286).
 await start(SEED);
 await page.evaluate(() => __toReveal());
 const torchReveal = await page.evaluate(() => { __torch(true); const t0 = __l01.creature.ai.revealLeft; const held = __revealLasts(true); return { held, flinch: __ev('flinch').some((e) => e.during === 'reveal'), revealLeftAtContact: +t0.toFixed(2) }; });
-check('torch straight on it at the reveal: it flinches and holds at least 2 s, no vanishing on contact', torchReveal.flinch && torchReveal.held >= 2, torchReveal);
+check('torch straight on it at the reveal: it flinches, then bolts (#286)', torchReveal.flinch && torchReveal.held <= 1.2, torchReveal);
 
 // 3. It comes back soon and near.
 const back = await page.evaluate(() => { __walkTo({ x: 14, y: 24 }); const t0 = __l01.trace.filter((e) => e.type === 'creature-reveal-gone').at(-1)?.t ?? 0; const r = __waitOut(40); return { ...r, sinceGone: +(__l01.simTime - t0).toFixed(1), showing: __ev('emerging').at(-1)?.vantage }; });
