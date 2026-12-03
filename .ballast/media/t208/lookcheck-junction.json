@@ -1,0 +1,95 @@
+{
+  "capture": ".ballast/media/t208/tunnel-junction-new.png",
+  "size": [
+    1920,
+    1080
+  ],
+  "palette_coverage": 0.989,
+  "palette_top": [
+    [
+      "nightFloor",
+      0.765
+    ],
+    [
+      "violetAmbient",
+      0.113
+    ],
+    [
+      "nightSkyLow",
+      0.064
+    ],
+    [
+      "ultramarineShadow",
+      0.052
+    ],
+    [
+      "bloodDark",
+      0.002
+    ],
+    [
+      "brickRust",
+      0.001
+    ]
+  ],
+  "values": {
+    "dark_share": 0.996,
+    "mid_share": 0.004,
+    "light_share": 0.0,
+    "darkest": "#080820",
+    "brightest": "#f8f8e0",
+    "median_luminance": 10.3
+  },
+  "mean_saturation": 0.783,
+  "outline_darkness": 18.9,
+  "checks": {
+    "darkness_floor": {
+      "pass": true,
+      "below_floor_share": 0.0,
+      "pure_black": 0
+    },
+    "no_pure_white": {
+      "pass": true,
+      "pure_white": 0,
+      "near_white_share": 0.0
+    },
+    "night_values": {
+      "pass": false,
+      "dark_share": 0.996,
+      "light_share": 0.0,
+      "want": "dark 0.60-0.75, light <= 0.08"
+    },
+    "cool_shadows": {
+      "pass": true,
+      "share": 0.954,
+      "want": ">= 0.80 of dark pixels blue-dominant"
+    },
+    "warm_cold_presence": {
+      "pass": false,
+      "warm_share": 0.0,
+      "cold_share": 0.853,
+      "want": "warm >= 0.02, cold >= 0.30"
+    },
+    "saturated_accent_budget": {
+      "pass": true,
+      "share": 0.01,
+      "want": "<= 0.06"
+    },
+    "focal_pool": {
+      "pass": false,
+      "share": 0.01,
+      "want": "0.05-0.20 of the frame at >= 6:1 linear contrast to the median (emitters excluded)"
+    },
+    "pixel_grid": {
+      "pass": true,
+      "scale": 2,
+      "single_colour_blocks": 1.0,
+      "want": ">= 0.99"
+    },
+    "quantisation": {
+      "pass": true,
+      "on_grid_share": 1.0,
+      "want": "channels multiples of 8 (+-1)"
+    }
+  },
+  "pass_count": "6/9"
+}

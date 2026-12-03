@@ -1,0 +1,95 @@
+{
+  "capture": ".ballast/media/t208/tunnel-exit-shaft-new.png",
+  "size": [
+    1920,
+    1080
+  ],
+  "palette_coverage": 0.978,
+  "palette_top": [
+    [
+      "nightFloor",
+      0.808
+    ],
+    [
+      "ultramarineShadow",
+      0.042
+    ],
+    [
+      "nightSkyLow",
+      0.037
+    ],
+    [
+      "coldFill",
+      0.031
+    ],
+    [
+      "moonShaft",
+      0.03
+    ],
+    [
+      "concreteCold",
+      0.021
+    ]
+  ],
+  "values": {
+    "dark_share": 0.878,
+    "mid_share": 0.119,
+    "light_share": 0.003,
+    "darkest": "#080820",
+    "brightest": "#f8f0f0",
+    "median_luminance": 10.3
+  },
+  "mean_saturation": 0.703,
+  "outline_darkness": 92.0,
+  "checks": {
+    "darkness_floor": {
+      "pass": true,
+      "below_floor_share": 0.0,
+      "pure_black": 0
+    },
+    "no_pure_white": {
+      "pass": true,
+      "pure_white": 0,
+      "near_white_share": 0.0001
+    },
+    "night_values": {
+      "pass": false,
+      "dark_share": 0.878,
+      "light_share": 0.003,
+      "want": "dark 0.60-0.75, light <= 0.08"
+    },
+    "cool_shadows": {
+      "pass": true,
+      "share": 0.956,
+      "want": ">= 0.80 of dark pixels blue-dominant"
+    },
+    "warm_cold_presence": {
+      "pass": false,
+      "warm_share": 0.0,
+      "cold_share": 0.843,
+      "want": "warm >= 0.02, cold >= 0.30"
+    },
+    "saturated_accent_budget": {
+      "pass": true,
+      "share": 0.001,
+      "want": "<= 0.06"
+    },
+    "focal_pool": {
+      "pass": true,
+      "share": 0.147,
+      "want": "0.05-0.20 of the frame at >= 6:1 linear contrast to the median (emitters excluded)"
+    },
+    "pixel_grid": {
+      "pass": true,
+      "scale": 2,
+      "single_colour_blocks": 1.0,
+      "want": ">= 0.99"
+    },
+    "quantisation": {
+      "pass": true,
+      "on_grid_share": 1.0,
+      "want": "channels multiples of 8 (+-1)"
+    }
+  },
+  "pass_count": "7/9"
+}

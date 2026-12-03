@@ -1,0 +1,95 @@
+{
+  "capture": ".ballast/media/t208/tunnel-brick-run-new.png",
+  "size": [
+    1920,
+    1080
+  ],
+  "palette_coverage": 0.977,
+  "palette_top": [
+    [
+      "nightFloor",
+      0.765
+    ],
+    [
+      "violetAmbient",
+      0.068
+    ],
+    [
+      "nightSkyLow",
+      0.053
+    ],
+    [
+      "ultramarineShadow",
+      0.046
+    ],
+    [
+      "cryptidFaceCrease",
+      0.014
+    ],
+    [
+      "cryptidFacePale",
+      0.01
+    ]
+  ],
+  "values": {
+    "dark_share": 0.927,
+    "mid_share": 0.069,
+    "light_share": 0.004,
+    "darkest": "#080820",
+    "brightest": "#f8f8f8",
+    "median_luminance": 10.9
+  },
+  "mean_saturation": 0.724,
+  "outline_darkness": 58.3,
+  "checks": {
+    "darkness_floor": {
+      "pass": true,
+      "below_floor_share": 0.0,
+      "pure_black": 0
+    },
+    "no_pure_white": {
+      "pass": true,
+      "pure_white": 0,
+      "near_white_share": 0.0004
+    },
+    "night_values": {
+      "pass": false,
+      "dark_share": 0.927,
+      "light_share": 0.004,
+      "want": "dark 0.60-0.75, light <= 0.08"
+    },
+    "cool_shadows": {
+      "pass": true,
+      "share": 0.928,
+      "want": ">= 0.80 of dark pixels blue-dominant"
+    },
+    "warm_cold_presence": {
+      "pass": false,
+      "warm_share": 0.0,
+      "cold_share": 0.746,
+      "want": "warm >= 0.02, cold >= 0.30"
+    },
+    "saturated_accent_budget": {
+      "pass": true,
+      "share": 0.007,
+      "want": "<= 0.06"
+    },
+    "focal_pool": {
+      "pass": true,
+      "share": 0.105,
+      "want": "0.05-0.20 of the frame at >= 6:1 linear contrast to the median (emitters excluded)"
+    },
+    "pixel_grid": {
+      "pass": true,
+      "scale": 2,
+      "single_colour_blocks": 1.0,
+      "want": ">= 0.99"
+    },
+    "quantisation": {
+      "pass": true,
+      "on_grid_share": 1.0,
+      "want": "channels multiples of 8 (+-1)"
+    }
+  },
+  "pass_count": "7/9"
+}

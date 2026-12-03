@@ -20,6 +20,7 @@ import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: t
 import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
 import { ScareEvents } from './scareEvents.js';
+import { buildTunnelAtmosphere, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
@@ -163,11 +164,18 @@ const torchSlot = document.createElement('div');   // filled into the HUD column
 const torchBadge = torchIndicator(flashlight, { parent: torchSlot });   // always on screen: on/off and the key (#113)
 let torchOffHinted = false;
 flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Torch off. Press F to turn it back on.', 3); } };
-const pixels = new PixelPipeline({ renderer, camera, rows: LOOK.render.rows });   // bible: 540 rows, exact integer upscale
+// #208 ?pixel=0: the pixel filter off (full-resolution render, no dither) for comparison; the grade stays.
+const PIXEL = q.get('pixel') !== '0';
+const pixels = new PixelPipeline({ renderer, camera, rows: PIXEL ? LOOK.render.rows : Math.round(innerHeight * (devicePixelRatio || 1)), snap: PIXEL });   // bible: 540 rows, exact integer upscale
 // The look's picture chain (#216): emitter bloom, tone curve, night grade, vignette, 5-bit Bayer bands.
 const look = new LookPost(renderer, { managed: false, exposure: Number(q.get('exposure')) || 2.8 });
 pixels.onResize((w, h) => look.setSize(w, h));
+if (!PIXEL) look.material.uniforms.uDither.value = 0;
 document.body.style.background = LOOK.render.letterbox;
+// #208 Lighting and atmosphere: the torch as the warm hard-cone key, daylight through the collapse, a dying
+// work lamp behind the junction (silhouettes), cold daylight down the exit shaft, fog to the night floor.
+// Look only: its lights are on only while the frame draws, so AI, light pools and photo exposure are unchanged.
+const atmosphere = q.has('noatmo') ? null : buildTunnelAtmosphere(scene, { map, beatLights, flashlight, ambient: sewerAmbient, post: look, exposure: Number(q.get('exposure')) || null, rand: stream('l01-atmosphere') });
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -730,8 +738,11 @@ function exportTrace() {
 // ---- simulation ----------------------------------------------------------------------------------
 let wasExposed = false, warnedVeryCold = false, wasDeprived = false, draining = false, coldDebt = 0;
 let lastBand = thermo.band, lastSurface = 'dry', lastHeat = null;
+// #208 ?cam=1..4: start on a framed look camera (1 entrance collapse, 2 brick run, 3 junction, 4 exit shaft).
+let pendingCam = Number(q.get('cam')) || null;
 function simulate(dt) {
   if (ended || !input.locked) return;
+  if (pendingCam) { if (pendingCam === 1 && !collapsed) { collapsed = true; map.collapse(); } placeLookCamera(pendingCam, { camera, player }); pendingCam = null; }
   simTime += dt;
   if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
@@ -805,7 +816,8 @@ function present(dt) {
   pickTarget();
   renderHud();
   if (gymPanel && Math.floor(simTime * 4) !== Math.floor((simTime - dt) * 4)) gymPanel.render();
-  pixels.frame(() => look.render(scene, camera));
+  atmosphere?.update(dt, { collapsed });
+  pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } });
 }
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
 const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
@@ -928,7 +940,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; } };
 
