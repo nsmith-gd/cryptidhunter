@@ -352,5 +352,21 @@ export function buildTunnelMonsterKnuckler() {
     // Flee: drops lower, body pitched forward, arms reaching ahead to scramble on its knuckles.
     flee: { hips: { p: [0, -0.1, 0] }, chest: { r: [-0.5, 0, 0] }, head: { r: [0.45, 0, 0] },
       'shoulder-1': { r: [0.6, 0, 0] }, shoulder1: { r: [-0.1, 0, 0] }, 'hip-1': { r: [-0.35, 0, 0] }, hip1: { r: [0.3, 0, 0] } },
+    // #201 body language for the bluff charge (#200) and the stalk (#198).
+    // Warn: it rears up tall out of the crouch, the head drops into a glare under the brow, jaw open
+    // (the hiss), arms flung wide with the fingers spread: a big X of a silhouette that reads at 8 m
+    // even when only its blazing eyes light it.
+    warn: { hips: { p: [0, 0.26, 0] }, chest: { r: [0.5, 0, 0] }, neck: { r: [-0.25, 0, 0] }, head: { r: [-0.45, 0, 0] }, jaw: { r: [-0.4, 0, 0] },
+      'shoulder-1': { r: [-0.35, 0, -1.25] }, shoulder1: { r: [-0.35, 0, 1.25] }, 'elbow-1': { r: [-0.3, 0, -0.35] }, elbow1: { r: [-0.3, 0, 0.35] },
+      'hip-1': { r: [0.25, 0, -0.12] }, hip1: { r: [0.25, 0, 0.12] }, 'knee-1': { r: [-0.35, 0, 0] }, knee1: { r: [-0.35, 0, 0] } },
+    // Charge: flattened low and long, head thrust out level, arms reaching ahead to pull it along.
+    charge: { hips: { p: [0, -0.2, 0] }, chest: { r: [-0.95, 0, 0] }, head: { r: [0.85, 0, 0] }, jaw: { r: [-0.25, 0, 0] },
+      'shoulder-1': { r: [1.1, 0, -0.15] }, shoulder1: { r: [0.7, 0, 0.15] }, 'hip-1': { r: [-0.6, 0, 0] }, hip1: { r: [0.5, 0, 0] } },
+    // Swipe: up on its legs, torso wound up, the right arm cocked out wide (animate sweeps it across).
+    swipe: { hips: { p: [0, 0.12, 0] }, chest: { r: [0.15, 0.45, 0] }, head: { r: [-0.25, -0.3, 0] }, jaw: { r: [-0.35, 0, 0] },
+      shoulder1: { r: [-0.62, -0.45, 2.45] }, elbow1: { r: [-0.15, 0, 0] }, 'shoulder-1': { r: [-0.2, 0, -0.5] } },
+    // Duck-away: dropped right down and twisting off to its side, head turning away last.
+    duck: { hips: { p: [0, -0.3, 0], r: [0, 1.1, 0] }, chest: { r: [-0.9, 0.5, 0] }, head: { r: [0.5, 0.7, 0] },
+      'shoulder-1': { r: [0.9, 0, 0] }, shoulder1: { r: [0.5, 0, 0] }, 'hip-1': { r: [-0.6, 0, 0] }, hip1: { r: [0.2, 0, 0] } },
   } };
 }
