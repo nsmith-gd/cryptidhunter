@@ -19,7 +19,7 @@ export function hardMetal(mat, { bands = 3, threshold = 0.05, spec = '#d8e4ff', 
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
         float sl = max(max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.g), reflectedLight.directSpecular.b);
-        reflectedLight.directSpecular = sl > ${threshold.toFixed(3)} ? uHardSpec : vec3(0.0);
+        reflectedLight.directSpecular = vec3(0.0) * sl;   // #244 (critic r5): no lit spec at all; a 4 m facet lit at once read as a white slab. The highlight is painted: 1 texel of #8090d0 on the bevel.
         vec3 dd = reflectedLight.directDiffuse; float dl = max(max(dd.r, dd.g), dd.b);
         if (dl > 1e-5) reflectedLight.directDiffuse = dd * exp2(ceil(log2(dl) * ${(bands / 3).toFixed(2)}) / ${(bands / 3).toFixed(2)}) / dl;   // flat steps, one per ~halving
       }`);

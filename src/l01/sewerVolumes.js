@@ -16,10 +16,10 @@ export function addSewerVolumes(scene, beat) {
   // Old volumes this replaces: the grate's soft beam, the beat lights' cones, the exit shaft's second slab.
   for (const name of ['landmark:grate-beam', 'exit:daylight-spill']) scene.traverse((o) => { if (o.name === name) o.visible = false; });
   scene.traverse((o) => { if (o.isMesh && o.geometry?.type === 'ConeGeometry' && o.material?.blending === THREE.AdditiveBlending && o.parent?.name === 'l01:beat-lights') o.visible = false; });
-  const add = (light, { length, top, bottom, sides = 12 }) => {
+  const add = (light, { length, top, bottom, sides = 12, alpha = VOLUMES.alpha }) => {
     const p = light.getWorldPosition(new THREE.Vector3());
     const warm = light.color.r > light.color.b * 1.3;
-    const v = hazeVolume({ color: warm ? VOLUMES.warm : VOLUMES.cold, alpha: VOLUMES.alpha, length, radiusTop: top, radiusBottom: bottom, sides }, VOLUMES.bands);
+    const v = hazeVolume({ color: warm ? VOLUMES.warm : VOLUMES.cold, alpha, length, radiusTop: top, radiusBottom: bottom, sides }, VOLUMES.bands);
     v.position.copy(p); v.name = `sewer:volume:${light.name || 'light'}`;
     scene.add(v);
   };
@@ -29,6 +29,8 @@ export function addSewerVolumes(scene, beat) {
     if (l === beat.cold) continue;   // #236: the storm drain's white inner cone inside the culvert lamp's, deleted
     const p = l.getWorldPosition(new THREE.Vector3());
     // Shafts from above (grate, exit hatch): straight-sided, no wider than the shaft they fall through, to the floor.
+    // #244 (critic r5): the culvert lamp is a Zellers cone: sodium gold at 0.22, straight hard sides, down into the water.
+    if (l.name === 'sewer:culvert-sodium') { add(l, { length: p.y + 0.5, top: 0.18, bottom: 1.4, sides: 10, alpha: 0.3 }); continue; }
     if (l.isSpotLight) add(l, { length: Math.min(12, p.y), top: Math.min(1.2, 0.25 + Math.tan(l.angle) * 0.5), bottom: Math.min(1.6, Math.tan(l.angle) * Math.min(12, p.y)), sides: 8 });
     else if (p.y > 2.2) add(l, { length: p.y, top: 0.12, bottom: 1.5 });   // ceiling bulbs and lamps: a cone to the floor
   }

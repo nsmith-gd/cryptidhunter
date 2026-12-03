@@ -190,11 +190,12 @@ export class LookPost {
         uVigTint: { value: new THREE.Color(LOOK.palette.nightFloor.hex) },
         uStep: { value: (1 << (8 - R.quantBits)) / 255 }, uDither: { value: R.ditherLevel }, uExposure: { value: exposure }, uSat: { value: R.saturation },
         uFloor: { value: new THREE.Vector3(...f) }, uQuant: { value: 1 },
+        uShadow: { value: new THREE.Vector4(0, 0, 0, 0) },   // #244 shadow tint: rgb, strength (0 = off); darks lean to rgb
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tScene; uniform vec2 uRes; uniform vec3 uBloom; uniform vec2 uVig; uniform vec3 uVigTint;
-        uniform float uStep; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; uniform float uQuant; varying vec2 vUv;
+        uniform float uStep; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; uniform float uQuant; uniform vec4 uShadow; varying vec2 vUv;
         vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
         float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -215,6 +216,8 @@ export class LookPost {
           c += b / ((2.0 * r + 1.0) * (2.0 * r + 1.0)) * uBloom.z;
           c = toSRGB(aces(c));
           c = clamp(mix(vec3(lum(c)), c, uSat), 0.0, 1.0);   // grade: night saturation
+          // Shadow tint (#244): the darkest values lean to the night's shadow colour (blue above red and green).
+          c += uShadow.rgb * uShadow.a * (1.0 - smoothstep(0.0, 0.16, lum(c)));
           // Vignette: corners to ~82%, from 60% of the radius, tinted night floor.
           float d = length((vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0)) / length(vec2(uRes.x / uRes.y, 1.0) * 0.5);
           float v = mix(1.0, uVig.y, smoothstep(uVig.x, 1.0, d));

@@ -35,7 +35,7 @@ function haunchTexture() {
 function pipeTexture(key, base) {
   return pixelTexture(key, 16, 16, (g, px, r) => {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, base[(x >> 1) % 2]);
-    for (let y = 0; y < 16; y++) { px(4, y, base[2]); px(12, y, '#1c1828'); if (r() < 0.45) px(11, y, '#6a2a1a'); if (r() < 0.15) px(10, y, '#4a0e14'); }
+    for (let y = 0; y < 16; y++) { px(4, y, '#8090d0'); px(5, y, base[2]); px(12, y, '#1c1828'); if (r() < 0.45) px(11, y, '#6a2a1a'); if (r() < 0.15) px(10, y, '#4a0e14'); }
   }, { seed: 2203 + base[0].length });
 }
 
@@ -72,6 +72,8 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
   const lists = {};
   const push = (k, m) => (lists[k] ??= []).push(m.clone());
+  // #244 (critic r5: bare brick tubes) denser dressing on its own seeded stream, so round 3's layout keeps its places.
+  let seed2 = 2440; const r2 = () => ((seed2 = (seed2 * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (const w of walls) {
     const [ax, az] = w.a, [bx, bz] = w.b, n = w.n, mx = (ax + bx) / 2, mz = (az + bz) / 2;
     const yaw = Math.atan2(-(bz - az), bx - ax);
@@ -83,6 +85,15 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
     push('haunch', m4.compose(v.set(mx + n[0] * 0.21, ceiling - 0.21, mz + n[2] * 0.21), q.copy(qw).multiply(tilt.setFromAxisAngle(X, flip * -Math.PI / 4)), s));
     push('cove', m4.compose(v.set(mx + n[0] * 0.09, w.floor + 0.09, mz + n[2] * 0.09), q.copy(qw).multiply(tilt.setFromAxisAngle(X, flip * Math.PI / 4)), s));
     if (w.floor !== 0) continue;
+    // Debris gathered at the foot of the wall: 2-5 broken bricks and stones in a corner pile.
+    if (r2() < 0.6) {
+      const t0 = 0.1 + r2() * 0.8, k = 2 + Math.floor(r2() * 4);
+      for (let i = 0; i < k; i++) {
+        const t = t0 + (r2() - 0.5) * 0.12, off = 0.12 + r2() * 0.3, sz = 0.08 + r2() * 0.14;
+        const e = new THREE.Euler(r2() * 0.6, r2() * Math.PI, r2() * 0.6);
+        push(r2() < 0.65 ? 'debrisBrick' : 'debrisStone', m4.compose(v.set(ax + (bx - ax) * t + n[0] * off, sz * 0.35, az + (bz - az) * t + n[2] * off), q.setFromEuler(e), new THREE.Vector3(sz * 1.6, sz * 0.7, sz)));
+      }
+    }
     // Pipe bundle on 70% of walls: three gauges stacked under the haunch, brackets at the segment's start.
     if (rand() < 0.7) {
       q.copy(qw);
@@ -91,6 +102,9 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
       push('pipeC', m4.compose(v.set(mx + n[0] * 0.13, 2.13, mz + n[2] * 0.13), q, s));
       push('bracket', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.18, 2.3, az + (bz - az) * 0.1 + n[2] * 0.18), q, s));
       if (rand() < 0.35) push('rust', m4.compose(v.set(ax + (bx - ax) * 0.1 + n[0] * 0.012, 1.75, az + (bz - az) * 0.1 + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
+      // #244: rust drips bleed down the brick under the bundle, and more valve wheels.
+      for (let i = 0; i < 2; i++) if (r2() < 0.45) { const t = 0.2 + r2() * 0.7; push('rust', m4.compose(v.set(ax + (bx - ax) * t + n[0] * 0.012, 1.72, az + (bz - az) * t + n[2] * 0.012), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s)); }
+      if (r2() < 0.14) push('valve', m4.compose(v.set(mx - (bx - ax) * 0.25 + n[0] * 0.48, 2.28, mz - (bz - az) * 0.25 + n[2] * 0.48), q.copy(qw), s));
       if (rand() < 0.12) push('valve', m4.compose(v.set(mx + (bx - ax) * 0.2 + n[0] * 0.48, 2.28, mz + (bz - az) * 0.2 + n[2] * 0.48), q.copy(qw), s));
     }
     // Cable tray on the other walls: a shallow steel tray with a cable bundle lying in it.
@@ -101,6 +115,7 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
     }
     // A sign now and then, at eye height.
     const r = rand();
+    if (r >= 0.07 && r2() < 0.08) push(['signA', 'signB', 'signC'][Math.floor(r2() * 3)], m4.compose(v.set(mx + (bx - ax) * 0.25 + n[0] * 0.02, 1.55, mz + (bz - az) * 0.25 + n[2] * 0.02), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));   // #244: signs twice as often
     if (r < 0.07) push(r < 0.025 ? 'signA' : r < 0.05 ? 'signB' : 'signC', m4.compose(v.set(mx + n[0] * 0.02, 1.55, mz + n[2] * 0.02), q.copy(qw).multiply(new THREE.Quaternion().setFromAxisAngle(Y, flip > 0 ? 0 : Math.PI)), s));
   }
   const inst = (k, geo, mat) => {
@@ -113,8 +128,8 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
   inst('cove', new THREE.PlaneGeometry(cell, 0.25), lookMaterial({ color: '#3a3858', side: THREE.DoubleSide }));
   const pipe = (r, sides = 8) => { const g = new THREE.CylinderGeometry(r, r, cell, sides); g.rotateZ(Math.PI / 2); return g; };
   inst('pipeA', pipe(0.09, 10), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-a-r3', ['#2a2a48', '#34324e', '#5a5878']) })));
-  inst('pipeB', pipe(0.05), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-b-r3', ['#3a2a1a', '#4a3424', '#a07a48']) })));
-  inst('pipeC', pipe(0.035), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-c-r3', ['#4a1a28', '#5a2230', '#8a3c28']) })));
+  inst('pipeB', pipe(0.05, 10), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-b-r3', ['#3a2a1a', '#4a3424', '#a07a48']) })));
+  inst('pipeC', pipe(0.035, 8), hardMetal(lookMaterial({ kind: 'metal', color: '#9a98a8', map: pipeTexture('sewer-pipe-c-r3', ['#4a1a28', '#5a2230', '#8a3c28']) })));
   inst('bracket', new THREE.BoxGeometry(0.06, 0.42, 0.34), lookMaterial({ kind: 'metal', color: '#3a3a48' }));
   const valveGeo = new THREE.TorusGeometry(0.13, 0.018, 4, 10); const spoke = new THREE.BoxGeometry(0.24, 0.02, 0.02);
   inst('valve', valveGeo, lookMaterial({ kind: 'metal', color: '#7a2018' }));
@@ -123,6 +138,9 @@ export function dressSewersR3(root, { walls, rand, cell = 4, ceiling = 3.2 }) {
   inst('cable', pipe(0.05, 6), lookMaterial({ color: '#1c1828' }));
   const rustMat = lookMaterial({ color: '#ffffff', map: rustTexture() }); rustMat.transparent = false; rustMat.alphaTest = 0.5; rustMat.polygonOffset = true; rustMat.polygonOffsetFactor = -2; rustMat.polygonOffsetUnits = -4;
   inst('rust', new THREE.PlaneGeometry(0.12, 0.6), rustMat);
+  const chunk = new THREE.BoxGeometry(1, 1, 1);   // scaled per instance; flat-shaded, so each face catches its own band
+  inst('debrisBrick', chunk, lookMaterial({ color: '#6a2a1a' }));
+  inst('debrisStone', chunk, lookMaterial({ color: '#4a4858' }));
   const signGeo = new THREE.PlaneGeometry(0.5, 0.25);
   const sm = (t) => { const m = lookMaterial({ color: '#ffffff', map: t }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; };
   inst('signA', signGeo, sm(signTexture('sewer-sign-cw4-r3', 'CW-4', { arrow: true })));
