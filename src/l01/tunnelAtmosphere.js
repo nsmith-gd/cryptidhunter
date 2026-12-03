@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LOOK, lightVolume } from '../art/look.js';
-import { hazeVolume } from '../art/bandedLights.js';
+import { hazeVolume, preExposure } from '../art/bandedLights.js';
 import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 
 // L01 tunnel lighting and atmosphere (#208, GDD cinematic presentation; look bible v1).
@@ -37,18 +37,20 @@ export const ATMOSPHERE = {
 // stay warm sodium or cold white. Look only: colours of look-only lights, fog and the post; nothing the
 // creature or the photo meter reads.
 export const TUNNEL_GRADE = {
-  haze: '#1a1f22',
-  ambient: { sky: '#232825', ground: '#2a1e18' },
+  haze: '#141a40',                      // #244 (critic r5): darks ultramarine, not teal-grey (blue, not #226's violet)
+  ambient: { sky: '#1a2040', ground: '#141a40' },   // #244: fill leans ultramarine
   coldKey: { sky: '#aab6b8', ground: '#2a1e18' },
   coldWhite: '#c8d4d8',                 // cold practicals (vents, drains) that were the bible's lavender fill
-  floorRGB: [16, 24, 32],               // the darkest pixel, on the 5-bit grid
-  vignette: '#101820',
+  floorRGB: [16, 16, 40],               // #244: the darkest pixel leans blue (B well above R and G)               // the darkest pixel, on the 5-bit grid
+  vignette: '#0c0b1e',
+  shadowTint: { color: '#141a40', strength: 0.6 },
+  dither: 0.3,                          // #244 (critic r5): a checker covered whole dim brick faces; dither only near band edges   // #244: shadows grade toward #141a40 (post, look only)
   saturation: 1.0,                      // #236 (critic): brick read too saturated at the bible's 1.15
   // #236 (critic): the vault read as a dead void. A cold fill from below lights only the down-facing vault
   // (walls are edge-on to it, floors face away), so its bricks and planks read a step above the haze
   // without lifting the walls. Cold slate, inside this grade: the critic asked for #1a1840-#2a1a6a, which
   // is the violet the director took out in #226; same value, no purple.
-  ceilingFill: { color: '#8a9ab8', intensity: 1.1 },
+  ceilingFill: { color: '#6a78b0', intensity: 1.1 },   // #244: cold blue (no violet)
 };
 
 /** The vault's cold fill (#236): a directional light aimed straight up. Returns it; the caller makes it
@@ -64,8 +66,11 @@ export function addCeilingFill(scene, { color = TUNNEL_GRADE.ceilingFill.color, 
  *  darkest value and vignette tint. Any argument may be null. */
 export function applyTunnelGrade({ scene = null, ambient = null, coldKey = null, coldLights = [], post = null } = {}) {
   const G = TUNNEL_GRADE;
-  if (scene?.fog) scene.fog.color.set(G.haze);
-  if (scene?.background?.isColor) scene.background.set(G.haze);
+  // #244: the haze is set by how it reads on screen (#141a40 after the exposure and tone curve); set raw, the
+  // fog colour was multiplied by the exposure and the far end of every tunnel glowed bright blue.
+  const haze = preExposure(G.haze, post?.material?.uniforms?.uExposure?.value ?? 2.8);
+  if (scene?.fog) scene.fog.color.copy(haze);
+  if (scene?.background?.isColor) scene.background.copy(haze);
   if (ambient) { ambient.color.set(G.ambient.sky); ambient.groundColor.set(G.ambient.ground); }
   if (coldKey) { coldKey.color.set(G.coldKey.sky); coldKey.groundColor.set(G.coldKey.ground); }
   for (const l of coldLights) if (l) l.color.set(G.coldWhite);
@@ -73,6 +78,8 @@ export function applyTunnelGrade({ scene = null, ambient = null, coldKey = null,
   if (u?.uFloor) u.uFloor.value.set(...G.floorRGB.map((v) => v / 255));
   if (u?.uVigTint) u.uVigTint.value.set(G.vignette);
   if (u?.uSat) u.uSat.value = G.saturation;
+  if (u?.uDither && G.dither != null) u.uDither.value = G.dither;
+  if (u?.uShadow && G.shadowTint) { const t = new THREE.Color(G.shadowTint.color); u.uShadow.value.set(t.r, t.g, t.b, G.shadowTint.strength); }
 }
 
 // Framed reference cameras (#208): the four stills, the same every round. cell + eye height + where to look.
