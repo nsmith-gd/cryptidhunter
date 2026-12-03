@@ -1,0 +1,210 @@
+// Level 1 listening page (#183): hear each priority cue's placeholder and CC0 candidates through the
+// same shaping the tunnel would use (volume, distance low-pass, tunnel echo). Nothing here is wired
+// into the tunnel. Rows come from audioL01Data.js, in the order of docs/audio/l01-tunnel-priorities.md.
+import { installCrashGuard } from '../core/crashGuard.js';
+import { ROWS, SOURCES } from './audioL01Data.js';
+
+installCrashGuard();
+
+const BASE = import.meta.env.BASE_URL;
+const clipUrl = (cue, file) => `${BASE}audio/l01/${cue}/${file}.ogg`;
+const DIST = { near: { f: 18000, g: 1 }, mid: { f: 2200, g: 0.6 }, far: { f: 700, g: 0.32 } };
+
+// --- audio graph: everything → volume → distance (low-pass + level) → dry + echo send → out ---
+let ctx = null, vol, lp, distGain, wet;
+function audio() {
+  if (ctx) return ctx;
+  ctx = new AudioContext();
+  vol = ctx.createGain(); lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; distGain = ctx.createGain();
+  const conv = ctx.createConvolver(); wet = ctx.createGain();
+  conv.buffer = tunnelEcho(ctx);
+  vol.connect(lp).connect(distGain);
+  distGain.connect(ctx.destination);
+  distGain.connect(conv).connect(wet).connect(ctx.destination);
+  applyControls();
+  return ctx;
+}
+// A concrete-pipe echo: 2.4 s of decaying noise with a few early slap-backs off the walls.
+function tunnelEcho(c) {
+  const len = Math.floor(c.sampleRate * 2.4), b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * 0.5;
+    for (const ms of [23, 41, 67, 97]) { const i = Math.floor(c.sampleRate * ms / 1000) + ch * 7; d[i] += 0.6 * (1 - ms / 140); }
+  }
+  return b;
+}
+function applyControls() {
+  if (!ctx) return;
+  const t = ctx.currentTime, d = DIST[document.querySelector('input[name=dist]:checked').value];
+  vol.gain.setTargetAtTime(+document.getElementById('vol').value, t, 0.03);
+  lp.frequency.setTargetAtTime(d.f, t, 0.03);
+  distGain.gain.setTargetAtTime(d.g, t, 0.03);
+  wet.gain.setTargetAtTime(document.getElementById('echo').checked ? 0.5 : 0, t, 0.03);
+}
+for (const el of document.querySelectorAll('#controls input')) el.addEventListener('input', applyControls);
+
+// --- clips ---
+const buffers = new Map();
+async function load(cue, file) {
+  const url = clipUrl(cue, file);
+  if (!buffers.has(url)) {
+    buffers.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); })
+      .then((a) => audio().decodeAudioData(a)));
+  }
+  return buffers.get(url);
+}
+const playing = new Map(); // button → { stop() }
+function stop(btn) { playing.get(btn)?.stop(); }
+function stopAll() { for (const p of [...playing.values()]) p.stop(); }
+document.getElementById('stop-all').onclick = stopAll;
+function mark(btn, handle) {
+  playing.set(btn, handle); btn.classList.add('playing');
+  const done = handle.stop;
+  handle.stop = () => { if (playing.get(btn) !== handle) return; playing.delete(btn); btn.classList.remove('playing'); done(); };
+}
+async function playClip(btn, cue, file, loop) {
+  if (playing.has(btn)) return stop(btn);
+  const c = audio(); await c.resume();
+  const buf = await load(cue, file);
+  const src = c.createBufferSource(); src.buffer = buf; src.loop = loop; src.connect(vol); src.start();
+  const h = { stop: () => { try { src.stop(); } catch { /* already ended */ } } };
+  mark(btn, h);
+  src.onended = () => h.stop();
+}
+
+// The build's placeholders, as in src/l01/main.js makeAudio() (routed through the same shaping here).
+const PLACEHOLDER = {
+  rumble(c) {
+    const b = c.createBuffer(1, Math.floor(c.sampleRate * 2.5), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = b; f.type = 'lowpass'; f.frequency.value = 220; g.gain.value = 0.9;
+    src.connect(f).connect(g).connect(vol); src.start();
+    return 2.5;
+  },
+  chitter(c) {
+    for (let i = 0; i < 5; i++) {
+      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.07;
+      o.type = 'square'; o.frequency.setValueAtTime(900 + Math.random() * 500, t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      o.connect(g).connect(vol); o.start(t); o.stop(t + 0.07);
+    }
+    return 0.4;
+  },
+};
+async function playPlaceholder(btn, kind) {
+  const c = audio(); await c.resume();
+  const secs = PLACEHOLDER[kind](c);
+  const h = { stop: () => {} }; mark(btn, h);
+  setTimeout(() => h.stop(), secs * 1000);
+}
+
+// --- dread layer: base drone + dark grain, rising with time in the dark ---
+// 0 s: nothing. The drone fades in over the first ~30 s and opens up (low-pass rises); the grain joins
+// after ~40 s and is full by ~100 s. 120 s is as bad as it gets. In game this would follow Fear.
+const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+export function dreadMix(t) {
+  return { drone: 0.95 * smooth(t / 30), grain: 0.8 * smooth((t - 40) / 60), cutoff: 260 + 4200 * smooth(t / 110) };
+}
+const dread = { nodes: null, t: 0, base: 'drone-deep', sweep: null };
+function dreadApply() {
+  const m = dreadMix(dread.t);
+  document.getElementById('dark-readout').textContent = `${Math.round(dread.t)} s in the dark: drone ${Math.round(m.drone * 100)}%, grain ${Math.round(m.grain * 100)}%`;
+  if (!dread.nodes) return;
+  const now = ctx.currentTime, n = dread.nodes;
+  n.drone.gain.setTargetAtTime(m.drone, now, 0.15); n.grain.gain.setTargetAtTime(m.grain, now, 0.15); n.f.frequency.setTargetAtTime(m.cutoff, now, 0.15);
+}
+async function dreadStart() {
+  const c = audio(); await c.resume();
+  const [base, grain] = await Promise.all([load('dread-layer', dread.base), load('dread-layer', 'grain-dark')]);
+  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.connect(vol);
+  const mk = (buf) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g).connect(f); s.start(); return [s, g]; };
+  const [s1, drone] = mk(base), [s2, gr] = mk(grain);
+  dread.nodes = { drone, grain: gr, f, srcs: [s1, s2] };
+  dreadApply();
+}
+function dreadStop() {
+  clearInterval(dread.sweep); dread.sweep = null;
+  for (const s of dread.nodes?.srcs ?? []) try { s.stop(); } catch { /* ended */ }
+  dread.nodes = null;
+}
+
+// --- silence on purpose: room tone, then the duck before a reveal, then the reveal ---
+async function playSilenceDemo(btn) {
+  if (playing.has(btn)) return stop(btn);
+  const c = audio(); await c.resume();
+  const [tone, hit] = await Promise.all([load('room-tone', 'dungeon'), load('wheel-reveal', 'breath-creak')]);
+  const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
+  s.buffer = tone; s.loop = true; s.connect(g).connect(vol);
+  g.gain.setValueAtTime(1, t); g.gain.setValueAtTime(1, t + 3); g.gain.linearRampToValueAtTime(0.03, t + 3.4); // the duck
+  g.gain.setValueAtTime(0.03, t + 6); g.gain.linearRampToValueAtTime(1, t + 9);
+  const r = c.createBufferSource(); r.buffer = hit; r.connect(vol); r.start(t + 5.6);
+  s.start(t);
+  const h = { stop: () => { for (const x of [s, r]) try { x.stop(); } catch { /* ended */ } } };
+  mark(btn, h); setTimeout(() => h.stop(), 11000);
+}
+
+// --- page ---
+const esc = (s) => String(s).replace(/[<&]/g, (ch) => (ch === '<' ? '&lt;' : '&amp;'));
+function rowHtml(r) {
+  const today = r.today ? `<button class="today" data-today="${r.today}">&#9654; Today: placeholder ${r.today}</button>` : '<span class="none">Today: none</span>';
+  const cands = r.cands.map((c) => `<button data-file="${c.file}">&#9654; ${esc(c.label)}${r.kind === 'bed' ? ' (loop)' : ''}</button>`).join('');
+  const srcKeys = [...new Set(r.cands.flatMap((c) => c.src))];
+  const src = r.cands.length
+    ? `Source: ${srcKeys.map((k) => `<a href="${SOURCES[k].url}" target="_blank" rel="noopener">${esc(SOURCES[k].title)}</a> (${esc(SOURCES[k].author)})`).join(', ')}. Licence: CC0 1.0, public domain. <a href="${BASE}audio/l01/${r.cue}/CREDITS.md" target="_blank">CREDITS.md</a>`
+    : 'No clip: this is a mixing rule. The demo uses the room tone and the reveal candidate from this page.';
+  const extra = r.dread ? `<div class="dread">
+      <label>Base drone <select id="dread-base"><option value="drone-deep">Deep drone</option><option value="drone-horror">Horror drone</option></select></label>
+      <button id="dread-play">&#9654; Play the layer</button> <button id="dread-grow">&#9654; Grow it (0 → 2 min in 40 s)</button><br>
+      <label>Time in the dark <input id="dark" type="range" min="0" max="120" step="1" value="0"></label> <span id="dark-readout"></span>
+    </div>` : '';
+  const demo = r.silence ? '<button id="silence-demo">&#9654; Hear the duck before a reveal</button>' : '';
+  return `<section class="row" id="cue-${r.cue}" data-cue="${r.cue}" data-kind="${r.kind}">
+    <div class="n">${r.n}</div>
+    <div>
+      <h2><span class="tier ${r.tier}">${r.tier}</span>${esc(r.title)}</h2>
+      <div class="meta"><b>Plays at:</b> ${esc(r.where)} · <b>Trigger:</b> ${esc(r.trigger)}</div>
+      <div class="btns">${today}${cands}${demo}</div>
+      ${extra}
+      <div class="src">${src}</div>
+    </div></section>`;
+}
+const root = document.getElementById('rows');
+root.innerHTML = ROWS.map(rowHtml).join('');
+root.addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  const row = btn.closest('.row'); const cue = row.dataset.cue;
+  if (btn.dataset.today) playPlaceholder(btn, btn.dataset.today);
+  else if (btn.dataset.file) playClip(btn, cue, btn.dataset.file, row.dataset.kind === 'bed');
+});
+document.getElementById('silence-demo').onclick = (e) => playSilenceDemo(e.currentTarget);
+
+const darkEl = document.getElementById('dark'), dPlay = document.getElementById('dread-play'), dGrow = document.getElementById('dread-grow');
+darkEl.oninput = () => { dread.t = +darkEl.value; dreadApply(); };
+const dreadToggle = async (on) => {
+  if (!on) { dreadStop(); dPlay.classList.remove('playing'); dGrow.classList.remove('playing'); return; }
+  if (!dread.nodes) await dreadStart();
+  dPlay.classList.add('playing');
+};
+dPlay.onclick = () => dreadToggle(!dread.nodes);
+dGrow.onclick = async () => {
+  if (dread.sweep) return dreadToggle(false);
+  dread.t = 0; darkEl.value = 0; await dreadToggle(true); dGrow.classList.add('playing');
+  const t0 = performance.now();
+  dread.sweep = setInterval(() => { dread.t = Math.min(120, (performance.now() - t0) / 1000 * 3); darkEl.value = dread.t; dreadApply(); if (dread.t >= 120) { clearInterval(dread.sweep); dread.sweep = null; dGrow.classList.remove('playing'); } }, 100);
+};
+document.getElementById('dread-base').onchange = async (e) => { dread.base = e.target.value; if (dread.nodes) { dreadStop(); await dreadToggle(true); } };
+dreadApply();
+document.getElementById('stop-all').addEventListener('click', () => dreadToggle(false));
+
+// Test hooks (tools/check-t183.mjs).
+window.__audio = {
+  ROWS, dreadMix, get dread() { return { t: dread.t, on: !!dread.nodes }; }, get playing() { return playing.size; },
+  get controls() { return ctx && { vol: vol.gain.value, cutoff: lp.frequency.value, dist: distGain.gain.value, wet: wet.gain.value }; },
+  async loadAll() {
+    const out = [];
+    for (const r of ROWS) for (const c of r.cands) { const b = await load(r.cue, c.file); out.push({ cue: r.cue, file: c.file, secs: b.duration, ch: b.numberOfChannels }); }
+    return out;
+  },
+};

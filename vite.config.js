@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 // Pages: the game (index.html), the L01 Cabbagetown tunnel tutorial / G01 gym (tunnel.html), and the
-// creature lookdev gym (gyms/creature.html, #173).
+// creature lookdev gym (gyms/creature.html, #173), the Level 1 listening page (gyms/audio-l01.html, #183).
 export default defineConfig({
   build: {
     rollupOptions: {
@@ -10,6 +10,7 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         tunnel: fileURLToPath(new URL('./tunnel.html', import.meta.url)),
         creatureGym: fileURLToPath(new URL('./gyms/creature.html', import.meta.url)),
+        audioL01: fileURLToPath(new URL('./gyms/audio-l01.html', import.meta.url)), // #183 listening page
       },
     },
   },

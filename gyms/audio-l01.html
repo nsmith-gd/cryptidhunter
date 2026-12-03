@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cryptid Hunter · Level 1 listening page</title>
+  <style>
+    html, body { margin: 0; background: #07090c; color: #d6e2ea; font: 14px/1.5 monospace; }
+    header { padding: 16px 16px 8px; max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 4px; color: #fff; }
+    header p { margin: 4px 0; color: #9fb0bc; max-width: 90ch; }
+    #controls { position: sticky; top: 0; z-index: 5; background: #0d141acc; backdrop-filter: blur(4px); border-block: 1px solid #234; padding: 8px 16px; }
+    #controls .in { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+    #controls label { white-space: nowrap; }
+    #controls fieldset { border: 0; padding: 0; margin: 0; display: inline-flex; gap: 8px; }
+    main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 80px; }
+    .row { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid #1c2730; }
+    .row .n { color: #6f8290; text-align: right; font-size: 16px; }
+    .row h2 { font-size: 15px; margin: 0; color: #fff; }
+    .tier { font-size: 11px; padding: 0 6px; border: 1px solid; margin-right: 6px; text-transform: uppercase; }
+    .tier.must { color: #8fb0ff; } .tier.should { color: #f0b45a; } .tier.could { color: #9aa3ad; }
+    .meta { color: #9fb0bc; font-size: 13px; }
+    .meta b { color: #c9d6df; font-weight: normal; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+    button { font: 13px monospace; background: #0d141a; color: #cfe3f0; border: 1px solid #345; padding: 4px 10px; cursor: pointer; }
+    button:hover, button:focus { border-color: #8cf; outline: none; }
+    button.today { border-style: dashed; color: #ffd88a; }
+    button.playing { background: #1b3a52; border-color: #8cf; }
+    button:disabled { opacity: .5; cursor: default; }
+    .none { color: #6f8290; font-size: 13px; border: 1px dashed #2a3742; padding: 3px 8px; }
+    .src { font-size: 12px; color: #7f909c; margin-top: 4px; }
+    .src a { color: #9cf; }
+    .dread { margin-top: 8px; padding: 8px 10px; border: 1px solid #234; background: #0a1016; }
+    .dread input[type=range] { width: min(420px, 100%); vertical-align: middle; }
+    #dark-readout { color: #ffd88a; }
+    a#back-to-menu { color: #9cf; }
+  </style>
+</head>
+<body>
+  <header>
+    <a id="back-to-menu" href="../">&#9664; Main menu</a>
+    <h1>Level 1 tunnel: listening page</h1>
+    <p>Every cue from the audio priorities list, in the same order. The dashed button is what the build plays today (a made-up placeholder, or nothing). The others are free CC0 candidates; nothing here is wired into the tunnel yet. Loops (room tone, water, wind) play until you press them again.</p>
+    <p>Use the bar below to hear each one the way the tunnel would shape it: how loud, how far away, and with the tunnel's echo.</p>
+  </header>
+  <div id="controls"><div class="in">
+    <label>Volume <input id="vol" type="range" min="0" max="1.5" step="0.05" value="0.9"></label>
+    <fieldset id="dist"><span>Distance</span>
+      <label><input type="radio" name="dist" value="near" checked> near</label>
+      <label><input type="radio" name="dist" value="mid"> mid</label>
+      <label><input type="radio" name="dist" value="far"> far</label>
+    </fieldset>
+    <label><input id="echo" type="checkbox" checked> Tunnel echo</label>
+    <button id="stop-all">&#9632; Stop all</button>
+  </div></div>
+  <main id="rows"></main>
+  <script type="module" src="/src/gyms/audioL01.js"></script>
+</body>
+</html>

@@ -37,9 +37,10 @@ await page.addInitScript(() => {
 // How each area starts and how to tell it's running.
 const AREAS = {
   'gym-level1': { ready: () => !!window.__l01, start: async () => {
-    if (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');
+    while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // premise pages (#177)
     await page.click('#l01-overlay'); } },
   'gym-creature': { ready: () => !!document.querySelector('canvas'), start: async () => { await page.mouse.click(640, 300); } },
+  'gym-audio': null,   // a plain page with buttons, no 3D scene or mouse lock: covered by check:t183
   'gym-outdoor': { ready: () => !!window.__game, start: async () => {
     await page.evaluate(() => { const b = [...document.querySelectorAll('#overlay button')].find((x) => /COMMIT/.test(x.textContent)); b?.click(); });
     await page.mouse.click(640, 690); } },
@@ -54,6 +55,7 @@ const gyms = await page.evaluate(() => [...document.querySelectorAll('#main-menu
 
 for (const g of gyms) {
   const A = AREAS[g.id];
+  if (A === null) continue;
   const log = [];
   let ok = true;
   for (let round = 0; round < ROUNDS; round++) {
