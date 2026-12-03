@@ -1147,6 +1147,32 @@ function refreshStaticShadows() {
   grateLamp.getWorldPosition(_lampAt); m.getWorldPosition(_crAt);
   if (Math.hypot(_crAt.x - _lampAt.x, _crAt.z - _lampAt.z) < grateLamp.distance) grateLamp.shadow.needsUpdate = true;
 }
+// #257 Warm-up: the cave-in (rubble, the dust shaft, the collapse light) is drawn once now, during load, so its
+// shaders, geometry and shadow casters are built here and not in the frame the stair falls in (that frame used to
+// rebuild every shader in the level and stall). The frame is drawn and thrown away before anything is shown.
+(function warmUp() {
+  // #257 Everything hidden now (the cave-in, the photo camera, rats, pickups, eaten food...) is shown and drawn once,
+  // with frustum culling off and the real light set (look-only lights on, as in every draw), through the game's own
+  // render path: shaders (both the scene's and the shadow passes'), geometry and textures are built here, not the
+  // first time each comes into view. Lights keep their visibility: changing that would change the shaders themselves.
+  const rubble = map.props.rubble;
+  const hidden = [], culled = [];
+  scene.traverse((o) => {
+    if (!o.visible && !o.isLight) { hidden.push(o); o.visible = true; }
+    if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+  });
+  const shadows = [];
+  scene.traverse((o) => { if (o.isLight && o.shadow && o.castShadow) { shadows.push([o, o.shadow.autoUpdate]); o.shadow.autoUpdate = true; } });
+  if (atmosphere) atmosphere.warming = true;
+  try { pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } }); }
+  finally {
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+    for (const [l, a] of shadows) { l.shadow.autoUpdate = a; l.shadow.needsUpdate = true; }   // static shadow maps redrawn without the warm-up's extras
+    if (atmosphere) atmosphere.warming = false;
+    if (rubble) rubble.visible = collapsed;
+  }
+})();
 renderer.setAnimationLoop(() => { perf?.frameStart(); refreshStaticShadows(); try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } perf?.frameEnd(); });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
