@@ -25,7 +25,24 @@ import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { backToMenuLink } from '../menu.js';   // #111
 import { installCrashGuard } from '../core/crashGuard.js';   // #112: errors and lost graphics show a message, never a silent freeze
+import { showCrashPanel, errorLine } from '../core/crashPanel.js';
 installCrashGuard();
+// The crash panel (#192): any uncaught error, unhandled promise rejection or exception in the frame loop
+// stops the game, releases the mouse and shows "Something went wrong." with Back to menu. From then on
+// nothing is written to the save: the last good save (the last checkpoint) stays exactly as it was.
+let crashed = false;
+const crash = (err) => {
+  if (crashed) return;
+  crashed = true;
+  try { renderer?.setAnimationLoop(null); } catch { /* not built yet */ }
+  try { if (typeof camp !== 'undefined' && camp) camp.save = () => false; } catch { /* before the career exists */ }
+  try { trace?.push({ t: +simTime.toFixed(2), type: 'crash', error: errorLine(err) }); } catch { /* early */ }
+  showCrashPanel(err);
+};
+addEventListener('error', (e) => crash(e.error ?? e.message));
+addEventListener('unhandledrejection', (e) => crash(e.reason ?? 'Unhandled promise rejection'));
+// Test only (#192): ?crash=N throws inside the frame loop N seconds after the hunt starts.
+const CRASH_AT = new URLSearchParams(location.search).has('crash') ? Number(new URLSearchParams(location.search).get('crash')) || 10 : null;
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';   // the New Career premise cards (#177)
@@ -45,6 +62,7 @@ import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 //      ?survival=fast (#169 test option: hunger (and thirst) run to empty in about a minute, health drains faster)
 //      ?creature=a|b|c|proxy (#174: the creature's look; default a, the proposed favourite)
 //      ?continue (#178: the main menu's Continue: the saved career, straight to the briefing)
+//      ?crash=N (#192 test only: throws inside the frame loop N seconds into the hunt; the crash panel shows)
 //      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
 
 const q = new URLSearchParams(location.search);
@@ -69,6 +87,7 @@ if (FIXTURED) {
   career = new TutorialCareer({ ledger: camp.ledger, state: camp.state.l01, newId: () => camp.newAttemptId() });
 }
 const saveCareer = () => {
+  if (crashed) return;                                 // #192: never write state from a broken session
   if (FIXTURED) { fixture.ledger = career.ledger.toJSON(); try { sessionStorage.setItem(KEY_FIXTURE, JSON.stringify(fixture)); } catch { /* private mode */ } }
   else camp.save();
 };
@@ -532,6 +551,7 @@ let lastBand = thermo.band, lastSurface = 'dry', lastHeat = null;
 function simulate(dt) {
   if (ended || !input.locked) return;
   simTime += dt;
+  if (CRASH_AT != null && simTime >= CRASH_AT) throw new Error(`Test crash: thrown inside the frame loop ${CRASH_AT} s into the hunt (crash=${CRASH_AT})`);
   player.update(dt);
   thermo.update(dt);
   hydration.update(dt);
@@ -591,7 +611,7 @@ function present(dt) {
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
 const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => sim.frame(clock.getDelta()));
+renderer.setAnimationLoop(() => { try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
 // ---- sound (no files: a little WebAudio) ----------------------------------------------------------
@@ -624,4 +644,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, get crashed() { return crashed; } };

@@ -15,6 +15,7 @@ export const MENU_ITEMS = {
   gyms: [
     { id: 'gym-level1', href: 'tunnel.html?gym', label: 'Level 1 tunnel gym', sub: 'the same tunnels on a fixed layout, with a test readout (F9 resets)' },
     { id: 'gym-creature', href: 'gyms/creature.html', label: 'Creature gym', sub: 'look at the tunnel monster designs up close' },
+    { id: 'gym-save', href: 'gyms/save.html', label: 'Save gym', sub: 'the career save file and its kept copy; crash-test the tunnel' },
     { id: 'gym-outdoor', href: './?outdoor', label: 'Outdoor prototype', sub: 'the older Pine Hollow night hunt (Bigfoot) and its shop' },
   ],
 };
