@@ -4,4 +4,4 @@ STATUS: DONE
 - How to see it: Main menu → TEST AREAS → Tunnel creature gym. Click "Count first photo taken (it can lunge)", then sprint at the creature from close range. The panel now shows health. In New Career: after your first creature photo, run at it when it next shows. Automated: `npm run check:mmx7lphwl` passes 7/7; captures are in .ballast/media/mmx7lphwl/.
 - Assumptions: the stalking and scare-event behaviours you asked for are being built by other agents, so this adds only the close-range fear and the lunge. Your note asked for the close-range rise to stay modest, so I kept it to about 3 a second. The lunge is a greybox: the body dashes and faces you, with no claw animation yet.
 - Checks: the earlier creature-rule check (t189) still passes 11/11. One check from the first-encounter ticket (t188), on how long the pump-room reveal holds, fails on main too and wasn't changed here.
-- PR: PR_LINK
+- PR: https://github.com/nsmith-gd/cryptidhunter/pull/206
