@@ -34,7 +34,7 @@ import { SoundPlayer } from './soundPlayer.js';   // the clip player: buses, pos
 import { TunnelAmbience } from './tunnelAmbience.js';
 import { buildTorchViewmodel, paintCameraBody } from './handGear.js';   // #220 the torch and camera in your hands
 import { buildLampRhythm } from './lampRhythm.js';   // #220: a row of caged lamps, ringed pools on walls, floor and vault
-import { buildTunnelAtmosphere, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
+import { buildTunnelAtmosphere, applyTunnelGrade, placeLookCamera, TUNNEL_LOOK_CAMERAS } from './tunnelAtmosphere.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
@@ -221,6 +221,8 @@ settings.onChange((st) => {
 // pools, the photo meter and the creature's senses never see them), and the haze is lifted to 0.035.
 if (atmosphere) for (const l of [sewerKey, ...Object.values(sewerLightsR2 ?? {})]) { l.userData.lookOnly = true; l.visible = false; atmosphere.lights.push(l); }
 if (scene.fog && 'density' in scene.fog) scene.fog.density = Number(q.get('fog')) || 0.045;   // #220: 20 m steps back through 3+ value planes
+// #226 The tunnel grade without the purple: grey-green haze, brick-brown/grey ambient, cold white key, slate darks.
+if (!q.has('violet')) applyTunnelGrade({ scene, ambient: sewerAmbient, coldKey: sewerKey, coldLights: [sewerLightsR2?.junction], post: look });
 // #220 The lamp row: caged service lamps every ~7 m on alternating walls, clear of the beat lights' own pools.
 const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, avoid: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {}), atmosphere?.junctionLamp].filter(Boolean).map((l) => l.getWorldPosition(new THREE.Vector3())) });
 // #220 The junction: the mural's bulb drawn at 15% (the sim keeps its full light for pools and photos).

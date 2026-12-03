@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LOOK, LookPost, lightVolume } from '../art/look.js';
+import { TUNNEL_GRADE, applyTunnelGrade } from '../l01/tunnelAtmosphere.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { Flashlight } from '../flashlight.js';
@@ -36,7 +37,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(LOOK.render.fov, 1, LOOK.render.near, 120);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(LOOK.light.hemisphere.sky, LOOK.light.hemisphere.ground, 1.6));
+const gymAmbient = new THREE.HemisphereLight(LOOK.light.hemisphere.sky, LOOK.light.hemisphere.ground, 1.6); scene.add(gymAmbient);
 setSeed(101);
 const layout = layoutFor(stream('l01-layout'));
 const map = buildTunnelMap(scene, layout, { collapsed: true });
@@ -65,11 +66,12 @@ const workLamp = new THREE.Group(); workLamp.name = 'work-lamp';
 const drainAt = W(32, 7.7);
 {
   const p = new THREE.Vector3(drainAt.x + 0.9, CEILING - 0.02, drainAt.z);   // a grate off-centre, east side of the run
-  const spot = new THREE.SpotLight(LOOK.palette.coldFill.hex, 60, 10, 0.5, 0.35, 1.3);
+  const cold = q.has('violet') ? LOOK.palette.coldFill.hex : TUNNEL_GRADE.coldWhite;   // #226: cold white, not lavender
+  const spot = new THREE.SpotLight(cold, 60, 10, 0.5, 0.35, 1.3);
   spot.position.copy(p); spot.target.position.set(p.x, 0, p.z); spot.name = 'storm-drain';
   const grate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#141a40' }));
   grate.rotation.x = Math.PI / 2; grate.position.copy(p).add(new THREE.Vector3(0, -0.01, 0));
-  const shaft = lightVolume({ color: LOOK.palette.moonShaft.hex, length: p.y, radiusTop: 0.45, radiusBottom: 0.55, opacity: 0.14, sides: 8 });
+  const shaft = lightVolume({ color: q.has('violet') ? LOOK.palette.moonShaft.hex : TUNNEL_GRADE.coldWhite, length: p.y, radiusTop: 0.45, radiusBottom: 0.55, opacity: 0.14, sides: 8 });
   shaft.position.copy(p);
   scene.add(spot, spot.target, grate, shaft);
 }
@@ -91,13 +93,15 @@ for (const set of [after, before]) for (const m of Object.values(set)) if (m.map
 
 // ---- the picture chain: pixel pipeline + LookPost, as Level 1 ----------------------------------------------
 const state = {
-  pixel: !q.has('nopixel'), rows: Number(q.get('rows')) || LOOK.render.rows, texel: 32, quantise: true, fogDensity: 0.045, fogColor: LOOK.light.fog.color,
+  pixel: !q.has('nopixel'), rows: Number(q.get('rows')) || LOOK.render.rows, texel: 32, quantise: true, fogDensity: 0.045, fogColor: q.has('violet') ? LOOK.light.fog.color : TUNNEL_GRADE.haze,
   torch: q.get('torch') === '0' ? 0 : 46, torchCone: 30, workLamp: q.get('lamp') !== '0', exposure: Number(q.get('exposure')) || 2.8, mode: q.get('mode') === 'before' ? 'before' : 'after', cam: Number(q.get('cam')) || 1,
 };
 const pixels = new PixelPipeline({ renderer, camera, rows: state.rows });
 const look = new LookPost(renderer, { managed: false, exposure: state.exposure });
 pixels.onResize((w, h) => look.setSize(w, h));
 document.body.style.background = LOOK.render.letterbox;
+// #226 Level 1's tunnel grade (no purple): the same ambient, haze and post darks as the game (?violet: the old grade).
+if (!q.has('violet')) applyTunnelGrade({ ambient: gymAmbient, post: look });
 
 function apply() {
   // Materials.
