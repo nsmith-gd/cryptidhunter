@@ -20,14 +20,16 @@ const bayer = (x, y) => (BAYER[(x & 3) + (y & 3) * 4] + 0.5) / 16;
 const band = (v, n, x, y, edge = 0.35) => Math.max(0, Math.min(n - 1, Math.floor(v * n + (bayer(x, y) - 0.5) * edge * 2)));
 
 // Hue-shifted ramps, dark to light (palette anchors from the bible, in-betweens on the same hue path).
-const BRICK = ['#221a34', '#3a2030', '#4a2a2a', '#6a2a1a', '#7a3e2e'];       // round 2 (#218): darker, desaturated; violet shadow -> #6a2a1a brick -> a dull lit lip
-const MORTAR = ['#2e2436', '#4a3e4c', '#6a5e66'];
+// Round 3 (#220): one hue-shifted brick ramp, violet shadow -> dull lit brick (lit S~0.5, V<=0.55), and
+// mortar in the night-floor family, darker than any brick (round 2's pale mortar read as blue stripes).
+const BRICK = ['#2a1430', '#4a1a28', '#6a2a1a', '#8a3c28'];
+const MORTAR = ['#0c0b1e', '#151224', '#1c1828'];
 const CONCRETE = ['#141a40', '#2a2a48', '#46445e', '#6a6880', '#8a88a8'];   // ultramarine shadow -> concrete cold
 const GRIME = '#1e1424', RUST = '#6a2a1a', RUST_DARK = '#4a0e14', SALT = '#c8a888';
 
 /** Brick wall, 64 x 102 texels: 2 m wide, floor to vault spring (3.2 m), canvas bottom = floor. */
 export function sewerBrickTexture() {
-  return pixelTexture('sewer-brick-r2', 64, 102, (g, px, r, w, h) => {
+  return pixelTexture('sewer-brick-r3', 64, 102, (g, px, r, w, h) => {
     const Y = (fromFloor) => h - 1 - fromFloor;              // texel row measured up from the floor
     // Concrete plinth, 0-0.4 m, with the high-water tide line at 0.3 m.
     for (let fy = 0; fy < 13; fy++) for (let x = 0; x < w; x++) px(x, Y(fy), CONCRETE[band(0.42 + fy * 0.01, 5, x, fy)]);
@@ -37,10 +39,10 @@ export function sewerBrickTexture() {
       for (let x = 0; x < w; x++) px(x, Y(fy), MORTAR[1]);
       const off = course % 2 ? 4 : 0;
       for (let bx = -8 + off; bx < w; bx += 8) {
-        const v = 0.5 + r() * 0.3 + (fy > 70 ? -0.08 : 0);    // mid-value bricks: they must read under the cold fill alone
+        const v = 0.38 + r() * 0.3 + (fy > 70 ? -0.08 : 0);   // mostly the two middle bands; the lip catches the top band
         for (let dy = 1; dy <= 2 && fy + dy < h; dy++) for (let dx = 0; dx < 7; dx++) {
           const x = bx + dx; if (x < 0 || x >= w) continue;
-          px(x, Y(fy + dy), BRICK[band(v + (dy === 2 && dx < 3 ? 0.18 : 0), 5, x, fy + dy)]);   // lit top-left lip
+          px(x, Y(fy + dy), BRICK[band(v + (dy === 2 && dx < 3 ? 0.18 : 0), 4, x, fy + dy)]);   // lit top-left lip
         }
         px(((bx + 7) % w + w) % w, Y(fy + 1), MORTAR[0]); px(((bx + 7) % w + w) % w, Y(fy + 2), MORTAR[0]);
       }
@@ -137,8 +139,8 @@ export function sewerMuralTexture() {
 
 /** Vault (ceiling), 64 x 64 texels: darker concrete, soot, rust drip stains. */
 export function sewerVaultTexture() {
-  return pixelTexture('sewer-vault', 64, 64, (g, px, r, w, h) => {
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, CONCRETE[band(0.35 + 0.08 * Math.sin(x * 0.2), 4, x, y, 0.25)]);
+  return pixelTexture('sewer-vault-r3', 64, 64, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, CONCRETE[band(0.18 + 0.08 * Math.sin(x * 0.2), 4, x, y, 0.25)]);   // #220: the vault sits in shadow (#141a40-#2a2a48), so lamp rings on it stay low
     for (let i = 0; i < 5; i++) {                                // rust stains around old fixings
       const cx = Math.floor(r() * w), cy = Math.floor(r() * h);
       for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) if (r() < 0.7 && x * x + y * y < 8) px(cx + x, cy + y, r() < 0.5 ? RUST : RUST_DARK);
@@ -200,7 +202,7 @@ export function dressSewers(root, { walls, floors, rand, cell = 4, ceiling = 3.2
     high.push(m4.compose(v.set((ax + bx) / 2, ceiling, (az + bz) / 2), q, s).clone());
   }
   inst(chamferGeo, lookMaterial({ color: P.concreteCold.hex }), low, 'sewer:chamfer-floor');
-  inst(chamferGeo, lookMaterial({ color: '#6a6880' }), high, 'sewer:chamfer-vault');
+  // (#220: the vault-side strip is replaced by round 3's 0.6 m brick haunch, sewerDressR3.js.)
   inst(new THREE.BoxGeometry(0.34, 0.42, 0.14), lookMaterial({ color: P.concreteCold.hex }), boxes, 'sewer:junction-box');
   // Puddles on dry floor cells, and litter washed down from the street.
   const puddles = [], papers = [], tins = [], rags = [];
@@ -252,7 +254,7 @@ export function addSewerLightsR2(scene, { cellToWorld, ceiling = 3.2 }) {
   const lights = {
     culvert: lamp('sewer:culvert-sodium', { x: 21, y: 36 }, { color: P.practicalWarm.hex, intensity: 34, distance: 8 }),
     exit: lamp('sewer:exit-sodium', { x: 58, y: 42.5 }, { color: P.practicalWarm.hex, intensity: 30, distance: 8, offset: [1.3, 0] }),
-    junction: lamp('sewer:junction-vent', { x: 34.2, y: 10 }, { color: P.coldFill.hex, intensity: 30, distance: 10, angleDeg: 22, height: ceiling - 0.03, shade: false }),
+    junction: lamp('sewer:junction-vent', { x: 34.2, y: 10 }, { color: P.coldFill.hex, intensity: 12, distance: 10, angleDeg: 22, height: ceiling - 0.03, shade: false }),
   };
   scene.add(root);
   return lights;
@@ -277,8 +279,8 @@ function crateTexture() {
 /** Brick rubble, 16 x 8 for a 0.25 x 0.125 m chunk face: a broken brick with a lit edge. */
 function rubbleTexture() {
   return pixelTexture('sewer-rubble-r2', 16, 8, (g, px, r, w, h) => {
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, BRICK[band(0.45 + r() * 0.2, 5, x, y)]);
-    for (let x = 0; x < w; x++) { px(x, 0, BRICK[4]); px(x, 7, BRICK[0]); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, BRICK[band(0.45 + r() * 0.2, 4, x, y)]);
+    for (let x = 0; x < w; x++) { px(x, 0, BRICK[3]); px(x, 7, BRICK[0]); }
     for (let y = 0; y < h; y++) { px(15, y, MORTAR[1]); }
   }, { seed: 2185 });
 }
