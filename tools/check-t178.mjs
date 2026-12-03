@@ -76,7 +76,8 @@ await page.evaluate(() => {
   L.photo.records.push({ kind: 'creature', eventId: 'sighting:t178', time: L.simTime, quality: { Q: 68, diagnostic: true, reasons: ['clear and complete'] } });
   L.escape('the maintenance ladder');
 });
-await page.goto(root); const m4 = await menu();
+// #195: leave the debrief by its Main menu link (an undismissed debrief would come back on Continue).
+await Promise.all([page.waitForURL((u) => !/tunnel\.html/.test(u.href)), page.click('#l01-end a.l01-dismiss')]); const m4 = await menu();
 await page.screenshot({ path: `${out}/04-menu-after-clearing-level-1.png` });
 await page.click('#continue-career'); const c5 = await inTunnel();
 check('after clearing Level 1, Continue shows it and the collapse is gone in the tunnels', /cleared/.test(m4.text) && c5.cleared && !c5.collapses && c5.stage === 'brief', { m4: m4.text, c5 });

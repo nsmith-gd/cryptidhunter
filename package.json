@@ -140,7 +140,8 @@
     "check:t191": "node tools/check-t191.mjs",
     "check:t189": "vite build && node tools/check-t189.mjs",
     "check:t194": "vite build && node tools/check-t194.mjs",
-    "check:t192": "node tools/check-t192.mjs"
+    "check:t192": "node tools/check-t192.mjs",
+    "check:t195": "vite build && node tools/check-t195.mjs"
   },
   "repository": {
     "type": "git",
