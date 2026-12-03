@@ -1,9 +1,16 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
+
+// #258 The build stamp shown in a corner of the game, its pause screen and the gyms: build number (commits), short
+// commit and the build date, so a screenshot can be matched to a build.
+const git = (c) => { try { return execSync(`git ${c}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
+const BUILD_STAMP = `build ${git('rev-list --count HEAD') || '?'} · ${git('rev-parse --short HEAD') || 'dev'} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
 // Pages: the game (index.html), the L01 Cabbagetown tunnel tutorial / G01 gym (tunnel.html), and the
 // creature lookdev gym (gyms/creature.html, #173), the Level 1 listening page (gyms/audio-l01.html, #183).
 export default defineConfig({
+  define: { __BUILD_STAMP__: JSON.stringify(BUILD_STAMP) },
   build: {
     rollupOptions: {
       input: {

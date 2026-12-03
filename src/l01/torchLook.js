@@ -23,12 +23,95 @@ export const TORCH_LOOK = {
   fov: 70,
   bob: { amp: 0.025, sway: 0.01, roll: 0.0035, nod: 0.25, stride: 3.2, ease: 8 },   // nod: radians of pitch per metre of dip   // amp/sway in metres; stride: metres per two footfalls (0.5 s a step at walking pace)
   hold: { pos: [0.24, -0.22, -0.4], rot: [0.05, 0.12, 0], follow: 0.35 },  // the torch in the lower right; follow = share of the bob it takes
-  beam: { cookie: 'reflector', outerDeg: 22, innerDeg: 12, color: '#fff2c0' },
+  // #258: the ONE torch look, read by Level 1 (tunnelAtmosphere's draw) and the tunnel look gym alike, so they can't
+  // drift apart. An old handheld torch: a warm hot spot, a dark gap and a dim spill ring off a cheap reflector, a
+  // soft ragged edge, and dust caught in the beam.
+  beam: { cookie: 'oldtorch', outerDeg: 24, innerDeg: 11, color: '#fff2c0', intensity: 46, distance: 25, decay: 1.6,
+    dust: { count: 60, near: 0.5, far: 5, size: 2, color: '#e8c890', opacity: 0.4, drift: 0.05 } },
 };
+
+/** #258 Give a spotlight the torch's draw look: cone, colour, reach and pattern (TORCH_LOOK.beam). The gym calls it
+ *  once; Level 1 calls it around each draw (the sim keeps its own wider gameplay cone). Returns the light. */
+export function torchDrawLook(light, { outerDeg = TORCH_LOOK.beam.outerDeg } = {}) {
+  const B = TORCH_LOOK.beam;
+  light.angle = THREE.MathUtils.degToRad(outerDeg);
+  light.penumbra = light.map ? 0 : 1 - B.innerDeg / B.outerDeg;   // with a cookie the cookie shapes the edge
+  light.color.set(B.color);
+  light.distance = B.distance; light.decay = B.decay;
+  return light;
+}
+
+/** #258 The old handheld torch, 48 x 48: a warm hot spot with lens smudges, the reflector's bright ring and the dark
+ *  gap a cheap reflector leaves, a dim warm spill ring, then a soft ragged edge: the spill steps down in three hard
+ *  bands whose radius wanders with angle (a dented reflector), Bayer-dithered where they meet. Warmer outward. */
+function oldTorchCookie() {
+  return pixelTexture('torch-cookie-oldtorch', 48, 48, (g, px, r, w, h) => {
+    const c = (w - 1) / 2, B = TORCH_LOOK.beam;
+    const inner = Math.tan(THREE.MathUtils.degToRad(B.innerDeg)) / Math.tan(THREE.MathUtils.degToRad(B.outerDeg));
+    const col = (k, warm = 0) => { const R = Math.round(255 * k), G = Math.round(255 * k * (1 - 0.14 * warm)), B2 = Math.round(255 * k * (1 - 0.4 * warm)); return `rgb(${R},${G},${B2})`; };
+    const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const ph = [r() * 6, r() * 6, r() * 6];
+    const dent = (a) => 0.045 * Math.sin(a * 3 + ph[0]) + 0.03 * Math.sin(a * 7 + ph[1]) + 0.02 * Math.sin(a * 13 + ph[2]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = Math.hypot(x - c, y - c) / (w / 2), a = Math.atan2(y - c, x - c), t = (bayer[(x & 3) + (y & 3) * 4] + 0.5) / 16;
+      const e = d - dent(a) + (t - 0.5) * 0.05;               // the ragged, dithered edge
+      let k, warm;
+      if (d < inner * 0.35) { k = 0.95; warm = 0.15; }         // the hot core
+      else if (d < inner * 0.78) { k = 0.66; warm = 0.3; }     // hot spot
+      else if (d < inner * 0.96) { k = 0.76; warm = 0.3; }     // the reflector's ring
+      else if (d < inner * 1.18) { k = 0.2; warm = 0.6; }      // the dark gap
+      else if (e < 0.66) { k = 0.32; warm = 1; }               // the dim spill ring
+      else if (e < 0.76) { k = 0.2; warm = 1; }                // the soft edge, three hard steps
+      else if (e < 0.86) { k = 0.11; warm = 1; }
+      else if (e < 0.94) { k = 0.05; warm = 1; }
+      else k = 0, warm = 1;
+      px(x, y, col(k, warm));
+    }
+    // Lens smudges in the hot spot, and dents in the spill.
+    for (let i = 0; i < 5; i++) { const a = r() * 6.28, d = r() * inner * 0.7, x = Math.round(c + Math.cos(a) * d * w / 2), y = Math.round(c + Math.sin(a) * d * h / 2); px(x, y, col(0.52, 0.3)); }
+    for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = 0.5 + r() * 0.22, x = Math.round(c + Math.cos(a) * d * w / 2), y = Math.round(c + Math.sin(a) * d * h / 2); px(x, y, col(0.2, 1)); if (r() < 0.5) px(x + 1, y, col(0.2, 1)); }
+  }, { seed: 2581 });
+}
+
+/** #258 Dust caught in the torch beam: 1-2 render-pixel motes drifting in the cone in front of the lens, warm,
+ *  brightest near the beam's axis and close in, hidden behind walls (depth-tested) and when the torch is off.
+ *  Parented to the camera like the torch. Look only. Returns { points, update(dt, lit) }. */
+export function buildTorchDust(camera, { rand = Math.random } = {}) {
+  const D = TORCH_LOOK.beam.dust, n = D.count, tanA = Math.tan(THREE.MathUtils.degToRad(TORCH_LOOK.beam.outerDeg)) * 0.85;
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), vel = new Float32Array(n * 3), base = new THREE.Color(D.color);
+  const place = (i, anyDepth = true) => {
+    const z = anyDepth ? D.near + rand() * (D.far - D.near) : D.far - rand() * 0.5;
+    const rr = Math.sqrt(rand()) * tanA * z, a = rand() * Math.PI * 2;
+    pos[i * 3] = Math.cos(a) * rr + 0.18; pos[i * 3 + 1] = Math.sin(a) * rr - 0.15; pos[i * 3 + 2] = -z;   // from the torch's offset (flashlight.js)
+    for (let k = 0; k < 3; k++) vel[i * 3 + k] = (rand() - 0.5) * D.drift;
+    const lum = (1 - rr / (tanA * z)) * 0.7 + 0.3, far = 1 - (z - D.near) / (D.far - D.near) * 0.6;
+    col[i * 3] = base.r * lum * far; col[i * 3 + 1] = base.g * lum * far; col[i * 3 + 2] = base.b * lum * far;
+  };
+  for (let i = 0; i < n; i++) place(i);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({ size: D.size, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: D.opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+  const points = new THREE.Points(geo, mat); points.name = 'torch:dust'; points.frustumCulled = false; points.renderOrder = 3;
+  camera.add(points);
+  return {
+    points,
+    update(dt, lit) {
+      points.visible = !!lit;
+      if (!lit) return;
+      for (let i = 0; i < n; i++) {
+        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += (vel[i * 3 + 1] - 0.012) * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;   // drifting, settling slowly
+        const z = -pos[i * 3 + 2], rr = Math.hypot(pos[i * 3] - 0.18, pos[i * 3 + 1] + 0.15);
+        if (z < D.near || z > D.far || rr > tanA * z) place(i);
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
 
 /** The beam cookie, 32 x 32. Values are linear multipliers on the torch's colour (the spot map isn't decoded). */
 export function torchCookie(kind = 'reflector') {
   if (kind === 'plain') return null;
+  if (kind === 'oldtorch') return oldTorchCookie();
   return pixelTexture(`torch-cookie-${kind}`, 32, 32, (g, px, r, w, h) => {
     const c = (w - 1) / 2, inner = Math.tan(THREE.MathUtils.degToRad(TORCH_LOOK.beam.innerDeg)) / Math.tan(THREE.MathUtils.degToRad(TORCH_LOOK.beam.outerDeg));
     const col = (k, warm = 0) => { const R = Math.round(255 * k), G = Math.round(255 * k * (1 - 0.12 * warm)), B = Math.round(255 * k * (1 - 0.34 * warm)); return `rgb(${R},${G},${B})`; };
