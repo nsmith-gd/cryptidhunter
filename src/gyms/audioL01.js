@@ -1,6 +1,8 @@
-// Level 1 listening page (#183): hear each priority cue's placeholder and CC0 candidates through the
-// same shaping the tunnel would use (volume, distance low-pass, tunnel echo). Nothing here is wired
-// into the tunnel. Rows come from audioL01Data.js, in the order of docs/audio/l01-tunnel-priorities.md.
+// Level 1 listening page (#183): hear each priority cue's CC0 candidates through the same shaping the
+// tunnel would use (volume, distance low-pass, tunnel echo). #215: each row says what is in the build:
+// an 'in build' / 'not yet' badge, the clip(s) the tunnel plays (a button for each), what triggers it
+// and where to walk to hear it. Rows come from audioL01Data.js, in the order of
+// docs/audio/l01-tunnel-priorities.md.
 import { installCrashGuard } from '../core/crashGuard.js';
 import { ROWS, SOURCES } from './audioL01Data.js';
 
@@ -148,10 +150,13 @@ async function playSilenceDemo(btn) {
 // --- page ---
 const esc = (s) => String(s).replace(/[<&]/g, (ch) => (ch === '<' ? '&lt;' : '&amp;'));
 function rowHtml(r) {
-  const today = r.today ? `<button class="today" data-today="${r.today}">&#9654; Today: placeholder ${r.today}</button>` : '<span class="none">Today: none</span>';
-  // #213: cues wired into the game: the chosen clip and what triggers it, positioned at the creature.
-  const inGame = r.inGame ? `<div class="ingame"><b>In the game (#213):</b> <button data-file="${r.inGame.file}">&#9654; ${esc(r.cands.find((c) => c.file === r.inGame.file)?.label ?? r.inGame.file)}</button> ${esc(r.inGame.trigger)}; played at the creature, panned toward it, duller behind you.</div>` : '';
-  const cands = r.cands.map((c) => `<button data-file="${c.file}">&#9654; ${esc(c.label)}${r.kind === 'bed' ? ' (loop)' : ''}</button>`).join('');
+  // #215 What the tunnel plays for this cue: the badge, the clip(s), the trigger and where to hear it.
+  const b = r.build, inB = b?.status === 'in build';
+  const label = (f) => esc(r.cands.find((c) => c.file === f)?.label ?? f);
+  const badge = `<span class="badge ${inB ? 'in' : 'not'}">${inB ? 'in build' : 'not yet'}</span>`;
+  const inGame = b ? `<div class="ingame ${inB ? '' : 'not'}"><b>In the tunnel:</b> ${b.files.length ? b.files.map((f) => `<button class="pick" data-file="${f}">&#9654; ${label(f)}</button>`).join(' + ') : '<i>a mixing rule, no clip of its own</i>'}
+      <div><b>Trigger:</b> ${esc(b.trigger)}</div><div><b>Hear it:</b> ${esc(b.hear)}</div></div>` : '';
+  const cands = r.cands.map((c) => `<button data-file="${c.file}"${b?.files.includes(c.file) ? ' class="chosen" title="the one in the tunnel"' : ''}>&#9654; ${esc(c.label)}${r.kind === 'bed' ? ' (loop)' : ''}${b?.files.includes(c.file) ? ' &#10003;' : ''}</button>`).join('');
   const srcKeys = [...new Set(r.cands.flatMap((c) => c.src))];
   const src = r.cands.length
     ? `Source: ${srcKeys.map((k) => `<a href="${SOURCES[k].url}" target="_blank" rel="noopener">${esc(SOURCES[k].title)}</a> (${esc(SOURCES[k].author)})`).join(', ')}. Licence: CC0 1.0, public domain. <a href="${BASE}audio/l01/${r.cue}/CREDITS.md" target="_blank">CREDITS.md</a>`
@@ -165,21 +170,24 @@ function rowHtml(r) {
   return `<section class="row" id="cue-${r.cue}" data-cue="${r.cue}" data-kind="${r.kind}">
     <div class="n">${r.n}</div>
     <div>
-      <h2><span class="tier ${r.tier}">${r.tier}</span>${esc(r.title)}</h2>
-      <div class="meta"><b>Plays at:</b> ${esc(r.where)} · <b>Trigger:</b> ${esc(r.trigger)}</div>
+      <h2><span class="tier ${r.tier}">${r.tier}</span>${esc(r.title)}${badge}</h2>
+      <div class="meta"><b>Planned for:</b> ${esc(r.where)} · <b>Trigger:</b> ${esc(r.trigger)}</div>
       ${inGame}
-      <div class="btns">${today}${cands}${demo}</div>
+      <div class="btns">${cands}${demo}</div>
       ${extra}
       <div class="src">${src}</div>
     </div></section>`;
 }
 const root = document.getElementById('rows');
 root.innerHTML = ROWS.map(rowHtml).join('');
+{ // #215 the tally: how much of the list the tunnel plays
+  const n = (t) => ROWS.filter((r) => r.tier === t), inB = (rs) => rs.filter((r) => r.build?.status === 'in build').length;
+  document.getElementById('tally').textContent = ['must', 'should', 'could'].map((t) => `${t}: ${inB(n(t))} of ${n(t).length} in build`).join(' · ');
+}
 root.addEventListener('click', (e) => {
   const btn = e.target.closest('button'); if (!btn) return;
   const row = btn.closest('.row'); const cue = row.dataset.cue;
-  if (btn.dataset.today) playPlaceholder(btn, btn.dataset.today);
-  else if (btn.dataset.file) playClip(btn, cue, btn.dataset.file, row.dataset.kind === 'bed');
+  if (btn.dataset.file) playClip(btn, cue, btn.dataset.file, row.dataset.kind === 'bed');
 });
 document.getElementById('silence-demo').onclick = (e) => playSilenceDemo(e.currentTarget);
 
