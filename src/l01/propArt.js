@@ -437,6 +437,39 @@ export function buildDrainGrate(rust = tunnelMaterials().rust) {
   return g;
 }
 
+/**
+ * #262 The creature's bolt hole: a low, broken-out gap at the foot of a den wall where the brick has fallen in,
+ * 0.9 m wide and 0.75 m tall with a faceted top. It's the visible way out: it scuttles into this instead of sinking
+ * through the floor. Faces +z, origin on the floor at the wall face.
+ */
+export function buildBoltHole() {
+  const g = new THREE.Group(); g.name = 'dress:bolt-hole';
+  const W2 = 0.45, H = 0.75, seg = 8;
+  const shape = new THREE.Shape(); shape.moveTo(-W2, 0); shape.lineTo(-W2, H - W2);
+  for (let i = 0; i <= seg; i++) { const a = Math.PI - (i / seg) * Math.PI; shape.lineTo(Math.cos(a) * W2, H - W2 + Math.sin(a) * W2); }
+  shape.lineTo(W2, 0); shape.lineTo(-W2, 0);
+  const hole = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: '#0c0b1e' }));
+  hole.position.z = 0.012; hole.name = 'bolt-hole:dark'; g.add(hole);
+  // Broken brick round the lip: chunky bevelled bricks, some proud of the wall, a few fallen on the floor.
+  const brick = std({ color: '#6a2a1a', flatShading: true }), dark = std({ color: '#3a2a1a', flatShading: true });
+  for (let i = 0; i <= 10; i++) {
+    const a = Math.PI - (i / 10) * Math.PI, r = W2 + 0.06;
+    const x = Math.cos(a) * r, y = H - W2 + Math.sin(a) * r;
+    const b = mesh(bevelBox(0.2, 0.08, 0.1 + (i % 3) * 0.03, 0.012), i % 4 === 1 ? dark : brick);
+    b.position.set(x, y, 0.03 + (i % 2) * 0.03); b.rotation.z = a - Math.PI / 2 + (i % 3 - 1) * 0.15; g.add(b);
+  }
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+    const b = mesh(bevelBox(0.2, 0.08, 0.1, 0.012), k === 1 ? dark : brick);
+    b.position.set(s * (W2 + 0.07), 0.05 + k * 0.09, 0.04 + (k % 2) * 0.03); b.rotation.z = (k - 1) * 0.12 * s; g.add(b);
+  }
+  const fallen = [[-0.55, 0.3, 0.6], [0.6, 0.22, -0.4], [0.25, 0.42, 1.1], [-0.2, 0.55, 2.0]];
+  for (const [x, z, r] of fallen) { const b = mesh(bevelBox(0.2, 0.08, 0.1, 0.012), brick); b.position.set(x, 0.04, z); b.rotation.set(0, r, 0.1); g.add(b); }
+  // Claw scrapes on the floor in front: it uses this hole.
+  const scrape = new THREE.MeshBasicMaterial({ color: '#3a2a1a' });
+  for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.5), scrape); s.rotation.x = -Math.PI / 2; s.position.set(-0.1 + k * 0.1, 0.006, 0.45); g.add(s); }
+  return g;
+}
+
 /** Strands as a merged mesh of 3-sided cones, rooted at the origin, colour from root to tip. */
 function strandGeometry(rand, { count, len, spread, dir = new THREE.Vector3(0, -1, 0), colours, width = 0.006 }) {
   const geos = [];

@@ -8,6 +8,7 @@ import { sel, seq, when, act, Brain, OK, RUN, FAIL } from '../cryptids/brains/bt
 import { furTexture } from '../art/pixelTex.js';
 import { cellToWorld, PLACES } from './tunnelLayout.js';
 import { SPOOK, spookStep, watchRate } from './creatureSpook.js';
+import { buildBoltHole } from './propArt.js';   // #262 the visible way out of each den
 
 // The Cabbagetown Tunnel Monster (task #123; GDD 1.5 L01, 5.1, 5.4, 12.2), on the shared cryptid
 // framework: CryptidAI + Perception (it really sees your light and hears your steps) + a behaviour
@@ -66,6 +67,8 @@ export const TUNNEL_MONSTER = {
   closest: 9,             // m: it never edges closer than this
   fogHide: 22,            // m (#227): it only drops out of sight past this (the fog), round a corner or down a drain
   drainDrop: 0.7,         // s (#227): dropping into a side drain, in sight, when it has nowhere out of view to go
+  boltReach: 8,           // m (#262): a bolt hole this near (and in a straight line) is its way out while you watch
+  boltSpeed: 2.6,         // m/s (#262): its scuttle to the hole and in (slower than its flight, so you see it go)
   emergeFrom: 12,         // m: it never comes out of a den closer to you than this
   // #189 The one learnable rule. It STARES: while it's out within stareRange and you are not looking
   // at it (or your beam is on it), it watches you: fear climbs at stareFear per second on top of the
@@ -231,7 +234,7 @@ export function buildTunnelMonsterModel() {
     u.t = (u.t ?? 0) + dt;
     if (state !== u.last) { u.last = state; u.inState = 0; } else u.inState = (u.inState ?? 0) + dt;
     const flinchR = state === 'reveal' && !!u.revealFlinch;   // #286: your beam caught it at the reveal
-    const t = u.t, warn = state === 'warn', charge = state === 'charge' || state === 'lunge', swipe = state === 'swipe', duck = state === 'duck';
+    const t = u.t, warn = state === 'warn', charge = state === 'charge' || state === 'lunge', swipe = state === 'swipe', duck = state === 'duck' || state === 'drain';
     head.rotation.set(warn ? 0.5 : charge ? -0.2 : 0, duck ? 1.0 : 0, state === 'linger' ? Math.sin(t * 2.2) * 0.25 : 0);
     head.position.set(0, warn ? 1.42 : charge ? 0.8 : duck ? 0.62 : 1.12, charge ? -0.62 : -0.42);
     body.scale.y = warn ? 1.5 : state === 'flinch' || flinchR ? 1.3 : charge || duck ? 0.85 : 1.15;
@@ -416,8 +419,16 @@ export function tunnelMonsterBrain(c) {
   // #288 In clear view for a guaranteed window: out, a clear line to you, and within the window range (from where it is now).
   const gap = () => Math.hypot(c.agent.x - P().x, c.agent.z - P().z);
   const inView = () => c.mesh.visible && gap() <= G.windowRange[1] + 0.5 && !!pc().clearLine(c.agent.x, c.agent.z, P());
-  const drain = (why) => { c.agent.stop?.(); c.agent.path = null; c.drainLeft = T.drainDrop; c.setState('drain', why); log('drain', { distance: +c.playerDistance.toFixed(1) }); return RUN; };
-  const arrive = () => (c.mesh.visible && seen() ? drain('into the drain by its den') : (c.setState('den', 'safe in its den'), (c.mesh.visible = false), OK));
+  // #262 Out of sight via its bolt hole (a broken-out gap at the foot of a den wall), on the ground the whole way.
+  // No hole in reach: beside you it keeps running (needHole); in its den it crouches in the dark until you look away.
+  const drain = (why, { needHole = false } = {}) => {
+    const m = c.mesh.position, hole = c.tunnel?.nearestBoltHole?.(m.x, m.z) ?? null;
+    if (!hole && needHole) return null;
+    c.agent.stop?.(); c.agent.path = null; c.drainLeft = T.drainDrop;
+    c.bolt = hole ? { hole, i: 0, x: m.x, z: m.z, y: m.y, yaw: c.mesh.rotation.y, done: false } : null;
+    c.setState('drain', why); log('drain', { distance: +c.playerDistance.toFixed(1), hole: !!hole }); return RUN;
+  };
+  const arrive = () => (c.mesh.visible && seen() ? drain('into the hole by its den') : (c.setState('den', 'safe in its den'), (c.mesh.visible = false), OK));
   // #189 Go to the edge of the light pool you're standing in. emerge: it's in a den (comes out of the
   // dark from the den nearest that spot, never right beside you). False if no spot in sight of you.
   const lureTo = ({ emerge = false } = {}) => {
@@ -605,7 +616,7 @@ export function tunnelMonsterBrain(c) {
       act('scuttle to its den', () => {
         // Its way home runs past you in a narrow tunnel: rather than brush by you it drops down a side
         // drain, in sight (#227: you watch it go, it never blinks out).
-        if (c.mesh.visible && c.playerDistance < boltInside() + 1 && c.state === 'startled' && seen()) return drain('down a drain beside you');
+        if (c.mesh.visible && c.playerDistance < boltInside() + 1 && c.state === 'startled' && seen()) { const r = drain('into a hole beside you', { needHole: true }); if (r) return r; }
         if (c.agent.hasPath && c.agent.remainingDistance > 0.6) return RUN;
         return arrive();
       })),
@@ -613,8 +624,9 @@ export function tunnelMonsterBrain(c) {
     seq('Into a drain', when('dropping into a drain', () => c.state === 'drain'),
       act('drop out of sight', () => {
         c.agent.stop?.(); c.agent.path = null;
-        if ((c.drainLeft -= c.dt) > 0) return RUN;
-        c.mesh.visible = false; c.setState('den', 'gone down a drain');
+        c.drainLeft -= c.dt;
+        if (c.bolt ? !c.bolt.done : seen()) return RUN;   // #262 in through the hole, or crouched until you look away
+        c.mesh.visible = false; c.setState('den', c.bolt ? 'gone into its bolt hole' : 'slipped away in the dark'); c.bolt = null;
         const den = nearestDen(c.agent); c.agent.x = den.x; c.agent.z = den.z;   // the drains run to its dens
         return RUN;
       })),
@@ -746,7 +758,7 @@ export function tunnelMonsterBrain(c) {
     act('rest, then come out', () => {
       if (c.state !== 'den') { c.setState('den', 'resting'); c.restLeft ??= T.rest[0] + c.rand() * (T.rest[1] - T.rest[0]); }
       // #227 Never blink out in view: still in sight in its den, it drops down a drain first.
-      if (c.mesh.visible) { if (seen()) return drain('into the drain by its den'); c.mesh.visible = false; }
+      if (c.mesh.visible) { if (seen()) return drain('into the hole by its den'); c.mesh.visible = false; }
       if (R() && !c.revealed) return RUN;   // nobody sees it before the pump room: the reveal is the first sighting
       // #198 In the dark, past the reveal: it may come after you instead (checked every 1.5 s).
       if ((c.stalkCheck = (c.stalkCheck ?? 0) - c.dt) <= 0) { c.stalkCheck = 1.5; if ((c.restLeft <= 0 || c.threatFast) && !c.lightLure && tryStalk()) return RUN; }
@@ -796,6 +808,26 @@ const segDist = (p, a, b) => {
   const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L2)) : 0;
   return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
 };
+/** #262 Where a den's bolt hole goes: the nearest wall to the den's centre (a cell is 4 m, so the face is 2 m off),
+ *  1.1 m to one side so it clears the nest. mouth: in front of it on the floor; inside: 0.8 m into the wall. */
+function boltHoleAt(grid, den) {
+  let best = null;
+  for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    let t = 0.25;
+    while (t <= 2.2 && grid.isWalkable(den.x + dx * t, den.z + dz * t)) t += 0.25;
+    if (t <= 2.2 && (!best || t < best.t)) best = { t, dx, dz };
+  }
+  if (!best) return null;
+  const { dx, dz } = best;
+  for (const side of [1, -1]) {
+    const px = dz * 1.1 * side, pz = -dx * 1.1 * side;
+    const mouth = grid.sample(den.x + dx * 1.2 + px, den.z + dz * 1.2 + pz, 0.8);   // on walkable floor, just in front
+    if (!mouth) continue;
+    return { den, dir: { x: dx, z: dz }, face: { x: den.x + dx * 1.98 + px, z: den.z + dz * 1.98 + pz }, mouth, inside: { x: den.x + dx * 2.8 + px, z: den.z + dz * 2.8 + pz } };
+  }
+  return null;
+}
+
 const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe']);
 // #227 On its way out of sight: it stays visible until a wall or the fog hides it (TunnelMonster.update).
 const LEAVING_STATES = new Set(['startled', 'withdraw', 'duck']);
@@ -819,6 +851,13 @@ export class TunnelMonster {
     this.stillTime = 0; this.watching = false; this.inView = false; this.playerInLight = false; this.watchedFor = 0;
     this.grid = new NavGrid(colliders, { halfSize: 130, cellSize: 0.5, agentRadius: 0.45 });
     this.dens = TUNNEL_MONSTER.dens.map(cellToWorld);
+    // #262 Each den's bolt hole: a broken-out gap at the foot of its end wall. It leaves through this, on the ground,
+    // instead of sinking through the floor (the old 'drain' was a 1.5 m drop wherever it stood).
+    this.boltHoles = this.dens.map((d) => boltHoleAt(this.grid, d)).filter(Boolean);
+    for (const h of this.boltHoles) {
+      const g = buildBoltHole(); g.position.set(h.face.x, 0, h.face.z); g.rotation.y = Math.atan2(-h.dir.x, -h.dir.z);
+      g.name = `dress:bolt-hole:${h.den.x.toFixed(0)},${h.den.z.toFixed(0)}`; scene?.add(g); h.prop = g;
+    }
     this.vantages = TUNNEL_MONSTER.vantages.map((v) => ({ ...v, ...cellToWorld(v.at), den: cellToWorld(v.den) }));
     this.lamps = [];
     for (const v of this.vantages.filter((x) => x.light === 'work lamp')) this.lamps.push(addWorkLamp(scene, v));
@@ -868,7 +907,9 @@ export class TunnelMonster {
     const eyes = (m.userData.features ?? []).find((f) => /eyes/.test(f.name))?.parts ?? [];
     const eye0 = eyes.map((e) => e.scale.clone());
     m.userData.animate = (dt, speed, state) => {
-      animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+      // #262 Into its bolt hole: the flee scuttle while it moves, then dropped low (duck) as it squeezes in.
+      if (state === 'drain') animate(dt, this.ai.bolt && !this.ai.bolt.done ? TUNNEL_MONSTER.boltSpeed : 0, this.ai.bolt?.i === 0 ? 'flee' : 'duck');
+      else animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
       const flare = state === 'reveal' && m.userData.revealFlinch;
       eyes.forEach((e, i) => e.scale.copy(eye0[i]).multiplyScalar(flare ? 1.8 : 1));
     };
@@ -981,7 +1022,7 @@ export class TunnelMonster {
     ai.update(dt);
     // #227 Leaving: it drops out of view only once a wall or the fog hides it. Into a drain: it sinks.
     if (LEAVING_STATES.has(ai.state) && ai.mesh.visible && !this.inSight()) ai.mesh.visible = false;
-    if (ai.state === 'drain') ai.mesh.position.y -= 1.5 * (1 - Math.max(0, ai.drainLeft) / T.drainDrop);
+    if (ai.state === 'drain') this.boltStep(dt);   // #262 on the ground, into the hole (never down through the floor)
     // #189 The stare: it's out, close, can see you, and you are not looking at it (or your beam is on it).
     const m = ai.mesh.position, out = ai.mesh.visible && OUT_STATES.has(ai.state);
     const sees = out && ai.playerDistance < T.stareRange && ai.perception.clearLine(m.x, m.z, p);
@@ -991,6 +1032,27 @@ export class TunnelMonster {
     // Very close and in sight: it frightens you even while you look at it (director, cycle 2).
     this.close = sees && ai.playerDistance < T.closeRange || ai.state === 'lunge';
     if (this.ai.mesh.visible && this.ai.playerDistance < this.closest) { this.closest = this.ai.playerDistance; this.closestWhen = { state: this.ai.state, t: +this.ai.clock.toFixed(1), vantage: this.ai.vantage?.key ?? null }; }
+  }
+
+  /** #262 The nearest bolt hole within reach of (x, z), or null. */
+  nearestBoltHole(x, z, reach = TUNNEL_MONSTER.boltReach) {
+    let best = null, bd = reach;
+    for (const h of this.boltHoles) { const d = Math.hypot(h.mouth.x - x, h.mouth.z - z); if (d < bd && this.grid.lineClear(x, z, h.mouth.x, h.mouth.z)) { bd = d; best = h; } }
+    return best;
+  }
+  /** #262 Scuttle to the hole's mouth, then in through the wall: feet on the floor the whole way. */
+  boltStep(dt) {
+    const ai = this.ai, b = ai.bolt, m = ai.mesh;
+    if (!b) return;
+    const pts = [b.hole.mouth, b.hole.inside];
+    if (b.i < pts.length) {
+      const to = pts[b.i], dx = to.x - b.x, dz = to.z - b.z, d = Math.hypot(dx, dz), step = TUNNEL_MONSTER.boltSpeed * dt;
+      if (d <= step) { b.x = to.x; b.z = to.z; b.i++; } else { b.x += (dx / d) * step; b.z += (dz / d) * step; }
+      if (d > 1e-3) b.yaw = Math.atan2(-dx, -dz);
+    }
+    b.done = b.i >= pts.length;
+    m.position.x = b.x; m.position.z = b.z; m.position.y = b.y;   // the floor it ran in on: never lower
+    m.rotation.y = b.yaw;
   }
 
   /** #227 Can you see it right now: a clear line to it, inside the fog (whichever way you face)? */
