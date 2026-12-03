@@ -50,8 +50,8 @@ await page.goto(BASE);
 await page.waitForSelector('#main-menu');
 const m0 = await atMenu();
 await page.screenshot({ path: `${out}/01-main-menu.png` });
-check('the menu: NEW CAREER and a PLAY LEVEL 1 quick test on screen, then a labelled list of 4 test areas (gyms); nothing else to click, no outdoor game behind it',
-  m0.play && /PLAY LEVEL 1/.test(m0.playText) && m0.gyms.length === 4 && m0.gyms.every((g) => g.visible) && m0.clickable === 7   /* PLAY + NEW CAREER (#176) + CONTINUE (#178) + 4 gyms (the save gym, #192) */ && !m0.outdoorGame && !m0.hud, m0);
+check('the menu: NEW CAREER and a PLAY LEVEL 1 quick test on screen, then a labelled list of 6 test areas (gyms); nothing else to click, no outdoor game behind it',
+  m0.play && /PLAY LEVEL 1/.test(m0.playText) && m0.gyms.length === 6 && m0.gyms[0].visible /* six gyms: the rest scroll into view on a 720-px screen */ && m0.clickable === 9   /* PLAY + NEW CAREER (#176) + CONTINUE (#178) + 6 gyms (tunnel creature #189, save #192, listening page #183) */ && !m0.outdoorGame && !m0.hud, m0);
 
 // 2) PLAY reaches Level 1, Esc shows the way back, and it works.
 await Promise.all([page.waitForNavigation(), page.click('#play-level1')]);
@@ -68,7 +68,7 @@ const m1 = await backToMenu();
 check('paused in Level 1 (Esc): "◀ Main menu" takes you back to the menu', m1.menu && m1.play, { path: m1.path });
 
 // 3) Every gym opens and comes back.
-const ready = { 'gym-level1': () => !!window.__l01, 'gym-creature': () => !!document.querySelector('canvas'), 'gym-outdoor': () => !!window.__game, 'gym-save': () => !!document.getElementById('save-json') };
+const ready = { 'gym-level1': () => !!window.__l01, 'gym-creature': () => !!document.querySelector('canvas'), 'gym-outdoor': () => !!window.__game, 'gym-audio': () => !!window.__audio, 'gym-tunnel-creature': () => !!document.querySelector('canvas'), 'gym-save': () => !!document.getElementById('save-json') };
 for (const g of m0.gyms) {
   for (let round = 0; round < 2; round++) {
     await Promise.all([page.waitForNavigation(), page.click(`#${g.id}`)]);

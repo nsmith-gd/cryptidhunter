@@ -40,6 +40,7 @@ const AREAS = {
     while (await page.evaluate(() => __l01.overlayStage === 'setup')) await page.click('#l01-overlay');   // the premise cards (#177)
     await page.click('#l01-overlay'); } },
   'gym-creature': { ready: () => !!document.querySelector('canvas'), start: async () => { await page.mouse.click(640, 300); } },
+  'gym-audio': null,   // a plain page with buttons, no 3D scene or mouse lock: covered by check:t183
   'gym-outdoor': { ready: () => !!window.__game, start: async () => {
     await page.evaluate(() => { const b = [...document.querySelectorAll('#overlay button')].find((x) => /COMMIT/.test(x.textContent)); b?.click(); });
     await page.mouse.click(640, 690); } },
