@@ -3,6 +3,7 @@ import { Input } from '../input.js';
 import { Player } from '../player.js';
 import { Flashlight, torchIndicator } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
+import { PerfReadout } from '../render/perfReadout.js';
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
 import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
 import { bandLights } from '../art/bandedLights.js';
@@ -430,7 +431,7 @@ function swipeHit() {
   audio.thud(); shake = Math.max(shake, 1.1); fear.scare(BLUFF.fearSpike, 'it swiped you');
   // The torch is knocked off for a few seconds.
   if (torchKnock <= 0) torchWasOn = flashlight.on;
-  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.light.visible = false;
+  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.setLit(false);
   // One food item out of the pack, onto the floor at your feet.
   const kind = Object.keys(nutrition.food).find((k) => nutrition.food[k] > 0);
   let lost = null;
@@ -1044,8 +1045,8 @@ let lastHunger = nutrition.band, wasWatched = false;
 function present(dt) {
   flashlight.update(dt);
   if (torchKnock > 0) {   // #200 knocked off by a swipe: dark until it comes back on by itself
-    if ((torchKnock -= dt) > 0) { flashlight.on = false; flashlight.light.visible = false; }
-    else { flashlight.on = torchWasOn || flashlight.on; flashlight.light.visible = flashlight.on; if (flashlight.on) toast('Your torch flickers back on.', 2); }
+    if ((torchKnock -= dt) > 0) { flashlight.on = false; flashlight.setLit(false); }
+    else { flashlight.on = torchWasOn || flashlight.on; flashlight.setLit(flashlight.on); if (flashlight.on) toast('Your torch flickers back on.', 2); }
   }
   torchBadge.update();
   if (torchModel.userData.on !== flashlight.on) torchModel.userData.setOn(flashlight.on);
@@ -1073,7 +1074,17 @@ function present(dt) {
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
 const sim = new FixedStepLoop({ simulate, present, tracked: () => [player, camera] });
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } });   // #192: a frame-loop exception shows the crash panel
+const perf = PerfReadout.fromQuery(renderer, scene, q);   // #238 ?perf: fps, frame time, draw calls, triangles, lights
+// #238: the grate lamp's shadow map is static; redraw it only while the creature is within its reach.
+const grateLamp = scene.getObjectByName('landmark:grate-lamp');
+const _lampAt = new THREE.Vector3(), _crAt = new THREE.Vector3();
+function refreshStaticShadows() {
+  const m = creature.ai?.mesh;
+  if (!grateLamp || !m?.visible) return;
+  grateLamp.getWorldPosition(_lampAt); m.getWorldPosition(_crAt);
+  if (Math.hypot(_crAt.x - _lampAt.x, _crAt.z - _lampAt.z) < grateLamp.distance) grateLamp.shadow.needsUpdate = true;
+}
+renderer.setAnimationLoop(() => { perf?.frameStart(); refreshStaticShadows(); try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } perf?.frameEnd(); });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
 // ---- sound (no files: a little WebAudio) ----------------------------------------------------------
@@ -1209,7 +1220,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { perf, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239

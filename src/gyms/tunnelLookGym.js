@@ -3,6 +3,7 @@ import { LOOK, LookPost, lightVolume } from '../art/look.js';
 import { TUNNEL_GRADE, applyTunnelGrade } from '../l01/tunnelAtmosphere.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
+import { PerfReadout } from '../render/perfReadout.js';   // #238 ?perf
 import { Flashlight } from '../flashlight.js';
 import { buildTunnelMap, brickTexture, floorTexture, vaultTexture } from '../l01/tunnelMap.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture } from '../l01/sewerArt.js';
@@ -238,7 +239,9 @@ addEventListener('mousemove', (e) => {
 // ---- loop + readout -------------------------------------------------------------------------------------------
 const clock = new THREE.Clock();
 let fps = 60;
+const perf = PerfReadout.fromQuery(renderer, scene, undefined, { corner: { left: '8px', bottom: '58px' } });   // clear of the gym's panel (top right) and help line
 function frame() {
+  perf?.frameStart();
   const dt = Math.min(0.05, clock.getDelta());
   fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.08;
   const fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
@@ -252,8 +255,9 @@ function frame() {
   const i = renderer.info.render;
   readEl.textContent = `${CAMS[state.cam]?.name ?? 'free camera'}\n${state.mode.toUpperCase()} · ${Math.round(fps)} FPS · ${i.calls} draw calls · ${i.triangles.toLocaleString()} triangles\n` +
     `${pixels.width}×${pixels.height} render${state.pixel ? '' : ' (pixel filter off)'} · ${state.texel} px/m · quantise ${state.quantise ? 'on' : 'off'} · exposure ${state.exposure}`;
+  perf?.frameEnd();
 }
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__look = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, headBob, torchModel, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };
+window.__look = { perf, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, headBob, torchModel, get info() { return { ...renderer.info.render }; }, get readout() { return readEl.textContent; }, frame };
