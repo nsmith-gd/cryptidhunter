@@ -1,0 +1,25 @@
+{
+  "notes": {
+    "grate": {
+      "show": {
+        "t": 27.92,
+        "type": "creature-showing",
+        "vantage": "grate",
+        "light": "streetlight",
+        "how": "coming out",
+        "distance": 15.4,
+        "window": 1,
+        "sinceReveal": 25.9,
+        "sinceLast": 25.9,
+        "guaranteed": true,
+        "inSight": true
+      },
+      "toast": "Under the grate, in the streetlight: it's there. Keep your flashlight off it and frame it in that light.",
+      "state": "linger"
+    },
+    "gym": {
+      "sliders": true
+    }
+  },
+  "errors": []
+}

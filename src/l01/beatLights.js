@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GUARANTEE } from './tunnelMonster.js';   // #288 the grate's streetlight strength is tuned with the guaranteed windows
 import { PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
 import { buildWorkLamp } from './propArt.js';   // #229 the caged lamp model
 import { preExposure } from '../art/bandedLights.js';
@@ -99,7 +100,7 @@ export function addBeatLights(scene, map) {
   // Grate: the streetlight shaft, strong enough to make a lit stage on the floor.
   const spots = []; scene.traverse((o) => { if (o.isSpotLight) spots.push(o); });
   const grateLamp = spots.find((o) => o.color.getHex() === 0xffb066);
-  if (grateLamp) { grateLamp.intensity = 140; grateLamp.distance = 30; grateLamp.decay = 1.2; lights.grate = grateLamp; }
+  if (grateLamp) { grateLamp.intensity = GUARANTEE.grateLight; grateLamp.distance = 30; grateLamp.decay = 1.2; lights.grate = grateLamp; }
   const beam = find('landmark:grate-beam');
   if (beam?.material) { beam.material.opacity = Math.max(beam.material.opacity ?? 0, 0.16); beam.material.transparent = true; }
 
