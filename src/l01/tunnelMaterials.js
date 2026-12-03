@@ -374,6 +374,7 @@ const signDims = (text) => { const lines = signLines(text); return { lines, w: M
 /** Plane size (m) for a sign's text at 64 texels per metre. */
 export function signSize(text) { const d = signDims(tidy(text)); return { w: d.w / TEXELS_PER_M, h: d.h / TEXELS_PER_M }; }
 const DANGER = /DANGER|NO EXIT|SEALED/;
+const STENCIL = new Set([...'OQDB0PRA869G']);   // letters with closed counters get a stencil bridge top and bottom
 /** A painted maintenance sign: a weathered paint panel, hand-lettered, chipped and dripping (alpha). */
 export function signTexture(text) {
   text = tidy(text);
@@ -395,6 +396,7 @@ export function signTexture(text) {
         const f = FONT[ch] ?? FONT[ch.toUpperCase()] ?? FONT[' '];
         for (let gy = 0; gy < GLYPH_H; gy++) for (let gx = 0; gx < GLYPH_W; gx++) {
           if (f[gy * GLYPH_W + gx] !== '1') continue;
+          if (STENCIL.has(ch) && gx === 2 && (gy === 0 || gy === 6)) continue;   // #207: stencil bridges hold the counters in
           for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
             if (r() < 0.06) continue;                                    // chipped
             px(ox + (i * (GLYPH_W + 1) + gx) * S + sx, oy + gy * S + sy, ink);

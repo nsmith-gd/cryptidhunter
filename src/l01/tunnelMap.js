@@ -1,3 +1,4 @@
+import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, waterTexture, metalTexture, furTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
@@ -5,6 +6,7 @@ import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralText
 import { makeRng } from '../core/rng.js';
 import * as TM from './tunnelMaterials.js';
 import { buildKerb, buildWaterline, buildArchRibs } from './tunnelTrim.js';
+import { buildCollapse, buildLunch, buildExitGrate, ladderBrackets } from './heroProps.js';
 
 // Materials (#206): the tunnel material set (tunnelMaterials.js, 64 texels/m) with trim (tunnelTrim.js)
 // is 'after'; the round-1 set (#216, 32 texels/m, no trim) is kept as 'before' so the two compare from
@@ -199,6 +201,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   const swap = (mesh, b, a) => { swaps.push([mesh, b, a]); return mesh; };
   // Set dressing (#216): conduit, junction boxes, puddles, litter. Visual only, its own seed (never the game's streams).
   dressSewers(root, { walls: wallSegs.filter((w) => w.floor === 0), floors: floorCells, rand: makeRng(216) });
+  dressSewersR3(root, { walls: wallSegs, rand: makeRng(220), cell: CELL, ceiling: CEILING });   // #220: haunches, pipe bundles, trays, signs, valves, rust
 
   // ---- flooded culvert water ----
   const wShallow = new Batch(), wDeep = new Batch();
@@ -308,13 +311,15 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     const ladder = new THREE.Group(); ladder.name = 'exit:ladder';
     for (const sx of [-0.35, 0.35]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, CEILING + shaftH, 0.06), rust); rail.position.set(sx, (CEILING + shaftH) / 2, 0); ladder.add(rail); }
     for (let y = 0.3; y < CEILING + shaftH; y += 0.35) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.04), rust); rung.position.set(0, y, 0); ladder.add(rung); }
+    ladder.add(ladderBrackets(CEILING + shaftH, rust));   // #207: fixed to the wall, a bracket every 1.5 m
     ladder.position.copy(wp); ladder.rotation.y = rotY;
     const shaft = swap(new THREE.Mesh(new THREE.BoxGeometry(CELL, shaftH, CELL), shaftMat(shaftH, false)), shaftMat(shaftH, false), shaftMat(shaftH, true));
     shaft.position.set(p.x, CEILING + shaftH / 2, p.z);
     const sky = new THREE.SpotLight(0x9fb8ff, 8, 18, 0.5, 0.7, 1.3);
     sky.position.set(p.x, CEILING + shaftH, p.z); sky.target.position.set(p.x, 0, p.z - 1);
-    const hatch = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshBasicMaterial({ color: 0x6f86b8 }));
-    hatch.rotation.x = Math.PI / 2; hatch.position.set(p.x, CEILING + shaftH - 0.01, p.z + 1);
+    // #207: an iron grate at the top with daylight beyond it, the light spilling down the shaft.
+    const hatch = buildExitGrate({ top: CEILING + shaftH, floor: 0 });
+    hatch.position.set(p.x, 0, p.z);
     root.add(ladder, shaft, sky, sky.target, hatch);
     props.exit = { position: at(c, 0), name: 'the maintenance ladder' };
   }
@@ -334,14 +339,9 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     daylight.position.set(p.x, CEILING - 0.3, p.z - 1);
     root.add(stair, daylight);
     props.entrance = { position: at(c, 0), daylight, stair };
-    const rubble = new THREE.Group(); rubble.name = 'entrance:rubble';
-    const rockBefore = new THREE.MeshStandardMaterial({ map: vaultTexture(), color: 0x8c8378, roughness: 1, flatShading: true });
-    for (let i = 0; i < 26; i++) {
-      const r = swap(new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + ((i * 37) % 10) / 14, 0), M.rubble), rockBefore, M.rubble);
-      r.position.set(p.x - 1.6 + ((i * 53) % 32) / 10, 0.3 + ((i * 29) % 25) / 10, p.z + 1.2 - ((i * 17) % 20) / 10);
-      r.rotation.set(i, i * 2, i * 3); r.castShadow = true;
-      rubble.add(r);
-    }
+    // #207: the cave-in: a heap of brick and vault chunks to the vault, broken shoring timbers, a dust shaft of daylight.
+    const rubble = buildCollapse({ cell: CELL, ceiling: CEILING });
+    rubble.position.set(p.x, 0, p.z);
     rubble.visible = collapsed;
     root.add(rubble);
     props.rubble = rubble;
@@ -352,10 +352,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
   // Your packed lunch (dropped in the scramble) and the optional trace (fur caught on a drain grate).
   {
     const p = at(layout.lunch);
-    const bag = new THREE.Group(); bag.name = 'pickup:lunch';
-    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.2), new THREE.MeshStandardMaterial({ color: 0xa08560, roughness: 1 }));
-    paper.position.y = 0.18; paper.rotation.z = 0.15; bag.add(paper);
-    const fold = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.18), new THREE.MeshStandardMaterial({ color: 0x8c7250, roughness: 1 })); fold.position.y = 0.38; bag.add(fold);
+    const bag = buildLunch();   // #207: a paper lunch bag, top rolled over, an apple beside it
     bag.position.set(p.x + 0.6, 0, p.z - 0.4); bag.rotation.y = 0.7;
     root.add(bag);
     props.lunch = bag;
@@ -390,6 +387,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
 
   return {
     root, colliders, props, heat, surfaceAt, heightAt, speedAt, cellAt, setMaterials, get materials() { return materialSet; },
+    art: { wallSegs, floorCells, materials: { brick, floor: floorMat, vault: vaultMat, ...Object.fromEntries(Object.entries(M).filter(([, m]) => m?.isMeshStandardMaterial)) } },   // #220: the lamp rhythm shades these (both sets)
     playerStart: { ...at(PLACES.start), yaw: Math.PI },       // facing south, down the tunnel
     environment: { background: 0x020203, fog: { color: 0x020203, near: 3, far: 26 }, airTemp: 8 },
     /** Make the entrance collapse now (the first-attempt event). */

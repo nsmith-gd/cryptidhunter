@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildBottle } from './heroProps.js';
 import { cellToWorld } from './tunnelLayout.js';
 
 // L01 water (#167, GDD L0 list: cold water). Thirst comes from the shared S07 hydration system; these
@@ -23,11 +24,7 @@ export function buildWaterSources(scene) {
 
   // The sealed bottle, on the floor beside the bottom step of the entrance stair.
   const s = cellToWorld({ x: 32, y: 2 });
-  const bottle = new THREE.Group(); bottle.name = 'water:bottle';
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.26, 8), mat(0x8ac6e8, { transparent: true, opacity: 0.85, emissive: 0x0a2030 }));
-  body.position.y = 0.13;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 6), mat(0x2a5ab0)); cap.position.y = 0.28;
-  bottle.add(body, cap);
+  const bottle = buildBottle();   // #207: a faceted 1 L bottle, shouldered, blue cap, label band
   bottle.position.set(s.x - 1.3, 0, s.z + 1.2);
   root.add(bottle);
 

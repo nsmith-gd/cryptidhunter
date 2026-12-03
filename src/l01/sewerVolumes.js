@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bandedVolume } from '../art/bandedLights.js';
+import { fadingBandedVolume } from '../art/bandedLights.js';
 
 /**
  * Visible light volumes on the story-beat lights (#216, look bible): hard-edged additive cones and
@@ -13,7 +13,10 @@ export function addSewerVolumes(scene, beat) {
   const add = (light, { color, length, top, bottom, opacity, sides = 12 }) => {
     if (!light) return;
     const p = light.getWorldPosition(new THREE.Vector3());
-    const v = bandedVolume({ color: color ?? '#' + light.color.getHexString(), length, radiusTop: top, radiusBottom: bottom, opacity, sides }, 4);   // #218: 4 hard bands
+    // #220: additive, unlit, no backface; fades to nothing in 4 hard dithered steps so brick and water read through it.
+    // Opacity is set before the post's exposure (x2.8), so 0.06 here lands at ~0.17 on screen, inside the bible's 0.10-0.25.
+    const c = color ?? '#' + light.color.getHexString();
+    const v = fadingBandedVolume({ color: c, colorEnd: c, length, radiusTop: top, radiusBottom: bottom, opacity: opacity * (light.name === "sewer:exit-sodium" ? 0.12 : 0.35), sides }, 5);   // #218: 4 hard bands
     v.position.copy(p); v.name = `sewer:volume:${light.name || 'light'}`;
     scene.add(v);
   };

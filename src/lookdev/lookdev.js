@@ -11,7 +11,7 @@ bandLights({ spot: 4, point: 1 });
 //   ?cam=<preset>                     close, mid, play, chart, slurpee, zellers   (keys 1-6 too)
 //   ?angle=<deg>                      fix the turntable angle (default: it turns; T toggles)
 //   ?clean                            no HUD (for captures)
-// window.__lookdev = { setCam, setSubject, setAngle, presets, subjects, ready }
+// window.__lookdev = { THREE, turntable, setCam, setSubject, setAngle, presets, subjects, ready }
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
@@ -89,6 +89,12 @@ const SUBJECTS = {
   // #230: the Tunnel Monster as it ships in Level 1 (candidate A, the Knuckler); the old sphere proxy stays as tunnel-monster-proxy.
   'tunnel-monster': async () => (await import('../l01/creatureCandidates.js')).buildCandidate('a'),
   'tunnel-monster-proxy': async () => (await import('../l01/tunnelMonster.js')).buildTunnelMonsterModel(),
+  // #207 hero props
+  'prop-collapse': async () => (await import('../l01/heroProps.js')).buildCollapse(),
+  'prop-lunch': async () => (await import('../l01/heroProps.js')).buildLunch(),
+  'prop-bottle': async () => (await import('../l01/heroProps.js')).buildBottle(),
+  'prop-exit-grate': async () => { const H = await import('../l01/heroProps.js'); const g = H.buildExitGrate({ top: 1.2, floor: 0 }); g.position.z = -1; return g; },
+  'prop-sign': async () => { const T = await import('../l01/tunnelMaterials.js'); const s = T.signSize('SHAFT 4 ↓ LADDER'); const m = new (await import('three')).Mesh(new (await import('three')).PlaneGeometry(s.w, s.h), T.tunnelMaterials().sign('SHAFT 4 ↓ LADDER')); m.position.y = 1.2; m.rotation.y = Math.PI; return m; },
   'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
@@ -150,4 +156,4 @@ renderer.setAnimationLoop(() => {
   if (spin) turntable.rotation.y += dt * THREE.MathUtils.degToRad(20);
   post.render(scene, camera);
 });
-window.__lookdev = { setCam, setSubject, setAngle, presets: Object.keys(PRESETS), subjects: Object.keys(SUBJECTS), ready, post, scene, camera, rig, get lamp() { return lamp; } };
+window.__lookdev = { THREE, turntable, setCam, setSubject, setAngle, presets: Object.keys(PRESETS), subjects: Object.keys(SUBJECTS), ready, post, scene, camera, rig, get lamp() { return lamp; } };
