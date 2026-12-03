@@ -44,7 +44,7 @@ export function addBeatLights(scene, map) {
     const p = mural.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).applyQuaternion(mural.getWorldQuaternion(new THREE.Quaternion()));
     const l = new THREE.PointLight(0xffc887, 26, 9, 1.6);
     l.position.copy(p).addScaledVector(n, 0.9); l.position.y = CEILING - 0.35;
-    const b = bulb(0xfff0c0, 0.075);   // #229: sized to sit inside its cage
+    const b = bulb(0xfff0c0, 0.05);   // #229: inside its cage; #236: a small hot core (6-10 render px), not a blown disc
     b.position.copy(l.position);
     const cage = buildWorkLamp({ conduit: 0.12, reach: 0.88 }); cage.position.copy(l.position); cage.rotation.y = Math.atan2(n.x, n.z);   // #229: its cage and bracket
     root.add(l, b, cage); lights.mural = l;

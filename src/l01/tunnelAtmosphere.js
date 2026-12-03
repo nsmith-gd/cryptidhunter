@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LOOK, lightVolume } from '../art/look.js';
+import { hazeVolume } from '../art/bandedLights.js';
 import { cellToWorld, CEILING, PLACES } from './tunnelLayout.js';
 
 // L01 tunnel lighting and atmosphere (#208, GDD cinematic presentation; look bible v1).
@@ -42,7 +43,22 @@ export const TUNNEL_GRADE = {
   coldWhite: '#c8d4d8',                 // cold practicals (vents, drains) that were the bible's lavender fill
   floorRGB: [16, 24, 32],               // the darkest pixel, on the 5-bit grid
   vignette: '#101820',
+  saturation: 1.0,                      // #236 (critic): brick read too saturated at the bible's 1.15
+  // #236 (critic): the vault read as a dead void. A cold fill from below lights only the down-facing vault
+  // (walls are edge-on to it, floors face away), so its bricks and planks read a step above the haze
+  // without lifting the walls. Cold slate, inside this grade: the critic asked for #1a1840-#2a1a6a, which
+  // is the violet the director took out in #226; same value, no purple.
+  ceilingFill: { color: '#8a9ab8', intensity: 1.1 },
 };
+
+/** The vault's cold fill (#236): a directional light aimed straight up. Returns it; the caller makes it
+ *  look-only (atmosphere.lights), so pools, the photo meter and the creature never see it. */
+export function addCeilingFill(scene, { color = TUNNEL_GRADE.ceilingFill.color, intensity = TUNNEL_GRADE.ceilingFill.intensity } = {}) {
+  const l = new THREE.DirectionalLight(color, intensity);
+  l.name = 'tunnel:ceiling-fill'; l.position.set(0, -1, 0); l.target.position.set(0, 0, 0); l.castShadow = false;
+  scene.add(l, l.target);
+  return l;
+}
 
 /** Apply TUNNEL_GRADE: fog and background, the hemisphere ambient and cold key, cold lights, and the post's
  *  darkest value and vignette tint. Any argument may be null. */
@@ -56,6 +72,7 @@ export function applyTunnelGrade({ scene = null, ambient = null, coldKey = null,
   const u = post?.material?.uniforms;
   if (u?.uFloor) u.uFloor.value.set(...G.floorRGB.map((v) => v / 255));
   if (u?.uVigTint) u.uVigTint.value.set(G.vignette);
+  if (u?.uSat) u.uSat.value = G.saturation;
 }
 
 // Framed reference cameras (#208): the four stills, the same every round. cell + eye height + where to look.
@@ -108,7 +125,8 @@ export function buildTunnelAtmosphere(scene, { map, beatLights = null, flashligh
   const cage = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.24), new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.8, wireframe: true })); cage.position.copy(jl.position);
   const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 })); bracket.position.set(jl.position.x + 0.22, jl.position.y + 0.12, jl.position.z); bracket.rotation.y = Math.PI / 2;
   root.add(bulb, cage, bracket);
-  const lampCone = lightVolume({ color: A.junctionLamp.color, length: 2.3, radiusTop: 0.1, radiusBottom: 1.3, opacity: 0.12, sides: 10 });
+  // #236: haze set by its on-screen look (0.16 of sodium #c89a20 at the bulb, to nothing at the floor), not a solid.
+  const lampCone = hazeVolume({ color: '#c89a20', alpha: 0.16, length: 2.3, radiusTop: 0.1, radiusBottom: 1.3, sides: 10 }, 4);
   lampCone.position.copy(jl.position); lampCone.visible = false; root.add(lampCone);
 
   // Exit: cold daylight down the shaft (the existing sky light, recoloured; colour doesn't touch gameplay).

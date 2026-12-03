@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pixelTexture } from '../art/pixelTex.js';
 import { LOOK, lookMaterial } from '../art/look.js';
+import { hardMetal } from './hardMetal.js';
 
 // Cabbagetown Sewers art, round 1 (#216; look bible v1). Hand-painted pixel textures and set dressing
 // for the Level 1 tunnels, built on the look kit (src/art/look.js).
@@ -103,8 +104,9 @@ export function sewerMuralTexture() {
     g.clearRect(0, 0, W2, H2);
     const w = 192, h = 96;
     const px = (x, y, c) => { pxFine(x * 2, y * 2, c); pxFine(x * 2 + 1, y * 2, c); pxFine(x * 2, y * 2 + 1, c); pxFine(x * 2 + 1, y * 2 + 1, c); };
-    const sky = ['#46445e', '#5a5878'], water = ['#2a3a5a', '#3a4a6a', '#5a6a8a'], reed = ['#3a4a2a', '#5a6a3a', '#8a8a40'];
-    const body = ['#5a5a80', '#7a7aa0', '#a8a6c0'], ochre = ['#8a6010', '#c89a20'], ink = '#2a2440';
+    // #236: held a step lower and greyer, so under the torch and the bulb the paint tops out near #c8a888, not white.
+    const sky = ['#3a3c48', '#4a4c58'], water = ['#2a3a4a', '#34445a', '#4a5a70'], reed = ['#3a4a2a', '#5a6a3a', '#7a7a3a'];
+    const body = ['#4e4a50', '#6e6a6c', '#8e8882'], ochre = ['#8a6010', '#c89a20'], ink = '#2a2440';
     // Ground: a pale painted sky band and the river.
     for (let y = 4; y < 92; y++) for (let x = 4; x < 188; x++) px(x, y, y < 66 ? sky[band((y - 4) / 62, 2, x, y)] : water[band(1 - (y - 66) / 26, 3, x, y)]);
     for (let y = 70; y < 90; y += 5) for (let x = 6; x < 186; x++) if (((x + y * 3) % 23) < 9) px(x, y, water[2]);   // ripples
@@ -146,11 +148,20 @@ export function sewerMuralTexture() {
       if (r() < 0.035 && heron(hx, hy + 2.5)) { const len = 3 + Math.floor(r() * 4); for (let k = 0; k < len; k++) pxFine(x + (k > 2 ? 1 : 0), y + k, k === 0 ? body[2] : body[0]); }   // feather strokes, scattered
       if (!heron(hx, hy - 1) && heron(hx, hy + 1)) pxFine(x, y + 1, body[2]);                                         // lit back edge
     }
-    // Flaking: blocky chips of bare wall at full density (2-10 texels), more toward the bottom (damp).
+    // #236 (critic): scattered flake chips read as brown spots all over the painting. Gathered instead into
+    // damp: drips of bare wall running down from a few points, and a ragged band of grime and flaking along
+    // the lower edge, in 2-texel blocks at this density. Together 15-30% of the mural.
     const d = g.getImageData(0, 0, W2, H2);
-    for (let i = 0; i < 260; i++) {
-      const x0 = Math.floor(r() * W2), y0 = Math.floor(Math.pow(r(), 0.6) * H2), bw = 2 + Math.floor(r() * 7), bh = 2 + Math.floor(r() * 4);
-      for (let y = y0; y < Math.min(H2, y0 + bh); y++) for (let x = x0; x < Math.min(W2, x0 + bw); x++) if (!((x === x0 || x === x0 + bw - 1) && (y === y0 || y === y0 + bh - 1))) d.data[(y * W2 + x) * 4 + 3] = 0;
+    const at = (x, y) => (y * W2 + x) * 4;
+    const bare = (x, y) => { for (let k = 0; k < 4; k++) { const X = x * 2 + (k & 1), Y = y * 2 + (k >> 1); if (X >= 0 && X < W2 && Y >= 0 && Y < H2) d.data[at(X, Y) + 3] = 0; } };
+    const dirt = (x, y) => { for (let k = 0; k < 4; k++) { const X = x * 2 + (k & 1), Y = y * 2 + (k >> 1); if (X >= 0 && X < W2 && Y >= 0 && Y < H2 && d.data[at(X, Y) + 3]) { const i = at(X, Y); d.data[i] = 0x2a; d.data[i + 1] = 0x20; d.data[i + 2] = 0x18; } } };
+    for (let i = 0; i < 16; i++) {                       // drips: start part-way down, run to the grime band
+      const x = 6 + Math.floor(r() * (w - 12)), y0 = 20 + Math.floor(r() * 40);
+      for (let y = y0; y < h; y++) { bare(x, y); if (y > y0 + 3) bare(x + 1, y); if (y > y0 + 10 && r() < 0.5) dirt(x + 2, y); }
+    }
+    for (let x = 0; x < w; x += 2) {                      // lower edge: ragged in steps
+      const top = h - 10 - Math.floor(r() * 10);
+      for (let y = top; y < h; y++) for (let k = 0; k < 2; k++) { if (y > top + 5 && r() < 0.6) bare(x + k, y); else dirt(x + k, y); }
     }
     g.putImageData(d, 0, 0);
   }, { seed: 2182, alpha: true });
@@ -205,7 +216,7 @@ export function dressSewers(root, { walls, floors, rand, cell = 4, ceiling = 3.2
   };
   // Round 2 (#218): the 8-sided conduit carries a 1-texel highlight along its top facet; thick brackets
   // with a bevelled flange ring where they clamp the pipe.
-  const pipeMat = lookMaterial({ kind: 'metal', color: '#ffffff', map: pipeTexture() }); pipeMat.map.repeat.set(1, 1);
+  const pipeMat = hardMetal(lookMaterial({ kind: 'metal', color: '#ffffff', map: pipeTexture() }));   // #236: hard spec line, banded diffuse pipeMat.map.repeat.set(1, 1);
   inst(pipeGeo, pipeMat, pipes, 'sewer:conduit');
   inst(new THREE.BoxGeometry(0.1, 0.32, 0.24, 1, 1, 1), lookMaterial({ kind: 'metal', color: P.brickRust.hex }), brackets, 'sewer:bracket');
   const flangeGeo = new THREE.TorusGeometry(0.085, 0.022, 4, 8); flangeGeo.rotateY(Math.PI / 2);
@@ -275,6 +286,14 @@ export function addSewerLightsR2(scene, { cellToWorld, ceiling = 3.2 }) {
     exit: lamp('sewer:exit-sodium', { x: 58, y: 42.5 }, { color: P.practicalWarm.hex, intensity: 30, distance: 8, offset: [1.3, 0] }),
     junction: lamp('sewer:junction-vent', { x: 34.2, y: 10 }, { color: P.coldFill.hex, intensity: 12, distance: 10, angleDeg: 22, height: ceiling - 0.03, shade: false }),
   };
+  // #236 (critic): the culvert's walls fell to #1a1030, one value plane. A cold edge light low over the water
+  // at the near end rakes both walls' stone and brick, so the culvert reads near cold walls -> the sodium pool
+  // -> the haze beyond. Look only like the lamps above (main makes every light here look-only).
+  {
+    const w = cellToWorld({ x: 19.6, y: 36 });
+    const edge = new THREE.PointLight('#c8d4d8', 1.2, 6, 1.6); edge.name = 'sewer:culvert-edge';
+    edge.position.set(w.x, 1.9, w.z); root.add(edge); lights.culvertEdge = edge;
+  }
   scene.add(root);
   return lights;
 }

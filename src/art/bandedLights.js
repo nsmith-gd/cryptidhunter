@@ -69,3 +69,22 @@ export function fadingBandedVolume({ colorEnd = null, ...opts } = {}, bands = 5)
   m.needsUpdate = true;
   return mesh;
 }
+
+/** Linear pre-exposure colour that lands on `hex` on screen through the look post (exposure, ACES, sRGB). */
+export function preExposure(hex, exposure = 2.8) {
+  const acesInv = (y) => { let lo = 0, hi = 16; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, a = (m * (2.51 * m + 0.03)) / (m * (2.43 * m + 0.59) + 0.14); if (a < y) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  return new THREE.Color().setRGB(...[n >> 16, (n >> 8) & 255, n & 255].map((v) => acesInv(lin(v / 255)) / exposure));
+}
+
+/** A haze volume set by its look ON SCREEN (#236): over a black background its source band shows as
+ *  `alpha` x `color` (sRGB, after exposure and tone map), stepping down to nothing at the far end in
+ *  `bands` hard bands. Additive, unlit, front faces only, no depth write: the wall behind shows through.
+ *  lightVolume's opacity is pre-exposure, which is why a "0.06" cone read as a solid at 2.8 exposure. */
+export function hazeVolume({ color = '#c89a20', alpha = 0.16, exposure = 2.8, ...opts } = {}, bands = 4) {
+  const n = parseInt(String(color).replace('#', ''), 16);
+  const s = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * alpha));
+  const c = preExposure('#' + s.map((v) => v.toString(16).padStart(2, '0')).join(''), exposure);
+  return fadingBandedVolume({ ...opts, color: c, colorEnd: c, opacity: 1 }, bands + 1);
+}
