@@ -19,6 +19,7 @@ import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along 
 import { buildWaterSources, L01_WATER } from './waterSources.js';   // thirst: the bottle and the standpipe (#167)
 import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster, TUNNEL_MONSTER, BLUFF } from './tunnelMonster.js';
+import { creatureCues } from './creatureCues.js';   // #201 its sounds from the L01 CC0 set
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
 import { lightPools, poolAt } from './lightPools.js';
@@ -804,7 +805,8 @@ gymPanel?.render();
 // ---- sound (no files: a little WebAudio) ----------------------------------------------------------
 function makeAudio() {
   let ctx = null;
-  const get = () => { try { ctx ??= new AudioContext(); } catch { ctx = null; } return ctx; };
+  const get = () => { try { if (!ctx) { ctx = new AudioContext(); cues.preload(); } } catch { ctx = null; } return ctx; };
+  const cues = creatureCues(get);   // #201: hiss, roar, step, debris, buzz
   const noise = (secs, freq, gain) => {
     const c = get(); if (!c) return;
     const b = c.createBuffer(1, Math.floor(c.sampleRate * secs), c.sampleRate), d = b.getChannelData(0);
@@ -849,11 +851,7 @@ function makeAudio() {
       // #198 Its footsteps while it follows you: soft padding, only while it moves (stop, and it stops).
       if (creature.stalking && creature.speed > 0.3 && (nextStep -= dt) <= 0) {
         nextStep = 0.42 + Math.random() * 0.08;
-        const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.09), c.sampleRate), d = b.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-        src.buffer = b; f.type = 'lowpass'; f.frequency.value = front < 0 ? 380 : 700; g.gain.value = 0.35;
-        src.connect(f).connect(g).connect(st.pan); src.start();
+        cues.play('step', { pan: side, muffled: front < 0, gain: 0.55 });   // #201 a real soft footstep (CC0), from its side
       }
       if (watching && level > 0.3 && (nextChit -= dt) <= 0) {
         nextChit = 2.5 + Math.random() * 3;
@@ -867,15 +865,9 @@ function makeAudio() {
     },
     rumble: () => noise(2.5, 220, 0.9),
     // #200 placeholders (greybox): a hiss (bright noise), a roar (low noise + growl), a thud on a swipe.
-    hiss: () => noise(0.7, 2600, 0.5),   // the lunge and the #200 warning: a sharp hiss
-    roar: () => {
-      noise(1.4, 320, 1.2);
-      const c = get(); if (!c) return;
-      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 1.2);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
-      o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1.35);
-    },
+    hiss: () => cues.play('hiss'),   // the lunge and the #200 warning (#201: the CC0 spitting hiss)
+    roar: () => cues.play('roar'),   // the #200 charge (#201: an intake of breath, a growl, a low rumble)
+    cues,                            // #201 debris, buzz, ... for scare events and the gym
     thud: () => noise(0.5, 900, 1.0),
     chitter: () => {
       const c = get(); if (!c) return;
@@ -893,7 +885,7 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { look, sewerAmbient, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 
 /**
  * Visible light volumes on the story-beat lights (#216, look bible): hard-edged additive cones and

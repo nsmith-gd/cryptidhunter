@@ -22,7 +22,10 @@ import { buildTunnelMonsterKnuckler } from './tunnelMonsterModel.js';
 // Interface (the same as the L01 model, so the tunnel can swap it in):
 //   userData.body / userData.head    the main body and head (state tint, head tilt)
 //   userData.animate(dt, speed, state)   idle while still, the flee pose when moving fast
-//   userData.setPose('idle' | 'flee')    for turnarounds and the gym
+//   userData.setPose('idle' | 'flee' | 'warn' | 'charge' | 'swipe' | 'duck')   for turnarounds and the gym
+//     #201 body language: warn = reared tall, head low, arms spread, eyes flared (the hiss before a
+//     charge); charge = low and fast; swipe = one arm sweeping across; duck = dropped low, turning away.
+//     A candidate without its own pose falls back (warn -> idle, the rest -> flee); the eye flare is shared.
 //   userData.features                 [{ name, parts: [Object3D] }]
 //   userData.tris                     triangle count
 // Forward is -Z (the tunnel faces the model with rotation.y = atan2(-dx, -dz)).
@@ -88,29 +91,60 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06 }) {
   g.traverse((o) => { if (o !== g && o.name && !o.isMesh) joints[o.name] = o; });   // never the root: it is placed by whoever owns it
   const rest = new Map();
   for (const j of Object.values(joints)) rest.set(j, { p: j.position.clone(), r: j.rotation.clone() });
-  let pose = 'idle', t = 0;
+  // #201 The eyes, for the flare: the eyeshine halos (additive) and the eyes themselves.
+  const glows = [], eyeParts = features.find((f) => /eye/.test(f.name))?.parts ?? [];
+  g.traverse((o) => { if (o.isMesh && o.material?.blending === THREE.AdditiveBlending) glows.push(o); });
+  const glowRest = new Map(glows.map((o) => [o, { s: o.scale.clone(), a: o.material.opacity }]));
+  const eyeRest = new Map(eyeParts.map((o) => [o, o.scale.clone()]));
+  const FALLBACK = { warn: 'idle', charge: 'flee', swipe: 'flee', duck: 'flee' };
+  const FLARE = { warn: 1, swipe: 0.9, charge: 0.6 };
+  // The eyes light their own face in the flare (always present, dark unless flaring, so no shader rebuilds):
+  // with no torch on it, the reared-up head, shoulders and spread arms still show round the glare.
+  const headJ = g.getObjectByName('head');
+  const eyeLight = glows.length && headJ ? new THREE.PointLight(glows[0].material.color.getHex(), 0, 2.6, 2) : null;
+  if (eyeLight) { eyeLight.position.set(0, -0.05, -0.45); eyeLight.name = 'eye-flare-light'; headJ.add(eyeLight); }
+  const flare = (k) => {   // 0 normal .. 1 blazing: the halos tighten into a hot glare, the eyes widen a little
+    for (const [o, r] of glowRest) { o.scale.copy(r.s).multiplyScalar(1 + 0.6 * k); o.material.opacity = Math.min(0.55, r.a + (0.55 - r.a) * k); }
+    for (const [o, r] of eyeRest) o.scale.copy(r).multiplyScalar(1 + 0.2 * k);
+    if (eyeLight) eyeLight.intensity = 1.3 * k;
+  };
+  let pose = 'idle', t = 0, inPose = 0;
   const apply = (which, k = 1) => {
     for (const [j, r0] of rest) { j.position.copy(r0.p); j.rotation.copy(r0.r); }
-    const P = poses[which] ?? {};
+    const P = poses[which] ?? poses[FALLBACK[which]] ?? {};
     for (const [jn, v] of Object.entries(P)) {
       const j = joints[jn]; if (!j) continue;
       if (v.r) j.rotation.set(j.rotation.x + v.r[0] * k, j.rotation.y + v.r[1] * k, j.rotation.z + v.r[2] * k);
       if (v.p) j.position.set(j.position.x + v.p[0] * k, j.position.y + v.p[1] * k, j.position.z + v.p[2] * k);
     }
+    flare(FLARE[which] ?? 0);
   };
+  const offset = (which, jn, axis) => (poses[which] ?? poses[FALLBACK[which]] ?? {})[jn]?.[axis];
   g.userData = {
     ...g.userData, candidate: name, label, body, head, features,
-    setPose(which) { pose = which; apply(which); },
+    setPose(which) { if (which !== pose) inPose = 0; pose = which; apply(which); },
     get pose() { return pose; },
     animate(dt, speed = 0, state = 'idle') {
-      t += dt;
-      const fleeing = speed > 2 || state === 'flee' || state === 'withdraw';
-      if ((fleeing ? 'flee' : 'idle') !== pose) g.userData.setPose(fleeing ? 'flee' : 'idle');
-      // A little life on top of the pose: breathing and a curious head tilt idle, a scuttle bob fleeing.
-      const root = joints.hips;
-      if (fleeing) { if (root) root.position.y = rest.get(root).p.y + (poses.flee?.hips?.p?.[1] ?? 0) + Math.abs(Math.sin(t * 14)) * bob; }
-      else {
-        if (root) root.position.y = rest.get(root).p.y + (poses.idle?.hips?.p?.[1] ?? 0) + Math.sin(t * 2.1) * 0.012;
+      t += dt; inPose += dt;
+      const fleeing = speed > 2 || state === 'flee' || state === 'withdraw' || state === 'startled';
+      const want = state === 'warn' ? 'warn' : state === 'charge' || state === 'lunge' ? 'charge' : state === 'swipe' ? 'swipe' : state === 'duck' ? 'duck' : fleeing ? 'flee' : 'idle';
+      if (want !== pose) g.userData.setPose(want);
+      const root = joints.hips, rp = (w) => offset(w, 'hips', 'p')?.[1] ?? 0;
+      if (pose === 'warn') {
+        // Reared up and hissing: a fast shiver through the chest and head, the eyes pulsing hot.
+        if (joints.chest) joints.chest.rotation.z = rest.get(joints.chest).r.z + Math.sin(t * 38) * 0.025;
+        if (root) root.position.y = rest.get(root).p.y + rp('warn') + Math.min(1, inPose / 0.25) * 0.02;
+        flare(0.8 + 0.2 * Math.sin(t * 20));
+      } else if (pose === 'charge' || pose === 'flee' || pose === 'duck') {
+        if (root) root.position.y = rest.get(root).p.y + rp(pose) + Math.abs(Math.sin(t * (pose === 'charge' ? 18 : 14))) * bob;
+      } else if (pose === 'swipe') {
+        // One arm sweeps across in front of it: out to the side, then across the body, in about 0.4 s.
+        const sh = joints.shoulder1, r0 = sh && rest.get(sh).r, o = offset('swipe', 'shoulder1', 'r') ?? [0, 0, 0];
+        const k = Math.min(1, inPose / 0.4), e = k * k * (3 - 2 * k);
+        if (sh) sh.rotation.set(r0.x + o[0], r0.y + o[1] + 2.7 * e, r0.z + o[2] - 0.85 * e);   // raised out to the side -> raking level across the front
+        if (joints.chest) joints.chest.rotation.y = rest.get(joints.chest).r.y + (offset('swipe', 'chest', 'r')?.[1] ?? 0) - 0.6 * e;
+      } else {
+        if (root) root.position.y = rest.get(root).p.y + rp('idle') + Math.sin(t * 2.1) * 0.012;
         if (joints.head && (state === 'linger' || state === 'watching' || state === 'idle')) joints.head.rotation.z = rest.get(joints.head).r.z + (poses.idle?.head?.r?.[2] ?? 0) + Math.sin(t * 2.2) * 0.18;
       }
     },
