@@ -172,14 +172,16 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   senses: { player, flashlight, camera, colliders: map.colliders, lightLevel: 0.02 },
   lightPools: () => LIGHT_POOLS,          // #189: the light you stand in to lure it
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'lured', 'lure-hold', 'lure-broken'].includes(type)) return;
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken'].includes(type)) return;
     const { cryptid, name, ...data } = d; void cryptid; void name;
     log(`creature-${type}`, data);
     if (type === 'startled') { audio.chitter(); toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch') toast('Eyes flare in your torchlight. It rears back. Quick.', 2);
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
-    if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); }
-    if (type === 'reveal-gone') { toast('And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.', 4); ruleToastIn = 4.5; }
+    if (type === 'reveal') { audio.chitter(); toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
+    if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
+    if (type === 'flinch' && data.during === 'reveal') toast('Its eyes flare in your torch. It doesn\'t run. Not yet.', 2);
+    if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your torch off it and frame it in that light.', 3);
   } });
@@ -187,7 +189,23 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12,
   evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
-  onPhoto: (r) => { log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score }); checkpoint('photo'); } });   // called after the shot's log entry lands
+  onPhoto: (r) => {
+    log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
+    // #188: the first photo with the creature in it. From here on it scares as usual.
+    if (r.subject && !creature.firstPhoto) {
+      const rec = photo.records.filter((x) => x.kind === 'creature').at(-1), g = rec && gradeOf(rec.quality.Q);
+      creature.photographed();
+      log('first-photo', { grade: g?.grade ?? null, gradeName: g?.name ?? null, Q: rec?.quality.Q ?? null, distance: +r.distance.toFixed(1) });
+      photoHint(0);
+    }
+    checkpoint('photo');   // #194: the frame and its evidence record go into the open attempt
+  } });
+// #188: the "raise the camera" hint, shown at the pump-room reveal until you raise it (or it's gone).
+const photoHintEl = Object.assign(document.createElement('div'), { id: 'l01-photo-hint', textContent: 'Raise the camera: right mouse' });
+Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', font: 'bold 15px monospace', color: '#ffd88a', textShadow: '0 0 4px #000', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s', zIndex: 5 });
+document.body.append(photoHintEl);
+let photoHintLeft = 0;
+function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
 
 // ---- fear (#168) ------------------------------------------------------------------------------
 // The shared Fear meter (hunt/fear.js): it climbs in the dark (torch off, away from the beat lights),
@@ -508,6 +526,7 @@ function restoreCheckpoint() {
     photo.records = cp.photo.records ?? [];
     photo.log = (cp.photo.log ?? []).map((e) => { const ev = photo.records.find((x) => x.id === e.evidenceId) ?? null; return { ...e, thumb: e.thumb ?? ev?.thumb ?? null, evidence: ev }; });
     photo.renderFilm();
+    if (photo.records.some((x) => x.kind === 'creature')) creature.photographed?.();   // #188: you already have your first creature photo
   }
   trace.push({ t: 0, type: 'checkpoint-restored', attemptId: o.id, savedAt: cp.at, why: cp.why, photos: photo.log.length, records: photo.records.length });   // (not log(): the gym panel isn't built yet)
   return true;
@@ -621,6 +640,7 @@ function simulate(dt) {
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
   if (fearBand(fear.value) !== lastFearBand) { lastFearBand = fearBand(fear.value); log('fear', { band: lastFearBand, value: Math.round(fear.value), why: fear.reasons?.join(', ') ?? '' }); }
   photo.update(dt);
+  if (photoHintLeft > 0 && ((photoHintLeft -= dt) <= 0 || photo.raised)) photoHint(0);   // #188
   maybeCollapse();
   // Landmarks and places (S04 navigation: they go in your field notes).
   const c = map.cellAt(player.position.x, player.position.z);
