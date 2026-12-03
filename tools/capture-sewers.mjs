@@ -29,7 +29,7 @@ const BEATS = [
     lead: 'Down into the flooded culvert: the torch skimming black water, breath-cold fog low on the surface, the deep stretch fading into nothing. The water reads as danger before the HUD says so.' },
   { id: '04-pump-room-reveal', title: 'The pump-room reveal', cam: { x: 16.2, y: 24, h: 1.5 }, look: { x: 12.6, y: 24, h: 1.3 }, torch: false, creature: { x: 13.9, y: 24.1, face: 'cam' },
     lead: 'The creature in silhouette against the great rusted wheel, lit from behind by the pump room\'s work lamp: shape and eyes only, no detail. The first real look at it.' },
-  { id: '05-grate-photo-window', title: 'The streetlight-grate photo window', cam: { x: 55, y: 20, h: 1.4 }, look: { x: 58, y: 20, h: 1.0 }, torch: false, creature: { x: 57.5, y: 20.25, face: 'cam' },
+  { id: '05-grate-photo-window', title: 'The streetlight-grate photo window', cam: { x: 55, y: 20, h: 1.4 }, look: { x: 58, y: 20, h: 1.0 }, torch: false, creature: { x: Number(process.env.GRATE_X ?? 56.7), y: 20.25, face: 'cam' },   // #270: at the pool's edge, backlit (r7 stood it under the lamp)
     lead: 'The amber shaft of streetlight falling through the grate, dust in it; the creature stepping into the edge of the light. The photo window: lit, framed, close enough.' },
   { id: '06-exit', title: 'The exit', cam: { x: 58, y: 41.4, h: 1.6 }, look: { x: 58, y: 43.4, h: 3.6 }, torch: false, creature: null,
     lead: 'The ladder up the maintenance shaft into cold blue night air from the street hatch: the rungs silhouetted against the sky light. Relief: the light is outside.' },
