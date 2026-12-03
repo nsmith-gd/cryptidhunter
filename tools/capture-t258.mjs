@@ -16,13 +16,13 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 const cams = [];
-for (const n of [1, 2, 3, 4]) {
+for (const n of [1, 2, 3, 4, 5]) {   // 5: cam 1's spot turned to face the side wall 2 m off (the torch pool up close)
   await page.goto('about:blank');
-  await page.goto(`http://localhost:${PORT}/gyms/tunnel-look.html?cam=${n}&seed=101`);
+  await page.goto(`http://localhost:${PORT}/gyms/tunnel-look.html?cam=${n === 5 ? 1 : n}&seed=101`);
   await page.waitForFunction(() => window.__look, null, { timeout: 120000 });
   await page.addStyleTag({ content: '#tl-panel,#tl-read,#tl-help,#back-to-menu{display:none!important}' });
   await page.waitForTimeout(1500);
-  const c = await page.evaluate(() => { const L = window.__look; L.renderer.setAnimationLoop(null); L.frame(); return { x: L.pos.x, y: L.pos.y, z: L.pos.z, yaw: L.yaw, pitch: L.pitch }; });
+  const c = await page.evaluate((n) => { const L = window.__look; L.renderer.setAnimationLoop(null); if (n === 5) { L.yaw += Math.PI / 2; L.pitch = -0.12; } L.frame(); return { x: L.pos.x, y: L.pos.y, z: L.pos.z, yaw: L.yaw, pitch: L.pitch }; }, n);
   cams.push(c);
   await page.screenshot({ path: `${out}/${label}-cam${n}-gym.png` });
 }

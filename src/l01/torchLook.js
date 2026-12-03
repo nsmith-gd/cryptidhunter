@@ -27,7 +27,7 @@ export const TORCH_LOOK = {
   // drift apart. An old handheld torch: a warm hot spot, a dark gap and a dim spill ring off a cheap reflector, a
   // soft ragged edge, and dust caught in the beam.
   beam: { cookie: 'oldtorch', outerDeg: 24, innerDeg: 11, color: '#fff2c0', intensity: 46, distance: 25, decay: 1.6,
-    dust: { count: 90, near: 0.5, far: 6, size: 2, color: '#f0d8a0', opacity: 0.55, drift: 0.05 } },
+    dust: { count: 60, near: 0.5, far: 5, size: 2, color: '#e8c890', opacity: 0.4, drift: 0.05 } },
 };
 
 /** #258 Give a spotlight the torch's draw look: cone, colour, reach and pattern (TORCH_LOOK.beam). The gym calls it
