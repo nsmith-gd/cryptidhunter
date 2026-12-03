@@ -49,10 +49,10 @@ const place = (page, s) => page.evaluate((s) => {
   let a, b, pitch;
   if (s.drip) {
     const [x, z] = s.drip;
-    // Stand 3.4 m off along whichever way the tunnel runs, looking at the drip point at mid-height.
-    const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dx, dz]) => isOpen(x + dx * 3.4, z + dz * 3.4) && isOpen(x + dx * 1.7, z + dz * 1.7));
+    // Stand 5 m off (vault source and puddle both in frame) along whichever way the tunnel runs, looking at the drip point at mid-height.
+    const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dx, dz]) => isOpen(x + dx * 5, z + dz * 5) && isOpen(x + dx * 2.5, z + dz * 2.5));
     const [dx, dz] = dirs[0] ?? [0, 1];
-    a = { x: x + dx * 3.4, z: z + dz * 3.4 }; b = { x, z }; pitch = 0.06;
+    a = { x: x + dx * 5, z: z + dz * 5 }; b = { x, z }; pitch = 0.05;
   } else {
     const w = (c) => ({ x: (c.x - 32 + 0.5) * 4 + (c.dx ?? 0), z: (c.y - 24 + 0.5) * 4 + (c.dz ?? 0) });
     a = w(s.cam); b = w(s.look); pitch = Math.atan2(s.h - 1.53, Math.hypot(b.x - a.x, b.z - a.z) || 1);
@@ -72,7 +72,7 @@ const place = (page, s) => page.evaluate((s) => {
 const perf = {};
 for (const [tag, flag] of [['before', '&nodetail259'], ['after', '']]) {
   const page = await open(flag);
-  for (const [k, s] of Object.entries(SPOTS)) {
+  for (const [k, s] of Object.entries(SPOTS).filter(([k]) => !process.env.ONLY || k.startsWith(process.env.ONLY))) {
     const r = await place(page, s);
     perf[`${k}-${tag}`] = r;
     await page.screenshot({ path: `${out}/t259-${k}-${tag}.png` });

@@ -41,21 +41,21 @@ const merged = (geos, mat, name) => { const m = new THREE.Mesh(mergeGeometries(g
 const B4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 const dith = (x, y, t) => (B4[y & 3][x & 3] + 0.5) / 16 < t;
 function crackTexture(streak) {   // 32 x 48, alpha: a split in the vault with a streak bleeding down/out of it
-  return pixelTexture(`t259-crack-${streak}`, 32, 48, (g, px, r, w, h) => {
+  return pixelTexture(`t259-crack2-${streak}`, 32, 48, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
-    const S = streak === 'rust' ? ['#3a2a1a', '#6a2a1a', '#8a3a20'] : ['#8a8a78', '#c8c0b0', '#e0dcd0'];
+    const S = streak === 'rust' ? ['#6a2a1a', '#8a3a20', '#a07a48'] : ['#8a8a78', '#c8c0b0', '#e0dcd0'];
     // streak: a widening, dithered fan from the crack's middle
     for (let y = 18; y < h; y++) {
-      const half = 2 + (y - 18) * 0.18, t = (y - 18) / (h - 18);
+      const half = 3 + (y - 18) * 0.2, t = (y - 18) / (h - 18);
       for (let x = Math.round(16 - half); x <= Math.round(16 + half); x++) {
         const e = Math.abs(x - 16) / half;
-        if (e > 1 || !dith(x, y, 1.1 - t * 0.8)) continue;
+        if (e > 1 || !dith(x, y, 1.25 - t * 0.8)) continue;
         px(x, y, e < 0.3 && t < 0.5 ? S[2] : e < 0.65 ? S[1] : S[0]);
       }
     }
-    // the crack: a jagged dark split with branches, a 1-texel lit lip above it
+    // the crack: a jagged 2-texel dark split with branches, a salt-white lip above it and salt below (#259: reads from 5 m)
     let x = 1, y = 18;
-    while (x < w - 1) { px(x, y, '#0c0b1e'); px(x, y - 1, '#4a3a3a'); if (r() < 0.35) y += r() < 0.5 ? -1 : 1; y = Math.max(8, Math.min(26, y)); if (r() < 0.12) { let bx = x, by = y; for (let k = 0; k < 5; k++) { by += 1; bx += r() < 0.5 ? 1 : 0; px(bx, by, '#0c0b1e'); } } x++; }
+    while (x < w - 1) { px(x, y, '#0c0b1e'); px(x, y + 1, '#0c0b1e'); px(x, y - 1, (x + y) % 3 ? '#c8c0b0' : '#8a8a78'); if (x % 2) px(x, y + 2, '#8a8a78'); if (r() < 0.35) y += r() < 0.5 ? -1 : 1; y = Math.max(8, Math.min(26, y)); if (r() < 0.12) { let bx = x, by = y; for (let k = 0; k < 5; k++) { by += 1; bx += r() < 0.5 ? 1 : 0; px(bx, by, '#0c0b1e'); } } x++; }
   }, { seed: streak === 'rust' ? 2591 : 2592, alpha: true });
 }
 function calciteTexture() {   // 8 x 16: the straws, banded calcite with a wet tip
@@ -134,11 +134,14 @@ export function buildDripSources(scene, puddles, { ceilingAt, grid = null, shade
   const group = new THREE.Group(); group.name = 'l01:drip-sources';
   scene.add(group);
   const own = (m) => { shade(m); return m; };
+  // A wet source catches whatever light there is: a faint floor of its own colour (map x sheen) so the
+  // crack, the straws and the weeping joint read on the dark vault before the torch finds them.
+  const wet = (m, sheen) => { if (m.map) m.emissiveMap = m.map; m.emissive?.set(sheen); return m; };
   const mPipe = own(lookMaterial({ kind: 'metal', map: pipeTexture() }));
-  const mCollar = own(lookMaterial({ kind: 'metal', map: collarTexture() }));
-  const mCalcite = own(lookMaterial({ kind: 'wet', map: calciteTexture() }));
+  const mCollar = wet(own(lookMaterial({ kind: 'metal', map: collarTexture() })), '#4a3428');
+  const mCalcite = wet(own(lookMaterial({ kind: 'wet', map: calciteTexture() })), '#5a5248');
   const decal = (tex) => own(Object.assign(lookMaterial({ map: tex }), { transparent: false, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide }));
-  const mCrack = { rust: decal(crackTexture('rust')), calcite: decal(crackTexture('calcite')) }, mCrust = decal(crustTexture());
+  const mCrack = { rust: wet(decal(crackTexture('rust')), '#5a3a28'), calcite: wet(decal(crackTexture('calcite')), '#5a5248') }, mCrust = wet(decal(crustTexture()), '#5a5248');
   const geos = { pipe: [], collar: [], calcite: [], crust: [], crackRust: [], crackCalcite: [] };
   const sources = [];
   puddles.spots.forEach((s, i) => {
