@@ -21,7 +21,7 @@ export function throughPost(hex, exposure = 3.2) {
   return [n >> 16, (n >> 8) & 255, n & 255].map((v) => acesInv(lin(v / 255)) / exposure);
 }
 export const RIM_HEX = '#a07a48';
-export const RIM_HOT_HEX = '#c89a20';   // #245: the very edge facing the lamp
+export const RIM_HOT_HEX = '#a07a48';   // #271: the edge stays on the fur tip, never amber   // #245: the very edge facing the lamp
 uniforms.uRimColor.value.setRGB(...throughPost(RIM_HEX));
 uniforms.uRimHot = { value: new THREE.Color().setRGB(...throughPost(RIM_HOT_HEX)) };
 
@@ -31,6 +31,11 @@ uniforms.uRimHot = { value: new THREE.Color().setRGB(...throughPost(RIM_HOT_HEX)
 uniforms.uFillSky = { value: new THREE.Color().setRGB(...throughPost('#2a1a6a')) };
 uniforms.uFillGround = { value: new THREE.Color().setRGB(...throughPost('#141a40')) };
 export const FILL = { strength: 0.4 };
+// #271 (look critic: the body drifted maroon-violet in shadow and saturated orange in the pool): the fur ramp, as
+// linear pre-exposure colours that land on the bible's swatches; the brightest a lit lock can get is #a07a48.
+export const FUR_RAMP = ['#0c0b1e', '#3a2814', '#6a4a28', '#a07a48'];
+uniforms.uRampGain = { value: 1.5 };   // the cold fill alone lands the coat near #3a2814, a lamp lifts it toward #a07a48
+FUR_RAMP.forEach((hex, i) => { uniforms[`uRamp${i}`] = { value: new THREE.Color().setRGB(...throughPost(hex)) }; });
 uniforms.uFillK = { value: FILL.strength };
 
 /** Give a MeshStandardMaterial the rim term (shared uniforms: one nearest light for the creature).
@@ -39,7 +44,7 @@ uniforms.uFillK = { value: FILL.strength };
  *  #248 (look critic: the rim broke into slivers over the body): the rim is worked out on the smooth normals, not
  *  the flat facets, so it is one unbroken band 1-2 render px wide that follows the silhouette (crown, shoulders,
  *  forearm tops) and never lights a facet in the middle of the body. `rim: false` gives the cold fill only. */
-export function withRim(m, { rim = true } = {}) {
+export function withRim(m, { rim = true, ramp = false } = {}) {
   m.userData.ownRim = true;   // sewerArt's addRimLight leaves it alone
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -47,7 +52,7 @@ export function withRim(m, { rim = true } = {}) {
       .replace('void main() {', 'varying vec3 vRimN;\nvoid main() {')
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n  vRimN = normalize(transformedNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', 'uniform vec3 uRimPos; uniform vec3 uRimColor; uniform vec3 uRimHot; uniform float uRimOn; uniform vec3 uFillSky; uniform vec3 uFillGround; uniform float uFillK; varying vec3 vRimN;\nvoid main() {')
+      .replace('void main() {', 'uniform vec3 uRimPos; uniform vec3 uRimColor; uniform vec3 uRimHot; uniform float uRimOn; uniform vec3 uFillSky; uniform vec3 uFillGround; uniform float uFillK; uniform vec3 uRamp0; uniform vec3 uRamp1; uniform vec3 uRamp2; uniform vec3 uRamp3; uniform float uRampGain; varying vec3 vRimN;\nvoid main() {')
       .replace('#include <opaque_fragment>', `{
         vec3 rimL = normalize((viewMatrix * vec4(uRimPos, 1.0)).xyz + vViewPosition);   // fragment -> light, view space
         vec3 sn = normalize(vRimN); if (!gl_FrontFacing) sn = -sn;
@@ -59,6 +64,13 @@ export function withRim(m, { rim = true } = {}) {
         // fill takes over, in one hard step, so warm key to cold fill reads about 4:1-8:1.
         float away = (1.0 - step(0.3, facing)) * uRimOn;   // grazing and away from the lamp (an overhead lamp only warms the tops)
         outgoingLight = mix(outgoingLight, max(outgoingLight * 0.3, fill * uFillK), away);   // a floor, not an add: the coat stays brown-black
+        ${ramp ? `{   // #271: the fur's colour locked to its ramp: brightness picks a point on #0c0b1e > #3a2814 > #6a4a28 > #a07a48
+          const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+          float l = dot(outgoingLight, W) * uRampGain, l0 = dot(uRamp0, W), l1 = dot(uRamp1, W), l2 = dot(uRamp2, W), l3 = dot(uRamp3, W);
+          vec3 c = mix(uRamp0, uRamp1, clamp((l - l0) / (l1 - l0), 0.0, 1.0));
+          c = mix(c, uRamp2, clamp((l - l1) / (l2 - l1), 0.0, 1.0));
+          outgoingLight = mix(c, uRamp3, clamp((l - l2) / (l3 - l2), 0.0, 1.0));
+        }` : ''}
         ${rim ? `float edge = 1.0 - abs(dot(sn, normalize(vViewPosition)));
         float rim = step(0.8, edge) * step(0.1, facing) * uRimOn;
         float hot = step(0.93, edge) * step(0.3, facing) * uRimOn;
@@ -66,7 +78,7 @@ export function withRim(m, { rim = true } = {}) {
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `tunnel-monster-rim-r9-${rim}`;
+  m.customProgramCacheKey = () => `tunnel-monster-rim-r12-${rim}-${ramp}`;
   return m;
 }
 
