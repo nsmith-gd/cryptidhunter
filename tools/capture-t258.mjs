@@ -17,6 +17,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 const cams = [];
 for (const n of [1, 2, 3, 4]) {
+  await page.goto('about:blank');
   await page.goto(`http://localhost:${PORT}/gyms/tunnel-look.html?cam=${n}&seed=101`);
   await page.waitForFunction(() => window.__look, null, { timeout: 120000 });
   await page.addStyleTag({ content: '#tl-panel,#tl-read,#tl-help,#back-to-menu{display:none!important}' });
@@ -26,8 +27,10 @@ for (const n of [1, 2, 3, 4]) {
   await page.screenshot({ path: `${out}/${label}-cam${n}-gym.png` });
 }
 for (const [i, c] of cams.entries()) {
+  if (process.env.ONLY_CAM && Number(process.env.ONLY_CAM) !== i + 1) continue;
   await page.goto(`http://localhost:${PORT}/tunnel.html?play&seed=101&cleared`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
+  await page.waitForTimeout(1500);
   await page.evaluate((c) => {
     const L = window.__l01; L.renderer.setAnimationLoop(null);
     for (const el of document.querySelectorAll('body > *:not(canvas)')) if (!el.id?.startsWith('build-stamp')) el.style.visibility = 'hidden';
