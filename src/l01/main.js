@@ -19,6 +19,7 @@ import { Hydration, HYDRATION } from '../survival/hydration.js';
 import { TunnelMonster } from './tunnelMonster.js';
 import { PhotoCamera } from '../hunt/photoCamera.js';
 import { Fear, FEAR } from '../hunt/fear.js';
+import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
@@ -189,23 +190,18 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
 // the mural bulb, the pump-room lamp, the exit shaft). Above 35 the view sways (the photo feels it).
 // The lamps here are pools on the floor, not the Fear class's point-light scan: the grate and exit
 // are spotlights from high above, and the alcove's warmth is a heat source.
-const LIGHT_POOLS = (() => {
-  const pools = [];
-  const w = (k, r) => { const c = cellToWorld(PLACES[k]); pools.push({ name: k, x: c.x, z: c.z, r }); };
-  w('grate', 3.2); w('alcove', 3.6); w('pumpRoom', 3.5);
-  const L = beatLights ?? {};
-  if (L.mural) pools.push({ name: 'mural', x: L.mural.position.x, z: L.mural.position.z, r: 3 });
-  if (L.exit) { const t = L.exit.target.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'exit', x: t.x, z: t.z, r: 2.8 }); }
-  if (L.descent) { const d = L.descent.getWorldPosition(new THREE.Vector3()); pools.push({ name: 'descent', x: d.x, z: d.z, r: 3, open: () => !collapsed }); }
-  return pools;
-})();
+// Light pools (#185): every placed light makes a pool on the floor (lightPools.js): the beat lights, the
+// creature's vantage work lamps, the pump-room backlight, the alcove's steam glow... Inside any pool
+// you count as lit: FEAR never rises there, torch on or off (only the creature close and showing still
+// raises it). Refreshed twice a second, so lights that go out (the stair light after the collapse) drop.
+let LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt });
+let poolsAge = 0, inPool = null;
+const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.mesh.visible ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 fear.lampLight = () => {
-  const p = player.position;
-  let best = 0;
-  for (const l of LIGHT_POOLS) if (!l.open || l.open()) best = Math.max(best, 1 - Math.hypot(l.x - p.x, l.z - p.z) / l.r);
-  return Math.max(0, Math.min(1, best * 1.6));        // most of the pool counts as fully lit
+  inPool = poolAt(LIGHT_POOLS, player.position.x, player.position.z);
+  return inPool ? Math.max(0.3, Math.min(1, inPool.depth * 1.6)) : 0;   // anywhere in the pool is lit; brighter toward its middle
 };
 const FEAR_COLLAPSE = 35;                              // the stair caving in behind you
 const fearBand = (v) => (v < FEAR.swayStart ? 'calm' : v < 70 ? 'uneasy' : 'terrified');
@@ -242,7 +238,7 @@ function renderHud() {
   const e = nutrition.energy, core = thermo.core;
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
   const fv = fear.value;
-  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}<br>`;
+  let h = `FEAR&nbsp;&nbsp; ${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 4px;font-size:10px">IN LIGHT</span>' : ''}<br>`;
   h += `HUNGER ${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
   { const v = hydration.value; h += `THIRST ${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `BODY&nbsp;&nbsp; ${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
@@ -260,7 +256,8 @@ function renderHud() {
   w.unshift(...deprivation.warnings());
   if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
-  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `packed lunch ×${nutrition.food.packedLunch}${pack.lunch ? '' : ' (one dropped by the stair!)'}`, `trail snack ×${nutrition.food.trailSnack ?? 0}`, `chocolate bar ×${nutrition.food.chocolateBar ?? 0}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
+  // The pack line lists only the food you carry (#186).
+  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${pack.furSample ? ': fur' : ''}`, 'torch (F)', 'camera', 'sketchbook'];
   packEl.textContent = `PACK 12 L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
 }
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
@@ -278,6 +275,8 @@ const interactables = () => {
   if (!pack.lunch) list.push({ id: 'lunch', obj: map.props.lunch, text: 'E · pick up your packed lunch' });
   if (pack.waterL == null) list.push({ id: 'bottle', obj: water.bottle, text: 'E · pick up the sealed water bottle', reach: 2.2 });
   list.push({ id: 'standpipe', pos: water.spout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });
+  if (!pack.bottle2) list.push({ id: 'bottle2', obj: water.bottle2, text: 'E · pick up the sealed water bottle', reach: 2.2 });   // #186
+  list.push({ id: 'tap', pos: water.tapSpout(), text: 'E · drink from the dripping tap (clean, cold)', reach: 2.2 });
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   if (!pack.furSample) list.push({ id: 'fur', obj: map.props.fur, text: 'E · bag the tuft of coarse fur (sample pouch)', reach: 2.4 });
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
@@ -315,6 +314,13 @@ function interact() {
   } else if (target.id === 'bottle') {
     pack.waterL = L01_WATER.bottleL; water.bottle.visible = false;
     toast(`A sealed bottle of water, ${L01_WATER.bottleL} L. Into the pack. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottleL });
+  } else if (target.id === 'bottle2') {
+    pack.bottle2 = true; pack.waterL = (pack.waterL ?? 0) + L01_WATER.bottle2L; water.bottle2.visible = false;
+    toast(`Another sealed bottle, ${L01_WATER.bottle2L} L, under the mural. ${pack.waterL.toFixed(2)} L of water now. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottle2L, where: 'the junction' });
+  } else if (target.id === 'tap') {
+    const r = hydration.drinkSource('tap', L01_WATER.tapGulp);
+    toast(`You drink from the dripping tap. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s.`, 5);
+    log('drink', { src: 'tap', gain: r.gain, before: Math.round(hydration.value) });
   } else if (target.id === 'standpipe') {
     const r = hydration.drinkSource('standpipe', L01_WATER.standpipeGulp);
     toast(`You cup your hands under the tap and drink. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
@@ -548,6 +554,7 @@ function simulate(dt) {
   wasDeprived = dep.causes.length > 0;
   if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   creature.update(dt);
+  refreshPools(dt);
   fear.update(dt);
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
   if (fearBand(fear.value) !== lastFearBand) { lastFearBand = fearBand(fear.value); log('fear', { band: lastFearBand, value: Math.round(fear.value), why: fear.reasons?.join(', ') ?? '' }); }
@@ -617,4 +624,4 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, LIGHT_POOLS, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; } };

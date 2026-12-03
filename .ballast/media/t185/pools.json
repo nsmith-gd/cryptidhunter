@@ -1,0 +1,82 @@
+[
+  {
+    "name": "spot",
+    "x": 105.7,
+    "z": -13.8,
+    "r": 4,
+    "kind": "spot",
+    "intensity": 140
+  },
+  {
+    "name": "alcove:glow",
+    "x": -18,
+    "z": 2,
+    "r": 2.7,
+    "kind": "point",
+    "intensity": 7
+  },
+  {
+    "name": "spot",
+    "x": 106,
+    "z": 77,
+    "r": 3.79,
+    "kind": "spot",
+    "intensity": 90
+  },
+  {
+    "name": "lamp",
+    "x": 2,
+    "z": -91,
+    "r": 9.2,
+    "kind": "point",
+    "intensity": 38
+  },
+  {
+    "name": "lamp",
+    "x": 8,
+    "z": -52.9,
+    "r": 4.25,
+    "kind": "point",
+    "intensity": 26
+  },
+  {
+    "name": "spot",
+    "x": -35.2,
+    "z": 50,
+    "r": 1.72,
+    "kind": "spot",
+    "intensity": 160
+  },
+  {
+    "name": "lamp",
+    "x": -76,
+    "z": 2,
+    "r": 6.6,
+    "kind": "point",
+    "intensity": 48
+  },
+  {
+    "name": "lamp",
+    "x": 62,
+    "z": -54,
+    "r": 3.15,
+    "kind": "point",
+    "intensity": 3.2
+  },
+  {
+    "name": "lamp",
+    "x": -54,
+    "z": 2,
+    "r": 3.15,
+    "kind": "point",
+    "intensity": 3.2
+  },
+  {
+    "name": "pump-room-backlight",
+    "x": -76.1,
+    "z": 2,
+    "r": 1.6,
+    "kind": "point",
+    "intensity": 2.2
+  }
+]
