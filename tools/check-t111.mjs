@@ -13,7 +13,7 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 const out = process.argv[2] || '.ballast/media/t111';
 mkdirSync(out, { recursive: true });
 const PORT = 4411;
-const BASE = `http://localhost:${PORT}/`;
+const BASE = `http://localhost:${PORT}/`, DEV = `${BASE}developer.html`;   // #221: quick test and gyms on the Developer page
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 3000));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
@@ -32,26 +32,27 @@ await page.addInitScript(() => {
 const atMenu = () => page.evaluate(() => {
   const m = document.getElementById('main-menu');
   const vis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; };
-  return { menu: !!m, path: location.pathname + location.search, play: vis(document.getElementById('play-level1')), playText: document.getElementById('play-level1')?.innerText.replace(/\s+/g, ' ') ?? '',
-    gyms: [...document.querySelectorAll('#main-menu a.gym')].map((a) => ({ id: a.id, text: a.innerText.split('·')[0].trim(), visible: vis(a) })),
+  return { menu: !!m || !!document.getElementById('developer'), title: !!m, path: location.pathname + location.search, play: vis(document.getElementById('play-level1')), playText: document.getElementById('play-level1')?.innerText.replace(/\s+/g, ' ') ?? '',
+    gyms: [...document.querySelectorAll('#developer a.entry[id^="gym-"]')].map((a) => ({ id: a.id, text: a.innerText.split('\n')[0].trim(), visible: vis(a) })),
     clickable: document.querySelectorAll('a,button').length, outdoorGame: !!window.__game, hud: !!document.getElementById('hud') };
 });
 const backToMenu = async () => {
   await page.waitForSelector('#back-to-menu', { state: 'visible', timeout: 30000 });
   await Promise.all([page.waitForNavigation(), page.click('#back-to-menu')]);
   await page.waitForSelector('#main-menu');
+  await page.goto(DEV); await page.waitForSelector('#developer');
   return atMenu();
 };
 
 // 1) The menu.
 await page.goto(BASE);
 await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-await page.goto(BASE);
-await page.waitForSelector('#main-menu');
+await page.goto(DEV);
+await page.waitForSelector('#developer');
 const m0 = await atMenu();
 await page.screenshot({ path: `${out}/01-main-menu.png` });
-check('the menu: NEW CAREER and a PLAY LEVEL 1 quick test on screen, then a labelled list of 7 test areas (gyms); nothing else to click, no outdoor game behind it',
-  m0.play && /PLAY LEVEL 1/.test(m0.playText) && m0.gyms.length === 7 && m0.gyms[0].visible /* six gyms: the rest scroll into view on a 720-px screen */ && m0.clickable === 10   /* PLAY + NEW CAREER (#176) + CONTINUE (#178) + 7 gyms (tunnel creature #189, save #192, listening page #183, tunnel look #205) */ && !m0.outdoorGame && !m0.hud, m0);
+check('the Developer page (#221): the PLAY LEVEL 1 quick test, then 7 test areas (gyms) and a way back to the title; no outdoor game behind it',
+  m0.play && /PLAY LEVEL 1/.test(m0.playText) && m0.gyms.length === 7 && m0.gyms[0].visible && m0.clickable === 9   /* ◀ Title + PLAY + 7 gyms */ && !m0.outdoorGame && !m0.hud, m0);
 
 // 2) PLAY reaches Level 1, Esc shows the way back, and it works.
 await Promise.all([page.waitForNavigation(), page.click('#play-level1')]);

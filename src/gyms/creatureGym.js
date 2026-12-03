@@ -26,8 +26,11 @@ bandSpotFalloff(4);   // #196: lamp pools and the torch in hard posterised rings
 const q = new URLSearchParams(location.search);
 // #201 body language: warn (the rear-up before a charge), charge, swipe, duck (ducking away). They play
 // their motion here (the hiss shiver, the arm sweeping across); clicking a pose again replays it.
-const POSES = ['idle', 'flee', 'warn', 'charge', 'swipe', 'duck'];
-const MOVING = new Set(['warn', 'charge', 'swipe', 'duck']);
+const POSES = ['idle', 'skulk', 'flee', 'warn', 'charge', 'swipe', 'duck'];
+const MOVING = new Set(['skulk', 'warn', 'charge', 'swipe', 'duck']);
+// #237 face expressions (the Knuckler): auto follows the pose; the others hold one face (hiss: the mouth wide open).
+const FACES = ['auto', 'calm', 'wary', 'snarl', 'hiss'];
+const POSE_SPEED = { skulk: 0.8 };   // the gym's creature walks on the spot at this speed
 const CEIL = 3.2, HALF = 2, LEN = 40;          // tunnel width 4 m, as in Level 1
 const EYE = 1.6;
 const HAZE = 0x1a1f28;                         // the L01 beat fog colour
@@ -101,7 +104,7 @@ const walls = scene.children.filter((o) => o.isMesh);
 // ---- the creature ---------------------------------------------------------------------------------
 const models = {};
 for (const id of Object.keys(CANDIDATES)) { const m = buildCandidate(id); m.visible = false; m.rotation.y = Math.PI; scene.add(m); models[id] = m; }
-const state = { turn: THREE.MathUtils.degToRad(Number(q.get('turn') ?? 0)), c: q.get('c') ?? 'a', light: q.get('light') ?? 'pump', pose: q.get('pose') ?? 'idle', d: Number(q.get('d') ?? 8), fog: scene.fog.density, pixel: !q.has('nopixel') };
+const state = { turn: THREE.MathUtils.degToRad(Number(q.get('turn') ?? 0)), c: q.get('c') ?? 'a', light: q.get('light') ?? 'pump', pose: q.get('pose') ?? 'idle', face: q.get('face') ?? 'auto', d: Number(q.get('d') ?? 8), fog: scene.fog.density, pixel: !q.has('nopixel') };
 const creature = () => models[state.c];
 
 // ---- the three lighting setups ----------------------------------------------------------------------
@@ -191,6 +194,7 @@ function apply() {
   state.d = Math.max(1.2, Math.min(25, state.d));   // #190: down to 1.2 m for turnaround and face close-ups
   m.position.set(0, 0, -state.d);
   m.userData.setPose(state.pose);
+  m.userData.motion?.express(state.face === 'auto' ? null : state.face);
   for (const [k, r] of Object.entries(rigs)) { r.visible = k === state.light; r.userData.place(-state.d); }
   scene.fog.density = state.fog;
   const haze = state.light === 'sheet' ? LOOK.palette.ultramarineShadow.hex : HAZE;       // bible ultramarine haze for the sheet rig
@@ -230,7 +234,7 @@ function featureVisibility() {
 }
 function readout() {
   const m = creature();
-  return { candidate: m.userData.label, distance: state.d, tris: m.userData.tris, light: state.light, pose: state.pose, torch: flashlight.on, pixel: state.pixel, fog: +state.fog.toFixed(3), features: featureVisibility() };
+  return { candidate: m.userData.label, distance: state.d, tris: m.userData.tris, light: state.light, pose: state.pose, face: m.userData.motion?.expression ?? null, torch: flashlight.on, pixel: state.pixel, fog: +state.fog.toFixed(3), features: featureVisibility() };
 }
 
 // ---- panel ------------------------------------------------------------------------------------------
@@ -251,6 +255,7 @@ panel.innerHTML = `<b>CREATURE LOOKDEV GYM</b><br>
 Candidate <span id="cg-c">${Object.keys(CANDIDATES).map((id) => `<button data-c="${id}">${id.toUpperCase()}</button>`).join('')}</span><br>
 Lighting <span id="cg-l"><button data-l="pump">pump</button><button data-l="grate">grate</button><button data-l="dark">dark</button><button data-l="sheet">sheet</button></span><br>
 Pose <span id="cg-p">${POSES.map((p) => `<button data-p="${p}">${p}</button>`).join('')}</span><br>
+Face <span id="cg-fc">${FACES.map((f) => `<button data-fc="${f}">${f}</button>`).join('')}</span><br>
 Distance <input id="cg-d" type="range" min="3" max="25" step="0.5"> <span id="cg-dv"></span><br>
 Fog <input id="cg-f" type="range" min="0" max="0.12" step="0.005"> <span id="cg-fv"></span><br>
 <label><input id="cg-x" type="checkbox"> pixel-art filter</label> · <label><input id="cg-t" type="checkbox"> torch (F)</label>`;
@@ -266,6 +271,7 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.c) state.c = b.dataset.c;
   if (b.dataset.l) state.light = b.dataset.l;
   if (b.dataset.p) { state.pose = b.dataset.p; creature().userData.setPose('idle'); }   // (re)start its motion
+  if (b.dataset.fc) state.face = b.dataset.fc;
   apply();
 });
 $('cg-d').addEventListener('input', (e) => { state.d = Number(e.target.value); apply(); });
@@ -273,7 +279,7 @@ $('cg-f').addEventListener('input', (e) => { state.fog = Number(e.target.value);
 $('cg-x').addEventListener('change', (e) => { state.pixel = e.target.checked; apply(); });
 $('cg-t').addEventListener('change', (e) => { if (e.target.checked !== flashlight.on) flashlight.toggle(); });
 function syncPanel() {
-  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.c === state.c || b.dataset.l === state.light || b.dataset.p === state.pose);
+  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.c === state.c || b.dataset.l === state.light || b.dataset.p === state.pose || b.dataset.fc === state.face);
   $('cg-d').value = state.d; $('cg-dv').textContent = `${state.d} m`;
   $('cg-f').value = state.fog; $('cg-fv').textContent = state.fog.toFixed(3);
   $('cg-x').checked = state.pixel; $('cg-t').checked = flashlight.on;
@@ -307,10 +313,11 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   flashlight.update(dt);
-  if (MOVING.has(state.pose)) creature().userData.animate(dt, 0, state.pose);   // #201
+  // #201; #237 a creature with its own motion (the Knuckler) always animates: the walk, the face, the blink.
+  if (MOVING.has(state.pose) || creature().userData.motion) creature().userData.animate(dt, POSE_SPEED[state.pose] ?? 0, state.pose);
   pixels.frame(() => (state.light === 'sheet' ? look.render(scene, camera) : renderer.render(scene, camera)));
   const r = readout();
-  readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.torch ? ' · torch on' : ''}\n` +
+  readEl.innerHTML = `${r.candidate}\ndistance ${r.distance} m · ${r.tris} triangles · ${r.light} light · ${r.pose}${r.face ? ` · face ${r.face}` : ''}${r.torch ? ' · torch on' : ''}\n` +
     r.features.map((f) => `<span class="${f.visible ? 'y' : 'n'}">${f.visible ? '✔' : '✘'} ${f.name}</span>  ${f.visible ? `${f.partsSeen} parts · ${f.px} px` : 'not visible'}`).join('\n');
 }
 if (state.light !== 'dark' && state.light !== 'sheet' && !q.has('torch')) flashlight.toggle();     // judge the lit setups by their own light
@@ -328,5 +335,5 @@ window.__gym = {
     apply(); frame(); return readout();
   },
   /** #201 run the current pose's motion for secs (fixed steps), e.g. to catch the swipe mid-sweep. */
-  animate(secs, restart = true) { const m = creature(); if (restart) { m.userData.setPose('idle'); m.userData.setPose(state.pose); } for (let t = 0; t < secs; t += 1 / 60) m.userData.animate(1 / 60, 0, state.pose); pixels.frame(() => renderer.render(scene, camera)); return readout(); },
+  animate(secs, restart = true) { const m = creature(); if (restart) { m.userData.setPose('idle'); m.userData.setPose(state.pose); } for (let t = 0; t < secs; t += 1 / 60) m.userData.animate(1 / 60, POSE_SPEED[state.pose] ?? 0, state.pose); pixels.frame(() => (state.light === 'sheet' ? look.render(scene, camera) : renderer.render(scene, camera))); return readout(); },
 };

@@ -9,6 +9,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         tunnel: fileURLToPath(new URL('./tunnel.html', import.meta.url)),
+        developer: fileURLToPath(new URL('./developer.html', import.meta.url)),   // #221 the quick test and the gyms, off the title
         lookdev: fileURLToPath(new URL('./lookdev.html', import.meta.url)),   // #180 look-development scene
         creatureGym: fileURLToPath(new URL('./gyms/creature.html', import.meta.url)),
         audioL01: fileURLToPath(new URL('./gyms/audio-l01.html', import.meta.url)), // #183 listening page

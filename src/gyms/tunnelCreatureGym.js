@@ -7,6 +7,7 @@ import '../l01/main.js';
 import { gradeOf } from '../evidence/quality.js';
 import { CREATURE_BEHAVIOUR as B } from '../l01/creatureBehaviourTuning.js';
 import { BehaviourDriver } from './creatureBehaviourDriver.js';
+import { SPOOK } from '../l01/creatureSpook.js';
 
 const L = window.__l01;
 const { creature, player, camera, fear, photo, TUNNEL_MONSTER: T, flashlight } = L;
@@ -64,7 +65,17 @@ const SLIDERS = [  // [key, label, min, max, step, table]
   ['stareFear', 'Fear per second while it stares', 0, 25, 0.5],
   ['lureStill', 'Stand still for (s) to lure it', 0.5, 10, 0.5],
   ['linger', 'Linger when you move (s)', 1, 30, 0.5],
-  ['flinch', 'Flinch: beam on it before it bolts (s)', 0.1, 4, 0.1],
+  ['sprint', 'Spook per s: sprinting', 0, 2, 0.05, SPOOK],
+  ['water', 'Spook per s: splashing in water', 0, 2, 0.05, SPOOK],
+  ['bump', 'Spook per clatter: knocking junk', 0, 1, 0.05, SPOOK],
+  ['beam', 'Spook per s: torch beam on it', 0, 3, 0.05, SPOOK],
+  ['rush', 'Spook per s: rushing at it', 0, 3, 0.05, SPOOK],
+  ['walk', 'Spook per s: walking about upright', 0, 0.5, 0.01, SPOOK],
+  ['crouchFall', 'Calms per s: crouch-walking', 0, 0.5, 0.01, SPOOK],
+  ['darkFall', 'Calms per s: torch off or pointed down', 0, 0.5, 0.01, SPOOK],
+  ['stillFall', 'Calms per s: standing still', 0, 0.5, 0.01, SPOOK],
+  ['calmRate', 'Watch clock when calm (x real time)', 0.02, 1, 0.01, SPOOK],
+  ['hearRange', 'It hears you within (m)', 5, 50, 1, SPOOK],
   ['boltInside', 'Bolts if you come within (m)', 2, 14, 0.5],
   ['stalkDistance', 'Stalk distance behind you (m)', 3, 20, 0.5, B],
   ['scareInterval', 'Time between planned behaviours (s)', 5, 120, 1, B],
@@ -75,7 +86,7 @@ const SLIDERS = [  // [key, label, min, max, step, table]
   ['swipeCooldown', 'Swipe cooldown (s)', 0, 90, 1, B],
 ];
 panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mouse to use this panel; click the game to play.</div>` +
-  `<div class="sec">STARE AND LURE</div>` +
+  `<div class="sec">STARE, LURE AND SPOOK</div>` +
   SLIDERS.map(([k, label, min, max, step, tb = T]) => `${k === 'stalkDistance' ? '<div class="sec">STALK, SCARES, CHARGE</div>' : ''}<label>${label}: <span id="tc-v-${k}">${tb[k]}</span><input type="range" id="tc-${k}" min="${min}" max="${max}" step="${step}" value="${tb[k]}"></label>`).join('') +
   `<div class="sec">FORCE A BEHAVIOUR</div>` +
   FORCE.map(([id, label], i) => `<button data-force="${id}">${i + 1} ${label}</button>`).join('') +
@@ -88,7 +99,7 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<div class="hint"><b>SOUNDS</b></div>` +
   [['hiss', 'Hiss'], ['roar', 'Roar'], ['steps', 'Footsteps behind you'], ['debris', 'Debris clatter'], ['buzz', 'Lamp buzz']].map(([k, l]) => `<button data-cue="${k}">${l}</button>`).join('') +
   `<div class="ro" id="tc-ro"></div>` +
-  `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off or put your torch on it during the rear-up.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the torch off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
+  `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off or put your torch on it during the rear-up.</div><div class="hint">Spook (#227): sneak up crouched with the torch off or low and it stays (watch the clock slow); sprint, splash or knock the junk in the lamp pools and the bar fills until it runs, in sight, scrambling. Corner it in a dead end and it rears up instead. It never blinks out.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the torch off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
 document.body.append(panel);
 // #202: the buttons and the live readout first (watch it follow as you press), the sliders below.
 { const secs = panel.querySelectorAll('.sec'), forceSec = secs[2], first = secs[0];
@@ -148,6 +159,7 @@ function lastGrade() {
   return `${g.name} (${r.quality.Q})`;
 }
 const fmt = (e) => { const r = Object.entries(e).filter(([k]) => k !== 't' && k !== 'type' && k !== 'forced').map(([k, v]) => `${k} ${v}`).join(', '); return r ? ` · ${r}` : ''; };
+const spookBar = (v) => '[' + '#'.repeat(Math.round(v * 10)).padEnd(10, '.') + ']';
 function render() {
   const d = ai.playerDistance;
   const a = drv.active;
@@ -156,6 +168,12 @@ function render() {
     `next planned    ${a ? '(after this) ' : ''}${next}\n` +
     `swipe cooldown  ${drv.cooldownLeft > 0 ? drv.cooldownLeft.toFixed(1) + ' s' : 'ready'}\n` +
     `distance        ${Number.isFinite(d) ? d.toFixed(1) + ' m' : '-'}\n` +
+    // #227 the spook level, what last raised it, how you're moving, and how fast its watch clock runs
+    `spook           ${spookBar(ai.spook?.level ?? 0)} ${(ai.spook?.level ?? 0).toFixed(2)}${ai.spook?.rising ? ' rising' : (ai.spook?.level ?? 0) > 0 ? ' falling' : ''}\n` +
+    `  raised by     ${ai.spook?.why ?? '-'}\n` +
+    `  you           ${player.crouching ? 'crouched' : player.sprinting ? 'sprinting' : 'upright'}, ${Math.hypot(player.velocity.x, player.velocity.z).toFixed(1)} m/s${L.thermo.inWater !== 'dry' ? ', in water' : ''}${(player.pitch ?? 0) < SPOOK.lowPitch ? ', torch low' : ''}\n` +
+    `  watch clock   x${(SPOOK.calmRate + (1 - SPOOK.calmRate) * (ai.spook?.level ?? 0)).toFixed(2)}${ai.state === 'linger' ? ` · ${Math.max(0, ai.lingerLeft ?? 0).toFixed(1)} s left` : ''}\n` +
+    `  in your sight ${yn(creature.inSight())} (it leaves only round a corner, past ${T.fogHide} m or down a drain)\n` +
     `in your view    ${yn(creature.inView)}\n` +
     `watching you    ${yn(creature.watching)}\n` +
     `you're in light ${yn(creature.playerInLight)}${creature.playerInLight ? ` · still ${creature.stillTime.toFixed(1)} s` : ''}\n` +

@@ -100,9 +100,11 @@ export class BehaviourDriver {
     a.cleanup?.();
     this.active = null;
     if (this.ai.mesh.visible || a.usesBody) {
-      // Back into the den, hidden; the brain carries on from there.
-      this.ai.mesh.visible = false;
-      this.ai.setState('den', `after ${a.kind}`); this.ai.restLeft = 5;
+      // Back to the den. #227: in sight it runs there (hidden once a wall or the fog is between you), never blinks out.
+      const ai = this.ai, den = [...this.creature.dens].sort((p, q) => Math.hypot(p.x - ai.agent.x, p.z - ai.agent.z) - Math.hypot(q.x - ai.agent.x, q.z - ai.agent.z))[0];
+      if (ai.mesh.visible && den) { ai.setState('withdraw', `after ${a.kind}`); ai.agent.speed = ai.profile.fleeSpeed; ai.goal = den; ai.agent.setDestination(den.x, den.z); }
+      else { ai.mesh.visible = false; ai.setState('den', `after ${a.kind}`); }
+      ai.restLeft = 5;
     }
     if (why !== 'done') this.log('ended', { kind: a.kind, why });
   }

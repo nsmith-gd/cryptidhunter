@@ -34,9 +34,9 @@ export function creatureCues(getCtx, base = import.meta.env?.BASE_URL ?? '/') {
   };
   const clip = (c, key, opts, at = 0) => {
     const b = buffers[key]; if (!b) { load(key); return false; }
-    const s = c.createBufferSource(); s.buffer = b;
+    const s = c.createBufferSource(); s.buffer = b; if (opts.rate) s.playbackRate.value = opts.rate;   // #227 rate: the scramble's quicker steps
     s.connect(chain(c, { ...opts, gain: (opts.gain ?? 1) * CLIPS[key].gain }));
-    s.start(c.currentTime + at, 0, CLIPS[key].dur ?? b.duration);
+    s.start(c.currentTime + at, 0, CLIPS[key].dur ?? b.duration);   // (dur is in clip time)
     return true;
   };
   const noise = (c, secs, freq, gain, opts, type = 'lowpass') => {

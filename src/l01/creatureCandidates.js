@@ -85,7 +85,7 @@ function countTris(root) {
 }
 
 /** Shared finishing: poses (rotation targets per joint), animate(), features, tris. */
-function finish(g, { name, label, body, head, poses, features, bob = 0.06 }) {
+function finish(g, { name, label, body, head, poses, features, bob = 0.06, motion = null }) {
   g.name = `creature-candidate-${name}`;
   const joints = {};
   g.traverse((o) => { if (o !== g && o.name && !o.isMesh) joints[o.name] = o; });   // never the root: it is placed by whoever owns it
@@ -130,6 +130,15 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06 }) {
       const want = state === 'warn' ? 'warn' : state === 'charge' || state === 'lunge' ? 'charge' : state === 'swipe' ? 'swipe' : state === 'duck' ? 'duck' : fleeing ? 'flee' : 'idle';
       if (want !== pose) g.userData.setPose(want);
       const root = joints.hips, rp = (w) => offset(w, 'hips', 'p')?.[1] ?? 0;
+      // #237 the Knuckler's own cycles (skulk, charge, warn) and face: the base pose is laid down fresh each
+      // frame, then the cycle and the expression are added on top (tunnelMonsterMotion.js).
+      const cycle = motion?.cycleFor(state, speed);
+      if (cycle) {
+        apply(cycle === 'skulk' ? 'idle' : pose);
+        if (pose === 'warn') flare(0.8 + 0.2 * Math.sin(t * 20));
+        motion.step(dt, state, speed, joints, rest);
+        return;
+      }
       if (pose === 'warn') {
         // Reared up and hissing: a fast shiver through the chest and head, the eyes pulsing hot.
         if (joints.chest) joints.chest.rotation.z = rest.get(joints.chest).r.z + Math.sin(t * 38) * 0.025;
@@ -147,7 +156,10 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06 }) {
         if (root) root.position.y = rest.get(root).p.y + rp('idle') + Math.sin(t * 2.1) * 0.012;
         if (joints.head && (state === 'linger' || state === 'watching' || state === 'idle')) joints.head.rotation.z = rest.get(joints.head).r.z + (poses.idle?.head?.r?.[2] ?? 0) + Math.sin(t * 2.2) * 0.18;
       }
+      motion?.step(dt, state, speed, joints, rest);   // #237 the face (and the blink) in every other state
     },
+    /** #237 the creature's motion controller (expressions), when it has one. */
+    motion,
   };
   g.userData.setPose('idle');
   g.userData.tris = countTris(g);
@@ -159,7 +171,7 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06 }) {
 // The #172 greybox stays below as buildKnucklerGreybox (?creature=a0 in the gym) for before/after.
 function buildKnuckler() {
   const k = buildTunnelMonsterKnuckler();
-  return finish(k.group, { name: 'a', label: 'A · The Knuckler (round 1)', body: k.body, head: k.head, features: k.features, poses: k.poses });
+  return finish(k.group, { name: 'a', label: 'A · The Knuckler (round 1)', body: k.body, head: k.head, features: k.features, poses: k.poses, motion: k.motion });
 }
 function buildKnucklerGreybox() {
   const M = materials();
