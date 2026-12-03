@@ -1,6 +1,6 @@
 import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
-import { pixelTexture, pixelMaterial, waterTexture, metalTexture } from '../art/pixelTex.js';
+import { pixelTexture, pixelMaterial, metalTexture } from '../art/pixelTex.js';
 import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
@@ -108,7 +108,9 @@ class Batch {
  * Returns the map interface the L01 page uses.
  */
 /** #233: albedo multipliers for the #206 surfaces in Level 1 (1 = as painted). */
-export const TUNNEL_DARK = { wallLow: 0.5, wallHigh: 0.45, wetStone: 0.6, floor: 0.6, vault: 0.5, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
+// #236: brick and vault are repainted on the critic's darker ramp (#3a2a1a -> #6a2a1a -> #8a4030), so they're held
+// less (0.8 / 1.0) or the vault and the culvert walls fall back to a void; the floor and trim keep #233's hold.
+export const TUNNEL_DARK = { wallLow: 0.8, wallHigh: 0.8, wetStone: 1.0, floor: 0.6, vault: 1.0, kerb: 0.55, archFace: 0.5, archSoffit: 0.5 };
 function darkened(set, mul) {
   const out = { ...set };
   for (const [k, v] of Object.entries(mul)) if (set[k]?.isMaterial) { out[k] = set[k].clone(); out[k].color.multiplyScalar(v); }
@@ -223,7 +225,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     const ax = x0(cx), az = z0(cy), bx = ax + CELL, bz = az + CELL, b = k === 3 ? wDeep : wShallow;
     b.quad([ax, WATER_Y, bz], [bx, WATER_Y, bz], [bx, WATER_Y, az], [ax, WATER_Y, az], [0, 1, 0], [[ax / 3, bz / 3], [bx / 3, bz / 3], [bx / 3, az / 3], [ax / 3, az / 3]]);
   }
-  const waterMat = (deep) => new THREE.MeshStandardMaterial({ map: waterTexture(deep), roughness: 0.12, metalness: 0.25, transparent: true, opacity: deep ? 0.92 : 0.8, depthWrite: false });
+  const waterMat = (deep) => new THREE.MeshStandardMaterial({ map: TM.culvertWaterTexture(deep), roughness: 0.12, metalness: 0.25, transparent: true, opacity: deep ? 0.92 : 0.8, depthWrite: false });
   root.add(wShallow.mesh(waterMat(false), 'l01-water'), wDeep.mesh(waterMat(true), 'l01-water-deep'));
 
   // ---- props helpers ----
