@@ -118,11 +118,28 @@ export function dressSewersR8(root, { walls, floors, shafts = [], exitLamp = nul
   const group = new THREE.Group(); group.name = 'sewer:dressing-r8';
   for (const s of shafts) group.add(coldShaft({ x: s.x, z: s.z, ceiling, floor: s.floor ?? 0 }));
   if (exitLamp) {
-    const v = hazeVolume({ color: '#c89a20', alpha: 0.2, length: exitLamp.y - 0.15, radiusTop: 0.16, radiusBottom: 1.15, sides: 10 }, 4);
+    // #280 (critic r11: the exit frame had no focal): the cone at 0.15, a bigger 4-ring floor pool, and the same rings
+    // washed up the shaft's back wall over the CH-4 sign, so the lamp's pool covers 6-10% of the exit frame.
+    const v = hazeVolume({ color: '#c89a20', alpha: 0.15, length: exitLamp.y - 0.15, radiusTop: 0.16, radiusBottom: 1.3, sides: 10 }, 4);
     v.position.set(exitLamp.x, exitLamp.y - 0.05, exitLamp.z); v.name = 'r8:exit-cone'; group.add(v);
     // The lamp hangs in the ladder shaft: a wall arm from the shaft's back wall carries its rod.
     if (exitLamp.wallZ != null) { const d = exitLamp.wallZ - exitLamp.z, arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, Math.abs(d)), lookMaterial({ kind: 'metal', color: '#3a3a48' })); arm.position.set(exitLamp.x, ceiling, exitLamp.z + d / 2); group.add(arm); }
-    group.add(poolRings({ x: exitLamp.x, y: 0, z: exitLamp.z, radii: [0.55, 0.95, 1.35, 1.75], colors: ['#f0b040', '#c89a20', '#8a6010', '#3a2a1a'], alphas: [0.42, 0.34, 0.26, 0.3], sides: 12 }));
+    group.add(poolRings({ x: exitLamp.x, y: 0, z: exitLamp.z, radii: [0.7, 1.3, 1.9, 2.5], colors: ['#f0b040', '#c89a20', '#8a6010', '#3a2a1a'], alphas: [0.6, 0.5, 0.4, 0.35], sides: 12 }));
+    if (exitLamp.wallZ != null) {
+      const wash = poolRings({ x: 0, y: 0, z: 0, radii: [0.6, 1.2, 1.8, 2.4], colors: ['#f0b040', '#c89a20', '#8a6010', '#3a2a1a'], alphas: [0.7, 0.6, 0.5, 0.4], sides: 12 });
+      wash.rotation.x = Math.PI / 2;   // stand the rings up against the wall, facing back down the shaft
+      wash.position.set(exitLamp.x - 0.95, exitLamp.wallY ?? 1.45, exitLamp.wallZ - Math.sign(exitLamp.wallZ - exitLamp.z) * 0.03);
+      wash.traverse((o) => { if (o.material) o.material.side = THREE.DoubleSide; });
+      wash.name = 'r8:exit-wall-wash'; group.add(wash);
+      // ...and the spill on the shaft's two side walls beside it, a ring dimmer (they're further from the bulb).
+      if (exitLamp.sideX) for (const sx of exitLamp.sideX) {
+        const side = poolRings({ x: 0, y: 0, z: 0, radii: [0.6, 1.25, 1.9], colors: ['#c89a20', '#8a6010', '#3a2a1a'], alphas: [0.55, 0.45, 0.36], sides: 12 });
+        side.children.forEach((m) => { m.rotation.x = 0; }); side.rotation.y = Math.PI / 2;   // stood up, facing across the shaft
+        side.position.set(sx - Math.sign(sx - exitLamp.x) * 0.03, 1.4, exitLamp.wallZ - Math.sign(exitLamp.wallZ - exitLamp.z) * 0.9);
+        side.traverse((o) => { if (o.material) o.material.side = THREE.DoubleSide; });
+        side.name = 'r8:exit-side-wash'; group.add(side);
+      }
+    }
   }
   // #276: a warm gameplay pool graded to the bible's sodium rings (#f0b040 core, #c89a20, #8a6010 outer), as at the exit.
   for (const p of warmPools) {
