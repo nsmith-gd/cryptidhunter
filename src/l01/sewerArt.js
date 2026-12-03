@@ -27,69 +27,108 @@ const MORTAR = ['#0c0b1e', '#151224', '#1c1828'];
 const CONCRETE = ['#141a40', '#2a2a48', '#46445e', '#6a6880', '#8a88a8'];   // ultramarine shadow -> concrete cold
 const GRIME = '#1e1424', RUST = '#6a2a1a', RUST_DARK = '#4a0e14', SALT = '#c8a888';
 
-/** Brick wall, 64 x 102 texels: 2 m wide, floor to vault spring (3.2 m), canvas bottom = floor. */
+// Round 4 (#233, director: "the pixel density of textures might be a bit low ... a mix of pixel meets
+// painterly"): brick, floor and vault repainted at 64 texels/m, twice the old density, over the same world
+// coverage (UVs unchanged). Painterly: every brick, slab and board is painted as its own small shape with a
+// lit lip, a shadowed underside and a couple of brush dabs of the neighbouring tone, and broad low-frequency
+// washes (damp, soot, old leaks) run across them. Pixel: every value still snaps to a hue-shifted ramp with
+// Bayer dither only at the band edges, nearest-filtered. Still dark: the ramps stay in the low values.
+const BRICK8 = ['#1a0e26', '#2e1428', '#461a26', '#5e2420', '#76301f', '#8e4228'];
+const MORTAR4 = ['#0c0b1e', '#120f22', '#181428', '#221c30'];
+const CONC7 = ['#0f1434', '#141a40', '#20224a', '#2c2e52', '#3c3c5c', '#52506c', '#6a6880'];
+/** A soft, low-frequency field in about -1..1 (a few crossed sines): the painterly washes. */
+const wash = (x, y, k = 1, seed = 0) => (Math.sin(x * 0.045 * k + seed) * Math.cos(y * 0.06 * k - seed * 0.7) + Math.sin((x + y) * 0.023 * k + seed * 1.9) * 0.6 + Math.sin(x * 0.11 * k - y * 0.035 * k + seed * 3.1) * 0.35) / 1.95;
+const ramp = (R, v, x, y, edge = 0.4) => R[band(Math.max(0, Math.min(0.999, v)), R.length, x, y, edge)];
+
+/** Brick wall, 128 x 204 texels: 2 m wide, floor to vault spring (3.2 m), 64 texels/m; canvas bottom = floor. */
 export function sewerBrickTexture() {
-  return pixelTexture('sewer-brick-r3', 64, 102, (g, px, r, w, h) => {
+  return pixelTexture('sewer-brick-r4', 128, 204, (g, px, r, w, h) => {
     const Y = (fromFloor) => h - 1 - fromFloor;              // texel row measured up from the floor
-    // Concrete plinth, 0-0.4 m, with the high-water tide line at 0.3 m.
-    for (let fy = 0; fy < 13; fy++) for (let x = 0; x < w; x++) px(x, Y(fy), CONCRETE[band(0.42 + fy * 0.01, 5, x, fy)]);
-    for (let x = 0; x < w; x++) { px(x, Y(13), MORTAR[0]); if ((x * 7) % 11 < 6) px(x, Y(10), CONCRETE[1]); }
-    // Brick courses above it: 7 x 2 brick faces with a 1-texel mortar outline, half-offset per course.
-    for (let course = 0, fy = 14; fy < h; course++, fy += 3) {
-      for (let x = 0; x < w; x++) px(x, Y(fy), MORTAR[1]);
-      const off = course % 2 ? 4 : 0;
-      for (let bx = -8 + off; bx < w; bx += 8) {
-        const v = 0.38 + r() * 0.3 + (fy > 70 ? -0.08 : 0);   // mostly the two middle bands; the lip catches the top band
-        for (let dy = 1; dy <= 2 && fy + dy < h; dy++) for (let dx = 0; dx < 7; dx++) {
+    // Wall-wide washes: damp rising from the floor, a soot band under the haunch, an old leak stain.
+    const damp = (x, fy) => Math.max(0, 1 - fy / 70) * 0.18 + Math.max(0, wash(x, fy, 1, 2.3)) * 0.1;
+    const soot = (x, fy) => Math.max(0, (fy - 170) / 34) * 0.16;
+    const leak = (x, fy) => (Math.abs(x - 92 - Math.sin(fy * 0.08) * 3) < 6 + fy * 0.02 && fy > 40 && fy < 180 ? 0.12 : 0);
+    // Concrete plinth, 0-0.4 m (26 texels): cast concrete with board marks, the tide line at 0.3 m.
+    for (let fy = 0; fy < 26; fy++) for (let x = 0; x < w; x++) {
+      const v = 0.5 + wash(x, fy, 2, 0.4) * 0.12 - (fy % 9 === 0 ? 0.1 : 0) - damp(x, fy) * 0.8 - (fy < 3 ? 0.15 : 0);
+      px(x, Y(fy), ramp(CONC7, v, x, fy, 0.5));
+    }
+    for (let x = 0; x < w; x++) { px(x, Y(26), MORTAR4[0]); px(x, Y(25), CONC7[5]); if ((x * 7) % 13 < 7) px(x, Y(19), CONC7[1]); if (r() < 0.25) px(x, Y(20), CONC7[2]); }
+    // Brick courses: 15 x 4 faces, 1-texel mortar, half-offset per course; each brick its own painted shape.
+    for (let course = 0, fy = 27; fy + 4 < h; course++, fy += 5) {
+      for (let x = 0; x < w; x++) { px(x, Y(fy), MORTAR4[1]); }
+      const off = course % 2 ? 8 : 0;
+      for (let bx = -16 + off; bx < w; bx += 16) {
+        const base = 0.42 + r() * 0.24 + (r() < 0.06 ? 0.14 : 0) - (r() < 0.08 ? 0.18 : 0);   // a few hot and a few burnt bricks
+        const dabs = []; for (let k = 0; k < 2 + Math.floor(r() * 2); k++) dabs.push([1 + Math.floor(r() * 11), 1 + Math.floor(r() * 2), 2 + Math.floor(r() * 3), r() < 0.5 ? 0.17 : -0.17]);
+        const chip = r() < 0.18 ? (r() < 0.5 ? 0 : 14) : -1;
+        for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 15; dx++) {
           const x = bx + dx; if (x < 0 || x >= w) continue;
-          px(x, Y(fy + dy), BRICK[band(v + (dy === 2 && dx < 3 ? 0.18 : 0), 4, x, fy + dy)]);   // lit top-left lip
+          const fyy = fy + 1 + dy;
+          if (fyy >= h) continue;
+          let v = base + (dy === 3 ? 0.2 : dy === 0 ? -0.2 : 0) + (dx === 0 ? 0.08 : dx === 14 ? -0.12 : 0) + (dy === 3 && dx < 4 ? 0.08 : 0);   // lit top lip, shadowed underside, sides
+          for (const [ox, oy, len, dv] of dabs) if (dy === oy && dx >= ox && dx < ox + len) v += dv;          // brush dabs
+          v += wash(x, fyy, 1.3, 0.9) * 0.08 - damp(x, fyy) - soot(x, fyy) - leak(x, fyy);
+          if (chip >= 0 && Math.abs(dx - chip) <= 1 && dy >= 2) { px(x, Y(fyy), MORTAR4[2]); continue; }    // a chipped corner
+          px(x, Y(fyy), ramp(BRICK8, v, x, fyy, 0.22));
         }
-        px(((bx + 7) % w + w) % w, Y(fy + 1), MORTAR[0]); px(((bx + 7) % w + w) % w, Y(fy + 2), MORTAR[0]);
+        px(((bx + 15) % w + w) % w, Y(fy + 1), MORTAR4[0]); px(((bx + 15) % w + w) % w, Y(fy + 2), MORTAR4[0]); px(((bx + 15) % w + w) % w, Y(fy + 3), MORTAR4[1]); px(((bx + 15) % w + w) % w, Y(fy + 4), MORTAR4[1]);
       }
     }
-    // Grime: blocky 2-6 texel patches, gathered low (most below 1.2 m), about a fifth of the wall.
-    for (let i = 0; i < 70; i++) {
-      const fy0 = Math.floor(Math.pow(r(), 2.2) * 80), x0 = Math.floor(r() * w), bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 4);
-      for (let dy = 0; dy < bh; dy++) for (let dx = 0; dx < bw; dx++) if (r() < 0.8) px((x0 + dx) % w, Y(Math.min(h - 1, fy0 + dy)), GRIME);
+    // Grime: blocky 2-6 texel patches gathered low (most below 1.2 m), about a fifth of the wall.
+    for (let i = 0; i < 150; i++) {
+      const fy0 = Math.floor(Math.pow(r(), 2.4) * 150), x0 = Math.floor(r() * w), bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 4);
+      const c = r() < 0.6 ? GRIME : '#241a2a';
+      for (let dy = 0; dy < bh; dy++) for (let dx = 0; dx < bw; dx++) if (r() < 0.75) px((x0 + dx) % w, Y(Math.min(h - 1, fy0 + dy)), c);
     }
-    // Salt bloom along the tide line (efflorescence), sparse.
-    for (let x = 0; x < w; x++) if (r() < 0.22) px(x, Y(14 + Math.floor(r() * 3)), SALT);
+    // Soot drips running down from the haunch, 1-2 texels wide.
+    for (let i = 0; i < 9; i++) { const x0 = Math.floor(r() * w), len = 10 + Math.floor(r() * 30); for (let k = 0; k < len; k++) { if (r() < 0.85) px(x0, Y(h - 1 - k), '#1a1226'); if (k < len * 0.5 && r() < 0.5) px(x0 + 1, Y(h - 1 - k), '#1a1226'); } }
+    // Salt bloom along and just above the tide line (efflorescence), in small clusters.
+    for (let i = 0; i < 26; i++) { const x0 = Math.floor(r() * w), fy0 = 26 + Math.floor(r() * 7); for (let k = 0; k < 2 + Math.floor(r() * 3); k++) px(x0 + k, Y(fy0 + (k % 2)), k % 2 ? '#8a8078' : SALT); }
     // Focal detail: a rust streak running down from a bracket bolt high on the wall.
-    const sx = 41;
-    px(sx, Y(84), '#8a88a8'); px(sx + 1, Y(84), '#8a88a8');
-    for (let fy = 83; fy > 30; fy--) { px(sx, Y(fy), fy > 60 ? RUST : RUST_DARK); if (r() < 0.5) px(sx + 1, Y(fy), RUST); if (r() < 0.15) px(sx - 1, Y(fy), RUST_DARK); }
-  }, { seed: 216 });
+    const sx = 82;
+    for (const [dx, dy, c] of [[0, 0, '#8a88a8'], [1, 0, '#6a6880'], [0, 1, '#52506c'], [1, 1, '#3c3c5c']]) px(sx + dx, Y(168 - dy), c);
+    for (let fy = 166; fy > 60; fy--) {
+      const wob = Math.round(Math.sin(fy * 0.15) * 0.8), t = (166 - fy) / 106;
+      px(sx + wob, Y(fy), t < 0.4 ? RUST : RUST_DARK); px(sx + 1 + wob, Y(fy), t < 0.7 ? RUST : RUST_DARK);
+      if (r() < 0.4 && t < 0.6) px(sx + 2 + wob, Y(fy), RUST_DARK);
+    }
+  }, { seed: 233 });
 }
 
-/** Floor, 64 x 64 texels (2 m, 32 texels/m; round 2, #218): cast concrete in 1 m slabs, each joint a
- *  1-texel dark break with a 1-texel lit lip; flat posterised slab values (no all-over noise), aggregate
- *  in small clusters, two cracks, grime gathered along the joints, wet patches with hard glints. */
+/** Floor, 128 x 128 texels (2 m, 64 texels/m; round 4): cast concrete in 1 m slabs, each joint a dark
+ *  break with a lit lip; each slab its own painted value with soft washes (a worn walking line down the
+ *  middle, damp at the edges), aggregate in small clusters, cracks, grime along the joints, wet patches
+ *  with hard 1-2 texel glints. */
 export function sewerFloorTexture() {
-  return pixelTexture('sewer-floor-r2', 64, 64, (g, px, r, w, h) => {
-    const slab = [[0, 0], [1, 0], [0, 1], [1, 1]].map(() => 0.48 + r() * 0.16);
+  return pixelTexture('sewer-floor-r4', 128, 128, (g, px, r, w, h) => {
+    const slab = [0, 1, 2, 3].map(() => 0.5 + r() * 0.14);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const v = slab[(x >> 5) + (y >> 5) * 2] + ((x & 31) < 2 || (y & 31) < 2 ? 0.08 : 0);   // edges of each slab worn paler
-      px(x, y, CONCRETE[band(v, 5, x, y, 0.2)]);
+      const sx = x & 63, sy = y & 63;
+      const edge = sx < 3 || sy < 3 || sx > 61 || sy > 61 ? 0.06 : 0;                    // slab arrises worn pale
+      const walk = Math.max(0, 1 - Math.abs(x - 64) / 26) * 0.06;                          // the worn walking line
+      const v = slab[(x >> 6) + (y >> 6) * 2] + edge + walk + wash(x, y, 1.6, 1.2) * 0.07 - Math.max(0, wash(x, y, 0.8, 4.4)) * 0.09;
+      px(x, y, ramp(CONC7, v, x, y, 0.4));
     }
-    for (let i = 0; i < 64; i++) { px(i, 0, CONCRETE[0]); px(0, i, CONCRETE[0]); px(i, 32, CONCRETE[0]); px(32, i, CONCRETE[0]); px(i, 1, CONCRETE[4]); px(1, i, CONCRETE[4]); px(i, 33, CONCRETE[4]); px(33, i, CONCRETE[4]); }
-    for (let i = 0; i < 40; i++) {                               // aggregate: 2-3 texel clusters
-      const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h), c = r() < 0.5 ? CONCRETE[1] : CONCRETE[4];
-      px(x0, y0, c); px(x0 + 1, y0, c); if (r() < 0.5) px(x0, y0 + 1, c);
+    for (let i = 0; i < w; i++) for (const j of [0, 64]) { px(i, j, CONC7[0]); px(j, i, CONC7[0]); px(i, j + 1, CONC7[1]); px(j + 1, i, CONC7[1]); px(i, j + 2, CONC7[6]); px(j + 2, i, CONC7[6]); }
+    for (let i = 0; i < 140; i++) {                              // aggregate: 2-3 texel clusters
+      const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h), c = r() < 0.5 ? CONC7[2] : CONC7[5];
+      px(x0, y0, c); px(x0 + 1, y0, c); if (r() < 0.5) px(x0, y0 + 1, c); if (r() < 0.3) px(x0 + 1, y0 + 1, CONC7[1]);
     }
-    for (let i = 0; i < 2; i++) {                                // cracks: one-texel break with a lit lip
-      let x = 4 + Math.floor(r() * 56), y = 4 + Math.floor(r() * 24);
-      for (let k = 0; k < 22; k++) { px(x, y, CONCRETE[0]); px(x + 1, y, CONCRETE[3]); x += Math.round(r() * 2 - 1); y += 1; }
+    for (let i = 0; i < 3; i++) {                                // cracks: one-texel break with a lit lip, forking once
+      let x = 8 + Math.floor(r() * 112), y = 6 + Math.floor(r() * 50);
+      for (let k = 0; k < 48; k++) { px(x, y, CONC7[0]); px(x + 1, y, CONC7[4]); if (k === 20) { let fx = x, fy = y; for (let j = 0; j < 14; j++) { px(fx, fy, CONC7[0]); fx += 1; fy += r() < 0.6 ? 1 : 0; } } x += Math.round(r() * 2 - 1); y += 1; }
     }
-    for (let i = 0; i < 30; i++) {                               // grime gathered along the joints
-      const along = Math.floor(r() * w), side = r() < 0.5, j = r() < 0.5 ? 2 : 34, bw = 2 + Math.floor(r() * 4), bh = 2 + Math.floor(r() * 2);
-      for (let dy = 0; dy < bh; dy++) for (let dx = 0; dx < bw; dx++) if (r() < 0.8) px(side ? along + dx : j + dx, side ? j + dy : along + dy, GRIME);
+    for (let i = 0; i < 70; i++) {                               // grime gathered along the joints
+      const along = Math.floor(r() * w), side = r() < 0.5, j = (r() < 0.5 ? 3 : 67) + Math.floor(r() * 2), bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 3);
+      for (let dy = 0; dy < bh; dy++) for (let dx = 0; dx < bw; dx++) if (r() < 0.75) px(side ? along + dx : j + dx, side ? j + dy : along + dy, GRIME);
     }
-    for (let i = 0; i < 3; i++) {                                // wet patches: darker, hard glints
-      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rx = 3 + Math.floor(r() * 4), ry = 2 + Math.floor(r() * 2);
-      for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) < 1) px(cx + x, cy + y, CONCRETE[1]);
-      px(cx - 1, cy - 1, '#8090d0'); px(cx, cy - 1, '#8090d0'); px(cx + 2, cy, '#d8e4ff');
+    for (let i = 0; i < 4; i++) {                                // wet patches: a darker painted pool, hard glints
+      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rx = 6 + Math.floor(r() * 8), ry = 4 + Math.floor(r() * 4);
+      for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const d = (x * x) / (rx * rx) + (y * y) / (ry * ry); if (d < 1) px(cx + x, cy + y, d > 0.7 ? CONC7[2] : CONC7[1]); }
+      px(cx - 2, cy - 1, '#8090d0'); px(cx - 1, cy - 1, '#8090d0'); px(cx, cy - 1, '#5a5ab0'); px(cx + 3, cy + 1, '#d8e4ff');
     }
-  }, { seed: 2181 });
+  }, { seed: 2331 });
 }
 
 /** The heron mural, 192 x 96 texels over its 6 x 3 m wall (32 texels/m; round 2, #218). A faded
@@ -97,8 +136,12 @@ export function sewerFloorTexture() {
  *  mid values (the caged bulb above it must not blow it out), with a painted border, flaking paint
  *  (seeded, blocky) and a tag sprayed over one corner. Alpha-cut where the paint has flaked off. */
 export function sewerMuralTexture() {
-  return pixelTexture('sewer-mural-r2', 192, 96, (g, px, r, w, h) => {
-    g.clearRect(0, 0, w, h);
+  // Round 4 (#233): 384 x 192, 64 texels/m. The round 2 painting is laid in at 2 x 2, then a fine pass at full
+  // density paints over it: brush dabs in the sky and water, feather strokes on the heron, finer flaking.
+  return pixelTexture('sewer-mural-r4', 384, 192, (g, pxFine, r, W2, H2) => {
+    g.clearRect(0, 0, W2, H2);
+    const w = 192, h = 96;
+    const px = (x, y, c) => { pxFine(x * 2, y * 2, c); pxFine(x * 2 + 1, y * 2, c); pxFine(x * 2, y * 2 + 1, c); pxFine(x * 2 + 1, y * 2 + 1, c); };
     const sky = ['#46445e', '#5a5878'], water = ['#2a3a5a', '#3a4a6a', '#5a6a8a'], reed = ['#3a4a2a', '#5a6a3a', '#8a8a40'];
     const body = ['#5a5a80', '#7a7aa0', '#a8a6c0'], ochre = ['#8a6010', '#c89a20'], ink = '#2a2440';
     // Ground: a pale painted sky band and the river.
@@ -127,26 +170,49 @@ export function sewerMuralTexture() {
     for (let y = 2; y < 94; y++) { px(2, y, ink); px(3, y, ochre[0]); px(188, y, ochre[0]); px(189, y, ink); }
     // A tag sprayed over the lower right corner.
     for (let k = 0; k < 26; k++) { const x = 150 + k, y = 78 + Math.round(Math.sin(k * 0.6) * 4); px(x, y, '#7a2018'); px(x, y + 1, '#7a2018'); }
-    // Flaking: blocky 2-6 texel chips of bare wall, more toward the bottom (damp).
-    const d = g.getImageData(0, 0, w, h);
-    for (let i = 0; i < 150; i++) {
-      const x0 = Math.floor(r() * w), y0 = Math.floor(Math.pow(r(), 0.6) * h), bw = 2 + Math.floor(r() * 5), bh = 2 + Math.floor(r() * 3);
-      for (let y = y0; y < Math.min(h, y0 + bh); y++) for (let x = x0; x < Math.min(w, x0 + bw); x++) d.data[(y * w + x) * 4 + 3] = 0;
+    // Fine pass (64 texels/m): brush dabs of the neighbouring tone across the sky and the river, feather
+    // strokes down the heron's body and neck, a lit edge along its back.
+    for (let i = 0; i < 900; i++) {
+      const x = 8 + Math.floor(r() * 368), y = 8 + Math.floor(r() * 176), len = 2 + Math.floor(r() * 4);
+      const hx = x / 2, hy = y / 2;
+      if (heron(hx, hy)) continue;
+      const c = hy < 66 ? sky[r() < 0.5 ? 0 : 1] : water[Math.floor(r() * 3)];
+      for (let k = 0; k < len; k++) pxFine(x + k, y, c);
+    }
+    for (let y = 4; y < 140; y++) for (let x = 120; x < 280; x++) {
+      const hx = x / 2, hy = y / 2;
+      if (!heron(hx, hy)) continue;
+      if (r() < 0.035 && heron(hx, hy + 2.5)) { const len = 3 + Math.floor(r() * 4); for (let k = 0; k < len; k++) pxFine(x + (k > 2 ? 1 : 0), y + k, k === 0 ? body[2] : body[0]); }   // feather strokes, scattered
+      if (!heron(hx, hy - 1) && heron(hx, hy + 1)) pxFine(x, y + 1, body[2]);                                         // lit back edge
+    }
+    // Flaking: blocky chips of bare wall at full density (2-10 texels), more toward the bottom (damp).
+    const d = g.getImageData(0, 0, W2, H2);
+    for (let i = 0; i < 260; i++) {
+      const x0 = Math.floor(r() * W2), y0 = Math.floor(Math.pow(r(), 0.6) * H2), bw = 2 + Math.floor(r() * 7), bh = 2 + Math.floor(r() * 4);
+      for (let y = y0; y < Math.min(H2, y0 + bh); y++) for (let x = x0; x < Math.min(W2, x0 + bw); x++) if (!((x === x0 || x === x0 + bw - 1) && (y === y0 || y === y0 + bh - 1))) d.data[(y * W2 + x) * 4 + 3] = 0;
     }
     g.putImageData(d, 0, 0);
   }, { seed: 2182, alpha: true });
 }
 
-/** Vault (ceiling), 64 x 64 texels: darker concrete, soot, rust drip stains. */
+/** Vault (ceiling), 128 x 128 texels (2 m, 64 texels/m; round 4): board-formed concrete in shadow (the
+ *  imprint of the formwork planks every ~20 cm, each a painted strip with a dark seam), soft soot washes,
+ *  rust stains round old fixings and drip spots. Held in the low bands so lamp rings on it stay low. */
 export function sewerVaultTexture() {
-  return pixelTexture('sewer-vault-r3', 64, 64, (g, px, r, w, h) => {
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, CONCRETE[band(0.18 + 0.08 * Math.sin(x * 0.2), 4, x, y, 0.25)]);   // #220: the vault sits in shadow (#141a40-#2a2a48), so lamp rings on it stay low
-    for (let i = 0; i < 5; i++) {                                // rust stains around old fixings
-      const cx = Math.floor(r() * w), cy = Math.floor(r() * h);
-      for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) if (r() < 0.7 && x * x + y * y < 8) px(cx + x, cy + y, r() < 0.5 ? RUST : RUST_DARK);
+  return pixelTexture('sewer-vault-r4', 128, 128, (g, px, r, w, h) => {
+    const plank = []; for (let i = 0; i < 10; i++) plank.push((r() - 0.5) * 0.08);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = Math.floor(y / 13) % plank.length, py = y % 13;
+      const v = 0.2 + plank[p] + (py === 0 ? -0.08 : py === 1 ? 0.05 : 0) + wash(x, y, 1.2, 3.3) * 0.06 - Math.max(0, wash(x, y, 0.7, 6.1)) * 0.07;
+      px(x, y, ramp(CONC7, v, x, y, 0.4));
     }
-    for (let i = 0; i < 30; i++) { const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h); for (let d = 0; d < 4; d++) px(x0 + d, y0, GRIME); }
-  }, { seed: 218 });
+    for (let i = 0; i < 8; i++) {                                // rust stains round old fixings, a bolt at the centre
+      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rr = 3 + Math.floor(r() * 3);
+      for (let y = -rr; y <= rr; y++) for (let x = -rr - 1; x <= rr + 1; x++) if (r() < 0.75 && x * x + y * y < rr * rr) px(cx + x, cy + y, x * x + y * y < rr * rr * 0.35 ? RUST : RUST_DARK);
+      px(cx, cy, '#52506c');
+    }
+    for (let i = 0; i < 60; i++) { const x0 = Math.floor(r() * w), y0 = Math.floor(r() * h); for (let d = 0; d < 3 + Math.floor(r() * 4); d++) px(x0 + d, y0, GRIME); }
+  }, { seed: 2332 });
 }
 
 /** Conduit, 16 x 16: dark painted metal round the 8 facets (2 texels each) with a 1-texel highlight on
