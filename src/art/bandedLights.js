@@ -32,3 +32,21 @@ export function bandedVolume(opts = {}, bands = 4) {
   mesh.material.needsUpdate = true;
   return mesh;
 }
+
+/** A banded light cone that really fades out (#219): `bands` hard steps from `opacity` at the source to 0
+ *  at the tip (the last band is empty, so the cone dies before the floor), and its colour steps from
+ *  `color` at the source to `colorEnd` (the Zellers lamp: sodium mid in the throat, sodium dark at the
+ *  edges of the pool). Built on the look kit's lightVolume; same options plus colorEnd. */
+export function fadingBandedVolume({ colorEnd = null, ...opts } = {}, bands = 5) {
+  const mesh = lightVolume(opts);
+  const n = Math.max(3, Math.round(bands)).toFixed(1);
+  const m = mesh.material;
+  m.uniforms.uColorEnd = { value: new THREE.Color(colorEnd ?? opts.color) };
+  m.fragmentShader = m.fragmentShader
+    .replace('uniform vec3 uColor;', 'uniform vec3 uColor; uniform vec3 uColorEnd;')
+    .replace('gl_FragColor = vec4(uColor * uOpacity * (1.0 - vT), 1.0);',
+      `float b = min(floor(vT * ${n}) / (${n} - 1.0), 1.0); gl_FragColor = vec4(mix(uColor, uColorEnd, b) * uOpacity * (1.0 - b), 1.0);`);
+  if (!m.fragmentShader.includes('uColorEnd, b')) console.warn('fadingBandedVolume: lightVolume shader changed; cone not banded');
+  m.needsUpdate = true;
+  return mesh;
+}
