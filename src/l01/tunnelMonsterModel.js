@@ -39,7 +39,7 @@ function mats() {
   const bevel = pixelMaterial(tmBevelTexture(), { roughness: 0.8, flatShading: true, repeat: [1, 3] });
   const finger = pixelMaterial(tmBevelTexture(), { roughness: 0.7, flatShading: true });
   // Brow ridge: the face's lit pale, flat-shaded so its top, front and underside read as three planes.
-  const brow = new THREE.MeshStandardMaterial({ color: 0xa08068, roughness: 0.8, flatShading: true, side: THREE.DoubleSide });
+  const brow = new THREE.MeshStandardMaterial({ color: 0xc8a888, emissive: 0x3a3028, roughness: 0.8, flatShading: true, side: THREE.DoubleSide });   // same flesh and self-lit floor as the face
   // Needle fangs: vertex colours from a dirty root up to #e0dcd0 tips.
   const tooth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, flatShading: true });
   const gum = new THREE.MeshStandardMaterial({ color: TM_GUM, roughness: 0.5, flatShading: true });
@@ -199,12 +199,12 @@ export function buildTunnelMonsterKnuckler() {
     const x = Math.sin(a) * 0.125, z = -Math.cos(a) * 0.08 - 0.035;
     const hook = -HOOK * Math.min(1, (x / HALF) ** 2);          // corners hook down
     const big = i % 4 === 2 ? 1.5 : 1;                           // every few teeth a longer fang
-    const L = (0.03 + rnd() * 0.022) * big * (1 - Math.abs(t) * 0.5);
+    const L = (0.042 + rnd() * 0.03) * big * (1 - Math.abs(t) * 0.5);   // sbs fix: fangs long enough to read at 10 m
     const tilt = (rnd() - 0.5) * 0.35, lean = (rnd() - 0.5) * 0.25;
-    const up = mesh(fang(0.0075, L), M.tooth, { p: [x, 0.022 + hook, z], r: [Math.PI + lean, 0, tilt] }); jaw.add(up); teeth.push(up);
+    const up = mesh(fang(0.009, L), M.tooth, { p: [x, 0.022 + hook, z], r: [Math.PI + lean, 0, tilt] }); jaw.add(up); teeth.push(up);
     jaw.add(mesh(new THREE.BoxGeometry(0.022, 0.01, 0.012), M.gum, { p: [x, 0.026 + hook, z + 0.004], r: [0, -a, 0] }));
     if (i > 0 && i < N - 1 && rnd() > 0.15) {                   // the odd gap in the lower row
-      const Ll = (0.022 + rnd() * 0.018) * (1 - Math.abs(t) * 0.5);
+      const Ll = (0.03 + rnd() * 0.024) * (1 - Math.abs(t) * 0.5);
       const lo = mesh(fang(0.0065, Ll), M.tooth, { p: [x * 0.97, -0.032 + hook, z + 0.004], r: [(rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.35] }); jaw.add(lo); teeth.push(lo);
       jaw.add(mesh(new THREE.BoxGeometry(0.02, 0.009, 0.012), M.gum, { p: [x * 0.97, -0.036 + hook, z + 0.006], r: [0, -a, 0] }));
     }
@@ -219,7 +219,7 @@ export function buildTunnelMonsterKnuckler() {
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const j = 1 + (rnd() - 0.3) * 0.12 * (1 + k * 0.4);
-      const hang = Math.max(0, -p.getY(i) / r) * k * 0.05 * r;
+      const hang = Math.max(0, -p.getY(i) / r) * (0.15 + k * 0.12) * r;   // sbs fix: the mane hangs long
       p.setXYZ(i, p.getX(i) * j, p.getY(i) * j - hang, p.getZ(i) * j);
     }
     g.computeVertexNormals();
@@ -229,7 +229,7 @@ export function buildTunnelMonsterKnuckler() {
   for (let k = 0; k < M.shell.length; k++) {
     const grow = k * 0.035;
     const mantle = backShell(k, 0.2, [0, 0.42, 0.0], [1.22 + grow, 1.3 + grow, 0.95 + grow * 1.3], Math.PI * 0.66); chest.add(mantle); manes.push(mantle);
-    const scalp = backShell(k, 0.15, [0, 0.07, 0.03], [1.18 + grow * 1.4, 1.1 + grow, 1.15 + grow * 1.4], Math.PI * 0.72); head.add(scalp); manes.push(scalp);
+    const scalp = backShell(k, 0.15, [0, 0.07, 0.03], [1.25 + grow * 1.8, 1.15 + grow * 1.2, 1.2 + grow * 1.8], Math.PI * 0.8); head.add(scalp); manes.push(scalp);
   }
 
   // ---- arms: thin, long, dangling to the shins; long fingers with dark nails ---------------------
