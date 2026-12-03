@@ -71,12 +71,15 @@ check('the warm steam alcove calms you too (torch off)', a10.fear < 30, { a10 })
 // 5. The creature showing itself close by, in the dark: FEAR climbs faster than the dark alone.
 const c = await page.evaluate(() => {
   const L = __l01; standAt(32, 6); L.fear.value = 0; steps(1 / 60);
-  const m = L.creature.mesh, p = L.player.position; m.visible = true; m.position.set(p.x, 0, p.z - 4);
+  // #189: it frightens you while it WATCHES you: out (lingering), close, and you not looking at it.
+  const m = L.creature.mesh, p = L.player.position, ai = L.creature.ai; m.visible = true; m.position.set(p.x, 0, p.z - 9);
+  ai.agent.x = p.x; ai.agent.z = p.z - 9; ai.agent.path = null; ai.setState('linger', 'check'); ai.lingerLeft = 99; ai.revealed = true; ai.windows = 99; ai.grateShown = true;
+  L.player.yaw = Math.PI; L.player.pitch = 0;   // facing away from it
   const f0 = L.fear.value; steps(3); const near = L.fear.value - f0;
   m.visible = false; L.fear.value = 0; steps(3); const alone = L.fear.value;
   return { near: +near.toFixed(1), alone: +alone.toFixed(1) };
 });
-check('the creature close by makes FEAR climb faster than the dark alone (it never attacks)', c.near > c.alone * 2, c);
+check('the creature watching you from close by makes FEAR climb faster than the dark alone (it never attacks)', c.near > c.alone * 2, c);
 check('no page errors', errors.length === 0, errors);
 
 console.log(results.join('\n'));
