@@ -1,0 +1,128 @@
+[
+ {
+  "t": 2.02,
+  "type": "creature-presence",
+  "source": "creature",
+  "sound": "murmur",
+  "mode": "hidden",
+  "m": 220,
+  "gain": 0.15,
+  "cut": 350,
+  "side": "right",
+  "how": "far off, around the corner",
+  "caption": "a low murmur, almost a voice, far off, around the corner: right",
+  "at": {
+   "x": 50,
+   "z": -34
+  },
+  "from": {
+   "x": 222,
+   "z": -54
+  }
+ },
+ {
+  "t": 23.07,
+  "type": "creature-presence",
+  "source": "creature",
+  "sound": "breath-deep",
+  "mode": "hidden",
+  "m": 220,
+  "gain": 0.15,
+  "cut": 350,
+  "side": "right",
+  "how": "far off, around the corner",
+  "caption": "slow breathing, far off, around the corner: right",
+  "at": {
+   "x": 50,
+   "z": -34
+  },
+  "from": {
+   "x": 222,
+   "z": -54
+  }
+ },
+ {
+  "t": 41.48,
+  "type": "creature-presence",
+  "source": "creature",
+  "sound": "breath-deep",
+  "mode": "hidden",
+  "m": 220,
+  "gain": 0.15,
+  "cut": 350,
+  "side": "right",
+  "how": "far off, around the corner",
+  "caption": "slow breathing, far off, around the corner: right",
+  "at": {
+   "x": 50,
+   "z": -34
+  },
+  "from": {
+   "x": 222,
+   "z": -54
+  }
+ },
+ {
+  "t": 54.55,
+  "type": "creature-presence",
+  "source": "creature",
+  "sound": "breath-deep",
+  "mode": "hidden",
+  "m": 220,
+  "gain": 0.15,
+  "cut": 350,
+  "side": "right",
+  "how": "far off, around the corner",
+  "caption": "slow breathing, far off, around the corner: right",
+  "at": {
+   "x": 50,
+   "z": -34
+  },
+  "from": {
+   "x": 222,
+   "z": -54
+  }
+ },
+ {
+  "t": 70.9,
+  "type": "creature-presence",
+  "source": "creature",
+  "sound": "breath-deep",
+  "mode": "creep",
+  "m": 28,
+  "gain": 0.7,
+  "cut": 2181,
+  "side": "left",
+  "how": "down the passage",
+  "caption": "slow breathing, down the passage: left",
+  "at": {
+   "x": -26,
+   "z": -54
+  },
+  "from": {
+   "x": -26,
+   "z": -54
+  }
+ },
+ {
+  "t": 71.8,
+  "type": "creature-presence",
+  "source": "creature",
+  "sound": "breath-slow",
+  "mode": "linger",
+  "m": 8,
+  "gain": 0.8,
+  "cut": 6650,
+  "side": "right",
+  "how": "down the passage",
+  "caption": "slow breathing, down the passage: right",
+  "at": {
+   "x": 10,
+   "z": -54
+  },
+  "from": {
+   "x": 10,
+   "z": -54
+  }
+ }
+]

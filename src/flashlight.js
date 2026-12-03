@@ -139,8 +139,8 @@ export function torchIndicator(flashlight, { parent = document.body, style = '' 
   const el = document.createElement('div');
   el.id = 'torch-indicator';
   el.style.cssText = (parent === document.body ? 'position:fixed;left:10px;bottom:34px;z-index:5;' : 'display:inline-block;margin-top:4px;') +
-    'font:12px monospace;padding:2px 8px;border-radius:3px;pointer-events:none;color:#d6d0c0;' +
-    'text-shadow:0 0 3px #000;border:1px solid #fff3;background:#0007;' + style;
+    'font:bold clamp(14px,1.45vh,28px) monospace;padding:3px 10px;border-radius:3px;pointer-events:none;color:#e0dcd0;' +   // #261: readable
+    'text-shadow:1px 1px 0 #0c0b1e;border:1px solid #8a88a8;background:rgba(12,11,30,.8);' + style;
   const css = document.createElement('style');
   css.textContent = '@keyframes torch-hint{0%,100%{opacity:1}50%{opacity:.45}} #torch-indicator .k{margin-left:8px;opacity:.85} #torch-indicator.alert .k{animation:torch-hint 1.1s ease-in-out infinite;opacity:1;font-weight:bold}';
   parent.appendChild(css); parent.appendChild(el);

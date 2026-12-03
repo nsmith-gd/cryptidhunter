@@ -528,8 +528,8 @@ export function buildRatSign() {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5), texMat('rat-plate', ratPlateTexture(), { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
   face.position.set(0, 1.6, 0.031); g.add(face);
   const text = 'RAT BAIT\nDO NOT TOUCH', sz = signSize(text);
-  const words = new THREE.Mesh(new THREE.PlaneGeometry(sz.w * 0.4, sz.h * 0.4), tunnelMaterials().sign(text));   // a small enamel notice, not a wall stencil
-  words.position.set(0, 1.3 - sz.h * 0.2, 0.012); g.add(words);
+  const words = new THREE.Mesh(new THREE.PlaneGeometry(sz.w * 0.32, sz.h * 0.32), tunnelMaterials().sign(text));   // a small enamel notice, not a wall stencil (#261: bigger letters, so scaled down to keep its size)
+  words.position.set(0, 1.32 - sz.h * 0.16, 0.012); g.add(words);
   // The bait station on the floor below: a squat lidded box with an entry hole each end.
   const box = new THREE.Group(); box.name = 'dress:bait-box';
   const body = mesh(bevelBox(0.3, 0.12, 0.16, 0.02), std({ color: C.granola[1], roughness: 0.7, flatShading: true })); body.position.y = 0.06;
@@ -560,7 +560,7 @@ export function buildSealedDoor(rust = tunnelMaterials().rust) {
   const lock = mesh(bevelBox(0.06, 0.07, 0.03, 0.008), std({ color: C.gold[0], roughness: 0.5, metalness: 0.5, flatShading: true })); lock.position.set(0.47, 0.91, 0.13); g.add(lock);
   const shackle = mesh(new THREE.TorusGeometry(0.02, 0.005, 4, 8, Math.PI), steel); shackle.position.set(0.47, 0.945, 0.13); g.add(shackle);
   const text = 'NO ENTRY', sz = signSize(text);
-  const words = new THREE.Mesh(new THREE.PlaneGeometry(sz.w * 0.45, sz.h * 0.45), tunnelMaterials().sign(text));
+  const words = new THREE.Mesh(new THREE.PlaneGeometry(sz.w * 0.32, sz.h * 0.32), tunnelMaterials().sign(text));   // #261: sized to stay inside the door
   words.position.set(0, 1.45, 0.071); g.add(words);
   return g;
 }

@@ -4,7 +4,7 @@
 // The pure part (bumpsAt) is unit-tested; collectDebris reads the instanced props out of the scene.
 
 export const DEBRIS = {
-  names: { 'sewer:tin': 0.35, 'sewer:pool-tin': 0.4, 'sewer:pool-rubble': 0.35, 'sewer:pool-crate': 0.5 },   // name -> reach (m)
+  names: { 'sewer:pool-rubble': 0.35, 'sewer:pool-crate': 0.5 },   // name -> reach (m). #260: the tins now roll (kickables.js)
   minSpeed: 1.0,     // m/s: slower than this you never knock anything
   again: 4,          // s before the same piece can clatter again
 };

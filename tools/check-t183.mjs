@@ -6,6 +6,7 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { ROWS } from '../src/gyms/audioL01Data.js';
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
@@ -27,7 +28,7 @@ const check = (name, ok, s) => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name} $
 
 // The doc's cue titles, in order (the ranked table's rows, "never" excluded).
 const doc = readFileSync('docs/audio/l01-tunnel-priorities.md', 'utf8');
-const docRows = [...doc.matchAll(/^\|\s*(\d+)\s*\|\s*(must|should|could)\s*\|\s*([^|]+?)\s*\|/gm)].map((m) => ({ n: +m[1], tier: m[2], title: m[3] })).slice(0, 22);   // the ranked list (#215 adds a second table after it)
+const docRows = [...doc.matchAll(/^\|\s*(\d+)\s*\|\s*(must|should|could)\s*\|\s*([^|]+?)\s*\|/gm)].map((m) => ({ n: +m[1], tier: m[2], title: m[3] })).slice(0, ROWS.length);   // the ranked list (#215 adds a second table after it)
 
 await page.goto(`${BASE}developer.html`);   // #221: the gyms are on the Developer page
 await page.waitForSelector('#developer');
@@ -38,19 +39,19 @@ const rows = await page.evaluate(() => [...document.querySelectorAll('.row')].ma
   badge: r.querySelector('.badge')?.textContent ?? null, cands: r.querySelectorAll('.btns button[data-file]').length, inGame: [...r.querySelectorAll('.ingame button.pick')].map((b) => b.dataset.file).join('+') || null,
   hear: /Trigger:.*Hear it:/s.test(r.querySelector('.ingame')?.textContent ?? ''), where: /Planned for:/.test(r.querySelector('.meta').textContent), src: r.querySelector('.src').textContent })));
 await page.screenshot({ path: `${out}/01-listening-page.png` });
-check('22 rows, numbered 1–22 in order, tiers matching the priorities doc', rows.length === 22 && rows.every((r, i) => r.n === i + 1)
+check(`${ROWS.length} rows, numbered 1–${ROWS.length} in order, tiers matching the priorities doc`, rows.length === ROWS.length && rows.every((r, i) => r.n === i + 1)
   && (docRows.length === 0 || docRows.every((d, i) => rows[i]?.tier === d.tier)), { rows: rows.length, docRows: docRows.length });
 check('each row says where it was planned, and (#215) whether it is in build, with its trigger and where to hear it', rows.every((r) => r.where && /in build|not yet/.test(r.badge) && r.hear), rows.map((r) => r.badge));
 check('#213/#215: the creature cues show the clip the game plays',
   ['retreat-chitter:chitter-scuttle-a', 'wheel-reveal:breath-creak', 'edge-of-light:scrapes-a', 'notices:intake', 'flinch:hiss-spit', 'gone:far-scrape'].every((k) => rows.some((r) => `${r.cue}:${r.inGame}` === k)), rows.filter((r) => r.inGame).map((r) => `${r.cue}:${r.inGame}`));
-check('1–3 candidates on every row but "silence on purpose" (a mix rule, with its own demo), each with source and CC0 licence',
-  rows.every((r) => (r.cue === 'silence' ? r.cands === 0 : r.cands >= 1 && r.cands <= 3 && /CC0/.test(r.src))), rows.map((r) => r.cands).join(''));
+check('1–3 candidates on every row but "silence on purpose" (a mix rule, with its own demo) and #267 presence (its set of 7), each with source and CC0 licence',
+  rows.every((r) => (r.cue === 'silence' ? r.cands === 0 : r.cands >= 1 && r.cands <= (r.cue === 'presence' ? 7 : 3) && /CC0/.test(r.src))), rows.map((r) => r.cands).join(''));
 
 const clips = await page.evaluate(() => __audio.loadAll());
 check(`all ${clips.length} candidate clips load and decode, mono, 0.3–25 s`, clips.length >= 40 && clips.every((c) => c.ch === 1 && c.secs > 0.3 && c.secs < 25),
   clips.filter((c) => !(c.ch === 1 && c.secs > 0.3 && c.secs < 25)));
 const credits = await page.evaluate(async () => { const out = []; for (const a of document.querySelectorAll('.src a[href$="CREDITS.md"]')) out.push((await fetch(a.href)).ok); return out; });
-check('every row with clips links a CREDITS.md that is served', credits.length === 21 && credits.every(Boolean), credits.length);
+check('every row with clips links a CREDITS.md that is served', credits.length === ROWS.filter((r) => r.cands.length).length && credits.every(Boolean), credits.length);
 
 // Play: placeholders, a one-shot, a loop.
 await page.click('#cue-flinch .ingame button.pick');

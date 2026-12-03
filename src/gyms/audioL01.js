@@ -5,6 +5,7 @@
 // docs/audio/l01-tunnel-priorities.md.
 import { installCrashGuard } from '../core/crashGuard.js';
 import { ROWS, SOURCES } from './audioL01Data.js';
+import { PRESENCE, shape, whereWords, pick } from '../l01/creaturePresence.js';
 
 installCrashGuard();
 
@@ -166,6 +167,15 @@ function rowHtml(r) {
       <button id="dread-play">&#9654; Play the layer</button> <button id="dread-grow">&#9654; Grow it (0 → 2 min in 40 s)</button><br>
       <label>Time in the dark <input id="dark" type="range" min="0" max="120" step="1" value="0"></label> <span id="dark-readout"></span>
     </div>` : '';
+  const pres = r.presence ? `<div class="dread presence">
+      <label>It is <select id="pr-mode"><option value="hidden">hidden in a side chamber</option><option value="creep" selected>creeping to a vantage ahead</option><option value="linger">lingering at the edge of the light</option><option value="retreat">retreating down a branch</option></select></label>
+      <button id="pr-play">&#9654; Play its presence</button><br>
+      <label>Distance by tunnel <input id="pr-dist" type="range" min="0" max="200" step="2" value="24"></label> <span id="pr-dist-v"></span><br>
+      <label>Left / right <input id="pr-pan" type="range" min="-1" max="1" step="0.05" value="-0.6"></label> <span id="pr-pan-v"></span>
+      <label><input id="pr-corner" type="checkbox" checked> around a corner</label>
+      <label><input id="pr-moving" type="checkbox" checked> you are walking</label>
+      <div id="pr-readout" class="readout"></div><div id="pr-caption" class="caption"></div>
+    </div>` : '';
   const demo = r.silence ? '<button id="silence-demo">&#9654; Hear the duck before a reveal</button>' : '';
   return `<section class="row" id="cue-${r.cue}" data-cue="${r.cue}" data-kind="${r.kind}">
     <div class="n">${r.n}</div>
@@ -174,7 +184,7 @@ function rowHtml(r) {
       <div class="meta"><b>Planned for:</b> ${esc(r.where)} · <b>Trigger:</b> ${esc(r.trigger)}</div>
       ${inGame}
       <div class="btns">${cands}${demo}</div>
-      ${extra}
+      ${extra}${pres}
       <div class="src">${src}</div>
     </div></section>`;
 }
@@ -211,9 +221,61 @@ document.getElementById('dread-base').onchange = async (e) => { dread.base = e.t
 dreadApply();
 document.getElementById('stop-all').addEventListener('click', () => dreadToggle(false));
 
+// --- #267 creature presence: the tunnel's own pacing and shaping (creaturePresence.js), here with a
+// picked state, a distance by tunnel and a side instead of the creature's real position. Each sound goes
+// clip -> low-pass (distance) -> gain -> stereo pan -> out, as in the tunnel (where a 3D panner does the side).
+const pres = { on: false, timer: null, since: 0, heard: [], mode: 'creep' };
+const prEl = (id) => document.getElementById(id);
+function presSettings() {
+  const mode = prEl('pr-mode').value, m = +prEl('pr-dist').value, pan = +prEl('pr-pan').value;
+  const bearing = pan * Math.PI / 2, where = whereWords(m, !prEl('pr-corner').checked, bearing);
+  return { mode, m, pan, where, ...shape(mode, m), moving: prEl('pr-moving').checked };
+}
+function presReadout(extra = '') {
+  const p = presSettings(), M = PRESENCE.modes[p.mode];
+  prEl('pr-dist-v').textContent = `${p.m} m`;
+  prEl('pr-pan-v').textContent = p.pan < -0.2 ? 'left' : p.pan > 0.2 ? 'right' : 'centre';
+  prEl('pr-readout').textContent = `${p.mode}: one sound every ${M.every[0]}–${M.every[1]} s · level ${p.gain.toFixed(2)} · low-pass ${p.cut} Hz` +
+    (M.stillStops ? ' · stops while you stand still' : '') + (M.fade ? ` · fades out over ${M.fade} s` : '') + (extra ? ` · ${extra}` : '');
+}
+async function presTick() {
+  if (!pres.on) return;
+  const p = presSettings(), M = PRESENCE.modes[p.mode];
+  if (p.mode !== pres.mode) { pres.mode = p.mode; pres.since = performance.now(); }
+  const age = (performance.now() - pres.since) / 1000;
+  let note = '';
+  if (M.stillStops && !p.moving) note = 'holding its breath: you are standing still';
+  else if (M.fade && age > M.fade) note = 'gone (change state or press play to hear it leave again)';
+  else {
+    const c = audio(); await c.resume();
+    const file = pick(M.mix, Math.random()), buf = await load(PRESENCE.cue, file);
+    const g = M.fade ? p.gain * Math.max(0, 1 - age / M.fade) : p.gain;
+    const src = c.createBufferSource(), lpf = c.createBiquadFilter(), gn = c.createGain(), pn = c.createStereoPanner();
+    src.buffer = buf; lpf.type = 'lowpass'; lpf.frequency.value = p.cut; lpf.Q.value = 0.5; gn.gain.value = g; pn.pan.value = p.pan;
+    src.connect(lpf).connect(gn).connect(pn).connect(vol); src.start();
+    const cap = `[${PRESENCE.sounds[file]}, ${p.where.words}]`;
+    prEl('pr-caption').textContent = cap;
+    note = `last: ${file} at ${g.toFixed(2)}`;
+    pres.heard.push({ file, mode: p.mode, gain: +g.toFixed(2), cut: p.cut, pan: p.pan, caption: cap });
+  }
+  presReadout(note);
+  const [a, b] = M.every;
+  pres.timer = setTimeout(presTick, (M.stillStops && !p.moving ? 0.5 : a + Math.random() * (b - a)) * 1000);
+}
+function presToggle(on) {
+  pres.on = on; clearTimeout(pres.timer);
+  prEl('pr-play').classList.toggle('playing', on);
+  if (on) { pres.since = performance.now(); pres.mode = prEl('pr-mode').value; presTick(); }
+}
+prEl('pr-play').onclick = () => presToggle(!pres.on);
+for (const id of ['pr-mode', 'pr-dist', 'pr-pan', 'pr-corner', 'pr-moving']) prEl(id).addEventListener('input', () => presReadout());
+prEl('pr-mode').addEventListener('change', () => { if (pres.on) { clearTimeout(pres.timer); presTick(); } });
+document.getElementById('stop-all').addEventListener('click', () => presToggle(false));
+presReadout();
+
 // Test hooks (tools/check-t183.mjs).
 window.__audio = {
-  ROWS, dreadMix, get dread() { return { t: dread.t, on: !!dread.nodes }; }, get playing() { return playing.size; },
+  ROWS, dreadMix, presence: pres, presSettings, presToggle, get dread() { return { t: dread.t, on: !!dread.nodes }; }, get playing() { return playing.size; },
   get controls() { return ctx && { vol: vol.gain.value, cutoff: lp.frequency.value, dist: distGain.gain.value, wet: wet.gain.value }; },
   async loadAll() {
     const out = [];

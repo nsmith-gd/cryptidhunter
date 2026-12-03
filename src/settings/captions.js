@@ -34,8 +34,8 @@ export class Captions {
     return { bearing: b, words: `${far}, ${side}`, distance: d };
   }
 
-  /** Show a caption. at: { x, z } to add a direction cue and distance words. */
-  say(text, at = null, seconds = 4) {
+  /** Show a caption. at: { x, z } to add a direction cue and distance words (opts.plain: the arrow only, the text says where). */
+  say(text, at = null, seconds = 4, opts = {}) {
     const where = at ? this.locate(at.x, at.z) : null;
     this.log.push({ text, bearing: where?.bearing ?? null, at: performance.now() });
     if (this.log.length > 40) this.log.shift();
@@ -43,7 +43,7 @@ export class Captions {
     const row = document.createElement('div');
     row.className = 'cap';
     row.innerHTML = (where ? `<span class="dir"><i style="transform: rotate(${where.bearing.toFixed(3)}rad)"></i></span>` : '') +
-      `<span>[${text}${where ? ` — ${where.words}` : ''}]</span>`;
+      `<span>[${text}${where && !opts.plain ? ` — ${where.words}` : ''}]</span>`;
     this.el.append(row);
     while (this.el.children.length > 3) this.el.firstChild.remove();
     setTimeout(() => { row.style.opacity = '0'; setTimeout(() => row.remove(), 600); }, seconds * 1000);

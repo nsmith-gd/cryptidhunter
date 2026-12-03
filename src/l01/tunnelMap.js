@@ -1,7 +1,7 @@
 import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, metalTexture } from '../art/pixelTex.js';
-import { CELL, W, H, CEILING, PLACES, SIGNS, cellToWorld, worldToCell } from './tunnelLayout.js';
+import { CELL, W, H, CEILING, PLACES, SIGNS, SIGN_Y, cellToWorld, worldToCell } from './tunnelLayout.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
 import { dressSewersR8 } from './sewerR8.js';
@@ -283,7 +283,7 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
     before.add(old);
     // #206: painted straight onto the brick at the set's texel density, sized to its lettering.
     const sz = TM.signSize(s.text), m = new THREE.Mesh(new THREE.PlaneGeometry(sz.w, sz.h), M.sign(s.text));
-    m.position.copy(p); m.position.y = 2.0; m.rotation.y = rotY; m.name = `sign:${s.text}`;
+    m.position.copy(p); m.position.y = SIGN_Y; m.rotation.y = rotY; m.name = `sign:${s.text}`;   // #261: lower, two-line signs stay under the cables and the haunch
     after.add(m);
   }
 
