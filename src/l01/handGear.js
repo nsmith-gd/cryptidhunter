@@ -398,8 +398,9 @@ export function buildTorchViewmodel({ on = true } = {}) {
   group.userData.on = true;
   group.userData.setOn = (v) => {
     group.userData.on = !!v;
-    lensMat.color.set(v ? '#fff2c0' : '#2a2a40');
-    if (lensMat.toneMapped !== !v) { lensMat.toneMapped = !v; lensMat.needsUpdate = true; }
+    // #257: colour only. Flipping toneMapped rebuilt the lens shader on the first F press (a hitch); untone-mapped,
+    // the off lens is painted dark directly (#2a2a40 after the post, about what the tone curve gave it before).
+    lensMat.color.set(v ? '#fff2c0' : '#1a1a2a');
   };
   group.userData.setOn(on);
   group.userData.length = LENGTH;

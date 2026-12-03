@@ -77,7 +77,8 @@ addEventListener('unhandledrejection', (e) => crash(e.reason ?? 'Unhandled promi
 const CRASH_AT = new URLSearchParams(location.search).has('crash') ? Number(new URLSearchParams(location.search).get('crash')) || 10 : null;
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
-import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';   // the New Career premise cards (#177)
+import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
+import { resumeSpot, placeName, RESUME, THREAT_STATES } from './resume.js';   // #252 Continue puts you back where you were   // the New Career premise cards (#177)
 import { Fauna } from './fauna.js';   // rats and bats (#243)
 import { buildLevelPuddles } from './puddles.js';   // #241 puddles sunk in the floor, mirroring the lamps
 import { buildLivedIn } from './livedIn.js';   // #242 things that move or answer E, and the small details
@@ -872,8 +873,12 @@ function die(cause = 'cold') {
 // While an attempt is open, what you carry is written into it (same attempt ID) whenever it changes:
 // a pickup, eating or drinking a supply, changing clothes, a photo (film used, the frame and its
 // evidence record with the grade data), a trace bagged. Also when the tab is hidden or closed. A plain
-// reload or Continue of the same attempt (same retry) puts it all back: you restart at the tunnel entry
-// with what you were carrying. A blackout or a climb out starts the next go from the starting kit.
+// reload or Continue of the same attempt (same retry) puts it all back. A blackout or a climb out
+// starts the next go from the starting kit at the tunnel entry.
+// #252 It also keeps where you are (position and facing), your hunger, thirst, cold and wet meters,
+// health and the torch, the places you've found and whether the stair has fallen in, and is written
+// every ~10 s while you walk. Continue puts you back on that spot (or the nearest safe floor cell if
+// the spot is in the collapse or a creature was charging you).
 function checkpoint(why) {
   const o = career.s.open;
   if (!o || ended || !entry.ok) return;
@@ -882,7 +887,13 @@ function checkpoint(why) {
     pack: { ...pack }, food: { ...nutrition.food }, foundFood: [...foundFood],
     photo: { film: photo.film, records: photo.records,
       log: photo.log.map(({ result, subject, distance, score, frame, thumb, evidence }) => ({ result, subject, distance, score, frame, thumb: evidence ? null : thumb, evidenceId: evidence?.id ?? null })) },
+    where: { x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) },
+    meters: { energy: +nutrition.energy.toFixed(2), hydration: +hydration.value.toFixed(2), core: +thermo.core.toFixed(3), wetness: +thermo.wetness.toFixed(2), health: +health.toFixed(2) },
+    torch: { battery: Number.isFinite(flashlight.battery) ? +flashlight.battery.toFixed(4) : 1, spares: flashlight.spares, on: flashlight.on },
+    collapsed, found: [...found],
+    threat: THREAT_STATES.includes(creature.state) ? { x: +creature.mesh.position.x.toFixed(1), z: +creature.mesh.position.z.toFixed(1), state: creature.state } : null,
   };
+  lastSaveAt = simTime; lastSavePos.copy(player.position);
   saveCareer();
 }
 function restoreCheckpoint() {
@@ -905,9 +916,24 @@ function restoreCheckpoint() {
     photo.renderFilm();
     if (photo.records.some((x) => x.kind === 'creature')) creature.photographed?.();   // #188: you already have your first creature photo
   }
+  // #252 back where you left off: the spot (or the nearest safe floor), facing, meters, torch, the stair.
+  if (cp.where) {
+    if (cp.collapsed && !collapsed) { collapsed = true; map.collapse(); }
+    const s = resumeSpot(layout.grid, cp.where, { collapsed, threat: cp.threat });
+    player.position.set(s.x, 0, s.z); player.yaw = cp.where.yaw; player.pitch = cp.where.pitch ?? 0;
+    resumedAt = { ...s, place: placeName(layout.grid, s.cell) };
+  }
+  if (cp.meters) {
+    nutrition.energy = cp.meters.energy; hydration.value = cp.meters.hydration; thermo.core = cp.meters.core; thermo.wetness = cp.meters.wetness;
+    if (cp.meters.health != null) health = cp.meters.health;
+  }
+  if (cp.torch) { flashlight.battery = cp.torch.battery; flashlight.spares = cp.torch.spares; if (!cp.torch.on && flashlight.on) { flashlight.on = false; flashlight.setLit(false); } }
+  for (const n of cp.found ?? []) found.add(n);
   trace.push({ t: 0, type: 'checkpoint-restored', attemptId: o.id, savedAt: cp.at, why: cp.why, photos: photo.log.length, records: photo.records.length });   // (not log(): the gym panel isn't built yet)
   return true;
 }
+let resumedAt = null, lastSaveAt = 0;
+const lastSavePos = player.position.clone();
 const restored = restoreCheckpoint();
 addEventListener('pagehide', () => checkpoint('page closed'));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') checkpoint('tab hidden'); });
@@ -921,7 +947,8 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `<b>Get back out.</b> The tunnels are cold and wet; hunger and thirst creep up, and ignoring them will put you on the floor. Your torch and the old painted signs are all you have to find the way.<br>` +
   `Trip cost ${formatCAD(L01.tripCents)}${entry.charged ? ' (paid)' : entry.resumed ? ' (already paid)' : ''} · cash ${formatCAD(career.ledger.cash)}<br>` +
   `${saveNotice ? `<span id="l01-save-notice" style="color:#ffe0a0">${saveNotice}</span><br>` : ''}` +
-  `${restored ? `<span id="l01-restored" style="color:#9cf">Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
+  `${restored ? `<span id="l01-restored" style="color:#9cf">${resumedAt ? `Same trip: back where you left off, ${resumedAt.place}${resumedAt.moved ? ' (as near as is safe)' : ''}. No new fee; your pack, camera, torch and how hungry, thirsty, cold and wet you were are as you left them` : 'Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them'}: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
+  `${!restored && entry.resumed && career.s.open?.retries ? `<span id="l01-came-to" style="color:#9cf">You came to at the bottom of the stair, with the kit you started with.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `<b>Something lives down here, and it knows you're here.</b> It watches from the dark and follows you when your light is off. Crowd it or linger unlit and it gets bolder: it rears up and hisses, then charges if you don't back off. It can hurt you.<br>` +
   `A clear photo is worth money: stand still in a pool of light, torch off, and it may step out to the edge of it.<br><br>` +
@@ -1050,6 +1077,8 @@ function simulate(dt) {
   photo.update(dt);
   if (photoHintLeft > 0 && ((photoHintLeft -= dt) <= 0 || photo.raised)) photoHint(0);   // #188
   maybeCollapse();
+  // #252 a checkpoint every ~10 s while you walk, so Continue puts you back about where you were.
+  if (simTime - lastSaveAt >= RESUME.every && player.position.distanceTo(lastSavePos) >= RESUME.moved) checkpoint('walking');
   // Landmarks and places (S04 navigation: they go in your field notes).
   const c = map.cellAt(player.position.x, player.position.z);
   let newPlace = false;
@@ -1118,6 +1147,32 @@ function refreshStaticShadows() {
   grateLamp.getWorldPosition(_lampAt); m.getWorldPosition(_crAt);
   if (Math.hypot(_crAt.x - _lampAt.x, _crAt.z - _lampAt.z) < grateLamp.distance) grateLamp.shadow.needsUpdate = true;
 }
+// #257 Warm-up: the cave-in (rubble, the dust shaft, the collapse light) is drawn once now, during load, so its
+// shaders, geometry and shadow casters are built here and not in the frame the stair falls in (that frame used to
+// rebuild every shader in the level and stall). The frame is drawn and thrown away before anything is shown.
+(function warmUp() {
+  // #257 Everything hidden now (the cave-in, the photo camera, rats, pickups, eaten food...) is shown and drawn once,
+  // with frustum culling off and the real light set (look-only lights on, as in every draw), through the game's own
+  // render path: shaders (both the scene's and the shadow passes'), geometry and textures are built here, not the
+  // first time each comes into view. Lights keep their visibility: changing that would change the shaders themselves.
+  const rubble = map.props.rubble;
+  const hidden = [], culled = [];
+  scene.traverse((o) => {
+    if (!o.visible && !o.isLight) { hidden.push(o); o.visible = true; }
+    if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+  });
+  const shadows = [];
+  scene.traverse((o) => { if (o.isLight && o.shadow && o.castShadow) { shadows.push([o, o.shadow.autoUpdate]); o.shadow.autoUpdate = true; } });
+  if (atmosphere) atmosphere.warming = true;
+  try { pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } }); }
+  finally {
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+    for (const [l, a] of shadows) { l.shadow.autoUpdate = a; l.shadow.needsUpdate = true; }   // static shadow maps redrawn without the warm-up's extras
+    if (atmosphere) atmosphere.warming = false;
+    if (rubble) rubble.visible = collapsed;
+  }
+})();
 renderer.setAnimationLoop(() => { perf?.frameStart(); refreshStaticShadows(); try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } perf?.frameEnd(); });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
@@ -1256,6 +1311,6 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
 
