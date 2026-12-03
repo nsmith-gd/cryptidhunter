@@ -37,6 +37,8 @@ import { Fear, FEAR } from '../hunt/fear.js';
 import { CREATURE_BEHAVIOUR } from './creatureBehaviourTuning.js';
 import { Footsteps, onStairBox, FOOTSTEP_CUES } from './footsteps.js';
 import { Tension, TENSION } from './tension.js';
+import { Settings } from '../settings/settings.js';
+import { SaveService } from '../save/saveService.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
@@ -196,6 +198,14 @@ document.body.style.background = LOOK.render.letterbox;
 // work lamp behind the junction (silhouettes), cold daylight down the exit shaft, fog to the night floor.
 // Look only: its lights are on only while the frame draws, so AI, light pools and photo exposure are unchanged.
 const atmosphere = q.has('noatmo') ? null : buildTunnelAtmosphere(scene, { map, beatLights, flashlight, ambient: sewerAmbient, post: look, exposure: Number(q.get('exposure')) || null, rand: stream('l01-atmosphere') });
+// #223 The title's settings (same save file): field of view, mouse sensitivity, invert look, and
+// brightness (a multiplier on the picture's exposure, so the palette's banding and dither still apply).
+const lookExposure = look.exposure;   // after the atmosphere has set its grade
+new Settings(new SaveService()).onChange((st) => {
+  camera.fov = st.fov; camera.updateProjectionMatrix();
+  player.lookScale = st.lookSensitivity; player.invertY = st.invertY;
+  look.exposure = lookExposure * st.brightness;
+});
 // #218: the cold key and round 2's sewer lamps are look-only as well (on only while the frame draws, so
 // pools, the photo meter and the creature's senses never see them), and the haze is lifted to 0.035.
 if (atmosphere) for (const l of [sewerKey, ...Object.values(sewerLightsR2 ?? {})]) { l.userData.lookOnly = true; l.visible = false; atmosphere.lights.push(l); }
