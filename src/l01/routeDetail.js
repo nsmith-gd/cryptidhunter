@@ -292,10 +292,11 @@ export function buildRouteDetail(scene, { layout, shade = () => {}, avoid = [], 
     }],
   ];
   spots.forEach((wl, i) => { tellers[i][1](wl); stories.push({ cell: wl.c, face: wl.f, story: tellers[i][0] }); });
-  const mPaper = own(lookMaterial({ color: '#c8a888' })), mCup = own(lookMaterial({ color: '#b0a8e0' })), mDark = own(lookMaterial({ color: '#3a2a1a' }));
-  const mRed = own(lookMaterial({ color: '#7a2018' })), mPale = own(lookMaterial({ color: '#e0dcd0' }));
+  const glow = (m, c) => { if (m.map) m.emissiveMap = m.map; m.emissive.set(c); return m; };
+  const mPaper = glow(own(lookMaterial({ color: '#c8a888' })), '#2a2018'), mCup = own(lookMaterial({ color: '#b0a8e0' })), mDark = own(lookMaterial({ color: '#3a2a1a' }));
+  const mRed = own(lookMaterial({ color: '#7a2018' })), mPale = glow(own(lookMaterial({ color: '#e0dcd0' })), '#2a2826');
   const add = (list, mat, name) => { if (list.length) group.add(merged(list, mat, name)); };
-  add(G.grime, decal(grimeTexture()), 'detail:grime-band'); add(G.efflo, decal(effloTexture()), 'detail:efflorescence'); add(G.mortar, decal(mortarTexture()), 'detail:mortar-loss');
+  add(G.grime, decal(grimeTexture()), 'detail:grime-band'); add(G.efflo, glow(decal(effloTexture()), '#4a4840'), 'detail:efflorescence');   // salt catches stray light: a faint floor so the blooms read on unlit brick add(G.mortar, decal(mortarTexture()), 'detail:mortar-loss');
   add(G.fixMetal, mMetal, 'detail:fixtures'); add(G.fixGlass, mGlass, 'detail:fixture-domes'); add(G.box, mBox, 'detail:junction-boxes'); add(G.conduit, mConduit, 'detail:conduit');
   add(LIT.paper, mPaper, 'detail:litter-paper'); add(LIT.cup, mCup, 'detail:litter-cups'); add(LIT.dark, mDark, 'detail:litter-dark'); add(LIT.red, mRed, 'detail:litter-red'); add(LIT.pale, mPale, 'detail:litter-pale');
   return { group, parts: { walls: walls.length, efflorescence: G.efflo.length, mortar: G.mortar.length, fixtures, stories } };
