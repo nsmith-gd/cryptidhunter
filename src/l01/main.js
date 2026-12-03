@@ -79,6 +79,7 @@ import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine }
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';   // the New Career premise cards (#177)
 import { Fauna } from './fauna.js';   // rats and bats (#243)
+import { buildLivedIn } from './livedIn.js';   // #242 things that move or answer E, and the small details
 
 // L01 Cabbagetown tunnels: the tutorial expedition, and the G01 tunnel gym (?gym).
 // GDD 1.5 L01, 2.10, 5.4, 6.1, 6.6 #1, 9 (tutorial death), 12.2, 13.x (HUD), 15.2 G01.
@@ -168,13 +169,13 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(LOOK.render.fov, 1, LOOK.render.near, 120);   // bible: 70 deg, a more cinematic frame
 scene.add(camera);                 // the torch rides on the camera
 // Ambient (look bible): violet sky over ultramarine ground, so every shadow stays coloured, never black.
-const SEWER_AMBIENT = Number(q.get('ambient')) || 0.8;   // #220: walls fall to #141a40 outside the lamp pools (the director: darker is scarier)
+const SEWER_AMBIENT = Number(q.get('ambient')) || 0.12;   // #244 (critic r5): brick only inside the lamps' reach   // #220: walls fall to #141a40 outside the lamp pools (the director: darker is scarier)
 const sewerAmbient = new THREE.HemisphereLight(LOOK.light.hemisphere.sky, LOOK.light.hemisphere.ground, SEWER_AMBIENT);
 scene.add(sewerAmbient);
 // Cold key (#218): the bible's #8090d0 fill from above, so lit brick and concrete land in the mid values
 // (the violet ambient alone can only paint them deep blue). No shadows; not a gameplay light (pools and
 // fear read point and spot lights only).
-const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 0.8));
+const sewerKey = new THREE.HemisphereLight(LOOK.palette.coldFill.hex, LOOK.palette.violetAmbient.hex, Number(q.get('coldkey') ?? 0.15));
 sewerKey.name = 'sewer:cold-key';
 scene.add(sewerKey);
 
@@ -238,11 +239,18 @@ if (scene.fog && 'density' in scene.fog) scene.fog.density = Number(q.get('fog')
 // #226 The tunnel grade without the purple: grey-green haze, brick-brown/grey ambient, cold white key, slate darks.
 if (!q.has('violet')) applyTunnelGrade({ scene, ambient: sewerAmbient, coldKey: sewerKey, coldLights: [sewerLightsR2?.junction], post: look });
 // #236 A cold fill from below so the vault reads (look only, like the cold key).
-if (atmosphere && !q.has('violet')) { const fill = addCeilingFill(scene, { intensity: Number(q.get('ceilfill') ?? 1.1) }); fill.userData.lookOnly = true; fill.visible = false; atmosphere.lights.push(fill); }
+if (atmosphere && !q.has('violet')) { const fill = addCeilingFill(scene, { intensity: Number(q.get('ceilfill') ?? 0.7) }); fill.userData.lookOnly = true; fill.visible = false; atmosphere.lights.push(fill); }
 // #220 The lamp row: caged service lamps every ~7 m on alternating walls, clear of the beat lights' own pools.
-const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, avoid: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {}), atmosphere?.junctionLamp].filter(Boolean).map((l) => l.getWorldPosition(new THREE.Vector3())) });
+// #244 (critic r5): a caged cold tube on the junction wall right of the heron, so the junction has warm vs cold.
+const junctionTube = (() => { const m = scene.getObjectByName('landmark:mural'); if (!m) return null; const n = new THREE.Vector3(0, 0, 1).applyQuaternion(m.quaternion);
+  const side = new THREE.Vector3(n.z, 0, -n.x); return { x: m.position.x - side.x * 3.1 + n.x * 0.2, z: m.position.z - side.z * 3.1 + n.z * 0.2, n: [n.x, 0, n.z], cold: true }; })();
+// #244 cold tubes in the pump room (back wall, right of the wheel) and the grate room (north wall), world metres.
+const COLD_TUBES = [{ x: -75.8, z: 4.4, y: 1.7, n: [1, 0, 0], cold: true }, { x: 101, z: -12.2, n: [0, 0, -1], cold: true }];
+const lampRow = q.has('nolamps') ? null : buildLampRhythm(scene, { map, extra: [junctionTube, ...COLD_TUBES].filter(Boolean), avoid: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {}), atmosphere?.junctionLamp].filter(Boolean).map((l) => l.getWorldPosition(new THREE.Vector3())) });
 // #220 The junction: the mural's bulb drawn dimmer (the sim keeps its full light for pools and photos).
-atmosphere?.dim(beatLights?.mural, 0.03);   // #236: 0.03, so the vault over it and the mural top out near #c8a888
+atmosphere?.dim(beatLights?.mural, 0.03);
+// #244 (critic r5): start, the grate room and the exit read as daytime; drawn at about half (the sim keeps them).
+for (const [l, k] of [[beatLights?.descent, 0.45], [beatLights?.grate, 0.5], [beatLights?.exit, 0.45], [sewerLightsR2?.exit, 0.5], [beatLights?.cold, 0.2]]) atmosphere?.dim(l, k);   // cold: the culvert's water lit into two floating blue ellipses   // #236: 0.03, so the vault over it and the mural top out near #c8a888
 
 // ---- survival: hunger and temperature only ---------------------------------------------------
 const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, heatSources: () => map.heat, surfaceAt: map.surfaceAt });
@@ -308,6 +316,12 @@ sound.whenReady(() => sound.load('ladder', 'rungs'));
 const fauna = q.has('nofauna') ? null : new Fauna({ scene, grid: layout.grid, rand: stream('l01-fauna'), audio: { ctx: () => sound.ctx, dest: () => sound.out('effects') },
   route: Object.values(PLACES).filter((p) => p !== PLACES.entrance && p !== PLACES.start).map(cellToWorld), avoid: [cellToWorld(PLACES.start)],
   onEvent: (type, d) => log(type, d) });
+// #242 A lived-in tunnel: a work lamp, a valve, a dripping pipe, a tarp, a service door and a breaker along the
+// route to the ladder (E on each), plus cables, tags, cobwebs, a ladder, litter and dust in the beam. ?nolivedin hides it.
+const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m),
+  getCtx: () => sound.ctx, dest: () => sound.out('effects'),
+  avoid: [...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), water.bottle, water.bottle2, water.standpipe, water.tap, map.props.lunch, map.props.fur]
+    .filter(Boolean).map((o) => (o.isObject3D ? o.getWorldPosition(new THREE.Vector3()) : o)).concat(clueTrail.clues.map((c) => c.pos)) });
 logSound = (type, d) => {
   const n = soundForEvent(type, d); if (!n) return;
   fx.play(n);
@@ -613,6 +627,7 @@ const interactables = () => {
       list.push({ id: `take:${c.id}`, pos: c.pos, text: c.take, hint: pack.taught.take ? null : TEACH.take, reach: 2.4 });
     }
   }
+  if (livedIn) list.push(...livedIn.items());   // #242
   list.push({ id: 'exit', pos: map.props.exit.position, text: 'E · climb the ladder up to the street hatch', reach: 2.6 });
   if (!collapsed && !career.entranceCollapses) list.push({ id: 'stair', pos: map.props.entrance.position, text: 'E · climb back up the stair to the street', reach: 3 });
   // Last, so anything real in the water (the fur on its grate) wins the prompt: the foul culvert water (#167).
@@ -698,6 +713,11 @@ function interact() {
     toast(c.taken, 6); log('pickup', { item: c.kind === 'track' ? 'track sketch' : 'hair sample', evidence: true, clue: c.id });
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
+  else if (target.id.startsWith('lived:')) {   // #242 it moves or answers; nothing in the hunt changes
+    const did = livedIn.use(target.id, { camera, pos: player.position });
+    if (did) log('lived-in', { item: target.id.slice(6), did });
+    return;
+  }
   if (!['exit', 'stair', 'foul', 'tap', 'standpipe'].includes(target?.id)) checkpoint(`picked up ${target?.id}`);
 }
 addEventListener('keydown', (e) => {
@@ -1075,7 +1095,8 @@ function present(dt) {
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
     tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); }
   audioDebug?.(dt);
-  lampRow?.update(camera);
+  livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });   // #242
+  lampRow?.update(camera, livedIn?.lamps());
   pixels.frame(() => { atmosphere?.show(); try { look.render(scene, camera); } finally { atmosphere?.hide(); } });
 }
 // The camera is drawn between sim steps too, like the body (#117): on a fast screen it glides instead of juddering at 60 Hz.
@@ -1227,7 +1248,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { perf, fauna, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
