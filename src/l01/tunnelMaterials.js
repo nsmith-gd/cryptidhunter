@@ -73,31 +73,49 @@ function grime(px, r, w, h, n, { color = P.grime, lowBias = 2.2, cover = 0.8, ro
 export const BRICK_RAMP = ['#1c1426', '#2e1a24', '#3a1a20', '#4e2220', '#6a2a1a', '#8a3a24'];
 export const BRICK_HIGHLIGHT = '#9a4a30';
 const BRICK_GRIME = '#20160e';   // wet soot-brown, not violet (#226)
-export function paintBrick(px, r, w, h, { course0 = 0, base = 0.62, spread = 0.18, shade = null, ramp = BRICK_RAMP, spall = 0, highlight = BRICK_HIGHLIGHT, variant = 0, mortar = P.mortar } = {}) {
-  const n = ramp.length;
+// #278 (director r9, refs lowpol pix3/pix4 and ex): every brick reads as its own chunky, bevelled block. The
+// mortar is a deep night line, each face has rounded corners, a lit top edge and left side with a pale
+// 1-2 texel highlight, and a shadowed bottom and right end. Bricks are drawn from three hue families
+// (brick red, plum-grey clinker, umber) so a wall is a painterly mix of tones, not one red field.
+export const BRICK_FAMILIES = [
+  BRICK_RAMP,
+  ['#1c1426', '#2a2032', '#36293e', '#463850', '#5a4a62', '#6e6078'],   // plum-grey clinker
+  ['#1c1426', '#2a1c18', '#3a2a1a', '#4a3420', '#5e4226', '#7a5630'],   // umber, a step under fur mid
+];
+const BRICK_HI = [BRICK_HIGHLIGHT, '#8a7c92', '#8e6a3c'];
+const MORTAR_BED = '#110e20', MORTAR_JOINT = '#18142a';
+export function paintBrick(px, r, w, h, { course0 = 0, base = 0.62, spread = 0.18, shade = null, ramp = null, spall = 0, highlight = null, variant = 0, mortar = null, course = 4 } = {}) {
+  const C = course, top = C - 1, L = C * 2;                        // course height; a stretcher is 2 courses long
   for (let fy = 0; fy < h; fy++) {
-    const k = course0 + Math.floor(fy / 4), ry = fy % 4;           // course, row within it (0 = mortar bed, 3 = top)
-    const stretcher = k % 2 === 0, len = stretcher ? 8 : 4, off = stretcher ? (k % 4 === 0 ? 0 : 4) : 2;
+    const k = course0 + Math.floor(fy / C), ry = fy % C;           // course, row within it (0 = mortar bed, top = lit edge)
+    const stretcher = k % 2 === 0, len = stretcher ? L : C, off = stretcher ? (k % 4 === 0 ? 0 : C) : C >> 1;
     for (let x = 0; x < w; x++) {
       const bx = ((x - off) % len + len) % len, brick = Math.floor((x - off) / len) + k * 31;
       const y = h - 1 - fy;
-      if (ry === 0) { px(x, y, mortar[0]); continue; }            // bed joint: in shadow under the brick above
-      if (bx === len - 1) { px(x, y, mortar[ry === 3 ? 1 : 0]); continue; }   // perpend
-      // Per-brick value from a hash (stable across the brick); a few burnt (dark) ones. #270: `variant` reseeds it.
+      if (ry === 0) { px(x, y, mortar ? mortar[0] : MORTAR_BED); continue; }
+      if (bx === len - 1) { px(x, y, mortar ? mortar[0] : MORTAR_JOINT); continue; }
+      // Rounded corners: the face's four corner texels sink into the joint.
+      if ((ry === top || ry === 1) && (bx === 0 || bx === len - 2)) { px(x, y, mortar ? mortar[1] : MORTAR_JOINT); continue; }
       const hsh = Math.abs(Math.sin(brick * 12.9898 + k * 78.233 + variant * 7.31) * 43758.5453) % 1;
+      const hf = Math.abs(Math.sin(brick * 4.1414 + k * 17.17 + variant * 3.7) * 9631.77) % 1;
+      const fam = ramp ? 0 : hf < 0.2 ? 1 : hf < 0.3 ? 2 : 0;
+      const R = ramp || BRICK_FAMILIES[fam], n = R.length;
       let v = base + (hsh - 0.5) * spread * 2 - (hsh > 0.9 ? 0.2 : 0);
+      if (C > 4) v += ((((x * 7 + fy * 13 + brick * 5) % 11) < 2) ? -0.06 : 0);   // a few pits in the bigger faces
       if (shade) v = shade(x, fy, v);
-      // The brick's band, dithered only where shade() moves the value across a band edge.
       let i = Math.max(1, Math.min(n - 2, Math.floor(v * (n - 1) + (shade ? (bayer(x, fy) - 0.5) * 0.5 : 0))));
-      if (ry === 3) i = Math.min(n - 1, i + 1);                    // lit top row
-      else if (ry === 1 || bx === len - 2) i = Math.max(1, i - 1); // underside and right end roll into shadow
-      px(x, y, ry === 3 && bx < (len > 4 ? 2 : 1) && i >= n - 2 ? highlight : ramp[i]);   // 1-texel top-edge highlight
+      const lit = ry === top || (bx === 0 && ry > 1), dark = ry === 1 || bx === len - 2 || (C > 4 && (ry === 2 || bx === len - 3) && ((x + fy) & 1));
+      if (lit) i = Math.min(n - 1, i + 1);
+      else if (dark) i = Math.max(1, i - 2);
+      const hi = ry === top && bx >= 1 && bx <= (len > C ? Math.max(2, C >> 1) : 1) && i >= n - 2;
+      px(x, y, hi ? (highlight || BRICK_HI[fam]) : R[i]);
     }
   }
+  const ramp0 = BRICK_RAMP, n = ramp0.length;
   // Spalled bricks: the face broken away, the darker core showing, a lit lip along the break.
   for (let i = 0; i < spall; i++) {
     const cx = 2 + Math.floor(r() * (w - 4)), cy = 2 + Math.floor(r() * (h - 4)), rw = 2 + Math.floor(r() * 2);
-    for (let dx = -rw; dx <= rw; dx++) { px(cx + dx, cy, ramp[1]); px(cx + dx, cy + 1, ramp[0]); px(cx + dx, cy - 1, ramp[n - 2]); }
+    for (let dx = -rw; dx <= rw; dx++) { px(cx + dx, cy, ramp0[1]); px(cx + dx, cy + 1, ramp0[0]); px(cx + dx, cy - 1, ramp0[n - 2]); }
   }
 }
 
@@ -132,8 +150,8 @@ function rustDrip(px, r, h, x, fy, len) {
 
 /** Wall, bottom 1.25 m (64 x 40 texels at 32/m): brick from the floor up, damp at the foot, tide line, grime low. */
 export function wallLowTexture(variant = 0) {
-  return pixelTexture(`t270-wall-low-${variant}`, 64, 40, (g, px, r, w, h) => {
-    paintBrick(px, r, w, h, { course0: 0, spall: 1 + variant, variant, shade: (x, fy, v) => v - (fy < 11 ? 0.2 : fy < 13 ? 0.1 : 0) });   // damp darkens the bottom ~35 cm
+  return pixelTexture(`t278-wall-low-${variant}`, 64, 40, (g, px, r, w, h) => {
+    paintBrick(px, r, w, h, { course0: 0, course: 8, spall: 1 + variant, variant, shade: (x, fy, v) => v - (fy < 11 ? 0.2 : fy < 13 ? 0.1 : 0) });   // damp darkens the bottom ~35 cm
     for (let x = 0; x < w; x++) if ((x * 7 + variant * 3) % 13 < 5) px(x, h - 1 - 11, P.brick[0]);                    // the tide line
     salt(px, r, w, h, { fy0: 10, fy1: 22, clusters: 3 });                                                            // salt bloom along it
     stains(px, r, w, h, { fy0: 0, fy1: 40, cover: 0.24, bias: 1.8 });                                                // ~24%, gathered at the foot
@@ -152,8 +170,8 @@ export function wallLowTexture(variant = 0) {
 /** Wall, 1.25 m to the vault spring (64 x 64 texels at 32/m, tiles every 2 m). Variants: 0 a rust streak from a
  *  bolt, 1 a patched panel of newer brick, 2 a salt-white efflorescence bloom under a leaking joint. */
 export function wallHighTexture(variant = 0) {
-  return pixelTexture(`t270-wall-high-${variant}`, 64, 64, (g, px, r, w, h) => {
-    paintBrick(px, r, w, h, { course0: 10, spall: 1 + variant, variant: variant + 1, shade: (x, fy, v) => v - (fy > 56 ? 0.12 : 0) });   // soot creeping down from the vault
+  return pixelTexture(`t278-wall-high-${variant}`, 64, 64, (g, px, r, w, h) => {
+    paintBrick(px, r, w, h, { course0: 5, course: 8, spall: 1 + variant, variant: variant + 1, shade: (x, fy, v) => v - (fy > 56 ? 0.12 : 0) });   // soot creeping down from the vault
     // Grime and damp in the band under the pipe runs (2.1-2.4 m, i.e. rows 28-37) and down from it, plus soot at the top.
     stains(px, r, w, h, { fy0: 4, fy1: 28, cover: 0.2, bias: 0.6 });
     stains(px, r, w, h, { fy0: 56, fy1: 64, cover: 0.35, colors: [BRICK_GRIME] });
