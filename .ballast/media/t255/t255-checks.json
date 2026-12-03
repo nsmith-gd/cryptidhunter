@@ -1,0 +1,7 @@
+{
+ "titleReadyMs": 315,
+ "blinksIn30s": 3,
+ "focusAfterDown": "open-settings",
+ "focusAfterWrap": "new-career",
+ "enterOnQuit": true
+}
