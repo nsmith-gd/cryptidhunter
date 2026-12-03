@@ -1,421 +1,1566 @@
 {
   "schema_version": "1.1.0",
-  "run_id": "mx86spji-4k0f",
-  "build_id": "dev",
-  "config_hash": null,
-  "started_utc": "2026-12-03T23:29:56.496Z",
-  "gym_id": "l01",
-  "scenario_id": "gym",
+  "run_id": "mx87hx2d-9k17",
+  "build": "build 590 · d223004 · 2026-12-03 23:34 UTC",
+  "level": "l01_tunnel",
+  "platform": "desktop",
   "seed": 101,
-  "platform": {
-    "mode": "desktop",
-    "device_class": null,
-    "browser_version": null,
-    "quality_preset": null,
-    "target_hz": null,
-    "gpu_timer_supported": false
+  "started_utc": "2026-12-03T23:49:09.926Z",
+  "exported_utc": "2026-12-03T23:49:43.741Z",
+  "complete": true,
+  "incomplete_reasons": [],
+  "pages": 1,
+  "recording_gaps": 0,
+  "duration_ms": 33815,
+  "frames_recorded": 95,
+  "frames_in_play": 50,
+  "in_play": {
+    "frame_interval": {
+      "count": 50,
+      "p50_ms": 418.8,
+      "p95_ms": 520.9,
+      "p99_ms": 536.7,
+      "max_ms": 536.7
+    },
+    "cpu_total": {
+      "count": 50,
+      "p50_ms": 10.6,
+      "p95_ms": 21.9,
+      "p99_ms": 40,
+      "max_ms": 40
+    },
+    "cpu_update": {
+      "count": 50,
+      "p50_ms": 1.8,
+      "p95_ms": 4.1,
+      "p99_ms": 7.9,
+      "max_ms": 7.9
+    },
+    "cpu_render": {
+      "count": 50,
+      "p50_ms": 9,
+      "p95_ms": 19.4,
+      "p99_ms": 36.1,
+      "max_ms": 36.1
+    },
+    "missed_60hz_intervals_pct": 96.03,
+    "frames_over_budget_pct": 100,
+    "budget_ms": 13.33
   },
-  "capture": {
-    "preset": "summary",
-    "duration_ms": 22191.5,
-    "complete": true,
-    "dropped_events": 0,
-    "frames_recorded": 53,
-    "frames_kept": 53,
-    "frames_truncated": 0,
-    "recording_gaps": 0,
-    "stall_threshold_ms": 100
+  "all_frames": {
+    "frame_interval": {
+      "count": 95,
+      "p50_ms": 382.5,
+      "p95_ms": 601.2,
+      "p99_ms": 2198.5,
+      "max_ms": 2198.5
+    },
+    "cpu_total": {
+      "count": 95,
+      "p50_ms": 8.4,
+      "p95_ms": 17.9,
+      "p99_ms": 40,
+      "max_ms": 40
+    },
+    "missed_60hz_intervals_pct": 95.26
   },
-  "metrics": {
-    "frame_interval_ms": {
-      "status": "measured",
-      "count": 53,
-      "p50": 412.5,
-      "p95": 483.6,
-      "p99": 511.3,
-      "max": 511.3
+  "stall_threshold_ms": 100,
+  "stalls_over_100ms": {
+    "count": 95,
+    "in_play_count": 50,
+    "list": [
+      {
+        "t_ms": 218.4,
+        "interval_ms": 208.1,
+        "update_ms": 0,
+        "render_ms": 9.3,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 363,
+        "interval_ms": 144.6,
+        "update_ms": 0,
+        "render_ms": 7.5,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 509.3,
+        "interval_ms": 146.3,
+        "update_ms": 0.1,
+        "render_ms": 8.8,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 659.6,
+        "interval_ms": 150.3,
+        "update_ms": 0,
+        "render_ms": 8,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 817.2,
+        "interval_ms": 157.6,
+        "update_ms": 0,
+        "render_ms": 8.4,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 964.8,
+        "interval_ms": 147.6,
+        "update_ms": 0.1,
+        "render_ms": 9.4,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1118,
+        "interval_ms": 153.2,
+        "update_ms": 0,
+        "render_ms": 7.3,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1263.4,
+        "interval_ms": 145.4,
+        "update_ms": 0,
+        "render_ms": 6.9,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1414.2,
+        "interval_ms": 150.8,
+        "update_ms": 0,
+        "render_ms": 8.7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1561.9,
+        "interval_ms": 147.7,
+        "update_ms": 0,
+        "render_ms": 8.8,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1714.8,
+        "interval_ms": 152.9,
+        "update_ms": 0,
+        "render_ms": 6.7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1873.1,
+        "interval_ms": 158.3,
+        "update_ms": 0,
+        "render_ms": 6.4,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2024,
+        "interval_ms": 150.9,
+        "update_ms": 0,
+        "render_ms": 6.2,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2177.8,
+        "interval_ms": 153.8,
+        "update_ms": 0,
+        "render_ms": 6.4,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2322.5,
+        "interval_ms": 144.7,
+        "update_ms": 0,
+        "render_ms": 6.3,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2463.8,
+        "interval_ms": 141.3,
+        "update_ms": 0,
+        "render_ms": 6,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2612.3,
+        "interval_ms": 148.5,
+        "update_ms": 0,
+        "render_ms": 7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2755.8,
+        "interval_ms": 143.5,
+        "update_ms": 0,
+        "render_ms": 6.5,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2901,
+        "interval_ms": 145.2,
+        "update_ms": 0,
+        "render_ms": 5.9,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3046.6,
+        "interval_ms": 145.6,
+        "update_ms": 0,
+        "render_ms": 6.3,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3194,
+        "interval_ms": 147.4,
+        "update_ms": 0,
+        "render_ms": 6,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3338.7,
+        "interval_ms": 144.7,
+        "update_ms": 0,
+        "render_ms": 6.6,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3483.2,
+        "interval_ms": 144.5,
+        "update_ms": 0,
+        "render_ms": 6.9,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3627.6,
+        "interval_ms": 144.4,
+        "update_ms": 0,
+        "render_ms": 6.7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3773.3,
+        "interval_ms": 145.7,
+        "update_ms": 0,
+        "render_ms": 6.8,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3927,
+        "interval_ms": 153.7,
+        "update_ms": 0,
+        "render_ms": 9.3,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4077.5,
+        "interval_ms": 150.5,
+        "update_ms": 0,
+        "render_ms": 6.7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4222,
+        "interval_ms": 144.5,
+        "update_ms": 0,
+        "render_ms": 7.6,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4368.5,
+        "interval_ms": 146.5,
+        "update_ms": 0,
+        "render_ms": 7.9,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4524.6,
+        "interval_ms": 156.1,
+        "update_ms": 0,
+        "render_ms": 8.9,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4679.3,
+        "interval_ms": 154.7,
+        "update_ms": 0,
+        "render_ms": 8.8,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 5755.1,
+        "interval_ms": 1075.8,
+        "update_ms": 0,
+        "render_ms": 7.5,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 5924.9,
+        "interval_ms": 169.8,
+        "update_ms": 0,
+        "render_ms": 7.9,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 6083.5,
+        "interval_ms": 158.6,
+        "update_ms": 0,
+        "render_ms": 7.2,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 6712.7,
+        "interval_ms": 629.2,
+        "update_ms": 0,
+        "render_ms": 6.6,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 7313.9,
+        "interval_ms": 601.2,
+        "update_ms": 0,
+        "render_ms": 6.7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 7475.2,
+        "interval_ms": 161.3,
+        "update_ms": 0,
+        "render_ms": 7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 9673.7,
+        "interval_ms": 2198.5,
+        "update_ms": 0,
+        "render_ms": 9.3,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11383,
+        "interval_ms": 1709.3,
+        "update_ms": 0,
+        "render_ms": 11,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11553.5,
+        "interval_ms": 170.5,
+        "update_ms": 0,
+        "render_ms": 12.4,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11716.5,
+        "interval_ms": 163,
+        "update_ms": 0,
+        "render_ms": 7.7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11865.9,
+        "interval_ms": 149.4,
+        "update_ms": 0,
+        "render_ms": 7.5,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12054.5,
+        "interval_ms": 188.6,
+        "update_ms": 0,
+        "render_ms": 7.2,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12229.2,
+        "interval_ms": 174.7,
+        "update_ms": 0,
+        "render_ms": 12.4,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12383.2,
+        "interval_ms": 154,
+        "update_ms": 0,
+        "render_ms": 7.7,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12536.5,
+        "interval_ms": 153.3,
+        "update_ms": 7.9,
+        "render_ms": 10,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 12952,
+        "interval_ms": 415.5,
+        "update_ms": 2.7,
+        "render_ms": 9.1,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 13362,
+        "interval_ms": 410,
+        "update_ms": 1.5,
+        "render_ms": 10.5,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 13774.2,
+        "interval_ms": 412.2,
+        "update_ms": 2.3,
+        "render_ms": 9,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 14190.2,
+        "interval_ms": 416,
+        "update_ms": 1.8,
+        "render_ms": 9.2,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 14609.7,
+        "interval_ms": 419.5,
+        "update_ms": 1.3,
+        "render_ms": 9.4,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 15027.1,
+        "interval_ms": 417.4,
+        "update_ms": 2.5,
+        "render_ms": 11.9,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 15449.6,
+        "interval_ms": 422.5,
+        "update_ms": 3.5,
+        "render_ms": 13,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 15873.4,
+        "interval_ms": 423.8,
+        "update_ms": 1.4,
+        "render_ms": 13.3,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 16290.9,
+        "interval_ms": 417.5,
+        "update_ms": 1.2,
+        "render_ms": 9.1,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 16713.3,
+        "interval_ms": 422.4,
+        "update_ms": 1,
+        "render_ms": 11.8,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 17128.6,
+        "interval_ms": 415.3,
+        "update_ms": 1.8,
+        "render_ms": 10.3,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 17552.1,
+        "interval_ms": 423.5,
+        "update_ms": 2.3,
+        "render_ms": 14,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 17979.8,
+        "interval_ms": 427.7,
+        "update_ms": 3.3,
+        "render_ms": 19.4,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 18430.8,
+        "interval_ms": 451,
+        "update_ms": 6.9,
+        "render_ms": 9.4,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 18876.6,
+        "interval_ms": 445.8,
+        "update_ms": 3.4,
+        "render_ms": 10,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 19330.9,
+        "interval_ms": 454.3,
+        "update_ms": 3.8,
+        "render_ms": 12.5,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 19791.5,
+        "interval_ms": 460.6,
+        "update_ms": 1.7,
+        "render_ms": 12.8,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 20328.2,
+        "interval_ms": 536.7,
+        "update_ms": 1.4,
+        "render_ms": 13.8,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 20793.1,
+        "interval_ms": 464.9,
+        "update_ms": 3.6,
+        "render_ms": 13.8,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 21274.4,
+        "interval_ms": 481.3,
+        "update_ms": 1,
+        "render_ms": 8.7,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 21795.3,
+        "interval_ms": 520.9,
+        "update_ms": 1.2,
+        "render_ms": 8.2,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 22277.1,
+        "interval_ms": 481.8,
+        "update_ms": 2.2,
+        "render_ms": 10.2,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 22806.9,
+        "interval_ms": 529.8,
+        "update_ms": 1.8,
+        "render_ms": 8.4,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 23275.9,
+        "interval_ms": 469,
+        "update_ms": 1.5,
+        "render_ms": 7.3,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 23738.4,
+        "interval_ms": 462.5,
+        "update_ms": 4.1,
+        "render_ms": 16.9,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 24199.3,
+        "interval_ms": 460.9,
+        "update_ms": 1.1,
+        "render_ms": 20.8,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 24648.1,
+        "interval_ms": 448.8,
+        "update_ms": 2.3,
+        "render_ms": 8.3,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 25034.6,
+        "interval_ms": 386.5,
+        "update_ms": 1.7,
+        "render_ms": 10.7,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 25398.4,
+        "interval_ms": 363.8,
+        "update_ms": 1.8,
+        "render_ms": 6.6,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 25772.9,
+        "interval_ms": 374.5,
+        "update_ms": 1.8,
+        "render_ms": 5.7,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 26140.4,
+        "interval_ms": 367.5,
+        "update_ms": 1.9,
+        "render_ms": 9.3,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 26511.5,
+        "interval_ms": 371.1,
+        "update_ms": 3.9,
+        "render_ms": 36.1,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 26927.6,
+        "interval_ms": 416.1,
+        "update_ms": 2.7,
+        "render_ms": 6.4,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 27308.1,
+        "interval_ms": 380.5,
+        "update_ms": 1.8,
+        "render_ms": 5.9,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 27738.9,
+        "interval_ms": 430.8,
+        "update_ms": 1.1,
+        "render_ms": 5.7,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 28123.3,
+        "interval_ms": 384.4,
+        "update_ms": 1,
+        "render_ms": 6.5,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 28542.1,
+        "interval_ms": 418.8,
+        "update_ms": 2.2,
+        "render_ms": 7.1,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 28941.6,
+        "interval_ms": 399.5,
+        "update_ms": 1.8,
+        "render_ms": 6.4,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 29347.8,
+        "interval_ms": 406.2,
+        "update_ms": 1,
+        "render_ms": 5.8,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 29747,
+        "interval_ms": 399.2,
+        "update_ms": 1,
+        "render_ms": 5.4,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 30143.8,
+        "interval_ms": 396.8,
+        "update_ms": 1,
+        "render_ms": 5.6,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 30562.7,
+        "interval_ms": 418.9,
+        "update_ms": 1.3,
+        "render_ms": 5.2,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 30940.3,
+        "interval_ms": 377.6,
+        "update_ms": 1,
+        "render_ms": 5.5,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 31327.1,
+        "interval_ms": 386.8,
+        "update_ms": 1,
+        "render_ms": 6.1,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 31709.6,
+        "interval_ms": 382.5,
+        "update_ms": 1.9,
+        "render_ms": 6.3,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 32151.8,
+        "interval_ms": 442.2,
+        "update_ms": 1.6,
+        "render_ms": 5.4,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 32574.3,
+        "interval_ms": 422.5,
+        "update_ms": 1.7,
+        "render_ms": 6.9,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 32975.3,
+        "interval_ms": 401,
+        "update_ms": 1.7,
+        "render_ms": 7,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 33400.2,
+        "interval_ms": 424.9,
+        "update_ms": 0.8,
+        "render_ms": 5.2,
+        "segment": "mural"
+      }
+    ]
+  },
+  "areas": {
+    "descent_stair": {
+      "frames": 26,
+      "frame_interval_p95_ms": 529.8,
+      "frame_interval_worst_ms": 536.7,
+      "cpu_p95_ms": 21
     },
-    "cpu_app_ms": {
-      "status": "measured",
-      "count": 53,
-      "p50": 11.2,
-      "p95": 17.3,
-      "p99": 19.8,
-      "max": 19.8
+    "mural": {
+      "frames": 24,
+      "frame_interval_p95_ms": 448.8,
+      "frame_interval_worst_ms": 460.9,
+      "cpu_p95_ms": 21.9
     },
-    "gpu_ms": {
-      "status": "unsupported",
-      "p95": null,
-      "reason": "timer query not instrumented"
+    "gallery": {
+      "frames": 0,
+      "frame_interval_p95_ms": null,
+      "frame_interval_worst_ms": null,
+      "cpu_p95_ms": null
     },
-    "stalls_over_100ms": {
-      "status": "measured",
-      "count": 53,
-      "max_interval_ms": 511.3
+    "pump_room_reveal": {
+      "frames": 0,
+      "frame_interval_p95_ms": null,
+      "frame_interval_worst_ms": null,
+      "cpu_p95_ms": null
     },
-    "estimated_missed_cadence_pct": {
-      "status": "estimated",
-      "value": 0,
-      "method": "intervals_over_1.5x_median"
+    "culvert_cold": {
+      "frames": 0,
+      "frame_interval_p95_ms": null,
+      "frame_interval_worst_ms": null,
+      "cpu_p95_ms": null
     },
-    "compositor_dropped_frames": {
-      "status": "unsupported",
-      "value": null
+    "grate": {
+      "frames": 0,
+      "frame_interval_p95_ms": null,
+      "frame_interval_worst_ms": null,
+      "cpu_p95_ms": null
+    },
+    "exit": {
+      "frames": 0,
+      "frame_interval_p95_ms": null,
+      "frame_interval_worst_ms": null,
+      "cpu_p95_ms": null
+    },
+    "chase": {
+      "frames": 0,
+      "frame_interval_p95_ms": null,
+      "frame_interval_worst_ms": null,
+      "cpu_p95_ms": null
     }
   },
-  "stalls": [
+  "time_in_segment_ms": {
+    "loading": 12372.9,
+    "descent_stair": 11355.2,
+    "mural": 9661.8,
+    "gallery": 0,
+    "pump_room_reveal": 0,
+    "culvert_cold": 0,
+    "grate": 0,
+    "exit": 0,
+    "chase": 0,
+    "collapse": 0,
+    "retry": 0,
+    "paused_hidden": 0,
+    "debrief": 0
+  },
+  "transitions": [
     {
-      "t_ms": 0.6,
-      "tick": 392,
-      "interval_ms": 149.6,
-      "area": "start"
-    },
-    {
-      "t_ms": 422.2,
-      "tick": 400,
-      "interval_ms": 428.6,
-      "area": "start"
-    },
-    {
-      "t_ms": 828.6,
-      "tick": 408,
-      "interval_ms": 402,
-      "area": "start"
-    },
-    {
-      "t_ms": 1296.3,
-      "tick": 416,
-      "interval_ms": 472.5,
-      "area": "start"
-    },
-    {
-      "t_ms": 1747.9,
-      "tick": 424,
-      "interval_ms": 451,
-      "area": "start"
-    },
-    {
-      "t_ms": 2170.6,
-      "tick": 432,
-      "interval_ms": 424,
-      "area": "start"
-    },
-    {
-      "t_ms": 2594.1,
-      "tick": 440,
-      "interval_ms": 418.6,
-      "area": "start"
-    },
-    {
-      "t_ms": 3006,
-      "tick": 448,
-      "interval_ms": 413.4,
-      "area": "start"
-    },
-    {
-      "t_ms": 3416.7,
-      "tick": 456,
-      "interval_ms": 412.5,
-      "area": "start"
-    },
-    {
-      "t_ms": 3825.6,
-      "tick": 464,
-      "interval_ms": 409.4,
-      "area": "start"
-    },
-    {
-      "t_ms": 4244.7,
-      "tick": 472,
-      "interval_ms": 415.7,
-      "area": "start"
-    },
-    {
-      "t_ms": 4664.5,
-      "tick": 480,
-      "interval_ms": 424.2,
-      "area": "start"
-    },
-    {
-      "t_ms": 5096,
-      "tick": 488,
-      "interval_ms": 425.3,
-      "area": "start"
-    },
-    {
-      "t_ms": 5509.8,
-      "tick": 496,
-      "interval_ms": 418.8,
-      "area": "start"
-    },
-    {
-      "t_ms": 5939.4,
-      "tick": 504,
-      "interval_ms": 427.2,
-      "area": "start"
-    },
-    {
-      "t_ms": 6361.4,
-      "tick": 512,
-      "interval_ms": 423.9,
-      "area": "start"
-    },
-    {
-      "t_ms": 6792.4,
-      "tick": 520,
-      "interval_ms": 428.9,
-      "area": "start"
-    },
-    {
-      "t_ms": 7228.4,
-      "tick": 528,
-      "interval_ms": 438.6,
-      "area": "tunnels"
-    },
-    {
-      "t_ms": 7667.5,
-      "tick": 536,
-      "interval_ms": 438.4,
-      "area": "tunnels"
-    },
-    {
-      "t_ms": 8097.7,
-      "tick": 544,
-      "interval_ms": 432.5,
-      "area": "mural"
-    },
-    {
-      "t_ms": 8564,
-      "tick": 552,
-      "interval_ms": 457.3,
-      "area": "mural"
-    },
-    {
-      "t_ms": 9030.3,
-      "tick": 560,
-      "interval_ms": 474.3,
-      "area": "mural"
-    },
-    {
-      "t_ms": 9513.1,
-      "tick": 568,
-      "interval_ms": 483.6,
-      "area": "mural"
-    },
-    {
-      "t_ms": 10010.1,
-      "tick": 576,
-      "interval_ms": 494.7,
-      "area": "mural"
-    },
-    {
-      "t_ms": 10519.2,
-      "tick": 584,
-      "interval_ms": 511.3,
-      "area": "mural"
-    },
-    {
-      "t_ms": 10970.9,
-      "tick": 592,
-      "interval_ms": 447.9,
-      "area": "mural"
-    },
-    {
-      "t_ms": 11426.8,
-      "tick": 600,
-      "interval_ms": 455.4,
-      "area": "mural"
-    },
-    {
-      "t_ms": 11875.7,
-      "tick": 608,
-      "interval_ms": 453.8,
-      "area": "mural"
-    },
-    {
-      "t_ms": 12276.3,
-      "tick": 616,
-      "interval_ms": 402.1,
-      "area": "mural"
-    },
-    {
-      "t_ms": 12644.3,
-      "tick": 624,
-      "interval_ms": 367,
-      "area": "mural"
-    },
-    {
-      "t_ms": 13023.7,
-      "tick": 632,
-      "interval_ms": 375.7,
-      "area": "mural"
-    },
-    {
-      "t_ms": 13416.7,
-      "tick": 640,
-      "interval_ms": 397.5,
-      "area": "mural"
-    },
-    {
-      "t_ms": 13805.5,
-      "tick": 648,
-      "interval_ms": 382.1,
-      "area": "mural"
-    },
-    {
-      "t_ms": 14181.5,
-      "tick": 656,
-      "interval_ms": 381.5,
-      "area": "mural"
-    },
-    {
-      "t_ms": 14572.8,
-      "tick": 664,
-      "interval_ms": 386.4,
-      "area": "mural"
-    },
-    {
-      "t_ms": 14957.3,
-      "tick": 672,
-      "interval_ms": 391,
-      "area": "mural"
-    },
-    {
-      "t_ms": 15350.8,
-      "tick": 680,
-      "interval_ms": 393.3,
-      "area": "mural"
-    },
-    {
-      "t_ms": 15751.3,
-      "tick": 688,
-      "interval_ms": 401.5,
-      "area": "mural"
-    },
-    {
-      "t_ms": 16143.3,
-      "tick": 696,
-      "interval_ms": 390.8,
-      "area": "mural"
-    },
-    {
-      "t_ms": 16548.2,
-      "tick": 704,
-      "interval_ms": 405.7,
-      "area": "mural"
-    },
-    {
-      "t_ms": 16954.6,
-      "tick": 712,
-      "interval_ms": 405.5,
-      "area": "mural"
-    },
-    {
-      "t_ms": 17400.9,
-      "tick": 720,
-      "interval_ms": 447.5,
-      "area": "mural"
-    },
-    {
-      "t_ms": 17786.7,
-      "tick": 728,
-      "interval_ms": 382.3,
-      "area": "mural"
-    },
-    {
-      "t_ms": 18232.4,
-      "tick": 736,
-      "interval_ms": 449.1,
-      "area": "mural"
-    },
-    {
-      "t_ms": 18602.2,
-      "tick": 744,
-      "interval_ms": 370.1,
-      "area": "mural"
-    },
-    {
-      "t_ms": 19001.6,
-      "tick": 752,
-      "interval_ms": 399.7,
-      "area": "mural"
-    },
-    {
-      "t_ms": 19400,
-      "tick": 760,
-      "interval_ms": 397.1,
-      "area": "mural"
-    },
-    {
-      "t_ms": 19783.1,
-      "tick": 768,
-      "interval_ms": 382.7,
-      "area": "mural"
-    },
-    {
-      "t_ms": 20170.4,
-      "tick": 776,
-      "interval_ms": 389.1,
-      "area": "tunnels"
-    },
-    {
-      "t_ms": 20556.2,
-      "tick": 784,
-      "interval_ms": 384.7,
-      "area": "tunnels"
-    },
-    {
-      "t_ms": 20951,
-      "tick": 792,
-      "interval_ms": 394.2,
-      "area": "tunnels"
-    },
-    {
-      "t_ms": 21348.3,
-      "tick": 800,
-      "interval_ms": 397.8,
-      "area": "tunnels"
-    },
-    {
-      "t_ms": 21740.7,
-      "tick": 808,
-      "interval_ms": 392.7,
-      "area": "tunnels"
+      "kind": "loading",
+      "start_t_ms": 0.3,
+      "end_t_ms": 12536.7,
+      "duration_ms": 12536.4,
+      "open": false,
+      "pages": 1,
+      "since_navigation_ms": 23336,
+      "note": "recording started during it"
     }
   ],
-  "totals": {
-    "evidence": {
-      "photos_taken": 0,
-      "photos_hit": 0,
-      "best_photo_score": null,
-      "clues_logged": 0
-    },
-    "economy": {
-      "sales": 0,
-      "revenue": 0,
-      "bounties_paid": 0,
-      "purchases": 0,
-      "spent": 0
-    }
+  "long_tasks": {
+    "supported": true,
+    "count": 95,
+    "total_ms": 33223,
+    "max_ms": 2198,
+    "list": [
+      {
+        "t_ms": 9.2,
+        "duration_ms": 207,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 218.3,
+        "duration_ms": 143,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 362.9,
+        "duration_ms": 143,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 509.1,
+        "duration_ms": 150,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 659.5,
+        "duration_ms": 149,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 816.5,
+        "duration_ms": 148,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 964.8,
+        "duration_ms": 152,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1117.8,
+        "duration_ms": 144,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1262.8,
+        "duration_ms": 150,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1414.1,
+        "duration_ms": 147,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1561.8,
+        "duration_ms": 151,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1714.2,
+        "duration_ms": 158,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 1873,
+        "duration_ms": 150,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2023.9,
+        "duration_ms": 152,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2177.3,
+        "duration_ms": 144,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2322.5,
+        "duration_ms": 140,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2463.7,
+        "duration_ms": 148,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2612.2,
+        "duration_ms": 142,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2755.4,
+        "duration_ms": 145,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 2900.9,
+        "duration_ms": 145,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3046.4,
+        "duration_ms": 146,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3193.4,
+        "duration_ms": 145,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3338.7,
+        "duration_ms": 143,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3483,
+        "duration_ms": 144,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3627.5,
+        "duration_ms": 144,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3772.6,
+        "duration_ms": 154,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 3926.8,
+        "duration_ms": 150,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4077.4,
+        "duration_ms": 143,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4221.5,
+        "duration_ms": 146,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4368.4,
+        "duration_ms": 155,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4524.3,
+        "duration_ms": 153,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 4678.6,
+        "duration_ms": 1076,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 5755,
+        "duration_ms": 168,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 5924.2,
+        "duration_ms": 159,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 6083.3,
+        "duration_ms": 628,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 6712.2,
+        "duration_ms": 601,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 7313.8,
+        "duration_ms": 160,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 7474.7,
+        "duration_ms": 2198,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 9673.5,
+        "duration_ms": 1708,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11382.2,
+        "duration_ms": 165,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11553.3,
+        "duration_ms": 152,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11716,
+        "duration_ms": 148,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 11865.8,
+        "duration_ms": 148,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12053.8,
+        "duration_ms": 173,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12228.6,
+        "duration_ms": 153,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12383.1,
+        "duration_ms": 149,
+        "segment": "loading"
+      },
+      {
+        "t_ms": 12535.8,
+        "duration_ms": 415,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 12951.9,
+        "duration_ms": 409,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 13361.8,
+        "duration_ms": 409,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 13773.6,
+        "duration_ms": 415,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 14190,
+        "duration_ms": 417,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 14609.1,
+        "duration_ms": 417,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 15026.9,
+        "duration_ms": 420,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 15449.1,
+        "duration_ms": 423,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 15873.2,
+        "duration_ms": 415,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 16290.3,
+        "duration_ms": 422,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 16713.1,
+        "duration_ms": 413,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 17128.1,
+        "duration_ms": 423,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 17551.9,
+        "duration_ms": 425,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 17979.3,
+        "duration_ms": 450,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 18430.1,
+        "duration_ms": 445,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 18876.4,
+        "duration_ms": 453,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 19330.3,
+        "duration_ms": 460,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 19791.4,
+        "duration_ms": 535,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 20327.6,
+        "duration_ms": 464,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 20792.8,
+        "duration_ms": 480,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 21273.9,
+        "duration_ms": 521,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 21795.2,
+        "duration_ms": 478,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 22274.1,
+        "duration_ms": 532,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 22806.8,
+        "duration_ms": 468,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 23275.4,
+        "duration_ms": 462,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 23738.2,
+        "duration_ms": 459,
+        "segment": "descent_stair"
+      },
+      {
+        "t_ms": 24198.6,
+        "duration_ms": 449,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 24648,
+        "duration_ms": 384,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 25033.8,
+        "duration_ms": 364,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 25397.9,
+        "duration_ms": 374,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 25772.7,
+        "duration_ms": 365,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 26139.8,
+        "duration_ms": 371,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 26511.3,
+        "duration_ms": 414,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 26926.9,
+        "duration_ms": 380,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 27307.8,
+        "duration_ms": 429,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 27738.4,
+        "duration_ms": 384,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 28123.2,
+        "duration_ms": 417,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 28541.4,
+        "duration_ms": 399,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 28941.5,
+        "duration_ms": 405,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 29347.5,
+        "duration_ms": 397,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 29746.3,
+        "duration_ms": 397,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 30143.7,
+        "duration_ms": 417,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 30562.3,
+        "duration_ms": 377,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 30939.7,
+        "duration_ms": 387,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 31326.9,
+        "duration_ms": 381,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 31708.9,
+        "duration_ms": 441,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 32151.3,
+        "duration_ms": 422,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 32574,
+        "duration_ms": 399,
+        "segment": "mural"
+      },
+      {
+        "t_ms": 32974.7,
+        "duration_ms": 423,
+        "segment": "mural"
+      }
+    ]
+  },
+  "machine": {
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.36 Safari/537.36",
+    "gpu_renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "gpu_vendor": "Google Inc. (Google)",
+    "gpu_note": null,
+    "screen_width_css_px": 1280,
+    "screen_height_css_px": 720,
+    "viewport_width_css_px": 1280,
+    "viewport_height_css_px": 720,
+    "device_pixel_ratio": 1,
+    "hardware_concurrency": 4,
+    "device_memory_gb": 16,
+    "refresh_rate_estimate_hz": null,
+    "refresh_rate_method": "fastest steady frame cadence: 10th percentile of intervals under 50 ms (reads low if the game never reaches the display rate)"
   },
   "event_counts": {
     "recording_started": 1,
-    "segment_change": 1,
-    "stall": 53
+    "attempt-start": 1,
+    "segment_change": 2,
+    "place-found": 1
   },
-  "assertions": [
-    {
-      "id": "frames_recorded",
-      "status": "pass"
-    },
-    {
-      "id": "gpu_budget",
-      "status": "not_evaluated",
-      "reason": "unsupported"
-    }
-  ],
-  "verdict": "INCOMPLETE: 0.4 min of 15 min; not reached: pump room, grate, exit (failing so far: 53 stalls >100 ms (mural 511 ms, mural 495 ms, mural 484 ms, +50 more); p95 17.3 ms; p99 interval 511.3 ms; 100% missed intervals)",
+  "verdict": "INCOMPLETE: 0.4 min of 15 min; not reached: pump_room_reveal, grate, exit (failing so far: 50 stalls >100 ms (descent_stair 537 ms, descent_stair 530 ms, descent_stair 521 ms, +47 more); p95 21.9 ms; p99 interval 536.7 ms; 100% missed intervals)",
   "gate_60hz": {
+    "status": "INCOMPLETE",
+    "reasons": [
+      "0.4 min of 15 min",
+      "not reached: pump_room_reveal, grate, exit",
+      "50 stalls >100 ms (descent_stair 537 ms, descent_stair 530 ms, descent_stair 521 ms, +47 more)",
+      "p95 21.9 ms",
+      "p99 interval 536.7 ms",
+      "100% missed intervals"
+    ],
+    "stats": {
+      "frames": 50,
+      "p95_work_ms": 21.9,
+      "work_source": "cpu_frame_work",
+      "p99_interval_ms": 536.7,
+      "missed_pct": 100,
+      "stalls": 50,
+      "worst_ms": 536.7,
+      "duration_ms": 21017
+    },
+    "areas": {
+      "descent_stair": {
+        "frames": 26,
+        "p95_work_ms": 21,
+        "p99_interval_ms": 536.7,
+        "worst_ms": 536.7
+      },
+      "mural": {
+        "frames": 24,
+        "p95_work_ms": 21.9,
+        "p99_interval_ms": 460.9,
+        "worst_ms": 460.9
+      }
+    },
+    "stalls": [
+      {
+        "area": "descent_stair",
+        "interval_ms": 536.7
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 529.8
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 520.9
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 481.8
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 481.3
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 469
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 464.9
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 462.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 460.9
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 460.6
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 454.3
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 451
+      },
+      {
+        "area": "mural",
+        "interval_ms": 448.8
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 445.8
+      },
+      {
+        "area": "mural",
+        "interval_ms": 442.2
+      },
+      {
+        "area": "mural",
+        "interval_ms": 430.8
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 427.7
+      },
+      {
+        "area": "mural",
+        "interval_ms": 424.9
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 423.8
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 423.5
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 422.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 422.5
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 422.4
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 419.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 418.9
+      },
+      {
+        "area": "mural",
+        "interval_ms": 418.8
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 417.5
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 417.4
+      },
+      {
+        "area": "mural",
+        "interval_ms": 416.1
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 416
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 415.5
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 415.3
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 412.2
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 410
+      },
+      {
+        "area": "mural",
+        "interval_ms": 406.2
+      },
+      {
+        "area": "mural",
+        "interval_ms": 401
+      },
+      {
+        "area": "mural",
+        "interval_ms": 399.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 399.2
+      },
+      {
+        "area": "mural",
+        "interval_ms": 396.8
+      },
+      {
+        "area": "mural",
+        "interval_ms": 386.8
+      },
+      {
+        "area": "mural",
+        "interval_ms": 386.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 384.4
+      },
+      {
+        "area": "mural",
+        "interval_ms": 382.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 380.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 377.6
+      },
+      {
+        "area": "mural",
+        "interval_ms": 374.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 371.1
+      },
+      {
+        "area": "mural",
+        "interval_ms": 367.5
+      },
+      {
+        "area": "mural",
+        "interval_ms": 363.8
+      },
+      {
+        "area": "descent_stair",
+        "interval_ms": 153.3
+      }
+    ],
+    "required_areas": [
+      "descent_stair",
+      "mural",
+      "pump_room_reveal",
+      "grate",
+      "exit"
+    ],
     "gate": {
       "hz": 60,
       "intervalMs": 16.666666666666668,
@@ -426,255 +1571,6 @@
       "stallMs": 100,
       "minRunMs": 900000,
       "minAreaFrames": 60
-    },
-    "status": "INCOMPLETE",
-    "reasons": [
-      "0.4 min of 15 min",
-      "not reached: pump room, grate, exit",
-      "53 stalls >100 ms (mural 511 ms, mural 495 ms, mural 484 ms, +50 more)",
-      "p95 17.3 ms",
-      "p99 interval 511.3 ms",
-      "100% missed intervals"
-    ],
-    "stats": {
-      "frames": 53,
-      "p95_work_ms": 17.3,
-      "work_source": "cpu_frame_work",
-      "p99_interval_ms": 511.3,
-      "missed_pct": 100,
-      "stalls": 53,
-      "worst_ms": 511.3,
-      "duration_ms": 21901
-    },
-    "areas": {
-      "start": {
-        "frames": 17,
-        "p95_work_ms": 18.5,
-        "p99_interval_ms": 472.5,
-        "worst_ms": 472.5
-      },
-      "tunnels": {
-        "frames": 7,
-        "p95_work_ms": 13,
-        "p99_interval_ms": 438.6,
-        "worst_ms": 438.6
-      },
-      "mural": {
-        "frames": 29,
-        "p95_work_ms": 15.9,
-        "p99_interval_ms": 511.3,
-        "worst_ms": 511.3
-      }
-    },
-    "stalls": [
-      {
-        "area": "mural",
-        "interval_ms": 511.3
-      },
-      {
-        "area": "mural",
-        "interval_ms": 494.7
-      },
-      {
-        "area": "mural",
-        "interval_ms": 483.6
-      },
-      {
-        "area": "mural",
-        "interval_ms": 474.3
-      },
-      {
-        "area": "start",
-        "interval_ms": 472.5
-      },
-      {
-        "area": "mural",
-        "interval_ms": 457.3
-      },
-      {
-        "area": "mural",
-        "interval_ms": 455.4
-      },
-      {
-        "area": "mural",
-        "interval_ms": 453.8
-      },
-      {
-        "area": "start",
-        "interval_ms": 451
-      },
-      {
-        "area": "mural",
-        "interval_ms": 449.1
-      },
-      {
-        "area": "mural",
-        "interval_ms": 447.9
-      },
-      {
-        "area": "mural",
-        "interval_ms": 447.5
-      },
-      {
-        "area": "tunnels",
-        "interval_ms": 438.6
-      },
-      {
-        "area": "tunnels",
-        "interval_ms": 438.4
-      },
-      {
-        "area": "mural",
-        "interval_ms": 432.5
-      },
-      {
-        "area": "start",
-        "interval_ms": 428.9
-      },
-      {
-        "area": "start",
-        "interval_ms": 428.6
-      },
-      {
-        "area": "start",
-        "interval_ms": 427.2
-      },
-      {
-        "area": "start",
-        "interval_ms": 425.3
-      },
-      {
-        "area": "start",
-        "interval_ms": 424.2
-      },
-      {
-        "area": "start",
-        "interval_ms": 424
-      },
-      {
-        "area": "start",
-        "interval_ms": 423.9
-      },
-      {
-        "area": "start",
-        "interval_ms": 418.8
-      },
-      {
-        "area": "start",
-        "interval_ms": 418.6
-      },
-      {
-        "area": "start",
-        "interval_ms": 415.7
-      },
-      {
-        "area": "start",
-        "interval_ms": 413.4
-      },
-      {
-        "area": "start",
-        "interval_ms": 412.5
-      },
-      {
-        "area": "start",
-        "interval_ms": 409.4
-      },
-      {
-        "area": "mural",
-        "interval_ms": 405.7
-      },
-      {
-        "area": "mural",
-        "interval_ms": 405.5
-      },
-      {
-        "area": "mural",
-        "interval_ms": 402.1
-      },
-      {
-        "area": "start",
-        "interval_ms": 402
-      },
-      {
-        "area": "mural",
-        "interval_ms": 401.5
-      },
-      {
-        "area": "mural",
-        "interval_ms": 399.7
-      },
-      {
-        "area": "tunnels",
-        "interval_ms": 397.8
-      },
-      {
-        "area": "mural",
-        "interval_ms": 397.5
-      },
-      {
-        "area": "mural",
-        "interval_ms": 397.1
-      },
-      {
-        "area": "tunnels",
-        "interval_ms": 394.2
-      },
-      {
-        "area": "mural",
-        "interval_ms": 393.3
-      },
-      {
-        "area": "tunnels",
-        "interval_ms": 392.7
-      },
-      {
-        "area": "mural",
-        "interval_ms": 391
-      },
-      {
-        "area": "mural",
-        "interval_ms": 390.8
-      },
-      {
-        "area": "tunnels",
-        "interval_ms": 389.1
-      },
-      {
-        "area": "mural",
-        "interval_ms": 386.4
-      },
-      {
-        "area": "tunnels",
-        "interval_ms": 384.7
-      },
-      {
-        "area": "mural",
-        "interval_ms": 382.7
-      },
-      {
-        "area": "mural",
-        "interval_ms": 382.3
-      },
-      {
-        "area": "mural",
-        "interval_ms": 382.1
-      },
-      {
-        "area": "mural",
-        "interval_ms": 381.5
-      },
-      {
-        "area": "mural",
-        "interval_ms": 375.7
-      }
-    ],
-    "required_areas": [
-      "start",
-      "mural",
-      "pump room",
-      "grate",
-      "exit"
-    ],
-    "capture_complete": true
+    }
   }
 }
