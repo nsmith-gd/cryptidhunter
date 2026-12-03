@@ -58,7 +58,7 @@ const SLIDERS = [
 ];
 panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mouse to use this panel; click the game to play.</div>` +
   SLIDERS.map(([k, label, min, max, step]) => `<label>${label}: <span id="tc-v-${k}">${T[k]}</span><input type="range" id="tc-${k}" min="${min}" max="${max}" step="${step}" value="${T[k]}"></label>`).join('') +
-  `<button id="tc-respawn">Respawn it at a vantage</button><button id="tc-fear">Reset fear</button>` +
+  `<button id="tc-respawn">Respawn it at a vantage</button><button id="tc-fear">Reset fear</button><button id="tc-photo">Count first photo taken (it can lunge)</button>` +
   `<div class="ro" id="tc-ro"></div>` +
   `<div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the torch off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
 document.body.append(panel);
@@ -69,6 +69,7 @@ for (const [k] of SLIDERS) {
 }
 panel.querySelector('#tc-respawn').onclick = () => { const v = creature.respawnAtVantage(); L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-respawn', vantage: v || null }); };
 panel.querySelector('#tc-fear').onclick = () => { fear.value = 0; };
+panel.querySelector('#tc-photo').onclick = (e) => { creature.photographed(); e.target.textContent = 'First photo counted: rush it and it lunges'; };
 
 const yn = (b) => (b ? '<span class="yes">yes</span>' : 'no');
 const ro = panel.querySelector('#tc-ro');
@@ -86,6 +87,7 @@ function render() {
     `watching you    ${yn(creature.watching)}\n` +
     `you're in light ${yn(creature.playerInLight)}${creature.playerInLight ? ` · still ${creature.stillTime.toFixed(1)} s` : ''}\n` +
     `torch           ${flashlight.on ? 'on' : 'off'}\n` +
+    `health          ${Math.round(L.health)}${creature.firstPhoto ? '' : ' (no lunges before your first photo)'}\n` +
     `fear            ${Math.round(fear.value)}${fear.reasons?.length ? ' · ' + fear.reasons.join(', ') : ''}\n` +
     `last photo      ${lastGrade()}`;
 }

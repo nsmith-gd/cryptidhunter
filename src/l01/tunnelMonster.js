@@ -79,7 +79,17 @@ export const TUNNEL_MONSTER = {
   lureReach: 5,           // m beyond the light pool's edge it may hold (the edge of the light)
   lureDist: 5.5,          // m from you it holds when lured (closer than its usual bolt distance: you're still and dark)...
   lureBolt: 4,            // m: ...and while lured it only bolts for closeness inside this
-  lureTravel: 45,         // m: it only comes if it can get there this quickly (else it shows itself elsewhere)
+  lureTravel: 45,
+  // Director (cycle 2): threatening, not deadly. Very close, it frightens you even while you look at it...
+  closeRange: 6,          // m
+  closeFear: 3,           // fear per second while it's out this close and in sight (modest)
+  // ...and crowd or rush it at close range (once you have your first photo) and it LUNGES: a short
+  // dash and a swipe at you, then it bolts. A fear spike and a small hit, never lethal (main.js caps it).
+  lungeRange: 7,          // m: rushing it or coming too close inside this sets it off (covers its usual bolt distance)
+  lungeTime: 0.6,         // s of the dash (it connects if you keep coming)
+  lungeSpeed: 7,          // m/s
+  lungeReach: 2.2,        // m: the swipe connects if it gets this close
+  lungeCooldown: 45,      // s between lunges         // m: it only comes if it can get there this quickly (else it shows itself elsewhere)
 };
 
 // #163: the guaranteed beats.
@@ -320,6 +330,22 @@ export function tunnelMonsterBrain(c) {
         c.setState('linger', 'watching you again'); c.lingerLeft = Math.max(c.lingerLeft ?? 0, T.linger); c.flinchLeft = flinchTime();
         return RUN;
       })),
+    // The lunge: a short dash at you, a swipe, then it bolts.
+    seq('Lunging', when('lunging', () => c.state === 'lunge'),
+      act('dash and swipe', () => {
+        c.lungeLeft -= c.dt;
+        c.faceToward(P().x, P().z, c.dt, 12);
+        const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1;
+        if (d > 1.2) {
+          const step = Math.min(T.lungeSpeed * c.dt, d - 1.2);
+          const to = c.agent.grid.sample(c.agent.x + (dx / d) * step, c.agent.z + (dz / d) * step, 0.5);
+          if (to) { c.agent.x = to.x; c.agent.z = to.z; }
+        }
+        if (c.lungeLeft > 0 && d > 1.25) return RUN;
+        const hit = d <= T.lungeReach;
+        log('lunge', { hit, distance: +d.toFixed(1), why: c.lungeWhy });
+        return startle(hit ? 'it struck at you' : 'it lunged at you');
+      })),
     // Out in the open (creeping or lingering): anything careless startles it.
     seq('Spooked', when('out and you are careless', () => {
       if (c.state !== 'creep' && c.state !== 'linger' && c.state !== 'flinch' && c.state !== 'lure') return false;
@@ -330,6 +356,15 @@ export function tunnelMonsterBrain(c) {
       if (!c.spookWhy && c.state === 'flinch' && c.flinchLeft <= 0) c.spookWhy = 'your light';
       return !!c.spookWhy;
     }), act('chitter and bolt', () => {
+      // Crowded or rushed at close range (after your first photo): it lunges at you before it bolts.
+      if (!forgiving() && (c.spookWhy === 'you came too close' || c.spookWhy === 'you rushed it') && c.playerDistance < T.lungeRange
+        && c.clock - (c.lastLunge ?? -Infinity) > T.lungeCooldown) {
+        c.lastLunge = c.clock; c.lungeLeft = T.lungeTime; c.lungeWhy = c.spookWhy;
+        c.agent.path = null; c.agent.stop?.();
+        c.setState('lunge', c.spookWhy);
+        log('lunge-start', { why: c.spookWhy, distance: +c.playerDistance.toFixed(1) });
+        return RUN;
+      }
       if (!forgiving()) return startle(c.spookWhy);
       // #188: no photo yet, so it isn't scared: it backs off a few metres, facing you. If it has backed
       // off enough this showing, it slips quietly back to its den (a withdrawal, not a scare).
@@ -439,7 +474,7 @@ const segDist = (p, a, b) => {
   const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L2)) : 0;
   return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
 };
-const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal']);
+const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff']);
 registerModel('tunnelMonster', buildTunnelMonsterModel);
 
 /**
@@ -567,6 +602,8 @@ export class TunnelMonster {
     this.inView = sees && this.lookingAt(m);
     this.watching = sees && !(this.inView && !((ai.perception.beamLevel ?? 0) > 0));
     this.watchedFor = this.watching ? this.watchedFor + dt : 0;
+    // Very close and in sight: it frightens you even while you look at it (director, cycle 2).
+    this.close = sees && ai.playerDistance < T.closeRange || ai.state === 'lunge';
     if (this.ai.mesh.visible && this.ai.playerDistance < this.closest) { this.closest = this.ai.playerDistance; this.closestWhen = { state: this.ai.state, t: +this.ai.clock.toFixed(1), vantage: this.ai.vantage?.key ?? null }; }
   }
 
