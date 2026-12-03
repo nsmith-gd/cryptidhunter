@@ -11,7 +11,7 @@ export class ProfilerPanel {
     el.id = 'profiler-panel';
     Object.assign(el.style, { position: 'fixed', left: '8px', bottom: '64px', width: '340px', padding: '8px 10px', zIndex: '25',
       background: 'rgba(8,12,16,0.88)', color: '#cfe0d8', font: '11px/1.5 monospace', border: '1px solid #3d5a4e', display: 'none' });
-    el.innerHTML = `<div id="prof-verdict" style="white-space:pre-wrap;font-weight:bold;margin-bottom:4px"></div><div id="prof-stats" style="white-space:pre-wrap"></div>
+    el.innerHTML = `<div id="prof-stats" style="white-space:pre-wrap"></div>
       <div style="margin-top:6px;display:flex;gap:6px">
         <button data-a="rec">Start</button><button data-a="mark">Marker</button><button data-a="export">Export</button></div>
       <div id="prof-msg" style="margin-top:4px;color:#ffd88a"></div>`;
@@ -34,19 +34,12 @@ export class ProfilerPanel {
   toggle(v = !this.visible) { this.visible = v; this.el.style.display = v ? 'block' : 'none'; this.render(); }
 
   render() {
-    const r = this.rec, t = r.domainTotals();
-    // #283: the 60 Hz verdict, live: the same function writes summary.json's verdict.
-    const v = this.lastVerdict = r.verdict();
-    const ve = this.el.querySelector('#prof-verdict');
-    ve.textContent = `60 Hz: ${v.verdict}`;
-    ve.style.color = v.status === 'PASS' ? '#8fe0a0' : v.status === 'FAIL' ? '#ff8a70' : '#ffd88a';
+    const r = this.rec, m = r.metrics(), t = r.domainTotals();
     this.el.querySelector('button[data-a="rec"]').textContent = r.recording ? 'Stop' : 'Start';
     this.el.querySelector('#prof-stats').textContent = [
       `PROFILER (F6)  ${r.recording ? '● REC' : '○ idle'}  ${(r.elapsedMs / 1000).toFixed(1)} s  [${r.segment}]`,
-      // #283: from the live histograms (no sorting of the whole run every half second: that was a hitch of its own)
-      `frames ${v.stats?.frames ?? 0}  work p95 ${v.stats?.p95_work_ms ?? '-'} ms  p99 interval ${v.stats?.p99_interval_ms ?? '-'} ms`,
-      `missed ${v.stats?.missed_pct ?? '-'}%  worst ${v.stats?.worst_ms ?? '-'} ms  stalls >100 ms: ${r.stalls.length}`,
-      `areas: ${Object.entries(v.areas).map(([k, a]) => `${k} ${a.p95_work_ms}`).join(', ') || '-'}`,
+      `frames ${m.frame_interval_ms.count}  p95 ${m.frame_interval_ms.p95 ?? '-'} ms  max ${m.frame_interval_ms.max ?? '-'} ms`,
+      `cpu p95 ${m.cpu_app_ms.p95 ?? '-'} ms   stalls >100 ms: ${m.stalls_over_100ms.count}`,
       `photos ${t.evidence.photos_taken} (best ${t.evidence.best_photo_score ?? '-'})  clues ${t.evidence.clues_logged}`,
       `sales ${t.economy.sales} ($${t.economy.revenue})  bounties ${t.economy.bounties_paid}  buys ${t.economy.purchases}`,
       `events ${r.events.length}${r.droppedEvents ? ` (+${r.droppedEvents} dropped)` : ''}`,

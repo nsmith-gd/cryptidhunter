@@ -7,11 +7,9 @@
 // Timestamps are monotonic milliseconds from recording start (t_ms) plus the authoritative sim tick;
 // wall-clock UTC only in run metadata. Unavailable metrics are explicit (status + null), never faked.
 
-import { verdict60, GATE_60, Hist } from './verdict.js';
-
-export const SCHEMA_VERSION = '1.1.0';   // #283: summary.verdict is the 60 Hz verdict string, summary.gate_60hz its working
+export const SCHEMA_VERSION = '1.0.0';
 export const STALL_MS = 100;            // a frame interval at or above this is a stall
-export const CONTENT_VERSIONS = { summary: '1.1.0', events: '1.0.0', manifest: '1.1.0' };
+export const CONTENT_VERSIONS = { summary: '1.0.0', events: '1.0.0', manifest: '1.0.0' };
 
 /** Sanitize a file-name token: lowercase letters, digits and dashes only. */
 export function token(v, fallback = 'na') {
@@ -33,16 +31,11 @@ export class ProfilingRecorder {
   /**
    * @param {object} o { build, gym, scenario, platform, seed, runId?, preset?,
    *   now = () => performance.now(), utc = () => new Date(), getTick = () => 0,
-   *   maxFrames = 72000 (20 min at 60 Hz), maxEvents = 20000,
-   *   requiredAreas = [] (#283: area names a complete run must reach), overhead = null (#283: the measured cost of
-   *   profiling, written into the manifest) }
+   *   maxFrames = 36000 (10 min at 60 Hz), maxEvents = 20000 }
    */
   constructor({ build = 'dev', gym = 'none', scenario = 'none', platform = 'desktop', seed = 0, runId = null, preset = 'summary',
-    now = () => performance.now(), utc = () => new Date(), getTick = () => 0, maxFrames = 72000, maxEvents = 20000,
-    requiredAreas = [], overhead = null } = {}) {
+    now = () => performance.now(), utc = () => new Date(), getTick = () => 0, maxFrames = 36000, maxEvents = 20000 } = {}) {
     this.meta = { build, gym, scenario, platform, seed, preset };
-    this.requiredAreas = requiredAreas; this.overhead = overhead;
-    this.selfMs = 0; this.selfCalls = 0;   // #283: time spent inside frame() itself (the recorder's own per-frame cost)
     this.runId = runId ?? `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
     this.now = now; this.utc = utc; this.getTick = getTick;
     this.maxFrames = maxFrames; this.maxEvents = maxEvents;
@@ -53,9 +46,6 @@ export class ProfilingRecorder {
     this.recording = false;
     this.startedAt = null; this.startedUtc = null; this.stoppedAt = null;
     this.frames = new Float32Array(this.maxFrames); this.cpu = new Float32Array(this.maxFrames);
-    this.areaOf = new Uint8Array(this.maxFrames); this.areaNames = ['unnamed']; this.areaIndex = new Map([['unnamed', 0]]);
-    this.hists = new Map(); this.activeTotalMs = 0;   // #283: per-area work and interval histograms, kept live
-    this.selfMs = 0; this.selfCalls = 0;
     this.frameCount = 0; this.frameWrites = 0; this.cpuSeen = false;
     this.stalls = []; this.events = []; this.droppedEvents = 0; this.nextEventId = 1;
     this.segment = 'active'; this.gaps = 0;
@@ -89,35 +79,20 @@ export class ProfilingRecorder {
     this.segment = name;
   }
 
-  /** One rendered frame: interval since the previous frame, (optionally) CPU work time and the area it was in. */
-  frame(intervalMs, cpuMs = null, area = null) {
+  /** One rendered frame: interval since the previous frame and (optionally) CPU work time. */
+  frame(intervalMs, cpuMs = null) {
     if (!this.recording || !Number.isFinite(intervalMs) || intervalMs < 0) return;
     if (this.segment !== 'active') return;   // only active gameplay counts toward frame statistics
-    const t0 = this.now();
     const i = this.frameWrites % this.maxFrames;
     this.frames[i] = intervalMs;
     this.cpu[i] = Number.isFinite(cpuMs) ? cpuMs : NaN;
-    let a = 0;
-    if (area) { a = this.areaIndex.get(area); if (a === undefined && this.areaNames.length < 255) { a = this.areaNames.length; this.areaNames.push(area); this.areaIndex.set(area, a); } a ??= 0; }
-    this.areaOf[i] = a;
-    const an = this.areaNames[a];
-    let h = this.hists.get(an); if (!h) this.hists.set(an, h = { work: new Hist(), interval: new Hist(), hasWork: false });
-    h.interval.add(intervalMs); if (Number.isFinite(cpuMs)) { h.work.add(cpuMs); h.hasWork = true; } else h.work.add(intervalMs);
-    this.activeTotalMs += intervalMs;
     if (Number.isFinite(cpuMs)) this.cpuSeen = true;
     this.frameWrites++;
     this.frameCount = Math.min(this.frameWrites, this.maxFrames);
     if (intervalMs >= STALL_MS) {
-      this.stalls.push({ t_ms: this.tMs(), tick: this.getTick(), interval_ms: round(intervalMs), area: this.areaNames[a] });
-      this.event('stall', { system_id: 'P02', data: { interval_ms: round(intervalMs), area: this.areaNames[a] } });
+      this.stalls.push({ t_ms: this.tMs(), tick: this.getTick(), interval_ms: round(intervalMs) });
+      this.event('stall', { system_id: 'P02', data: { interval_ms: round(intervalMs) } });
     }
-    this.selfMs += this.now() - t0; this.selfCalls++;
-  }
-
-  /** #283 The 60 Hz verdict on the frames so far (the same line the F6 panel shows and summary.json carries). */
-  verdict() {
-    return verdict60({ hists: this.hists, stalls: this.stalls, durationMs: this.activeTotalMs, required: this.requiredAreas,
-      crashed: this.counts.crash ?? 0, contextLost: this.counts.context_lost ?? 0 });
   }
 
   /** A structured domain event (evidence, economy, session...). Returns its run-scoped id. */
@@ -183,7 +158,7 @@ export class ProfilingRecorder {
   }
 
   summary() {
-    const metrics = this.metrics(), v = this.verdict();
+    const metrics = this.metrics();
     const complete = this.droppedEvents === 0 && this.frameWrites <= this.maxFrames;
     const enough = metrics.frame_interval_ms.count > 0;
     return {
@@ -209,9 +184,7 @@ export class ProfilingRecorder {
         { id: 'frames_recorded', status: enough ? 'pass' : 'fail' },
         { id: 'gpu_budget', status: 'not_evaluated', reason: 'unsupported' },
       ],
-      verdict: v.verdict,
-      gate_60hz: { gate: GATE_60, status: v.status, reasons: v.reasons, stats: v.stats, areas: v.areas, stalls: v.stall_list, required_areas: this.requiredAreas,
-        capture_complete: complete },
+      verdict: !enough ? 'invalid' : complete ? 'incomplete_performance_coverage' : 'truncated',
     };
   }
 
@@ -221,13 +194,6 @@ export class ProfilingRecorder {
     const events = this.events.map((e) => JSON.stringify(e)).join('\n') + (this.events.length ? '\n' : '');
     const manifest = JSON.stringify({
       schema_version: SCHEMA_VERSION, run_id: this.runId, base_name: this.baseName, exported_utc: this.utc().toISOString(),
-      verdict: JSON.parse(summary).verdict,
-      // #283: what profiling costs. measured: the on/off comparison of a fixed tunnel walk (tools/check-t283.mjs);
-      // this_run: the recorder's own time inside its per-frame call on this run.
-      profiling_overhead: {
-        measured: this.overhead,
-        this_run: { frame_calls: this.selfCalls, total_ms: round(this.selfMs, 2), per_frame_us: this.selfCalls ? round(this.selfMs / this.selfCalls * 1000, 2) : null },
-      },
       files: [
         { name: `${this.baseName}.summary.json`, role: 'summary.json', content_version: CONTENT_VERSIONS.summary, records: 1, bytes: summary.length },
         { name: `${this.baseName}.events.jsonl`, role: 'events.jsonl', content_version: CONTENT_VERSIONS.events, records: this.events.length, bytes: events.length,

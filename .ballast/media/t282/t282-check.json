@@ -1,0 +1,68 @@
+{
+  "zip": "cryptozoology_build-589-ab8b4b5-2026-12-03-23-17-utc_l01_tunnel_desktop_101_mx86huii-3xo6.zip",
+  "runIdKeptAcrossRetry": true,
+  "pagesAfterRetry": 2,
+  "recordingAfterRetry": true,
+  "segmentsSeen": {
+    "before_click": "loading",
+    "start": "descent_stair",
+    "just_after_walking_off": "collapse",
+    "mural": "mural",
+    "gallery": "gallery",
+    "pump_room": "pump_room_reveal",
+    "culvert": "culvert_cold",
+    "grate": "grate",
+    "exit": "exit",
+    "paused": "paused_hidden",
+    "after_blackout": "retry",
+    "after_reload": "retry",
+    "after_retry_control": "descent_stair"
+  },
+  "transitions": [
+    "loading 12365.6 ms",
+    "collapse 1099.2 ms",
+    "retry 20664.9 ms"
+  ],
+  "areas": {
+    "descent_stair": 19,
+    "mural": 6,
+    "gallery": 8,
+    "pump_room_reveal": 6,
+    "culvert_cold": 7,
+    "grate": 6,
+    "exit": 7,
+    "chase": 0
+  },
+  "complete": true,
+  "incomplete": [],
+  "stalls": 165,
+  "inPlayP95": 560.7,
+  "missed60": 96.63,
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "refresh": null,
+  "manifestFiles": [
+    "summary.json:1",
+    "events.jsonl:22",
+    "manifest.json:1"
+  ],
+  "events": 22,
+  "eventIdsUnique": true,
+  "eventTypes": [
+    "recording_started",
+    "attempt-start",
+    "segment_change",
+    "place-found",
+    "death",
+    "recording_resumed"
+  ],
+  "errors": [],
+  "plainReload": {
+    "sameRun": true,
+    "interruptions": [
+      {
+        "t_ms": 68183.8,
+        "reason": "the page was reloaded or the tab closed and restored outside a retry"
+      }
+    ]
+  }
+}

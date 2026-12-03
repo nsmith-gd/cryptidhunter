@@ -67,7 +67,7 @@ export function histsFromFrames(frames) {
  * stalls: [{ interval_ms, area? }] (taken from frames when omitted). required: area names a full run must reach.
  * Returns { verdict, status, reasons, incomplete, stats, areas }.
  */
-export function verdict60({ frames = null, hists = null, stalls = null, durationMs = 0, required = [], crashed = 0, contextLost = 0, gate = GATE_60 } = {}) {
+export function verdict60({ frames = null, hists = null, stalls = null, durationMs = 0, required = [], crashed = 0, contextLost = 0, gate = GATE_60, extraIncomplete = [] } = {}) {
   const fails = [], incomplete = [];
   if (crashed) fails.push(crashed > 1 ? `${crashed} crashes` : 'crashed');
   if (contextLost) fails.push(contextLost > 1 ? `GPU context lost ${contextLost} times` : 'GPU context lost');
@@ -106,6 +106,7 @@ export function verdict60({ frames = null, hists = null, stalls = null, duration
   if (durationMs < gate.minRunMs) incomplete.push(`${fmtMin(durationMs)} of ${fmtMin(gate.minRunMs)}`);
   const missing = required.filter((a) => !H.has(a));
   if (missing.length) incomplete.push(`not reached: ${missing.join(', ')}`);
+  incomplete.push(...extraIncomplete);   // the recording's own gaps (an interrupted page, dropped frames)
 
   const stats = { frames: all.interval.count, p95_work_ms: p95All, work_source: usingWork ? 'cpu_frame_work' : 'frame_interval', p99_interval_ms: p99,
     missed_pct: Math.round(missed * 100) / 100, stalls: st.length, worst_ms: r1(all.interval.max), duration_ms: Math.round(durationMs) };
@@ -114,4 +115,44 @@ export function verdict60({ frames = null, hists = null, stalls = null, duration
   else if (fails.length) { status = 'FAIL'; verdict = `FAIL: ${fails.join('; ')}`; }
   else { status = 'PASS'; verdict = 'PASS'; }
   return { verdict, status, reasons: [...incomplete, ...fails], incomplete: incomplete.length > 0, stats, areas, stall_list: st.slice(0, 50).map((s) => ({ area: s.area ?? 'unnamed', interval_ms: r1(s.interval_ms) })) };
+}
+
+/**
+ * The verdict kept live on a FrameRecorder (src/profiler/frameRecorder.js): every frame it has written since the
+ * last update() goes into per-segment histograms, so the whole run is judged even after the oldest frames leave
+ * the recorder's ring. update() is cheap (only new frames); call it about once a second and before reading.
+ * Frames in play segments only (rec.playSegments); work = CPU in update + render that frame.
+ */
+export class LiveVerdict {
+  constructor(rec, { required = [], gate = GATE_60 } = {}) {
+    this.rec = rec; this.required = required; this.gate = gate;
+    this.hists = new Map(); this.seen = 0; this.playMs = 0; this.lost = 0;
+  }
+  update() {
+    const r = this.rec, end = r.writes;
+    let from = this.seen;
+    if (end - from > r.maxFrames) { this.lost += end - from - r.maxFrames; from = end - r.maxFrames; }   // only if not updated for a whole ring
+    for (let w = from; w < end; w++) {
+      const i = w % r.maxFrames, seg = r.segments[r.seg[i]];
+      if (!r.playSegments.has(seg)) continue;
+      let h = this.hists.get(seg);
+      if (!h) this.hists.set(seg, h = { work: new Hist(), interval: new Hist(), hasWork: true });
+      const iv = r.interval[i];
+      h.interval.add(iv); h.work.add(r.update[i] + r.render[i]);
+      this.playMs += iv;
+    }
+    this.seen = end;
+  }
+  /** { verdict, status, reasons, stats, areas, stall_list } over the whole run so far. */
+  result() {
+    this.update();
+    // The recording's own gaps: a page that went away outside a retry. (Frames that left the ring were already
+    // judged, so a long run's truncation doesn't count here.)
+    const extraIncomplete = (this.rec.interruptions ?? []).map((x) => `interrupted (${x.reason})`);
+    const r = this.rec, count = (t) => r.events.reduce((n, e) => n + (e.type === t ? 1 : 0), 0);
+    const stalls = r.stalls.filter((s) => r.playSegments.has(s.segment)).map((s) => ({ interval_ms: s.interval_ms, area: s.segment }));
+    const v = verdict60({ hists: this.hists, stalls, durationMs: this.playMs, required: this.required, crashed: count('crash'), contextLost: count('context_lost'), gate: this.gate, extraIncomplete });
+    if (this.lost) v.frames_not_judged = this.lost;
+    return v;
+  }
 }

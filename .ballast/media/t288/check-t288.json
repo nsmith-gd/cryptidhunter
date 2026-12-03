@@ -1,0 +1,1439 @@
+{
+ "results": [
+  "PASS pump room: a guaranteed window within 150 s of the reveal, in sight, 10-25 m {\"t\":28.73,\"type\":\"creature-showing\",\"vantage\":\"pump-passage\",\"light\":\"work lamp\",\"how\":\"coming out\",\"distance\":22.9,\"window\":1,\"sinceReveal\":26.7,\"sinceLast\":26.7,\"guaranteed\":true,\"inSight\":true,\"since\":26.4}",
+  "PASS pump room: after two torch scares it is still back in clear view within about 3 min {\"scares\":2,\"back\":104.3}",
+  "PASS pump room: never gone deep while windows were owed {\"scares\":0,\"owedScares\":0}",
+  "PASS heron junction: a guaranteed window within 150 s of the reveal, in sight, 10-25 m {\"t\":132.03,\"type\":\"creature-showing\",\"vantage\":\"floor-spot\",\"light\":\"dark\",\"how\":\"due\",\"distance\":12,\"window\":1,\"sinceReveal\":130,\"sinceLast\":130,\"guaranteed\":true,\"inSight\":true,\"since\":129.7}",
+  "PASS heron junction: after two torch scares it is still back in clear view within about 3 min {\"scares\":0,\"back\":129.7}",
+  "PASS heron junction: never gone deep while windows were owed {\"scares\":0,\"owedScares\":0}",
+  "PASS east passage: a guaranteed window within 150 s of the reveal, in sight, 10-25 m {\"t\":21.68,\"type\":\"creature-showing\",\"vantage\":\"east-gallery\",\"light\":\"work lamp\",\"how\":\"coming out\",\"distance\":20,\"window\":1,\"sinceReveal\":19.7,\"sinceLast\":19.7,\"guaranteed\":true,\"inSight\":true,\"since\":19.3}",
+  "PASS east passage: after two torch scares it is still back in clear view within about 3 min {\"scares\":5,\"back\":103.5}",
+  "PASS east passage: never gone deep while windows were owed {\"scares\":0,\"owedScares\":0}",
+  "PASS lower junction: a guaranteed window within 150 s of the reveal, in sight, 10-25 m {\"t\":132.03,\"type\":\"creature-showing\",\"vantage\":\"floor-spot\",\"light\":\"dark\",\"how\":\"due\",\"distance\":12,\"window\":1,\"sinceReveal\":130,\"sinceLast\":130,\"guaranteed\":true,\"inSight\":true,\"since\":129.7}",
+  "PASS lower junction: after two torch scares it is still back in clear view within about 3 min {\"scares\":2,\"back\":259.7}",
+  "PASS lower junction: never gone deep while windows were owed {\"scares\":0,\"owedScares\":0}",
+  "PASS the grate: light on it with the torch off is at least 0.45 {\"light\":1,\"lightRig\":140,\"dist\":15,\"photo\":{\"result\":\"HIT\",\"reason\":\"in frame\",\"distance\":15,\"quality\":{\"C\":1,\"I\":0.518,\"K\":1,\"P\":1,\"integrity\":1,\"Q\":83,\"light\":1,\"steadiness\":1,\"problems\":[\"Too small in the frame: get closer or zoom in\"],\"diagnostic\":false}}}",
+  "PASS the grate: a photo of it from 15 m, torch off, grades 2 or better {\"result\":\"HIT\",\"reason\":\"in frame\",\"distance\":15,\"quality\":{\"C\":1,\"I\":0.518,\"K\":1,\"P\":1,\"integrity\":1,\"Q\":83,\"light\":1,\"steadiness\":1,\"problems\":[\"Too small in the frame: get closer or zoom in\"],\"diagnostic\":false},\"grade\":4}"
+ ],
+ "runs": {
+  "pump room": {
+   "tr": [
+    {
+     "t": 2.02,
+     "type": "creature-cue",
+     "cue": "reveal",
+     "clip": "wheel-reveal/breath-creak",
+     "dist": 122.9,
+     "pan": -0.98,
+     "behind": true,
+     "since": -0.3
+    },
+    {
+     "t": 2.02,
+     "type": "creature-reveal",
+     "distance": 122.9,
+     "plan": "east-gallery",
+     "since": -0.3
+    },
+    {
+     "t": 2.35,
+     "type": "creature-watching",
+     "distance": 4.6,
+     "inView": false,
+     "since": 0
+    },
+    {
+     "t": 8.03,
+     "type": "creature-reveal-gone",
+     "drivenOff": false,
+     "since": 5.7
+    },
+    {
+     "t": 8.03,
+     "type": "creature-watch-ended",
+     "distance": 4.6,
+     "inView": false,
+     "since": 5.7
+    },
+    {
+     "t": 21.67,
+     "type": "creature-emerging",
+     "vantage": "pump-passage",
+     "since": 19.3
+    },
+    {
+     "t": 28.73,
+     "type": "creature-showing",
+     "vantage": "pump-passage",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 22.9,
+     "window": 1,
+     "sinceReveal": 26.7,
+     "sinceLast": 26.7,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 26.4
+    },
+    {
+     "t": 28.73,
+     "type": "creature-cue",
+     "cue": "flinch",
+     "clip": "flinch/hiss-spit",
+     "dist": 23,
+     "pan": 0,
+     "behind": false,
+     "since": 26.4
+    },
+    {
+     "t": 28.73,
+     "type": "creature-flinch",
+     "distance": 22.9,
+     "since": 26.4
+    },
+    {
+     "t": 31.52,
+     "type": "creature-backed-off",
+     "why": "your light",
+     "distance": 22.9,
+     "backOffs": 1,
+     "since": 29.2
+    },
+    {
+     "t": 34.83,
+     "type": "creature-backed-off",
+     "why": "your light",
+     "distance": 25.9,
+     "backOffs": 2,
+     "since": 32.5
+    },
+    {
+     "t": 82.32,
+     "type": "creature-slipped-away",
+     "lingered": 45.9,
+     "since": 80
+    },
+    {
+     "t": 99.57,
+     "type": "creature-emerging",
+     "vantage": "pump-passage",
+     "since": 97.2
+    },
+    {
+     "t": 106.62,
+     "type": "creature-showing",
+     "vantage": "pump-passage",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 22.9,
+     "window": 2,
+     "sinceReveal": 104.6,
+     "sinceLast": 77.9,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 104.3
+    },
+    {
+     "t": 156.7,
+     "type": "creature-slipped-away",
+     "lingered": 46.7,
+     "since": 154.4
+    },
+    {
+     "t": 176.17,
+     "type": "creature-emerging",
+     "vantage": "pump-passage",
+     "since": 173.8
+    },
+    {
+     "t": 183.23,
+     "type": "creature-showing",
+     "vantage": "pump-passage",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 22.9,
+     "window": 3,
+     "sinceReveal": 181.2,
+     "sinceLast": 76.6,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 180.9
+    },
+    {
+     "t": 233.32,
+     "type": "creature-slipped-away",
+     "lingered": 46.7,
+     "since": 231
+    },
+    {
+     "t": 255.93,
+     "type": "creature-emerging",
+     "vantage": "pump-passage",
+     "since": 253.6
+    },
+    {
+     "t": 262.98,
+     "type": "creature-showing",
+     "vantage": "pump-passage",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 22.9,
+     "window": 4,
+     "sinceReveal": 261,
+     "sinceLast": 79.8,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 260.6
+    },
+    {
+     "t": 313.08,
+     "type": "creature-slipped-away",
+     "lingered": 46.7,
+     "since": 310.7
+    }
+   ],
+   "scares": 0,
+   "owedScares": 0,
+   "windows": 4,
+   "grate": false,
+   "state": "den"
+  },
+  "heron junction": {
+   "tr": [
+    {
+     "t": 2.02,
+     "type": "creature-cue",
+     "cue": "reveal",
+     "clip": "wheel-reveal/breath-creak",
+     "dist": 122.9,
+     "pan": -0.98,
+     "behind": true,
+     "since": -0.3
+    },
+    {
+     "t": 2.02,
+     "type": "creature-reveal",
+     "distance": 122.9,
+     "plan": "east-gallery",
+     "since": -0.3
+    },
+    {
+     "t": 8.03,
+     "type": "creature-reveal-gone",
+     "drivenOff": false,
+     "since": 5.7
+    },
+    {
+     "t": 64.85,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 62.5
+    },
+    {
+     "t": 64.85,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 86.3,
+     "seconds": 2.5,
+     "ignoredBefore": 0,
+     "since": 62.5
+    },
+    {
+     "t": 64.87,
+     "type": "creature-watching",
+     "distance": 7,
+     "inView": false,
+     "since": 62.5
+    },
+    {
+     "t": 67.37,
+     "type": "creature-bluff-charge",
+     "distance": 7,
+     "ignored": 1,
+     "since": 65
+    },
+    {
+     "t": 68.75,
+     "type": "creature-swipe",
+     "distance": 2.2,
+     "ignored": 1,
+     "chance": 0.2,
+     "since": 66.4
+    },
+    {
+     "t": 69.22,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 66.9
+    },
+    {
+     "t": 109.87,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 107.5
+    },
+    {
+     "t": 109.87,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 74.6,
+     "seconds": 2.5,
+     "ignoredBefore": 1,
+     "since": 107.5
+    },
+    {
+     "t": 109.88,
+     "type": "creature-watching",
+     "distance": 9,
+     "inView": false,
+     "since": 107.5
+    },
+    {
+     "t": 112.38,
+     "type": "creature-bluff-charge",
+     "distance": 9,
+     "ignored": 2,
+     "since": 110
+    },
+    {
+     "t": 114.05,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 2,
+     "swipeIn": 135,
+     "since": 111.7
+    },
+    {
+     "t": 114.05,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 111.7
+    },
+    {
+     "t": 132.03,
+     "type": "creature-emerging",
+     "vantage": "floor-spot",
+     "why": "window due",
+     "since": 129.7
+    },
+    {
+     "t": 132.03,
+     "type": "creature-showing",
+     "vantage": "floor-spot",
+     "light": "dark",
+     "how": "due",
+     "distance": 12,
+     "window": 1,
+     "sinceReveal": 130,
+     "sinceLast": 130,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 129.7
+    },
+    {
+     "t": 132.05,
+     "type": "creature-cue",
+     "cue": "flinch",
+     "clip": "flinch/hiss-spit",
+     "dist": 12.1,
+     "pan": 0,
+     "behind": false,
+     "since": 129.7
+    },
+    {
+     "t": 132.05,
+     "type": "creature-flinch",
+     "distance": 12,
+     "since": 129.7
+    },
+    {
+     "t": 132.05,
+     "type": "creature-watching",
+     "distance": 12,
+     "inView": true,
+     "since": 129.7
+    },
+    {
+     "t": 134.83,
+     "type": "creature-bluff-warning",
+     "trigger": "cornered",
+     "distance": 12,
+     "seconds": 2.5,
+     "ignoredBefore": 2,
+     "since": 132.5
+    },
+    {
+     "t": 134.85,
+     "type": "creature-watch-ended",
+     "distance": 12,
+     "inView": true,
+     "since": 132.5
+    },
+    {
+     "t": 137.35,
+     "type": "creature-bluff-charge",
+     "distance": 12,
+     "ignored": 3,
+     "since": 135
+    },
+    {
+     "t": 139.4,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 3,
+     "swipeIn": 109,
+     "since": 137.1
+    },
+    {
+     "t": 179.85,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 177.5
+    },
+    {
+     "t": 179.85,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 74.6,
+     "seconds": 2.5,
+     "ignoredBefore": 3,
+     "since": 177.5
+    },
+    {
+     "t": 179.87,
+     "type": "creature-watching",
+     "distance": 10,
+     "inView": false,
+     "since": 177.5
+    },
+    {
+     "t": 182.37,
+     "type": "creature-bluff-charge",
+     "distance": 10,
+     "ignored": 4,
+     "since": 180
+    },
+    {
+     "t": 184.17,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 4,
+     "swipeIn": 65,
+     "since": 181.8
+    },
+    {
+     "t": 184.17,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 181.8
+    },
+    {
+     "t": 224.87,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 222.5
+    },
+    {
+     "t": 224.87,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 52.1,
+     "seconds": 2.5,
+     "ignoredBefore": 4,
+     "since": 222.5
+    },
+    {
+     "t": 224.88,
+     "type": "creature-watching",
+     "distance": 7,
+     "inView": false,
+     "since": 222.5
+    },
+    {
+     "t": 227.38,
+     "type": "creature-bluff-charge",
+     "distance": 7,
+     "ignored": 5,
+     "since": 225
+    },
+    {
+     "t": 228.77,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 5,
+     "swipeIn": 20,
+     "since": 226.4
+    },
+    {
+     "t": 228.77,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 226.4
+    },
+    {
+     "t": 267.87,
+     "type": "creature-emerging",
+     "vantage": "floor-spot",
+     "why": "window due",
+     "since": 265.5
+    },
+    {
+     "t": 267.87,
+     "type": "creature-showing",
+     "vantage": "floor-spot",
+     "light": "dark",
+     "how": "due",
+     "distance": 17,
+     "window": 2,
+     "sinceReveal": 265.9,
+     "sinceLast": 135.8,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 265.5
+    },
+    {
+     "t": 267.88,
+     "type": "creature-cue",
+     "cue": "flinch",
+     "clip": "flinch/hiss-spit",
+     "dist": 17.1,
+     "pan": 0,
+     "behind": false,
+     "since": 265.5
+    },
+    {
+     "t": 267.88,
+     "type": "creature-flinch",
+     "distance": 17,
+     "since": 265.5
+    },
+    {
+     "t": 267.88,
+     "type": "creature-watching",
+     "distance": 17,
+     "inView": true,
+     "since": 265.5
+    },
+    {
+     "t": 270.67,
+     "type": "creature-bluff-warning",
+     "trigger": "cornered",
+     "distance": 17,
+     "seconds": 2.5,
+     "ignoredBefore": 5,
+     "since": 268.3
+    },
+    {
+     "t": 270.68,
+     "type": "creature-watch-ended",
+     "distance": 17,
+     "inView": true,
+     "since": 268.3
+    },
+    {
+     "t": 273.18,
+     "type": "creature-bluff-charge",
+     "distance": 17,
+     "ignored": 6,
+     "since": 270.8
+    },
+    {
+     "t": 275.7,
+     "type": "creature-swipe",
+     "distance": 2.5,
+     "ignored": 6,
+     "chance": 0.85,
+     "since": 273.4
+    },
+    {
+     "t": 315.68,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 313.3
+    },
+    {
+     "t": 315.68,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 52.1,
+     "seconds": 2.5,
+     "ignoredBefore": 6,
+     "since": 313.3
+    },
+    {
+     "t": 315.7,
+     "type": "creature-watching",
+     "distance": 9,
+     "inView": false,
+     "since": 313.4
+    },
+    {
+     "t": 318.2,
+     "type": "creature-bluff-charge",
+     "distance": 9,
+     "ignored": 7,
+     "since": 315.9
+    },
+    {
+     "t": 319.87,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 7,
+     "swipeIn": 136,
+     "since": 317.5
+    },
+    {
+     "t": 319.87,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 317.5
+    }
+   ],
+   "scares": 0,
+   "owedScares": 0,
+   "windows": 2,
+   "grate": false,
+   "state": "withdraw"
+  },
+  "east passage": {
+   "tr": [
+    {
+     "t": 2.02,
+     "type": "creature-cue",
+     "cue": "reveal",
+     "clip": "wheel-reveal/breath-creak",
+     "dist": 122.9,
+     "pan": -0.98,
+     "behind": true,
+     "since": -0.3
+    },
+    {
+     "t": 2.02,
+     "type": "creature-reveal",
+     "distance": 122.9,
+     "plan": "east-gallery",
+     "since": -0.3
+    },
+    {
+     "t": 7.97,
+     "type": "creature-presence",
+     "source": "creature",
+     "sound": "breath-deep",
+     "mode": "creep",
+     "m": 56,
+     "gain": 0.56,
+     "cut": 1189,
+     "side": "right",
+     "how": "far down the passage",
+     "caption": "slow breathing, far down the passage: right",
+     "at": {
+      "x": 18,
+      "z": -54
+     },
+     "from": {
+      "x": 18,
+      "z": -54
+     },
+     "build": "east-passage",
+     "since": 5.6
+    },
+    {
+     "t": 8.03,
+     "type": "creature-reveal-gone",
+     "drivenOff": false,
+     "since": 5.7
+    },
+    {
+     "t": 14.95,
+     "type": "creature-presence",
+     "source": "creature",
+     "sound": "breath-slow",
+     "mode": "creep",
+     "m": 40,
+     "gain": 0.64,
+     "cut": 1682,
+     "side": "right",
+     "how": "far down the passage",
+     "caption": "slow breathing, far down the passage: right",
+     "at": {
+      "x": 34,
+      "z": -54
+     },
+     "from": {
+      "x": 34,
+      "z": -54
+     },
+     "build": "east-passage",
+     "since": 12.6
+    },
+    {
+     "t": 21.4,
+     "type": "creature-presence",
+     "source": "creature",
+     "sound": "exhale-wet",
+     "mode": "creep",
+     "m": 24,
+     "gain": 0.72,
+     "cut": 2378,
+     "side": "behind you",
+     "how": "down the passage",
+     "caption": "a low wet exhale, down the passage: behind you",
+     "at": {
+      "x": 74,
+      "z": -78
+     },
+     "from": {
+      "x": 74,
+      "z": -78
+     },
+     "build": "east-passage",
+     "since": 19.1
+    },
+    {
+     "t": 21.67,
+     "type": "creature-emerging",
+     "vantage": "east-gallery",
+     "since": 19.3
+    },
+    {
+     "t": 21.68,
+     "type": "creature-showing",
+     "vantage": "east-gallery",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 20,
+     "window": 1,
+     "sinceReveal": 19.7,
+     "sinceLast": 19.7,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 19.3
+    },
+    {
+     "t": 21.68,
+     "type": "creature-cue",
+     "cue": "flinch",
+     "clip": "flinch/hiss-spit",
+     "dist": 20.1,
+     "pan": 0,
+     "behind": false,
+     "since": 19.3
+    },
+    {
+     "t": 21.68,
+     "type": "creature-flinch",
+     "distance": 20,
+     "since": 19.3
+    },
+    {
+     "t": 21.68,
+     "type": "creature-watching",
+     "distance": 20,
+     "inView": true,
+     "since": 19.3
+    },
+    {
+     "t": 24.47,
+     "type": "creature-backed-off",
+     "why": "your light",
+     "distance": 20,
+     "backOffs": 1,
+     "since": 22.1
+    },
+    {
+     "t": 24.53,
+     "type": "creature-watch-ended",
+     "distance": 20,
+     "inView": false,
+     "since": 22.2
+    },
+    {
+     "t": 28.03,
+     "type": "creature-backed-off",
+     "why": "your light",
+     "distance": 23.1,
+     "backOffs": 2,
+     "since": 25.7
+    },
+    {
+     "t": 70.72,
+     "type": "creature-slipped-away",
+     "lingered": 42.7,
+     "since": 68.4
+    },
+    {
+     "t": 73.05,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 70.7
+    },
+    {
+     "t": 73.05,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 20.3,
+     "seconds": 2.5,
+     "ignoredBefore": 0,
+     "since": 70.7
+    },
+    {
+     "t": 73.07,
+     "type": "creature-watching",
+     "distance": 8,
+     "inView": false,
+     "since": 70.7
+    },
+    {
+     "t": 75.57,
+     "type": "creature-bluff-charge",
+     "distance": 8,
+     "ignored": 1,
+     "since": 73.2
+    },
+    {
+     "t": 77.1,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 1,
+     "swipeIn": 0,
+     "since": 74.8
+    },
+    {
+     "t": 77.1,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 74.8
+    },
+    {
+     "t": 105.78,
+     "type": "creature-emerging",
+     "vantage": "east-gallery",
+     "since": 103.4
+    },
+    {
+     "t": 105.8,
+     "type": "creature-showing",
+     "vantage": "east-gallery",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 20,
+     "window": 2,
+     "sinceReveal": 103.8,
+     "sinceLast": 84.1,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 103.5
+    },
+    {
+     "t": 113.72,
+     "type": "creature-backed-off",
+     "why": "you came too close",
+     "distance": 4,
+     "backOffs": 1,
+     "since": 111.4
+    },
+    {
+     "t": 120.9,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 11.6,
+     "seconds": 2.5,
+     "ignoredBefore": 1,
+     "since": 118.6
+    },
+    {
+     "t": 123.42,
+     "type": "creature-bluff-charge",
+     "distance": 11.6,
+     "ignored": 2,
+     "since": 121.1
+    },
+    {
+     "t": 125.42,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 2,
+     "swipeIn": 0,
+     "since": 123.1
+    },
+    {
+     "t": 165.72,
+     "type": "creature-emerging",
+     "vantage": "east-gallery",
+     "since": 163.4
+    },
+    {
+     "t": 165.73,
+     "type": "creature-showing",
+     "vantage": "east-gallery",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 20,
+     "window": 3,
+     "sinceReveal": 163.7,
+     "sinceLast": 59.9,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 163.4
+    },
+    {
+     "t": 168.45,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 15,
+     "seconds": 2.5,
+     "ignoredBefore": 2,
+     "since": 166.1
+    },
+    {
+     "t": 170.97,
+     "type": "creature-bluff-charge",
+     "distance": 15,
+     "ignored": 3,
+     "since": 168.6
+    },
+    {
+     "t": 173.38,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 3,
+     "swipeIn": 0,
+     "since": 171
+    },
+    {
+     "t": 176.98,
+     "type": "creature-drain",
+     "distance": 19.4,
+     "since": 174.6
+    },
+    {
+     "t": 191.68,
+     "type": "creature-emerging",
+     "vantage": "east-gallery",
+     "since": 189.3
+    },
+    {
+     "t": 191.7,
+     "type": "creature-showing",
+     "vantage": "east-gallery",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 20,
+     "window": 4,
+     "sinceReveal": 189.7,
+     "sinceLast": 26,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 189.4
+    },
+    {
+     "t": 199.8,
+     "type": "creature-backed-off",
+     "why": "you came too close",
+     "distance": 4,
+     "backOffs": 1,
+     "since": 197.5
+    },
+    {
+     "t": 213.47,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 11.7,
+     "seconds": 2.5,
+     "ignoredBefore": 3,
+     "since": 211.1
+    },
+    {
+     "t": 215.98,
+     "type": "creature-bluff-charge",
+     "distance": 11.7,
+     "ignored": 4,
+     "since": 213.6
+    },
+    {
+     "t": 217.98,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 4,
+     "swipeIn": 0,
+     "since": 215.6
+    },
+    {
+     "t": 258.28,
+     "type": "creature-emerging",
+     "vantage": "east-gallery",
+     "since": 255.9
+    },
+    {
+     "t": 258.3,
+     "type": "creature-showing",
+     "vantage": "east-gallery",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 20,
+     "window": 5,
+     "sinceReveal": 256.3,
+     "sinceLast": 66.6,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 256
+    },
+    {
+     "t": 261.02,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 15,
+     "seconds": 2.5,
+     "ignoredBefore": 4,
+     "since": 258.7
+    },
+    {
+     "t": 263.53,
+     "type": "creature-bluff-charge",
+     "distance": 15,
+     "ignored": 5,
+     "since": 261.2
+    },
+    {
+     "t": 265.95,
+     "type": "creature-swipe",
+     "distance": 2.2,
+     "ignored": 5,
+     "chance": 0.85,
+     "since": 263.6
+    },
+    {
+     "t": 270.1,
+     "type": "creature-drain",
+     "distance": 19.4,
+     "since": 267.8
+    },
+    {
+     "t": 284.8,
+     "type": "creature-emerging",
+     "vantage": "east-gallery",
+     "since": 282.5
+    },
+    {
+     "t": 284.82,
+     "type": "creature-showing",
+     "vantage": "east-gallery",
+     "light": "work lamp",
+     "how": "coming out",
+     "distance": 20,
+     "window": 6,
+     "sinceReveal": 282.8,
+     "sinceLast": 26.5,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 282.5
+    },
+    {
+     "t": 292.92,
+     "type": "creature-backed-off",
+     "why": "you came too close",
+     "distance": 4,
+     "backOffs": 1,
+     "since": 290.6
+    },
+    {
+     "t": 306.03,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 11.7,
+     "seconds": 2.5,
+     "ignoredBefore": 5,
+     "since": 303.7
+    },
+    {
+     "t": 308.55,
+     "type": "creature-bluff-charge",
+     "distance": 11.7,
+     "ignored": 6,
+     "since": 306.2
+    },
+    {
+     "t": 310.55,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 6,
+     "swipeIn": 135,
+     "since": 308.2
+    }
+   ],
+   "scares": 0,
+   "owedScares": 0,
+   "windows": 6,
+   "grate": false,
+   "state": "withdraw"
+  },
+  "lower junction": {
+   "tr": [
+    {
+     "t": 2.02,
+     "type": "creature-cue",
+     "cue": "reveal",
+     "clip": "wheel-reveal/breath-creak",
+     "dist": 122.9,
+     "pan": -0.98,
+     "behind": true,
+     "since": -0.3
+    },
+    {
+     "t": 2.02,
+     "type": "creature-reveal",
+     "distance": 122.9,
+     "plan": "east-gallery",
+     "since": -0.3
+    },
+    {
+     "t": 8.03,
+     "type": "creature-reveal-gone",
+     "drivenOff": false,
+     "since": 5.7
+    },
+    {
+     "t": 64.85,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 62.5
+    },
+    {
+     "t": 64.85,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 101.1,
+     "seconds": 2.5,
+     "ignoredBefore": 0,
+     "since": 62.5
+    },
+    {
+     "t": 64.87,
+     "type": "creature-watching",
+     "distance": 8,
+     "inView": false,
+     "since": 62.5
+    },
+    {
+     "t": 67.37,
+     "type": "creature-bluff-charge",
+     "distance": 8,
+     "ignored": 1,
+     "since": 65
+    },
+    {
+     "t": 68.9,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 1,
+     "swipeIn": 0,
+     "since": 66.6
+    },
+    {
+     "t": 68.9,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 66.6
+    },
+    {
+     "t": 72.52,
+     "type": "creature-drain",
+     "distance": 19.4,
+     "since": 70.2
+    },
+    {
+     "t": 109.87,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 107.5
+    },
+    {
+     "t": 109.87,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 20,
+     "seconds": 2.5,
+     "ignoredBefore": 1,
+     "since": 107.5
+    },
+    {
+     "t": 109.88,
+     "type": "creature-watching",
+     "distance": 7,
+     "inView": false,
+     "since": 107.5
+    },
+    {
+     "t": 112.38,
+     "type": "creature-bluff-charge",
+     "distance": 7,
+     "ignored": 2,
+     "since": 110
+    },
+    {
+     "t": 113.77,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 2,
+     "swipeIn": 0,
+     "since": 111.4
+    },
+    {
+     "t": 113.77,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 111.4
+    },
+    {
+     "t": 117.38,
+     "type": "creature-drain",
+     "distance": 19.4,
+     "since": 115
+    },
+    {
+     "t": 132.03,
+     "type": "creature-emerging",
+     "vantage": "floor-spot",
+     "why": "window due",
+     "since": 129.7
+    },
+    {
+     "t": 132.03,
+     "type": "creature-showing",
+     "vantage": "floor-spot",
+     "light": "dark",
+     "how": "due",
+     "distance": 12,
+     "window": 1,
+     "sinceReveal": 130,
+     "sinceLast": 130,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 129.7
+    },
+    {
+     "t": 132.05,
+     "type": "creature-cue",
+     "cue": "flinch",
+     "clip": "flinch/hiss-spit",
+     "dist": 12.1,
+     "pan": 0,
+     "behind": false,
+     "since": 129.7
+    },
+    {
+     "t": 132.05,
+     "type": "creature-flinch",
+     "distance": 12,
+     "since": 129.7
+    },
+    {
+     "t": 132.05,
+     "type": "creature-watching",
+     "distance": 12,
+     "inView": true,
+     "since": 129.7
+    },
+    {
+     "t": 134.83,
+     "type": "creature-backed-off",
+     "why": "your light",
+     "distance": 12,
+     "backOffs": 1,
+     "since": 132.5
+    },
+    {
+     "t": 138.4,
+     "type": "creature-backed-off",
+     "why": "your light",
+     "distance": 15.1,
+     "backOffs": 2,
+     "since": 136.1
+    },
+    {
+     "t": 138.42,
+     "type": "creature-watch-ended",
+     "distance": 15.2,
+     "inView": true,
+     "since": 136.1
+    },
+    {
+     "t": 183.42,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 9,
+     "seconds": 2.5,
+     "ignoredBefore": 2,
+     "since": 181.1
+    },
+    {
+     "t": 185.93,
+     "type": "creature-bluff-charge",
+     "distance": 9,
+     "ignored": 3,
+     "since": 183.6
+    },
+    {
+     "t": 187.6,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 3,
+     "swipeIn": 0,
+     "since": 185.3
+    },
+    {
+     "t": 191.2,
+     "type": "creature-drain",
+     "distance": 19.4,
+     "since": 188.9
+    },
+    {
+     "t": 228.43,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 226.1
+    },
+    {
+     "t": 228.43,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 20,
+     "seconds": 2.5,
+     "ignoredBefore": 3,
+     "since": 226.1
+    },
+    {
+     "t": 228.45,
+     "type": "creature-watching",
+     "distance": 9,
+     "inView": false,
+     "since": 226.1
+    },
+    {
+     "t": 230.95,
+     "type": "creature-bluff-charge",
+     "distance": 9,
+     "ignored": 4,
+     "since": 228.6
+    },
+    {
+     "t": 232.62,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 4,
+     "swipeIn": 0,
+     "since": 230.3
+    },
+    {
+     "t": 232.62,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 230.3
+    },
+    {
+     "t": 262.03,
+     "type": "creature-emerging",
+     "vantage": "floor-spot",
+     "why": "window due",
+     "since": 259.7
+    },
+    {
+     "t": 262.03,
+     "type": "creature-showing",
+     "vantage": "floor-spot",
+     "light": "dark",
+     "how": "due",
+     "distance": 12,
+     "window": 2,
+     "sinceReveal": 260,
+     "sinceLast": 130,
+     "guaranteed": true,
+     "inSight": true,
+     "since": 259.7
+    },
+    {
+     "t": 273.45,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 9,
+     "seconds": 2.5,
+     "ignoredBefore": 4,
+     "since": 271.1
+    },
+    {
+     "t": 275.97,
+     "type": "creature-bluff-charge",
+     "distance": 9,
+     "ignored": 5,
+     "since": 273.6
+    },
+    {
+     "t": 277.63,
+     "type": "creature-swipe",
+     "distance": 2.2,
+     "ignored": 5,
+     "chance": 0.85,
+     "since": 275.3
+    },
+    {
+     "t": 318.47,
+     "type": "creature-emerging",
+     "vantage": "dark",
+     "since": 316.1
+    },
+    {
+     "t": 318.47,
+     "type": "creature-bluff-warning",
+     "trigger": "long in the dark",
+     "distance": 17.8,
+     "seconds": 2.5,
+     "ignoredBefore": 5,
+     "since": 316.1
+    },
+    {
+     "t": 318.47,
+     "type": "creature-watching",
+     "distance": 17.8,
+     "inView": false,
+     "since": 316.1
+    },
+    {
+     "t": 320.98,
+     "type": "creature-bluff-charge",
+     "distance": 10,
+     "ignored": 6,
+     "since": 318.6
+    },
+    {
+     "t": 322.78,
+     "type": "creature-bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 6,
+     "swipeIn": 135,
+     "since": 320.4
+    },
+    {
+     "t": 322.78,
+     "type": "creature-watch-ended",
+     "distance": 2.2,
+     "inView": false,
+     "since": 320.4
+    }
+   ],
+   "scares": 0,
+   "owedScares": 0,
+   "windows": 2,
+   "grate": false,
+   "state": "withdraw"
+  }
+ }
+}

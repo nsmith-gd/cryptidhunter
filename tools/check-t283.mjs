@@ -1,10 +1,10 @@
 // #283 The 60 Hz verdict and the cost of profiling, in the real tunnel build.
-//  1. Overhead: the same fixed tunnel walk (start -> junction -> east tunnel and back), alternating recorder off
-//     (?perf&rec=0: no corner readout, no recorder) and on (?perf: the readout, the recorder), N rounds each; the median CPU frame work of each run, then the median of the
-//     off runs vs the on runs: the difference in ms and %, against the 5% gate. Writes src/profiling/overhead283.js
+//  1. Overhead: the same fixed tunnel walk (start -> junction -> east tunnel and back), alternating profiling off
+//     (?perf&rec=0: no corner readout, no recorder) and on (?perf&profile: the readout, the F6 recorder recording), N rounds each; the median CPU frame work of each run, then the median of the
+//     off runs vs the on runs: the difference in ms and %, against the 5% gate. Writes src/profiler/overhead283.js
 //     (carried into every exported manifest.json).
-//  2. Agreement: after a walk the F6 panel's verdict line and the exported summary.json / manifest.json verdict are
-//     the same string; the bundle validates.
+//  2. Agreement: after a walk the F6 panel's verdict line and the saved (F7) summary.json / manifest.json verdict are
+//     the same string.
 //  3. A crash mid-run (?crash=3) fails the verdict ("crashed").
 // Saves screenshots of the F6 panel to .ballast/media/t283/ and the figures to .ballast/media/t283/overhead.json.
 // Run: npm run build && node tools/check-t283.mjs [rounds=3] [walkSeconds=40]
@@ -54,53 +54,65 @@ async function walk(query, seconds = WALK_S) {
 
 try {
   // 1. Overhead: alternate off / on so drift in the machine hits both alike.
-  const off = [], on = [], selfUs = [], poolOff = [], poolOn = [];   // per-run medians, and every frame pooled (the figure)
+  const off = [], on = [], poolOff = [], poolOn = [];   // per-run medians, and every frame pooled (the figure)
   for (let r = 0; r < ROUNDS; r++) {
     for (const rec of ['0', '1']) {
-      const { page } = await walk(`perf&rec=${rec}`);
-      const m = await page.evaluate(() => { const r = __l01.perfRun; return { med: r.medianWork(), n: r.workN, all: Array.from(r.work.slice(0, Math.min(r.workN, r.work.length))).slice(3), self: r.rec ? r.rec.selfMs / Math.max(1, r.rec.selfCalls) * 1000 : null }; });
-      (rec === '1' ? on : off).push(m.med); (rec === '1' ? poolOn : poolOff).push(...m.all); if (m.self != null) selfUs.push(m.self);
-      console.log(`round ${r + 1} recorder ${rec === '1' ? 'on ' : 'off'}: median CPU frame work ${m.med.toFixed(2)} ms over ${m.n} frames`);
+      const { page } = await walk(rec === '1' ? 'perf&profile' : 'perf&rec=0');
+      const m = await page.evaluate(() => { const w = __l01.workMeter, a = Array.from(w.samples()).slice(3); const s = [...a].sort((x, y) => x - y); return { med: s[Math.floor(s.length / 2)], n: w.workN, all: a, recording: !!__l01.profiler?.rec.recording }; });
+      if (rec === '1' && !m.recording) check('the "on" run is recording', false);
+      (rec === '1' ? on : off).push(m.med); (rec === '1' ? poolOn : poolOff).push(...m.all);
+      console.log(`round ${r + 1} profiling ${rec === '1' ? 'on ' : 'off'}: median CPU frame work ${m.med.toFixed(2)} ms over ${m.n} frames`);
       await page.close();
     }
   }
   const offMs = median(poolOff), onMs = median(poolOn), diff = onMs - offMs, pct = diff / offMs * 100;
-  const figure = { status: 'measured', method: `fixed tunnel walk (start -> junction -> east tunnel and back, 2 m/s), ${ROUNDS} alternating runs of ${WALK_S} s each with the recorder off (?perf&rec=0) and on (?perf), software GPU (SwiftShader), 1280x720`,
+  const figure = { status: 'measured', method: `fixed tunnel walk (start -> junction -> east tunnel and back, 2 m/s), ${ROUNDS} alternating runs of ${WALK_S} s each, profiling off (?perf&rec=0: no corner readout, no recorder) and on (?perf&profile: the corner readout and the F6 recorder recording); CPU frame work = the frame callback's length; software GPU (SwiftShader), 1280x720`,
     frames_off: poolOff.length, frames_on: poolOn.length,
     median_cpu_frame_work_off_ms: +offMs.toFixed(2), median_cpu_frame_work_on_ms: +onMs.toFixed(2), diff_ms: +diff.toFixed(3), diff_pct: +pct.toFixed(2), gate_pct: 5,
-    within_gate: pct <= 5, recorder_self_per_frame_us: +median(selfUs).toFixed(2), runs_off_ms: off.map((v) => +v.toFixed(2)), runs_on_ms: on.map((v) => +v.toFixed(2)), measured: new Date().toISOString().slice(0, 10) };
+    within_gate: pct <= 5, runs_off_ms: off.map((v) => +v.toFixed(2)), runs_on_ms: on.map((v) => +v.toFixed(2)), measured: new Date().toISOString().slice(0, 10) };
   writeFileSync(`${out}/overhead.json`, JSON.stringify(figure, null, 2));
-  writeFileSync('src/profiling/overhead283.js', `// #283 The measured cost of profiling, written by tools/check-t283.mjs (a fixed tunnel walk, recorder on vs off).\n// Carried into every exported manifest.json as profiling_overhead.measured.\nexport const OVERHEAD = ${JSON.stringify(figure, null, 2)};\n`);
+  writeFileSync('src/profiler/overhead283.js', `// #283 The measured cost of profiling, written by tools/check-t283.mjs (a fixed tunnel walk, profiling on vs off).\n// Carried into every exported manifest.json as profiling_overhead.\nexport const OVERHEAD = ${JSON.stringify(figure, null, 2)};\n`);
   check(`profiling overhead within 5% (median CPU frame work off ${offMs.toFixed(2)} ms, on ${onMs.toFixed(2)} ms, ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} ms, ${pct.toFixed(1)}%)`, pct <= 5, figure);
 
-  // 2. Agreement: the panel and the files say the same.
+  /** Press F7 and read the saved ZIP's files (stored, uncompressed). */
+  const saveZip = async (page) => {
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.keyboard.press('F7')]);
+    const zipPath = `${out}/${dl.suggestedFilename()}`; await dl.saveAs(zipPath);
+    const { execFileSync } = await import('node:child_process');
+    const json = execFileSync('python3', ['-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps({n: z.read(n).decode() for n in z.namelist()}))', zipPath]).toString();
+    return { zipPath, files: JSON.parse(json) };
+  };
+  // 2. Agreement: the panel and the files say the same (F7, as the director saves it).
   {
-    const { page, errors } = await walk('perf', 20);
-    await page.keyboard.press('F6'); await page.waitForTimeout(700);
-    const r = await page.evaluate(() => {
-      const run = __l01.perfRun; run.panel.render();
-      const panel = document.getElementById('prof-verdict').textContent;
-      const b = run.rec.exportBundle();
-      return { panel, summary: JSON.parse(b.files['summary.json']).verdict, manifest: JSON.parse(b.files['manifest.json']).verdict,
-        overhead: JSON.parse(b.files['manifest.json']).profiling_overhead, areas: Object.keys(JSON.parse(b.files['summary.json']).gate_60hz.areas), files: b.files };
-    });
-    writeFileSync(`${out}/sample.summary.json`, r.files['summary.json']); writeFileSync(`${out}/sample.manifest.json`, r.files['manifest.json']);
+    const { page, errors } = await walk('perf&profile', 20);
+    await page.evaluate(() => { __l01.profiler.panel.toggle(true); });
+    const { zipPath, files } = await saveZip(page);
+    const panel = await page.evaluate(() => { __l01.profiler.panel.render(); return document.querySelector('#profiler-panel [data-k="verdict"]').textContent; });
     await page.screenshot({ path: `${out}/f6-panel-verdict.png` });
-    console.log('panel:', r.panel); console.log('areas:', r.areas.join(', '));
-    check('the F6 panel and summary.json show the same verdict', r.panel === `60 Hz: ${r.summary}`, { panel: r.panel, summary: r.summary });
-    check('manifest.json carries the same verdict', r.manifest === r.summary);
-    check('a 20 s run is INCOMPLETE, never PASS', /^INCOMPLETE: /.test(r.summary), r.summary);
-    check('the walk is tagged by area (start, mural)', r.areas.includes('start') && r.areas.includes('mural'), r.areas);
-    check('manifest.json carries the profiling overhead', !!r.overhead?.measured && r.overhead.this_run.frame_calls > 0, r.overhead.this_run);
+    const summary = JSON.parse(files['summary.json']), manifest = JSON.parse(files['manifest.json']);
+    writeFileSync(`${out}/sample.summary.json`, files['summary.json']); writeFileSync(`${out}/sample.manifest.json`, files['manifest.json']);
+    const { unlinkSync } = await import('node:fs'); unlinkSync(zipPath);
+    console.log('panel:', panel); console.log('areas:', Object.keys(summary.gate_60hz.areas).join(', '));
+    // Still recording, the panel moves on a frame or two after the save; the exact check is below, once stopped.
+    check('while recording, the F6 panel and summary.json give the same kind of verdict', panel.split(':')[1] === ` ${summary.verdict.split(':')[0]}`, { panel, summary: summary.verdict });
+    check('manifest.json carries the same verdict', manifest.verdict === summary.verdict);
+    check('a 20 s run is INCOMPLETE, never PASS', /^INCOMPLETE: /.test(summary.verdict), summary.verdict);
+    check('the walk is judged by area (descent_stair, mural)', !!summary.gate_60hz.areas.descent_stair && !!summary.gate_60hz.areas.mural, Object.keys(summary.gate_60hz.areas));
+    check('manifest.json carries the profiling overhead', manifest.profiling_overhead?.status === 'measured', manifest.profiling_overhead?.diff_pct);
     check('no page errors', errors.length === 0, errors.slice(0, 3));
+    // Exactly equal when nothing moves between the two: stop recording, then compare again.
+    const same = await page.evaluate(() => { const p = __l01.profiler; p.rec.stop(); p.panel.render(); return document.querySelector('#profiler-panel [data-k="verdict"]').textContent; });
+    const again = await saveZip(page);
+    check('stopped: the panel line and the saved summary.json are identical', same === `60 Hz: ${JSON.parse(again.files['summary.json']).verdict}`, { panel: same, summary: JSON.parse(again.files['summary.json']).verdict });
+    unlinkSync(again.zipPath);
     await page.close();
   }
   // 3. A crash fails the verdict.
   {
-    const { page } = await walk('perf&crash=1', 5);
-    await page.waitForFunction(() => __l01.perfRun.rec.counts.crash > 0, null, { timeout: 120000 }).catch(() => {});
-    const v = await page.evaluate(() => __l01.perfRun.rec.verdict().verdict);
-    await page.evaluate(() => __l01.perfRun.panel.toggle(true));
+    const { page } = await walk('perf&profile&crash=1', 5);
+    await page.waitForFunction(() => __l01.profiler?.rec.events.some((e) => e.type === 'crash'), null, { timeout: 120000 }).catch(() => {});
+    const v = await page.evaluate(() => __l01.profiler.rec.verdict60.result().verdict);
+    await page.evaluate(() => __l01.profiler.panel.toggle(true));
     await page.screenshot({ path: `${out}/f6-panel-crash.png` });
     check('a crash mid-run names it in the verdict', /crashed/.test(v), v);
     await page.close();

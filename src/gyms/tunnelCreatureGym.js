@@ -8,6 +8,7 @@ import { gradeOf } from '../evidence/quality.js';
 import { CREATURE_BEHAVIOUR as B } from '../l01/creatureBehaviourTuning.js';
 import { BehaviourDriver } from './creatureBehaviourDriver.js';
 import { SPOOK } from '../l01/creatureSpook.js';
+import { GUARANTEE } from '../l01/tunnelMonster.js';
 
 const L = window.__l01;
 const { creature, player, camera, fear, photo, TUNNEL_MONSTER: T, flashlight } = L;
@@ -98,6 +99,12 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   ['warn', 'charge', 'swipe', 'duck'].map((p) => `<button data-pose="${p}">${{ warn: 'Warn (rear up)', charge: 'Charge', swipe: 'Swipe', duck: 'Duck away' }[p]}</button>`).join('') +
   `<div class="hint"><b>SOUNDS</b></div>` +
   [['hiss', 'Hiss'], ['roar', 'Roar'], ['steps', 'Footsteps behind you'], ['debris', 'Debris clatter'], ['buzz', 'Lamp buzz']].map(([k, l]) => `<button data-cue="${k}">${l}</button>`).join('') +
+  // #288 the guaranteed windows after the reveal: range, deadline, and the grate's streetlight.
+  `<div class="sec">GUARANTEED WINDOWS (#288)</div>` +
+  `<label>Window range, far edge (m): <span id="tc-v-wr">${GUARANTEE.windowRange[1]}</span><input type="range" id="tc-wr" min="12" max="40" step="1" value="${GUARANTEE.windowRange[1]}"></label>` +
+  `<label>Window due after (s): <span id="tc-v-dl">${GUARANTEE.deadline}</span><input type="range" id="tc-dl" min="30" max="300" step="5" value="${GUARANTEE.deadline}"></label>` +
+  `<label>Grate streetlight strength: <span id="tc-v-gl">${GUARANTEE.grateLight}</span><input type="range" id="tc-gl" min="20" max="300" step="5" value="${GUARANTEE.grateLight}"></label>` +
+  `<button id="tc-owed">Start the clock: as if just revealed</button>` +
   `<div class="ro" id="tc-ro"></div>` +
   `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off or put your flashlight on it during the rear-up.</div><div class="hint">Spook (#227): sneak up crouched with the flashlight off or low and it stays (watch the clock slow); sprint, splash or knock the junk in the lamp pools and the bar fills until it runs, in sight, scrambling. Corner it in a dead end and it rears up instead. It never blinks out.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the flashlight off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
 document.body.append(panel);
@@ -114,6 +121,21 @@ for (const [k, , , , , tb = T] of SLIDERS) {
     if (k === 'stalkDistance' && T.stalk) { const w = T.stalk.follow[1] - T.stalk.follow[0]; T.stalk.follow = [tb[k], tb[k] + w]; }   // #198's real stalk: nearest distance
     panel.querySelector(`#tc-v-${k}`).textContent = inp.value; });
 }
+// #288 sliders and the "as if just revealed" clock.
+const g288 = (id, fn) => { const inp = panel.querySelector(`#tc-${id}`); inp.addEventListener('input', () => { fn(Number(inp.value)); panel.querySelector(`#tc-v-${id}`).textContent = inp.value; }); };
+g288('wr', (v) => { GUARANTEE.windowRange = [GUARANTEE.windowRange[0], v]; });
+g288('dl', (v) => { GUARANTEE.deadline = v; });
+g288('gl', (v) => { GUARANTEE.grateLight = v; if (L.beatLights?.grate) L.beatLights.grate.intensity = v; });
+panel.querySelector('#tc-owed').onclick = () => {
+  Object.assign(ai, { revealed: true, revealedAt: ai.clock, lastWindowAt: null, windows: 0, grateShown: false, scares: 0, owedScares: 0, shown: true, restLeft: 6 });
+  ai.mesh.visible = false; ai.setState('den', 'gym: guarantee clock started');
+  L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-guarantee-start' });
+};
+const windowLine = () => {
+  if (!ai.revealed || !(ai.windows < GUARANTEE.windows || (GUARANTEE.grate && !ai.grateShown))) return 'all delivered';
+  const due = (ai.lastWindowAt ?? ai.revealedAt) + GUARANTEE.deadline - ai.clock;
+  return `${ai.windows} of ${GUARANTEE.windows} shown${ai.grateShown ? ', grate done' : ', grate owed'} · next due in ${Math.max(0, due).toFixed(0)} s · owed scares ${ai.owedScares ?? 0}`;
+};
 panel.querySelector('#tc-respawn').onclick = () => { const v = creature.respawnAtVantage(); L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-respawn', vantage: v || null }); };
 panel.querySelector('#tc-fear').onclick = () => { fear.value = 0; };
 // #201 Put it 8 m in front of you (in sight, on the floor), torch off: the director's "readable at a glance in the dark" check.
@@ -166,6 +188,7 @@ function render() {
   const next = drv.auto ? `${drv.next.kind}${drv.next.variant ? ` (${drv.next.variant})` : ''} in ${Math.max(0, drv.nextIn).toFixed(1)} s` : 'plan off';
   ro.innerHTML = `creature state  ${creature.preview ? `pose: ${creature.preview.state}` : a ? `${a.kind}: ${a.phase}` : ai.state}${ai.mesh.visible ? '' : ' (hidden)'}\n` +
     `next planned    ${a ? '(after this) ' : ''}${next}\n` +
+    `windows (#288)  ${windowLine()}\n` +
     `swipe cooldown  ${drv.cooldownLeft > 0 ? drv.cooldownLeft.toFixed(1) + ' s' : 'ready'}\n` +
     `distance        ${Number.isFinite(d) ? d.toFixed(1) + ' m' : '-'}\n` +
     // #227 the spook level, what last raised it, how you're moving, and how fast its watch clock runs
