@@ -31,8 +31,43 @@ export const MOTION = Object.freeze({
   warnPeriod: 2.4,     // #245 one rear-lunge-hiss cycle, seconds
 });
 
+// #302 The gait (director: "it wasn't animating, it was just moving forward... it slid"). Every move is a stride
+// driven by its real ground speed: cadence = speed / stride length, and each foot and each knuckled hand is
+// planted for the stance part of its cycle, sweeping back under the body at exactly the body's speed, so
+// nothing skates. Then it lifts and swings forward. Three gaits by speed and state:
+//   walk     the slow creep (creep, lure, stalk, coming out): diagonal pairs, long stance, low and pitched over
+//            its hands, head steady on you
+//   scuttle  bolting, ducking away, running for its den: a fast trot (diagonal pairs together), short stance
+//   gallop   the charge: both hands reach and pull, then both feet drive
+export const GAIT = Object.freeze({
+  stride: (v) => Math.min(2.6, Math.max(0.45, 0.45 + 0.4 * v)),   // m per full cycle at v m/s (longer strides as it speeds up)
+  moving: 0.12,                                                       // m/s: slower than this it stands (the gait eases out)
+  scuttleFrom: 2.4,                                                   // m/s
+  walk: { duty: 0.62, lift: 0.5, off: { hip1: 0, 'shoulder-1': 0.12, 'hip-1': 0.5, shoulder1: 0.62 } },
+  scuttle: { duty: 0.45, lift: 0.7, off: { hip1: 0, 'shoulder-1': 0.04, 'hip-1': 0.5, shoulder1: 0.54 } },
+  gallop: { duty: 0.36, lift: 0.85, off: { 'shoulder-1': 0, shoulder1: 0.08, hip1: 0.5, 'hip-1': 0.58 } },
+});
+const LIMBS = [
+  { root: 'hip1', mid: 'knee1', end: 'ankle1', foot: 0.06, leg: true }, { root: 'hip-1', mid: 'knee-1', end: 'ankle-1', foot: 0.06, leg: true },
+  { root: 'shoulder1', mid: 'elbow1', end: 'wrist1', foot: 0.14, leg: false }, { root: 'shoulder-1', mid: 'elbow-1', end: 'wrist-1', foot: 0.14, leg: false },
+];
+const _v = new THREE.Vector3();
+/** A limb's lever: its length r from the root joint to where it meets the floor, and the contact's angle forward of
+ *  straight down in the creature's own frame (the root's angle plus the pitch of the body above it: hips, chest). */
+function lever(j, L) {
+  const r = j[L.root], m = j[L.mid], e = j[L.end];
+  if (!r || !m || !e) return null;
+  m.updateMatrix();
+  _v.copy(e.position); _v.y -= L.foot; _v.applyMatrix4(m.matrix);   // the contact point, in the root joint's space
+  _v.applyEuler(r.rotation);                                         // ...turned by the root joint (not moved: the pivot is the origin)
+  let pitch = 0;
+  for (let o = r.parent; o && o.name && !o.name.startsWith('creature-candidate'); o = o.parent) pitch += o.rotation.x;
+  return { r: Math.max(0.2, Math.hypot(_v.y, _v.z)), beta: Math.atan2(-_v.z, -_v.y) + pitch };
+}
+
 export function knucklerMotion({ jaw, maw, brow, ears, lids }) {
   let face = { ...EXPRESSIONS.calm }, faceName = 'calm', forced = null, phase = 0, blinkIn = 3, blinkT = 0, t = 0;
+  let gaitW = 0, gaitName = 'walk', cyclePhase = 0; const stance = {}, levers = {};   // #302 how much the gait is on (eases in and out), which, where in the cycle
   const r0 = new Map();
   const remember = (o) => { if (o && !r0.has(o)) r0.set(o, { p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone() }); };
   [jaw, maw, brow, ...ears, ...lids].forEach(remember);
@@ -65,43 +100,71 @@ export function knucklerMotion({ jaw, maw, brow, ears, lids }) {
     get face() { return { ...face }; },
     /** #245 Jump the cycle clock (captures pin a phase of the warning: 0 rest, ~0.38 reared, ~0.6 the lunge). */
     seek(seconds) { t = seconds; },
-    /** Which body cycle a state and speed use. */
+    /** Which body cycle a state and speed use (#302: 'gait' whenever it moves, and while a stride eases out). */
     cycleFor(state, speed) {
-      if (state === 'skulk' || ((state === 'stalk' || state === 'roam' || state === 'emerging' || state === 'idle' || state === 'watching' || state === 'linger' || state === 'approach') && speed > 0.15 && speed <= 2.2)) return 'skulk';
-      if (state === 'charge' || state === 'lunge') return 'charge';
       if (state === 'warn') return 'warn';
+      if (state === 'swipe') return null;
+      if (state === 'charge' || state === 'lunge' || state === 'skulk' || speed > GAIT.moving || gaitW > 0.02) return 'gait';
       return null;
     },
+    /** #302 The pose a gait is laid over: the duck stays low, a fast move scrambles (flee), the charge its own. */
+    gaitBase(state, speed) {
+      if (state === 'charge' || state === 'lunge') return 'charge';
+      if (state === 'duck') return 'duck';
+      return speed > GAIT.scuttleFrom || state === 'flee' || state === 'startled' ? 'flee' : 'idle';
+    },
+    /** #302 For checks and the gym readout. */
+    get gait() { return { name: gaitName, weight: +gaitW.toFixed(2), phase: +cyclePhase.toFixed(3), stance: { ...stance }, levers: { ...levers } }; },
     /** Run one frame on top of the pose the shared animate() just applied. j: joints by name. */
     step(dt, state, speed, j, rest) {
       t += dt;
       const cycle = this.cycleFor(state, speed);
       faceName = FACE_FOR[cycle ?? state] ?? (EXPRESSIONS[state] ? state : 'calm');
       let hiss = 0;
-      if (cycle === 'skulk') {
-        phase += dt * Math.PI * 2 * MOTION.skulkHz * (0.7 + Math.min(1.5, speed) * 0.5);
-        const s = Math.sin(phase), c = Math.cos(phase), lift = (x) => Math.max(0, x);
-        // Lower and longer than idle, pitched over its hands.
-        if (j.hips) { j.hips.position.y += -0.08 + Math.abs(Math.sin(phase)) * 0.025; j.hips.rotation.y += s * 0.09; j.hips.rotation.z += c * 0.04; }
-        add(j.chest, -0.22 + Math.sin(phase * 2) * 0.03, -s * 0.12, -c * 0.05);
-        // The head stays level and on you: undo the body's sway and pitch.
-        add(j.neck, 0.12); add(j.head, 0.12, s * 0.21 - (j.hips ? 0 : 0), c * 0.03);
-        // Diagonal pairs: left hand with right foot (shoulder-1 with hip1), then the other pair.
-        add(j['shoulder-1'], s * 0.42, 0, 0); add(j.shoulder1, -s * 0.42, 0, 0);
-        add(j['elbow-1'], -lift(-s) * 0.35); add(j.elbow1, -lift(s) * 0.35);              // the reaching arm bends to lift its hand
-        add(j['wrist-1'], lift(-s) * 0.5); add(j.wrist1, lift(s) * 0.5);                // and curls its knuckles off the floor
-        add(j.hip1, s * 0.32); add(j['hip-1'], -s * 0.32);
-        add(j.knee1, -lift(-s) * 0.45); add(j['knee-1'], -lift(s) * 0.45);
-      } else if (cycle === 'charge') {
-        phase += dt * Math.PI * 2 * MOTION.chargeHz;
-        const s = Math.sin(phase), s2 = Math.sin(phase + 2.2);
-        if (j.hips) j.hips.position.y += Math.abs(Math.sin(phase)) * 0.09 - 0.04;
-        add(j.chest, s * 0.2); add(j.head, -s * 0.18);                                   // spine flexes; head stays aimed
-        add(j['shoulder-1'], s * 0.75); add(j.shoulder1, s * 0.7);                       // arms reach and pull together
-        add(j['elbow-1'], -Math.max(0, -s) * 0.5); add(j.elbow1, -Math.max(0, -s) * 0.5);
-        add(j.hip1, s2 * 0.6); add(j['hip-1'], s2 * 0.55);                               // then the legs drive
-        add(j.knee1, -Math.max(0, s2) * 0.6); add(j['knee-1'], -Math.max(0, s2) * 0.6);
-        hiss = 0.25 + 0.15 * Math.max(0, Math.sin(phase * 2));                           // panting jaw
+      if (cycle === 'gait') {
+        // #302 A stride per stride length travelled: the feet and hands plant and sweep back at the body's speed.
+        const v = Math.max(0, speed), charging = state === 'charge' || state === 'lunge';
+        gaitW += ((v > GAIT.moving || state === 'skulk' ? 1 : 0) - gaitW) * Math.min(1, dt * 8);
+        const name = charging ? 'gallop' : v > GAIT.scuttleFrom || state === 'duck' || state === 'flee' || state === 'startled' ? 'scuttle' : 'walk';
+        gaitName = name;
+        const G = GAIT[name], L = GAIT.stride(v), w = gaitW;
+        cyclePhase = (cyclePhase + dt * v / L) % 1;
+        phase = cyclePhase * Math.PI * 2;
+        const s = Math.sin(phase), c = Math.cos(phase);
+        const neutral = LIMBS.map((limb) => lever(j, limb));   // where each limb meets the floor in the base pose
+        // The body over its limbs: twice per cycle it rises and drops a little; the walk is low and pitched over its
+        // hands with the head held steady on you; the gallop flexes the spine.
+        if (state === 'duck') for (const jn of ['hips', 'chest']) { const o = j[jn], r0 = o && rest.get(o)?.r; if (r0) o.rotation.y = r0.y + (o.rotation.y - r0.y) * (1 - w); }   // moving off, the duck's twist straightens (the head stays turned away) so it walks where it goes
+        if (name === 'walk') {
+          if (j.hips) { j.hips.position.y += (-0.08 + Math.abs(Math.sin(phase * 2)) * 0.02) * w; j.hips.rotation.z += c * 0.03 * w; }
+          add(j.chest, (-0.22 + Math.sin(phase * 2) * 0.025) * w, -s * 0.03 * w, -c * 0.02 * w);   // a little roll, hardly any twist (a twist drags the hands)
+          add(j.neck, 0.12 * w); add(j.head, 0.12 * w, s * 0.17 * w, c * 0.03 * w);
+        } else if (name === 'scuttle') {
+          if (j.hips) j.hips.position.y += (Math.abs(Math.sin(phase * 2)) * 0.035 - 0.03) * w;
+          add(j.chest, Math.sin(phase * 2) * 0.05 * w, -s * 0.06 * w);
+        } else {
+          if (j.hips) j.hips.position.y += (Math.abs(Math.sin(phase)) * 0.08 - 0.04) * w;
+          add(j.chest, s * 0.2 * w); add(j.head, -s * 0.18 * w);
+          hiss = 0.25 + 0.15 * Math.max(0, Math.sin(phase * 2));                           // panting jaw
+        }
+        LIMBS.forEach((limb, li) => {
+          const lv = lever(j, limb), lv0 = neutral[li]; if (lv == null || lv0 == null) return;
+          const r = lv.r;
+          const u = (cyclePhase + (G.off[limb.root] ?? 0)) % 1, D = G.duty * L;   // D: how far the planted foot travels back
+          let x, lift = 0;
+          stance[limb.root] = u < G.duty ? +(u / G.duty).toFixed(3) : -1; levers[limb.root] = +lv.r.toFixed(3);
+          if (u < G.duty) x = (0.5 - u / G.duty) * D;                              // planted: front to back at body speed
+          else { const k = (u - G.duty) / (1 - G.duty); x = (-0.5 + (0.5 - 0.5 * Math.cos(Math.PI * k))) * D; lift = Math.sin(Math.PI * k); }   // swing forward, lifted
+          // Turn the limb so its contact point sits x forward of where the base pose puts it, measured flat along
+          // the floor in the creature's frame (so a pitched chest or a flexing spine doesn't drag the hands).
+          const f0 = Math.max(-0.35 * r, Math.min(0.35 * r, lv0.r * Math.sin(lv0.beta)));   // the stride's centre: the base pose's reach, kept near enough under the shoulder or hip to leave room for the stride
+          const want = Math.max(-0.97, Math.min(0.97, (f0 + x) / r));
+          const th = (Math.asin(want) - lv.beta) * w;
+          add(j[limb.root], th);
+          if (limb.leg) { add(j[limb.mid], -lift * G.lift * 0.8 * w); add(j[limb.end], lift * G.lift * 0.5 * w); }
+          else { add(j[limb.mid], -lift * G.lift * 0.6 * w); add(j[limb.end], lift * G.lift * 0.7 * w); }
+        });
+        faceName = FACE_FOR[state] ?? (charging ? 'snarl' : 'calm');
       } else if (cycle === 'warn') {
         // #245 A threat display that builds (period MOTION.warnPeriod): it rears back, drawing the head in and the
         // claws up by its face with the lips pulled back; then lunges a step's worth forward, head thrust out, the

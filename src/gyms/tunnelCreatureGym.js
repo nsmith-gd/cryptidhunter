@@ -61,6 +61,10 @@ const FORCE = [
   ['stalk', 'Stalk'], ['lamp-out', 'Lamp out'], ['debris', 'Debris'], ['crossing', 'Crossing'], ['growl', 'Growl'],
   ['warning', 'Warning'], ['charge:pull-up', 'Charge: pull up short'], ['charge:swipe', 'Charge: swipe'],
 ];
+const GAITS302 = [   // [key, label, state it plays, speed m/s]
+  ['creep', 'Creep 1.1', 'creep', 1.1], ['stalk', 'Stalk 1.9', 'stalk', 1.9], ['bolt', 'Bolt 5.5', 'startled', 5.5],
+  ['duck', 'Duck away 5.5', 'duck', 5.5], ['charge', 'Charge 8', 'charge', 8],
+];
 const SLIDERS = [  // [key, label, min, max, step, table]
   ['stareRange', 'Stare range (m)', 5, 40, 1],
   ['stareFear', 'Fear per second while it stares', 0, 25, 0.5],
@@ -98,6 +102,10 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<div class="hint" style="margin-top:8px"><b>BODY LANGUAGE</b> (it holds still and plays the pose, facing you)</div>` +
   `<button id="tc-at8">Put it 8 m ahead in the dark</button><br>` +
   ['warn', 'charge', 'swipe', 'duck'].map((p) => `<button data-pose="${p}">${{ warn: 'Warn (rear up)', charge: 'Charge', swipe: 'Swipe', duck: 'Duck away' }[p]}</button>`).join('') +
+  // #302 its gait: it paces back and forth across the tunnel ahead at each speed, so you can watch the feet plant.
+  `<div class="hint" style="margin-top:8px"><b>GAIT (#302)</b> (it paces across the tunnel ahead of you at that speed; watch its feet stay put on the floor)</div>` +
+  GAITS302.map(([k, l]) => `<button data-gait="${k}">${l}</button>`).join('') +
+  `<label><input type="checkbox" id="tc-slow"> slow motion (quarter speed)</label>` +
   `<div class="hint"><b>SOUNDS</b></div>` +
   [['hiss', 'Hiss'], ['roar', 'Roar'], ['steps', 'Footsteps behind you'], ['debris', 'Debris clatter'], ['buzz', 'Lamp buzz']].map(([k, l]) => `<button data-cue="${k}">${l}</button>`).join('') +
   // #288 the guaranteed windows after the reveal: range, deadline, and the grate's streetlight.
@@ -175,6 +183,36 @@ panel.querySelector('#tc-at8').onclick = () => {
   L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-at-8m', distance: +Math.hypot(at.x - p.x, at.z - p.z).toFixed(1) });
 };
 for (const b of panel.querySelectorAll('[data-pose]')) b.onclick = () => { creature.previewPose(b.dataset.pose, b.dataset.pose === 'swipe' ? 1.5 : 3); if (b.dataset.pose === 'warn') L.audio.hiss(); if (b.dataset.pose === 'charge') L.audio.roar(); };
+// #302 The longest clear straight floor through a point ~6 m ahead (preferring across your view), it paces it.
+function gaitLine() {
+  const p = player.position, f = camera.getWorldDirection(new L.THREE.Vector3()); f.y = 0; f.normalize();
+  let best = null;
+  for (const d of [6, 5, 7, 4, 8]) {
+    const c = { x: p.x + f.x * d, z: p.z + f.z * d };
+    if (!creature.grid.isWalkable(c.x, c.z)) continue;
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI, ux = Math.cos(a), uz = Math.sin(a);
+      const reach = (s) => { let r = 0; while (r < 7 && creature.grid.isWalkable(c.x + ux * s * (r + 0.6), c.z + uz * s * (r + 0.6))) r += 0.25; return r; };
+      const r1 = reach(1), r2 = reach(-1), len = r1 + r2, across = Math.abs(ux * f.z - uz * f.x);
+      const score = len * (0.4 + across);
+      if (len >= 3 && (!best || score > best.score)) best = { score, a: { x: c.x - ux * r2, z: c.z - uz * r2 }, b: { x: c.x + ux * r1, z: c.z + uz * r1 } };
+    }
+    if (best) break;
+  }
+  return best;
+}
+let slow = false;
+panel.querySelector('#tc-slow').onchange = (e) => { slow = e.target.checked; };
+{ const upd = creature.update.bind(creature); creature.update = (dt) => upd(slow ? dt * 0.25 : dt); }
+for (const b of panel.querySelectorAll('[data-gait]')) b.onclick = () => {
+  const [, , state, speed] = GAITS302.find((g) => g[0] === b.dataset.gait);
+  const line = gaitLine();
+  if (!line) { L.toast('No clear straight floor ahead: face down a tunnel and try again.', 3); return; }
+  creature.respawnAtVantage({ creep: false });
+  ai.mesh.position.set(line.a.x, 0, line.a.z); ai.mesh.visible = true;
+  creature.previewPose(state, 30, { a: line.a, b: line.b, speed, back: false });
+  L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-gait', gait: b.dataset.gait, speed, length: +Math.hypot(line.b.x - line.a.x, line.b.z - line.a.z).toFixed(1) });
+};
 for (const b of panel.querySelectorAll('[data-cue]')) b.onclick = () => {
   const cues = L.audio.cues;
   if (b.dataset.cue === 'steps') { for (let i = 0; i < 6; i++) setTimeout(() => cues.play('step', { pan: i % 2 ? 0.3 : -0.3, muffled: true, gain: 0.7 }), i * 450); return; }
