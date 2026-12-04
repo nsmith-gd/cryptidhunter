@@ -867,10 +867,22 @@ export class TunnelMonster {
     // #286 Caught in your beam at the reveal: its eyes flare (swell and burn brighter) while it flinches.
     const eyes = (m.userData.features ?? []).find((f) => /eyes/.test(f.name))?.parts ?? [];
     const eye0 = eyes.map((e) => e.scale.clone());
+    // #292 Your beam on it (m.userData.beamed, set by the page each frame): it squints and turns its head away
+    // from you, eyes flared, for as long as the light is on it. Eased in and out; added on top of its own pose.
+    const head = m.userData.head?.parent?.name === 'head' ? m.userData.head.parent : m.userData.head;   // the head joint: skull, eyes and face together
     m.userData.animate = (dt, speed, state) => {
       animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
-      const flare = state === 'reveal' && m.userData.revealFlinch;
+      const u = m.userData, beamed = !!u.beamed && state !== 'withdraw';
+      const flare = (state === 'reveal' && u.revealFlinch) || beamed || state === 'flinch';
       eyes.forEach((e, i) => e.scale.copy(eye0[i]).multiplyScalar(flare ? 1.8 : 1));
+      u.squint = (u.squint ?? 0) + ((beamed ? 1 : 0) - (u.squint ?? 0)) * Math.min(1, dt * 10);
+      if (beamed !== !!u.squinting) { u.squinting = beamed; u.motion?.express(beamed ? 'snarl' : null); }   // brow knitted down, eyes narrowed, ears flat
+      if (head) {
+        // Its own pose may set the head each frame (then the last turn is gone) or leave it (then take it off first).
+        const turn = u.squint * 0.95, dip = u.squint * 0.35, r = head.rotation;
+        const by = r.y === u.headY ? r.y - (u.turnApplied ?? 0) : r.y, bx = r.x === u.headX ? r.x - (u.dipApplied ?? 0) : r.x;
+        r.y = by + turn; r.x = bx + dip; u.headY = r.y; u.headX = r.x; u.turnApplied = turn; u.dipApplied = dip;
+      }
     };
     old.removeFromParent();
     scene.add(m);

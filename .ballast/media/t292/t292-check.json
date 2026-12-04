@@ -1,0 +1,42 @@
+{
+ "results": [
+  "PASS flashlight off under the grate: not beamed, the photo grades 2 or better {\"live\":{\"key\":\"good\",\"text\":\"Good frame: shoot\"},\"result\":\"HIT\",\"Q\":89,\"problems\":[],\"diagnostic\":true,\"light\":1,\"beamed\":false,\"toast\":\"That's the shot. Grade: Exceptional, its head and eyes are clear. This photo clears the level: now find the way out.\",\"levelPhoto\":1,\"grade\":4}",
+  "PASS ...and \"This photo clears the level\" shows {\"toast\":\"That's the shot. Grade: Exceptional, its head and eyes are clear. This photo clears the level: now find the way out.\",\"levelPhoto\":1}",
+  "PASS beam on it: it squints and turns away (the beam test is true) {\"live\":{\"key\":\"beam\",\"text\":\"Your light is on it: eyes flared, turned away\"},\"result\":\"HIT\",\"Q\":39,\"problems\":[\"Your light is on it: eyes flared, turned away\"],\"diagnostic\":false,\"light\":1,\"beamed\":true,\"toast\":\"That's the shot. Grade: Exceptional, its head and eyes are clear. This photo clears the level: now find the way out.\",\"levelPhoto\":1,\"grade\":1}",
+  "PASS beam on it: the viewfinder names it \"Your light is on it: eyes flared, turned away\" {\"key\":\"beam\",\"text\":\"Your light is on it: eyes flared, turned away\"}",
+  "PASS beam on it: the photo grades 1 with that problem first {\"live\":{\"key\":\"beam\",\"text\":\"Your light is on it: eyes flared, turned away\"},\"result\":\"HIT\",\"Q\":39,\"problems\":[\"Your light is on it: eyes flared, turned away\"],\"diagnostic\":false,\"light\":1,\"beamed\":true,\"toast\":\"That's the shot. Grade: Exceptional, its head and eyes are clear. This photo clears the level: now find the way out.\",\"levelPhoto\":1,\"grade\":1}",
+  "PASS no page errors []"
+ ],
+ "on": {
+  "live": {
+   "key": "beam",
+   "text": "Your light is on it: eyes flared, turned away"
+  },
+  "result": "HIT",
+  "Q": 39,
+  "problems": [
+   "Your light is on it: eyes flared, turned away"
+  ],
+  "diagnostic": false,
+  "light": 1,
+  "beamed": true,
+  "toast": "That's the shot. Grade: Exceptional, its head and eyes are clear. This photo clears the level: now find the way out.",
+  "levelPhoto": 1,
+  "grade": 1
+ },
+ "off": {
+  "live": {
+   "key": "good",
+   "text": "Good frame: shoot"
+  },
+  "result": "HIT",
+  "Q": 89,
+  "problems": [],
+  "diagnostic": true,
+  "light": 1,
+  "beamed": false,
+  "toast": "That's the shot. Grade: Exceptional, its head and eyes are clear. This photo clears the level: now find the way out.",
+  "levelPhoto": 1,
+  "grade": 4
+ }
+}
