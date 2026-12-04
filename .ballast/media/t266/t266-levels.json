@@ -1,0 +1,339 @@
+{
+ "bed": {
+  "calm": 0.03528,
+  "full": 0.06203500947045951
+ },
+ "collapse": 0.2302133742273207,
+ "sounds": {
+  "growl": {
+   "name": "growl",
+   "where": "scare: a side passage ahead",
+   "key": "growl",
+   "before": {
+    "peakDb": -20.343610985452912,
+    "loudDb": -27.69179870699432,
+    "rise": 0.35852607709750567
+   },
+   "after": {
+    "peakDb": -25.120176551641293,
+    "loudDb": -35.4612345839826,
+    "rise": 0.14839002267573695,
+    "inGameCalmDb": -35.4612345839826
+   }
+  },
+  "clatter": {
+   "name": "clatter",
+   "where": "scare: pebbles from the roof",
+   "key": "clatter",
+   "before": {
+    "peakDb": -19.918274616936852,
+    "loudDb": -37.33177927931952,
+    "rise": 0.002630385487528345
+   },
+   "after": {
+    "peakDb": -36.0441995085433,
+    "loudDb": -53.857794338050795,
+    "rise": 0.4417460317460317,
+    "inGameCalmDb": -53.857794338050795
+   }
+  },
+  "scuttle": {
+   "name": "scuttle",
+   "where": "scare: it runs past / in the dark",
+   "key": "scuttle",
+   "before": {
+    "peakDb": -27.444577699215994,
+    "loudDb": -41.44993861976455,
+    "rise": 0.6762585034013605
+   },
+   "after": {
+    "peakDb": -39.98733339935174,
+    "loudDb": -53.99684297980589,
+    "rise": 0.2341496598639456,
+    "inGameCalmDb": -53.99684297980589
+   }
+  },
+  "flicker": {
+   "name": "flicker",
+   "where": "scare: a work lamp dies",
+   "key": "flicker",
+   "before": {
+    "peakDb": -27.76906235065114,
+    "loudDb": -41.94344454805709,
+    "rise": 0.2099092970521542
+   },
+   "after": {
+    "peakDb": -33.78400518611006,
+    "loudDb": -37.84431928019943,
+    "rise": 0.37412698412698414,
+    "inGameCalmDb": -37.84431928019943
+   }
+  },
+  "buzz": {
+   "name": "buzz",
+   "where": "gym: the lamp buzz cue",
+   "key": "cue:buzz",
+   "before": {
+    "peakDb": -27.863168052708104,
+    "loudDb": -30.46678151900073,
+    "rise": 0.005011337868480726
+   },
+   "after": {
+    "peakDb": -27.341217179102877,
+    "loudDb": -31.396800343572497,
+    "rise": 0.37412698412698414,
+    "inGameCalmDb": -31.396800343572497
+   }
+  },
+  "hiss": {
+   "name": "hiss",
+   "where": "the lunge",
+   "key": "cue:hiss",
+   "before": {
+    "peakDb": -5.501577036269633,
+    "loudDb": -18.531582215070472,
+    "rise": 0.15596371882086169
+   },
+   "after": {
+    "peakDb": -11.047287121311806,
+    "loudDb": -23.949132368456656,
+    "rise": 0.14492063492063492,
+    "inGameCalmDb": -23.949132368456656
+   }
+  },
+  "warn": {
+   "name": "warn",
+   "where": "bluff warning (before: the hiss)",
+   "key": "cue:warn",
+   "before": {
+    "peakDb": -5.501577036269633,
+    "loudDb": -18.531582215070472,
+    "rise": 0.15596371882086169
+   },
+   "after": {
+    "peakDb": -9.310212122019053,
+    "loudDb": -20.302549506806045,
+    "rise": 0.11018140589569161,
+    "inGameCalmDb": -23.049428470804358
+   }
+  },
+  "roar": {
+   "name": "roar",
+   "where": "bluff charge",
+   "key": "cue:roar",
+   "before": {
+    "peakDb": -6.817050355703893,
+    "loudDb": -17.30176515455916,
+    "rise": 0.09154195011337868
+   },
+   "after": {
+    "peakDb": -9.244327958307874,
+    "loudDb": -20.05925451134456,
+    "rise": 0.09526077097505668,
+    "inGameCalmDb": -23.049428470804358
+   }
+  },
+  "step": {
+   "name": "step",
+   "where": "its padding while it stalks you",
+   "key": "cue:step",
+   "before": {
+    "peakDb": -12.029131891928861,
+    "loudDb": -28.383750190685525,
+    "rise": 0.08777777777777777
+   },
+   "after": {
+    "peakDb": -12.090109542909047,
+    "loudDb": -28.380916158127725,
+    "rise": 0.08786848072562359,
+    "inGameCalmDb": -28.380916158127725
+   }
+  },
+  "debris": {
+   "name": "debris",
+   "where": "junk you walk into",
+   "key": "cue:debris",
+   "before": {
+    "peakDb": -5.023236838523951,
+    "loudDb": -16.753528962216862,
+    "rise": 0.18156462585034014
+   },
+   "after": {
+    "peakDb": -4.386281959369304,
+    "loudDb": -16.139837476863413,
+    "rise": 0.18154195011337868,
+    "inGameCalmDb": -23.049428470804358
+   }
+  },
+  "thud": {
+   "name": "thud",
+   "where": "the swipe connects",
+   "key": "thud",
+   "before": {
+    "peakDb": -6.715967068590734,
+    "loudDb": -17.616892253870027,
+    "rise": 0.03836734693877551
+   },
+   "after": {
+    "peakDb": -13.159468206726876,
+    "loudDb": -23.328846500122747,
+    "rise": 0.03233560090702948,
+    "inGameCalmDb": -23.328846500122747
+   }
+  },
+  "chitter": {
+   "name": "chitter",
+   "where": "nothing (unused synth)",
+   "key": null,
+   "before": {
+    "peakDb": -27.138299184438182,
+    "loudDb": -38.61513733399485,
+    "rise": 0.004580498866213152
+   }
+  },
+  "flinch": {
+   "name": "flinch",
+   "where": "your torch lands on it",
+   "key": "flinch",
+   "before": {
+    "peakDb": -1.554320550267764,
+    "loudDb": -14.417390965897198,
+    "rise": 0.15628117913832199
+   },
+   "after": {
+    "peakDb": -10.132136756008691,
+    "loudDb": -23.033982338706164,
+    "rise": 0.13555555555555557,
+    "inGameCalmDb": -23.049428470804358
+   }
+  },
+  "edge": {
+   "name": "edge",
+   "where": "it creeps at the edge of your light",
+   "key": "edge",
+   "before": {
+    "peakDb": -6.184518068671773,
+    "loudDb": -15.710516280752989,
+    "rise": 0.8222448979591837
+   },
+   "after": {
+    "peakDb": -13.097114421873838,
+    "loudDb": -22.620670308142422,
+    "rise": 0.7623582766439909,
+    "inGameCalmDb": -23.049428470804358
+   }
+  },
+  "retreat": {
+   "name": "retreat",
+   "where": "it is startled and bolts",
+   "key": "retreat",
+   "before": {
+    "peakDb": 0.9070063074898846,
+    "loudDb": -16.41454165259755,
+    "rise": 0.055056689342403625
+   },
+   "after": {
+    "peakDb": -13.464856327967176,
+    "loudDb": -31.798567841344685,
+    "rise": 0.07580498866213152,
+    "inGameCalmDb": -31.798567841344685
+   }
+  },
+  "notices": {
+   "name": "notices",
+   "where": "it notices you",
+   "key": "notices",
+   "before": {
+    "peakDb": -2.861873986192051,
+    "loudDb": -14.39115253492046,
+    "rise": 0.09077097505668934
+   },
+   "after": {
+    "peakDb": -10.086626911180453,
+    "loudDb": -20.61435713755143,
+    "rise": 0.07882086167800453,
+    "inGameCalmDb": -23.049428470804358
+   }
+  },
+  "reveal": {
+   "name": "reveal",
+   "where": "the pump-room reveal",
+   "key": "reveal",
+   "before": {
+    "peakDb": 1.1021939121322697,
+    "loudDb": -13.698478823380118,
+    "rise": 0.8353061224489796
+   },
+   "after": {
+    "peakDb": -2.5210956933949076,
+    "loudDb": -16.339378948554668,
+    "rise": 0.8165532879818594,
+    "inGameCalmDb": -23.049428470804358
+   }
+  },
+  "gone": {
+   "name": "gone",
+   "where": "where it was last seen",
+   "key": "gone",
+   "before": {
+    "peakDb": -10.377362196308491,
+    "loudDb": -26.898802530274146,
+    "rise": 0.5922448979591837
+   },
+   "after": {
+    "peakDb": -12.672434874796387,
+    "loudDb": -29.35256636989468,
+    "rise": 0.5900226757369614,
+    "inGameCalmDb": -29.35256636989468
+   }
+  },
+  "rats": {
+   "name": "rats",
+   "where": "rats scatter",
+   "key": "rats",
+   "before": {
+    "peakDb": -15.488534887616318,
+    "loudDb": -29.86978490354356,
+    "rise": 0.12104308390022676
+   },
+   "after": {
+    "peakDb": -25.382379903327575,
+    "loudDb": -36.87695704071555,
+    "rise": 0.12566893424036282,
+    "inGameCalmDb": -36.87695704071555
+   }
+  },
+  "bats": {
+   "name": "bats",
+   "where": "bats burst from the roost",
+   "key": "bats",
+   "before": {
+    "peakDb": -15.661196545191299,
+    "loudDb": -28.08260946737809,
+    "rise": 0.9389342403628118
+   },
+   "after": {
+    "peakDb": -22.17310719250505,
+    "loudDb": -35.37485190212537,
+    "rise": 0.7016780045351474,
+    "inGameCalmDb": -35.37485190212537
+   }
+  },
+  "collapse": {
+   "name": "collapse",
+   "where": "the entrance caves in",
+   "key": null,
+   "before": {
+    "peakDb": -2.108185885590862,
+    "loudDb": -12.757388993411777,
+    "rise": 0.18154195011337868
+   },
+   "after": {
+    "peakDb": -2.108185885590862,
+    "loudDb": -12.757388993411777,
+    "rise": 0.18154195011337868,
+    "inGameCalmDb": -12.757388993411777
+   }
+  }
+ }
+}

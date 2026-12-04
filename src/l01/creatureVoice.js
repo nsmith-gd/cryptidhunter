@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ceiling } from './oneShotCeiling.js';
 
 // The Tunnel Monster's voice (#213; its behaviour sounds - hiss, roar, steps - are creatureCues.js, #201): the CC0 picks from the Level 1 listening page (gyms/audio-l01.html,
 // docs/audio/l01-tunnel-priorities.md), each played as a positioned sound at the creature's mesh.
@@ -16,21 +17,34 @@ import * as THREE from 'three';
 // and duller (low-passed) when it's behind you; quieter with distance.
 // No new behaviour: this only listens to the creature, it never changes what it does.
 //
+// #266 (creepy, not jump scares): every cue fades in over at least VOICE_SHAPE.attack, closes a low-pass
+// with distance, is trimmed by the one-shot ceiling (oneShotCeiling.js), and the flinch, retreat and edge
+// cues sit lower; the edge scrapes come much further apart, with jitter.
+//
 // ?audio=debug shows a small readout of the last cues: which clip, why, how far and which side.
 
 export const CREATURE_CUES = {
   notices: { clip: 'notices/intake', gain: 0.9, priority: 14, trigger: 'perception crosses "aware"' },
-  edge: { clip: 'edge-of-light/scrapes-a', gain: 0.55, priority: 8, trigger: 'showing or creeping out' },
-  flinch: { clip: 'flinch/hiss-spit', gain: 1.0, priority: 15, trigger: 'creature flinch' },
-  retreat: { clip: 'retreat-chitter/chitter-scuttle-a', gain: 0.95, priority: 4, trigger: 'creature startled' },
+  edge: { clip: 'edge-of-light/scrapes-a', gain: 0.35, priority: 8, trigger: 'showing or creeping out' },
+  flinch: { clip: 'flinch/hiss-spit', gain: 0.5, priority: 15, trigger: 'creature flinch' },
+  retreat: { clip: 'retreat-chitter/chitter-scuttle-a', gain: 0.5, priority: 4, trigger: 'creature startled' },
   reveal: { clip: 'wheel-reveal/breath-creak', gain: 1.0, priority: 5, trigger: 'creature reveal' },
   gone: { clip: 'gone/far-scrape', gain: 0.35, priority: 20, trigger: 'creature gone (quiet, last seen)' },
 };
 export const EDGE_STATES = new Set(['creep', 'linger', 'lure']);   // out of its den, working along the edge of your light
 const AWARE = new Set(['identified', 'engaged']);
 const NOTICE_COOLDOWN = 20;      // s between two "it noticed you" intakes
-const EDGE_GAP = [2.6, 4.6];     // s between edge scrapes
+export const EDGE_GAP = [10, 18];   // s between edge scrapes (#266: was 2.6-4.6), plus EDGE_JITTER
+export const EDGE_JITTER = 0.25;    // ± this share of the gap, so they never fall into a rhythm
+export const EDGE_FIRST = 2.5;      // s: the first scrape after it shows (was 0.8)
+export const VOICE_SHAPE = { attack: 0.2, lowpassNear: 9000, lowpassFar: 1200, farAt: 25 };
 const EDGE_RANGE = 28;           // m: past this the scrapes are lost in the tunnel
+
+/** Seconds to the next edge scrape: a gap in EDGE_GAP, ± EDGE_JITTER of it. */
+export function edgeGap(rand = Math.random) {
+  const g = EDGE_GAP[0] + rand() * (EDGE_GAP[1] - EDGE_GAP[0]);
+  return g * (1 + (rand() * 2 - 1) * EDGE_JITTER);
+}
 
 /** Pan and muffle for a sound at `pos` heard from `camera`: { pan -1..1, behind, dist }. */
 export function placeFor(camera, pos) {
@@ -49,7 +63,7 @@ export class CreatureVoice {
   constructor({ getContext, creature, camera, base = '/', onCue = () => {}, debug = false, getDest = null }) {
     Object.assign(this, { getContext, creature, camera, base, onCue, getDest });
     this.buffers = new Map(); this.loading = new Map();
-    this.wasAware = false; this.lastNotice = -Infinity; this.nextEdge = 0.8; this.time = 0;
+    this.wasAware = false; this.lastNotice = -Infinity; this.nextEdge = EDGE_FIRST; this.time = 0;
     this.lastSeen = null; this.log = [];
     this.el = debug ? makeReadout() : null;
   }
@@ -82,8 +96,10 @@ export class CreatureVoice {
     const go = (buf) => {
       if (!buf) return;
       const src = c.createBufferSource(); src.buffer = buf;
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = where.behind ? 900 : 12000;   // duller behind you
-      const g = c.createGain(); g.gain.value = cue.gain * gain / (1 + Math.max(0, where.dist - 2) * 0.12);       // gentle roll-off with distance
+      const V = VOICE_SHAPE, k = Math.min(1, where.dist / V.farAt);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = where.behind ? 900 : V.lowpassNear * (V.lowpassFar / V.lowpassNear) ** k;   // duller behind you and with distance
+      const level = cue.gain * gain * ceiling.trim(name, cue.gain * gain) / (1 + Math.max(0, where.dist - 2) * 0.12);   // the ceiling, then a gentle roll-off with distance
+      const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + V.attack);   // #266 fades in
       const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (pan.pan) pan.pan.value = where.pan;
       src.connect(lp).connect(g).connect(pan).connect(this.getDest?.() ?? c.destination); src.start();   // #210's creature bus when there is one
     };
@@ -113,8 +129,8 @@ export class CreatureVoice {
     this.wasAware = aware;
     const out = EDGE_STATES.has(cr.state) && m?.visible && placeFor(this.camera, m.position).dist < EDGE_RANGE;
     if (out) {
-      if ((this.nextEdge -= dt) <= 0) { this.nextEdge = EDGE_GAP[0] + Math.random() * (EDGE_GAP[1] - EDGE_GAP[0]); this.play('edge'); }
-    } else this.nextEdge = Math.min(this.nextEdge, 0.8);   // the first scrape comes soon after it shows
+      if ((this.nextEdge -= dt) <= 0) { this.nextEdge = edgeGap(); this.play('edge'); }
+    } else this.nextEdge = Math.max(this.nextEdge, EDGE_FIRST);   // #266 not straight away, and leaving and coming back doesn't reset the wait
   }
 
   drawReadout() {

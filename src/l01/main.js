@@ -1,3 +1,5 @@
+import { scareSounds } from './scareSounds.js';
+import { ceiling } from './oneShotCeiling.js';
 import { RevealStaging } from './revealStaging.js';
 import * as THREE from 'three';
 import { Input } from '../input.js';
@@ -510,12 +512,12 @@ let torchKnock = 0, torchWasOn = false;
 const dropped = [];   // food knocked out of your pack by a swipe, on the floor to pick back up
 function onBluff(type, data) {
   if (type === 'bluff-warning') {
-    audio.hiss();
-    toast(data.trigger === 'cornered' ? 'It rears up and hisses: you have it cornered. Back away, or put your light on it.'
-      : data.trigger === 'in its den' ? 'You\'ve walked into its den. It rears up out of the dark, hissing. Back away, or light it.'
-        : 'A hiss in the dark, close. It rears up, eyes blazing. Back away, or put your light on it.', Math.max(2, data.seconds + 0.5));
+    audio.warn();   // #266 a low breath and a grunt, not a hiss
+    toast(data.trigger === 'cornered' ? 'It rears up with a low, rough breath: you have it cornered. Back away, or put your light on it.'
+      : data.trigger === 'in its den' ? 'You\'ve walked into its den. It rears up out of the dark, breathing hard. Back away, or light it.'
+        : 'A grunt in the dark, close. It rears up, eyes blazing. Back away, or put your light on it.', Math.max(2, data.seconds + 0.5));
   }
-  if (type === 'bluff-broken') toast(data.why === 'your light' ? 'Your light hits it mid-hiss. It breaks off and bolts.' : 'You back off. It drops down and bolts into the dark.', 3);
+  if (type === 'bluff-broken') toast(data.why === 'your light' ? 'Your light hits it as it rears. It breaks off and bolts.' : 'You back off. It drops down and bolts into the dark.', 3);
   if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); fear.scare(BLUFF.fearSpike, 'it charged you'); toast('It charges!', 1.5); }
   if (type === 'bluff-pulled-up') toast('It pulls up an arm\'s length short, roars in your face, and is gone. Next time, heed the warning.', 4);
   if (type === 'swipe') swipeHit();
@@ -1093,7 +1095,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `${restored ? `<span id="l01-restored" style="color:#9cf">${resumedAt ? `Same trip: back where you left off, ${resumedAt.place}${resumedAt.moved ? ' (as near as is safe)' : ''}. No new fee; your pack, camera, flashlight and how hungry, thirsty, cold and wet you were are as you left them` : 'Back at the tunnel entry, same trip (no new fee). Your pack and camera are as you left them'}: ${photo.log.length} photo${photo.log.length === 1 ? '' : 's'} on the roll, film ${photo.film}/${photo.filmTotal}.</span><br>` : ''}` +
   `${!restored && entry.resumed && career.s.open?.retries ? `<span id="l01-came-to" style="color:#9cf">You came to at the bottom of the stair, with the kit you started with.</span><br>` : ''}` +
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
-  `<b>Something lives down here, and it knows you're here.</b> It watches from the dark and follows you when your light is off. Crowd it or linger unlit and it gets bolder: it rears up and hisses, then charges if you don't back off. It can hurt you.<br>` +
+  `<b>Something lives down here, and it knows you're here.</b> It watches from the dark and follows you when your light is off. Crowd it or linger unlit and it gets bolder: it rears up and grunts, then charges if you don't back off. It can hurt you.<br>` +
   `A clear photo is worth money: stand still in a pool of light, flashlight off, and it may step out to the edge of it.<br><br>` +
   `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F flashlight · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><span id="l01-start">${startLine()}</span>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
@@ -1309,7 +1311,7 @@ function present(dt) {
     if (thermo.inWater !== 'dry') tension.silence('culvert');   // your first steps into the water
     const pr = cellToWorld(PLACES.pumpRoom);
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
-    tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); }
+    tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); ceiling.setMix(tension.mix); }   // #266 the one-shot ceiling follows the beds
   audioDebug?.(dt);
   livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });   // #242
   dripSources?.update(dt);   // #259 the drops fall and ring the puddles
@@ -1373,7 +1375,7 @@ function makeAudio() {
   const creatureDir = () => {
     const m = creature.mesh.position, f = new THREE.Vector3(); camera.getWorldDirection(f);
     const tx = m.x - camera.position.x, tz = m.z - camera.position.z, tl = Math.hypot(tx, tz) || 1, fl = Math.hypot(f.x, f.z) || 1;
-    return { pan: Math.max(-1, Math.min(1, (-f.z * tx + f.x * tz) / (fl * tl) || 0)), muffled: (f.x * tx + f.z * tz) / (fl * tl) < 0 };
+    return { pan: Math.max(-1, Math.min(1, (-f.z * tx + f.x * tz) / (fl * tl) || 0)), muffled: (f.x * tx + f.z * tz) / (fl * tl) < 0, dist: tl };   // #266 dist: duller further off
   };
   const noise = (secs, freq, gain) => {
     const c = get(); if (!c) return;
@@ -1451,45 +1453,16 @@ function makeAudio() {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
       o.connect(g).connect(dest); o.start(t); o.stop(t + 0.14);
     },
-    // #199 scare sounds, panned toward where they come from (-1 left .. 1 right)
-    ...(() => {
-      const panned = (c, pan) => { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; p.connect(FX()); return p; };
-      const burst = (c, dest, t, secs, freq, gain, type = 'lowpass') => {
-        const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * secs)), c.sampleRate), d = b.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
-        const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-        src.buffer = b; f.type = type; f.frequency.value = freq; g.gain.value = gain;
-        src.connect(f).connect(g).connect(dest); src.start(t);
-      };
-      return {
-        growl: (pan = 0, chit = false) => {
-          const c = get(); if (!c) return; const out = panned(c, pan), t0 = c.currentTime;
-          const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
-          o.type = 'sawtooth'; o.frequency.setValueAtTime(72, t0); o.frequency.linearRampToValueAtTime(58, t0 + 1.6);
-          lp.type = 'lowpass'; lp.frequency.value = 420; lfo.frequency.value = 9; lg.gain.value = 0.05; lfo.connect(lg).connect(g.gain);
-          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.8);
-          o.connect(lp).connect(g).connect(out); o.start(t0); lfo.start(t0); o.stop(t0 + 1.9); lfo.stop(t0 + 1.9);
-          if (chit) for (let i = 0; i < 4; i++) { const q = c.createOscillator(), qg = c.createGain(), t = t0 + 1.7 + i * 0.07; q.type = 'square'; q.frequency.setValueAtTime(800 + Math.random() * 400, t); qg.gain.setValueAtTime(0.0001, t); qg.gain.exponentialRampToValueAtTime(0.03, t + 0.01); qg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); q.connect(qg).connect(out); q.start(t); q.stop(t + 0.06); }
-        },
-        clatter: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 9; i++) burst(c, out, c.currentTime + 0.25 + i * (0.05 + Math.random() * 0.09), 0.03, 2500 + Math.random() * 2500, 0.25 - i * 0.02, 'bandpass'); },
-        scuttle: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 14; i++) burst(c, out, c.currentTime + i * 0.075, 0.04, 900, 0.18); },
-        flicker: (pan = 0) => { const c = get(); if (!c) return; const out = panned(c, pan); for (let i = 0; i < 6; i++) burst(c, out, c.currentTime + i * 0.2 + Math.random() * 0.1, 0.05, 5000, 0.05, 'highpass'); },
-      };
-    })(),
-    // #200 placeholders (greybox): a hiss (bright noise), a roar (low noise + growl), a thud on a swipe.
-    hiss: () => cues.play('hiss', creatureDir()),   // the lunge and the #200 warning (#201: the CC0 spitting hiss; #228 from where it is)
-    roar: () => cues.play('roar', creatureDir()),   // the #200 charge (#201: an intake of breath, a growl, a low rumble)
+    // #199 scare sounds, panned toward where they come from (-1 left .. 1 right). #266: softened, no
+    // sawtooth or square-wave oscillators, each under the one-shot ceiling (scareSounds.js).
+    ...scareSounds(get, FX, (file) => cues.buffer(file)),
+    // #200 the lunge hiss, the bluff warning and the charge. #266: the warning is a low breath and a grunt
+    // (no hiss), the charge has no sawtooth growl, and the lunge hiss fades in low-passed and lower.
+    hiss: () => cues.play('hiss', creatureDir()),   // the lunge (#201 the CC0 spitting hiss; #228 from where it is)
+    warn: () => cues.play('warn', creatureDir()),   // #266 the bluff warning: a low breath and a grunt
+    roar: () => cues.play('roar', creatureDir()),   // the #200 charge (#266: a slowed intake of breath, a grunt, a low rumble)
     cues,                            // #201 debris, buzz, ... for scare events and the gym
-    thud: () => noise(0.5, 900, 1.0),
-    chitter: () => {
-      const c = get(); if (!c) return;
-      for (let i = 0; i < 5; i++) {
-        const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.07;
-        o.type = 'square'; o.frequency.setValueAtTime(900 + Math.random() * 500, t);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-        o.connect(g).connect(CR()); o.start(t); o.stop(t + 0.07);
-      }
-    },
+    // (#266: the thud is scareSounds' thud; the unused square-wave chitter is cut)
   };
 }
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
