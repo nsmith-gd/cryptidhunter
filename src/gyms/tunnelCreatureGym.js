@@ -7,7 +7,7 @@ import '../l01/main.js';
 import { gradeOf } from '../evidence/quality.js';
 import { CREATURE_BEHAVIOUR as B } from '../l01/creatureBehaviourTuning.js';
 import { BehaviourDriver } from './creatureBehaviourDriver.js';
-import { SPOOK } from '../l01/creatureSpook.js';
+import { SPOOK, lingerRate } from '../l01/creatureSpook.js';
 import { GUARANTEE } from '../l01/tunnelMonster.js';
 
 const L = window.__l01;
@@ -181,6 +181,10 @@ function lastGrade() {
   return `${g.name} (${r.quality.Q})`;
 }
 const fmt = (e) => { const r = Object.entries(e).filter(([k]) => k !== 't' && k !== 'type' && k !== 'forced').map(([k, v]) => `${k} ${v}`).join(', '); return r ? ` · ${r}` : ''; };
+const carefulWhy = () => {   // #293 what counts: torch off or low, and still or crouched
+  const torch = !flashlight.on || (player.pitch ?? 0) < SPOOK.lowPitch, still = Math.hypot(player.velocity.x, player.velocity.z) < 0.3 || player.crouching;
+  return `${torch ? 'flashlight off/low' : 'flashlight on'}, ${still ? (player.crouching ? 'crouched' : 'still') : 'moving'}`;
+};
 const spookBar = (v) => '[' + '#'.repeat(Math.round(v * 10)).padEnd(10, '.') + ']';
 function render() {
   const d = ai.playerDistance;
@@ -195,7 +199,10 @@ function render() {
     `spook           ${spookBar(ai.spook?.level ?? 0)} ${(ai.spook?.level ?? 0).toFixed(2)}${ai.spook?.rising ? ' rising' : (ai.spook?.level ?? 0) > 0 ? ' falling' : ''}\n` +
     `  raised by     ${ai.spook?.why ?? '-'}\n` +
     `  you           ${player.crouching ? 'crouched' : player.sprinting ? 'sprinting' : 'upright'}, ${Math.hypot(player.velocity.x, player.velocity.z).toFixed(1)} m/s${L.thermo.inWater !== 'dry' ? ', in water' : ''}${(player.pitch ?? 0) < SPOOK.lowPitch ? ', flashlight low' : ''}\n` +
-    `  watch clock   x${(SPOOK.calmRate + (1 - SPOOK.calmRate) * (ai.spook?.level ?? 0)).toFixed(2)}${ai.state === 'linger' ? ` · ${Math.max(0, ai.lingerLeft ?? 0).toFixed(1)} s left` : ''}\n` +
+    // #293 how careful you are, and what that buys: its watch clock and the real seconds of linger left at this pace
+    `careful (#293)  ${spookBar(ai.careful ?? 0)} ${(ai.careful ?? 0).toFixed(2)} · ${carefulWhy()}\n` +
+    `  watch clock   x${lingerRate(ai.careful ?? 0, ai.spook?.level ?? 0).toFixed(2)}${ai.state === 'linger' ? ` · linger left ${(Math.max(0, ai.lingerLeft ?? 0) / lingerRate(ai.careful ?? 0, ai.spook?.level ?? 0)).toFixed(1)} s at this pace (cap ${Math.max(0, T.maxLinger - (ai.lingerTime ?? 0)).toFixed(0)} s)` : ''}\n` +
+    `  idle action   ${ai.idle && ai.clock - ai.idle.at < 1.6 ? ai.idle.name : '-'}${(ai.careful ?? 0) >= T.edgeAt ? ' · edging closer' : ''}\n` +
     `  in your sight ${yn(creature.inSight())} (it leaves only round a corner, past ${T.fogHide} m or down a drain)\n` +
     `in your view    ${yn(creature.inView)}\n` +
     `watching you    ${yn(creature.watching)}\n` +
