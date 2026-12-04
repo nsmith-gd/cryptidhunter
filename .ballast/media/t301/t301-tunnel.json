@@ -1,0 +1,161 @@
+{
+ "state": "running",
+ "rows": [
+  {
+   "t": 0,
+   "where": "dark",
+   "fear": 0,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 1.00 ×0.04"
+  },
+  {
+   "t": 2,
+   "where": "dark",
+   "fear": 16,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 15/min depth 0.90 ×0.05"
+  },
+  {
+   "t": 4,
+   "where": "dark",
+   "fear": 32,
+   "line": "fear band calm · heart 63 bpm ×0.00 · breath 18/min depth 0.81 ×0.06"
+  },
+  {
+   "t": 6,
+   "where": "dark",
+   "fear": 48,
+   "line": "fear band uneasy · heart 77 bpm ×0.03 · breath 22/min depth 0.71 ×0.07"
+  },
+  {
+   "t": 8,
+   "where": "dark",
+   "fear": 64,
+   "line": "fear band uneasy · heart 92 bpm ×0.04 · breath 25/min depth 0.62 ×0.08"
+  },
+  {
+   "t": 10,
+   "where": "dark",
+   "fear": 80,
+   "line": "fear band terrified · heart 106 bpm ×0.06 · breath 28/min depth 0.52 ×0.10"
+  },
+  {
+   "t": 12,
+   "where": "dark",
+   "fear": 96,
+   "line": "fear band terrified · heart 121 bpm ×0.08 · breath 31/min depth 0.42 ×0.11"
+  },
+  {
+   "t": 14,
+   "where": "dark",
+   "fear": 100,
+   "line": "fear band terrified · heart 124 bpm ×0.08 · breath 32/min depth 0.40 ×0.11"
+  },
+  {
+   "t": 16,
+   "where": "dark",
+   "fear": 100,
+   "line": "fear band terrified · heart 124 bpm ×0.08 · breath 32/min depth 0.40 ×0.11"
+  },
+  {
+   "t": 18,
+   "where": "dark",
+   "fear": 100,
+   "line": "fear band terrified · heart 124 bpm ×0.08 · breath 32/min depth 0.40 ×0.11"
+  },
+  {
+   "t": 20,
+   "where": "dark",
+   "fear": 100,
+   "line": "fear band terrified · heart 124 bpm ×0.08 · breath 32/min depth 0.40 ×0.11"
+  },
+  {
+   "t": 22,
+   "where": "dark",
+   "fear": 100,
+   "line": "fear band terrified · heart 124 bpm ×0.08 · breath 32/min depth 0.40 ×0.11"
+  },
+  {
+   "t": 24,
+   "where": "dark",
+   "fear": 100,
+   "line": "fear band terrified · heart 124 bpm ×0.08 · breath 32/min depth 0.40 ×0.11"
+  },
+  {
+   "t": 26,
+   "where": "dark",
+   "fear": 100,
+   "line": "fear band terrified · heart 124 bpm ×0.08 · breath 32/min depth 0.40 ×0.11"
+  },
+  {
+   "t": 30,
+   "where": "lamp",
+   "fear": 73,
+   "line": "fear band terrified · heart 99 bpm ×0.05 · breath 21/min depth 0.72 ×0.07 (in light)"
+  },
+  {
+   "t": 32,
+   "where": "lamp",
+   "fear": 37,
+   "line": "fear band uneasy · heart 67 bpm ×0.02 · breath 14/min depth 0.93 ×0.04 (in light)"
+  },
+  {
+   "t": 34,
+   "where": "lamp",
+   "fear": 1,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 1.00 ×0.04 (in light)"
+  },
+  {
+   "t": 36,
+   "where": "lamp",
+   "fear": 0,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 1.00 ×0.04 (in light)"
+  },
+  {
+   "t": 38,
+   "where": "lamp",
+   "fear": 0,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 1.00 ×0.04 (in light)"
+  },
+  {
+   "t": 40,
+   "where": "lamp",
+   "fear": 0,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 1.00 ×0.04 (in light)"
+  },
+  {
+   "t": 42,
+   "where": "lamp",
+   "fear": 0,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 1.00 ×0.04 (in light)"
+  }
+ ],
+ "cues": [
+  "sting:uneasy@39",
+  "sting:terrified@74",
+  "exhale@31"
+ ],
+ "before": {
+  "fear": 100,
+  "breath": 32,
+  "bpm": 124
+ },
+ "settled": {
+  "fear": 73,
+  "breath": 21.499999999999957,
+  "inLight": true
+ },
+ "played": [
+  {
+   "cue": "sting:uneasy",
+   "t": 8.15
+  },
+  {
+   "cue": "sting:terrified",
+   "t": 9.51
+  },
+  {
+   "cue": "exhale",
+   "t": 232.72
+  }
+ ],
+ "lamp": "landmark:grate-lamp"
+}

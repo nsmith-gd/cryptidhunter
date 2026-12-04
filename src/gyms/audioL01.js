@@ -6,6 +6,7 @@
 import { installCrashGuard } from '../core/crashGuard.js';
 import { ROWS, SOURCES } from './audioL01Data.js';
 import { PRESENCE, shape, whereWords, pick } from '../l01/creaturePresence.js';
+import { FearAudio, FEAR_SOUND, playBeat, playBreath, playSting, playExhale, heartFor, breathFor } from '../l01/fearSounds.js';   // #301
 
 installCrashGuard();
 
@@ -273,9 +274,59 @@ prEl('pr-mode').addEventListener('change', () => { if (pres.on) { clearTimeout(p
 document.getElementById('stop-all').addEventListener('click', () => presToggle(false));
 presReadout();
 
+// --- #301 Hear your fear: the heartbeat, your breathing and the band cues, driven by a fear slider exactly as
+// the tunnel drives them from the fear meter (fearSounds.js). Tick "In light" to hear the breath settle.
+const fearBox = document.createElement('section');
+fearBox.className = 'dread'; fearBox.id = 'fear301';
+fearBox.innerHTML = `<h2 style="font-size:15px;margin:0 0 4px;color:#fff">Hear your fear (#301): heartbeat, breathing, band cues</h2>
+  <div class="meta">In the tunnel these follow your fear meter: no heartbeat while calm, a faint one from the uneasy band (35) that gets faster and louder to terrified (70+); your breathing quickens and goes shallow, and settles as soon as you stand in a lamp or bulb; a short low sting when you move up a band, a soft exhale when you drop back to calm. The warning hiss makes the heart jump. All of it sits under the creature's own sounds.</div>
+  <label>Fear <input id="fear-v" type="range" min="0" max="100" step="1" value="0"> <b id="fear-n">0</b></label>
+  <label><input id="fear-light" type="checkbox"> In light</label>
+  <button id="fear-play">&#9654; Play (follow the slider)</button> <button id="fear-sweep">&#9654; Sweep calm → terrified → calm (40 s)</button> <button id="fear-hiss">Warning hiss (the heart jumps)</button>
+  <div class="btns"><span class="meta">One at a time:</span> <button data-f="beat-u">heartbeat, uneasy</button><button data-f="beat-t">heartbeat, terrified</button><button data-f="breath-c">breath, calm</button><button data-f="breath-t">breath, terrified</button><button data-f="sting-u">sting: calm → uneasy</button><button data-f="sting-t">sting: uneasy → terrified</button><button data-f="exhale">exhale: back to calm</button></div>
+  <div class="readout" id="fear-readout" style="margin-top:6px;color:#9fb4c8;font-size:12px"></div>`;
+document.querySelector('header').appendChild(fearBox);
+const fear301 = { audio: null, on: false, raf: 0, last: 0, sweep: null, cues: [] };
+const fv = () => +prEl('fear-v').value;
+function fearFrame(now) {
+  if (!fear301.on) return;
+  const dt = Math.min(0.1, (now - (fear301.last || now)) / 1000); fear301.last = now;
+  const cues = fear301.audio.update(dt, { fear: fv(), inLight: prEl('fear-light').checked });
+  if (cues.length) fear301.cues.push(...cues.map((c) => ({ cue: c, fear: fv() })));
+  prEl('fear-n').textContent = fv();
+  prEl('fear-readout').textContent = fear301.audio.model.line() + (fear301.cues.length ? ` · last cue: ${fear301.cues.at(-1).cue}` : '');
+  fear301.raf = requestAnimationFrame(fearFrame);
+}
+async function fearToggle(on) {
+  fear301.on = on; cancelAnimationFrame(fear301.raf); fear301.last = 0;
+  prEl('fear-play').classList.toggle('playing', on);
+  if (!on) { clearInterval(fear301.sweep); fear301.sweep = null; prEl('fear-sweep').classList.remove('playing'); return; }
+  const c = audio(); await c.resume();
+  fear301.audio ??= new FearAudio({ getCtx: () => ctx, dest: () => vol });
+  fear301.raf = requestAnimationFrame(fearFrame);
+}
+prEl('fear-play').onclick = () => fearToggle(!fear301.on);
+prEl('fear-v').oninput = () => { prEl('fear-n').textContent = fv(); };
+prEl('fear-sweep').onclick = async () => {
+  if (fear301.sweep) return fearToggle(false);
+  await fearToggle(true); prEl('fear-sweep').classList.add('playing');
+  const t0 = performance.now();
+  fear301.sweep = setInterval(() => { const t = (performance.now() - t0) / 1000, k = t < 25 ? t / 25 : Math.max(0, 1 - (t - 25) / 15); prEl('fear-v').value = Math.round(k * 95); if (t > 40) { clearInterval(fear301.sweep); fear301.sweep = null; prEl('fear-sweep').classList.remove('playing'); } }, 100);
+};
+prEl('fear-hiss').onclick = async () => { if (!fear301.on) await fearToggle(true); fear301.audio.startle(); };
+fearBox.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-f]'); if (!b) return;
+  const c = audio(); await c.resume(); const t = c.currentTime + 0.05, F = b.dataset.f;
+  if (F.startsWith('beat')) { const h = heartFor(F === 'beat-u' ? 40 : 92); for (let i = 0; i < 6; i++) playBeat(c, vol, t + i * 60 / h.bpm, h.gain, h.bpm); }
+  else if (F.startsWith('breath')) { const br = breathFor(F === 'breath-c' ? 0.05 : 0.95); let tt = t; for (let i = 0; i < 3; i++) tt += playBreath(c, vol, tt, br); }
+  else if (F === 'exhale') playExhale(c, vol, t, FEAR_SOUND.exhale.gain);
+  else playSting(c, vol, t, FEAR_SOUND.sting.gain, F === 'sting-t' ? 'terrified' : 'uneasy');
+});
+document.getElementById('stop-all').addEventListener('click', () => fearToggle(false));
+
 // Test hooks (tools/check-t183.mjs).
 window.__audio = {
-  ROWS, dreadMix, presence: pres, presSettings, presToggle, get dread() { return { t: dread.t, on: !!dread.nodes }; }, get playing() { return playing.size; },
+  fear301, fearToggle, ROWS, dreadMix, presence: pres, presSettings, presToggle, get dread() { return { t: dread.t, on: !!dread.nodes }; }, get playing() { return playing.size; },
   get controls() { return ctx && { vol: vol.gain.value, cutoff: lp.frequency.value, dist: distGain.gain.value, wet: wet.gain.value }; },
   async loadAll() {
     const out = [];
