@@ -101,9 +101,11 @@ for (const seed of [101, 7, 2024]) {
     // Linger in the dark (torch off) to the 3-minute mark: no bluff warning or charge before it.
     if (L.flashlight.on) dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }));
     for (let i = 0; i < 60 * 200 && L.simTime < 185 && !L.ended; i++) L.sim.step();
-    const tWarn = L.trace.find((e) => e.type === 'creature-bluff-warning' || e.type === 'creature-bluff-charge')?.t ?? null;
+    // #299 charges are counted from the reveal now (30 s after it), not from 3 minutes into the run.
+    const tRev = L.trace.find((e) => e.type === 'creature-reveal')?.t ?? 0;
+    const tWarn = L.trace.find((e) => e.type === 'creature-bluff-charge')?.t ?? null;
     return { turned: window.__turned, glimpse: L.trace.some((e) => e.type === 'creature-stalk-glimpse'), glimpseAfterOn: L.trace.find((e) => e.type === 'creature-stalk-glimpse') ?? null,
-      firstWarnOrCharge: tWarn, scared: L.trace.filter((e) => e.type === 'creature-startled').length, simMin: +(L.simTime / 60).toFixed(1) };
+      firstWarnOrCharge: tWarn == null ? null : +(tWarn - tRev).toFixed(1), scared: L.trace.filter((e) => e.type === 'creature-startled').length, simMin: +(L.simTime / 60).toFixed(1) };
   });
   void glimpse;
   const res = { seed, ...r, ...after, errors };
@@ -115,7 +117,7 @@ for (const seed of [101, 7, 2024]) {
     'its footsteps stop when you stop': res.speedAfterYouStop < 0.3,
     'turn round: it is there, down the tunnel': res.turned.visible && res.turned.state === 'stalk',
     'your torch on it: it ducks away (a glimpse)': res.glimpse,
-    'no bluff warning or charge in the first 3 minutes': res.firstWarnOrCharge == null || res.firstWarnOrCharge >= 180,
+    'no bluff charge in the first 30 s after the reveal (#299)': res.firstWarnOrCharge == null || res.firstWarnOrCharge >= 30,
     'no page errors': !errors.length,
   };
   res.checks = checks;

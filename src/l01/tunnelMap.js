@@ -1,7 +1,7 @@
 import { dressSewersR3 } from './sewerDressR3.js';
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial, metalTexture } from '../art/pixelTex.js';
-import { CELL, W, H, CEILING, PLACES, SIGNS, SIGN_Y, cellToWorld, worldToCell } from './tunnelLayout.js';
+import { CELL, W, H, CEILING, PLACES, SIGNS, SIGN_Y, DOORWAYS, cellToWorld, worldToCell } from './tunnelLayout.js';
 import { sewerBrickTexture, sewerFloorTexture, sewerVaultTexture, sewerMuralTexture, sewerMuralTextureR9, dressSewers } from './sewerArt.js';
 import { makeRng } from '../core/rng.js';
 import { dressSewersR8 } from './sewerR8.js';
@@ -93,6 +93,21 @@ class Batch {
       this.pos.push(...p); this.nrm.push(...n); this.uv.push(...t);
     }
   }
+  /** #300 A wall quad (a, b along the floor, c, d above them) with a doorway cut out of it: hole { u0, u1 }
+   *  along a->b (0..1) and { y0, y1 } in world height. Emits the pieces round the hole. */
+  cutQuad(a, b, c, d, n, uvs, hole) {
+    if (!hole) return this.quad(a, b, c, d, n, uvs);
+    const lo = a[1], hi = d[1], cl = (v) => Math.max(0, Math.min(1, v));
+    const v0 = cl((hole.y0 - lo) / (hi - lo)), v1 = cl((hole.y1 - lo) / (hi - lo)), u0 = cl(hole.u0), u1 = cl(hole.u1);
+    if (v1 <= v0 || u1 <= u0) return this.quad(a, b, c, d, n, uvs);
+    const L = (p, q, t) => p.map((x, i) => x + (q[i] - x) * t);
+    const at = (s, t) => [L(L(a, b, s), L(d, c, s), t), L(L(uvs[0], uvs[1], s), L(uvs[3], uvs[2], s), t)];
+    for (const [s0, s1, t0, t1] of [[0, u0, 0, 1], [u1, 1, 0, 1], [u0, u1, 0, v0], [u0, u1, v1, 1]]) {
+      if (s1 - s0 < 1e-4 || t1 - t0 < 1e-4) continue;
+      const q = [at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)];
+      this.quad(q[0][0], q[1][0], q[2][0], q[3][0], n, q.map((x) => x[1]));
+    }
+  }
   mesh(material, name) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -164,21 +179,28 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
       const ua = (s.n[0] ? s.a[1] : s.a[0]) / T, ub = (s.n[0] ? s.b[1] : s.b[0]) / T;
       if (!nk) {
         const lo = fy;
+        // #300 A doorway in this wall (the service door): its opening, along the wall and up from the floor.
+        const dw = DOORWAYS.find((d) => d.cell.x === cx && d.cell.y === cy && { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] }[d.face].join() === `${s.dx},${s.dy}`);
+        const hole = dw ? (() => { const L2 = CELL, mid = 0.5, hw = dw.w / 2 / L2; return { u0: mid - hw, u1: mid + hw, y0: lo - 1, y1: lo + dw.h }; })() : null;
         // The wall texture spans floor to vault (#216: plinth, tide line and grime sit low, as the bible asks).
-        walls.quad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
-          [[ua, 0], [ub, 0], [ub, 1], [ua, 1]]);
+        walls.cutQuad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
+          [[ua, 0], [ub, 0], [ub, 1], [ua, 1]], hole);
         wallSegs.push({ a: s.a, b: s.b, n: s.n, floor: lo });
         const vLo = 1 - (LOW - lo) / LOW;                                 // below 0 in flooded cells (wraps, under water)
-        (lo < 0 ? wetLow : lowB[vh(s.a[0], s.a[1], 2)]).quad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], LOW, s.b[1]], [s.a[0], LOW, s.a[1]], s.n,
-          [[ua, vLo], [ub, vLo], [ub, 1], [ua, 1]]);
+        (lo < 0 ? wetLow : lowB[vh(s.a[0], s.a[1], 2)]).cutQuad([s.a[0], lo, s.a[1]], [s.b[0], lo, s.b[1]], [s.b[0], LOW, s.b[1]], [s.a[0], LOW, s.a[1]], s.n,
+          [[ua, vLo], [ub, vLo], [ub, 1], [ua, 1]], hole);
         const vHi = (CEILING - LOW) / 2;
-        highB[vh(s.b[0] + 0.5, s.b[1] - 0.5, 3)].quad([s.a[0], LOW, s.a[1]], [s.b[0], LOW, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
-          [[ua, 0], [ub, 0], [ub, vHi], [ua, vHi]]);
+        highB[vh(s.b[0] + 0.5, s.b[1] - 0.5, 3)].cutQuad([s.a[0], LOW, s.a[1]], [s.b[0], LOW, s.b[1]], [s.b[0], CEILING, s.b[1]], [s.a[0], CEILING, s.a[1]], s.n,
+          [[ua, 0], [ub, 0], [ub, vHi], [ua, vHi]], hole);
         // Collider: a slab just behind the wall face.
         const t = 0.5, box = new THREE.Box3();
         if (s.n[2]) box.set(new THREE.Vector3(ax, -2, s.a[1] - (s.n[2] > 0 ? t : 0)), new THREE.Vector3(bx, CEILING + 2, s.a[1] + (s.n[2] > 0 ? 0 : t)));
         else box.set(new THREE.Vector3(s.a[0] - (s.n[0] > 0 ? t : 0), -2, az), new THREE.Vector3(s.a[0] + (s.n[0] > 0 ? 0 : t), CEILING + 2, bz));
-        colliders.push(box);
+        if (hole) {   // #300 two slabs either side of the doorway
+          const ax2 = s.n[2] ? 'x' : 'z', lo2 = box.min[ax2], hi2 = box.max[ax2], mid2 = (lo2 + hi2) / 2, hw2 = dw.w / 2;
+          const A = box.clone(), B = box.clone(); A.max[ax2] = mid2 - hw2; B.min[ax2] = mid2 + hw2;
+          colliders.push(A, B);
+        } else colliders.push(box);
       } else {
         const nf = floorOf(cx + s.dx, cy + s.dy);
         if (nf < fy) {

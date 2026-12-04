@@ -82,6 +82,13 @@ export const PLACES = {
   exit: { x: 58, y: 43, name: 'the maintenance ladder' },
 };
 
+/** #300 Doorways cut through a tunnel wall into the rock: the service door ('the 7 door'), which opens onto a
+ *  short passage to a breaker box. face: the wall of `cell` it is in; w/h: the opening (m); depth/wide/high: the
+ *  passage behind it (m). The creature never goes in (it is not on the tunnel grid). */
+export const DOORWAYS = [
+  { id: 'service', cell: { x: 40, y: 26 }, face: 'E', w: 1.0, h: 1.95, depth: 4.2, wide: 1.3, high: 2.3 },
+];
+
 /** Seeded choices: each option is a cell; the seed picks one per row. */
 export const OPTIONS = {
   lunch: [{ x: 35, y: 4 }, { x: 29, y: 6 }],

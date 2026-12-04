@@ -4,7 +4,7 @@
 // it and stand there -> it charges -> the swipe: health drops a little (never below 50 from it), the
 // torch goes out for 3 s, a food item lands at your feet (and can be picked up). Charges and swipes are
 // in the event log. Then the caps with normal settings: no charge in the first 30 s after the reveal;
-// a beam on it during the warning breaks it off; one swipe per 3 minutes at most; health never below 50.
+// (#299) a beam on it during the warning no longer breaks it off: it charges; one swipe per 3 minutes at most; health never below 50.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -72,7 +72,7 @@ try {
 
   // Back away: it breaks off and bolts.
   const b1 = await page.evaluate(() => { const g = __l01, m = g.creature.mesh.position; g.input.keys.add('KeyS'); __run(1.6, () => { __face(m.x, m.z); return g.creature.state !== 'warn'; }); g.input.keys.delete('KeyS'); __run(0.5); return { state: g.creature.state, broken: __ev('creature-bluff-broken').at(-1) ?? null, charges: __ev('creature-bluff-charge').length }; });
-  check('back away during the warning: it breaks off and bolts (no charge)', b1.broken?.why === 'you backed away' && ['startled', 'den'].includes(b1.state) && b1.charges === 0, b1);
+  check('back away during the warning: it breaks off and bolts (no charge)', b1.broken?.why === 'you backed away' && ['withdraw', 'startled', 'den'].includes(b1.state) && b1.charges === 0, b1);
 
   // Next showing: walk at it and then stand there: the charge, then the swipe.
   const s2 = await page.evaluate(() => {
@@ -108,9 +108,10 @@ try {
     g.player.position.set(at.x - 12, 0, at.z); __torch(false);
     c.respawnAtVantage({ creep: false }); c.ai.revealedAt = c.ai.clock;   // just revealed
     __walkAt(() => c.state !== 'linger' && c.state !== 'creep', 10);
-    return { warnings: __ev('creature-bluff-warning').length, state: c.state };
+    __run(4);
+    return { warnings: __ev('creature-bluff-warning').length, charges: __ev('creature-bluff-charge').length, state: c.state };
   });
-  check('normal: no warning or charge in the first 30 s after the reveal (it just backs off / bolts as before)', early.warnings === 0, early);
+  check('normal: no charge in the first 30 s after the reveal (#299: a cornered warning just ends with it slinking off)', early.charges === 0, early);
 
   // Cornered at a dead end: its way home runs through you -> warning. Beam on it -> it breaks off.
   const corner = await page.evaluate(() => {
@@ -130,7 +131,7 @@ try {
     return { ...w, trigger: warned?.trigger, broken: __ev('creature-bluff-broken').at(-1) ?? null };
   });
   check('normal: cornered (its way home runs through you): a 1.5 s warning after your first photo', corner.trigger === 'cornered' && corner.seconds === 1.5, corner);
-  check('...hold the beam on it during the warning: it breaks off and bolts', corner.broken?.why === 'your light', corner.broken);
+  check('...#299 hold the beam on it during the warning: it does not break off (the light up close angers it)', corner.broken?.why !== 'your light', corner.broken);
 
   // The dark trigger: unlit, fear over 70, a long time: it comes out of the dark at you.
   const dark = await page.evaluate(() => {

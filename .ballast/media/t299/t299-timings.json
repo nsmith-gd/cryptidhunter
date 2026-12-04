@@ -1,0 +1,137 @@
+{
+ "timings": {
+  "beamToRearUp": 1.13,
+  "rearUpToCharge": 2.5,
+  "chargeToPullUp": 1.53,
+  "torchOffToSlinkOff": 0.02,
+  "corneredRearUpToCharge": 2.52
+ },
+ "results": [
+  {
+   "name": "A: beam held on it from 8 m: it flinches, then rears up (the warning, set off by your light)",
+   "ok": true,
+   "s": {
+    "tWarn": 1.13,
+    "state": "warn",
+    "warning": {
+     "t": 1.95,
+     "type": "bluff-warning",
+     "trigger": "your light",
+     "distance": 8,
+     "seconds": 2.5,
+     "ignoredBefore": 0
+    },
+    "flinched": 1,
+    "toast": "Your beam is full in its face. It rears up, breathing hard, eyes blazing. It hates the light up close. Kill your flashlight or back off.",
+    "a0": {
+     "vantage": "gym-spot",
+     "dist": 8
+    }
+   }
+  },
+  {
+   "name": "A: the first warning teaches the rule",
+   "ok": true,
+   "s": "Your beam is full in its face. It rears up, breathing hard, eyes blazing. It hates the light up close. Kill your flashlight or back off."
+  },
+  {
+   "name": "A: keep the beam on it and it charges",
+   "ok": true,
+   "s": {
+    "t": 4.47,
+    "type": "bluff-charge",
+    "distance": 8,
+    "ignored": 1,
+    "trigger": "your light",
+    "warned": 2.5
+   }
+  },
+  {
+   "name": "A: it pulls up short: fear spike, flashlight knocked off",
+   "ok": true,
+   "s": {
+    "pulled": {
+     "t": 6,
+     "type": "bluff-pulled-up",
+     "distance": 2.2,
+     "ignored": 1,
+     "swipeIn": 175
+    },
+    "fear": {
+     "up": 9.7,
+     "now": 100,
+     "why": "it charged you"
+    },
+    "torchOn": false,
+    "toast": "It pulls up an arm's length short and roars in your face. Your flashlight goes dark. Next time, heed the warning."
+   }
+  },
+  {
+   "name": "A: the torch comes back on by itself after about 3 s",
+   "ok": true,
+   "s": {
+    "backOnAfter": 3
+   }
+  },
+  {
+   "name": "B: torch off during the rear-up: it slinks off, no charge",
+   "ok": true,
+   "s": {
+    "tWarn": 1.13,
+    "tGone": 0.02,
+    "broken": {
+     "t": 10.87,
+     "type": "bluff-broken",
+     "why": "light off",
+     "distance": 8,
+     "heeded": 1,
+     "after": 0.4
+    },
+    "newCharges": 0,
+    "state": "withdraw",
+    "toast": "Your flashlight flickers back on."
+   }
+  },
+  {
+   "name": "C: the same beam from past 10 m: no warning, it bolts as before",
+   "ok": true,
+   "s": {
+    "state": "backaway",
+    "newWarnings": 0,
+    "dist": 13.9,
+    "c0": {
+     "vantage": "gym-spot",
+     "dist": 14
+    }
+   }
+  },
+  {
+   "name": "D: 10 s after the reveal (charges open at 30 s): no beam warning (it bolts, or warns only if cornered)",
+   "ok": true,
+   "s": {
+    "state": "warn",
+    "lightWarnings": 0,
+    "triggers": [
+     "cornered"
+    ]
+   }
+  },
+  {
+   "name": "E: cornered at a dead end: it warns you, never drops out of sight, then charges",
+   "ok": true,
+   "s": {
+    "tWarn": 0.02,
+    "tCharge": 2.52,
+    "trigger": "cornered",
+    "newWarnings": 1,
+    "hiddenFrames": 0,
+    "charged": "cornered"
+   }
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "s": []
+  }
+ ]
+}

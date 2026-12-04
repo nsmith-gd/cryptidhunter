@@ -95,6 +95,8 @@ export const TUNNEL_MONSTER = {
   lureDist: 5.5,          // m from you it holds when lured (closer than its usual bolt distance: you're still and dark)...
   lureBolt: 4,            // m: ...and while lured it only bolts for closeness inside this
   lureTravel: 45,         // m: it only comes if it can get there this quickly (else it shows itself elsewhere)
+  lureFromDen: 130,       // m (#300): ...but out of a den, unseen, it comes further (a breaker's bulb far from any den)
+  unseenSpeed: 3.2,       // m/s (#300) on its way to your light while you can't see it (it slows to creep once in sight)
   // Director (cycle 2): threatening, not deadly. Very close, it frightens you even while you look at it...
   closeRange: 6,          // m
   closeFear: 3,           // fear per second while it's out this close and in sight (modest)
@@ -199,12 +201,18 @@ export const BLUFF = {
   torchOff: 3,            // s
   swipeEvery: 180,        // s: at most one swipe this often
   afterReveal: 30,        // s after the reveal before any charge
-  noChargeBefore: 180,    // #295 s into a run before any charge: the first 3 minutes are dread, not damage
+  // #299 counted from the reveal, not from the start of the run (#295's 180 s into the run meant a normal run
+  // almost never saw one): no charge in the first noChargeBefore s after the reveal (the larger of the two wins).
+  noChargeBefore: 30,
+  // #299 The light rule bites back. After the reveal, your beam held on it closer than beamWarnDist, past its
+  // flinch, sets off the warning (not a quiet bolt). Torch off or back away during it and it slinks off; keep the
+  // beam on it and it charges. Cornering it always gives the warning (it never drops out of sight while cornered).
+  beamWarnDist: 10,       // m
   fearSpike: 35,          // fear added by a charge (a swipe adds the same)
   rest: 20,               // s it rests after a charge
 };
 // ?threat=fast (director test): shorter waits, and walking straight at it counts as cornering it.
-export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 0 };
+export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 5 };
 
 export const TUNNEL_PROFILE = makeProfile({
   id: 'tunnelMonster',
@@ -399,7 +407,11 @@ export function tunnelMonsterBrain(c) {
   // #200 the bluff charge -------------------------------------------------------------------------
   const B = () => c.bluff ?? BLUFF;
   c.ignored ??= 0; c.heeded ??= 0;
-  const canCharge = () => c.revealed && c.revealedAt != null && c.clock - c.revealedAt >= B().afterReveal && c.clock >= (B().noChargeBefore ?? 0);
+  const sinceReveal = () => (c.revealed && c.revealedAt != null ? c.clock - c.revealedAt : -Infinity);
+  const canCharge = () => sinceReveal() >= Math.max(B().afterReveal, B().noChargeBefore ?? 0);   // #299 both from the reveal
+  // #299 Cornered, it warns you any time after the reveal (it never drops out of sight while cornered); before
+  // charges are allowed the warning ends with it slinking off past you instead of a charge.
+  const canWarn = () => c.revealed && c.revealedAt != null && c.state !== 'reveal';
   const denAway = () => {
     const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
     const own = c.vantage?.den;
@@ -421,7 +433,7 @@ export function tunnelMonsterBrain(c) {
   };
   const warn = (trigger) => {
     c.agent.stop?.(); c.agent.path = null; c.mesh.visible = true;
-    c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger;
+    c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger; c.warnFor = 0;
     c.setState('warn', trigger);
     log('bluff-warning', { trigger, distance: +c.playerDistance.toFixed(1), seconds: c.warnLeft, ignoredBefore: c.ignored });
     return RUN;
@@ -529,7 +541,7 @@ export function tunnelMonsterBrain(c) {
         .sort((a, b) => Math.hypot(a.x - pool.x, a.z - pool.z) - Math.hypot(b.x - pool.x, b.z - pool.z));
       for (const d of dens) {
         const f = c.agent.grid.sample(d.x, d.z, 2) ?? d;
-        spot = c.tunnel.lureSpot?.(pool, f);
+        spot = c.tunnel.lureSpot?.(pool, f, T.lureFromDen);
         if (spot) { from = f; break; }
       }
     } else spot = c.tunnel.lureSpot?.(pool, from);
@@ -639,14 +651,23 @@ export function tunnelMonsterBrain(c) {
       act('rear up and hiss', () => {
         c.faceToward(P().x, P().z, c.dt, 6);
         c.warnLeft -= c.dt;
+        // #299 The light up close is what angers it: a beam on it never breaks the warning any more. Back away
+        // (any warning) or, when your beam set it off, put the torch out (or off it), and it slinks away.
         const backed = c.playerDistance >= c.warnFrom + B().backAway, beamed = (pc().beamLevel ?? 0) > 0;
-        if (backed || beamed) {
+        const dark = c.warnTrigger === 'your light' && !beamed;
+        if (backed || dark) {
           c.heeded++;
-          log('bluff-broken', { why: beamed ? 'your light' : 'you backed away', distance: +c.playerDistance.toFixed(1), heeded: c.heeded });
-          fleeHome('startled', 'warning heeded', T.rest[1]);
+          log('bluff-broken', { why: backed ? 'you backed away' : 'light off', distance: +c.playerDistance.toFixed(1), heeded: c.heeded, after: +(c.warnFor ?? 0).toFixed(1) });
+          fleeHome('withdraw', 'warning heeded', T.rest[1]);
           return RUN;
         }
+        c.warnFor = (c.warnFor ?? 0) + c.dt;
         if (c.warnLeft > 0) return RUN;
+        if (!canCharge()) {   // #299 cornered before charges are allowed: it drops down and slinks off
+          log('bluff-broken', { why: 'too soon to charge', distance: +c.playerDistance.toFixed(1), heeded: c.heeded, after: +c.warnFor.toFixed(1) });
+          fleeHome('withdraw', 'it lets you be', T.rest[1]);
+          return RUN;
+        }
         c.ignored++;
         // The charge: straight at where you stand now, stopping short of you. It never follows you after.
         const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1;
@@ -654,7 +675,7 @@ export function tunnelMonsterBrain(c) {
         const to = c.agent.grid.sample(c.agent.x + (dx / d) * stop, c.agent.z + (dz / d) * stop, 1) ?? { x: c.agent.x, z: c.agent.z };
         c.chargeLeft = B().chargeMax;
         goTo(to, B().chargeSpeed, 'charge', 'you ignored its warning');
-        log('bluff-charge', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored });
+        log('bluff-charge', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, trigger: c.warnTrigger, warned: +c.warnFor.toFixed(1) });
         return RUN;
       })),
     seq('Charging', when('charging', () => c.state === 'charge'),
@@ -684,7 +705,7 @@ export function tunnelMonsterBrain(c) {
         return RUN;
       })),
     // #200 Cornered: you're close and its way home runs through you (not while lured, not during the reveal).
-    seq('Cornered', when('you corner it', () => (c.state === 'creep' || c.state === 'linger' || c.state === 'flinch') && c.mesh.visible && canCharge()
+    seq('Cornered', when('you corner it', () => (c.state === 'creep' || c.state === 'linger' || c.state === 'flinch') && c.mesh.visible && canWarn()
       && c.playerDistance < Math.max(B().cornerDist, B().fastCorner ? boltInside() + 0.5 : 0) && cornered()),
       act('warn you off', () => warn('cornered'))),
     // #200 Walked into its den, or long in the dark with high fear: it comes out at you.
@@ -806,7 +827,11 @@ export function tunnelMonsterBrain(c) {
       return !!c.spookWhy;
     }), act('chitter and bolt', () => {
       // #227 Cornered (its way out runs through you): it stands its ground and warns you off (#200).
-      if (canCharge() && cornered()) return warn('cornered');
+      if (canWarn() && cornered()) return warn('cornered');
+      // #299 Your beam held on it up close, past its flinch: it rears up and warns you (after the reveal, once
+      // charges are allowed); before that, or further off, it bolts as before.
+      if ((c.spookWhy === 'your light' || c.spookWhy === 'you came too close') && (pc().beamLevel ?? 0) > 0 && c.state !== 'lure'
+        && canCharge() && c.playerDistance <= B().beamWarnDist) return warn('your light');
       // Crowded or rushed at close range (after your first photo): it lunges at you before it bolts.
       if (!forgiving() && (c.spookWhy === 'you came too close' || c.spookWhy === 'you rushed it') && c.playerDistance < T.lungeRange
         && c.clock - (c.lastLunge ?? -Infinity) > T.lungeCooldown) {
@@ -840,7 +865,8 @@ export function tunnelMonsterBrain(c) {
           log('lure-broken', { distance: +c.playerDistance.toFixed(1) });
           return RUN;
         }
-        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) return RUN;
+        // #300 Unseen it comes at a pace (a breaker's bulb can be far from its den); in your sight, low and slow.
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) { if (!c.lureArrived) c.agent.speed = c.tunnel.visibleAt?.(c.agent.x, c.agent.z) ? T.creepSpeed : T.unseenSpeed; return RUN; }
         c.faceToward(P().x, P().z, c.dt, 3);
         if (!c.lureArrived) {
           c.lureArrived = true;
@@ -994,7 +1020,7 @@ export class TunnelMonster {
     this.trail = []; this.darkTime = 0;
     // #297 the drain grates it can leave by (one beside its nest).
     this.grates = new DrainGrates({ scene, grid: this.grid, cellToWorld });
-    this.ai.tunnel = { grates: this.grates, dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r),
+    this.ai.tunnel = { grates: this.grates, dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from, travel) => this.lureSpot(pool, from, travel), darkSpot: (r) => this.darkSpot(r),
       trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
       seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); },
       inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi), visibleAt: (x, z) => this.visibleAt(x, z), inViewAt: (x, z) => this.visibleAt(x, z) && this.lookingAt({ x, z }) };
@@ -1083,7 +1109,7 @@ export class TunnelMonster {
 
   /** #189 Where it holds when lured: the edge of the light pool, facing you, in clear sight of you,
    *  just outside the distance it bolts at, as near the light's middle as that allows. */
-  lureSpot(pool, from = this.ai.agent) {
+  lureSpot(pool, from = this.ai.agent, travel = TUNNEL_MONSTER.lureTravel) {
     const T = TUNNEL_MONSTER, p = this.senses.player.position, per = this.ai.perception;
     const hold = T.lureDist;
     const cands = [];
@@ -1108,7 +1134,7 @@ export class TunnelMonster {
       if (!path) continue;
       const pts = [{ x: from.x, z: from.z }, ...path];
       let ok = true, len = 0;
-      for (let i = 1; i < pts.length && ok; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (segDist(p, pts[i - 1], pts[i]) < keep || len > T.lureTravel) ok = false; }
+      for (let i = 1; i < pts.length && ok; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (segDist(p, pts[i - 1], pts[i]) < keep || len > travel) ok = false; }
       if (ok) return { x: c.x, z: c.z };
     }
     return null;

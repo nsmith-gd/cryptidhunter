@@ -359,7 +359,7 @@ const fauna = q.has('nofauna') ? null : new Fauna({ scene, grid: layout.grid, ra
   onEvent: (type, d) => log(type, d) });
 // #242 A lived-in tunnel: a work lamp, a valve, a dripping pipe, a tarp, a service door and a breaker along the
 // route to the ladder (E on each), plus cables, tags, cobwebs, a ladder, litter and dust in the beam. ?nolivedin hides it.
-const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m),
+const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m), colliders: map.colliders,   // #300 the service passage's walls
   getCtx: () => sound.ctx, dest: () => sound.out('effects'), gate: calm,
   avoid: [...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), water.bottle, water.bottle2, water.standpipe, water.tap, map.props.lunch, map.props.fur]
     .filter(Boolean).map((o) => (o.isObject3D ? o.getWorldPosition(new THREE.Vector3()) : o)).concat(clueTrail.clues.map((c) => c.pos)) });
@@ -529,28 +529,43 @@ function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = sec
 // ---- #200 the bluff charge: warning, charge, swipe ---------------------------------------------------
 let torchKnock = 0, torchWasOn = false;
 const dropped = [];   // food knocked out of your pack by a swipe, on the floor to pick back up
+let warnedOnce = false;   // #299 the light rule is taught on the first warning
 function onBluff(type, data) {
   if (type === 'bluff-warning') {
     audio.warn();   // #266 a low breath and a grunt, not a hiss
-    toast(data.trigger === 'cornered' ? 'It rears up with a low, rough breath: you have it cornered. Back away, or put your light on it.'
-      : data.trigger === 'in its den' ? 'You\'ve walked into its den. It rears up out of the dark, breathing hard. Back away, or light it.'
-        : 'A grunt in the dark, close. It rears up, eyes blazing. Back away, or put your light on it.', Math.max(2, data.seconds + 0.5));
+    const secs = Math.max(2, data.seconds + 0.5);
+    if (!warnedOnce) { warnedOnce = true; toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} It hates the light up close. Kill your flashlight or back off.`, Math.max(4, secs + 1.5), 2.5); }   // locked: the lesson stays readable
+    else toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} ${data.trigger === 'your light' ? 'Kill your flashlight or back off.' : 'Back off.'}`, secs);
   }
-  if (type === 'bluff-broken') toast(data.why === 'your light' ? 'Your light hits it as it rears. It breaks off and bolts.' : 'You back off. It drops down and bolts into the dark.', 3);
+  if (type === 'bluff-broken') toast(data.why === 'light off' ? 'Your light goes out. It sinks down and slinks off into the dark.' : data.why === 'too soon to charge' ? 'It holds its ground a moment longer, then slinks off past you.' : 'You back off. It drops down and slinks off into the dark.', 3);
   if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); fear.scare(BLUFF.fearSpike, 'it charged you'); toast('It charges!', 1.5); }
-  if (type === 'bluff-pulled-up') toast('It pulls up an arm\'s length short, roars in your face, and is gone. Next time, heed the warning.', 4);
+  if (type === 'bluff-pulled-up') {   // #299 it pulls up short: a jolt, and the torch knocked out of your hand for a few seconds
+    shake = Math.max(shake, 1.0); knockTorch();
+    toast('It pulls up an arm\'s length short and roars in your face. Your flashlight goes dark. Next time, heed the warning.', 4, 2.5);   // over the field note
+  }
   if (type === 'swipe') swipeHit();
 }
+// #299 What you see when it rears up, by what set it off.
+const WARN_LINES = {
+  'your light': 'Your beam is full in its face. It rears up, breathing hard, eyes blazing.',
+  cornered: 'It rears up with a low, rough breath: you have it cornered.',
+  'in its den': 'You\'ve walked into its den. It rears up out of the dark, breathing hard.',
+  dark: 'A grunt in the dark, close. It rears up, eyes blazing.',
+};
+/** #200/#299 The torch knocked off for BLUFF.torchOff s (a swipe, or a charge that pulls up in your face). */
+function knockTorch() {
+  if (torchKnock <= 0) torchWasOn = flashlight.on;
+  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.setLit(false);
+}
 // #285 F while the swipe has the torch knocked out: say so (it used to look like the key did nothing).
-addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && torchKnock > 0 && input.locked && !ended) toast('It won\'t come on: the blow knocked it out. Give it a second.', 1.5); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && torchKnock > 0 && input.locked && !ended) toast('It won\'t come on: it got knocked out of your hand. Give it a second.', 1.5); });
 function swipeHit() {
   // Never below BLUFF.healthFloor from the creature (if you're already lower, it costs nothing).
   const before = health;
   health = Math.max(Math.min(health, BLUFF.healthFloor), health - BLUFF.swipeDamage);
   audio.thud(); shake = Math.max(shake, 1.1); fear.scare(BLUFF.fearSpike, 'it swiped you');
   // The torch is knocked off for a few seconds.
-  if (torchKnock <= 0) torchWasOn = flashlight.on;
-  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.setLit(false);
+  knockTorch();
   // One food item out of the pack, onto the floor at your feet.
   const kind = Object.keys(nutrition.food).find((k) => nutrition.food[k] > 0);
   let lost = null;
@@ -756,6 +771,7 @@ function renderNotes() {
   const clueNotes = clueTrail.clues.filter((c) => pack.clues.includes(c.id)).map((c) => `· ${c.note}`);   // #125
   notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? '<br>' + foundPlaces().map((p) => { const dx = p.x - player.position.x, dz = p.z - player.position.z; return `&nbsp;· ${p.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>') : 'none yet'}<br>` +
     (clueNotes.length ? `Clues:<br>${clueNotes.join('<br>')}<br>` : '') +
+    ((livedIn?.madeLights() ?? []).length ? `Light you made:<br>${livedIn.madeLights().map((l) => { const dx = l.x - player.position.x, dz = l.z - player.position.z; return `&nbsp;· a bulb over ${l.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>')}<br>` : '') +   // #300
     (sightNotes.length ? `Sightings:<br>${sightNotes.map((n) => `&nbsp;· ${n}`).join('<br>')}<br>` : '') +
     `Cash: ${formatCAD(career.ledger.cash)} · trip cost ${formatCAD(L01.tripCents)} (attempt ${career.s.open?.id ?? '-'})<br>` +
     `Kit: ${(camp?.state.kit ?? L01.kit).join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
@@ -865,8 +881,10 @@ function interact() {
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
   else if (target.id.startsWith('lived:')) {   // #242 it moves or answers; nothing in the hunt changes
-    const did = livedIn.use(target.id, { camera, pos: player.position });
+    const did = livedIn.use(target.id, { camera, pos: player.position, time: simTime });
     if (did) log('lived-in', { item: target.id.slice(6), did });
+    // #300 A breaker's bulb is light you made: a lamp pool to stand in, and the light it comes to the edge of.
+    if (did === 'on' && target.id.startsWith('lived:breaker')) toast('Somewhere above, a caged bulb stutters on. Light you made: stand in it, flashlight off, and wait.', 5);
     return;
   }
   if (!['exit', 'stair', 'foul', 'tap', 'standpipe'].includes(target?.id)) checkpoint(`picked up ${target?.id}`);
@@ -964,9 +982,14 @@ function showDebrief(view) {
   // Home first (#88): spend what you earned at the apartment, then go back down with it.
   const homeLine = `<br><button id="l01-to-camp" style="font:15px monospace;margin-top:8px;padding:5px 14px;cursor:pointer;background:#3a4a2a;color:#eee;border:1px solid #6a8">Go home: spend your earnings at the apartment</button>` +
     (view.backHome.lunch || view.backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
-  endScreen.innerHTML = `<div>${renderDebrief(view.debrief, { via: view.via, time: view.time })}${retryLine}${homeLine}<br>` +
-    `<small>Trip cost ${formatCAD(-view.expense)} · cash now <b id="l01-cash-now">${formatCAD(view.cash)}</b> · ` +
-    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (view.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" class="l01-dismiss" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" class="l01-dismiss" style="color:#9cf">Main menu</a>'}</small></div>`;
+  // #307 The results as a sheet on the apartment desk: the editor's verdict and pay, then the trip's own ledger
+  // (paid, the trip cost, the cash you close on) on the same sheet; going home or back down sits on the desk below.
+  endScreen.classList.add('l01-desk');
+  endScreen.innerHTML = `<div><div class="l01-sheet">${renderDebrief(view.debrief, { via: view.via, time: view.time })}` +
+    `<table class="l01-deb-pay l01-deb-ledger"><tr><td>Trip cost</td><td>${formatCAD(-view.expense)}</td></tr>` +
+    `<tr class="l01-close"><td>Cash now</td><td><b id="l01-cash-now">${formatCAD(view.cash)}</b></td></tr></table></div>` +
+    `<div class="l01-desk-actions">${retryLine}${homeLine}<br>` +
+    `<small class="l01-desk-foot">${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (view.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" class="l01-dismiss" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" class="l01-dismiss" style="color:#9cf">Main menu</a>'}</small></div></div>`;
   endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); dismissDebrief('home'); openCamp(view.freeRetry); };
   endScreen.querySelectorAll('a.l01-dismiss').forEach((a) => a.addEventListener('click', () => dismissDebrief('main menu')));
   endScreen.classList.remove('hidden');
@@ -1020,6 +1043,7 @@ function die(cause = 'cold') {
   saveCareer();
   log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
   document.exitPointerLock?.();
+  endScreen.classList.remove('l01-desk');   // #307 the desk is only for the results
   endScreen.innerHTML = `<div><b class="t">YOU BLACKED OUT</b><br><i>${B.line}</i><br>Cause: ${cause === 'cold' ? 'cold' : cause}.<br><br>` +
     (r?.tutorialRetry ? `This is the tutorial: you'll start again at the tunnel entry with the same kit.<br>No extra trip fee. Cash: ${formatCAD(career.ledger.cash)}.` : `The attempt is over. Cash: ${formatCAD(career.ledger.cash)}.`) +
     `<br><br><b id="l01-retry" style="cursor:pointer">Click to go back down</b></div>`;
@@ -1264,6 +1288,8 @@ function simulate(dt) {
   builds.update(dt, { pos: player.position, yaw: player.yaw, torch: flashlight.on, down: isDown(),   // #268: the story lights hold it, not the wall lamps' small pools
     inLight: !!poolAt(LIGHT_POOLS, player.position.x, player.position.z) });
   scares.update(dt, { simTime, fear: fear.value });   // #199
+  // #242 the lived-in things; in the sim since #300 (a thrown breaker's bulb is light the creature and fear answer to).
+  livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });
   refreshPools(dt);
   fear.update(dt);
   if (creature.watching) {   // #189 the stare, on top of the light rule
@@ -1335,7 +1361,6 @@ function present(dt) {
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
     tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); ceiling.setMix(tension.mix); }   // #266 the one-shot ceiling follows the beds
   audioDebug?.(dt);
-  livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });   // #242
   dripSources?.update(dt);   // #259 the drops fall and ring the puddles
   lampRow?.update(camera, livedIn?.lamps());
   puddles.step(dt, { camera, flashlight, player });   // #241
