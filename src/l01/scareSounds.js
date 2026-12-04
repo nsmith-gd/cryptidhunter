@@ -15,7 +15,7 @@ export const SCARE_SOUNDS = {
   growl: { breathRate: 0.72, lowpass: 700, gain: 0.55, bed: 0.12, secs: 2.4 },
   clatter: { ticks: 5, lowpass: 1800, gain: 0.09 },
   scuttle: { steps: 10, lowpass: 600, gain: 0.08 },
-  flicker: { hz: 100, lowpass: 380, gain: 0.05, secs: 1.6 },
+  flicker: { hz: 100, lowpass: 380, gain: 0.03, secs: 1.6 },
   thud: { lowpass: 700, gain: 0.7 },
 };
 
@@ -38,7 +38,7 @@ export function scareSounds(getCtx, dest, clip = () => null) {
     const t = c.currentTime, lp = c.createBiquadFilter(), env = c.createGain();
     lp.type = 'lowpass'; lp.frequency.value = 4000 / (1 + far * 3);
     const g = gain * ceiling.trim(name, gain) * (1 - far * 0.4);
-    env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), t + attack);
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(g, t + attack);
     env.gain.setTargetAtTime(0.0001, t + Math.max(attack, secs * 0.6), secs * 0.15);
     const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = Math.max(-1, Math.min(1, pan));
     lp.connect(env).connect(p).connect(dest() ?? c.destination);

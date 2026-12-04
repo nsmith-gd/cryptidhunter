@@ -37,7 +37,7 @@ const NOTICE_COOLDOWN = 20;      // s between two "it noticed you" intakes
 export const EDGE_GAP = [10, 18];   // s between edge scrapes (#266: was 2.6-4.6), plus EDGE_JITTER
 export const EDGE_JITTER = 0.25;    // ± this share of the gap, so they never fall into a rhythm
 export const EDGE_FIRST = 2.5;      // s: the first scrape after it shows (was 0.8)
-export const VOICE_SHAPE = { attack: 0.18, lowpassNear: 9000, lowpassFar: 1200, farAt: 25 };
+export const VOICE_SHAPE = { attack: 0.2, lowpassNear: 9000, lowpassFar: 1200, farAt: 25 };
 const EDGE_RANGE = 28;           // m: past this the scrapes are lost in the tunnel
 
 /** Seconds to the next edge scrape: a gap in EDGE_GAP, ± EDGE_JITTER of it. */
@@ -99,7 +99,7 @@ export class CreatureVoice {
       const V = VOICE_SHAPE, k = Math.min(1, where.dist / V.farAt);
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = where.behind ? 900 : V.lowpassNear * (V.lowpassFar / V.lowpassNear) ** k;   // duller behind you and with distance
       const level = cue.gain * gain * ceiling.trim(name, cue.gain * gain) / (1 + Math.max(0, where.dist - 2) * 0.12);   // the ceiling, then a gentle roll-off with distance
-      const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), t + V.attack);   // #266 fades in
+      const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + V.attack);   // #266 fades in
       const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (pan.pan) pan.pan.value = where.pan;
       src.connect(lp).connect(g).connect(pan).connect(this.getDest?.() ?? c.destination); src.start();   // #210's creature bus when there is one
     };

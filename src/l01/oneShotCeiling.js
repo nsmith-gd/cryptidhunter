@@ -35,10 +35,11 @@ export function trimFor(name, gain = 1, bed = bedRms(), levels = ONESHOT_LEVELS)
 }
 
 class Ceiling {
-  constructor() { this.bed = bedRms(); this.trims = 0; this.last = null; }
+  constructor() { this.bed = bedRms(); this.trims = 0; this.last = null; this.enabled = true; }   // enabled: false only for the offline measurement
   /** Per frame, from the tension's dread mix. */
   setMix(mix) { this.bed = bedRms(mix); }
   trim(name, gain = 1) {
+    if (!this.enabled) return 1;
     const k = trimFor(name, gain, this.bed);
     if (k < 1) this.trims++;
     this.last = { name, gain: +gain.toFixed(3), trim: +k.toFixed(3) };

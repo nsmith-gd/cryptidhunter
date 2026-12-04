@@ -14,7 +14,7 @@
 
 import { ceiling } from './oneShotCeiling.js';
 
-export const CUE_SHAPE = { attack: 0.15, lowpassNear: 9000, lowpassFar: 1200, farAt: 25 };   // #266
+export const CUE_SHAPE = { attack: 0.18, lowpassNear: 9000, lowpassFar: 1200, farAt: 25 };   // #266
 
 const CLIPS = {
   hiss: { file: 'flinch/hiss-spit', gain: 0.45 },
@@ -36,7 +36,7 @@ export function creatureCues(getCtx, base = import.meta.env?.BASE_URL ?? '/') {
     const k = Math.min(1, Math.max(0, dist) / S.farAt);
     f.frequency.value = muffled ? 900 : S.lowpassNear * (S.lowpassFar / S.lowpassNear) ** k;   // duller behind you, and with distance
     const g = c.createGain(), t = c.currentTime;
-    if (attack > 0) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack); } else g.gain.value = gain;
+    if (attack > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); } else g.gain.value = gain;   // a real fade-in, not a click
     const p = c.createStereoPanner ? c.createStereoPanner() : null;
     if (p) p.pan.value = Math.max(-1, Math.min(1, pan));
     f.connect(g); (p ? g.connect(p) : g).connect(dest ?? c.destination);
