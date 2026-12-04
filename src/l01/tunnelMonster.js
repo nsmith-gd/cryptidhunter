@@ -1115,15 +1115,24 @@ export class TunnelMonster {
   }
 
   /** #201 Gym: hold it where it is and play one pose (warn, charge, swipe, duck) for secs, facing you. */
-  previewPose(state, secs = 3) {
-    this.preview = { state, left: secs };
+  previewPose(state, secs = 3, walk = null) {
+    this.preview = { state, left: secs, walk };   // #302 walk: { a, b, speed } paces it a → b → a at that speed
     this.ai.agent.stop?.(); this.ai.agent.path = null; this.ai.mesh.visible = true;
     this.ai.mesh.userData.setPose?.('idle');   // restart its motion
   }
 
   update(dt) {
     if (this.preview) {   // #201 the gym's pose preview: the AI waits, the body plays the pose
-      const m = this.ai.mesh, p = this.senses.player.position;
+      const m = this.ai.mesh, p = this.senses.player.position, w = this.preview.walk;
+      if (w) {   // #302 the gym's gait check: it really travels, so its feet have ground to plant on
+        const to = w.back ? w.a : w.b, dx = to.x - m.position.x, dz = to.z - m.position.z, d = Math.hypot(dx, dz), step = w.speed * dt;
+        if (d <= step) { m.position.set(to.x, 0, to.z); w.back = !w.back; }
+        else { m.position.x += (dx / d) * step; m.position.z += (dz / d) * step; m.rotation.y = Math.atan2(-dx, -dz); }
+        this.ai.agent.x = m.position.x; this.ai.agent.z = m.position.z;
+        m.userData.animate?.(dt, d <= step ? 0 : w.speed, this.preview.state);
+        if ((this.preview.left -= dt) <= 0) this.preview = null;
+        return;
+      }
       m.rotation.y = Math.atan2(-(p.x - m.position.x), -(p.z - m.position.z));
       m.userData.animate?.(dt, this.preview.state === 'charge' ? 6 : 0, this.preview.state);
       if ((this.preview.left -= dt) <= 0) this.preview = null;

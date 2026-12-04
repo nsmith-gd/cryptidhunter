@@ -1,0 +1,359 @@
+{
+  "results": [
+    {
+      "name": "creep",
+      "state": "creep",
+      "v": 1.1,
+      "ok": true,
+      "worstSlip": 0.2,
+      "ratio": 0.18,
+      "speed": 1.1,
+      "gait": {
+        "name": "walk",
+        "weight": 1,
+        "phase": 0.653,
+        "stance": {
+          "hip1": -1,
+          "hip-1": 0.247,
+          "shoulder1": 0.44,
+          "shoulder-1": -1
+        },
+        "levers": {
+          "hip1": 0.605,
+          "hip-1": 0.605,
+          "shoulder1": 1.121,
+          "shoulder-1": 1.121
+        }
+      },
+      "levers": {
+        "hip1": 0.605,
+        "hip-1": 0.605,
+        "shoulder1": 1.121,
+        "shoulder-1": 1.121
+      },
+      "groundSpeed": 1.1,
+      "limbs": [
+        {
+          "limb": "ankle1",
+          "lift": 0.173,
+          "stanceSlip": 0.09,
+          "stanceFrames": 65
+        },
+        {
+          "limb": "ankle-1",
+          "lift": 0.172,
+          "stanceSlip": 0.09,
+          "stanceFrames": 53
+        },
+        {
+          "limb": "wrist1",
+          "lift": 0.215,
+          "stanceSlip": 0.19,
+          "stanceFrames": 59
+        },
+        {
+          "limb": "wrist-1",
+          "lift": 0.218,
+          "stanceSlip": 0.2,
+          "stanceFrames": 60
+        }
+      ]
+    },
+    {
+      "name": "lure",
+      "state": "lure",
+      "v": 1.1,
+      "ok": true,
+      "worstSlip": 0.19,
+      "ratio": 0.17,
+      "speed": 1.1,
+      "gait": {
+        "name": "walk",
+        "weight": 1,
+        "phase": 0.443,
+        "stance": {
+          "hip1": 0.715,
+          "hip-1": -1,
+          "shoulder1": 0.102,
+          "shoulder-1": 0.908
+        },
+        "levers": {
+          "hip1": 0.605,
+          "hip-1": 0.605,
+          "shoulder1": 1.121,
+          "shoulder-1": 1.121
+        }
+      },
+      "levers": {
+        "hip1": 0.605,
+        "hip-1": 0.605,
+        "shoulder1": 1.121,
+        "shoulder-1": 1.121
+      },
+      "groundSpeed": 1.1,
+      "limbs": [
+        {
+          "limb": "ankle1",
+          "lift": 0.172,
+          "stanceSlip": 0.09,
+          "stanceFrames": 68
+        },
+        {
+          "limb": "ankle-1",
+          "lift": 0.172,
+          "stanceSlip": 0.09,
+          "stanceFrames": 51
+        },
+        {
+          "limb": "wrist1",
+          "lift": 0.218,
+          "stanceSlip": 0.19,
+          "stanceFrames": 49
+        },
+        {
+          "limb": "wrist-1",
+          "lift": 0.216,
+          "stanceSlip": 0.19,
+          "stanceFrames": 69
+        }
+      ]
+    },
+    {
+      "name": "stalk",
+      "state": "stalk",
+      "v": 1.9,
+      "ok": true,
+      "worstSlip": 0.24,
+      "ratio": 0.13,
+      "speed": 1.9,
+      "gait": {
+        "name": "walk",
+        "weight": 1,
+        "phase": 0.234,
+        "stance": {
+          "hip1": 0.377,
+          "hip-1": -1,
+          "shoulder1": -1,
+          "shoulder-1": 0.571
+        },
+        "levers": {
+          "hip1": 0.605,
+          "hip-1": 0.605,
+          "shoulder1": 1.121,
+          "shoulder-1": 1.121
+        }
+      },
+      "levers": {
+        "hip1": 0.605,
+        "hip-1": 0.605,
+        "shoulder1": 1.121,
+        "shoulder-1": 1.121
+      },
+      "groundSpeed": 1.9,
+      "limbs": [
+        {
+          "limb": "ankle1",
+          "lift": 0.189,
+          "stanceSlip": 0.11,
+          "stanceFrames": 60
+        },
+        {
+          "limb": "ankle-1",
+          "lift": 0.189,
+          "stanceSlip": 0.11,
+          "stanceFrames": 57
+        },
+        {
+          "limb": "wrist1",
+          "lift": 0.306,
+          "stanceSlip": 0.24,
+          "stanceFrames": 57
+        },
+        {
+          "limb": "wrist-1",
+          "lift": 0.306,
+          "stanceSlip": 0.24,
+          "stanceFrames": 62
+        }
+      ]
+    },
+    {
+      "name": "bolt",
+      "state": "startled",
+      "v": 5.5,
+      "ok": true,
+      "worstSlip": 0.8,
+      "ratio": 0.15,
+      "speed": 5.5,
+      "gait": {
+        "name": "scuttle",
+        "weight": 1,
+        "phase": 0.72,
+        "stance": {
+          "hip1": -1,
+          "hip-1": 0.488,
+          "shoulder1": 0.577,
+          "shoulder-1": -1
+        },
+        "levers": {
+          "hip1": 0.605,
+          "hip-1": 0.605,
+          "shoulder1": 1.121,
+          "shoulder-1": 1.121
+        }
+      },
+      "levers": {
+        "hip1": 0.605,
+        "hip-1": 0.605,
+        "shoulder1": 1.121,
+        "shoulder-1": 1.121
+      },
+      "groundSpeed": 5.5,
+      "limbs": [
+        {
+          "limb": "ankle1",
+          "lift": 0.471,
+          "stanceSlip": 0.8,
+          "stanceFrames": 41
+        },
+        {
+          "limb": "ankle-1",
+          "lift": 0.613,
+          "stanceSlip": 0.09,
+          "stanceFrames": 46
+        },
+        {
+          "limb": "wrist1",
+          "lift": 0.362,
+          "stanceSlip": 0.5,
+          "stanceFrames": 47
+        },
+        {
+          "limb": "wrist-1",
+          "lift": 0.591,
+          "stanceSlip": 0.6,
+          "stanceFrames": 41
+        }
+      ]
+    },
+    {
+      "name": "duck-away",
+      "state": "duck",
+      "v": 5.5,
+      "ok": true,
+      "worstSlip": 0.53,
+      "ratio": 0.1,
+      "speed": 5.5,
+      "gait": {
+        "name": "scuttle",
+        "weight": 1,
+        "phase": 0.353,
+        "stance": {
+          "hip1": 0.784,
+          "hip-1": -1,
+          "shoulder1": -1,
+          "shoulder-1": 0.873
+        },
+        "levers": {
+          "hip1": 0.605,
+          "hip-1": 0.605,
+          "shoulder1": 1.121,
+          "shoulder-1": 1.121
+        }
+      },
+      "levers": {
+        "hip1": 0.605,
+        "hip-1": 0.605,
+        "shoulder1": 1.121,
+        "shoulder-1": 1.121
+      },
+      "groundSpeed": 5.5,
+      "limbs": [
+        {
+          "limb": "ankle1",
+          "lift": 0.472,
+          "stanceSlip": 0.35,
+          "stanceFrames": 47
+        },
+        {
+          "limb": "ankle-1",
+          "lift": 0.618,
+          "stanceSlip": 0.28,
+          "stanceFrames": 41
+        },
+        {
+          "limb": "wrist1",
+          "lift": 0.212,
+          "stanceSlip": 0.53,
+          "stanceFrames": 42
+        },
+        {
+          "limb": "wrist-1",
+          "lift": 0.594,
+          "stanceSlip": 0.48,
+          "stanceFrames": 45
+        }
+      ]
+    },
+    {
+      "name": "charge",
+      "state": "charge",
+      "v": 8,
+      "ok": true,
+      "worstSlip": 0.53,
+      "ratio": 0.07,
+      "speed": 8,
+      "gait": {
+        "name": "gallop",
+        "weight": 1,
+        "phase": 0.76,
+        "stance": {
+          "hip1": 0.721,
+          "hip-1": 0.943,
+          "shoulder1": -1,
+          "shoulder-1": -1
+        },
+        "levers": {
+          "hip1": 0.605,
+          "hip-1": 0.605,
+          "shoulder1": 1.076,
+          "shoulder-1": 1.076
+        }
+      },
+      "levers": {
+        "hip1": 0.605,
+        "hip-1": 0.605,
+        "shoulder1": 1.076,
+        "shoulder-1": 1.076
+      },
+      "groundSpeed": 8,
+      "limbs": [
+        {
+          "limb": "ankle1",
+          "lift": 0.392,
+          "stanceSlip": 0.53,
+          "stanceFrames": 35
+        },
+        {
+          "limb": "ankle-1",
+          "lift": 0.646,
+          "stanceSlip": 0,
+          "stanceFrames": 34
+        },
+        {
+          "limb": "wrist1",
+          "lift": 0.264,
+          "stanceSlip": 0.25,
+          "stanceFrames": 30
+        },
+        {
+          "limb": "wrist-1",
+          "lift": 0.424,
+          "stanceSlip": 0.22,
+          "stanceFrames": 33
+        }
+      ]
+    }
+  ],
+  "errors": []
+}
