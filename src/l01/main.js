@@ -50,7 +50,8 @@ import { calmIn, tunnelMix } from './calmIn.js';   // #273 no abrupt sound in th
 import { SoundPlayer, SOUND } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
 import { TunnelAmbience } from './tunnelAmbience.js';
 import { buildTorchViewmodel, paintCameraBody, VIEWMODEL_FILL } from './handGear.js';   // #220 the torch and camera in your hands
-import { applyTorchBeam, holdTorch, createHeadBob, buildTorchDust, TORCH_LOOK } from './torchLook.js';
+import { applyTorchBeam, holdTorch, createHeadBob, TORCH_LOOK } from './torchLook.js';
+import { buildAirDust, dustSourcesFromLights, sceneDustLights } from './airDust.js';   // #298
 import { addBuildStamp, BUILD_STAMP } from '../buildStamp.js';   // #258 build number, commit and date in the corner   // #239 the beam's pixel cookie, the held torch, head bob
 import { profilerWanted } from '../profiler/index.js';   // #281 the opt-in F6 profile recorder
 import { buildLampRhythm } from './lampRhythm.js';   // #220: a row of caged lamps, ringed pools on walls, floor and vault
@@ -505,7 +506,8 @@ holdTorch(torchModel);   // #239: low in the lower right, steady
 camera.add(torchModel);
 applyTorchBeam(flashlight.light, { cookie: q.get('cookie') ?? undefined });   // #239: the beam's pixel-art light pattern (?cookie=plain: none)
 const headBob = createHeadBob({ camera, model: torchModel });
-const torchDust = buildTorchDust(camera);   // #258 dust caught in the beam
+// #298 No torch-only lens dust: the air's own dust hangs in the lamp pools and drain shafts, the same torch on or off.
+const airDust = buildAirDust({ scene, sources: dustSourcesFromLights(sceneDustLights(scene)) });
 addBuildStamp();   // #258 on the HUD and the pause/briefing screen   // #239: stride-driven bob and sway
 if (q.has('nobob')) headBob.amp = 0;
 // Lit by a fixed cold-violet fill, not the scene: the torch's spotlight sits right behind them and would
@@ -1309,7 +1311,7 @@ function present(dt) {
   }
   torchBadge.update();
   if (torchModel.userData.on !== flashlight.on) torchModel.userData.setOn(flashlight.on);
-  torchDust.update(dt, flashlight.lit);   // #258
+  airDust.update(dt, player.position);   // #298: never reads the torch
   water.update(dt);              // the standpipe's drip
   audio.stare(dt);               // #198 its breathing and footsteps while it stalks you (the stare is now #213's scrapes)
   voice.update(dt);              // #213 "it noticed you" and the edge-of-light scrapes
@@ -1484,7 +1486,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239

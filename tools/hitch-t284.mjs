@@ -58,7 +58,7 @@ await page.evaluate(() => {
   };
   for (const [n, o, k] of [['creature', c, 'update'], ['presence', L.presence, 'update'], ['builds', L.builds, 'update'], ['scares', L.scares, 'update'],
     ['fauna', L.fauna, 'update'], ['kick', L.kick, 'update'], ['gust', L.gust, 'update'], ['clueTrail', L.clueTrail, 'update'], ['footsteps', L.footsteps, 'update'],
-    ['photo', L.photo, 'update'], ['flashlight', L.flashlight, 'update'], ['torchDust', L.torchDust, 'update'], ['water', L.water, 'update'], ['stare', L.audio, 'stare'],
+    ['photo', L.photo, 'update'], ['flashlight', L.flashlight, 'update'], ['airDust', L.airDust, 'update'], ['water', L.water, 'update'], ['stare', L.audio, 'stare'],
     ['voice', L.voice, 'update'], ['highlight', L.highlight, 'update'], ['atmosphere', L.atmosphere, 'update'], ['ambience', L.ambience, 'update'], ['tension', L.tension, 'update'],
     ['livedIn', L.livedIn, 'update'], ['drips', L.dripSources, 'update'], ['lampRow', L.lampRow, 'update'], ['puddles', L.puddles, 'step'], ['player', L.player, 'update'],
     ['fear', L.fear, 'update'], ['listener', L.sound, 'setListener'], ['shadowMap', L.renderer.shadowMap, 'render'], ['draw', L.renderer, 'render'], ['post', L.look, 'render'],
