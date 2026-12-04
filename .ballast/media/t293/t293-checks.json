@@ -1,0 +1,113 @@
+{
+ "results": [
+  {
+   "name": "careful (flashlight off, crouched, still): it stays 30-45 s",
+   "ok": true,
+   "s": {
+    "stayed": 36.9,
+    "from": 12,
+    "closest": 8.5,
+    "idles": [
+     "sniff",
+     "ears",
+     "claws",
+     "ears",
+     "claws",
+     "look",
+     "sniff",
+     "look",
+     "claws"
+    ],
+    "vantage": "gym-spot",
+    "state": "withdraw"
+   }
+  },
+  {
+   "name": "...edges in to about 8-10 m",
+   "ok": true,
+   "s": {
+    "stayed": 36.9,
+    "from": 12,
+    "closest": 8.5,
+    "idles": [
+     "sniff",
+     "ears",
+     "claws",
+     "ears",
+     "claws",
+     "look",
+     "sniff",
+     "look",
+     "claws"
+    ],
+    "vantage": "gym-spot",
+    "state": "withdraw"
+   }
+  },
+  {
+   "name": "...and does its idle things (sniff, look, claws, ears)",
+   "ok": true,
+   "s": {
+    "stayed": 36.9,
+    "from": 12,
+    "closest": 8.5,
+    "idles": [
+     "sniff",
+     "ears",
+     "claws",
+     "ears",
+     "claws",
+     "look",
+     "sniff",
+     "look",
+     "claws"
+    ],
+    "vantage": "gym-spot",
+    "state": "withdraw"
+   }
+  },
+  {
+   "name": "careless (upright, pacing, flashlight on): about 5 s",
+   "ok": true,
+   "s": {
+    "stayed": 5.1,
+    "state": "withdraw",
+    "why": "had its look"
+   }
+  },
+  {
+   "name": "flashlight on it: it flinches and goes in about a second (no backing off and staying)",
+   "ok": true,
+   "s": {
+    "gone": 1.1,
+    "events": [
+     "flinch",
+     "startled"
+    ],
+    "state": "startled"
+   }
+  },
+  {
+   "name": "walking at it, flashlight off: it goes quickly",
+   "ok": true,
+   "s": {
+    "gone": 2.8,
+    "events": [
+     "startled:you came too close"
+    ],
+    "state": "startled",
+    "dist": 6.5
+   }
+  },
+  {
+   "name": "the gym readout shows how careful you are and the linger time left",
+   "ok": true,
+   "s": [
+    "careful (#293)  [##########] 1.00 · flashlight off/low, still",
+    "  watch clock   x0.12 · linger left 29.9 s at this pace (cap 38 s)",
+    "  idle action   - · edging closer"
+   ]
+  }
+ ],
+ "errors": []
+}

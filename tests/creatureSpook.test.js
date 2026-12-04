@@ -18,9 +18,9 @@ test('crouch-walking with the torch off never spooks it, and calms it', () => {
   assert.equal(run({ ...base, speed: 1, crouching: true }, 30).level, 0);
 });
 
-test('the beam on it tops it out in about a second; before the first photo it takes longer', () => {
+test('the beam on it tops it out in about a second, before the first photo too (#293: no free pass)', () => {
   assert.equal(run({ ...base, beam: 1, torchOn: true }, 1.2).level, 1);
-  assert.ok(run({ ...base, beam: 1, torchOn: true }, 1.2, { forgiving: true }).level < 0.6);
+  assert.equal(run({ ...base, beam: 1, torchOn: true }, 1.2, { forgiving: true }).level, 1);
 });
 
 test('splashing, a clatter and distance', () => {
