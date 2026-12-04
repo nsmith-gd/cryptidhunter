@@ -12,11 +12,25 @@
 export const BED = Object.freeze({
   room: { cue: 'room-tone', file: 'dungeon', gain: 0.32, lowpass: 900, rate: 0.85 },
   drips: { cue: 'drips', file: 'basement-drips', gain: 0.22, lowpass: 2200, rate: 0.92 },
-  rumble: { cues: [['collapse', 'low-rumbling'], ['collapse', 'rumble-long']], gain: 0.55, lowpass: 170, rate: 0.7, every: [18, 40], first: [6, 12], rise: 2.5, fall: 3.5 },
+  // #264 0.55 -> 0.38: the far train was the loudest moment on the title (short-term -26.7 LUFS, level with the tunnel
+  // you walk into); now about 3 dB under it, so nothing on the menu is louder than the tunnel's room tone and footsteps.
+  rumble: { cues: [['collapse', 'low-rumbling'], ['collapse', 'rumble-long']], gain: 0.38, lowpass: 170, rate: 0.7, every: [18, 40], first: [6, 12], rise: 2.5, fall: 3.5 },
   gust: { cue: 'grate', file: 'wind', gain: 0.16, band: 650, every: [14, 35], first: [9, 16], rise: 2, hold: 1.5, fall: 3 },
-  fadeIn: 3,          // s for the bed to come up when it starts
+  fadeIn: 2,          // s for the bed to come up when it starts (#264: 3 -> 2, a short fade-in, never a full-volume start)
   paper: { gain: 0.06, secs: 0.32 },   // #273 softer (it was ~9 dB over the bed), and it follows the bed's fade-in
 });
+
+// #264 The mix against the tunnel, measured offline (tools/loudness-t264.mjs, BS.1770 via ffmpeg, Settings at 100%):
+// the title's loudest 3 s must sit at least `margin` LU under the tunnel you walk into (its room tone plus your
+// footsteps, integrated). docs/audio/t264-loudness.json holds the latest measurement; the tests check it.
+export const TITLE_MIX = Object.freeze({ margin: 2 });
+
+/** #264 The Settings sliders on a SoundPlayer playing the title bed: master on everything, music on the bed. */
+export function applyTitleVolumes(sound, st, SOUND) {
+  sound.setVolume('master', SOUND.master * (st.masterVolume ?? 1));
+  sound.setVolume('music', SOUND.buses.music * (st.musicVolume ?? 1));
+  sound.setVolume('effects', SOUND.buses.effects * (st.effectsVolume ?? 1));   // the page-turn
+}
 
 const between = (rand, [a, b]) => a + rand() * (b - a);
 

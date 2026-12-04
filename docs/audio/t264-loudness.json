@@ -1,0 +1,38 @@
+{
+ "ticket": 264,
+ "how": "node tools/loudness-t264.mjs <label>: OfflineAudioContext render of the game's own sound code, 60 s each, 48 kHz stereo, Settings at 100%; ffmpeg ebur128 (BS.1770)",
+ "title": "60 s of the title bed from the first key, four story cards turned at 30-39 s",
+ "tunnel": "60 s of the tunnel room tone plus walking footsteps (3.2 m/s)",
+ "before": {
+  "title": {
+   "integratedLUFS": -32.5,
+   "shortTermMaxLUFS": -26.7,
+   "momentaryMaxLUFS": -24.7,
+   "truePeakDBTP": -13.9,
+   "lra": 8.5
+  },
+  "tunnel": {
+   "integratedLUFS": -26,
+   "shortTermMaxLUFS": -25.1,
+   "momentaryMaxLUFS": -23.3,
+   "truePeakDBTP": -8.8,
+   "lra": 1.3
+  }
+ },
+ "after": {
+  "title": {
+   "integratedLUFS": -33.4,
+   "shortTermMaxLUFS": -29.1,
+   "momentaryMaxLUFS": -27.3,
+   "truePeakDBTP": -16.6,
+   "lra": 6.1
+  },
+  "tunnel": {
+   "integratedLUFS": -26,
+   "shortTermMaxLUFS": -25.1,
+   "momentaryMaxLUFS": -23.3,
+   "truePeakDBTP": -8.8,
+   "lra": 1.3
+  }
+ }
+}
