@@ -95,6 +95,8 @@ export const TUNNEL_MONSTER = {
   lureDist: 5.5,          // m from you it holds when lured (closer than its usual bolt distance: you're still and dark)...
   lureBolt: 4,            // m: ...and while lured it only bolts for closeness inside this
   lureTravel: 45,         // m: it only comes if it can get there this quickly (else it shows itself elsewhere)
+  lureFromDen: 130,       // m (#300): ...but out of a den, unseen, it comes further (a breaker's bulb far from any den)
+  unseenSpeed: 3.2,       // m/s (#300) on its way to your light while you can't see it (it slows to creep once in sight)
   // Director (cycle 2): threatening, not deadly. Very close, it frightens you even while you look at it...
   closeRange: 6,          // m
   closeFear: 3,           // fear per second while it's out this close and in sight (modest)
@@ -529,7 +531,7 @@ export function tunnelMonsterBrain(c) {
         .sort((a, b) => Math.hypot(a.x - pool.x, a.z - pool.z) - Math.hypot(b.x - pool.x, b.z - pool.z));
       for (const d of dens) {
         const f = c.agent.grid.sample(d.x, d.z, 2) ?? d;
-        spot = c.tunnel.lureSpot?.(pool, f);
+        spot = c.tunnel.lureSpot?.(pool, f, T.lureFromDen);
         if (spot) { from = f; break; }
       }
     } else spot = c.tunnel.lureSpot?.(pool, from);
@@ -840,7 +842,8 @@ export function tunnelMonsterBrain(c) {
           log('lure-broken', { distance: +c.playerDistance.toFixed(1) });
           return RUN;
         }
-        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) return RUN;
+        // #300 Unseen it comes at a pace (a breaker's bulb can be far from its den); in your sight, low and slow.
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) { if (!c.lureArrived) c.agent.speed = c.tunnel.visibleAt?.(c.agent.x, c.agent.z) ? T.creepSpeed : T.unseenSpeed; return RUN; }
         c.faceToward(P().x, P().z, c.dt, 3);
         if (!c.lureArrived) {
           c.lureArrived = true;
@@ -994,7 +997,7 @@ export class TunnelMonster {
     this.trail = []; this.darkTime = 0;
     // #297 the drain grates it can leave by (one beside its nest).
     this.grates = new DrainGrates({ scene, grid: this.grid, cellToWorld });
-    this.ai.tunnel = { grates: this.grates, dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r),
+    this.ai.tunnel = { grates: this.grates, dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from, travel) => this.lureSpot(pool, from, travel), darkSpot: (r) => this.darkSpot(r),
       trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
       seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); },
       inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi), visibleAt: (x, z) => this.visibleAt(x, z), inViewAt: (x, z) => this.visibleAt(x, z) && this.lookingAt({ x, z }) };
@@ -1083,7 +1086,7 @@ export class TunnelMonster {
 
   /** #189 Where it holds when lured: the edge of the light pool, facing you, in clear sight of you,
    *  just outside the distance it bolts at, as near the light's middle as that allows. */
-  lureSpot(pool, from = this.ai.agent) {
+  lureSpot(pool, from = this.ai.agent, travel = TUNNEL_MONSTER.lureTravel) {
     const T = TUNNEL_MONSTER, p = this.senses.player.position, per = this.ai.perception;
     const hold = T.lureDist;
     const cands = [];
@@ -1108,7 +1111,7 @@ export class TunnelMonster {
       if (!path) continue;
       const pts = [{ x: from.x, z: from.z }, ...path];
       let ok = true, len = 0;
-      for (let i = 1; i < pts.length && ok; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (segDist(p, pts[i - 1], pts[i]) < keep || len > T.lureTravel) ok = false; }
+      for (let i = 1; i < pts.length && ok; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (segDist(p, pts[i - 1], pts[i]) < keep || len > travel) ok = false; }
       if (ok) return { x: c.x, z: c.z };
     }
     return null;
