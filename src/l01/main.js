@@ -93,6 +93,7 @@ addEventListener('unhandledrejection', (e) => crash(e.reason ?? 'Unhandled promi
 // Test only (#192): ?crash=N throws inside the frame loop N seconds after the hunt starts.
 const CRASH_AT = new URLSearchParams(location.search).has('crash') ? Number(new URLSearchParams(location.search).get('crash')) || 10 : null;
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
+import { mountRoomBackdrop } from '../apartment/roomBackdrop.js';   // #306 the spare room behind the home screen
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 import { resumeSpot, placeName, RESUME, THREAT_STATES } from './resume.js';   // #252 Continue puts you back where you were   // the New Career premise cards (#177)
@@ -534,29 +535,44 @@ function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = sec
 // ---- #200 the bluff charge: warning, charge, swipe ---------------------------------------------------
 let torchKnock = 0, torchWasOn = false;
 const dropped = [];   // food knocked out of your pack by a swipe, on the floor to pick back up
+let warnedOnce = false;   // #299 the light rule is taught on the first warning
 function onBluff(type, data) {
   if (type === 'bluff-warning') {
     audio.warn();   // #266 a low breath and a grunt, not a hiss
     fearAudio.startle();   // #301 your heart jumps
-    toast(data.trigger === 'cornered' ? 'It rears up with a low, rough breath: you have it cornered. Back away, or put your light on it.'
-      : data.trigger === 'in its den' ? 'You\'ve walked into its den. It rears up out of the dark, breathing hard. Back away, or light it.'
-        : 'A grunt in the dark, close. It rears up, eyes blazing. Back away, or put your light on it.', Math.max(2, data.seconds + 0.5));
+    const secs = Math.max(2, data.seconds + 0.5);
+    if (!warnedOnce) { warnedOnce = true; toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} It hates the light up close. Kill your flashlight or back off.`, Math.max(4, secs + 1.5), 2.5); }   // locked: the lesson stays readable
+    else toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} ${data.trigger === 'your light' ? 'Kill your flashlight or back off.' : 'Back off.'}`, secs);
   }
-  if (type === 'bluff-broken') toast(data.why === 'your light' ? 'Your light hits it as it rears. It breaks off and bolts.' : 'You back off. It drops down and bolts into the dark.', 3);
+  if (type === 'bluff-broken') toast(data.why === 'light off' ? 'Your light goes out. It sinks down and slinks off into the dark.' : data.why === 'too soon to charge' ? 'It holds its ground a moment longer, then slinks off past you.' : 'You back off. It drops down and slinks off into the dark.', 3);
   if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); fear.scare(BLUFF.fearSpike, 'it charged you'); toast('It charges!', 1.5); }
-  if (type === 'bluff-pulled-up') toast('It pulls up an arm\'s length short, roars in your face, and is gone. Next time, heed the warning.', 4);
+  if (type === 'bluff-pulled-up') {   // #299 it pulls up short: a jolt, and the torch knocked out of your hand for a few seconds
+    shake = Math.max(shake, 1.0); knockTorch();
+    toast('It pulls up an arm\'s length short and roars in your face. Your flashlight goes dark. Next time, heed the warning.', 4, 2.5);   // over the field note
+  }
   if (type === 'swipe') swipeHit();
 }
+// #299 What you see when it rears up, by what set it off.
+const WARN_LINES = {
+  'your light': 'Your beam is full in its face. It rears up, breathing hard, eyes blazing.',
+  cornered: 'It rears up with a low, rough breath: you have it cornered.',
+  'in its den': 'You\'ve walked into its den. It rears up out of the dark, breathing hard.',
+  dark: 'A grunt in the dark, close. It rears up, eyes blazing.',
+};
+/** #200/#299 The torch knocked off for BLUFF.torchOff s (a swipe, or a charge that pulls up in your face). */
+function knockTorch() {
+  if (torchKnock <= 0) torchWasOn = flashlight.on;
+  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.setLit(false);
+}
 // #285 F while the swipe has the torch knocked out: say so (it used to look like the key did nothing).
-addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && torchKnock > 0 && input.locked && !ended) toast('It won\'t come on: the blow knocked it out. Give it a second.', 1.5); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && torchKnock > 0 && input.locked && !ended) toast('It won\'t come on: it got knocked out of your hand. Give it a second.', 1.5); });
 function swipeHit() {
   // Never below BLUFF.healthFloor from the creature (if you're already lower, it costs nothing).
   const before = health;
   health = Math.max(Math.min(health, BLUFF.healthFloor), health - BLUFF.swipeDamage);
   audio.thud(); shake = Math.max(shake, 1.1); fear.scare(BLUFF.fearSpike, 'it swiped you');
   // The torch is knocked off for a few seconds.
-  if (torchKnock <= 0) torchWasOn = flashlight.on;
-  torchKnock = BLUFF.torchOff; flashlight.on = false; flashlight.setLit(false);
+  knockTorch();
   // One food item out of the pack, onto the floor at your feet.
   const kind = Object.keys(nutrition.food).find((k) => nutrition.food[k] > 0);
   let lost = null;
@@ -999,12 +1015,19 @@ function dismissDebrief(how) {
 // if Level 1 isn't cleared yet, otherwise a new $25 trip). Purchases persist in the career (the real
 // save, or the play/gym session fixture).
 const campScreen = screen('l01-camp');
+let campRoom = null;
 function openCamp(freeRetry) {
   pinMenuLinkTop();
   endScreen.classList.add('hidden');
+  // #306 The trip is over: the tunnels stop drawing, and the spare room (the gym's room, slow live view) fills the
+  // screen behind the panel. Leaving reloads the page, so nothing needs restoring.
+  if (!campRoom) {
+    try { renderer.setAnimationLoop(null); renderer.domElement.style.visibility = 'hidden'; } catch { /* keep going */ }
+    try { campRoom = mountRoomBackdrop({ id: 'l01-camp-room', zIndex: 5 }); } catch (e) { console.warn('home screen: no room render', e); }
+  }
   const goLabel = freeRetry ? 'Go back down (free retry)' : `Go back down (trip ${formatCAD(L01.tripCents)})`;
   const draw = (note = '') => {
-    campScreen.innerHTML = renderCamp({ state: career.s, cash: career.ledger.cash, note, goLabel });
+    campScreen.innerHTML = renderCamp({ state: career.s, cash: career.ledger.cash, note, goLabel, credibility: camp?.state?.research?.credibility ?? 0 });
     campScreen.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = (e) => {
       e.stopPropagation();
       const res = campBuy(career.ledger, career.s, b.dataset.buy);
@@ -1509,6 +1532,6 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
 

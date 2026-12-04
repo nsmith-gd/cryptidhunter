@@ -115,7 +115,7 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<label>Grate streetlight strength: <span id="tc-v-gl">${GUARANTEE.grateLight}</span><input type="range" id="tc-gl" min="20" max="300" step="5" value="${GUARANTEE.grateLight}"></label>` +
   `<button id="tc-owed">Start the clock: as if just revealed</button>` +
   `<div class="ro" id="tc-ro"></div>` +
-  `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off or put your flashlight on it during the rear-up.</div><div class="hint">Spook (#227): sneak up crouched with the flashlight off or low and it stays (watch the clock slow); sprint, splash or knock the junk in the lamp pools and the bar fills until it runs, in sight, scrambling. Corner it in a dead end and it rears up instead. It never blinks out.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the flashlight off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
+  `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off during the rear-up. #299 the light rule: after the reveal, hold your beam on it inside 10 m past its flinch and it rears up; turn the flashlight off (or back off) and it slinks away, keep the beam on it and it charges. The warn line above shows the timings.</div><div class="hint">Spook (#227): sneak up crouched with the flashlight off or low and it stays (watch the clock slow); sprint, splash or knock the junk in the lamp pools and the bar fills until it runs, in sight, scrambling. Corner it in a dead end and it rears up instead. It never blinks out.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the flashlight off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
 document.body.append(panel);
 // #202: the buttons and the live readout first (watch it follow as you press), the sliders below.
 { const secs = panel.querySelectorAll('.sec'), forceSec = secs[2], first = secs[0];
@@ -242,6 +242,16 @@ const carefulWhy = () => {   // #293 what counts: torch off or low, and still or
   const torch = !flashlight.on || (player.pitch ?? 0) < SPOOK.lowPitch, still = Math.hypot(player.velocity.x, player.velocity.z) < 0.3 || player.crouching;
   return `${torch ? 'flashlight off/low' : 'flashlight on'}, ${still ? (player.crouching ? 'crouched' : 'still') : 'moving'}`;
 };
+// #299 The light rule: when charges open (from the reveal), the warning now, and how the last one went (s from rear-up).
+const warnLine = () => {
+  const since = ai.revealed && ai.revealedAt != null ? ai.clock - ai.revealedAt : null, open = Math.max(B.afterReveal, B.noChargeBefore ?? 0);
+  const gate = since == null ? 'not revealed yet' : since < open ? `charges open in ${(open - since).toFixed(0)} s` : 'charges open';
+  if (ai.state === 'warn') return `${gate} · REARING (${ai.warnTrigger}) ${Math.max(0, ai.warnLeft).toFixed(1)} s left · beam ${(ai.perception.beamLevel ?? 0) > 0 ? 'on it' : 'off'}`;
+  const ev = ai.events ?? [], w = ev.map((e) => e.type).lastIndexOf('bluff-warning');
+  if (w < 0) return `${gate} · beam on it inside ${B.beamWarnDist} m past the flinch, or corner it`;
+  const after = ev.slice(w + 1).find((e) => e.type === 'bluff-charge' || e.type === 'bluff-broken');
+  return `${gate} · last: ${ev[w].trigger ?? '?'} at ${ev[w].t.toFixed(1)} s -> ${after ? (after.type === 'bluff-charge' ? `charged after ${after.warned ?? '?'} s` : `${after.why} after ${after.after ?? '?'} s`) : 'still rearing'}`;
+};
 const spookBar = (v) => '[' + '#'.repeat(Math.round(v * 10)).padEnd(10, '.') + ']';
 function render() {
   const d = ai.playerDistance;
@@ -251,6 +261,7 @@ function render() {
     `next planned    ${a ? '(after this) ' : ''}${next}\n` +
     `windows (#288)  ${windowLine()}\n` +
     `swipe cooldown  ${drv.cooldownLeft > 0 ? drv.cooldownLeft.toFixed(1) + ' s' : 'ready'}\n` +
+    `warn (#299)     ${warnLine()}\n` +
     `exit (#297)     ${(() => { const e = (ai.events ?? []).filter((x) => x.type === 'exit').at(-1); return e ? (e.how === 'grate' ? `grate ${e.grate}` : 'run (out of sight)') + ` at ${e.t.toFixed(1)} s` : 'none yet'; })()}\n` +
     `distance        ${Number.isFinite(d) ? d.toFixed(1) + ' m' : '-'}\n` +
     // #227 the spook level, what last raised it, how you're moving, and how fast its watch clock runs
