@@ -26,7 +26,7 @@ const check = (name, ok, s) => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name} $
 // What the game plays, as cue/file, from its own tables (and main.js for the ladder).
 const main = readFileSync('src/l01/main.js', 'utf8');
 const played = new Set([
-  ...Object.values(FOOTSTEP_CUES).map((c) => `${c.cue}/${c.file}`),
+  ...Object.values(FOOTSTEP_CUES).flatMap((c) => (c.files ?? [c.file]).map((f) => `${c.cue}/${f}`)),   // #265 one-shot lists
   `${TENSION.drone.cue}/${TENSION.drone.file}`, `${TENSION.grain.cue}/${TENSION.grain.file}`, `${TENSION.caveIn.cue}/${TENSION.caveIn.file}`,
   `${AMBIENCE.roomTone.cue}/${AMBIENCE.roomTone.file}`, `${AMBIENCE.drips.cue}/${AMBIENCE.drips.file}`,
   ...AREA.loops.map((l) => `${l.cue}/${l.file}`), `${AREA.steamHiss.cue}/${AREA.steamHiss.file}`,

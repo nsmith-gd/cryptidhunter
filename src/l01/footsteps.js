@@ -5,13 +5,23 @@
 // CC0) are sequences of several steps; each is cut into single steps when it loads (sliceSteps), and
 // each step plays a random slice (never the same one twice running) at a slightly varied pitch and level.
 
+const ONE_SHOTS = ['concrete-01', 'concrete-02', 'concrete-03', 'concrete-04', 'concrete-05'];
+
+/** A random index in [0, n), never prev (#265: no step plays twice running). */
+export function pickVariation(n, prev, rand = Math.random) {
+  let i = Math.floor(rand() * n);
+  if (n > 1 && i === prev) i = (i + 1 + Math.floor(rand() * (n - 1))) % n;
+  return i;
+}
+
 /** gait/surface → the clip, its level, the distance between steps and the shortest gap between two steps in the clip (s; heel and toe stay one step) (stride in m, for the tunnel's real pace: walk ~2.0 m/s, sprint ~3.7, crouch ~1.0, wading ~1.4: about 1.9, 2.7, 1.3 and 1.4 steps a second). */
 export const FOOTSTEP_CUES = {
   stair:  { cue: 'footsteps-stair',  file: 'hollow-treads',  gain: 0.6,  stride: 0.9,  minGap: 0.3 },
   wet:    { cue: 'footsteps-wet',    file: 'wading-a',       gain: 0.55, stride: 1.0,  minGap: 0.3 },
-  crouch: { cue: 'footsteps-crouch', file: 'concrete-soft',  gain: 0.8,  stride: 0.75, minGap: 0.3 },
-  sprint: { cue: 'footsteps-sprint', file: 'concrete-fast',  gain: 0.7,  stride: 1.35, minGap: 0.22 },
-  walk:   { cue: 'footsteps-walk',   file: 'concrete-a',     gain: 0.5,  stride: 1.05, minGap: 0.3 },
+  // #265 Dry floor: per-gait single-step one-shots (heel and toe, a short tunnel slap, no scrape), one file a step.
+  crouch: { cue: 'footsteps-crouch', files: ONE_SHOTS, gain: 0.8,  stride: 0.75, minGap: 0.3 },
+  sprint: { cue: 'footsteps-sprint', files: ONE_SHOTS, gain: 0.7,  stride: 1.35, minGap: 0.22 },
+  walk:   { cue: 'footsteps-walk',   files: ONE_SHOTS, gain: 0.5,  stride: 1.05, minGap: 0.3 },
 };
 
 /** Which footstep cue: the stair first, then water, then the gait on dry floor. */
@@ -78,10 +88,16 @@ export class Footsteps {
     this.out = c.createGain(); this.out.gain.value = 1; this.out.connect(this.dest?.() ?? c.destination);
     this.loading = Promise.all(Object.entries(FOOTSTEP_CUES).map(async ([key, d]) => {
       try {
-        const res = await fetch(`${this.base}audio/l01/${d.cue}/${d.file}.ogg`);
-        const buffer = await c.decodeAudioData(await res.arrayBuffer());
-        const slices = sliceSteps(buffer.getChannelData(0), buffer.sampleRate, { minGap: d.minGap });
-        this.clips[key] = { buffer, slices: slices.length ? slices : [{ start: 0, end: Math.min(0.5, buffer.duration) }] };
+        const get = async (f) => c.decodeAudioData(await (await fetch(`${this.base}audio/l01/${d.cue}/${f}.ogg`)).arrayBuffer());
+        if (d.files) {   // #265 one file per step: each plays whole
+          const got = await Promise.all(d.files.map((f) => get(f).then((buffer) => ({ buffer, start: 0, end: buffer.duration, name: f })).catch(() => null)));
+          const items = got.filter(Boolean);
+          if (items.length) this.clips[key] = { items };
+        } else {         // a clip of several steps, cut into single steps (#211)
+          const buffer = await get(d.file);
+          const slices = sliceSteps(buffer.getChannelData(0), buffer.sampleRate, { minGap: d.minGap });
+          this.clips[key] = { items: (slices.length ? slices : [{ start: 0, end: Math.min(0.5, buffer.duration) }]).map((sl) => ({ buffer, ...sl, name: d.file })) };
+        }
       } catch { /* missing clip: that surface stays silent */ }
     }));
     return this.loading;
@@ -105,18 +121,18 @@ export class Footsteps {
     const c = this.ctx(); if (!c) return;
     if (!this.loading) this.load();
     const clip = this.clips[key]; if (!clip) return;
-    let i = Math.floor(this.rand() * clip.slices.length);
-    if (clip.slices.length > 1 && i === this.lastSlice[key]) i = (i + 1) % clip.slices.length;
+    const i = pickVariation(clip.items.length, this.lastSlice[key], this.rand);
     this.lastSlice[key] = i;
-    const sl = clip.slices[i], d = FOOTSTEP_CUES[key];
+    const sl = clip.items[i], d = FOOTSTEP_CUES[key];
+    this.lastFile = sl.name;
     const src = c.createBufferSource(), g = c.createGain();
-    src.buffer = clip.buffer;
+    src.buffer = sl.buffer;
     src.playbackRate.value = 0.93 + this.rand() * 0.14;              // ±7% pitch
     g.gain.value = d.gain * (0.8 + this.rand() * 0.2);                // up to -2 dB quieter
     src.connect(g).connect(this.out);
     src.start(c.currentTime, sl.start, sl.end - sl.start);
   }
 
-  /** For the debug overlay: "footsteps-walk/concrete-a". */
-  get cueName() { const d = this.cue && FOOTSTEP_CUES[this.cue]; return d ? `${d.cue}/${d.file}` : '-'; }
+  /** For the debug overlay: the file the last step played, e.g. "footsteps-walk/concrete-03" (#265). */
+  get cueName() { const d = this.cue && FOOTSTEP_CUES[this.cue]; return d ? `${d.cue}/${this.lastFile ?? d.file ?? d.files?.[0]}` : '-'; }
 }

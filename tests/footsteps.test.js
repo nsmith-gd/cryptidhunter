@@ -31,3 +31,20 @@ test('one step per stride; none while standing still; faster when sprinting', ()
   assert.ok(sprint > walk + 5, `sprint ${sprint} vs walk ${walk}`);
   assert.equal(count({ speed: 2.0, grounded: false }, 3), 0);
 });
+
+// #265 Per-gait one-shots on dry floor: 4-6 files each, picked at random and never the same twice running.
+import { pickVariation } from '../src/l01/footsteps.js';
+test('dry-floor gaits use 4-6 one-shot files each; stair and water keep their clips', () => {
+  for (const k of ['walk', 'sprint', 'crouch']) {
+    const n = FOOTSTEP_CUES[k].files?.length ?? 0;
+    assert.ok(n >= 4 && n <= 6, `${k}: ${n} files`);
+  }
+  assert.equal(FOOTSTEP_CUES.stair.file, 'hollow-treads');
+  assert.equal(FOOTSTEP_CUES.wet.file, 'wading-a');
+});
+test('pickVariation never repeats the previous file and reaches every file', () => {
+  let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let prev = -1; const seen = new Set();
+  for (let k = 0; k < 400; k++) { const i = pickVariation(5, prev, rand); assert.notEqual(i, prev); assert.ok(i >= 0 && i < 5); seen.add(i); prev = i; }
+  assert.equal(seen.size, 5);
+});
