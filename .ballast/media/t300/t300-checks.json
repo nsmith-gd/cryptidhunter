@@ -1,0 +1,252 @@
+{
+ "results": [
+  {
+   "name": "three breakers (SHAFT 4 and two new); no bulb pool until one is thrown",
+   "ok": true,
+   "s": {
+    "n": 3,
+    "info": [
+     {
+      "id": "shaft4",
+      "bulb": [
+       81.6,
+       51.2
+      ],
+      "nearestVantage": {
+       "key": "grate",
+       "d": 69.6
+      }
+     },
+     {
+      "id": "passage",
+      "bulb": [
+       10.4,
+       -6
+      ],
+      "nearestVantage": {
+       "key": "alcove-passage",
+       "d": 14.8
+      }
+     },
+     {
+      "id": "service",
+      "bulb": [
+       33.7,
+       18
+      ],
+      "nearestVantage": {
+       "key": "lower-junction",
+       "d": 20
+      }
+     }
+    ],
+    "before": 21,
+    "poolsOff": 0
+   }
+  },
+  {
+   "name": "each new bulb lights a spot 10-25 m from a vantage",
+   "ok": true,
+   "s": [
+    {
+     "id": "passage",
+     "bulb": [
+      10.4,
+      -6
+     ],
+     "nearestVantage": {
+      "key": "alcove-passage",
+      "d": 14.8
+     }
+    },
+    {
+     "id": "service",
+     "bulb": [
+      33.7,
+      18
+     ],
+     "nearestVantage": {
+      "key": "lower-junction",
+      "d": 20
+     }
+    }
+   ]
+  },
+  {
+   "name": "the service door says what is inside",
+   "ok": true,
+   "s": "E · pull the service door: a breaker box inside"
+  },
+  {
+   "name": "opened, you can walk down its passage to the far end",
+   "ok": true,
+   "s": {
+    "prompt": "E · pull the service door: a breaker box inside",
+    "x": 39.9,
+    "z": 10,
+    "passX0": 36,
+    "passX1": 40.2,
+    "doorAng": 1.45
+   }
+  },
+  {
+   "name": "at the end of the passage the prompt is its breaker, and it throws",
+   "ok": true,
+   "s": {
+    "target": "lived:breaker-service",
+    "on": true,
+    "lit": true,
+    "lights": 21
+   }
+  },
+  {
+   "name": "throwing a breaker never changes the scene's light count",
+   "ok": true,
+   "s": {
+    "before": 21,
+    "after": 21
+   }
+  },
+  {
+   "name": "each thrown bulb is a lamp pool (about 3.4 m)",
+   "ok": true,
+   "s": [
+    {
+     "name": "breaker-bulb:shaft4",
+     "r": 3.3
+    },
+    {
+     "name": "breaker-bulb:passage",
+     "r": 3.3
+    },
+    {
+     "name": "breaker-bulb:service",
+     "r": 3.3
+    }
+   ]
+  },
+  {
+   "name": "standing under one you are IN LIGHT",
+   "ok": true,
+   "s": {
+    "pools": [
+     {
+      "name": "breaker-bulb:shaft4",
+      "r": 3.3
+     },
+     {
+      "name": "breaker-bulb:passage",
+      "r": 3.3
+     },
+     {
+      "name": "breaker-bulb:service",
+      "r": 3.3
+     }
+    ],
+    "inLight": true,
+    "hud": null,
+    "notes": [
+     "Light you made:",
+     " · a bulb over the turn to SHAFT 4: 91 m SE",
+     " · a bulb over the passage up to the lower junction: 0 m S",
+     " · a bulb over below the service door: 33 m SE"
+    ]
+   }
+  },
+  {
+   "name": "the field notes list them as light you made",
+   "ok": true,
+   "s": [
+    "Light you made:",
+    " · a bulb over the turn to SHAFT 4: 91 m SE",
+    " · a bulb over the passage up to the lower junction: 0 m S",
+    " · a bulb over below the service door: 33 m SE"
+   ]
+  },
+  {
+   "name": "passage bulb: stand in it still, flashlight off, and it comes to the edge of that light at about 5 m",
+   "ok": true,
+   "s": {
+    "hold": {
+     "after": 28.9,
+     "distance": 6.1,
+     "pool": "breaker-bulb:passage"
+    },
+    "lured": [
+     "breaker-bulb:passage"
+    ],
+    "state": "lure",
+    "dist": 6.1,
+    "fromLight": 6.1,
+    "seen": true
+   }
+  },
+  {
+   "name": "passage bulb: a photo of it there is lit and counts",
+   "ok": true,
+   "s": {
+    "light": null,
+    "result": "HIT",
+    "reason": "in frame",
+    "Q": 75
+   }
+  },
+  {
+   "name": "service bulb: stand in it still, flashlight off, and it comes to the edge of that light at about 5 m",
+   "ok": true,
+   "s": {
+    "hold": {
+     "after": 34.4,
+     "distance": 6.5,
+     "pool": "breaker-bulb:service"
+    },
+    "lured": [
+     "breaker-bulb:service"
+    ],
+    "state": "lure",
+    "dist": 6.3,
+    "fromLight": 6.3,
+    "seen": true
+   }
+  },
+  {
+   "name": "service bulb: a photo of it there is lit and counts",
+   "ok": true,
+   "s": {
+    "light": null,
+    "result": "HIT",
+    "reason": "in frame",
+    "Q": 74
+   }
+  },
+  {
+   "name": "shaft4 bulb: stand in it still, flashlight off, and it comes to the edge of that light at about 5 m",
+   "ok": true,
+   "s": {
+    "hold": {
+     "after": 50.5,
+     "distance": 6.5,
+     "pool": "breaker-bulb:shaft4"
+    },
+    "lured": [
+     "breaker-bulb:shaft4"
+    ],
+    "state": "lure",
+    "dist": 6.3,
+    "fromLight": 6.3,
+    "seen": true
+   }
+  },
+  {
+   "name": "shaft4 bulb: a photo of it there is lit and counts",
+   "ok": true,
+   "s": {
+    "light": null,
+    "result": "HIT",
+    "reason": "in frame",
+    "Q": 74
+   }
+  }
+ ],
+ "errors": []
+}

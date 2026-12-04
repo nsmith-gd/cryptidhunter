@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LOOK, lookMaterial, lightVolume } from '../art/look.js';
 import { pixelTexture } from '../art/pixelTex.js';
-import { CELL, W, CEILING, PLACES, SIGNS, SIGN_Y, cellToWorld, path, open } from './tunnelLayout.js';
+import { CELL, W, CEILING, PLACES, SIGNS, SIGN_Y, DOORWAYS, cellToWorld, path, open } from './tunnelLayout.js';
 import { signSize } from './tunnelMaterials.js';
 import { makeRng } from '../core/rng.js';
 
@@ -14,14 +14,27 @@ import { makeRng } from '../core/rng.js';
 //   tarp     a tarp over stacked crates (47,20): it stirs in the draft; lift its corner and it billows
 //   door     a steel service door (40,26): it creaks a little way open onto a dark passage, or shuts
 //   breaker  a breaker box (52,36) by the turn to SHAFT 4: throw it and a caged bulb flickers on over the turn
+// #300 Breakers make the photo spots: three breakers (by SHAFT 4, on the passage up to the lower junction, and one
+// through the service door at the end of a short passage), each throwing a caged bulb that is real light: a lamp
+// pool you can stand in (fear, IN LIGHT) and the creature's lure (stand still in it, flashlight off, and it comes
+// to the edge of that light), and light for a photo. Each bulb's PointLight is in the scene from the start at 0,
+// so throwing one never changes the light count (no shader recompiles).
 // Details: cable runs on clips, maintenance tags, chalk marks and graffiti beside the painted signs (never on
 // them), cobwebs in the corners, a rusted ladder up the sealed shaft, scattered litter.
 // Nothing here is a three.js Light: the lamp and the bulb shade the brick through the lamp-ring patch
 // (lampRhythm.js, update(camera, extra)), so the light count, and every compiled shader, stays as it was.
-// None of it changes the hunt: no colliders, no gameplay light pools, the creature hears none of it.
+// Apart from the breakers' bulbs (#300) and the service passage's walls, none of it changes the hunt; the creature hears none of it.
 
 export const LIVED_IN = Object.freeze({
   cells: { lamp: { x: 32, y: 7 }, valve: { x: 54, y: 10 }, pipe: { x: 58, y: 14 }, tarp: { x: 47, y: 20 }, door: { x: 40, y: 26 }, breaker: { x: 52, y: 36 } },
+  // #300 the breakers: id, where its box is (cell + wall, or 'service' = the end of the service passage), the cell its
+  // bulb hangs over (+ an offset in m), and a name for the field notes.
+  breakers: [
+    { id: 'shaft4', box: { x: 52, y: 36 }, face: 'W', bulb: { x: 52, y: 36 }, off: [-0.4, 1.2], name: 'the turn to SHAFT 4' },
+    { id: 'passage', box: { x: 34, y: 22 }, face: 'W', bulb: { x: 34, y: 22 }, off: [0.4, 0], name: 'the passage up to the lower junction' },
+    { id: 'service', box: 'service', bulb: { x: 40, y: 28 }, off: [-0.3, 0], name: 'below the service door' },
+  ],
+  bulb: { color: 0xffb060, intensity: 4.5, distance: 11, decay: 1.4 },   // as the vantages' work lamps: a ~3.4 m pool
   lampRadius: 3.2,          // lamp-ring reach (m) of the work lamp and the breaker bulb
   cable: 1.0,               // the work lamp's cable (m)
 });
@@ -259,7 +272,7 @@ const OFF = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
  * avoid: [{x,z}] spots litter keeps clear of (pickups, clues, water).
  * Returns { group, items(), use(id, ctx), update(dt, ctx), lamps(), parts }.
  */
-export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCtx = () => null, dest = () => null, avoid = [], gate = null } = {}) {
+export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCtx = () => null, dest = () => null, avoid = [], gate = null, colliders = null } = {}) {
   // #273 gate: the calm-in. The dripping pipe and the tarp's rustle (the ones that sound by themselves) wait for it.
   const calmOk = () => !gate || gate.allow(), calmGain = () => (gate ? gate.gain() : 1);
   const g = layout.grid, rand = makeRng(242);
@@ -467,31 +480,52 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
   })();
   parts.tarp = tarp;
 
-  // ---- 5. the steel service door ----
+  // ---- 5. the steel service door ('the 7 door') and the short passage behind it (#300) ----
+  const DW = DOORWAYS.find((d) => d.id === 'service');
   const door = (() => {
-    const c = LIVED_IN.cells.door, wp = wallAt(c, 'E'), W2 = 0.9, H2 = 1.95;
-    const voidMat = new THREE.MeshBasicMaterial({ color: P.nightFloor.hex });
-    const hole = new THREE.Mesh(new THREE.PlaneGeometry(W2, H2), voidMat); hole.rotation.y = FACE.E.rotY; hole.position.set(wp.x - 0.012, H2 / 2, wp.z);
+    const c = LIVED_IN.cells.door, wp = wallAt(c, 'E'), W2 = DW.w, H2 = DW.h;
+    // The passage: into the rock east of the tunnel wall, to a breaker box on its end wall.
+    const x0 = wp.x, x1 = wp.x + DW.depth, zA = wp.z - DW.wide / 2, zB = wp.z + DW.wide / 2, top = DW.high;
+    const tiled = (geo, u, v) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v); return geo; };
+    const wallMat = mats.wallHigh ?? mats.wallLow ?? rust, floorMat = mats.floor ?? rust, vaultMat = mats.vault ?? rust;
+    const pass = new THREE.Group(); pass.name = 'lived:service-passage';
+    const side = (z, ry) => { const m = new THREE.Mesh(tiled(new THREE.PlaneGeometry(DW.depth, top), DW.depth / 2, 1), wallMat); m.rotation.y = ry; m.position.set((x0 + x1) / 2, top / 2, z); return m; };
+    const fl = new THREE.Mesh(tiled(new THREE.PlaneGeometry(DW.depth, DW.wide), DW.depth / 2, DW.wide / 2), floorMat); fl.rotation.x = -Math.PI / 2; fl.position.set((x0 + x1) / 2, 0.002, wp.z);
+    const ce = new THREE.Mesh(tiled(new THREE.PlaneGeometry(DW.depth, DW.wide), DW.depth / 2, DW.wide / 2), vaultMat); ce.rotation.x = Math.PI / 2; ce.position.set((x0 + x1) / 2, top, wp.z);
+    const end = new THREE.Mesh(tiled(new THREE.PlaneGeometry(DW.wide, top), DW.wide / 2, 1), wallMat); end.rotation.y = -Math.PI / 2; end.position.set(x1, top / 2, wp.z);
+    // The tunnel wall's thickness round the opening (a reveal), so the cut reads as a doorway through brick.
+    const lintel = new THREE.Mesh(tiled(new THREE.PlaneGeometry(0.3, W2), 0.15, W2 / 2), wallMat); lintel.rotation.set(Math.PI / 2, 0, Math.PI / 2); lintel.position.set(x0 + 0.15, H2, wp.z);
+    const above = new THREE.Mesh(tiled(new THREE.PlaneGeometry(DW.wide, top - H2), DW.wide / 2, 0.2), wallMat); above.rotation.y = Math.PI / 2; above.position.set(x0 + 0.3, (H2 + top) / 2, wp.z);
+    pass.add(side(zA, 0), side(zB, Math.PI), fl, ce, end, lintel, above);
+    for (const m of pass.children) { m.receiveShadow = false; m.castShadow = false; }
+    group.add(pass);
+    // Walls for you to bump into: both sides and the end (the tunnel wall either side of the opening is the map's).
+    const box = (ax, az, bx, bz) => new THREE.Box3(new THREE.Vector3(ax, -2, az), new THREE.Vector3(bx, CEILING + 2, bz));
+    const shut = box(x0 - 0.06, wp.z - W2 / 2, x0 + 0.06, wp.z + W2 / 2);   // the door itself while it's shut
+    colliders?.push(box(x0, zA - 0.5, x1, zA), box(x0, zB, x1, zB + 0.5), box(x1, zA - 0.5, x1 + 0.5, zB + 0.5), shut);
     const frame = mergedMesh([
       placed(new THREE.BoxGeometry(0.06, H2 + 0.08, 0.08), [wp.x - 0.03, (H2 + 0.08) / 2, wp.z - W2 / 2 - 0.04]),
       placed(new THREE.BoxGeometry(0.06, H2 + 0.08, 0.08), [wp.x - 0.03, (H2 + 0.08) / 2, wp.z + W2 / 2 + 0.04]),
       placed(new THREE.BoxGeometry(0.06, 0.08, W2 + 0.16), [wp.x - 0.03, H2 + 0.04, wp.z]),
     ], rust, 'lived:door-frame');
-    group.add(hole, frame);
+    group.add(frame);
     const pivot = new THREE.Group(); pivot.name = 'lived:door';
     pivot.position.set(wp.x - 0.05, 0, wp.z + W2 / 2);
     const slabMat = own(lookMaterial({ kind: 'metal', color: '#ffffff', map: doorTexture() }));
     const slab = new THREE.Mesh(new THREE.BoxGeometry(0.045, H2 - 0.02, W2 - 0.02), slabMat); slab.position.set(0, H2 / 2, -W2 / 2);
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.14), darkMetal); handle.position.set(-0.05, 1.0, -W2 + 0.12);
     pivot.add(slab, handle); group.add(pivot);
+    const OPEN = 1.45;   // rad: wide enough to walk through
     const s = { open: 0, ang: 0.04, from: 0.04, to: 0.04, t: 0, dur: 1 };
+    const setShut = (v) => { if (!colliders) return; const i = colliders.indexOf(shut); if (v && i < 0) colliders.push(shut); if (!v && i >= 0) colliders.splice(i, 1); };
     return {
-      s, pivot,
-      item: () => ({ id: 'lived:door', obj: pivot, pos: new THREE.Vector3(wp.x - 0.3, 1.0, wp.z), text: s.open ? 'E · push the service door shut' : 'E · pull the rusted service door', reach: 2.3 }),
+      s, pivot, passage: { x0, x1, z: wp.z },
+      item: () => ({ id: 'lived:door', obj: pivot, pos: new THREE.Vector3(wp.x - 0.3, 1.0, wp.z), text: s.open ? 'E · push the service door shut' : 'E · pull the service door: a breaker box inside', reach: 2.3 }),
       use(ctx) {
         if (s.t > 0) return null;
-        s.open = s.open ? 0 : 1; s.from = s.ang; s.to = s.open ? 0.5 : 0.04; s.dur = s.open ? 1.9 : 0.7; s.t = s.dur;
-        if (s.open) sfx.play('creak', { dist: ctx.dist, dur: 1.8 }); else { sfx.play('creak', { dist: ctx.dist, dur: 0.6, gain: 0.6 }); setTimeout(() => sfx.play('clank', { dist: ctx.dist, gain: 0.7 }), 650); }
+        s.open = s.open ? 0 : 1; s.from = s.ang; s.to = s.open ? OPEN : 0.04; s.dur = s.open ? 2.2 : 0.9; s.t = s.dur;
+        if (s.open) sfx.play('creak', { dist: ctx.dist, dur: 1.8 }); else { sfx.play('creak', { dist: ctx.dist, dur: 0.6, gain: 0.6 }); setTimeout(() => sfx.play('clank', { dist: ctx.dist, gain: 0.7 }), 850); }
+        if (s.open) setShut(false);
         return s.open ? 'opened' : 'shut';
       },
       update(dt) {
@@ -502,51 +536,68 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
         const j = s.open ? Math.min(1, ease(k) + 0.04 * Math.sin(k * 40) * (1 - k)) : k * k;
         s.ang = s.from + (s.to - s.from) * j;
         pivot.rotation.y = s.ang;
+        if (!s.open && s.t <= 0) setShut(true);
       },
     };
   })();
   parts.door = door;
 
-  // ---- 6. the breaker box and its caged bulb ----
-  const breaker = (() => {
-    const c = LIVED_IN.cells.breaker, wp = wallAt(c, 'W'), n = FACE.W.n;
-    const obj = new THREE.Group(); obj.name = 'lived:breaker';
-    obj.position.set(wp.x + 0.1, 1.35, wp.z);
+  // ---- 6. the breaker boxes and their caged bulbs (#300: three, each bulb a real light) ----
+  const makeBreaker = (def) => {
+    const B = LIVED_IN.bulb;
+    // Where the box hangs and which way it faces (+x for a west wall; the service passage's end wall faces -x).
+    let at, ry, wallTop;
+    if (def.box === 'service') { at = new THREE.Vector3(door.passage.x1 - 0.1, 1.35, door.passage.z); ry = Math.PI; wallTop = DW.high - 0.1; }
+    else { const wp = wallAt(def.box, def.face); at = new THREE.Vector3(wp.x - OFF[def.face][0] * 0.1, 1.35, wp.z - OFF[def.face][1] * 0.1); ry = { W: 0, E: Math.PI, N: -Math.PI / 2, S: Math.PI / 2 }[def.face]; wallTop = CEILING - 0.05; }
+    const obj = new THREE.Group(); obj.name = def.id === 'shaft4' ? 'lived:breaker' : `lived:breaker-${def.id}`;
+    obj.position.copy(at); obj.rotation.y = ry;
     const boxMat = own(lookMaterial({ kind: 'metal', color: '#ffffff', map: breakerTexture() }));
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.42), boxMat); box.rotation.y = 0;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.42), boxMat);
     // The texture faces +x on the box's front: BoxGeometry's +x face carries the whole map.
     const lever = new THREE.Group(); lever.position.set(0.02, 0, 0.23);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.03), darkMetal); arm.position.y = -0.11;
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.1, 6), own(lookMaterial({ color: P.signalRed.hex }))); grip.rotation.z = Math.PI / 2; grip.position.set(0.04, -0.22, 0);
     lever.add(arm, grip);
-    obj.add(box, lever); group.add(obj);
-    // Conduit up the wall and along the vault to the bulb.
-    const bx = c.x, bulbAt = (() => { const w = cellToWorld(c); return new THREE.Vector3(w.x - 0.4, CEILING - 0.42, w.z + 1.2); })();
-    const conduit = mergedMesh([
-      placed(new THREE.CylinderGeometry(0.025, 0.025, CEILING - 1.62, 6), [wp.x + 0.05, (CEILING + 1.62) / 2, wp.z]),
-      placed(new THREE.CylinderGeometry(0.025, 0.025, Math.hypot(bulbAt.x - wp.x, bulbAt.z - wp.z), 6), [(wp.x + bulbAt.x) / 2, CEILING - 0.05, (wp.z + bulbAt.z) / 2], [0, Math.atan2(bulbAt.x - wp.x, bulbAt.z - wp.z), Math.PI / 2], [1, 1, 1]),
-      placed(new THREE.CylinderGeometry(0.006, 0.006, 0.36, 4), [bulbAt.x, CEILING - 0.23, bulbAt.z]),
-    ], darkMetal, 'lived:breaker-conduit');
-    void bx; group.add(conduit);
+    // A dim red pilot lamp on the box: in the dark you see it before your torch finds the box.
+    const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), new THREE.MeshBasicMaterial({ color: 0x7a1a12 })); pilot.position.set(0.095, 0.2, -0.12);
+    obj.add(box, lever, pilot); group.add(obj);
+    const bulbAt = (() => { const w = cellToWorld(def.bulb); return new THREE.Vector3(w.x + def.off[0], CEILING - 0.42, w.z + def.off[1]); })();
+    // Conduit: up the wall from the box, then to the bulb (the service one along its passage and out over the door).
+    const back = new THREE.Vector3(-0.1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry).add(at);   // on the wall behind the box
+    const pts = [new THREE.Vector3(back.x, 1.62, back.z), new THREE.Vector3(back.x, wallTop, back.z)];
+    if (def.box === 'service') pts.push(new THREE.Vector3(door.passage.x0 + 0.05, wallTop, door.passage.z), new THREE.Vector3(door.passage.x0 - 0.05, CEILING - 0.05, door.passage.z));
+    pts.push(new THREE.Vector3(bulbAt.x, CEILING - 0.05, bulbAt.z), new THREE.Vector3(bulbAt.x, bulbAt.y + 0.13, bulbAt.z));
+    const run = [];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b2 = pts[i], len = a.distanceTo(b2); if (len < 0.02) continue;
+      const g2 = new THREE.CylinderGeometry(i === pts.length - 1 ? 0.006 : 0.025, i === pts.length - 1 ? 0.006 : 0.025, len, 6);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b2.clone().sub(a).normalize());
+      run.push(flatGeo(g2).applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b2).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1))));
+    }
+    group.add(mergedMesh(run, darkMetal, `${obj.name}-conduit`));
     const cage = mergedMesh([
       placed(new THREE.TorusGeometry(0.1, 0.008, 4, 10), [bulbAt.x, bulbAt.y + 0.08, bulbAt.z], [Math.PI / 2, 0, 0]),
       placed(new THREE.TorusGeometry(0.1, 0.008, 4, 10), [bulbAt.x, bulbAt.y - 0.06, bulbAt.z], [Math.PI / 2, 0, 0]),
       ...[0, 1, 2, 3].map((i) => placed(new THREE.BoxGeometry(0.012, 0.2, 0.012), [bulbAt.x + Math.cos(i * Math.PI / 2) * 0.1, bulbAt.y, bulbAt.z + Math.sin(i * Math.PI / 2) * 0.1])),
       placed(new THREE.CylinderGeometry(0.04, 0.05, 0.06, 8), [bulbAt.x, bulbAt.y + 0.13, bulbAt.z]),
-    ], darkMetal, 'lived:breaker-cage');
+    ], darkMetal, `${obj.name}-cage`);
     group.add(cage);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 5), bulbOff); bulb.position.copy(bulbAt); group.add(bulb);
     const cone = lightVolume({ color: P.practicalWarm.hex, length: CEILING - 0.45, radiusTop: 0.12, radiusBottom: 1.3, opacity: 0.026 });
     cone.position.copy(bulbAt); cone.visible = false; group.add(cone);
-    const s = { on: false, lit: false, seq: null, t: 0 };
+    // #300 Real light: in the scene from the start at 0 (the light count never changes), up when the bulb is lit.
+    const light = new THREE.PointLight(B.color, 0, B.distance, B.decay); light.name = `breaker-bulb:${def.id}`;
+    light.position.set(bulbAt.x, bulbAt.y - 0.1, bulbAt.z); light.castShadow = false; group.add(light);
+    const s = { on: false, lit: false, seq: null, t: 0, thrownAt: null };
     // On: a few stuttering flickers, then it holds. Times (s) at which the bulb toggles.
     const FLICKER = [0.12, 0.2, 0.26, 0.5, 0.56, 0.62, 0.95, 1.02, 1.2];
-    const setLit = (v, ctx) => { if (v === s.lit) return; s.lit = v; bulb.material = v ? bulbOn : bulbOff; cone.visible = v; if (v && ctx) sfx.play('zap', { dist: ctx.dist }); };
+    const setLit = (v, ctx) => { if (v === s.lit) return; s.lit = v; bulb.material = v ? bulbOn : bulbOff; cone.visible = v; light.intensity = v ? B.intensity : 0; if (v && ctx) sfx.play('zap', { dist: ctx.dist }); };
     return {
-      s, obj,
-      item: () => ({ id: 'lived:breaker', obj, text: s.on ? 'E · throw the breaker off' : 'E · throw the breaker', reach: 2.2 }),
+      s, obj, def, light, bulbAt,
+      item: () => ({ id: obj.name, obj, text: s.on ? 'E · throw the breaker off' : 'E · throw the breaker', reach: 2.2 }),
       use(ctx) {
         s.on = !s.on; s.t = 0; s.seq = s.on ? FLICKER.slice() : null;
+        if (s.on) s.thrownAt = ctx.time ?? null;
         lever.rotation.x = 0; lever.rotation.z = 0;
         sfx.play('switch', { dist: ctx.dist });
         if (!s.on) setLit(false);
@@ -560,18 +611,20 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
           while (s.seq.length && s.t >= s.seq[0]) { s.seq.shift(); setLit(!s.lit, ctx); }
           if (!s.seq.length) { s.seq = null; setLit(true, ctx); }
         }
-        sfx.loop('hum', s.lit ? 0.05 : 0, ctx.distBulb);
+        pilot.material.color.setHex(s.on ? 0x3aa040 : 0x7a1a12);
       },
-      light: () => (s.lit ? { pos: bulbAt, radius: LIVED_IN.lampRadius + 0.4 } : null),
-      bulbAt,
+      light2: () => (s.lit ? { pos: bulbAt, radius: LIVED_IN.lampRadius + 0.4 } : null),
     };
-  })();
-  parts.breaker = breaker;
+  };
+  const breakers = LIVED_IN.breakers.map(makeBreaker);
+  const breaker = breakers[0];
+  parts.breaker = breaker; parts.breakers = breakers;
 
   // ---- the detail layer ------------------------------------------------------------------------------------
   const route = path(g, PLACES.start, PLACES.exit) ?? [];
   const onRoute = new Set(route.map((c) => `${c.x},${c.y}`));
   const busy = [...Object.values(LIVED_IN.cells).map((c) => { const w = cellToWorld(c); return { x: w.x, z: w.z, r: 2.2 }; }),
+    ...LIVED_IN.breakers.filter((b) => b.box !== 'service').map((b) => { const w = cellToWorld(b.box); return { x: w.x, z: w.z, r: 2.2 }; }),
     ...avoid.map((a) => ({ x: a.x, z: a.z, r: 1.4 }))];
   const clear = (x, z, pad = 0) => busy.every((b) => Math.hypot(b.x - x, b.z - z) > b.r + pad);
 
@@ -737,10 +790,12 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
 
   // #298 The torch-beam motes are gone: the air's own dust (airDust.js) hangs in the lamp pools, torch on or off.
 
-  const ITEMS = { lamp, valve, pipe, tarp, door, breaker };
+  const ITEMS = { lamp, valve, pipe, tarp, door };
+  for (const b of breakers) ITEMS[b.obj.name.replace('lived:', '')] = b;
   const distTo = (o, p) => { const w = o.getWorldPosition(new THREE.Vector3()); return Math.hypot(w.x - p.x, w.z - p.z); };
-  const objOf = { lamp: lamp.pivot, valve: valve.wheel, pipe: pipe.obj, tarp: tarp.obj, door: door.pivot, breaker: breaker.obj };
-  const ctxFor = (k, base) => ({ ...base, dist: distTo(objOf[k], base.pos), distBulb: Math.hypot(breaker.bulbAt.x - base.pos.x, breaker.bulbAt.z - base.pos.z) });
+  const objOf = { lamp: lamp.pivot, valve: valve.wheel, pipe: pipe.obj, tarp: tarp.obj, door: door.pivot };
+  for (const b of breakers) objOf[b.obj.name.replace('lived:', '')] = b.obj;
+  const ctxFor = (k, base) => ({ ...base, dist: distTo(objOf[k], base.pos) });
   return {
     group, parts, route,
     /** The E-prompt entries ({ id, obj, pos?, text, reach }) for main.js's interactables(). */
@@ -749,9 +804,14 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
     use(id, base) { const k = id.replace('lived:', ''); return ITEMS[k]?.use(ctxFor(k, base)) ?? null; },
     update(dt, base) {
       for (const [k, it] of Object.entries(ITEMS)) it.update(dt, ctxFor(k, base));
+      // One hum for the bulbs: the nearest lit one.
+      const lit = breakers.filter((b) => b.s.lit).map((b) => Math.hypot(b.bulbAt.x - base.pos.x, b.bulbAt.z - base.pos.z));
+      sfx.loop('hum', lit.length ? 0.05 : 0, lit.length ? Math.min(...lit) : 99);
     },
     /** The lit lamps for the lamp-ring patch this frame. */
-    lamps: () => [lamp.light(), breaker.light()].filter(Boolean),
+    lamps: () => [lamp.light(), ...breakers.map((b) => b.light2())].filter(Boolean),
+    /** #300 The bulbs you have thrown on: [{ id, name, x, z, at }] (the field notes' "light you made"). */
+    madeLights: () => breakers.filter((b) => b.s.on).map((b) => ({ id: b.def.id, name: b.def.name, x: b.bulbAt.x, z: b.bulbAt.z, at: b.s.thrownAt })),
     setVisible(v) { group.visible = v; },
   };
 }

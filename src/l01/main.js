@@ -359,7 +359,7 @@ const fauna = q.has('nofauna') ? null : new Fauna({ scene, grid: layout.grid, ra
   onEvent: (type, d) => log(type, d) });
 // #242 A lived-in tunnel: a work lamp, a valve, a dripping pipe, a tarp, a service door and a breaker along the
 // route to the ladder (E on each), plus cables, tags, cobwebs, a ladder, litter and dust in the beam. ?nolivedin hides it.
-const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m),
+const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m), colliders: map.colliders,   // #300 the service passage's walls
   getCtx: () => sound.ctx, dest: () => sound.out('effects'), gate: calm,
   avoid: [...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), water.bottle, water.bottle2, water.standpipe, water.tap, map.props.lunch, map.props.fur]
     .filter(Boolean).map((o) => (o.isObject3D ? o.getWorldPosition(new THREE.Vector3()) : o)).concat(clueTrail.clues.map((c) => c.pos)) });
@@ -756,6 +756,7 @@ function renderNotes() {
   const clueNotes = clueTrail.clues.filter((c) => pack.clues.includes(c.id)).map((c) => `· ${c.note}`);   // #125
   notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? '<br>' + foundPlaces().map((p) => { const dx = p.x - player.position.x, dz = p.z - player.position.z; return `&nbsp;· ${p.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>') : 'none yet'}<br>` +
     (clueNotes.length ? `Clues:<br>${clueNotes.join('<br>')}<br>` : '') +
+    ((livedIn?.madeLights() ?? []).length ? `Light you made:<br>${livedIn.madeLights().map((l) => { const dx = l.x - player.position.x, dz = l.z - player.position.z; return `&nbsp;· a bulb over ${l.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>')}<br>` : '') +   // #300
     (sightNotes.length ? `Sightings:<br>${sightNotes.map((n) => `&nbsp;· ${n}`).join('<br>')}<br>` : '') +
     `Cash: ${formatCAD(career.ledger.cash)} · trip cost ${formatCAD(L01.tripCents)} (attempt ${career.s.open?.id ?? '-'})<br>` +
     `Kit: ${(camp?.state.kit ?? L01.kit).join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
@@ -865,8 +866,10 @@ function interact() {
   } else if (target.id === 'exit') escape('the maintenance ladder');
   else if (target.id === 'stair') escape('the entrance stair');
   else if (target.id.startsWith('lived:')) {   // #242 it moves or answers; nothing in the hunt changes
-    const did = livedIn.use(target.id, { camera, pos: player.position });
+    const did = livedIn.use(target.id, { camera, pos: player.position, time: simTime });
     if (did) log('lived-in', { item: target.id.slice(6), did });
+    // #300 A breaker's bulb is light you made: a lamp pool to stand in, and the light it comes to the edge of.
+    if (did === 'on' && target.id.startsWith('lived:breaker')) toast('Somewhere above, a caged bulb stutters on. Light you made: stand in it, flashlight off, and wait.', 5);
     return;
   }
   if (!['exit', 'stair', 'foul', 'tap', 'standpipe'].includes(target?.id)) checkpoint(`picked up ${target?.id}`);
@@ -1264,6 +1267,8 @@ function simulate(dt) {
   builds.update(dt, { pos: player.position, yaw: player.yaw, torch: flashlight.on, down: isDown(),   // #268: the story lights hold it, not the wall lamps' small pools
     inLight: !!poolAt(LIGHT_POOLS, player.position.x, player.position.z) });
   scares.update(dt, { simTime, fear: fear.value });   // #199
+  // #242 the lived-in things; in the sim since #300 (a thrown breaker's bulb is light the creature and fear answer to).
+  livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });
   refreshPools(dt);
   fear.update(dt);
   if (creature.watching) {   // #189 the stare, on top of the light rule
@@ -1335,7 +1340,6 @@ function present(dt) {
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
     tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); ceiling.setMix(tension.mix); }   // #266 the one-shot ceiling follows the beds
   audioDebug?.(dt);
-  livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });   // #242
   dripSources?.update(dt);   // #259 the drops fall and ring the puddles
   lampRow?.update(camera, livedIn?.lamps());
   puddles.step(dt, { camera, flashlight, player });   // #241
