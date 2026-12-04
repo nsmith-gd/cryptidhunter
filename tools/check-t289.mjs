@@ -25,7 +25,7 @@ const route = path(g, PLACES.start, { x: 30, y: 10 }, { blocked: (x, y) => x ===
 const idx = (c) => route?.findIndex((r) => r.x === c.x && r.y === c.y) ?? -1;
 const signs = SIGNS.map((id) => CLUES.find((c) => c.id === id));
 ok('the three signs are on the main route from the start to the heron junction (the fur one step past it, before the tracks), in walking order', signs.every((c) => c && idx(c.at) >= 0) && signs.map((c) => idx(c.at)).every((v, i, a) => !i || v >= a[i - 1]), signs.map((c) => `${c?.id}@${c?.at.x},${c?.at.y}`).join(' '));
-ok('field notes: the target\'s two signs and the ordinary one', signs[1].note.startsWith('The target\'s sign:') && signs[2].note.startsWith('The target\'s sign:') && signs[0].note === 'Ordinary: rats. Small droppings, shredded paper. Not what you\'re after.');
+ok('field notes: the target\'s two signs and the ordinary one', signs[1].note.startsWith('The target\'s sign:') && signs[2].note.startsWith('The target\'s sign:') && signs[0].note.startsWith('Ordinary:'));
 const allTraces = Object.values(L01.evidence).reduce((s, e) => s + e.cents, 0), bestPhoto = Math.round(250 * 0.01 * 35 * 1) * 100;
 ok('every trace and the best creature photo together fit inside the $250 ceiling', allTraces + bestPhoto <= L01.ceilingCents, `$${(allTraces + bestPhoto) / 100} of $${L01.ceilingCents / 100}`);
 

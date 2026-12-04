@@ -35,13 +35,13 @@ import { batchStatic } from '../render/batchStatic.js';   // #238
 export const CLUES = [
   { id: 'rats', kind: 'rats', sign: 'ordinary', at: { x: 32, y: 8 }, wall: null,
     look: 'E · look closer at the droppings by the bait box',
-    inspect: 'Small dark droppings, rice-sized, and a wad of shredded paper chewed into a ball under the RAT BAIT plate. Rats. Ordinary: not what you\'re after.',
-    note: 'Ordinary: rats. Small droppings, shredded paper. Not what you\'re after.',
+    inspect: 'Small dark droppings, rice-sized, and a wad of shredded paper chewed into a ball under the RAT BAIT plate. Rats. An ordinary rat, not the target.',
+    note: 'Ordinary: an ordinary rat, not the target. Small droppings, shredded paper.',   // #296
     photo: 'an ordinary rat sign (droppings and a chewed paper nest). Not what you\'re after' },
   { id: 'nest', kind: 'nest', sign: 'target', at: { x: 32, y: 9 }, wall: null,
     look: 'E · look closer at the heap of rags',
-    inspect: 'A nest, 1.3 m across: rags and newspaper trodden into a hollow, long black hairs matted in it, the floor round it scuffed by knuckles. Nothing a rat could make. This is the target\'s.',
-    note: 'The target\'s sign: a nest, 1.3 m across. Black hair in it, the floor knuckle-scuffed.',
+    inspect: 'A nest, 1.3 m across: rags and newspaper trodden into a hollow, long black hairs matted in it, the floor round it scuffed by knuckles. Nothing a rat could make. This is the target\'s. It is built back in the dark, facing the junction lamp: it watches from where the light ends.',
+    note: 'The target\'s sign: its nest. Built in the dark, facing the light: it watches from where light ends.',   // #296
     photo: 'the target\'s sign (its nest)' },
   { id: 'fur', kind: 'fur', sign: 'target', at: { x: 31, y: 10 }, wall: null,
     look: 'E · look closer at the floor grate',
@@ -52,10 +52,10 @@ export const CLUES = [
     photo: 'the target\'s sign (its fur on the grate)' },
   { id: 'tracks', kind: 'track', at: { x: 30, y: 10 }, wall: null, along: -0.6,
     look: 'E · look closer at the tracks in the mud',
-    inspect: 'A long, narrow footprint, five splayed toes, pressed deep in the mud. Beside it, four round dents: knuckles. It walks on its hands too. The prints lead west.',
+    inspect: 'A long, narrow footprint, five splayed toes, pressed deep in the mud. Beside it, four round dents: knuckles. It walks on its hands too. The prints lead west, and where the lamp light starts on the floor they stop, then go round it, keeping to the dark.',
     take: 'E · sketch the track (sketchbook)',
     taken: 'You set your boot beside it for scale and sketch it: 31 cm long. Track sketch in your sketchbook.',
-    note: 'Tracks west of the junction: 31 cm foot, knuckle prints. Heading west.' },
+    note: 'The target\'s sign: its prints, 31 cm, knuckles. They stop where the lamp light starts, then go round it.' },   // #296
   { id: 'scratches', kind: 'scratch', at: { x: 15, y: 10 }, wall: 'N', along: 0.4,
     look: 'E · look closer at the marks on the wall',
     inspect: 'Four deep gouges in the brick at shoulder height, brick dust still fresh beneath them. Something big swung round this corner. The prints turn south, toward the pump room.',

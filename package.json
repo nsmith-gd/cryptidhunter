@@ -166,7 +166,8 @@
     "check:t215": "vite build && node tools/check-t215.mjs",
     "check:t260": "vite build && node tools/check-t260.mjs",
     "smoke:l01": "vite build && node tools/smoke-l01.mjs",
-    "check:t295": "vite build && node tools/check-t295.mjs"
+    "check:t295": "vite build && node tools/check-t295.mjs",
+    "check:t296": "vite build && node tools/check-t296.mjs"
   },
   "repository": {
     "type": "git",
