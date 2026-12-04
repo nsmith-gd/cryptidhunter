@@ -201,12 +201,18 @@ export const BLUFF = {
   torchOff: 3,            // s
   swipeEvery: 180,        // s: at most one swipe this often
   afterReveal: 30,        // s after the reveal before any charge
-  noChargeBefore: 180,    // #295 s into a run before any charge: the first 3 minutes are dread, not damage
+  // #299 counted from the reveal, not from the start of the run (#295's 180 s into the run meant a normal run
+  // almost never saw one): no charge in the first noChargeBefore s after the reveal (the larger of the two wins).
+  noChargeBefore: 30,
+  // #299 The light rule bites back. After the reveal, your beam held on it closer than beamWarnDist, past its
+  // flinch, sets off the warning (not a quiet bolt). Torch off or back away during it and it slinks off; keep the
+  // beam on it and it charges. Cornering it always gives the warning (it never drops out of sight while cornered).
+  beamWarnDist: 10,       // m
   fearSpike: 35,          // fear added by a charge (a swipe adds the same)
   rest: 20,               // s it rests after a charge
 };
 // ?threat=fast (director test): shorter waits, and walking straight at it counts as cornering it.
-export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 0 };
+export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 5 };
 
 export const TUNNEL_PROFILE = makeProfile({
   id: 'tunnelMonster',
@@ -401,7 +407,11 @@ export function tunnelMonsterBrain(c) {
   // #200 the bluff charge -------------------------------------------------------------------------
   const B = () => c.bluff ?? BLUFF;
   c.ignored ??= 0; c.heeded ??= 0;
-  const canCharge = () => c.revealed && c.revealedAt != null && c.clock - c.revealedAt >= B().afterReveal && c.clock >= (B().noChargeBefore ?? 0);
+  const sinceReveal = () => (c.revealed && c.revealedAt != null ? c.clock - c.revealedAt : -Infinity);
+  const canCharge = () => sinceReveal() >= Math.max(B().afterReveal, B().noChargeBefore ?? 0);   // #299 both from the reveal
+  // #299 Cornered, it warns you any time after the reveal (it never drops out of sight while cornered); before
+  // charges are allowed the warning ends with it slinking off past you instead of a charge.
+  const canWarn = () => c.revealed && c.revealedAt != null && c.state !== 'reveal';
   const denAway = () => {
     const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
     const own = c.vantage?.den;
@@ -423,7 +433,7 @@ export function tunnelMonsterBrain(c) {
   };
   const warn = (trigger) => {
     c.agent.stop?.(); c.agent.path = null; c.mesh.visible = true;
-    c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger;
+    c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger; c.warnFor = 0;
     c.setState('warn', trigger);
     log('bluff-warning', { trigger, distance: +c.playerDistance.toFixed(1), seconds: c.warnLeft, ignoredBefore: c.ignored });
     return RUN;
@@ -641,14 +651,23 @@ export function tunnelMonsterBrain(c) {
       act('rear up and hiss', () => {
         c.faceToward(P().x, P().z, c.dt, 6);
         c.warnLeft -= c.dt;
+        // #299 The light up close is what angers it: a beam on it never breaks the warning any more. Back away
+        // (any warning) or, when your beam set it off, put the torch out (or off it), and it slinks away.
         const backed = c.playerDistance >= c.warnFrom + B().backAway, beamed = (pc().beamLevel ?? 0) > 0;
-        if (backed || beamed) {
+        const dark = c.warnTrigger === 'your light' && !beamed;
+        if (backed || dark) {
           c.heeded++;
-          log('bluff-broken', { why: beamed ? 'your light' : 'you backed away', distance: +c.playerDistance.toFixed(1), heeded: c.heeded });
-          fleeHome('startled', 'warning heeded', T.rest[1]);
+          log('bluff-broken', { why: backed ? 'you backed away' : 'light off', distance: +c.playerDistance.toFixed(1), heeded: c.heeded, after: +(c.warnFor ?? 0).toFixed(1) });
+          fleeHome('withdraw', 'warning heeded', T.rest[1]);
           return RUN;
         }
+        c.warnFor = (c.warnFor ?? 0) + c.dt;
         if (c.warnLeft > 0) return RUN;
+        if (!canCharge()) {   // #299 cornered before charges are allowed: it drops down and slinks off
+          log('bluff-broken', { why: 'too soon to charge', distance: +c.playerDistance.toFixed(1), heeded: c.heeded, after: +c.warnFor.toFixed(1) });
+          fleeHome('withdraw', 'it lets you be', T.rest[1]);
+          return RUN;
+        }
         c.ignored++;
         // The charge: straight at where you stand now, stopping short of you. It never follows you after.
         const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1;
@@ -656,7 +675,7 @@ export function tunnelMonsterBrain(c) {
         const to = c.agent.grid.sample(c.agent.x + (dx / d) * stop, c.agent.z + (dz / d) * stop, 1) ?? { x: c.agent.x, z: c.agent.z };
         c.chargeLeft = B().chargeMax;
         goTo(to, B().chargeSpeed, 'charge', 'you ignored its warning');
-        log('bluff-charge', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored });
+        log('bluff-charge', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, trigger: c.warnTrigger, warned: +c.warnFor.toFixed(1) });
         return RUN;
       })),
     seq('Charging', when('charging', () => c.state === 'charge'),
@@ -686,7 +705,7 @@ export function tunnelMonsterBrain(c) {
         return RUN;
       })),
     // #200 Cornered: you're close and its way home runs through you (not while lured, not during the reveal).
-    seq('Cornered', when('you corner it', () => (c.state === 'creep' || c.state === 'linger' || c.state === 'flinch') && c.mesh.visible && canCharge()
+    seq('Cornered', when('you corner it', () => (c.state === 'creep' || c.state === 'linger' || c.state === 'flinch') && c.mesh.visible && canWarn()
       && c.playerDistance < Math.max(B().cornerDist, B().fastCorner ? boltInside() + 0.5 : 0) && cornered()),
       act('warn you off', () => warn('cornered'))),
     // #200 Walked into its den, or long in the dark with high fear: it comes out at you.
@@ -808,7 +827,11 @@ export function tunnelMonsterBrain(c) {
       return !!c.spookWhy;
     }), act('chitter and bolt', () => {
       // #227 Cornered (its way out runs through you): it stands its ground and warns you off (#200).
-      if (canCharge() && cornered()) return warn('cornered');
+      if (canWarn() && cornered()) return warn('cornered');
+      // #299 Your beam held on it up close, past its flinch: it rears up and warns you (after the reveal, once
+      // charges are allowed); before that, or further off, it bolts as before.
+      if ((c.spookWhy === 'your light' || c.spookWhy === 'you came too close') && (pc().beamLevel ?? 0) > 0 && c.state !== 'lure'
+        && canCharge() && c.playerDistance <= B().beamWarnDist) return warn('your light');
       // Crowded or rushed at close range (after your first photo): it lunges at you before it bolts.
       if (!forgiving() && (c.spookWhy === 'you came too close' || c.spookWhy === 'you rushed it') && c.playerDistance < T.lungeRange
         && c.clock - (c.lastLunge ?? -Infinity) > T.lungeCooldown) {
