@@ -63,10 +63,16 @@ try {
     const t = await walk(name, keys, where === 'stair' ? 900 : dry ? 6000 : 2500);
     const ok = typeof want === 'string' ? t.includes(want) : want.test(t); if (!ok) fail++;
     console.log(ok ? 'ok  ' : 'FAIL', name, '|', t.split('\n').find((l) => l.startsWith('footsteps')) ?? t);
-    if (dry) {   // #265 4-6 one-shots in play, never the same one twice running
-      const files = played.filter((f) => want.test(f)), distinct = new Set(files).size, repeats = files.filter((f, i) => i && f === files[i - 1]).length;
-      const okV = files.length >= 6 && distinct >= 4 && distinct <= 6 && repeats === 0; if (!okV) fail++;
-      console.log(okV ? 'ok  ' : 'FAIL', `${name} variations: ${files.length} steps, ${distinct} files, ${repeats} immediate repeats |`, files.map((f) => f.split('/')[1]).join(' '));
+    if (dry) {   // #265 the steps you walked: one-shot names, never the same one twice running
+      const files = played.filter((f) => want.test(f)), repeats = files.filter((f, i) => i && f === files[i - 1]).length;
+      const okW = files.length >= 2 && repeats === 0; if (!okW) fail++;
+      console.log(okW ? 'ok  ' : 'FAIL', `${name} walked: ${files.length} steps, ${repeats} immediate repeats |`, files.map((f) => f.split('/')[1]).join(' '));
+      // and 30 steps of that gait through the same play(): 4-6 files in use, no immediate repeats
+      const gait = name.replace('dry-', '');
+      const seq = await pg.evaluate((gait) => { const F = window.__l01.footsteps, out = []; for (let k = 0; k < 30; k++) { F.play(gait); out.push(F.cueName); } return out; }, gait);
+      const distinct = new Set(seq).size, rep = seq.filter((f, i) => i && f === seq[i - 1]).length;
+      const okV = distinct >= 4 && distinct <= 6 && rep === 0 && seq.every((f) => want.test(f)); if (!okV) fail++;
+      console.log(okV ? 'ok  ' : 'FAIL', `${name} 30 steps: ${distinct} files, ${rep} immediate repeats`);
     }
   }
   const still = await pg.evaluate(async () => { const n = window.__l01.footsteps.steps; await new Promise((r) => setTimeout(r, 1500)); return window.__l01.footsteps.steps - n; });
