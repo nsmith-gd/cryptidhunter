@@ -74,7 +74,7 @@ export const TUNNEL_MONSTER = {
   // #294 No pop-ins. It comes out where you can't see it (round a corner, a chamber mouth, past the fog) and
   // creeps, low and slow, into your sight; if every way out of its den is in your sight, it climbs up out of
   // a side drain instead (riseTime). It leaves the same way: it backs off facing you, then slips away.
-  creepSpeed: 1.1,        // m/s coming out to a vantage (low and slow)
+  creepSpeed: 1.1, comeOutMax: 45,        // m/s coming out to a vantage (low and slow)
   riseTime: 1.4,          // s climbing up out of a drain
   backAway: 2.5,          // m it backs off from you, still facing you, before it turns to go (when it had its look)
   backAwayStartled: 1.2,  // m when something sent it off (quicker)
@@ -281,13 +281,25 @@ export function tunnelMonsterBrain(c) {
   // sight, it climbs up out of a side drain by its den instead, in view. vp: { x, z, den }; opts.state/why/speed.
   const comeOut = (vp, { state = 'creep', why = `heading for ${vp.key ?? 'its spot'}`, speed = T.creepSpeed } = {}) => {
     const vis = (x, z) => !!c.tunnel.visibleAt?.(x, z);
-    const from = c.agent.grid.sample(vp.den.x, vp.den.z, 2) ?? vp.den;
-    const path = c.agent.grid.findPath(from.x, from.z, vp.x, vp.z);
-    const pts = [{ x: from.x, z: from.z }, ...(path ?? [])];
-    let start = null;
-    for (let i = pts.length - 1; i >= 0; i--) if (!vis(pts[i].x, pts[i].z)) { start = pts[i]; break; }
+    // From the den whose way in doesn't pass you (its own den first, then the others nearest the spot).
+    const dens = [vp.den, ...[...(c.tunnel.dens ?? [])].sort((a, b) => Math.hypot(a.x - vp.x, a.z - vp.z) - Math.hypot(b.x - vp.x, b.z - vp.z))].filter(Boolean);
+    const p0 = P(), way = (den) => {
+      const from = c.agent.grid.sample(den.x, den.z, 2) ?? den, path = c.agent.grid.findPath(from.x, from.z, vp.x, vp.z);
+      const pts = [{ x: from.x, z: from.z }, ...(path ?? [])];
+      const seg = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p0.x - a.x) * dx + (p0.z - a.z) * dz) / l2)); return Math.hypot(a.x + dx * t - p0.x, a.z + dz * t - p0.z); };
+      const near = path ? Math.min(Math.hypot(pts[0].x - p0.x, pts[0].z - p0.z), ...pts.slice(1).map((q, i) => seg(pts[i], q))) : -1;
+      return { from, pts, near, ok: near >= Math.min(12, Math.hypot(vp.x - p0.x, vp.z - p0.z) - 1) };
+    };
+    let best = null;   // the first that keeps its distance, else the one that comes least close
+    for (const den of dens.slice(0, 6)) { const w = way(den); if (w.ok) { best = w; break; } if (!best || w.near > best.near) best = w; }
+    const { from, pts } = best;
+    let start = null, left = 0;
+    for (let i = pts.length - 1; i >= 0; i--) { if (i < pts.length - 1) left += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z); if (!vis(pts[i].x, pts[i].z)) { start = pts[i]; break; } }
+    // Every way in passes you, or the only clear one is a long way round: it comes up out of a drain at the spot.
+    const through = best.near < T.closest || left > T.comeOutMax;
+    if (through) start = null;
     const rise = !start;
-    start ??= from;
+    start ??= through ? (c.agent.grid.sample(vp.x, vp.z, 2) ?? vp) : from;
     c.agent.x = start.x; c.agent.z = start.z; c.agent.path = null; c.agent.stop?.();
     c.mesh.position.x = start.x; c.mesh.position.z = start.z; c.mesh.visible = true;
     c.comeOutHow = rise ? 'up out of a drain' : 'out of sight';
@@ -298,11 +310,14 @@ export function tunnelMonsterBrain(c) {
   c.comeOut = comeOut;   // the gym's respawn
   // #294 Leaving in view: it backs off facing you, then turns and goes (into the dark or down a drain). The
   // field note says why. Out of your sight already, it just goes.
-  const NOTE = (why) => (why === 'your light' ? 'It didn\'t like your light.'
+  const NOTE = (why) => (why === 'your light' || why === 'you came into the light' ? 'It didn\'t like your light.'
+    : why === 'pulled up short' || why === 'after the swipe' || why === 'warning heeded' ? 'It warned you off.'
+      : why === 'done following you' ? 'It lost interest.'
     : /close|rushed|struck|lunged/.test(why ?? '') ? 'You came too close.'
       : why === 'had its look' ? 'It lost interest.' : 'It heard you.');
+  const noteLeft = (why) => { if (c.revealed && c.mesh.visible && c.tunnel.visibleAt?.(c.agent.x, c.agent.z)) log('left', { why, note: NOTE(why), vantage: c.vantage?.key ?? null, distance: +c.playerDistance.toFixed(1) }); };
   const leave = (state, why, den, speed) => {
-    if (c.vantage && c.revealed && c.mesh.visible) log('left', { why, note: NOTE(why), vantage: c.vantage.key, distance: +c.playerDistance.toFixed(1) });
+    noteLeft(why);
     if (!c.mesh.visible || !c.tunnel.visibleAt?.(c.agent.x, c.agent.z)) { goTo(den, speed, state, why); return; }
     const dx = c.agent.x - P().x, dz = c.agent.z - P().z, d = Math.hypot(dx, dz) || 1, back = state === 'startled' ? T.backAwayStartled : T.backAway;
     const to = c.agent.grid.sample(c.agent.x + (dx / d) * back, c.agent.z + (dz / d) * back, 0.8);
@@ -396,6 +411,7 @@ export function tunnelMonsterBrain(c) {
   };
   const fleeHome = (state, why, rest) => {
     const den = denAway() ?? nearestDen(c.agent);
+    noteLeft(why);   // #294 after a charge it walks off in view: say why
     goTo(den, c.profile.fleeSpeed, state, why);
     c.restLeft = restFor(rest);
     c.stalkEndAt = Math.max(c.stalkEndAt ?? -1e9, c.clock + rest);   // #198's stalking waits out the rest too
@@ -447,6 +463,7 @@ export function tunnelMonsterBrain(c) {
     const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
     const den = [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? nearestDen(c.agent);
     log(type, { distance: +c.playerDistance.toFixed(1), ...data });
+    noteLeft(why);
     goTo(den, state === 'duck' ? c.profile.fleeSpeed : S().speed, state, why);
     c.duckLeft = S().glimpse;
     c.restLeft = Math.max(c.restLeft ?? 0, 3);
@@ -791,7 +808,8 @@ export function tunnelMonsterBrain(c) {
     // Moving out to a vantage.
     seq('Creeping', when('creeping', () => c.state === 'creep'),
       act('creep to the vantage', () => {
-        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) return RUN;
+        // #294 Low and slow only where you can see it; out of sight (past the fog, round a bend) it moves at its normal pace.
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) { c.agent.speed = c.tunnel.visibleAt?.(c.agent.x, c.agent.z) ? T.creepSpeed : Math.max(T.creepSpeed, c.profile.roamSpeed); return RUN; }
         c.setState('linger', `watching from ${c.vantage.key}`);
         c.lingerLeft = T.linger; c.lingerTime = 0;
         // A guaranteed window has to be one you could take: if you've moved on out of range, it slips

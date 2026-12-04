@@ -33,7 +33,7 @@ function placePlayer() {
 }
 placePlayer();
 Object.assign(ai, { revealed: true, windows: 99, grateShown: true, plan: 'east-gallery', patience: 0 });
-creature.respawnAtVantage();
+creature.respawnAtVantage({ creep: false });
 // Torch off, back to it: the first thing you learn is its stare from behind you.
 if (flashlight.on) flashlight.toggle();
 { const m = ai.mesh.position, p = player.position; player.yaw = Math.atan2(m.x - p.x, m.z - p.z); }
@@ -136,7 +136,7 @@ const windowLine = () => {
   const due = (ai.lastWindowAt ?? ai.revealedAt) + GUARANTEE.deadline - ai.clock;
   return `${ai.windows} of ${GUARANTEE.windows} shown${ai.grateShown ? ', grate done' : ', grate owed'} · next due in ${Math.max(0, due).toFixed(0)} s · owed scares ${ai.owedScares ?? 0}`;
 };
-panel.querySelector('#tc-respawn').onclick = () => { const v = creature.respawnAtVantage(); L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-respawn', vantage: v || null }); };
+panel.querySelector('#tc-respawn').onclick = () => { const v = creature.respawnAtVantage(); L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-respawn', vantage: v || null, how: creature.respawnHow ?? null }); };   // #294 it creeps in from out of sight (or up a drain)
 panel.querySelector('#tc-fear').onclick = () => { fear.value = 0; };
 // #201 Put it 8 m in front of you (in sight, on the floor), torch off: the director's "readable at a glance in the dark" check.
 panel.querySelector('#tc-at8').onclick = () => {
@@ -148,7 +148,7 @@ panel.querySelector('#tc-at8').onclick = () => {
     if (creature.grid.isWalkable(x, z) && ai.perception.clearLine(x, z, p)) at = { x, z };
   }
   if (!at) { L.toast('No clear floor 8 m ahead: turn down a straight tunnel and try again.', 3); return; }
-  creature.respawnAtVantage();
+  creature.respawnAtVantage({ creep: false });
   ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; ai.agent.stop?.();
   ai.mesh.position.set(at.x, 0, at.z); ai.mesh.visible = true;
   if (flashlight.on) flashlight.toggle();
