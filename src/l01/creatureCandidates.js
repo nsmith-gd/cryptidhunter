@@ -109,6 +109,10 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06, motio
     if (eyeLight) eyeLight.intensity = 1.3 * k;
   };
   let pose = 'idle', t = 0, inPose = 0;
+  // #302 Its real ground speed: how far the root actually moved this frame (the AI places it), smoothed. While
+  // something is moving it (the game, the tunnel gym) the gait uses that; a still model (the turntable gym's
+  // preview) uses the speed it was given, as a treadmill.
+  let lastX = null, lastZ = null, measured = 0, movedAt = -1e9;
   const apply = (which, k = 1) => {
     for (const [j, r0] of rest) { j.position.copy(r0.p); j.rotation.copy(r0.r); }
     const P = poses[which] ?? poses[FALLBACK[which]] ?? {};
@@ -126,6 +130,16 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06, motio
     get pose() { return pose; },
     animate(dt, speed = 0, state = 'idle') {
       t += dt; inPose += dt;
+      if (dt > 0) {
+        const p = g.position;
+        if (lastX != null) {
+          const d = Math.hypot(p.x - lastX, p.z - lastZ);
+          if (d < 1.5) { measured += (d / dt - measured) * Math.min(1, dt * 12); if (d > 1e-4) movedAt = t; }   // a jump over 1.5 m in a frame is a teleport, not a stride
+        }
+        lastX = p.x; lastZ = p.z;
+        if (t - movedAt < 0.4) speed = measured;
+        g.userData.groundSpeed = speed;
+      }
       const fleeing = speed > 2 || state === 'flee' || state === 'withdraw' || state === 'startled';
       const want = state === 'warn' ? 'warn' : state === 'charge' || state === 'lunge' ? 'charge' : state === 'swipe' ? 'swipe' : state === 'duck' ? 'duck' : fleeing ? 'flee' : 'idle';
       if (want !== pose) g.userData.setPose(want);
@@ -134,7 +148,7 @@ function finish(g, { name, label, body, head, poses, features, bob = 0.06, motio
       // frame, then the cycle and the expression are added on top (tunnelMonsterMotion.js).
       const cycle = motion?.cycleFor(state, speed);
       if (cycle) {
-        apply(cycle === 'skulk' ? 'idle' : pose);
+        apply(cycle === 'gait' ? motion.gaitBase?.(state, speed) ?? pose : pose);   // #302 the gait is laid over its base pose
         if (pose === 'warn') flare(0.8 + 0.2 * Math.sin(t * 20));
         motion.step(dt, state, speed, joints, rest);
         return;
