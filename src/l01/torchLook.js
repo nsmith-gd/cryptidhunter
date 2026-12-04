@@ -25,9 +25,8 @@ export const TORCH_LOOK = {
   hold: { pos: [0.24, -0.22, -0.4], rot: [0.05, 0.12, 0], follow: 0.35 },  // the torch in the lower right; follow = share of the bob it takes
   // #258: the ONE torch look, read by Level 1 (tunnelAtmosphere's draw) and the tunnel look gym alike, so they can't
   // drift apart. An old handheld torch: a warm hot spot, a dark gap and a dim spill ring off a cheap reflector, a
-  // soft ragged edge, and dust caught in the beam.
-  beam: { cookie: 'oldtorch', outerDeg: 24, innerDeg: 11, color: '#fff2c0', intensity: 46, distance: 25, decay: 1.6,
-    dust: { count: 60, near: 0.5, far: 5, size: 2, color: '#e8c890', opacity: 0.4, drift: 0.05 } },
+  // soft ragged edge. #298: no dust of its own; the air's dust (airDust.js) is the same torch on or off.
+  beam: { cookie: 'oldtorch', outerDeg: 24, innerDeg: 11, color: '#fff2c0', intensity: 46, distance: 25, decay: 1.6 },
 };
 
 /** #258 Give a spotlight the torch's draw look: cone, colour, reach and pattern (TORCH_LOOK.beam). The gym calls it
@@ -71,41 +70,6 @@ function oldTorchCookie() {
     for (let i = 0; i < 5; i++) { const a = r() * 6.28, d = r() * inner * 0.7, x = Math.round(c + Math.cos(a) * d * w / 2), y = Math.round(c + Math.sin(a) * d * h / 2); px(x, y, col(0.52, 0.3)); }
     for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = 0.5 + r() * 0.22, x = Math.round(c + Math.cos(a) * d * w / 2), y = Math.round(c + Math.sin(a) * d * h / 2); px(x, y, col(0.2, 1)); if (r() < 0.5) px(x + 1, y, col(0.2, 1)); }
   }, { seed: 2581 });
-}
-
-/** #258 Dust caught in the torch beam: 1-2 render-pixel motes drifting in the cone in front of the lens, warm,
- *  brightest near the beam's axis and close in, hidden behind walls (depth-tested) and when the torch is off.
- *  Parented to the camera like the torch. Look only. Returns { points, update(dt, lit) }. */
-export function buildTorchDust(camera, { rand = Math.random } = {}) {
-  const D = TORCH_LOOK.beam.dust, n = D.count, tanA = Math.tan(THREE.MathUtils.degToRad(TORCH_LOOK.beam.outerDeg)) * 0.85;
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), vel = new Float32Array(n * 3), base = new THREE.Color(D.color);
-  const place = (i, anyDepth = true) => {
-    const z = anyDepth ? D.near + rand() * (D.far - D.near) : D.far - rand() * 0.5;
-    const rr = Math.sqrt(rand()) * tanA * z, a = rand() * Math.PI * 2;
-    pos[i * 3] = Math.cos(a) * rr + 0.18; pos[i * 3 + 1] = Math.sin(a) * rr - 0.15; pos[i * 3 + 2] = -z;   // from the torch's offset (flashlight.js)
-    for (let k = 0; k < 3; k++) vel[i * 3 + k] = (rand() - 0.5) * D.drift;
-    const lum = (1 - rr / (tanA * z)) * 0.7 + 0.3, far = 1 - (z - D.near) / (D.far - D.near) * 0.6;
-    col[i * 3] = base.r * lum * far; col[i * 3 + 1] = base.g * lum * far; col[i * 3 + 2] = base.b * lum * far;
-  };
-  for (let i = 0; i < n; i++) place(i);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.PointsMaterial({ size: D.size, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: D.opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
-  const points = new THREE.Points(geo, mat); points.name = 'torch:dust'; points.frustumCulled = false; points.renderOrder = 3;
-  camera.add(points);
-  return {
-    points,
-    update(dt, lit) {
-      points.visible = !!lit;
-      if (!lit) return;
-      for (let i = 0; i < n; i++) {
-        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += (vel[i * 3 + 1] - 0.012) * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;   // drifting, settling slowly
-        const z = -pos[i * 3 + 2], rr = Math.hypot(pos[i * 3] - 0.18, pos[i * 3 + 1] + 0.15);
-        if (z < D.near || z > D.far || rr > tanA * z) place(i);
-      }
-      geo.attributes.position.needsUpdate = true;
-    },
-  };
 }
 
 /** The beam cookie, 32 x 32. Values are linear multipliers on the torch's colour (the spot map isn't decoded). */

@@ -79,7 +79,10 @@ export function qualityScore({ C, I, K, P }, integrity = 1) {
  * screenSize, distance, headVisible }), light 0..1 on the subject, steadiness 0..1, committed:
  * taken during a committed expedition (time/place on record).
  */
-export function creatureQuality({ shot, light, steadiness, committed = true }) {
+export const BEAM_PROBLEM = 'Your light is on it: eyes flared, turned away';
+export const BEAM_CAP_Q = 39;   // #292 the top of grade 1 (Weak): a beam-lit creature is a bad photo
+
+export function creatureQuality({ shot, light, steadiness, committed = true, beamOn = false }) {
   const range = clamp01(1 - (shot.distance - PHOTO_EVIDENCE.sharpWithin) / 45);
   const C = clamp01(light * steadiness * (0.4 + 0.6 * range));
   // Features must be readable to identify anything: near-black frames show a shape at best.
@@ -97,6 +100,12 @@ export function creatureQuality({ shot, light, steadiness, committed = true }) {
   else if (!shot.headVisible) problems.push('Head not in the shot: features are hard to make out');
   // Diagnostic (#162): a feature that identifies it is actually readable (the head in the shot and lit).
   const diagnostic = !!shot.headVisible && readable >= 0.5 && (shot.screenSize ?? 0) >= PHOTO_EVIDENCE.smallBelow;
+  // #292 The photo rule: your torch beam on it and it squints and turns away, eyes flared. Whatever else the
+  // frame has, it's at most grade 1 and shows nothing that identifies it; grade 2+ needs it lit by the scene.
+  if (beamOn) {
+    problems.unshift(BEAM_PROBLEM);
+    return { ...comp, integrity: 1, Q: Math.min(qualityScore(comp), BEAM_CAP_Q), light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), problems, diagnostic: false, beamOn: true };
+  }
   return { ...comp, integrity: 1, Q: qualityScore(comp), light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), problems, diagnostic };
 }
 

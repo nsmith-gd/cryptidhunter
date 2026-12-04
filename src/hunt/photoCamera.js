@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lightAt, creatureQuality, photoRecord, PHOTO_EVIDENCE } from '../evidence/photoEvidence.js';
+import { lightAt, creatureQuality, photoRecord, PHOTO_EVIDENCE, BEAM_PROBLEM } from '../evidence/photoEvidence.js';
 
 // Handheld camera (L0 greybox). Hold right mouse to raise it: the view zooms into a
 // viewfinder. Left-click while raised snaps a photo. The shot is a HIT if a cryptid is inside
@@ -114,11 +114,12 @@ export class PhotoCamera {
     const ctx = this.evidenceContext?.() ?? {};
     const light = lightAt(this.scene, r.subjectPoint, { ambient: ctx.ambient ?? 0.05, nightVision: !!ctx.nightVision });
     const { steadiness } = photoScore(r, this.getShake() + this.lookSpeed / PHOTO.lookBlur);
-    const quality = creatureQuality({ shot: r, light, steadiness, committed: ctx.committed !== false });
+    const quality = creatureQuality({ shot: r, light, steadiness, committed: ctx.committed !== false, beamOn: !!ctx.beamOn?.(r) });   // #292
     const E = PHOTO_EVIDENCE, size = r.screenSize ?? 0;
     const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
     let key = 'good', text = 'Good frame: shoot';
-    if (light < E.darkBelow) { key = 'dark'; text = 'Too dark: it needs light on it'; }
+    if (quality.beamOn) { key = 'beam'; text = BEAM_PROBLEM; }   // #292 first: no other fix helps while it's in your beam
+    else if (light < E.darkBelow) { key = 'dark'; text = 'Too dark: it needs light on it'; }
     else if (size < E.smallBelow) {
       // Size on screen falls off with distance: where it would fill smallBelow of the frame.
       // Rounded to 5 m, the target always below where you stand (never "about 15 m, get within ~15 m").
@@ -224,7 +225,7 @@ export class PhotoCamera {
   recordCreature(r, entry) {
     const ctx = this.evidenceContext?.() ?? {};
     const light = lightAt(this.scene, r.subjectPoint, { ambient: ctx.ambient ?? 0.05, nightVision: !!ctx.nightVision });
-    const quality = creatureQuality({ shot: r, light, steadiness: entry.steadiness, committed: ctx.committed !== false });
+    const quality = creatureQuality({ shot: r, light, steadiness: entry.steadiness, committed: ctx.committed !== false, beamOn: !!ctx.beamOn?.(r) });   // #292
     const time = ctx.time ?? 0;
     // One sighting is one event: frames of the same creature within a short gap document the same event.
     const last = [...this.records].reverse().find((x) => x.kind === 'creature' && x.source.id === r.subjectId);

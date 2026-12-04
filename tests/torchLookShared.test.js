@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { TORCH_LOOK, torchDrawLook, buildTorchDust } from '../src/l01/torchLook.js';
+import * as torchLook from '../src/l01/torchLook.js';
+const { TORCH_LOOK, torchDrawLook } = torchLook;
 import { BUILD_STAMP, addBuildStamp } from '../src/buildStamp.js';
 
 test('#258 one torch look: the draw look sets cone, colour and reach from TORCH_LOOK.beam', () => {
@@ -16,20 +17,9 @@ test('#258 one torch look: the draw look sets cone, colour and reach from TORCH_
   assert.ok(Math.abs(l.angle - THREE.MathUtils.degToRad(30)) < 1e-9, 'the gym slider can still override the cone');
 });
 
-test('#258 beam dust: motes stay inside the cone, only while the torch is lit', () => {
-  const cam = new THREE.PerspectiveCamera();
-  let s = 7; const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const d = buildTorchDust(cam, { rand });
-  assert.equal(d.points.parent, cam);
-  d.update(0.1, false); assert.equal(d.points.visible, false);
-  for (let i = 0; i < 50; i++) d.update(0.1, true);
-  assert.equal(d.points.visible, true);
-  const p = d.points.geometry.attributes.position, D = TORCH_LOOK.beam.dust, tanA = Math.tan(THREE.MathUtils.degToRad(TORCH_LOOK.beam.outerDeg));
-  for (let i = 0; i < p.count; i++) {
-    const z = -p.getZ(i);
-    assert.ok(z >= D.near - 1e-6 && z <= D.far + 1e-6);
-    assert.ok(Math.hypot(p.getX(i) - 0.18, p.getY(i) + 0.15) <= tanA * z + 1e-6);
-  }
+test('#298 no torch-only lens dust: torchLook has no dust of its own', () => {
+  assert.equal(torchLook.buildTorchDust, undefined);
+  assert.equal(TORCH_LOOK.beam.dust, undefined);
 });
 
 test('#258 build stamp: a dev stamp outside a build, no DOM needed', () => {
