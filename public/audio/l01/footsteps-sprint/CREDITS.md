@@ -13,17 +13,16 @@ sounds laid out in sequence where noted, levelled (one-shots peak at -1 dBFS, be
 short fades, Ogg Vorbis q4. Distance, echo and gain are shaped at playback.
 CC0 needs no attribution; credited anyway.
 
-## #265 One-shot steps (in the game now)
+## One-shot steps (in the game now; replaced #265's generated placeholders, which the director rejected)
 
-The sprint steps on dry floor play these single-step one-shots, one per stride (never the same twice running).
-They are **generated placeholders** (filtered-noise heel click plus a low thump, a softer toe tap, a short
-tunnel slap, faded out by ~0.3 s; no cloth, no scrape), pending real CC0 single-step recordings.
-The files above (concrete-a/-b) stay for the listening page.
+The sprint steps on dry floor play these single steps, one per stride, never the same twice running. Each is
+one real recorded footfall cut from the CC0 recordings above: the impact plus its natural decay, about
+0.25 s, ending before the next sound with a short fade (no scrape tail). Only the level was changed.
 
 | File | Made from | Author | Licence | Source |
 |---|---|---|---|---|
-| concrete-01.ogg | generated in-repo by tools/synth-footsteps.py (heavier thump, punchier heel, toe 55-70 ms later) | Cryptid Hunter team | CC0 1.0 (public domain), our own work | this repository |
-| concrete-02.ogg | generated in-repo by tools/synth-footsteps.py (heavier thump, punchier heel, toe 55-70 ms later) | Cryptid Hunter team | CC0 1.0 (public domain), our own work | this repository |
-| concrete-03.ogg | generated in-repo by tools/synth-footsteps.py (heavier thump, punchier heel, toe 55-70 ms later) | Cryptid Hunter team | CC0 1.0 (public domain), our own work | this repository |
-| concrete-04.ogg | generated in-repo by tools/synth-footsteps.py (heavier thump, punchier heel, toe 55-70 ms later) | Cryptid Hunter team | CC0 1.0 (public domain), our own work | this repository |
-| concrete-05.ogg | generated in-repo by tools/synth-footsteps.py (heavier thump, punchier heel, toe 55-70 ms later) | Cryptid Hunter team | CC0 1.0 (public domain), our own work | this repository |
+| concrete-01.ogg | one step cut from concrete-fast.ogg (GboxMikeFozzy) by tools/cut-footsteps.py | GboxMikeFozzy | CC0 1.0 (public domain) | https://opengameart.org/content/footsteps-0 |
+| concrete-02.ogg | one step cut from concrete-fast.ogg (GboxMikeFozzy) by tools/cut-footsteps.py | GboxMikeFozzy | CC0 1.0 (public domain) | https://opengameart.org/content/footsteps-0 |
+| concrete-03.ogg | one step cut from concrete-fast.ogg (GboxMikeFozzy) by tools/cut-footsteps.py | GboxMikeFozzy | CC0 1.0 (public domain) | https://opengameart.org/content/footsteps-0 |
+| concrete-04.ogg | one step cut from concrete-fast.ogg (GboxMikeFozzy) by tools/cut-footsteps.py | GboxMikeFozzy | CC0 1.0 (public domain) | https://opengameart.org/content/footsteps-0 |
+| concrete-05.ogg | one step cut from concrete-fast.ogg (GboxMikeFozzy) by tools/cut-footsteps.py | GboxMikeFozzy | CC0 1.0 (public domain) | https://opengameart.org/content/footsteps-0 |
