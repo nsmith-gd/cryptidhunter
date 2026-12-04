@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { bevelBox } from '../l01/propArt.js';
 import { lookMaterial } from '../art/look.js';
+import { tiled, fitted, mergeStatic } from './stationArt.js';
 
 export const EYE = 1.6;
 export const STATION_SIZES = Object.freeze({
@@ -31,18 +32,21 @@ export const STATION_SIZES = Object.freeze({
   door: { w: 0.82, h: 2.03, handleY: 1.0, peepY: 1.5 },
 });
 
-// Greybox colours from the board palette: muted, so the warm/cold practicals and the red string carry focus.
+// #312 Painted pixel materials (stationArt.js) in place of the #305 greybox flats: cork and paper on the board, oak
+// grain and scuffs on the desk, a sun-yellowed beige CRT with a lit screen, rusty steel shelving and canvas gear,
+// a pegboard with its tool outlines, a painted door with a worn brass lever.
 const M = (() => {
   const c = {};
-  const make = (k, color, kind = 'rough') => (c[k] = lookMaterial({ kind, color }));
-  make('cork', '#a07a48'); make('frame', '#3a2a1a'); make('paper', '#e0dcd0'); make('paperDim', '#c8a888');
-  make('photo', '#2a1a6a'); make('map', '#8a8a78'); make('red', '#7a2018'); make('pin', '#c89a20', 'metal');
-  make('wood', '#6a4a28'); make('woodDark', '#3a2814'); make('laminate', '#8a88a8'); make('steel', '#5a5ab0', 'metal');
-  make('steelDark', '#2a1a6a', 'metal'); make('beige', '#c8a888'); make('lavender', '#b0a8e0'); make('plastic', '#141a40');
-  make('fabric', '#1f3590'); make('fabricDark', '#141a40'); make('cardboard', '#a07a48'); make('cardDark', '#6a4a28');
-  make('rubber', '#141a40'); make('door', '#b0a8e0'); make('doorFrame', '#c8a888'); make('olive', '#8a8a40'); make('peg', '#c8a868'); make('doorPanel', '#5a5ab0');
-  c.screen = lookMaterial({ kind: 'emitter', color: '#8090d0' });
-  c.screenLine = lookMaterial({ kind: 'emitter', color: '#d8e4ff' });
+  c.cork = tiled('cork'); c.frame = tiled('walnut'); c.red = lookMaterial({ color: '#7a2018' });
+  c.pin = tiled('brass'); c.wood = tiled('oak'); c.woodDark = tiled('walnut'); c.laminate = tiled('trim', '#c8c0d0');
+  c.steel = tiled('steel'); c.steelDark = tiled('steel', '#8a88a8'); c.beige = tiled('beige'); c.lavender = tiled('beige');
+  c.plastic = tiled('rubber'); c.fabric = tiled('navy'); c.fabricDark = tiled('navy', '#8a88a8'); c.cardboard = tiled('cardboard');
+  c.cardDark = tiled('cardboard', '#a08878'); c.rubber = tiled('rubber'); c.doorFrame = tiled('trim'); c.olive = tiled('canvas');
+  c.pack = tiled('redCanvas'); c.paper = lookMaterial({ color: '#d8d0c0' }); c.paperDim = lookMaterial({ color: '#c8a888' });
+  c.door = fitted('door', STATION_SIZES.door.w, STATION_SIZES.door.h);
+  c.peg = fitted('pegboard', 1.2, 0.6);
+  c.map = fitted('map', 0.36, 0.26);
+  c.screen = fitted('screen', 0.34, 0.26);
   c.bulb = lookMaterial({ kind: 'emitter', color: '#f0b040' });
   return c;
 })();
@@ -73,8 +77,7 @@ export function buildCaseBoard() {
     [-0.2, -0.3, 'paperDim'], [-0.5, 0.05, 'paper'], [0.48, 0.3, 'photo'], [-0.05, -0.12, 'paper']];
   for (const [x, y, k] of cards) {
     const w = k === 'photo' ? 0.1 : 0.13, h = k === 'photo' ? 0.13 : 0.09, rz = (r() - 0.5) * 0.18;
-    g.add(box(w, h, 0.003, M[k], x, cy + y, 0.03, { b: 0.001, rz }));
-    if (k === 'photo') g.add(box(w * 0.78, h * 0.6, 0.002, M.paperDim, x, cy + y + 0.01, 0.032, { b: 0.0005, rz }));   // the print's light patch
+    g.add(box(w, h, 0.003, k === 'photo' ? fitted('photo', w, h) : fitted('note', w, h, k === 'paperDim' ? '#d8c8b0' : '#ffffff'), x, cy + y, 0.03, { b: 0.001, rz }));
     const pin = new THREE.Vector3(x, cy + y + h / 2 - 0.015, 0.036); pins.push(pin);
     g.add(cyl(0.008, 0.008, 0.012, M.red, pin.x, pin.y, pin.z, { seg: 6, rx: Math.PI / 2 }));
   }
@@ -86,7 +89,7 @@ export function buildCaseBoard() {
   // A ledge under it: a pin tin and a torch-sized marker.
   g.add(box(0.5, 0.025, 0.08, M.woodDark, 0, cy - S.h / 2 - 0.06, 0.04));
   g.add(cyl(0.025, 0.025, 0.03, M.lavender, -0.12, cy - S.h / 2 - 0.03, 0.045, { seg: 8 }));
-  return g;
+  return mergeStatic(g);   // #312 one mesh per material: the paint costs no extra draw calls
 }
 
 /** The desk computer: desk at 0.75 m, pedestal, a chunky CRT with a cold glowing screen, a warm gooseneck lamp, a chair. */
@@ -104,8 +107,8 @@ export function buildComputerDesk({ lights = true, lamp = true } = {}) {
   crt.add(box(0.3, 0.27, 0.16, M.lavender, 0, 0.2, -0.16, { b: 0.03 }));   // the tube's back
   crt.add(box(0.24, 0.03, 0.2, M.lavender, 0, 0.02, 0.03, { b: 0.01 }));   // the foot
   crt.add(box(0.34, 0.26, 0.01, M.screen, 0, 0.23, 0.205, { b: 0.004, name: 'desk:crt-screen' }));
-  for (let i = 0; i < 4; i++) crt.add(box(0.2 - i * 0.03, 0.012, 0.004, M.screenLine, -0.04 + i * 0.01, 0.31 - i * 0.04, 0.212, { b: 0.001 }));   // text on it
   crt.add(box(0.03, 0.012, 0.01, M.bulb, 0.17, 0.07, 0.205, { b: 0.002 }));   // power light
+  for (const [x, y, rz] of [[-0.19, 0.36, 0.1], [0.19, 0.33, -0.08], [0.19, 0.1, 0.05]]) crt.add(box(0.06, 0.06, 0.003, fitted('sticky', 0.06, 0.06), x, y, 0.21, { b: 0.001, rz }));   // #312 sticky notes on the bezel
   g.add(crt);
   g.add(box(0.44, 0.025, 0.15, M.lavender, -0.18, S.top + 0.012, 0.5, { b: 0.008 }));   // keyboard
   g.add(box(0.07, 0.025, 0.11, M.lavender, 0.12, S.top + 0.012, 0.5, { b: 0.01 }));     // mouse
@@ -136,7 +139,7 @@ export function buildComputerDesk({ lights = true, lamp = true } = {}) {
   ch.add(box(0.44, 0.5, 0.06, M.fabric, 0, 0.78, 0.22, { b: 0.025, rx: -0.12 }));
   ch.add(box(0.05, 0.22, 0.04, M.steelDark, 0, 0.56, 0.23, { b: 0.008 }));
   g.add(ch);
-  return g;
+  return mergeStatic(g);   // #312 one mesh per material: the paint costs no extra draw calls
 }
 
 /** Steel shelf unit of hand-me-down gear and boxes, and a folding packing table with an open pack and kit. */
@@ -155,7 +158,7 @@ export function buildShelfAndPack({ lights = true } = {}) {
   const rope = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 10), M.olive); rope.rotation.x = Math.PI / 2; rope.position.set(sx - 0.28, 0.58 + 0.04, sz); rope.castShadow = true; g.add(rope);
   g.add(cyl(0.06, 0.07, 0.04, M.steelDark, sx, 0.58 + 0.03, sz, { seg: 8 }), cyl(0.05, 0.05, 0.14, M.paper, sx, 0.58 + 0.12, sz, { seg: 8 }), cyl(0.06, 0.06, 0.04, M.steelDark, sx, 0.58 + 0.21, sz, { seg: 8 }));   // lantern
   g.add(cyl(0.04, 0.04, 0.26, M.fabric, sx + 0.2, 0.58 + 0.14, sz, { seg: 8 }));   // thermos
-  g.add(box(0.2, 0.11, 0.14, M.red, sx + 0.34, 0.58 + 0.07, sz + 0.05, { b: 0.01 }));   // tackle box: the one bit of red gear
+  g.add(box(0.2, 0.11, 0.14, M.pack, sx + 0.34, 0.58 + 0.07, sz + 0.05, { b: 0.01 }));   // tackle box: the one bit of red gear
   // Shelf 3: a rolled sleeping mat lying along it, a folded tarp, a camera case.
   g.add(cyl(0.08, 0.08, 0.6, M.olive, sx - 0.08, 1.04 + 0.1, sz, { seg: 10, rz: Math.PI / 2 }));
   g.add(box(0.22, 0.12, 0.2, M.fabricDark, sx + 0.3, 1.04 + 0.07, sz, { b: 0.02 }));
@@ -171,9 +174,9 @@ export function buildShelfAndPack({ lights = true } = {}) {
     g.add(box(0.025, P.top - 0.03, 0.025, M.steelDark, tx + sxn * (P.w / 2 - 0.08), (P.top - 0.03) / 2, tz + P.d / 2 - 0.07, { b: 0.005, rz: sxn * 0.08 }));
   }
   // The open pack, and the kit laid out beside it.
-  g.add(box(0.34, 0.5, 0.22, M.red, tx - 0.2, P.top + 0.25, tz - 0.04, { b: 0.04 }));
-  g.add(box(0.3, 0.04, 0.2, M.red, tx - 0.2, P.top + 0.52, tz + 0.06, { b: 0.015, rx: -0.6 }));   // its lid flap, thrown back
-  g.add(box(0.26, 0.14, 0.06, M.red, tx - 0.2, P.top + 0.16, tz + 0.09, { b: 0.02 }));   // front pocket
+  g.add(box(0.34, 0.5, 0.22, M.pack, tx - 0.2, P.top + 0.25, tz - 0.04, { b: 0.04 }));
+  g.add(box(0.3, 0.04, 0.2, M.pack, tx - 0.2, P.top + 0.52, tz + 0.06, { b: 0.015, rx: -0.6 }));   // its lid flap, thrown back
+  g.add(box(0.26, 0.14, 0.06, M.pack, tx - 0.2, P.top + 0.16, tz + 0.09, { b: 0.02 }));   // front pocket
   g.add(cyl(0.035, 0.035, 0.2, M.fabric, tx + 0.08, P.top + 0.1, tz - 0.1, { seg: 8 }));   // water bottle
   g.add(cyl(0.02, 0.025, 0.18, M.plastic, tx + 0.2, P.top + 0.015, tz + 0.05, { seg: 8, rz: Math.PI / 2 }));   // flashlight lying down
   g.add(box(0.18, 0.06, 0.14, M.paperDim, tx + 0.3, P.top + 0.03, tz - 0.12, { b: 0.01 }));   // the lunch bag
@@ -181,7 +184,7 @@ export function buildShelfAndPack({ lights = true } = {}) {
   // A battery lantern at the table's far end: this corner's own small warm practical.
   g.add(box(0.09, 0.025, 0.09, M.plastic, tx + 0.4, P.top + 0.012, tz + 0.12, { b: 0.006 }), box(0.07, 0.11, 0.07, M.bulb, tx + 0.4, P.top + 0.08, tz + 0.12, { b: 0.01 }), box(0.09, 0.02, 0.09, M.plastic, tx + 0.4, P.top + 0.145, tz + 0.12, { b: 0.006 }));
   if (lights) { const l = new THREE.PointLight('#c89a20', 0.5, 1.8, 2); l.name = 'pack:lantern'; l.position.set(tx + 0.4, P.top + 0.2, tz + 0.2); g.add(l); }
-  return g;
+  return mergeStatic(g);   // #312 one mesh per material: the paint costs no extra draw calls
 }
 
 /** Workbench at 0.9 m with a pegboard of tool shapes, a vise and a clamp lamp. */
@@ -212,7 +215,7 @@ export function buildBench({ lights = true } = {}) {
   g.add(box(0.05, 0.06, 0.06, M.steelDark, 0.5, 1.72, 0.04, { b: 0.008 }));
   g.add(cyl(0.035, 0.09, 0.12, M.steelDark, 0.45, 1.66, 0.14, { seg: 10, rx: 0.9 }), cyl(0.03, 0.03, 0.01, M.bulb, 0.45, 1.62, 0.18, { seg: 8, rx: 0.9 }));
   if (lights) { const l = new THREE.SpotLight('#f0b040', 2.2, 2.6, 0.9, 0.45, 2); l.name = 'bench:lamp'; l.castShadow = true; l.shadow.mapSize.set(512, 512); l.position.set(0.45, 1.62, 0.26); l.target.position.set(-0.1, 1.05, 0.05); g.add(l, l.target); }
-  return g;
+  return mergeStatic(g);   // #312 one mesh per material: the paint costs no extra draw calls
 }
 
 /** The apartment door: in its frame, lever, deadbolt, peephole; coat hooks with a jacket, a boot tray, a mat. */
@@ -220,7 +223,7 @@ export function buildDoor() {
   const S = STATION_SIZES.door, g = group('door', 'Door · Go back down', [S.w + 0.9, S.h + 0.1, 0.6], [0, EYE, 1.5]);
   const fw = 0.07;
   g.add(box(S.w, S.h, 0.045, M.door, 0, S.h / 2, 0.03, { b: 0.008 }));
-  for (const [y, h] of [[0.45, 0.6], [1.35, 0.9]]) g.add(box(S.w - 0.22, h, 0.01, M.doorPanel, 0, y + h / 2 - 0.1, 0.055, { b: 0.006 }));   // the two panels, raised
+  for (const [y, h] of [[0.45, 0.6], [1.35, 0.9]]) g.add(box(S.w - 0.22, h, 0.01, fitted('door', S.w - 0.22, h, '#d0c8d8'), 0, y + h / 2 - 0.1, 0.055, { b: 0.006 }));   // the two panels, raised
   for (const [w, h, x, y] of [[fw, S.h + fw, -S.w / 2 - fw / 2, (S.h + fw) / 2], [fw, S.h + fw, S.w / 2 + fw / 2, (S.h + fw) / 2], [S.w + 2 * fw, fw, 0, S.h + fw / 2]]) g.add(box(w, h, 0.03, M.doorFrame, x, y, 0.04, { b: 0.008 }));
   g.add(box(0.12, 0.022, 0.03, M.pin, S.w / 2 - 0.09, S.handleY, 0.08, { b: 0.006 }), box(0.05, 0.12, 0.012, M.pin, S.w / 2 - 0.07, S.handleY, 0.06, { b: 0.004 }));   // lever + rose
   g.add(cyl(0.022, 0.022, 0.03, M.pin, S.w / 2 - 0.07, S.handleY + 0.25, 0.065, { seg: 10, rx: Math.PI / 2 }));   // deadbolt
@@ -236,7 +239,7 @@ export function buildDoor() {
   g.add(box(0.6, 0.03, 0.34, M.rubber, hx, 0.015, 0.2, { b: 0.008 }));
   for (const dx of [-0.12, 0.08]) { g.add(box(0.11, 0.2, 0.12, M.woodDark, hx + dx, 0.13, 0.15, { b: 0.025 }), box(0.11, 0.08, 0.28, M.woodDark, hx + dx, 0.07, 0.22, { b: 0.025 })); }
   g.add(box(0.75, 0.015, 0.45, M.fabricDark, 0, 0.008, 0.3, { b: 0.005 }));
-  return g;
+  return mergeStatic(g);   // #312 one mesh per material: the paint costs no extra draw calls
 }
 
 export const STATION_BUILDERS = { board: buildCaseBoard, computer: buildComputerDesk, shelf: buildShelfAndPack, bench: buildBench, door: buildDoor };

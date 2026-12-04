@@ -1,0 +1,31 @@
+{
+  "cam1": {
+    "frame": 84,
+    "calls": 186,
+    "triangles": 20066,
+    "points": 0,
+    "lines": 0
+  },
+  "cam2": {
+    "frame": 135,
+    "calls": 153,
+    "triangles": 16820,
+    "points": 0,
+    "lines": 0
+  },
+  "cam3": {
+    "frame": 180,
+    "calls": 176,
+    "triangles": 19658,
+    "points": 0,
+    "lines": 0
+  },
+  "cam4": {
+    "frame": 228,
+    "calls": 146,
+    "triangles": 16240,
+    "points": 0,
+    "lines": 0
+  },
+  "msPerFrame": 4.9
+}
