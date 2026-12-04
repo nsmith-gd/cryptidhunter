@@ -82,19 +82,22 @@ export function warmUp({ renderer, scene, camera, target = null, before = () => 
     // In slices over several frames (a spare layer picks each slice's meshes; every light stays in the
     // count, so the programs are the game's), so no single frame behind the cards is long.
     await time('render', async () => {
-      const draw = [], lights = [];
-      scene.traverse((o) => { if (o.isLight) lights.push(o); else if (o.isMesh || o.isPoints || o.isLine || o.isSprite) draw.push(o); });
+      const draw = [], lights = [], casters = [];
+      scene.traverse((o) => { if (o.isLight) lights.push(o); else if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { draw.push(o); if (o.castShadow) casters.push(o); } });
       const SLICES = 8, per = Math.ceil(draw.length / SLICES), L = 31;
       for (let k = 0; k < SLICES; k++) {
         const slice = draw.slice(k * per, (k + 1) * per);
         if (!slice.length) break;
         asGame(() => {
           const undo = exposeAll(scene), camMask = camera.layers.mask, shadowAuto = renderer.shadowMap.autoUpdate;
-          const masks = new Map([...lights, ...slice].map((o) => [o, o.layers.mask]));
+          // #284 The shadow pass tests each caster's layers against the *camera's* (three r170 WebGLShadowMap), not
+          // layer 0: so the slice that draws the shadow maps carries every caster too, or each caster outside it
+          // compiled its shadow-depth shader the first time it stood in a shadow in play (the creature's fur at the reveal).
+          const masks = new Map([...lights, ...slice, ...(k === 0 ? casters : [])].map((o) => [o, o.layers.mask]));
           try {
             for (const o of masks.keys()) o.layers.enable(L);
             camera.layers.set(L);
-            // Shadow maps see every caster (they test layer 0): draw them on the first slice only.
+            // The shadow maps are drawn on the first slice only (with every caster in it, above).
             if (k === 0) scene.traverse((o) => { if (o.isLight && o.castShadow && o.shadow && o.shadow.autoUpdate === false) o.shadow.needsUpdate = true; });
             else renderer.shadowMap.autoUpdate = false;
             renderer.render(scene, camera);
