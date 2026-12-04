@@ -1,0 +1,148 @@
+// #311 The spare room's light rig, lit like the Diner, Subway and Laundry wallpapers: tight warm practical pools
+// (the post bands each into two or three hard steps), cold fill everywhere else so nothing falls to the floor colour,
+// and one cold kicker that picks the case board off the wall. Shared by the gym (gyms/apartment.html, live controls)
+// and the home screen's room backdrop, which both start on the 'night' preset.
+//
+//   setupRoomLighting(room, { hemi, preset }) -> controller
+//     controller.lights       { key: { label, kind: 'warm'|'cold', objects: [THREE.Light...] } }
+//     controller.state        { preset, balance, window, lights: { key: { i, c } } }   (what the gym's panel edits)
+//     controller.preset(name) loads ROOM_PRESETS[name] into state and applies it
+//     controller.apply()      pushes state to the lights (call after editing state)
+//   ROOM_PRESETS              night (the default), late night, dawn
+//
+// Balance (-1 cold .. +1 warm) scales the two families against each other, so a director can tip the whole room
+// warmer or colder without touching each light.
+import * as THREE from 'three';
+import { LOOK } from '../art/look.js';
+import { APARTMENT } from './apartmentLook.js';
+
+const P = LOOK.palette;
+
+// Each light: intensity (i) and colour (c). Colours are palette hexes so the post lands them on the palette.
+export const ROOM_PRESETS = Object.freeze({
+  night: {
+    label: 'night', window: 'night', balance: 0,
+    lights: {
+      lamp: { i: 11, c: P.practicalWarm.hex },      // red anglepoise on the desk: the key, a tight pool on the desk top
+      bench: { i: 3.5, c: P.practicalWarm.hex },    // the pegboard clamp lamp: a tight pool on the bench
+      lantern: { i: 0.8, c: P.sodiumMid.hex },      // battery lantern on the packing table: a small glow, not a wall wash
+      crt: { i: 2.2, c: P.coldFill.hex },           // the monitor: cold on the keyboard, the desk and the wall round it
+      street: { i: 16, c: P.sodiumMid.hex },        // sodium through the window
+      hall: { i: 2.4, c: P.sodiumMid.hex },         // the hall light under the door
+      window: { i: 1.5, c: P.moonShaft.hex },       // cold sky fill through the glass, reaching the door half
+      rim: { i: 2, c: P.coldFill.hex },             // cold kicker grazing the case board from the window side
+      ambient: { i: 1.0, c: LOOK.light.hemisphere.sky },
+    },
+  },
+  'late night': {
+    label: 'late night', window: 'night', balance: -0.25,
+    lights: {
+      lamp: { i: 0, c: P.practicalWarm.hex },       // the desk lamp is off: the screen is the only thing awake
+      bench: { i: 3, c: P.sodiumMid.hex },
+      lantern: { i: 0.5, c: P.sodiumDark.hex },
+      crt: { i: 3.4, c: P.coldFill.hex },
+      street: { i: 14, c: P.sodiumMid.hex },
+      hall: { i: 0, c: P.sodiumMid.hex },            // the house is asleep
+      window: { i: 1.5, c: P.moonShaft.hex },
+      rim: { i: 2.5, c: P.moonShaft.hex },
+      ambient: { i: 1.0, c: LOOK.light.hemisphere.sky },
+    },
+  },
+  dawn: {
+    label: 'dawn', window: 'dusk', balance: -0.1,
+    lights: {
+      lamp: { i: 6, c: P.sodiumMid.hex },           // left on all night, losing to the sky
+      bench: { i: 0, c: P.practicalWarm.hex },
+      lantern: { i: 0, c: P.sodiumMid.hex },
+      crt: { i: 1.2, c: P.coldFill.hex },
+      street: { i: 4, c: P.sodiumDark.hex },        // the sodium is going out
+      hall: { i: 1.2, c: P.sodiumMid.hex },
+      window: { i: 1.2, c: P.lavenderAppliance.hex },
+      rim: { i: 3, c: P.duskEmber.hex },            // first light catches the board from the window
+      ambient: { i: 0.85, c: '#8a6aa0' },
+    },
+  },
+});
+
+const LABELS = {
+  lamp: ['Desk lamp', 'warm'], bench: ['Pegboard lamp', 'warm'], lantern: ['Pack lantern', 'warm'], crt: ['CRT glow', 'cold'],
+  street: ['Streetlight', 'warm'], hall: ['Hall (under door)', 'warm'], window: ['Window fill', 'cold'], rim: ['Board kicker', 'cold'],
+  ambient: ['Ambient', 'cold'],
+};
+
+const byName = (room, name) => { let o = null; room.traverse((c) => { if (!o && c.name === name) o = c; }); return o; };
+const spot = (color, distance, angleDeg, penumbra) => new THREE.SpotLight(color, 1, distance, THREE.MathUtils.degToRad(angleDeg), penumbra, 2);
+
+export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) {
+  const L = room.userData.lights, B = room.userData.bounds, w = room.userData.parts.window;
+  // ---- reshape the practicals into tight pools ------------------------------------------------------------------
+  const lamp = L.lamp;
+  lamp.angle = THREE.MathUtils.degToRad(24); lamp.penumbra = 0.12; lamp.distance = 1.35;   // was 40 deg / 2.6 m: a pool, not a room wash
+  const spill = L.spill; spill.distance = 0.8;                                                // the shade's bounce: a halo on the wall behind it only
+  const bench = byName(room, 'bench:lamp');
+  if (bench) { bench.angle = 0.42; bench.penumbra = 0.12; bench.distance = 1.3; }
+  const lantern = byName(room, 'pack:lantern');
+  if (lantern) lantern.distance = 0.55;
+  // ---- the CRT: a soft cold square on the keys and the chair, and a short halo on the wall round the set ----------
+  const glow = byName(room, 'desk:crt-glow');
+  const crtSpot = spot(P.coldFill.hex, 1.6, 55, 0.3); crtSpot.name = 'desk:crt-spot';
+  if (glow) {
+    glow.distance = 0.75;
+    const at = glow.getWorldPosition(new THREE.Vector3());
+    crtSpot.position.copy(at).add(new THREE.Vector3(0, 0.02, -0.12));
+    crtSpot.target.position.copy(at).add(new THREE.Vector3(0.1, -0.55, -0.8));
+    room.add(crtSpot, crtSpot.target);
+  }
+  // ---- the hall light: a wedge on the floor from under the door ---------------------------------------------------
+  const hallPt = byName(room, 'door:hall');
+  const hallSpot = spot(P.sodiumMid.hex, 1.3, 50, 0.2); hallSpot.name = 'door:hall-spot';
+  if (hallPt) {
+    hallPt.distance = 0.5;   // keeps the sliver's own glow, very short
+    hallSpot.position.set(hallPt.position.x, 0.04, B.z0 - 0.02);
+    hallSpot.target.position.set(hallPt.position.x, 0, B.z0 + 0.9);
+    room.add(hallSpot, hallSpot.target);
+  }
+  // ---- cold window fill: one even directional wash from the glass towards the door (no falloff, so no rings) ------
+  const fill = new THREE.DirectionalLight(P.moonShaft.hex, 0.5); fill.name = 'window:fill';
+  fill.position.set((w.x0 + w.x1) / 2, w.head + 0.6, w.z + 1.5); fill.target.position.set(0, 0.4, B.z0);
+  room.add(fill, fill.target);
+  // ---- the kicker: a cold picture light raking down the case board from the ceiling, so the frame's top edge, the
+  // pins and the notes catch it and throw short shadows down the cork -----------------------------------------------
+  const rim = spot(P.coldFill.hex, 1.7, 24, 0.1); rim.name = 'board:kicker';
+  rim.position.set(-0.55, APARTMENT.room.height - 0.06, w.z - 0.32);
+  rim.target.position.set(-0.55, 1.35, w.z - 0.02);
+  room.add(rim, rim.target);
+
+  const lights = {};
+  const def = (key, objects) => { const [label, kind] = LABELS[key]; lights[key] = { label, kind, objects: objects.filter(Boolean) }; };
+  def('lamp', [lamp, spill]); def('bench', [bench]); def('lantern', [lantern]); def('crt', [crtSpot, glow]);
+  def('street', [L.street]); def('hall', [hallSpot, hallPt]); def('window', [fill, L.sky]); def('rim', [rim]); def('ambient', [hemi]);
+  // Secondary lights follow their family's slider at a fixed share.
+  const share = new Map([[spill, 0.06], [glow, 0.35], [hallPt, 0.3], [L.sky, 0.4], [hemi, 1]]);
+
+  const state = { preset, balance: 0, window: 'night', lights: {} };
+  const ctl = {
+    lights, state, presets: ROOM_PRESETS,
+    preset(name) {
+      const p = ROOM_PRESETS[name]; if (!p) return ctl;
+      state.preset = name; state.balance = p.balance; state.window = p.window;
+      for (const [k, v] of Object.entries(p.lights)) state.lights[k] = { ...v };
+      return ctl.apply();
+    },
+    apply() {
+      const b = THREE.MathUtils.clamp(state.balance, -1, 1);
+      const fam = { warm: 1 + 0.75 * b, cold: 1 - 0.75 * b };
+      for (const [k, { kind, objects }] of Object.entries(lights)) {
+        const s = state.lights[k]; if (!s) continue;
+        for (const o of objects) {
+          const i = s.i * fam[kind] * (share.get(o) ?? 1);
+          if (o === hemi) { o.color.set(s.c); o.intensity = i; continue; }
+          o.color.set(s.c); o.intensity = i;   // stays visible at 0: toggling would change the light count and recompile every shader
+        }
+      }
+      if (room.userData.parts.cone) room.userData.parts.cone.visible = state.lights.lamp?.i > 0.05;
+      return ctl;
+    },
+  };
+  return ctl.preset(preset);
+}

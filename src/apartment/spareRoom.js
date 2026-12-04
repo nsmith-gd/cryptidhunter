@@ -40,6 +40,6 @@ export function buildSpareRoom() {
   // The hall light under the door: a warm sliver on the floor (the door's own practical).
   const hall = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.02), lookMaterial({ kind: 'emitter', color: P.sodiumDark.hex }));
   hall.position.copy(local(S5.door, 0, 0.012, 0.03)); hall.rotation.x = -Math.PI / 2; room.add(hall);
-  const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.position.copy(local(S5.door, 0, 0.1, 0.25)); room.add(hallLight);
+  const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.name = 'door:hall'; hallLight.position.copy(local(S5.door, 0, 0.1, 0.25)); room.add(hallLight);
   return { room, stations, S5, local };
 }

@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { LOOK, lookMaterial } from '../art/look.js';
 import { pixelTexture } from '../art/pixelTex.js';
 import { fadingBandedVolume, hazeVolume } from '../art/bandedLights.js';
+import { buildWindowView, buildCurtain } from './windowView.js';   // #310 the night out of the window
 
 // #303 The Toronto spare room: its look (the reference board) in code, so the greybox gym (#304) and the
 // finished room start from the same numbers. Warm and lived-in against the tunnels' cold violet: a desk
@@ -121,9 +122,13 @@ export function buildSpareRoomCorner() {
     const f = chunky(w, h, 0.16, frameMat, 0.012); f.position.set(x, y, ZW); g.add(f);
   }
   const sillBoard = chunky(1.06, 0.035, 0.22, frameMat, 0.01); sillBoard.position.set((wx0 + wx1) / 2, sill - 0.02, ZW - 0.06); g.add(sillBoard);
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(wx1 - wx0, head - sill), lookMaterial({ kind: 'emitter', color: P.nightSkyHorizon.hex }));
+  // #310 The glass is clear now: a faint cold tint over the view of the back lane (windowView.js) beyond it.
+  const glassMat = lookMaterial({ kind: 'emitter', color: P.nightSkyHorizon.hex }); glassMat.transparent = true; glassMat.opacity = 0.1; glassMat.depthWrite = false;
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(wx1 - wx0, head - sill), glassMat);
   glass.position.set((wx0 + wx1) / 2, (sill + head) / 2, ZW + 0.04); glass.rotation.y = Math.PI; g.add(glass);
   Object.defineProperty(glass, 'castShadow', { get: () => false, set() {} });   // the glass lets the streetlight in (the frame and sash still shadow it)
+  const view = buildWindowView({ x0: wx0, x1: wx1, sill, head, z: ZW }); g.add(view);
+  const curtain = buildCurtain({ x0: wx0, x1: wx1, sill, head, z: ZW }); g.add(curtain);
   // Desk: laminate top (3 cm, chamfered), dark edge band, square steel legs.
   const desk = new THREE.Group(); desk.position.set(-0.55, 0, ZW - 0.42);
   const top = chunky(1.4, 0.03, 0.7, lookMaterial({ color: '#ffffff', map: tex(T.laminate, 1.4, 0.7) }), 0.008); top.position.y = 0.74; desk.add(top);
@@ -188,7 +193,7 @@ export function buildSpareRoomCorner() {
   shaft.position.set((wx0 + wx1) / 2, (sill + head) / 2, ZW - 0.02);
   shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); shaft.rotateY(Math.PI / 4); g.add(shaft);
   g.userData.lights = { lamp: lampLight, street, spill, sky };
-  g.userData.parts = { glass, cone, shaft, desk, shelf, board, lamp, window: { x0: wx0, x1: wx1, sill, head, z: ZW } };   // #304 the gym's handles
+  g.userData.parts = { glass, view, curtain, cone, shaft, desk, shelf, board, lamp, window: { x0: wx0, x1: wx1, sill, head, z: ZW } };   // #304 the gym's handles
   g.userData.bounds = { x0: -W / 2, x1: W / 2, z0: ZW - D, z1: ZW };
   return g;
 }
