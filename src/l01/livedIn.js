@@ -15,7 +15,7 @@ import { makeRng } from '../core/rng.js';
 //   door     a steel service door (40,26): it creaks a little way open onto a dark passage, or shuts
 //   breaker  a breaker box (52,36) by the turn to SHAFT 4: throw it and a caged bulb flickers on over the turn
 // Details: cable runs on clips, maintenance tags, chalk marks and graffiti beside the painted signs (never on
-// them), cobwebs in the corners, a rusted ladder up the sealed shaft, scattered litter, dust motes in the torch.
+// them), cobwebs in the corners, a rusted ladder up the sealed shaft, scattered litter.
 // Nothing here is a three.js Light: the lamp and the bulb shade the brick through the lamp-ring patch
 // (lampRhythm.js, update(camera, extra)), so the light count, and every compiled shader, stays as it was.
 // None of it changes the hunt: no colliders, no gameplay light pools, the creature hears none of it.
@@ -24,7 +24,6 @@ export const LIVED_IN = Object.freeze({
   cells: { lamp: { x: 32, y: 7 }, valve: { x: 54, y: 10 }, pipe: { x: 58, y: 14 }, tarp: { x: 47, y: 20 }, door: { x: 40, y: 26 }, breaker: { x: 52, y: 36 } },
   lampRadius: 3.2,          // lamp-ring reach (m) of the work lamp and the breaker bulb
   cable: 1.0,               // the work lamp's cable (m)
-  dust: 140,                // motes in the torch beam
 });
 
 const P = LOOK.palette;
@@ -736,47 +735,7 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
     }
   }
 
-  // Dust motes in the torch beam: points kept in the cone in front of the camera, lit only inside the beam.
-  const dust = (() => {
-    const N = LIVED_IN.dust, posA = new Float32Array(N * 3), colA = new Float32Array(N * 3), vel = new Float32Array(N * 3), tw = new Float32Array(N);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(posA, 3)); geo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
-    const mat = new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: true });
-    const pts = new THREE.Points(geo, mat); pts.name = 'lived:dust'; pts.frustumCulled = false; pts.visible = false;
-    group.add(pts);
-    const fwd = new THREE.Vector3(), eye = new THREE.Vector3(), tmp = new THREE.Vector3(), right = new THREE.Vector3(), upv = new THREE.Vector3();
-    const warm = new THREE.Color(P.warmHot.hex);
-    const spawn = (i, cam) => {
-      const d = 0.6 + rand() * 5.4, a = Math.sqrt(rand()) * 0.36, t = rand() * Math.PI * 2;
-      right.set(1, 0, 0).applyQuaternion(cam.quaternion); upv.set(0, 1, 0).applyQuaternion(cam.quaternion);
-      tmp.copy(fwd).multiplyScalar(Math.cos(a)).addScaledVector(right, Math.sin(a) * Math.cos(t)).addScaledVector(upv, Math.sin(a) * Math.sin(t)).normalize();
-      posA[i * 3] = eye.x + tmp.x * d; posA[i * 3 + 1] = eye.y + tmp.y * d; posA[i * 3 + 2] = eye.z + tmp.z * d;
-      vel[i * 3] = (rand() - 0.5) * 0.04; vel[i * 3 + 1] = -0.01 - rand() * 0.02; vel[i * 3 + 2] = (rand() - 0.5) * 0.04; tw[i] = rand() * 6.28;
-    };
-    let seeded = false, t = 0;
-    return {
-      pts,
-      update(dt, { camera, torchOn }) {
-        pts.visible = !!torchOn;
-        if (!torchOn) return;
-        t += dt;
-        camera.getWorldDirection(fwd); camera.getWorldPosition(eye);
-        if (!seeded) { for (let i = 0; i < N; i++) spawn(i, camera); seeded = true; }
-        const cosOuter = Math.cos(THREE.MathUtils.degToRad(LOOK.light.flashlight.outerDeg * 0.9));
-        for (let i = 0; i < N; i++) {
-          posA[i * 3] += (vel[i * 3] + Math.sin(t * 0.7 + tw[i]) * 0.01) * dt; posA[i * 3 + 1] += vel[i * 3 + 1] * dt; posA[i * 3 + 2] += (vel[i * 3 + 2] + Math.cos(t * 0.6 + tw[i]) * 0.01) * dt;
-          tmp.set(posA[i * 3] - eye.x, posA[i * 3 + 1] - eye.y, posA[i * 3 + 2] - eye.z);
-          const d = tmp.length(), c = d > 0 ? tmp.dot(fwd) / d : 0;
-          if (d > 6.5 || d < 0.4 || c < cosOuter * 0.97) { spawn(i, camera); colA.set([0, 0, 0], i * 3); continue; }
-          const inner = THREE.MathUtils.smoothstep(c, cosOuter, 1), k = inner * (1 - d / 6.5) * (0.55 + 0.45 * Math.sin(t * 2 + tw[i] * 3));
-          const b = k > 0.5 ? 0.22 : k > 0.25 ? 0.12 : k > 0.08 ? 0.05 : 0;   // banded, like the beam's own falloff
-          colA[i * 3] = warm.r * b; colA[i * 3 + 1] = warm.g * b; colA[i * 3 + 2] = warm.b * b;
-        }
-        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
-      },
-    };
-  })();
-  parts.dust = dust;
+  // #298 The torch-beam motes are gone: the air's own dust (airDust.js) hangs in the lamp pools, torch on or off.
 
   const ITEMS = { lamp, valve, pipe, tarp, door, breaker };
   const distTo = (o, p) => { const w = o.getWorldPosition(new THREE.Vector3()); return Math.hypot(w.x - p.x, w.z - p.z); };
@@ -790,7 +749,6 @@ export function buildLivedIn(scene, { layout, mats = {}, shade = () => {}, getCt
     use(id, base) { const k = id.replace('lived:', ''); return ITEMS[k]?.use(ctxFor(k, base)) ?? null; },
     update(dt, base) {
       for (const [k, it] of Object.entries(ITEMS)) it.update(dt, ctxFor(k, base));
-      dust.update(dt, base);
     },
     /** The lit lamps for the lamp-ring patch this frame. */
     lamps: () => [lamp.light(), breaker.light()].filter(Boolean),

@@ -1,0 +1,37 @@
+{
+  "notes": {
+    "on": {
+      "near": 0,
+      "total": 1128,
+      "systems": [
+        {
+          "name": "collapse:dust",
+          "n": 48,
+          "near": 0
+        },
+        {
+          "name": "air:dust",
+          "n": 1080,
+          "near": 0
+        }
+      ]
+    },
+    "off": {
+      "near": 0,
+      "total": 1128,
+      "systems": [
+        {
+          "name": "collapse:dust",
+          "n": 48,
+          "near": 0
+        },
+        {
+          "name": "air:dust",
+          "n": 1080,
+          "near": 0
+        }
+      ]
+    }
+  },
+  "errors": []
+}
