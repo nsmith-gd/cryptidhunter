@@ -42,21 +42,50 @@ export function resolveMap(search, camp) {
   return saved && isUnlocked(saved, unlockContext(camp)) ? saved.id : 'test';
 }
 
+/**
+ * #307 The case board look (the apartment's palette and type): a cork board in its frame, each hunting ground
+ * a paper card pinned to it. Locked ones are greyed cards that still say what opens them.
+ */
+export const CASE_BOARD_CSS = `
+#map-picker { margin: 0 auto 16px; padding: 12px 14px 16px; text-align: left; font: 12px/1.5 monospace; color: #3a2814;
+  background-color: #6a4a28;
+  background-image: radial-gradient(#8a6010 1px, transparent 1.5px), radial-gradient(#3a2a1a 1px, transparent 1.5px);
+  background-size: 7px 7px, 11px 11px; background-position: 0 0, 3px 5px;
+  border: 8px solid #3a2814; box-shadow: inset 0 0 0 2px #a07a48, 0 0 0 2px #0c0b1e, 6px 6px 0 #0c0b1e; }
+#map-picker .cb-head { display: flex; justify-content: space-between; gap: 8px; margin: -2px 0 10px; padding: 3px 8px; background: #e0dcd0; color: #3a2814;
+  font: bold 12px monospace; letter-spacing: 2px; box-shadow: 3px 3px 0 #3a2a1a; transform: rotate(-0.6deg); }
+#map-picker .cb-head small { font: 11px monospace; letter-spacing: 0; color: #6a4a28; }
+#map-picker .cb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 12px; }
+#map-picker button.cb-card { position: relative; display: block; width: 100%; text-align: left; font: 12px/1.45 monospace; padding: 14px 10px 9px;
+  cursor: pointer; border: 0; border-bottom: 3px solid #a07a48; background: #e0dcd0; color: #3a2814; box-shadow: 4px 4px 0 #3a2a1a; }
+#map-picker button.cb-card:nth-child(odd) { transform: rotate(-1.2deg); } #map-picker button.cb-card:nth-child(even) { transform: rotate(0.9deg); }
+#map-picker button.cb-card::before { content: ''; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px;
+  background: #7a2018; box-shadow: inset -2px -2px 0 #4a0e14, inset 2px 2px 0 #e07050, 1px 2px 0 #3a2a1a; }
+#map-picker button.cb-card b { color: #0c0b1e; font-size: 13px; }
+#map-picker button.cb-card .cb-blurb { display: block; color: #5a3a2a; margin-top: 3px; }
+#map-picker button.cb-card .cb-tag { display: inline-block; margin-top: 5px; padding: 0 5px; font: bold 11px monospace; letter-spacing: 1px; }
+#map-picker button.cb-card.here { background: #fff2c0; outline: 3px solid #f0b040; }
+#map-picker button.cb-card.here .cb-tag { background: #f0b040; color: #3a2814; }
+#map-picker button.cb-card:not(:disabled):hover, #map-picker button.cb-card:not(:disabled):focus { outline: 3px solid #c89a20; }
+#map-picker button.cb-card:disabled { cursor: not-allowed; background: #8a88a8; color: #2a1a6a; border-bottom-color: #5a5ab0; }
+#map-picker button.cb-card:disabled::before { background: #5a5ab0; box-shadow: inset -2px -2px 0 #2a1a6a, inset 2px 2px 0 #b0a8e0, 1px 2px 0 #3a2a1a; }
+#map-picker button.cb-card:disabled b { color: #141a40; } #map-picker button.cb-card:disabled .cb-blurb { color: #2a1a6a; }
+#map-picker button.cb-card:disabled .cb-tag { display: block; background: #141a40; color: #d8e4ff; font-weight: normal; letter-spacing: 0; padding: 2px 5px; }
+`;
+
 /** "CHOOSE YOUR HUNT" panel on the start screen. onPick(id) is called for an unlocked map. */
 export function showMapPicker({ current, ctx, onPick, root = document.querySelector('#overlay > div') }) {
   if (!root) return null;
+  if (!document.getElementById('case-board-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'case-board-css', textContent: CASE_BOARD_CSS }));
   const el = document.createElement('div');
   el.id = 'map-picker';
-  Object.assign(el.style, { margin: '0 auto 16px', padding: '8px 12px', border: '1px solid #556', background: '#10141bcc',
-    textAlign: 'left', font: '12px/1.5 monospace', color: '#ddd' });
-  el.innerHTML = `<div>CHOOSE YOUR HUNT  ·  credibility ${ctx.research?.credibility ?? 0}</div>` + MAP_CHOICES.map((c) => {
+  el.innerHTML = `<div class="cb-head">CHOOSE YOUR HUNT <small>case board · credibility ${ctx.research?.credibility ?? 0}</small></div><div class="cb-grid">` + MAP_CHOICES.map((c) => {
     const st = unlockStatus(c, ctx), open = st.open, here = c.id === current;
-    return `<button data-id="${c.id}" ${open ? '' : 'disabled'} style="display:block;width:100%;text-align:left;margin-top:4px;
-      font:12px monospace;padding:4px 8px;cursor:${open ? 'pointer' : 'not-allowed'};border:1px solid ${here ? '#ffd88a' : '#555'};
-      background:${here ? '#2b2116' : open ? '#222' : '#151515'};color:${open ? '#eee' : '#777'}">
-      <b>${c.name}</b> — target: ${c.target}${here ? '  ✓ selected' : ''}${open ? '' : `  🔒 needs ${st.reasons.join(' + ')}`}<br>
-      <span style="color:#999">${c.blurb}</span></button>`;
-  }).join('');
+    return `<button data-id="${c.id}" class="cb-card${here ? ' here' : ''}" ${open ? '' : 'disabled'}>` +
+      `<b>${c.name}</b> — target: ${c.target}<span class="cb-blurb">${c.blurb}</span>` +
+      (here ? '<span class="cb-tag">✓ selected</span>' : '') +
+      (open ? '' : `<span class="cb-tag">🔒 needs ${st.reasons.join(' + ')}</span>`) + `</button>`;
+  }).join('') + '</div>';
   el.addEventListener('click', (e) => {
     e.stopPropagation();                       // don't start the hunt
     const b = e.target.closest('button');

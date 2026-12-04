@@ -964,9 +964,14 @@ function showDebrief(view) {
   // Home first (#88): spend what you earned at the apartment, then go back down with it.
   const homeLine = `<br><button id="l01-to-camp" style="font:15px monospace;margin-top:8px;padding:5px 14px;cursor:pointer;background:#3a4a2a;color:#eee;border:1px solid #6a8">Go home: spend your earnings at the apartment</button>` +
     (view.backHome.lunch || view.backHome.snack ? `<br><small>Uneaten food from home goes back on the shelf.</small>` : '');
-  endScreen.innerHTML = `<div>${renderDebrief(view.debrief, { via: view.via, time: view.time })}${retryLine}${homeLine}<br>` +
-    `<small>Trip cost ${formatCAD(-view.expense)} · cash now <b id="l01-cash-now">${formatCAD(view.cash)}</b> · ` +
-    `${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (view.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" class="l01-dismiss" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" class="l01-dismiss" style="color:#9cf">Main menu</a>'}</small></div>`;
+  // #307 The results as a sheet on the apartment desk: the editor's verdict and pay, then the trip's own ledger
+  // (paid, the trip cost, the cash you close on) on the same sheet; going home or back down sits on the desk below.
+  endScreen.classList.add('l01-desk');
+  endScreen.innerHTML = `<div><div class="l01-sheet">${renderDebrief(view.debrief, { via: view.via, time: view.time })}` +
+    `<table class="l01-deb-pay l01-deb-ledger"><tr><td>Trip cost</td><td>${formatCAD(-view.expense)}</td></tr>` +
+    `<tr class="l01-close"><td>Cash now</td><td><b id="l01-cash-now">${formatCAD(view.cash)}</b></td></tr></table></div>` +
+    `<div class="l01-desk-actions">${retryLine}${homeLine}<br>` +
+    `<small class="l01-desk-foot">${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (view.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" class="l01-dismiss" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" class="l01-dismiss" style="color:#9cf">Main menu</a>'}</small></div></div>`;
   endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); dismissDebrief('home'); openCamp(view.freeRetry); };
   endScreen.querySelectorAll('a.l01-dismiss').forEach((a) => a.addEventListener('click', () => dismissDebrief('main menu')));
   endScreen.classList.remove('hidden');
@@ -1020,6 +1025,7 @@ function die(cause = 'cold') {
   saveCareer();
   log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
   document.exitPointerLock?.();
+  endScreen.classList.remove('l01-desk');   // #307 the desk is only for the results
   endScreen.innerHTML = `<div><b class="t">YOU BLACKED OUT</b><br><i>${B.line}</i><br>Cause: ${cause === 'cold' ? 'cold' : cause}.<br><br>` +
     (r?.tutorialRetry ? `This is the tutorial: you'll start again at the tunnel entry with the same kit.<br>No extra trip fee. Cash: ${formatCAD(career.ledger.cash)}.` : `The attempt is over. Cash: ${formatCAD(career.ledger.cash)}.`) +
     `<br><br><b id="l01-retry" style="cursor:pointer">Click to go back down</b></div>`;

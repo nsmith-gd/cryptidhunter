@@ -1,0 +1,19 @@
+{
+  "notes": {
+    "debrief-no-photo": {
+      "text": "THE CRIER'S OFFICE · next morning (you came up the maintenance ladder, 0:00 underground)\nno photo\nDee Marchetti, editor, holds it up to the window.\n“No photograph? Then I've got nothing to print.”\nPaid\t$0\nNOT ACCEPTED · “Go back down and get me a clear one: well lit, close enough to see, steady, with its head in the shot. Grade 2 (Suggestive) or better.”\nYour next trip down the tunnels is free. No new lead until she has a photo she can print.\n\nClick to go back down: the same stair, your kit, no new trip fee.\nGo home: spend your earnings at the apartment\nTrip cost -$25 · cash now $225 · Play test: F9 or Shift+Backspace starts a brand-new run instead"
+    },
+    "debrief-accepted": {
+      "text": "THE CRIER'S OFFICE · next morning (you came up the maintenance ladder, 0:00 underground)\nDee Marchetti, editor, holds it up to the window.\n“Now THAT is a photograph. Sharp enough that nobody can call it a raccoon.”\nVERIFIED · grade 3 of 4 · Compelling · Documented: the proof\nCreature photo · grade 3 Compelling ■■■□\t$70\nFur sample (compelling physical trace)\t$30\nPaid\t$100\nTHE LEAD · “A reader in Oro-Medonte, ON wrote in about a thing on the hillsides that only ever walks one way round. Interested?”\nNext trip unlocked: Sidehill Gouger (Oro-Medonte, ON).\n\nGo home: spend your earnings at the apartment\nTrip cost -$25 · cash now $325 · Click, F9 or Shift+Backspace: play Level 1 again from scratch · main menu"
+    },
+    "huntList": {
+      "text": "CHOOSE YOUR HUNT · credibility 0\nPine Barrens — target: Jersey Devil 🔒 needs a successful extraction from Point Pleasant + Mothman Documented + $15000 for the trip\nFlat sand and pitch pines. Something patrols the open sky: stay under the canopy, and keep your light low.\nPine Hollow Forest — target: Bigfoot\nDense night pines, a creek and a ridge. Bigfoot beds down past the ridge.\nOro-Medonte Woods — target: Sidehill Gouger 🔒 needs a successful extraction from Pine Hollow + Bigfoot Documented\nRolling hills, a lake and one trail from the car. Back before dusk, or find your way in the dark.\nBlackwater Swamp — target: Mothman 🔒 needs a successful extraction from Pine Hollow + Bigfoot Documented\nBoardwalks over black water and the old bridge. Something circles overhead.",
+      "locked": [
+        "pinebarrens",
+        "oromedonte",
+        "swamp"
+      ]
+    }
+  },
+  "errors": []
+}
