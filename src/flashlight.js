@@ -100,18 +100,23 @@ export class Flashlight {
 }
 
 // ---- the click (WebAudio, no files) -------------------------------------------------------------
-let ctx = null;
+let ctx = null, clickOutput = null;
 export const clicks = [];   // what was played (for checks): 'on' | 'off' | 'swap' | 'dead'
+/** #285 Play the click on the game's own audio context and bus instead of a private one: out() returns
+ *  { ctx, dest } (or null before the game's sound has started: the click is skipped, no second context). */
+export function setClickOutput(out) { clickOutput = out; }
 export function clickSound(kind) {
   clicks.push(kind); if (clicks.length > 50) clicks.shift();
-  try { ctx ??= new AudioContext(); } catch { return; }
-  if (!ctx) return;
-  ctx.resume?.();
-  playClick(ctx, kind, ctx.currentTime);
-  if (kind === 'swap') setTimeout(() => { clicks.push('on'); playClick(ctx, 'on', ctx.currentTime); }, 180);
+  let c, dest;
+  if (clickOutput) { const o = clickOutput(); if (!o?.ctx || !o.dest) return; c = o.ctx; dest = o.dest; }
+  else { try { ctx ??= new AudioContext(); } catch { return; } c = ctx; }
+  if (!c) return;
+  c.resume?.();
+  playClick(c, kind, c.currentTime, dest);
+  if (kind === 'swap') setTimeout(() => { clicks.push('on'); playClick(c, 'on', c.currentTime, dest); }, 180);
 }
 /** The click itself, on any audio context at time t (also renders offline for captures). */
-export function playClick(ctx, kind, t) {
+export function playClick(ctx, kind, t, dest = ctx.destination) {
   const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
   // A switch: a short square tick through a band-pass. On = higher and brighter, off = lower,
   // dead = a dull low clack, swap = the battery cap clunk then the on tick.
@@ -120,7 +125,7 @@ export function playClick(ctx, kind, t) {
   f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = 3;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(kind === 'dead' ? 0.5 : 0.35, t + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 'dead' ? 0.09 : 0.035));
-  o.connect(f).connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.12);
+  o.connect(f).connect(g).connect(dest); o.start(t); o.stop(t + 0.12);
 }
 
 // ---- the on-screen indicator --------------------------------------------------------------------

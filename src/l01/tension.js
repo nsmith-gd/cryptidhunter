@@ -17,7 +17,7 @@ export const TENSION = {
   rise: 0.25, fall: 0.6,            // per second: slow to build, quicker to fade in the light
   caveIn: { cue: 'collapse', file: 'cave-in', bus: 'effects', priority: 6, volume: 1 },
   duck: { floor: 0.06, down: 0.25, up: 1.8 },   // to 6%, in 0.25 s, back over 1.8 s
-  silences: { collapse: 4.5, culvert: 3.5, reveal: 5 },
+  silences: { collapse: 4.5, culvert: 3.5, reveal: 5, 'reveal-hold': 6.5 },   // #290 reveal-hold: the beds stay down through the 6 s at the wheel
   revealNear: 12,                   // m from the pump room where the hush before the reveal starts
 };
 

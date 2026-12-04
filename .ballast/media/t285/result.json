@@ -1,0 +1,3471 @@
+{
+  "started": "2026-12-03T23:39:36.922Z",
+  "gpu": false,
+  "steps": [
+    {
+      "name": "menu: the title loads and NEW CAREER starts a career",
+      "ok": true,
+      "secs": 11.6,
+      "detail": {
+        "url": "tunnel.html"
+      }
+    },
+    {
+      "name": "cards and briefing: the premise cards click through, the kit warms up, the start click hands over the mouse",
+      "ok": true,
+      "secs": 12.3,
+      "detail": {
+        "cards": 4,
+        "warmS": 6.9,
+        "warmWhy": "ready",
+        "sound": {
+          "state": "running",
+          "running": true
+        },
+        "ok": true
+      }
+    },
+    {
+      "name": "move: holding W walks you forward (real keys, real time)",
+      "ok": true,
+      "secs": 6.5,
+      "detail": {
+        "ok": true,
+        "walkedM": 2.63,
+        "probe": {
+          "label": "first steps",
+          "a": 1030,
+          "b": 1041
+        },
+        "why": "did not move"
+      }
+    },
+    {
+      "name": "collapse: walking away from the stair brings it down behind you",
+      "ok": true,
+      "secs": 8.1,
+      "detail": {
+        "ok": true,
+        "walk": {
+          "ok": true,
+          "stopped": true,
+          "secs": 2.3
+        },
+        "probe": {
+          "label": "after the collapse",
+          "a": 1017,
+          "b": 1030
+        },
+        "why": "the stair never collapsed"
+      }
+    },
+    {
+      "name": "reveal: the creature is against the wheel when you walk into the pump room",
+      "ok": true,
+      "secs": 1.7,
+      "detail": {
+        "ok": true,
+        "walk": {
+          "ok": true,
+          "stopped": true,
+          "secs": 69.3
+        },
+        "state": "reveal",
+        "why": "no reveal in the pump room"
+      }
+    },
+    {
+      "name": "photo: three photos in a row (hold right mouse, left-click x3), play carries on after each shutter",
+      "ok": true,
+      "secs": 18.6,
+      "detail": {
+        "ok": true,
+        "before": {
+          "log": 0,
+          "film": 12
+        },
+        "after": {
+          "log": 3,
+          "film": 9,
+          "kinds": [
+            "creature",
+            "creature",
+            "creature"
+          ],
+          "last": [
+            "HIT",
+            "HIT",
+            "HIT"
+          ]
+        },
+        "shots": [
+          {
+            "n": 1,
+            "msAfter": 3483,
+            "log": 1
+          },
+          {
+            "n": 2,
+            "msAfter": 3509,
+            "log": 2
+          },
+          {
+            "n": 3,
+            "msAfter": 3542,
+            "log": 3
+          }
+        ],
+        "probe": {
+          "label": "after the shutter",
+          "a": 908,
+          "b": 944
+        },
+        "why": "3 of 3 photos landed"
+      }
+    },
+    {
+      "name": "chase: the creature warns you off and charges (its waits shortened, as ?threat=fast)",
+      "ok": true,
+      "secs": 14,
+      "detail": {
+        "ok": true,
+        "events": [
+          "creature-bluff-warning",
+          "creature-bluff-charge",
+          "creature-swipe",
+          "swiped"
+        ],
+        "probe": {
+          "label": "after the charge",
+          "waitedForKnockS": 0.9,
+          "a": 1009,
+          "b": 991
+        },
+        "why": "it warned but never charged"
+      }
+    },
+    {
+      "name": "escape: out up the maintenance ladder (E), the debrief comes up",
+      "ok": true,
+      "secs": 7.3,
+      "detail": {
+        "ok": true,
+        "walk": {
+          "ok": true,
+          "secs": 144.4
+        },
+        "prompt": "E · climb the ladder up to the street hatch",
+        "ended": true,
+        "debrief": true,
+        "text": "THE CRIER'S OFFICE · next morning (you came up the maintenance ladder, 5:01 underground)\nDee Marchetti, editor, holds it up to the window.\n“Now THAT is a photograph. Sharp enough that nobody can call it a raccoon.”\nVERIFIED · grade 4 of 4 · Exceptional · Documented: the proof\nCreature photo · grade ",
+        "why": "no debrief after the ladder"
+      }
+    },
+    {
+      "name": "debrief responds: Go home, then Go back down reloads into the briefing",
+      "ok": true,
+      "secs": 37.4,
+      "detail": {
+        "ok": true,
+        "freezeBefore": 1,
+        "cards": 0,
+        "warmS": 8.6,
+        "warmWhy": "ready",
+        "sound": {
+          "state": "running",
+          "running": true
+        },
+        "probe": {
+          "label": "back down after the escape",
+          "a": 998,
+          "b": 1013
+        },
+        "picture": {
+          "lumaMed": 142
+        },
+        "before": {
+          "heapMB": 26.6,
+          "documents": 1,
+          "listeners": 90,
+          "nodes": 546,
+          "frames": 1
+        },
+        "after": {
+          "heapMB": 24.2,
+          "documents": 1,
+          "listeners": 51,
+          "nodes": 349,
+          "frames": 1
+        },
+        "why": "no picture or no sound after going back down"
+      }
+    },
+    {
+      "name": "menu again: Quit to title, NEW CAREER (confirm), cards, into the tunnels",
+      "ok": true,
+      "secs": 28.6,
+      "detail": {
+        "ok": true,
+        "confirm": true,
+        "cards": 4,
+        "warmS": 8.9,
+        "warmWhy": "ready",
+        "sound": {
+          "state": "running",
+          "running": true
+        },
+        "why": "New Career did not ask to confirm or showed no cards"
+      }
+    },
+    {
+      "name": "death 1: the cold in the deep culvert blacks you out",
+      "ok": true,
+      "secs": 11.2,
+      "detail": {
+        "ok": true,
+        "walk": {
+          "ok": true,
+          "secs": 135.9
+        },
+        "deep": {
+          "cell": {
+            "x": 24,
+            "y": 36
+          },
+          "water": "deep",
+          "health": 4,
+          "core": 34.68,
+          "simMin": 6.8
+        },
+        "realS": 4.1,
+        "ended": true,
+        "died": true,
+        "screen": "YOU BLACKED OUT\nThe cold water took everything you had.\nCause: cold.\n\nThis is the tutorial: you'll start again at the tunnel entry with the same kit.\nNo extra trip fee. Cash: $225.\n\nClick to go back d",
+        "why": "never blacked out"
+      }
+    },
+    {
+      "name": "retry 1: \"Click to go back down\" reloads, play resumes with picture and sound",
+      "ok": true,
+      "secs": 35.1,
+      "detail": {
+        "ok": true,
+        "resumeS": 12.4,
+        "warmS": 8.8,
+        "sound": {
+          "state": "running",
+          "running": true
+        },
+        "picture": 142,
+        "memory": {
+          "heapMB": 24.3,
+          "documents": 1,
+          "listeners": 53,
+          "nodes": 350,
+          "frames": 1
+        },
+        "gpu": {
+          "programs": 74,
+          "geometries": 1848,
+          "textures": 158
+        },
+        "audio": [
+          "running"
+        ],
+        "prevRun": {
+          "frames": [
+            [
+              1013,
+              3385.5,
+              0,
+              null,
+              0
+            ],
+            [
+              8770,
+              11,
+              0,
+              null,
+              0
+            ],
+            [
+              8880,
+              8.1,
+              0,
+              null,
+              0
+            ],
+            [
+              9025,
+              8.7,
+              0,
+              null,
+              0
+            ],
+            [
+              9126,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              9223,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              9335,
+              9.3,
+              0,
+              null,
+              0
+            ],
+            [
+              9442,
+              6.2,
+              0,
+              null,
+              0
+            ],
+            [
+              9546,
+              6.4,
+              0,
+              null,
+              0
+            ],
+            [
+              9651,
+              7,
+              0,
+              null,
+              0
+            ],
+            [
+              9757,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              9880,
+              5.3,
+              0,
+              null,
+              0
+            ],
+            [
+              9982,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              10080,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              10180,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              10281,
+              6.2,
+              0,
+              null,
+              0
+            ],
+            [
+              10380,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              10479,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              10585,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              10684,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              10783,
+              6,
+              0,
+              null,
+              0
+            ],
+            [
+              10886,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              10985,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              11085,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              11185,
+              6.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11283,
+              6.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11381,
+              7.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11484,
+              5,
+              0,
+              null,
+              0
+            ],
+            [
+              11580,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              11677,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              11777,
+              5.3,
+              0,
+              null,
+              0
+            ],
+            [
+              11873,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              11970,
+              4.8,
+              0,
+              null,
+              0
+            ],
+            [
+              12891,
+              7.2,
+              0,
+              null,
+              0
+            ],
+            [
+              12995,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              13100,
+              7.1,
+              0,
+              null,
+              0
+            ],
+            [
+              13700,
+              6,
+              0,
+              null,
+              0
+            ],
+            [
+              14265,
+              6.4,
+              0,
+              null,
+              0
+            ],
+            [
+              14378,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              16264,
+              7,
+              0,
+              null,
+              0
+            ],
+            [
+              17695,
+              7.6,
+              0,
+              null,
+              0
+            ],
+            [
+              17798,
+              6.7,
+              0,
+              null,
+              0
+            ],
+            [
+              17901,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              18005,
+              10.1,
+              0,
+              null,
+              0
+            ],
+            [
+              18113,
+              5.6,
+              0,
+              null,
+              0
+            ],
+            [
+              18211,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              18312,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              18411,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              18510,
+              7,
+              0,
+              null,
+              0
+            ],
+            [
+              18614,
+              8,
+              0,
+              null,
+              0
+            ],
+            [
+              18718,
+              6.2,
+              0,
+              null,
+              0
+            ],
+            [
+              18818,
+              6.2,
+              0,
+              null,
+              0
+            ],
+            [
+              18922,
+              6.5,
+              0,
+              null,
+              0
+            ],
+            [
+              19021,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              19121,
+              19.2,
+              1,
+              null,
+              0.1
+            ],
+            [
+              19390,
+              16.8,
+              1,
+              null,
+              0.23
+            ],
+            [
+              19655,
+              16,
+              1,
+              null,
+              0.37
+            ],
+            [
+              19917,
+              9.8,
+              1,
+              null,
+              0.5
+            ],
+            [
+              20180,
+              9.6,
+              1,
+              null,
+              0.63
+            ],
+            [
+              20434,
+              10.9,
+              1,
+              null,
+              0.77
+            ],
+            [
+              20692,
+              9.1,
+              1,
+              null,
+              0.9
+            ],
+            [
+              20949,
+              10.9,
+              1,
+              null,
+              1.03
+            ],
+            [
+              21208,
+              11.5,
+              1,
+              null,
+              1.17
+            ],
+            [
+              21468,
+              9.8,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              1.3
+            ],
+            [
+              23113,
+              8.5,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              137.38
+            ],
+            [
+              24899,
+              7.1,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              409.27
+            ],
+            [
+              25131,
+              6.6,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              409.4
+            ],
+            [
+              25361,
+              7.1,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              409.53
+            ],
+            [
+              25586,
+              6.1,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              409.67
+            ],
+            [
+              25814,
+              6.9,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              409.8
+            ],
+            [
+              26041,
+              7.2,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              409.93
+            ],
+            [
+              26270,
+              6.5,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              410.07
+            ],
+            [
+              26495,
+              6.4,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              410.2
+            ],
+            [
+              26722,
+              7.4,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              410.33
+            ],
+            [
+              26943,
+              7.5,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              410.47
+            ],
+            [
+              27191,
+              6.8,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              410.6
+            ],
+            [
+              27416,
+              6.6,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              410.73
+            ],
+            [
+              27644,
+              6.4,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              410.87
+            ],
+            [
+              27870,
+              6,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              411
+            ],
+            [
+              28097,
+              6.7,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.13
+            ],
+            [
+              28322,
+              7,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.27
+            ],
+            [
+              28550,
+              6.1,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.4
+            ],
+            [
+              28774,
+              6.2,
+              1,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.53
+            ],
+            [
+              29002,
+              7.2,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              29228,
+              5.3,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              29455,
+              5.7,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              29680,
+              6.1,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              29908,
+              5.5,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              30131,
+              5.6,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              30358,
+              5.7,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              30581,
+              6.1,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              30809,
+              5.5,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              31032,
+              5.6,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              31259,
+              8,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              31492,
+              5.9,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              31718,
+              6.1,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              31943,
+              5.7,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              32172,
+              5.9,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ],
+            [
+              32397,
+              5.4,
+              0,
+              "death 1: the cold in the deep culvert blacks you out",
+              411.63
+            ]
+          ],
+          "lumaMed": 144
+        },
+        "probe": {
+          "label": "retry 1",
+          "a": 1016,
+          "b": 1030
+        },
+        "why": "no picture or no sound after the retry"
+      }
+    },
+    {
+      "name": "death 2: the cold in the deep culvert blacks you out",
+      "ok": true,
+      "secs": 11.4,
+      "detail": {
+        "ok": true,
+        "walk": {
+          "ok": true,
+          "secs": 134.9
+        },
+        "deep": {
+          "cell": {
+            "x": 24,
+            "y": 36
+          },
+          "water": "deep",
+          "health": 4,
+          "core": 34.68,
+          "simMin": 6.9
+        },
+        "realS": 4.1,
+        "ended": true,
+        "died": true,
+        "screen": "YOU BLACKED OUT\nThe cold water took everything you had.\nCause: cold.\n\nThis is the tutorial: you'll start again at the tunnel entry with the same kit.\nNo extra trip fee. Cash: $225.\n\nClick to go back d",
+        "why": "never blacked out"
+      }
+    },
+    {
+      "name": "retry 2: \"Click to go back down\" reloads, play resumes with picture and sound",
+      "ok": true,
+      "secs": 34.8,
+      "detail": {
+        "ok": true,
+        "resumeS": 12.4,
+        "warmS": 8.9,
+        "sound": {
+          "state": "running",
+          "running": true
+        },
+        "picture": 142,
+        "memory": {
+          "heapMB": 24.2,
+          "documents": 1,
+          "listeners": 53,
+          "nodes": 350,
+          "frames": 1
+        },
+        "gpu": {
+          "programs": 74,
+          "geometries": 1848,
+          "textures": 158
+        },
+        "audio": [
+          "running"
+        ],
+        "prevRun": {
+          "frames": [
+            [
+              1270,
+              3464.6,
+              0,
+              null,
+              0
+            ],
+            [
+              9116,
+              10.7,
+              0,
+              null,
+              0
+            ],
+            [
+              9228,
+              9.5,
+              0,
+              null,
+              0
+            ],
+            [
+              9379,
+              8,
+              0,
+              null,
+              0
+            ],
+            [
+              9479,
+              6.5,
+              0,
+              null,
+              0
+            ],
+            [
+              9577,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              9677,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              9777,
+              6.4,
+              0,
+              null,
+              0
+            ],
+            [
+              9875,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              9975,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              10072,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              10170,
+              5.3,
+              0,
+              null,
+              0
+            ],
+            [
+              10271,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              10368,
+              5.2,
+              0,
+              null,
+              0
+            ],
+            [
+              10464,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              10564,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              10661,
+              5,
+              0,
+              null,
+              0
+            ],
+            [
+              10757,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              10857,
+              5.6,
+              0,
+              null,
+              0
+            ],
+            [
+              10953,
+              4.9,
+              0,
+              null,
+              0
+            ],
+            [
+              11049,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              11148,
+              5,
+              0,
+              null,
+              0
+            ],
+            [
+              11243,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              11340,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              11439,
+              5,
+              0,
+              null,
+              0
+            ],
+            [
+              11536,
+              6.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11634,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              11733,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11830,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11926,
+              5,
+              0,
+              null,
+              0
+            ],
+            [
+              12025,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              12121,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              12219,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              12319,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              13238,
+              6.6,
+              0,
+              null,
+              0
+            ],
+            [
+              13347,
+              6.4,
+              0,
+              null,
+              0
+            ],
+            [
+              13451,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              13996,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              14524,
+              6.4,
+              0,
+              null,
+              0
+            ],
+            [
+              14635,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              16498,
+              7.2,
+              0,
+              null,
+              0
+            ],
+            [
+              17950,
+              7.2,
+              0,
+              null,
+              0
+            ],
+            [
+              18059,
+              9.7,
+              0,
+              null,
+              0
+            ],
+            [
+              18168,
+              6.9,
+              0,
+              null,
+              0
+            ],
+            [
+              18273,
+              6.8,
+              0,
+              null,
+              0
+            ],
+            [
+              18405,
+              6.7,
+              0,
+              null,
+              0
+            ],
+            [
+              18509,
+              12.4,
+              0,
+              null,
+              0
+            ],
+            [
+              18617,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              18716,
+              6,
+              0,
+              null,
+              0
+            ],
+            [
+              18821,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              18922,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              19032,
+              5.6,
+              0,
+              null,
+              0
+            ],
+            [
+              19131,
+              8.1,
+              0,
+              null,
+              0
+            ],
+            [
+              19237,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              19336,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              19438,
+              15.9,
+              1,
+              null,
+              0.1
+            ],
+            [
+              19701,
+              10.9,
+              1,
+              null,
+              0.23
+            ],
+            [
+              19960,
+              9.7,
+              1,
+              null,
+              0.37
+            ],
+            [
+              20216,
+              11.9,
+              1,
+              null,
+              0.5
+            ],
+            [
+              20475,
+              10.7,
+              1,
+              null,
+              0.63
+            ],
+            [
+              20733,
+              9.5,
+              1,
+              null,
+              0.77
+            ],
+            [
+              20989,
+              9.7,
+              1,
+              null,
+              0.9
+            ],
+            [
+              21245,
+              10,
+              1,
+              null,
+              1.03
+            ],
+            [
+              21506,
+              9.3,
+              1,
+              null,
+              1.17
+            ],
+            [
+              21765,
+              11.5,
+              1,
+              null,
+              1.3
+            ],
+            [
+              22026,
+              11,
+              1,
+              null,
+              1.43
+            ],
+            [
+              22279,
+              10.9,
+              1,
+              null,
+              1.57
+            ],
+            [
+              22540,
+              9.5,
+              1,
+              null,
+              1.7
+            ],
+            [
+              22792,
+              9.8,
+              1,
+              null,
+              1.83
+            ],
+            [
+              23044,
+              10.2,
+              1,
+              null,
+              1.97
+            ],
+            [
+              23302,
+              10.3,
+              1,
+              null,
+              2.1
+            ],
+            [
+              23558,
+              12.3,
+              1,
+              null,
+              2.23
+            ],
+            [
+              23824,
+              10.8,
+              1,
+              null,
+              2.37
+            ],
+            [
+              24083,
+              11.6,
+              1,
+              null,
+              2.5
+            ],
+            [
+              24340,
+              10.4,
+              1,
+              null,
+              2.63
+            ],
+            [
+              24599,
+              11.2,
+              1,
+              null,
+              2.77
+            ],
+            [
+              24857,
+              10.4,
+              1,
+              null,
+              2.9
+            ],
+            [
+              25115,
+              9.9,
+              1,
+              null,
+              3.03
+            ],
+            [
+              25371,
+              13.3,
+              1,
+              null,
+              3.17
+            ],
+            [
+              25631,
+              9.5,
+              1,
+              null,
+              3.3
+            ],
+            [
+              25886,
+              12.3,
+              1,
+              null,
+              3.43
+            ],
+            [
+              26144,
+              10,
+              1,
+              null,
+              3.57
+            ],
+            [
+              26399,
+              11,
+              1,
+              null,
+              3.7
+            ],
+            [
+              26657,
+              9.9,
+              1,
+              null,
+              3.83
+            ],
+            [
+              26913,
+              10.5,
+              1,
+              null,
+              3.97
+            ],
+            [
+              27172,
+              9.9,
+              1,
+              null,
+              4.1
+            ],
+            [
+              27431,
+              11.6,
+              1,
+              null,
+              4.23
+            ],
+            [
+              27683,
+              11.6,
+              1,
+              null,
+              4.37
+            ],
+            [
+              27937,
+              9.7,
+              1,
+              null,
+              4.5
+            ],
+            [
+              28188,
+              9.6,
+              1,
+              null,
+              4.63
+            ],
+            [
+              28438,
+              9.7,
+              1,
+              null,
+              4.77
+            ],
+            [
+              28689,
+              10.1,
+              1,
+              null,
+              4.9
+            ],
+            [
+              28947,
+              10.3,
+              1,
+              null,
+              5.03
+            ],
+            [
+              29209,
+              10.8,
+              1,
+              null,
+              5.17
+            ],
+            [
+              29468,
+              9.5,
+              1,
+              null,
+              5.3
+            ],
+            [
+              29727,
+              9.6,
+              1,
+              null,
+              5.43
+            ],
+            [
+              30038,
+              9.4,
+              1,
+              null,
+              5.57
+            ],
+            [
+              30300,
+              20.6,
+              1,
+              null,
+              5.7
+            ],
+            [
+              30567,
+              10.6,
+              1,
+              null,
+              5.83
+            ],
+            [
+              30866,
+              9.3,
+              1,
+              null,
+              5.97
+            ],
+            [
+              31125,
+              11.2,
+              1,
+              null,
+              6.1
+            ],
+            [
+              31382,
+              11.2,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              6.23
+            ],
+            [
+              33075,
+              10.8,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              141.27
+            ],
+            [
+              34972,
+              7.5,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              412.97
+            ],
+            [
+              35207,
+              7.7,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              413.1
+            ],
+            [
+              35437,
+              7,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              413.23
+            ],
+            [
+              35663,
+              7.2,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              413.37
+            ],
+            [
+              35892,
+              6.2,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              413.5
+            ],
+            [
+              36118,
+              7.2,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              413.63
+            ],
+            [
+              36349,
+              6.4,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              413.77
+            ],
+            [
+              36575,
+              7,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              413.9
+            ],
+            [
+              36805,
+              7.2,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.03
+            ],
+            [
+              37034,
+              6.7,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.17
+            ],
+            [
+              37265,
+              5.9,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.3
+            ],
+            [
+              37490,
+              7.1,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.43
+            ],
+            [
+              37718,
+              8.3,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.57
+            ],
+            [
+              37946,
+              9.2,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.7
+            ],
+            [
+              38177,
+              8.7,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.83
+            ],
+            [
+              38405,
+              6.4,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              414.97
+            ],
+            [
+              38632,
+              6.1,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.1
+            ],
+            [
+              38856,
+              6.5,
+              1,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.23
+            ],
+            [
+              39082,
+              7,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              39309,
+              5.1,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              39535,
+              5.5,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              39758,
+              5.8,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              39984,
+              5.5,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              40212,
+              5.4,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              40444,
+              5.4,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              40668,
+              5.7,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              40895,
+              5.3,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              41117,
+              5.6,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              41342,
+              5.6,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              41565,
+              6,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              41795,
+              5.8,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              42017,
+              5.3,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              42248,
+              5.7,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ],
+            [
+              42473,
+              5.1,
+              0,
+              "death 2: the cold in the deep culvert blacks you out",
+              415.33
+            ]
+          ],
+          "lumaMed": 142
+        },
+        "probe": {
+          "label": "retry 2",
+          "a": 1023,
+          "b": 1030
+        },
+        "why": "no picture or no sound after the retry"
+      }
+    },
+    {
+      "name": "death 3: the cold in the deep culvert blacks you out",
+      "ok": true,
+      "secs": 11.6,
+      "detail": {
+        "ok": true,
+        "walk": {
+          "ok": true,
+          "secs": 134.9
+        },
+        "deep": {
+          "cell": {
+            "x": 24,
+            "y": 36
+          },
+          "water": "deep",
+          "health": 4,
+          "core": 34.68,
+          "simMin": 6.9
+        },
+        "realS": 4.2,
+        "ended": true,
+        "died": true,
+        "screen": "YOU BLACKED OUT\nThe cold water took everything you had.\nCause: cold.\n\nThis is the tutorial: you'll start again at the tunnel entry with the same kit.\nNo extra trip fee. Cash: $225.\n\nClick to go back d",
+        "why": "never blacked out"
+      }
+    },
+    {
+      "name": "retry 3: \"Click to go back down\" reloads, play resumes with picture and sound",
+      "ok": true,
+      "secs": 35.2,
+      "detail": {
+        "ok": true,
+        "resumeS": 12.5,
+        "warmS": 8.9,
+        "sound": {
+          "state": "running",
+          "running": true
+        },
+        "picture": 142,
+        "memory": {
+          "heapMB": 24.2,
+          "documents": 1,
+          "listeners": 53,
+          "nodes": 350,
+          "frames": 1
+        },
+        "gpu": {
+          "programs": 74,
+          "geometries": 1848,
+          "textures": 158
+        },
+        "audio": [
+          "running"
+        ],
+        "prevRun": {
+          "frames": [
+            [
+              1250,
+              3394.1,
+              0,
+              null,
+              0
+            ],
+            [
+              8893,
+              10.8,
+              0,
+              null,
+              0
+            ],
+            [
+              9007,
+              7.9,
+              0,
+              null,
+              0
+            ],
+            [
+              9155,
+              7.6,
+              0,
+              null,
+              0
+            ],
+            [
+              9254,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              9351,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              9450,
+              5.2,
+              0,
+              null,
+              0
+            ],
+            [
+              9560,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              9656,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              9755,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              9850,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              9946,
+              5.2,
+              0,
+              null,
+              0
+            ],
+            [
+              10047,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              10144,
+              6.1,
+              0,
+              null,
+              0
+            ],
+            [
+              10241,
+              5.1,
+              0,
+              null,
+              0
+            ],
+            [
+              10339,
+              4.8,
+              0,
+              null,
+              0
+            ],
+            [
+              10435,
+              4.6,
+              0,
+              null,
+              0
+            ],
+            [
+              10530,
+              4.8,
+              0,
+              null,
+              0
+            ],
+            [
+              10629,
+              4.8,
+              0,
+              null,
+              0
+            ],
+            [
+              10724,
+              4.6,
+              0,
+              null,
+              0
+            ],
+            [
+              10822,
+              4.9,
+              0,
+              null,
+              0
+            ],
+            [
+              10920,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11016,
+              5,
+              0,
+              null,
+              0
+            ],
+            [
+              11112,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              11211,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              11308,
+              5.9,
+              0,
+              null,
+              0
+            ],
+            [
+              11405,
+              6.6,
+              0,
+              null,
+              0
+            ],
+            [
+              11505,
+              6.6,
+              0,
+              null,
+              0
+            ],
+            [
+              11603,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              11701,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              11801,
+              6.4,
+              0,
+              null,
+              0
+            ],
+            [
+              11899,
+              8.1,
+              0,
+              null,
+              0
+            ],
+            [
+              11999,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              12100,
+              10.1,
+              0,
+              null,
+              0
+            ],
+            [
+              13016,
+              7,
+              0,
+              null,
+              0
+            ],
+            [
+              13119,
+              6.2,
+              0,
+              null,
+              0
+            ],
+            [
+              13222,
+              4.9,
+              0,
+              null,
+              0
+            ],
+            [
+              13824,
+              6.8,
+              0,
+              null,
+              0
+            ],
+            [
+              14359,
+              6,
+              0,
+              null,
+              0
+            ],
+            [
+              14469,
+              6.2,
+              0,
+              null,
+              0
+            ],
+            [
+              16294,
+              6.7,
+              0,
+              null,
+              0
+            ],
+            [
+              17759,
+              7.4,
+              0,
+              null,
+              0
+            ],
+            [
+              17866,
+              9.6,
+              0,
+              null,
+              0
+            ],
+            [
+              17974,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              18075,
+              6.8,
+              0,
+              null,
+              0
+            ],
+            [
+              18204,
+              6.6,
+              0,
+              null,
+              0
+            ],
+            [
+              18303,
+              5.5,
+              0,
+              null,
+              0
+            ],
+            [
+              18402,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              18500,
+              5.6,
+              0,
+              null,
+              0
+            ],
+            [
+              18599,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              18701,
+              6.2,
+              0,
+              null,
+              0
+            ],
+            [
+              18802,
+              5.7,
+              0,
+              null,
+              0
+            ],
+            [
+              18901,
+              7.9,
+              0,
+              null,
+              0
+            ],
+            [
+              19004,
+              5.8,
+              0,
+              null,
+              0
+            ],
+            [
+              19102,
+              5.4,
+              0,
+              null,
+              0
+            ],
+            [
+              19199,
+              15.3,
+              1,
+              null,
+              0.08
+            ],
+            [
+              19460,
+              10.7,
+              1,
+              null,
+              0.22
+            ],
+            [
+              19725,
+              9.6,
+              1,
+              null,
+              0.35
+            ],
+            [
+              19980,
+              9.9,
+              1,
+              null,
+              0.48
+            ],
+            [
+              20235,
+              10.1,
+              1,
+              null,
+              0.62
+            ],
+            [
+              20491,
+              13.3,
+              1,
+              null,
+              0.75
+            ],
+            [
+              20749,
+              14.8,
+              1,
+              null,
+              0.88
+            ],
+            [
+              21009,
+              9.8,
+              1,
+              null,
+              1.02
+            ],
+            [
+              21265,
+              10.1,
+              1,
+              null,
+              1.15
+            ],
+            [
+              21528,
+              12.3,
+              1,
+              null,
+              1.28
+            ],
+            [
+              21792,
+              12,
+              1,
+              null,
+              1.42
+            ],
+            [
+              22053,
+              11.2,
+              1,
+              null,
+              1.55
+            ],
+            [
+              22307,
+              10.3,
+              1,
+              null,
+              1.68
+            ],
+            [
+              22560,
+              10.8,
+              1,
+              null,
+              1.82
+            ],
+            [
+              22816,
+              12.5,
+              1,
+              null,
+              1.95
+            ],
+            [
+              23074,
+              12.4,
+              1,
+              null,
+              2.08
+            ],
+            [
+              23335,
+              10.2,
+              1,
+              null,
+              2.22
+            ],
+            [
+              23592,
+              11.2,
+              1,
+              null,
+              2.35
+            ],
+            [
+              23856,
+              11.3,
+              1,
+              null,
+              2.48
+            ],
+            [
+              24113,
+              11.2,
+              1,
+              null,
+              2.62
+            ],
+            [
+              24373,
+              10.4,
+              1,
+              null,
+              2.75
+            ],
+            [
+              24630,
+              13.1,
+              1,
+              null,
+              2.88
+            ],
+            [
+              24889,
+              10.4,
+              1,
+              null,
+              3.02
+            ],
+            [
+              25148,
+              11.1,
+              1,
+              null,
+              3.15
+            ],
+            [
+              25413,
+              11,
+              1,
+              null,
+              3.28
+            ],
+            [
+              25673,
+              10.9,
+              1,
+              null,
+              3.42
+            ],
+            [
+              25938,
+              10.5,
+              1,
+              null,
+              3.55
+            ],
+            [
+              26201,
+              10.4,
+              1,
+              null,
+              3.68
+            ],
+            [
+              26464,
+              10.1,
+              1,
+              null,
+              3.82
+            ],
+            [
+              26722,
+              12.2,
+              1,
+              null,
+              3.95
+            ],
+            [
+              26983,
+              12.1,
+              1,
+              null,
+              4.08
+            ],
+            [
+              27244,
+              11.6,
+              1,
+              null,
+              4.22
+            ],
+            [
+              27497,
+              10.2,
+              1,
+              null,
+              4.35
+            ],
+            [
+              27751,
+              10.5,
+              1,
+              null,
+              4.48
+            ],
+            [
+              28005,
+              10,
+              1,
+              null,
+              4.62
+            ],
+            [
+              28259,
+              10.5,
+              1,
+              null,
+              4.75
+            ],
+            [
+              28513,
+              11,
+              1,
+              null,
+              4.88
+            ],
+            [
+              28772,
+              10.4,
+              1,
+              null,
+              5.02
+            ],
+            [
+              29031,
+              10.8,
+              1,
+              null,
+              5.15
+            ],
+            [
+              29289,
+              10.2,
+              1,
+              null,
+              5.28
+            ],
+            [
+              29547,
+              10.5,
+              1,
+              null,
+              5.42
+            ],
+            [
+              29851,
+              11.5,
+              1,
+              null,
+              5.55
+            ],
+            [
+              30110,
+              13,
+              1,
+              null,
+              5.68
+            ],
+            [
+              30370,
+              12,
+              1,
+              null,
+              5.82
+            ],
+            [
+              30665,
+              12,
+              1,
+              null,
+              5.95
+            ],
+            [
+              30928,
+              11.8,
+              1,
+              null,
+              6.08
+            ],
+            [
+              31189,
+              12.4,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              6.22
+            ],
+            [
+              33035,
+              8,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              141.25
+            ],
+            [
+              34941,
+              7.5,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              412.95
+            ],
+            [
+              35214,
+              7.9,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              413.08
+            ],
+            [
+              35441,
+              6.7,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              413.22
+            ],
+            [
+              35677,
+              7.6,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              413.35
+            ],
+            [
+              35904,
+              7.4,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              413.48
+            ],
+            [
+              36135,
+              6.8,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              413.62
+            ],
+            [
+              36361,
+              7.9,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              413.75
+            ],
+            [
+              36592,
+              7.1,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              413.88
+            ],
+            [
+              36818,
+              6.3,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.02
+            ],
+            [
+              37048,
+              6.7,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.15
+            ],
+            [
+              37274,
+              6.7,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.28
+            ],
+            [
+              37503,
+              6.7,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.42
+            ],
+            [
+              37728,
+              7.3,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.55
+            ],
+            [
+              37959,
+              6.8,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.68
+            ],
+            [
+              38187,
+              6.9,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.82
+            ],
+            [
+              38418,
+              6.7,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              414.95
+            ],
+            [
+              38652,
+              6.9,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.08
+            ],
+            [
+              38884,
+              6.4,
+              1,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.22
+            ],
+            [
+              39112,
+              7.8,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              39344,
+              5.4,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              39570,
+              5.7,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              39800,
+              5.8,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              40025,
+              5.3,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              40255,
+              5.5,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              40479,
+              6.1,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              40707,
+              5.2,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              40931,
+              5.8,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              41160,
+              5.9,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              41386,
+              5.8,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              41614,
+              6,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              41839,
+              5.9,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              42068,
+              6.1,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              42302,
+              5.4,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ],
+            [
+              42533,
+              5.5,
+              0,
+              "death 3: the cold in the deep culvert blacks you out",
+              415.32
+            ]
+          ],
+          "lumaMed": 142
+        },
+        "probe": {
+          "label": "retry 3",
+          "a": 1020,
+          "b": 1037
+        },
+        "why": "no picture or no sound after the retry"
+      }
+    },
+    {
+      "name": "retries: the third retry is no slower and holds no more memory than the first",
+      "ok": true,
+      "secs": 0.3,
+      "detail": {
+        "ok": true,
+        "heapMB": [
+          24.3,
+          24.2,
+          24.2
+        ],
+        "documents": [
+          1,
+          1,
+          1
+        ],
+        "listeners": [
+          53,
+          53,
+          53
+        ],
+        "gpu": [
+          {
+            "programs": 74,
+            "geometries": 1848,
+            "textures": 158
+          },
+          {
+            "programs": 74,
+            "geometries": 1848,
+            "textures": 158
+          },
+          {
+            "programs": 74,
+            "geometries": 1848,
+            "textures": 158
+          }
+        ],
+        "resumeS": [
+          12.4,
+          12.4,
+          12.5
+        ],
+        "workP95": [
+          13.3,
+          13.3,
+          13.8
+        ],
+        "audio": [
+          [
+            "running"
+          ],
+          [
+            "running"
+          ],
+          [
+            "running"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "recorder export: no in-play stall over 100 ms",
+      "ok": true,
+      "secs": 0.3,
+      "detail": {
+        "ok": true,
+        "export": "cryptozoology_smoke_l01_hunt-photo-escape-death-retry_headless-swiftshader-cpu-frame_0_mx87brs3-bg0s",
+        "frames": 448,
+        "frameMs": {
+          "status": "measured",
+          "count": 448,
+          "p50": 9.3,
+          "p95": 13.3,
+          "p99": 18.7,
+          "max": 21.5
+        },
+        "stalls": 0,
+        "where": [],
+        "platform": "headless-swiftshader-cpu-frame"
+      }
+    }
+  ],
+  "failures": [],
+  "notes": [
+    "warm-up held the picture 8093 ms behind the cards (pass 1 run; software renderer, no parallel shader compile)",
+    "warm-up held the picture 7853 ms behind the cards (pass 1 back down; software renderer, no parallel shader compile)",
+    "warm-up held the picture 7758 ms behind the cards (pass 2 attempt 1; software renderer, no parallel shader compile)",
+    "warm-up held the picture 7847 ms behind the cards (pass 2 attempt 2; software renderer, no parallel shader compile)",
+    "warm-up held the picture 7645 ms behind the cards (pass 2 attempt 3; software renderer, no parallel shader compile)",
+    "warm-up held the picture 7853 ms behind the cards (pass 2 last retry; software renderer, no parallel shader compile)"
+  ],
+  "consoleErrors": [],
+  "loads": [
+    {
+      "label": "pass 1 run",
+      "frames": 283,
+      "black": [],
+      "freezes": [
+        {
+          "at": 9182,
+          "gapMs": 8093,
+          "inPlay": false,
+          "warming": true,
+          "parallelCompile": false
+        }
+      ],
+      "ctxLost": 0,
+      "rejections": [],
+      "audio": [
+        "running"
+      ],
+      "lumaMin": 142,
+      "lumaMed": 156,
+      "banner": false,
+      "panel": false,
+      "gpu": {
+        "programs": 75,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "soundState": "running",
+      "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "label": "pass 1 back down",
+      "frames": 86,
+      "black": [],
+      "freezes": [
+        {
+          "at": 8894,
+          "gapMs": 7853,
+          "inPlay": false,
+          "warming": true,
+          "parallelCompile": false
+        }
+      ],
+      "ctxLost": 0,
+      "rejections": [],
+      "audio": [
+        "running"
+      ],
+      "lumaMin": 142,
+      "lumaMed": 142,
+      "banner": false,
+      "panel": false,
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "soundState": "running",
+      "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "label": "pass 2 attempt 1",
+      "frames": 99,
+      "black": [],
+      "freezes": [
+        {
+          "at": 8757,
+          "gapMs": 7758,
+          "inPlay": false,
+          "warming": true,
+          "parallelCompile": false
+        }
+      ],
+      "ctxLost": 0,
+      "rejections": [],
+      "audio": [
+        "running"
+      ],
+      "lumaMin": 142,
+      "lumaMed": 144,
+      "banner": false,
+      "panel": false,
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "soundState": "running",
+      "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "label": "pass 2 attempt 2",
+      "frames": 137,
+      "black": [],
+      "freezes": [
+        {
+          "at": 8820,
+          "gapMs": 7847,
+          "inPlay": false,
+          "warming": true,
+          "parallelCompile": false
+        }
+      ],
+      "ctxLost": 0,
+      "rejections": [],
+      "audio": [
+        "running"
+      ],
+      "lumaMin": 142,
+      "lumaMed": 142,
+      "banner": false,
+      "panel": false,
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "soundState": "running",
+      "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "label": "pass 2 attempt 3",
+      "frames": 137,
+      "black": [],
+      "freezes": [
+        {
+          "at": 8603,
+          "gapMs": 7645,
+          "inPlay": false,
+          "warming": true,
+          "parallelCompile": false
+        }
+      ],
+      "ctxLost": 0,
+      "rejections": [],
+      "audio": [
+        "running"
+      ],
+      "lumaMin": 142,
+      "lumaMed": 142,
+      "banner": false,
+      "panel": false,
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "soundState": "running",
+      "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "label": "pass 2 last retry",
+      "frames": 100,
+      "black": [],
+      "freezes": [
+        {
+          "at": 8852,
+          "gapMs": 7853,
+          "inPlay": false,
+          "warming": true,
+          "parallelCompile": false
+        }
+      ],
+      "ctxLost": 0,
+      "rejections": [],
+      "audio": [
+        "running"
+      ],
+      "lumaMin": 142,
+      "lumaMed": 142,
+      "banner": false,
+      "panel": false,
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "soundState": "running",
+      "glRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    }
+  ],
+  "retries": [
+    {
+      "n": 1,
+      "resumeS": 12.4,
+      "warmS": 8.8,
+      "beforeReload": {
+        "heapMB": 25.1,
+        "documents": 1,
+        "listeners": 55,
+        "nodes": 389,
+        "frames": 1
+      },
+      "afterReload": {
+        "heapMB": 24.3,
+        "documents": 1,
+        "listeners": 53,
+        "nodes": 350,
+        "frames": 1
+      },
+      "lumaMed": 142,
+      "audio": [
+        "running"
+      ],
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "work": {
+        "n": 44,
+        "p50": 10.4,
+        "p95": 13.3,
+        "max": 20.6
+      },
+      "sound": {
+        "state": "running",
+        "running": true
+      }
+    },
+    {
+      "n": 2,
+      "resumeS": 12.4,
+      "warmS": 8.9,
+      "beforeReload": {
+        "heapMB": 25.2,
+        "documents": 1,
+        "listeners": 55,
+        "nodes": 392,
+        "frames": 1
+      },
+      "afterReload": {
+        "heapMB": 24.2,
+        "documents": 1,
+        "listeners": 53,
+        "nodes": 350,
+        "frames": 1
+      },
+      "lumaMed": 142,
+      "audio": [
+        "running"
+      ],
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "work": {
+        "n": 44,
+        "p50": 10.9,
+        "p95": 13.3,
+        "max": 15.3
+      },
+      "sound": {
+        "state": "running",
+        "running": true
+      }
+    },
+    {
+      "n": 3,
+      "resumeS": 12.5,
+      "warmS": 8.9,
+      "beforeReload": {
+        "heapMB": 25.2,
+        "documents": 1,
+        "listeners": 55,
+        "nodes": 392,
+        "frames": 1
+      },
+      "afterReload": {
+        "heapMB": 24.2,
+        "documents": 1,
+        "listeners": 53,
+        "nodes": 350,
+        "frames": 1
+      },
+      "lumaMed": 142,
+      "audio": [
+        "running"
+      ],
+      "gpu": {
+        "programs": 74,
+        "geometries": 1848,
+        "textures": 158
+      },
+      "work": {
+        "n": 44,
+        "p50": 10.2,
+        "p95": 13.8,
+        "max": 14
+      },
+      "sound": {
+        "state": "running",
+        "running": true
+      }
+    }
+  ],
+  "inputProbes": [
+    {
+      "label": "first steps",
+      "a": 1030,
+      "b": 1041
+    },
+    {
+      "label": "after the collapse",
+      "a": 1017,
+      "b": 1030
+    },
+    {
+      "label": "after the shutter",
+      "a": 908,
+      "b": 944
+    },
+    {
+      "label": "after the charge",
+      "waitedForKnockS": 0.9,
+      "a": 1009,
+      "b": 991
+    },
+    {
+      "label": "back down after the escape",
+      "a": 998,
+      "b": 1013
+    },
+    {
+      "label": "retry 1",
+      "a": 1016,
+      "b": 1030
+    },
+    {
+      "label": "retry 2",
+      "a": 1023,
+      "b": 1030
+    },
+    {
+      "label": "retry 3",
+      "a": 1020,
+      "b": 1037
+    }
+  ],
+  "finished": "2026-12-03T23:44:23.141Z",
+  "pass": true
+}

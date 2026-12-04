@@ -1,0 +1,331 @@
+{
+  "summary": {
+    "revealAtS": 7.45,
+    "events": [
+      {
+        "t": 6.61,
+        "type": "voice-reveal"
+      },
+      {
+        "t": 6.61,
+        "type": "reveal-staging",
+        "note": true,
+        "breath": true,
+        "m": 12
+      },
+      {
+        "t": 22.8,
+        "type": "voice-retreat"
+      },
+      {
+        "t": 22.8,
+        "type": "reveal-staging-gone"
+      }
+    ],
+    "musicPeakRms": 0.1191,
+    "musicFirst200ms": [
+      0.0205,
+      0.1191
+    ],
+    "musicAfterHold": [
+      0,
+      0,
+      0
+    ],
+    "creaturePeakRms": 0.0002,
+    "duckLeftAtReveal": 5.65,
+    "duckLeftAt5s": 0.04,
+    "torchOnAnyTime": false,
+    "errors": []
+  },
+  "samples": [
+    {
+      "t": 0,
+      "m": 16,
+      "state": "den",
+      "music": 0.0024,
+      "creature": 0,
+      "duck": 0,
+      "torch": false
+    },
+    {
+      "t": 0.91,
+      "m": 15.8,
+      "state": "den",
+      "music": 0.0071,
+      "creature": 0,
+      "duck": 4.1,
+      "torch": false
+    },
+    {
+      "t": 1.72,
+      "m": 15.6,
+      "state": "den",
+      "music": 0.0169,
+      "creature": 0,
+      "duck": 3.25,
+      "torch": false
+    },
+    {
+      "t": 2.51,
+      "m": 15.4,
+      "state": "den",
+      "music": 0.0191,
+      "creature": 0,
+      "duck": 2.45,
+      "torch": false
+    },
+    {
+      "t": 3.33,
+      "m": 15.2,
+      "state": "den",
+      "music": 0,
+      "creature": 0,
+      "duck": 1.65,
+      "torch": false
+    },
+    {
+      "t": 4.13,
+      "m": 15,
+      "state": "den",
+      "music": 0,
+      "creature": 0,
+      "duck": 0.84,
+      "torch": false
+    },
+    {
+      "t": 4.94,
+      "m": 14.8,
+      "state": "den",
+      "music": 0,
+      "creature": 0,
+      "duck": 0.03,
+      "torch": false
+    },
+    {
+      "t": 5.77,
+      "m": 14.6,
+      "state": "den",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.37,
+      "torch": false
+    },
+    {
+      "t": 6.61,
+      "m": 14.4,
+      "state": "den",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.37,
+      "torch": false
+    },
+    {
+      "t": 7.45,
+      "m": 14.2,
+      "state": "reveal",
+      "music": 0.0205,
+      "creature": 0.0002,
+      "duck": 5.65,
+      "torch": false
+    },
+    {
+      "t": 8.27,
+      "m": 14,
+      "state": "reveal",
+      "music": 0.1191,
+      "creature": 0,
+      "duck": 4.83,
+      "torch": false
+    },
+    {
+      "t": 9.08,
+      "m": 13.8,
+      "state": "reveal",
+      "music": 0.0684,
+      "creature": 0,
+      "duck": 4.01,
+      "torch": false
+    },
+    {
+      "t": 9.89,
+      "m": 13.6,
+      "state": "reveal",
+      "music": 0.057,
+      "creature": 0,
+      "duck": 3.21,
+      "torch": false
+    },
+    {
+      "t": 10.69,
+      "m": 13.4,
+      "state": "reveal",
+      "music": 0.0562,
+      "creature": 0,
+      "duck": 2.4,
+      "torch": false
+    },
+    {
+      "t": 11.48,
+      "m": 13.2,
+      "state": "reveal",
+      "music": 0.0135,
+      "creature": 0,
+      "duck": 1.61,
+      "torch": false
+    },
+    {
+      "t": 12.26,
+      "m": 13,
+      "state": "reveal",
+      "music": 0.0117,
+      "creature": 0,
+      "duck": 0.82,
+      "torch": false
+    },
+    {
+      "t": 13.04,
+      "m": 12.8,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0,
+      "duck": 0.04,
+      "torch": false
+    },
+    {
+      "t": 13.8,
+      "m": 12.6,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 14.58,
+      "m": 12.4,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 15.29,
+      "m": 12.2,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 15.62,
+      "m": 12,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 16.27,
+      "m": 11.8,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 16.92,
+      "m": 11.6,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 17.57,
+      "m": 11.4,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0001,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 18.22,
+      "m": 11.2,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0002,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 18.87,
+      "m": 11,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0001,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 19.52,
+      "m": 10.8,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0001,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 20.19,
+      "m": 10.6,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0002,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 20.85,
+      "m": 10.4,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0007,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 21.51,
+      "m": 10.2,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0006,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 22.16,
+      "m": 10,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0002,
+      "duck": -0.35,
+      "torch": false
+    },
+    {
+      "t": 22.8,
+      "m": 9.8,
+      "state": "reveal",
+      "music": 0,
+      "creature": 0.0002,
+      "duck": -0.35,
+      "torch": false
+    }
+  ]
+}
