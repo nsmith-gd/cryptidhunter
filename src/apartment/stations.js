@@ -40,7 +40,7 @@ const M = (() => {
   make('wood', '#6a4a28'); make('woodDark', '#3a2814'); make('laminate', '#8a88a8'); make('steel', '#5a5ab0', 'metal');
   make('steelDark', '#2a1a6a', 'metal'); make('beige', '#c8a888'); make('lavender', '#b0a8e0'); make('plastic', '#141a40');
   make('fabric', '#1f3590'); make('fabricDark', '#141a40'); make('cardboard', '#a07a48'); make('cardDark', '#6a4a28');
-  make('rubber', '#141a40'); make('door', '#b0a8e0'); make('doorFrame', '#c8a888'); make('olive', '#8a8a40'); make('peg', '#6a4a28'); make('doorPanel', '#5a5ab0');
+  make('rubber', '#141a40'); make('door', '#b0a8e0'); make('doorFrame', '#c8a888'); make('olive', '#8a8a40'); make('peg', '#c8a868'); make('doorPanel', '#5a5ab0');
   c.screen = lookMaterial({ kind: 'emitter', color: '#8090d0' });
   c.screenLine = lookMaterial({ kind: 'emitter', color: '#d8e4ff' });
   c.bulb = lookMaterial({ kind: 'emitter', color: '#f0b040' });
@@ -90,7 +90,7 @@ export function buildCaseBoard() {
 }
 
 /** The desk computer: desk at 0.75 m, pedestal, a chunky CRT with a cold glowing screen, a warm gooseneck lamp, a chair. */
-export function buildComputerDesk({ lights = true } = {}) {
+export function buildComputerDesk({ lights = true, lamp = true } = {}) {
   const S = STATION_SIZES.desk, g = group('computer', 'Computer · Shop', [S.w, 1.3, S.d + 0.5], [0, EYE, S.d + 1.5]);
   const z0 = S.d / 2 + 0.02;   // desk centre, a hand off the wall
   g.add(box(S.w, 0.03, S.d, M.wood, 0, S.top - 0.015, z0));
@@ -110,21 +110,26 @@ export function buildComputerDesk({ lights = true } = {}) {
   g.add(box(0.44, 0.025, 0.15, M.lavender, -0.18, S.top + 0.012, 0.5, { b: 0.008 }));   // keyboard
   g.add(box(0.07, 0.025, 0.11, M.lavender, 0.12, S.top + 0.012, 0.5, { b: 0.01 }));     // mouse
   g.add(cyl(0.04, 0.036, 0.1, M.red, 0.34, S.top + 0.05, 0.45, { seg: 8 }));            // mug
-  for (let i = 0; i < 3; i++) g.add(box(0.22, 0.02, 0.3, i === 1 ? M.paperDim : M.paper, 0.32, S.top + 0.01 + i * 0.02, 0.22, { b: 0.002, ry: (i - 1) * 0.12 }));   // papers
+  for (let i = 0; i < 3; i++) g.add(box(0.22, 0.02, 0.3, i === 1 ? M.paperDim : M.paper, 0.25, S.top + 0.01 + i * 0.02, 0.22, { b: 0.002, ry: (i - 1) * 0.12 }));   // papers
   // Gooseneck lamp: base, a bent arm, a warm head.
+  // (lamp: false when the room brings its own desk lamp: the spare room's red anglepoise from the look board.)
   const lx = 0.5, lz = 0.12;
-  g.add(cyl(0.07, 0.08, 0.025, M.plastic, lx, S.top + 0.012, lz, { seg: 10 }));
-  g.add(box(0.02, 0.38, 0.02, M.plastic, lx, S.top + 0.2, lz, { b: 0.004 }));
-  g.add(box(0.02, 0.22, 0.02, M.plastic, lx - 0.08, S.top + 0.43, lz + 0.05, { b: 0.004, rz: 1.0 }));
-  const head = cyl(0.03, 0.07, 0.1, M.plastic, lx - 0.17, S.top + 0.48, lz + 0.09, { seg: 10, rz: 0.5 });
-  g.add(head, cyl(0.03, 0.03, 0.01, M.bulb, lx - 0.2, S.top + 0.43, lz + 0.09, { seg: 8, rz: 0.5 }));
-  if (lights) {
+  if (lamp) g.add(cyl(0.07, 0.08, 0.025, M.plastic, lx, S.top + 0.012, lz, { seg: 10 }));
+  if (lamp) {
+    g.add(box(0.02, 0.38, 0.02, M.plastic, lx, S.top + 0.2, lz, { b: 0.004 }));
+    g.add(box(0.02, 0.22, 0.02, M.plastic, lx - 0.08, S.top + 0.43, lz + 0.05, { b: 0.004, rz: 1.0 }));
+    const head = cyl(0.03, 0.07, 0.1, M.plastic, lx - 0.17, S.top + 0.48, lz + 0.09, { seg: 10, rz: 0.5 });
+    g.add(head, cyl(0.03, 0.03, 0.01, M.bulb, lx - 0.2, S.top + 0.43, lz + 0.09, { seg: 8, rz: 0.5 }));
+  }
+  if (lights && lamp) {
     const warm = new THREE.SpotLight('#f0b040', 6, 3, 0.7, 0.4, 2); warm.name = 'desk:lamp';
     warm.position.set(lx - 0.2, S.top + 0.42, lz + 0.1); warm.target.position.set(0.1, S.top, 0.4); g.add(warm, warm.target);
-    const glow = new THREE.PointLight('#8090d0', 1.6, 2.2, 2); glow.name = 'desk:crt-glow'; glow.position.set(-0.18, S.top + 0.24, 0.55); g.add(glow);
   }
-  // Office chair, pulled out and turned a little: five-star base, gas lift, seat at 0.46 m, back.
-  const ch = new THREE.Group(); ch.name = 'desk:chair'; ch.position.set(-0.5, 0, S.d + 0.5); ch.rotation.y = 0.9;
+  if (lights) {
+    const glow = new THREE.PointLight('#5a5ab0', 0.5, 1.6, 2); glow.name = 'desk:crt-glow'; glow.position.set(-0.18, S.top + 0.24, 0.55); g.add(glow);
+  }
+  // Office chair: five-star base, gas lift, seat at 0.46 m, back.
+  const ch = new THREE.Group(); ch.name = 'desk:chair'; ch.position.set(0.12, 0, S.d + 0.22); ch.rotation.y = 0.3;   // tucked in, turned a little: you look over it at the screen
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; ch.add(box(0.3, 0.03, 0.04, M.plastic, Math.cos(a) * 0.15, 0.06, Math.sin(a) * 0.15, { b: 0.006, ry: -a })); }
   ch.add(cyl(0.025, 0.025, 0.36, M.steelDark, 0, 0.26, 0, { seg: 8 }));
   ch.add(box(0.48, 0.07, 0.46, M.fabric, 0, 0.46, 0, { b: 0.025 }));
@@ -135,7 +140,7 @@ export function buildComputerDesk({ lights = true } = {}) {
 }
 
 /** Steel shelf unit of hand-me-down gear and boxes, and a folding packing table with an open pack and kit. */
-export function buildShelfAndPack() {
+export function buildShelfAndPack({ lights = true } = {}) {
   const S = STATION_SIZES.shelf, P = STATION_SIZES.packTable, g = group('shelf', 'Shelf · Pack', [S.w + 0.2 + P.w, S.h, 0.6], [0.55, EYE, 1.9]);
   const sx = -0.5, sz = S.d / 2 + 0.02;
   for (const x of [-S.w / 2, S.w / 2]) for (const z of [-S.d / 2, S.d / 2]) g.add(box(0.035, S.h, 0.035, M.steel, sx + x, S.h / 2, sz + z, { b: 0.006 }));
@@ -173,6 +178,9 @@ export function buildShelfAndPack() {
   g.add(cyl(0.02, 0.025, 0.18, M.plastic, tx + 0.2, P.top + 0.015, tz + 0.05, { seg: 8, rz: Math.PI / 2 }));   // flashlight lying down
   g.add(box(0.18, 0.06, 0.14, M.paperDim, tx + 0.3, P.top + 0.03, tz - 0.12, { b: 0.01 }));   // the lunch bag
   g.add(box(0.12, 0.08, 0.07, M.plastic, tx + 0.06, P.top + 0.04, tz + 0.15, { b: 0.012 }));   // the camera
+  // A battery lantern at the table's far end: this corner's own small warm practical.
+  g.add(box(0.09, 0.025, 0.09, M.plastic, tx + 0.4, P.top + 0.012, tz + 0.12, { b: 0.006 }), box(0.07, 0.11, 0.07, M.bulb, tx + 0.4, P.top + 0.08, tz + 0.12, { b: 0.01 }), box(0.09, 0.02, 0.09, M.plastic, tx + 0.4, P.top + 0.145, tz + 0.12, { b: 0.006 }));
+  if (lights) { const l = new THREE.PointLight('#c89a20', 0.5, 1.8, 2); l.name = 'pack:lantern'; l.position.set(tx + 0.4, P.top + 0.2, tz + 0.2); g.add(l); }
   return g;
 }
 
@@ -203,7 +211,7 @@ export function buildBench({ lights = true } = {}) {
   // Clamp lamp on the pegboard's top edge, aimed down at the bench.
   g.add(box(0.05, 0.06, 0.06, M.steelDark, 0.5, 1.72, 0.04, { b: 0.008 }));
   g.add(cyl(0.035, 0.09, 0.12, M.steelDark, 0.45, 1.66, 0.14, { seg: 10, rx: 0.9 }), cyl(0.03, 0.03, 0.01, M.bulb, 0.45, 1.62, 0.18, { seg: 8, rx: 0.9 }));
-  if (lights) { const l = new THREE.SpotLight('#f0b040', 8, 3, 0.75, 0.4, 2); l.name = 'bench:lamp'; l.position.set(0.45, 1.6, 0.2); l.target.position.set(0.1, S.top, z0); g.add(l, l.target); }
+  if (lights) { const l = new THREE.SpotLight('#f0b040', 2.2, 2.6, 0.9, 0.45, 2); l.name = 'bench:lamp'; l.castShadow = true; l.shadow.mapSize.set(512, 512); l.position.set(0.45, 1.62, 0.26); l.target.position.set(-0.1, 1.05, 0.05); g.add(l, l.target); }
   return g;
 }
 

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { LOOK, LookPost, lightRig, lookMaterial, emitterLinear } from '../art/look.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { APARTMENT, buildSpareRoomCorner } from '../apartment/apartmentLook.js';
+import { buildCaseBoard, buildComputerDesk, buildShelfAndPack, buildBench, buildDoor } from '../apartment/stations.js';   // #305
 import { installCrashGuard } from '../core/crashGuard.js';
 import { backToMenuLink } from '../menu.js';
 import { addBuildStamp } from '../buildStamp.js';
@@ -39,73 +39,31 @@ scene.add(room);
 const { lamp: lampLight, street, spill, sky } = room.userData.lights;
 const parts = room.userData.parts, B = room.userData.bounds;
 
-// ---- station blockouts (greybox: flat look materials, chamfered boxes) -------------------------------------
-const grey = (hex) => lookMaterial({ color: hex });
-const box = (w, h, d, mat, x, y, z, parent = room) => {
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 1, Math.min(0.01, w / 4, h / 4, d / 4)), mat);
-  m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
-};
-const G = { light: grey('#8a8898'), mid: grey('#66646e'), dark: grey('#46444e'), warm: grey('#8e6c40'), wood: grey('#74502e') };
+// ---- the five stations (#305: src/apartment/stations.js) -----------------------------------------------------------
+// Greybox blockouts that read by silhouette at 540 rows from the doorway and from 1.5 m. They replace the look
+// board's own desk, corkboard and shelf; its red anglepoise stays (it is the room's key light), so the computer
+// desk comes without a lamp of its own.
+for (const k of ['desk', 'board', 'shelf']) parts[k].visible = false;
+const S5 = { board: buildCaseBoard(), computer: buildComputerDesk({ lamp: false }), shelf: buildShelfAndPack(), bench: buildBench(), door: buildDoor() };
+const WALL = 0.06;   // the walls are 12 cm thick, centred on the room's bounds
+const put = (g, x, z, ry) => { g.position.set(x, 0, z); g.rotation.y = ry; room.add(g); g.updateMatrixWorld(true); return g; };
+put(S5.board, -0.55, B.z1 - WALL, Math.PI);                  // back wall, over the desk, at eye level
+put(S5.computer, -0.55, B.z1 - WALL, Math.PI);               // back wall, under the board (the window is to its right)
+put(S5.shelf, B.x0 + WALL, -0.55, Math.PI / 2);              // left wall: the shelf unit, then the packing table towards the door
+put(S5.bench, B.x1 - WALL, -1.0, -Math.PI / 2);              // right wall
+put(S5.door, 0.75, B.z0 + WALL, 0);                          // front wall: out to the hall
 const stations = [];
-const station = (n, name, sub, anchor) => stations.push({ n, name, sub, anchor: new THREE.Vector3(...anchor) });
-
-// 1 · Case board: the corkboard over the desk (from #303); the label sits above it.
-const bp = parts.board.position;
-station(1, 'Case board', 'pin evidence, plan the hunt', [bp.x, bp.y + 0.55, bp.z - 0.1]);
-
-// 2 · Desk + computer: monitor on a stand, keyboard, tower under the desk, a chair.
-const dp = parts.desk.position;
-const screen = box(0.52, 0.32, 0.035, G.dark, dp.x + 0.25, 1.03, dp.z + 0.18);
-const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.27), lookMaterial({ kind: 'emitter', color: '#2a3a8a' }));
-glow.position.set(screen.position.x, screen.position.y, screen.position.z - 0.019); glow.rotation.y = Math.PI; room.add(glow);
-box(0.05, 0.14, 0.05, G.dark, dp.x + 0.25, 0.82, dp.z + 0.2); box(0.2, 0.015, 0.14, G.dark, dp.x + 0.25, 0.762, dp.z + 0.2);
-box(0.42, 0.02, 0.14, G.mid, dp.x + 0.2, 0.765, dp.z - 0.1);
-box(0.19, 0.42, 0.42, G.dark, dp.x + 0.45, 0.21, dp.z + 0.05);
-const chair = new THREE.Group(); chair.position.set(dp.x + 0.15, 0, dp.z - 0.6); chair.rotation.y = 0.25; room.add(chair);
-box(0.45, 0.06, 0.45, G.mid, 0, 0.47, 0, chair); box(0.45, 0.5, 0.05, G.mid, 0, 0.78, -0.2, chair); box(0.05, 0.44, 0.05, G.dark, 0, 0.22, 0, chair);
-const screenLight = new THREE.PointLight('#5a5ab0', 0.25, 1.3, 2); screenLight.position.set(screen.position.x, 1.0, screen.position.z - 0.3); room.add(screenLight);
-station(2, 'Desk + computer', 'research, the map, email', [dp.x + 0.25, 1.32, dp.z - 0.05]);
-
-// 3 · Storage shelf (from #303) + packing table along the left wall.
-const sp = parts.shelf.position;
-const pack = new THREE.Group(); pack.position.set(B.x0 + 0.42, 0, sp.z - 1.25); room.add(pack);
-box(0.7, 0.04, 1.2, G.wood, 0, 0.88, 0, pack);
-for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.05, 0.86, 0.05, G.dark, sx * 0.3, 0.43, sz * 0.55, pack);
-box(0.66, 0.03, 1.1, G.dark, 0, 0.25, 0, pack);
-box(0.4, 0.26, 0.34, G.warm, 0.02, 1.03, 0.2, pack);                       // an open box being packed
-box(0.08, 0.05, 0.08, G.light, -0.05, 0.925, -0.3, pack);                   // tape roll
-box(0.3, 0.2, 0.3, G.warm, 0, 0.38, -0.25, pack);                           // flat-packed boxes underneath
-// A battery lantern on the packing table: the station's own small warm practical (the room's front half has no other light).
-const lantern = box(0.1, 0.16, 0.1, lookMaterial({ kind: 'emitter', color: P.sodiumMid.hex }), 0.1, 0.98, -0.35, pack);
-const lanternLight = new THREE.PointLight(P.sodiumMid.hex, 0.4, 1.6, 2); lanternLight.position.set(0.15, 1.15, -0.35); pack.add(lanternLight);
-station(3, 'Shelf + packing table', 'store finds, pack the kit', [B.x0 + 0.45, 1.75, sp.z - 0.55]);
-
-// 4 · Gear bench on the right wall: a low bench, a pegboard, gear blocks (camera, flashlight, pack, boots).
-const bench = new THREE.Group(); bench.position.set(B.x1 - 0.3, 0, -1.0); room.add(bench);
-box(0.42, 0.04, 1.4, G.wood, 0, 0.45, 0, bench);
-for (const sz of [-1, 1]) box(0.38, 0.43, 0.04, G.dark, 0, 0.215, sz * 0.66, bench);
-box(0.02, 0.7, 1.2, G.mid, 0.2, 1.35, 0, bench);                             // pegboard
-box(0.16, 0.11, 0.1, G.dark, -0.02, 0.53, -0.4, bench);                       // camera
-const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 8), G.light); fl.rotation.x = Math.PI / 2; fl.position.set(-0.05, 0.5, -0.1); bench.add(fl);
-box(0.3, 0.42, 0.22, G.warm, 0, 0.68, 0.35, bench);                           // backpack
-box(0.12, 0.14, 0.28, G.dark, -0.08, 0.07, 0.25, bench); box(0.12, 0.14, 0.28, G.dark, -0.08, 0.07, 0.42, bench);   // boots
-for (const z of [-0.4, -0.15, 0.1]) box(0.05, 0.03, 0.03, G.light, 0.17, 1.5, z, bench);   // pegs
-// A clamp work light on the pegboard, aimed down at the bench: the gear bench's practical.
-box(0.08, 0.1, 0.1, G.dark, 0.12, 1.75, -0.55, bench);
-const clamp = new THREE.SpotLight(P.practicalWarm.hex, 2.2, 2.2, THREE.MathUtils.degToRad(45), 0.5, 2); clamp.position.set(B.x1 - 0.2, 1.7, -1.55); clamp.target.position.set(B.x1 - 0.4, 0.45, -0.95); clamp.castShadow = true; room.add(clamp, clamp.target);
-station(4, 'Gear bench', 'charge, swap and load gear', [B.x1 - 0.35, 1.9, -1.0]);
-
-// 5 · Front door (departure) on the front wall.
-const doorX = 0.75, dz = B.z0 + 0.065;
-const doorMat = grey('#6a5048');
-box(0.82, 2.03, 0.045, doorMat, doorX, 1.015, dz);
-for (const [w, h, x, y] of [[0.07, 2.1, doorX - 0.45, 1.05], [0.07, 2.1, doorX + 0.45, 1.05], [0.97, 0.07, doorX, 2.1]]) box(w, h, 0.03, grey(P.beigePainted.hex), x, y, dz + 0.01);
-const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), lookMaterial({ kind: 'metal', color: '#b0aac0' })); knob.position.set(doorX - 0.32, 1.0, dz + 0.05); room.add(knob);
-box(0.6, 0.02, 0.4, grey('#46444e'), doorX, 0.01, dz + 0.3);                // mat
-const hall = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.02), lookMaterial({ kind: 'emitter', color: P.sodiumDark.hex }));   // hall light under the door
-hall.position.set(doorX, 0.012, dz + 0.03); room.add(hall);
-const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.position.set(doorX, 0.1, dz + 0.25); room.add(hallLight);   // the hall light under the door, on the floor
-station(5, 'Front door', 'head out: departure', [doorX, 2.35, dz + 0.15]);
+const local = (g, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);
+const station = (n, name, sub, key, anchor) => stations.push({ n, name, sub, key, group: S5[key], anchor });
+station(1, 'Case board', 'pin evidence, plan the hunt', 'board', local(S5.board, 0, 2.15, 0.1));
+station(2, 'Desk + computer', 'research, the map, email', 'computer', local(S5.computer, -0.25, 1.32, 0.45));
+station(3, 'Shelf + packing table', 'store finds, pack the kit', 'shelf', local(S5.shelf, 0.05, 2.0, 0.3));
+station(4, 'Gear bench', 'charge, swap and load gear', 'bench', local(S5.bench, 0, 2.0, 0.3));
+station(5, 'Front door', 'head out: departure', 'door', local(S5.door, 0, 2.35, 0.15));
+// The hall light under the door: a warm sliver on the floor (the door's own practical).
+const hall = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.02), lookMaterial({ kind: 'emitter', color: P.sodiumDark.hex }));
+hall.position.copy(local(S5.door, 0, 0.012, 0.03)); hall.rotation.x = -Math.PI / 2; room.add(hall);
+const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.position.copy(local(S5.door, 0, 0.1, 0.25)); room.add(hallLight);
 
 // ---- floating labels: canvas sprites, emitter-matched so they land on their hex through the post ---------------
 const labels = new THREE.Group(); labels.name = 'station-labels'; scene.add(labels);
@@ -178,6 +136,17 @@ const CAMS = {
 };
 let yaw = 0, pitch = 0;
 const pos = new THREE.Vector3();
+// #305 Close-ups: stand where each station says (1.5 m out, eye 1.6 m) and look at it.
+const LOOK_AT = { board: [0, 1.5, 0], computer: [0, 0.95, 0.3], shelf: [0.05, 1.0, 0.25], bench: [0, 1.1, 0.3], door: [-0.35, 1.15, 0] };
+const closeups = stations.map((s) => ({ key: s.key, name: s.name }));
+function closeup(key) {
+  const st = stations.find((s) => s.key === key); if (!st) return null;
+  const e = local(st.group, ...st.group.userData.eye), t = local(st.group, ...LOOK_AT[key]);
+  pos.set(THREE.MathUtils.clamp(e.x, B.x0 + 0.31, B.x1 - 0.31), APARTMENT.eye, THREE.MathUtils.clamp(e.z, B.z0 + 0.31, B.z1 - 0.31));
+  const dx = t.x - pos.x, dz2 = t.z - pos.z;
+  yaw = Math.atan2(-dx, -dz2); pitch = Math.atan2(t.y - APARTMENT.eye, Math.hypot(dx, dz2)); state.cam = 0; syncPanel();
+  return { key, at: [+pos.x.toFixed(2), +pos.z.toFixed(2)], distance: +Math.hypot(dx, dz2).toFixed(2) };
+}
 function setCam(n) {
   const c = CAMS[n]; if (!c) return;
   state.cam = n;
@@ -200,8 +169,9 @@ css.textContent = `
 document.head.append(css);
 const panel = document.createElement('div'); panel.id = 'ap-panel';
 const slider = (id, label, min, max, step) => `${label} <input id="${id}" type="range" min="${min}" max="${max}" step="${step}"> <span id="${id}-v"></span><br>`;
-panel.innerHTML = `<b>SPARE ROOM GYM</b> (#304 greybox)<br>
+panel.innerHTML = `<b>SPARE ROOM GYM</b> (#304 greybox, #305 stations)<br>
 Camera <button data-cam="1">1</button><button data-cam="2">2</button><button data-cam="3">3</button><button data-cam="4">4</button><br>
+Walk up to (1.5 m) ${stations.map((s) => `<button data-near="${s.key}">${s.n}</button>`).join('')}<br>
 <b>Desk lamp</b><br>${slider('ap-k', 'Warmth K', 1800, 4500, 50)}${slider('ap-lamp', 'Intensity', 0, 20, 0.5)}
 Window <button data-win="night">night</button><button data-win="dusk">dusk</button><br>
 ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">360</button><button data-rows="540">540</button><button data-rows="720">720</button><br>
@@ -209,7 +179,7 @@ ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">3
 ${slider('ap-fog', 'Fog', 0, 0.1, 0.005)}<button id="ap-capture">Capture PNG</button> <a id="ap-dl" style="color:#5aa0ff"></a>`;
 const readEl = document.createElement('div'); readEl.id = 'ap-read';
 const help = document.createElement('div'); help.id = 'ap-help';
-help.textContent = '1-4 cameras · N night/dusk · P pixel filter · L labels · click to look, WASD to walk (Shift: faster)';
+help.textContent = '1-4 cameras · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · click to look, WASD to walk (Shift: faster)';
 if (!clean) {
   document.body.append(panel, readEl, help, backToMenuLink({ href: '../' }));
   addBuildStamp({ corner: { left: '8px', bottom: '22px' } });
@@ -218,6 +188,7 @@ const $ = (id) => panel.querySelector(`#${id}`);
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.cam) { setCam(Number(b.dataset.cam)); return; }
+  if (b.dataset.near) { closeup(b.dataset.near); return; }
   if (b.dataset.win) state.window = b.dataset.win;
   if (b.dataset.rows) state.rows = Number(b.dataset.rows);
   if (b.id === 'ap-capture') { capture(); return; }
@@ -281,5 +252,5 @@ function frame() {
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__apt = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, room, pos, kelvinColor,
+window.__apt = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, kelvinColor,
   get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get info() { return { ...renderer.info.render }; }, ready: true };
