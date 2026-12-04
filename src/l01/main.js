@@ -92,6 +92,7 @@ addEventListener('unhandledrejection', (e) => crash(e.reason ?? 'Unhandled promi
 // Test only (#192): ?crash=N throws inside the frame loop N seconds after the hunt starts.
 const CRASH_AT = new URLSearchParams(location.search).has('crash') ? Number(new URLSearchParams(location.search).get('crash')) || 10 : null;
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
+import { mountRoomBackdrop } from '../apartment/roomBackdrop.js';   // #306 the spare room behind the home screen
 import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 import { resumeSpot, placeName, RESUME, THREAT_STATES } from './resume.js';   // #252 Continue puts you back where you were   // the New Career premise cards (#177)
@@ -1008,12 +1009,19 @@ function dismissDebrief(how) {
 // if Level 1 isn't cleared yet, otherwise a new $25 trip). Purchases persist in the career (the real
 // save, or the play/gym session fixture).
 const campScreen = screen('l01-camp');
+let campRoom = null;
 function openCamp(freeRetry) {
   pinMenuLinkTop();
   endScreen.classList.add('hidden');
+  // #306 The trip is over: the tunnels stop drawing, and the spare room (the gym's room, slow live view) fills the
+  // screen behind the panel. Leaving reloads the page, so nothing needs restoring.
+  if (!campRoom) {
+    try { renderer.setAnimationLoop(null); renderer.domElement.style.visibility = 'hidden'; } catch { /* keep going */ }
+    try { campRoom = mountRoomBackdrop({ id: 'l01-camp-room', zIndex: 5 }); } catch (e) { console.warn('home screen: no room render', e); }
+  }
   const goLabel = freeRetry ? 'Go back down (free retry)' : `Go back down (trip ${formatCAD(L01.tripCents)})`;
   const draw = (note = '') => {
-    campScreen.innerHTML = renderCamp({ state: career.s, cash: career.ledger.cash, note, goLabel });
+    campScreen.innerHTML = renderCamp({ state: career.s, cash: career.ledger.cash, note, goLabel, credibility: camp?.state?.research?.credibility ?? 0 });
     campScreen.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = (e) => {
       e.stopPropagation();
       const res = campBuy(career.ledger, career.s, b.dataset.buy);
@@ -1517,6 +1525,6 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
 
