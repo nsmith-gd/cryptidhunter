@@ -17,7 +17,7 @@ SR = 44100
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 AUDIO = os.path.join(ROOT, 'public', 'audio', 'l01')
 OUT = os.path.join(ROOT, 'docs', 'audio', 'footsteps-review')
-MEDIA = os.path.join(ROOT, '.ballast', 'media', 't265')
+MEDIA = os.path.join(ROOT, '.ballast', 'media', os.environ.get('MEDIA_TASK', 't265'))
 GAITS = {'walk': (1.05, 2.0, 0.5), 'sprint': (1.35, 3.7, 0.7), 'crouch': (0.75, 1.0, 0.8)}   # stride m, speed m/s, gain
 FILES = [f'concrete-{i:02d}' for i in range(1, 6)]
 

@@ -12,7 +12,7 @@ import { Settings } from './settings/settings.js';
 import { showSettingsPanel } from './settings/settingsPanel.js';
 import { mountTitleBackdrop, paintLogo } from './ui/titleArt.js';
 import { SoundPlayer, SOUND } from './l01/soundPlayer.js';   // #254 the title sound bed
-import { TitleBed } from './l01/titleBed.js';   // #255 the stair mouth under Riverdale Park
+import { TitleBed, applyTitleVolumes } from './l01/titleBed.js';   // #255 the stair mouth under Riverdale Park
 
 export const MENU_ITEMS = {
   // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
@@ -24,6 +24,7 @@ export const MENU_ITEMS = {
     { id: 'gym-creature', href: 'gyms/creature.html', label: 'Creature gym', sub: 'look at the tunnel monster designs up close' },
     { id: 'gym-audio', href: 'gyms/audio-l01.html', label: 'Level 1 listening page', sub: 'hear each tunnel sound and its free candidates' },
     { id: 'gym-tunnel-look', href: 'gyms/tunnel-look.html', label: 'Tunnel look gym', sub: 'the Level 1 tunnel lit through the look kit: before/after, light and post controls' },
+    { id: 'gym-apartment', href: 'gyms/apartment.html', label: 'Spare room gym', sub: 'the Toronto apartment greybox: walk the five stations, lamp, window and post controls' },
     { id: 'gym-save', href: 'gyms/save.html', label: 'Save gym', sub: 'the career save file and its kept copy; crash-test the tunnel' },
     { id: 'gym-outdoor', href: './?outdoor', label: 'Outdoor prototype', sub: 'the older Pine Hollow night hunt (Bigfoot) and its shop' },
   ],
@@ -162,14 +163,11 @@ export function showMainMenu() {
 function titleSound(settings) {
   const sound = new SoundPlayer({ base: `${import.meta.env?.BASE_URL ?? './'}audio/l01/` });
   const bed = new TitleBed({ sound });
-  settings.onChange((st) => {
-    sound.setVolume('master', SOUND.master * (st.masterVolume ?? 1));
-    sound.setVolume('music', SOUND.buses.music * (st.musicVolume ?? 1));
-  });
+  settings.onChange((st) => applyTitleVolumes(sound, st, SOUND));   // #264 the same rule the tests check
   const wake = () => { if (sound.unlock()) bed.start(); };
   for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, wake, { capture: true });
   // #273 Coming back from the tunnels (Quit to title) the browser usually lets sound start at once: bring the bed
-  // back in (it fades up over 3 s) without waiting for a key. If it doesn't, the first key or click does it.
+  // back in (it fades up over 2 s, #264) without waiting for a key. If it doesn't, the first key or click does it.
   try { sound.unlock(); sound.whenReady((c) => { const go = () => { if (c.state === 'running') bed.start(); }; go(); c.addEventListener?.('statechange', go); }); } catch { /* no audio */ }
   let leaving = false;
   return {
