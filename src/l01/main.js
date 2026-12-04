@@ -1,5 +1,6 @@
 import { scareSounds } from './scareSounds.js';
 import { ceiling } from './oneShotCeiling.js';
+import { FearAudio } from './fearSounds.js';   // #301 hear your fear: heartbeat, breathing, band cues
 import { RevealStaging } from './revealStaging.js';
 import * as THREE from 'three';
 import { Input } from '../input.js';
@@ -337,6 +338,9 @@ const footsteps = new Footsteps({ ctx: () => sound.ctx, dest: () => sound.out('e
 let stairBox = null, footstepLine = '-';
 // #212 Tension: the fear-driven dread drone, the cave-in at the stair, and deliberate silences.
 const tension = new Tension({ sound, rumble: () => audio.rumble() });
+// #301 Hear your fear: a heartbeat from the uneasy band up, your own breathing (settles in a light), a low sting
+// when fear moves up a band and an exhale back to calm. On the effects bus, under the creature's cues.
+const fearAudio = new FearAudio({ getCtx: () => sound.ctx, dest: () => sound.out('effects'), trim: (n, g) => g * ceiling.trim(n, g) });
 const footstepState = () => {
   const st = map.props.entrance?.stair;
   if (st && !stairBox) stairBox = new THREE.Box3().setFromObject(st).expandByScalar(0.35);
@@ -381,7 +385,7 @@ const audioDebug = q.get('audio') === 'debug' ? (() => {
   return (dt) => { if ((t -= dt) > 0) return; t = 0.25;
     const rows = sound.playing(), ctx = sound.ctx ? sound.ctx.state : 'waiting for a click or key';
     el.textContent = `AUDIO ${ctx} · ${rows.length} playing · drips ${ambience.dense ? 'dense' : 'normal'}\n` + 'pri cue/file                 bus       vol\n' +
-      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\n` + `landmarks by tunnel (#214)\n${areaSounds.lines()}\n${presence.lines()}\n${builds.line()}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
+      `footsteps ${footstepLine}\ntension   ${tension.line(fear.value)}\nyou       ${fearAudio.model.line()}\n` + `landmarks by tunnel (#214)\n${areaSounds.lines()}\n${presence.lines()}\n${builds.line()}\n` + rows.map((r) => `${String(r.priority).padStart(3)} ${(r.cue + '/' + r.file + (r.synth ? ' (synth)' : '')).padEnd(24)} ${r.bus.padEnd(9)} ${r.volume.toFixed(2)}`).join('\n'); };
 })() : null;
 // The tunnel creature (#123) on the shared cryptid framework: it rests in side chambers, creeps out
 // to vantage points ahead of you, lingers at the edge of the light (the photo opportunity, longer
@@ -399,6 +403,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'idle', 'exit', 'grate-open', 'left'].includes(type)) return;   // #293 idle; #297 exit, grate-open; #294 left
     const { cryptid, name, ...data } = d; void cryptid; void name;
     voice.event(type);   // #213 flinch / startled / reveal / gone: the creature's own sounds at its mesh
+    if (!['idle', 'showing', 'left', 'lure-hold', 'lured', 'emerging', 'bluff-warning'].includes(type)) fearAudio.duck();   // #301 your heart and breath sit under its sounds
     // #297 the drain grate: a clank as the lid swings up, a slam as it drops shut (quieter further off).
     if (type === 'grate-open' || type === 'drain') fx.play(type === 'drain' ? 'grate-slam' : 'grate-open', { gain: Math.max(0.15, 1 - (d.distance ?? 10) / 30) });
     log(`creature-${type}`, data);
@@ -532,6 +537,7 @@ const dropped = [];   // food knocked out of your pack by a swipe, on the floor 
 function onBluff(type, data) {
   if (type === 'bluff-warning') {
     audio.warn();   // #266 a low breath and a grunt, not a hiss
+    fearAudio.startle();   // #301 your heart jumps
     toast(data.trigger === 'cornered' ? 'It rears up with a low, rough breath: you have it cornered. Back away, or put your light on it.'
       : data.trigger === 'in its den' ? 'You\'ve walked into its den. It rears up out of the dark, breathing hard. Back away, or light it.'
         : 'A grunt in the dark, close. It rears up, eyes blazing. Back away, or put your light on it.', Math.max(2, data.seconds + 0.5));
@@ -1345,6 +1351,7 @@ function present(dt) {
     const pr = cellToWorld(PLACES.pumpRoom);
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
     tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); ceiling.setMix(tension.mix); }   // #266 the one-shot ceiling follows the beds
+  if (input.locked && !ended) { const cues = fearAudio.update(dt, { fear: fear.value, inLight: !!inPool }); for (const c of cues) log('fear-cue', { cue: c, fear: Math.round(fear.value) }); }   // #301
   audioDebug?.(dt);
   dripSources?.update(dt);   // #259 the drops fall and ring the puddles
   lampRow?.update(camera, livedIn?.lamps());
@@ -1500,7 +1507,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239

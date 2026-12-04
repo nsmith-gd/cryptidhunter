@@ -1,0 +1,234 @@
+{
+ "levels": {
+  "heartbeat-uneasy": -40.7,
+  "heartbeat-mid": -35.4,
+  "heartbeat-terrified": -30,
+  "breath-calm": -40.7,
+  "breath-terrified": -33.2,
+  "sting-up-to-uneasy": -2,
+  "sting-up-to-terrified": -3.1,
+  "exhale-back-to-calm": -10.1
+ },
+ "creatureCuesInPlay": {
+  "notices": -23,
+  "flinch": -23,
+  "edge": -23,
+  "cue:warn": -23,
+  "retreat": -25.8,
+  "gone": -23,
+  "cue:step": -28.4
+ },
+ "calmBed": -29,
+ "ceiling": -23,
+ "run": [
+  {
+   "t": 0,
+   "fear": 5,
+   "light": false,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 13/min depth 0.97 ×0.04",
+   "cues": []
+  },
+  {
+   "t": 2,
+   "fear": 5,
+   "light": false,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 13/min depth 0.97 ×0.04",
+   "cues": []
+  },
+  {
+   "t": 4,
+   "fear": 5,
+   "light": false,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 13/min depth 0.97 ×0.04",
+   "cues": []
+  },
+  {
+   "t": 6,
+   "fear": 12,
+   "light": false,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 14/min depth 0.93 ×0.04",
+   "cues": []
+  },
+  {
+   "t": 8,
+   "fear": 19,
+   "light": false,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 16/min depth 0.88 ×0.05",
+   "cues": []
+  },
+  {
+   "t": 10,
+   "fear": 27,
+   "light": false,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 17/min depth 0.84 ×0.05",
+   "cues": []
+  },
+  {
+   "t": 12,
+   "fear": 34,
+   "light": false,
+   "line": "fear band calm · heart 65 bpm ×0.01 · breath 19/min depth 0.80 ×0.06",
+   "cues": []
+  },
+  {
+   "t": 13.5,
+   "fear": 39,
+   "light": false,
+   "line": "fear band uneasy · heart 69 bpm ×0.02 · breath 20/min depth 0.76 ×0.06",
+   "cues": [
+    "sting:uneasy"
+   ]
+  },
+  {
+   "t": 14,
+   "fear": 41,
+   "light": false,
+   "line": "fear band uneasy · heart 71 bpm ×0.02 · breath 20/min depth 0.75 ×0.07",
+   "cues": []
+  },
+  {
+   "t": 16,
+   "fear": 48,
+   "light": false,
+   "line": "fear band uneasy · heart 77 bpm ×0.03 · breath 22/min depth 0.71 ×0.07",
+   "cues": []
+  },
+  {
+   "t": 18,
+   "fear": 55,
+   "light": false,
+   "line": "fear band uneasy · heart 84 bpm ×0.03 · breath 23/min depth 0.67 ×0.08",
+   "cues": []
+  },
+  {
+   "t": 20,
+   "fear": 63,
+   "light": false,
+   "line": "fear band uneasy · heart 90 bpm ×0.04 · breath 25/min depth 0.62 ×0.08",
+   "cues": []
+  },
+  {
+   "t": 22,
+   "fear": 70,
+   "light": false,
+   "line": "fear band uneasy · heart 97 bpm ×0.05 · breath 26/min depth 0.58 ×0.09",
+   "cues": []
+  },
+  {
+   "t": 23.2,
+   "fear": 74,
+   "light": false,
+   "line": "fear band terrified · heart 101 bpm ×0.05 · breath 27/min depth 0.56 ×0.09",
+   "cues": [
+    "sting:terrified"
+   ]
+  },
+  {
+   "t": 24,
+   "fear": 77,
+   "light": false,
+   "line": "fear band terrified · heart 103 bpm ×0.06 · breath 27/min depth 0.54 ×0.09",
+   "cues": []
+  },
+  {
+   "t": 26,
+   "fear": 84,
+   "light": false,
+   "line": "fear band terrified · heart 110 bpm ×0.06 · breath 29/min depth 0.49 ×0.10",
+   "cues": []
+  },
+  {
+   "t": 28,
+   "fear": 91,
+   "light": false,
+   "line": "fear band terrified · heart 139 bpm ×0.10 (jolt) · breath 30/min depth 0.45 ×0.10",
+   "cues": []
+  },
+  {
+   "t": 30,
+   "fear": 92,
+   "light": false,
+   "line": "fear band terrified · heart 130 bpm ×0.09 (jolt) · breath 30/min depth 0.45 ×0.10",
+   "cues": []
+  },
+  {
+   "t": 32,
+   "fear": 92,
+   "light": false,
+   "line": "fear band terrified · heart 121 bpm ×0.08 (jolt) · breath 30/min depth 0.45 ×0.10",
+   "cues": []
+  },
+  {
+   "t": 34,
+   "fear": 92,
+   "light": false,
+   "line": "fear band terrified · heart 117 bpm ×0.07 · breath 30/min depth 0.45 ×0.10",
+   "cues": []
+  },
+  {
+   "t": 36,
+   "fear": 92,
+   "light": true,
+   "line": "fear band terrified · heart 117 bpm ×0.07 · breath 30/min depth 0.47 ×0.10 (in light)",
+   "cues": []
+  },
+  {
+   "t": 38,
+   "fear": 74,
+   "light": true,
+   "line": "fear band terrified · heart 101 bpm ×0.05 · breath 16/min depth 0.87 ×0.05 (in light)",
+   "cues": []
+  },
+  {
+   "t": 40,
+   "fear": 56,
+   "light": true,
+   "line": "fear band uneasy · heart 84 bpm ×0.04 · breath 15/min depth 0.90 ×0.05 (in light)",
+   "cues": []
+  },
+  {
+   "t": 42,
+   "fear": 38,
+   "light": true,
+   "line": "fear band uneasy · heart 68 bpm ×0.02 · breath 14/min depth 0.93 ×0.04 (in light)",
+   "cues": []
+  },
+  {
+   "t": 42.8,
+   "fear": 31,
+   "light": true,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 14/min depth 0.94 ×0.04 (in light)",
+   "cues": [
+    "exhale"
+   ]
+  },
+  {
+   "t": 44,
+   "fear": 20,
+   "light": true,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 13/min depth 0.96 ×0.04 (in light)",
+   "cues": []
+  },
+  {
+   "t": 46,
+   "fear": 5,
+   "light": true,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 0.99 ×0.04 (in light)",
+   "cues": []
+  },
+  {
+   "t": 48,
+   "fear": 5,
+   "light": true,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 0.99 ×0.04 (in light)",
+   "cues": []
+  },
+  {
+   "t": 50,
+   "fear": 5,
+   "light": true,
+   "line": "fear band calm · heart 62 bpm ×0.00 · breath 12/min depth 0.99 ×0.04 (in light)",
+   "cues": []
+  }
+ ]
+}
