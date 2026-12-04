@@ -134,6 +134,13 @@ export const GUARANTEE = {
   grate: true,            // ...one of them at the streetlight grate
   restCap: 14,            // s: until the guarantee is met, no rest (scare, slip-away, bluff) is longer than this
   windowRange: [10, 25],  // m: a guaranteed window is close enough to photograph (and to scare) (#288: was 40)
+  // #295 Felt presence: between the reveal and the first window, once you've been this long in the dark
+  // (out of every lamp pool) it follows you, every run: footsteps behind, breathing on one side, eyes at the
+  // far end of your torch, ducking away if you beam it. Until then (in the dark) the first window waits.
+  firstStalkDark: 15,     // s in the dark
+  firstStalkWithin: 90,   // s after the reveal: past this the window no longer waits for it
+  stalkFelt: 8,           // s: a stalk this long (or one you glimpse) meets the guarantee; a shorter one is tried again
+  stalkLightHold: 6,      // s in lamp light before a stalk breaks off (passing through a pool doesn't end it)
   // #288 Each guaranteed window is due this long after the reveal (or the last window): if no vantage is in
   // range and in your line of sight by then, it comes out on a spot of floor in sight of you instead.
   deadline: 150,          // s
@@ -185,11 +192,12 @@ export const BLUFF = {
   torchOff: 3,            // s
   swipeEvery: 180,        // s: at most one swipe this often
   afterReveal: 30,        // s after the reveal before any charge
+  noChargeBefore: 180,    // #295 s into a run before any charge: the first 3 minutes are dread, not damage
   fearSpike: 35,          // fear added by a charge (a swipe adds the same)
   rest: 20,               // s it rests after a charge
 };
 // ?threat=fast (director test): shorter waits, and walking straight at it counts as cornering it.
-export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true };
+export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 0 };
 
 export const TUNNEL_PROFILE = makeProfile({
   id: 'tunnelMonster',
@@ -246,7 +254,7 @@ export function buildTunnelMonsterModel() {
       else if (charge) { a.position.set(s * 0.35, 0.35, -0.7); a.rotation.set(1.2, 0, 0); }
       else { a.position.set(s * 0.42, duck ? 0.3 : 0.42, -0.3); a.rotation.set(0.4, 0, 0); }
     });
-    const flare = warn || flinchR ? 1 : swipe ? 0.8 : charge ? 0.5 : 0;
+    const flare = warn || flinchR ? 1 : swipe ? 0.8 : charge ? 0.5 : state === 'stalk' ? 0.35 : 0;   // #295 stalking: two points of eyeshine down the tunnel
     for (const e of eyes) e.scale.setScalar(1 + 0.8 * flare);
     if (eyeMat) eyeMat.color.setHex(flare ? 0xfff0b0 : 0xffd27a);
   };
@@ -326,7 +334,7 @@ export function tunnelMonsterBrain(c) {
   // #200 the bluff charge -------------------------------------------------------------------------
   const B = () => c.bluff ?? BLUFF;
   c.ignored ??= 0; c.heeded ??= 0;
-  const canCharge = () => c.revealed && c.revealedAt != null && c.clock - c.revealedAt >= B().afterReveal;
+  const canCharge = () => c.revealed && c.revealedAt != null && c.clock - c.revealedAt >= B().afterReveal && c.clock >= (B().noChargeBefore ?? 0);
   const denAway = () => {
     const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
     const own = c.vantage?.den;
@@ -386,23 +394,28 @@ export function tunnelMonsterBrain(c) {
     return null;
   };
   const inDark = () => (c.tunnel?.darkTime?.() ?? 0) >= S().darkMin;
-  const tryStalk = () => {
-    if (!c.revealed || !inDark() || c.clock - (c.stalkEndAt ?? -1e9) < S().cooldown) return false;
+  const tryStalk = ({ force = false } = {}) => {
+    if (!c.revealed || !inDark() || (!force && c.clock - (c.stalkEndAt ?? -1e9) < S().cooldown)) return false;
     const { depth, dark } = dread();
     const chance = S().chance + S().depthChance * depth + S().darkChance * dark;
-    if (c.rand() >= chance) return false;
+    if (!force && c.rand() >= chance) return false;
     const spot = stalkSpot(); if (!spot) return false;
     c.agent.x = spot.x; c.agent.z = spot.z; c.agent.path = null;
     c.mesh.visible = true;
     const L = S().length;
     c.stalkLeft = L[0] + c.rand() * (L[1] - L[0]) + (c.threatFast ? 0 : S().depthLength * depth + S().darkLength * dark);
-    c.stalkGoalAt = -1; c.stalkFor = 0;
-    c.setState('stalk', 'following you in the dark');
-    log('stalk', { distance: +c.playerDistance.toFixed(1), depth: +depth.toFixed(2), dark: +dark.toFixed(2), length: +c.stalkLeft.toFixed(1) });
+    c.stalkGoalAt = -1; c.stalkFor = 0; c.stalkLit = 0;
+    c.setState('stalk', force ? 'following you in the dark (the first time, guaranteed)' : 'following you in the dark');
+    c.stalks = (c.stalks ?? 0) + 1;
+    log('stalk', { guaranteed: force, distance: +c.playerDistance.toFixed(1), depth: +depth.toFixed(2), dark: +dark.toFixed(2), length: +c.stalkLeft.toFixed(1) });
     return true;
   };
+  // #295 seconds you've been in the dark since the reveal ended (the dark before it doesn't count)
+  const darkSinceReveal = () => Math.min(c.tunnel?.darkTime?.() ?? 0, c.clock - (c.revealEndAt ?? c.revealedAt ?? c.clock));
+  const firstStalkOwed = () => c.revealed && !c.stalkFelt && c.windows === 0 && c.clock - (c.revealedAt ?? c.clock) < G.firstStalkWithin;
   const endStalk = (state, why, type, data = {}) => {
     c.stalkEndAt = c.clock;
+    if (c.stalkFor >= G.stalkFelt || type === 'stalk-glimpse') c.stalkFelt = true;   // #295 the guarantee is met once you could feel it
     const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
     const den = [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? nearestDen(c.agent);
     log(type, { distance: +c.playerDistance.toFixed(1), ...data });
@@ -522,7 +535,7 @@ export function tunnelMonsterBrain(c) {
         }
         if (c.revealLeft <= 0 || c.playerDistance < G.revealBolt) {
           c.mesh.userData.revealFlinch = false;
-          log('reveal-gone', { drivenOff: !!c.revealFlinched });
+          c.revealEndAt = c.clock; log('reveal-gone', { drivenOff: !!c.revealFlinched });
           goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
           // #227: no blink: it scuttles off behind the wheel in sight and drops out of view round the corner.
           const rest = forgiving() ? F.rest : T.rest;               // #188: the first window comes sooner
@@ -600,13 +613,20 @@ export function tunnelMonsterBrain(c) {
     seq('Hiding for good', when('scared off too often', () => c.scares >= T.maxScares && !owed() && (c.state === 'den' || c.state === 'hidden') && !c.mesh.visible),
       act('stay hidden', () => { if (c.state !== 'hidden') { c.setState('hidden', 'scared off for good'); c.mesh.visible = false; log('gone', { scares: c.scares }); } return RUN; })),
     // #198 Stalking: following you back along your route in the dark, 12-20 m behind.
+    // #295 The first stalk is owed and you've been ~15 s in the dark: it comes after you from wherever it is
+    // out of your sight (on its way home too), not only once it's back in its den.
+    seq('First stalk', when('a stalk is owed, you are in the dark', () => (c.state === 'withdraw' || c.state === 'den') && firstStalkOwed() && !c.lightLure
+      && darkSinceReveal() >= G.firstStalkDark && c.clock - (c.stalkEndAt ?? -1e9) > 3 && !(c.mesh.visible && seen())),
+      act('follow you', () => (tryStalk({ force: true }) ? RUN : FAIL))),
     seq('Stalking', when('stalking', () => c.state === 'stalk'),
       act('follow you in the dark', () => {
         c.stalkLeft -= c.dt; c.stalkFor += c.dt;
         // Caught: your view and your beam on it. It ducks away into the dark (a glimpse, not a scare).
         if (c.tunnel?.seenNow?.() && (pc().beamLevel ?? 0) > 0) return endStalk('duck', 'caught in your beam', 'stalk-glimpse', { after: +c.stalkFor.toFixed(1) });
         if (c.stalkLeft <= 0) return endStalk('withdraw', 'done following you', 'stalk-end', { after: +c.stalkFor.toFixed(1) });
-        if ((c.tunnel?.darkTime?.() ?? 0) <= 0 && c.stalkFor > 2) return endStalk('withdraw', 'you came into the light', 'stalk-end', { after: +c.stalkFor.toFixed(1), why: 'light' });
+        // #295 Light sends it off only once you stay in it (walking through one lamp pool doesn't).
+        c.stalkLit = (c.tunnel?.darkTime?.() ?? 0) <= 0 ? (c.stalkLit ?? 0) + c.dt : 0;
+        if (c.stalkLit > G.stalkLightHold && c.stalkFor > 2) return endStalk('withdraw', 'you came into the light', 'stalk-end', { after: +c.stalkFor.toFixed(1), why: 'light' });
         // Keep its distance: re-aim at the point on your route behind you twice a second. If you
         // stop, that point stops and so does it (and its footsteps).
         if (c.clock - c.stalkGoalAt > 0.5) {
@@ -783,6 +803,12 @@ export function tunnelMonsterBrain(c) {
       // #227 Never blink out in view: still in sight in its den, it drops down a drain first.
       if (c.mesh.visible) { if (seen()) return drain('into the drain by its den'); c.mesh.visible = false; }
       if (R() && !c.revealed) return RUN;   // nobody sees it before the pump room: the reveal is the first sighting
+      // #295 The first stalk, guaranteed: after the reveal and before the first window, ~15 s in the dark.
+      // While you're in the dark and it hasn't come yet, the first window waits for it.
+      if (firstStalkOwed() && !c.lightLure && inDark()) {
+        if (darkSinceReveal() < G.firstStalkDark) return RUN;
+        if (tryStalk({ force: true })) return RUN;
+      }
       // #198 In the dark, past the reveal: it may come after you instead (checked every 1.5 s).
       if ((c.stalkCheck = (c.stalkCheck ?? 0) - c.dt) <= 0) { c.stalkCheck = 1.5; if ((c.restLeft <= 0 || c.threatFast) && !c.lightLure && tryStalk()) return RUN; }
       // #288 A guaranteed window running late: stop resting and waiting; at the deadline, a floor spot in sight.
