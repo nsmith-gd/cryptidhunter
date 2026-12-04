@@ -22,7 +22,7 @@ GAITS = {
     # toe: toe level vs heel; slap: tunnel-slap level; length: s (impact + slap)
     'walk':   dict(folder='footsteps-walk',   n=5, level=0.70, heel_hz=(1800, 2600), thump=0.55, toe=(0.35, 0.5),  slap=0.22, length=(0.26, 0.32), toe_ms=(65, 85)),
     'sprint': dict(folder='footsteps-sprint', n=5, level=0.90, heel_hz=(1400, 2100), thump=0.85, toe=(0.45, 0.6),  slap=0.28, length=(0.24, 0.30), toe_ms=(55, 70)),
-    'crouch': dict(folder='footsteps-crouch', n=5, level=0.45, heel_hz=(1100, 1600), thump=0.35, toe=(0.25, 0.4),  slap=0.15, length=(0.22, 0.28), toe_ms=(75, 95)),
+    'crouch': dict(folder='footsteps-crouch', n=5, level=0.30, heel_hz=(1100, 1600), thump=0.35, toe=(0.25, 0.4),  slap=0.15, length=(0.22, 0.28), toe_ms=(75, 95)),
 }
 
 
