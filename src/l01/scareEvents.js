@@ -118,17 +118,25 @@ export class ScareEvents {
     return Math.max(-1, Math.min(1, (-f.z * tx + f.x * tz) / l));
   }
 
+  /** The glowing bulb mesh at a light (unlit material), if any. Found once per light and kept (#284: a walk of the whole
+   *  scene for each lamp, at the moment the lamp scare fired, was a hitch); main.js asks for them all at load. */
+  bulbNear(light) {
+    const bulbs = (this.bulbs ??= new Map());
+    if (bulbs.has(light)) return bulbs.get(light);
+    const w = light.getWorldPosition(new THREE.Vector3()), v = new THREE.Vector3(); let best = null, bd = 0.5;
+    this.scene.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial && !o.material.transparent) { const d = o.getWorldPosition(v).distanceTo(w); if (d < bd) { bd = d; best = o; } } });
+    bulbs.set(light, best);
+    return best;
+  }
+  /** Find every extra lamp's bulb now (at load), not mid-scare. */
+  primeBulbs() { for (const l of this.extraLamps().filter(Boolean)) this.bulbNear(l); }
+
   // ---- the events ---------------------------------------------------------------------------------
   /** (1) A work lamp ahead flickers and goes out; it scuttles past in the dark; the lamp comes back. */
   lamp() {
     const p = this.player.position, f = this.facing(), [lo, hi] = this.cfg.lampRange;
-    const bulbNear = (light) => {   // the glowing bulb mesh at the light (unlit material), if any
-      const w = light.getWorldPosition(new THREE.Vector3()); let best = null, bd = 0.5;
-      this.scene.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial && !o.material.transparent) { const d = o.getWorldPosition(new THREE.Vector3()).distanceTo(w); if (d < bd) { bd = d; best = o; } } });
-      return best;
-    };
     const lamps = [...(this.creature.lamps ?? []).map((g) => ({ g, light: g.children.find((o) => o.isPointLight), bulb: g.children.find((o) => o.isMesh && o.material?.color && !o.material.wireframe) })),
-      ...this.extraLamps().filter(Boolean).map((light) => ({ g: light, light, bulb: bulbNear(light) }))]
+      ...this.extraLamps().filter(Boolean).map((light) => ({ g: light, light, bulb: this.bulbNear(light) }))]
       .filter((l) => l.light && l.light.intensity > 0 && !this.lampsOut.some((o) => o.light === l.light))
       .map((l) => { const w = l.g.getWorldPosition(new THREE.Vector3()); const d = Math.hypot(w.x - p.x, w.z - p.z); return { ...l, w, d, ahead: ((w.x - p.x) * f.x + (w.z - p.z) * f.z) / (d || 1) }; })
       .filter((l) => l.d >= lo && l.d <= hi && l.ahead > 0.5)

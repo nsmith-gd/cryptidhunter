@@ -147,7 +147,11 @@ export class PhotoCamera {
     const entry = { result: r.subject ? 'HIT' : 'MISS', ...r, shake, motion, ...photoScore(r, motion), at: performance.now() };
     // Equipment condition (#106): a worn camera loses low-light clarity (night photos score lower).
     if (r.subject && (this.clarity ?? 1) < 1) { entry.score = Math.round(entry.score * this.clarity); entry.clarity = +this.clarity.toFixed(2); }
-    entry.thumb = this.thumbnail();   // grabbed before the flash: what the lens saw
+    // Grabbed before the flash: what the lens saw. #284 Copied off the canvas asynchronously and filled in a frame or
+    // two later (on the photo, its evidence record and any clue record made from it): the synchronous read of the
+    // drawn canvas held the frame up by a GPU round trip (over 100 ms on a software GPU).
+    const later = this.thumbnailLater((url) => { entry.thumb = url; for (const r of [entry.evidence, entry.clueEvidence]) if (r) r.thumb = url; this.onThumb?.(entry); });
+    entry.thumb = later ? null : this.thumbnail();
     entry.frame = this.filmTotal - this.film;
     if (r.subject) entry.evidence = this.recordCreature(r, entry);
     this.log.push(entry);
@@ -230,6 +234,23 @@ export class PhotoCamera {
       eventId, attemptId: ctx.attemptId ?? null, time, location: eye, frame: entry.frame, quality, thumb: entry.thumb });
     this.records.push(rec);
     return rec;
+  }
+
+  /** #284 The same thumbnail without stalling, where the game supplies grabFrame(w, h) (LookPost.grabAsync: a fenced
+   *  read of a small copy of the frame, never the canvas). done(dataUrl or null) a frame or two later. False where it
+   *  can't (then thumbnail(), as before). */
+  thumbnailLater(done) {
+    if (!this.canvas || !this.grabFrame) return false;
+    const w = PHOTO.thumbWidth, h = Math.round(w * this.canvas.height / this.canvas.width);
+    let pending = null;
+    try { pending = this.grabFrame(w, h); } catch { pending = null; }
+    if (!pending) return false;
+    pending.then(({ data, width, height }) => {
+      const c = Object.assign(document.createElement('canvas'), { width, height });
+      c.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+      done(c.toDataURL('image/jpeg', 0.8));
+    }).catch(() => done(null));
+    return true;
   }
 
   /** Small JPEG of the current view for the album (null without a canvas). */

@@ -31,6 +31,28 @@ export class NavGrid {
       this.blocked[i] = this.blocked[(this.n - 1) * this.n + i] = 1;
       this.blocked[i * this.n] = this.blocked[i * this.n + this.n - 1] = 1;
     }
+    this.label();
+  }
+
+  /** #284 Number the walkable regions (cells joined edge to edge: A* never cuts a corner, so a diagonal step always has
+   *  an edge-to-edge way round, and these are exactly the cells A* can reach from each other). findPath answers "no
+   *  path" at once when the start and goal are in different regions, instead of flooding the whole region first (on
+   *  the tunnel's 520 x 520 grid that was 30-45 ms, every time the creature fled for a den it could not reach). */
+  label() {
+    const n = this.n, N = n * n, comp = (this.comp = new Int32Array(N)), stack = new Int32Array(N);
+    let id = 0;
+    for (let i = 0; i < N; i++) {
+      if (this.blocked[i] || comp[i]) continue;
+      comp[i] = ++id; let top = 0; stack[top++] = i;
+      while (top) {
+        const c = stack[--top], x = c % n, z = (c / n) | 0;
+        if (x > 0 && !this.blocked[c - 1] && !comp[c - 1]) { comp[c - 1] = id; stack[top++] = c - 1; }
+        if (x < n - 1 && !this.blocked[c + 1] && !comp[c + 1]) { comp[c + 1] = id; stack[top++] = c + 1; }
+        if (z > 0 && !this.blocked[c - n] && !comp[c - n]) { comp[c - n] = id; stack[top++] = c - n; }
+        if (z < n - 1 && !this.blocked[c + n] && !comp[c + n]) { comp[c + n] = id; stack[top++] = c + n; }
+      }
+    }
+    this.regions = id;
   }
 
   toCell(v) { return Math.floor((v - this.origin) / this.cell); }
@@ -87,20 +109,25 @@ export class NavGrid {
     const s = this.toCell(start.z) * n + this.toCell(start.x);
     const g = this.toCell(goal.z) * n + this.toCell(goal.x);
     const gxC = g % n, gzC = (g / n) | 0;
+    if (this.comp && this.comp[s] !== this.comp[g]) return null;   // #284 different regions: no path, known at once
 
-    const gScore = new Float32Array(n * n).fill(Infinity);
-    const came = new Int32Array(n * n).fill(-1);
-    const closed = new Uint8Array(n * n);
-    const heap = new MinHeap();
-    gScore[s] = 0;
+    // #284 The search's working arrays are kept between calls (2.4 MB a call on the tunnel's grid was most of the
+    // garbage the game made): a cell's score and parent count only if its stamp is this search's.
+    const N = n * n;
+    if (!this.work || this.work.N !== N) this.work = { N, gScore: new Float32Array(N), came: new Int32Array(N), seen: new Uint32Array(N), shut: new Uint32Array(N), stamp: 0, heap: new MinHeap() };
+    const w = this.work;
+    if (++w.stamp === 0xffffffff) { w.seen.fill(0); w.shut.fill(0); w.stamp = 1; }
+    const { gScore, came, seen, shut, stamp, heap } = w;
+    heap.clear();
+    seen[s] = stamp; gScore[s] = 0; came[s] = -1;
     heap.push(s, octile(s % n, (s / n) | 0, gxC, gzC));
 
     let found = false;
     while (heap.size) {
       const cur = heap.pop();
       if (cur === g) { found = true; break; }
-      if (closed[cur]) continue;
-      closed[cur] = 1;
+      if (shut[cur] === stamp) continue;
+      shut[cur] = stamp;
       const cx = cur % n, cz = (cur / n) | 0;
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dz) continue;
@@ -109,9 +136,10 @@ export class NavGrid {
         // No corner cutting.
         if (dx && dz && (!this.walkableCell(cx + dx, cz) || !this.walkableCell(cx, cz + dz))) continue;
         const nb = z * n + x;
-        if (closed[nb]) continue;
+        if (shut[nb] === stamp) continue;
         const tentative = gScore[cur] + (dx && dz ? SQRT2 : 1);
-        if (tentative < gScore[nb]) {
+        if (seen[nb] !== stamp || tentative < gScore[nb]) {
+          seen[nb] = stamp;
           gScore[nb] = tentative;
           came[nb] = cur;
           heap.push(nb, tentative + octile(x, z, gxC, gzC));
@@ -151,6 +179,7 @@ function octile(x, z, gx, gz) {
 class MinHeap {
   constructor() { this.items = []; this.prio = []; }
   get size() { return this.items.length; }
+  clear() { this.items.length = 0; this.prio.length = 0; }
   push(item, p) {
     const a = this.items, q = this.prio;
     let i = a.length;

@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { groundAt } from './maps/ground.js';
 
+// #284 moveAxis's body boxes, reused (it made a new Box3 for every collider on every axis of every step: about
+// 380 KB of garbage a frame in the tunnel, the largest source of the collector's pauses the game itself makes).
+const _shrunk = new THREE.Box3(), _before = new THREE.Box3(), _box = new THREE.Box3();
+
 // Tunables (metres, seconds).
 export const PLAYER = {
   radius: 0.3,
@@ -231,23 +235,31 @@ export class Player {
   moveAxis(axis, delta) {
     if (delta === 0) return;
     const eps = 1e-4;
-    const shrink = (b) => { for (const a of ['x', 'y', 'z']) if (a !== axis) { b.min[a] += eps; b.max[a] -= eps; } return b; };
-    const before = shrink(this.bodyBox());
+    // #284 Shrunk once into scratch boxes (named fields: keyed stores of a double box a new number each time) and again
+    // only when the body box moves: the same boxes the old per-collider clones were, without the garbage.
+    const shrink = (src, out) => {
+      out.copy(src);
+      if (axis !== 'x') { out.min.x += eps; out.max.x -= eps; }
+      if (axis !== 'y') { out.min.y += eps; out.max.y -= eps; }
+      if (axis !== 'z') { out.min.z += eps; out.max.z -= eps; }
+      return out;
+    };
+    const before = shrink(this.bodyBox(this.position, this.height, _box), _before);
     this.position[axis] += delta;
-    const box = this.bodyBox();
+    const box = this.bodyBox(this.position, this.height, _box);
+    // Shrink slightly on the other axes so touching faces don't count as overlap.
+    const b = shrink(box, _shrunk);
+    const moved = () => { this.bodyBox(this.position, this.height, box); shrink(box, b); };
     const depth = (bb, c) => Math.min(bb.max[axis] - c.min[axis], c.max[axis] - bb.min[axis]);
     for (const c of this.colliders) {
       if (c.intersectsBox(before)) {
-        const now = shrink(box.clone());
-        if (c.intersectsBox(now) && depth(now, c) > depth(before, c) + 1e-9) {
-          this.position[axis] -= delta; this.velocity[axis] = 0; this.bodyBox(this.position, this.height, box);
+        if (c.intersectsBox(b) && depth(b, c) > depth(before, c) + 1e-9) {
+          this.position[axis] -= delta; this.velocity[axis] = 0; moved();
         }
         continue;
       }
-      // Shrink slightly on the other axes so touching faces don't count as overlap.
-      const b = shrink(box.clone());
       if (!c.intersectsBox(b)) continue;
-      if (axis !== 'y' && this.tryStepUp(c)) { this.bodyBox(this.position, this.height, box); continue; }
+      if (axis !== 'y' && this.tryStepUp(c)) { moved(); continue; }
       if (delta > 0) this.position[axis] -= (b.max[axis] + eps) - c.min[axis];
       else this.position[axis] += c.max[axis] - (b.min[axis] - eps);
       if (axis === 'y') {
@@ -256,7 +268,8 @@ export class Player {
       } else {
         this.velocity[axis] = 0;
       }
-      this.bodyBox(this.position, this.height, box);
+      moved();
     }
   }
+
 }
