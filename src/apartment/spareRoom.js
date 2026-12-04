@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { LOOK, lookMaterial } from '../art/look.js';
 import { buildSpareRoomCorner } from './apartmentLook.js';
 import { buildCaseBoard, buildComputerDesk, buildShelfAndPack, buildBench, buildDoor } from './stations.js';
+import { buildWallProps } from './wallProps.js';
 
 const P = LOOK.palette;
 
@@ -27,6 +28,7 @@ export function buildSpareRoom() {
   put(S5.shelf, B.x0 + WALL, -0.55, Math.PI / 2);              // left wall: the shelf unit, then the packing table towards the door
   put(S5.bench, B.x1 - WALL, -1.0, -Math.PI / 2);              // right wall
   put(S5.door, 0.75, B.z0 + WALL, 0);                          // front wall: out to the hall
+  room.add(buildWallProps(B, { window: parts.window }));   // #312 poster, calendar, clock, cables, sticky notes, radiator, rug
   const stations = [];
   const local = (g, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);
   const station = (n, name, sub, key, anchor) => stations.push({ n, name, sub, key, group: S5[key], anchor });
