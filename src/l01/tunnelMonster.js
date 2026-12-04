@@ -291,7 +291,7 @@ export function tunnelMonsterBrain(c) {
   // vp: { x, z, den }; opts.state/why/speed.
   const comeOut = (vp, { state = 'creep', why = `heading for ${vp.key ?? 'its spot'}`, speed = T.creepSpeed } = {}) => {
     const vis = (x, z) => !!c.tunnel.visibleAt?.(x, z);
-    const p0 = P(), need = Math.min(12, Math.hypot(vp.x - p0.x, vp.z - p0.z) - 1);
+    const p0 = P() ?? pc()?.player?.position ?? { x: vp.x + 1e3, z: vp.z }, need = Math.min(12, Math.hypot(vp.x - p0.x, vp.z - p0.z) - 1);
     // A way from (x, z) to the spot: how near it passes you, and where along it you'd first see it.
     const way = (pt) => {
       const from = c.agent.grid.sample(pt.x, pt.z, 2) ?? pt, path = c.agent.grid.findPath(from.x, from.z, vp.x, vp.z);
@@ -334,6 +334,8 @@ export function tunnelMonsterBrain(c) {
   const leave = (state, why, den, speed) => {
     noteLeft(why);
     if (!c.mesh.visible || !c.tunnel.visibleAt?.(c.agent.x, c.agent.z)) { goTo(den, speed, state, why); return; }
+    // Startled right by a drain grate: straight down it (#297), no backing off the grate first.
+    if (state === 'startled' && c.tunnel.grates?.nearest(c.agent.x, c.agent.z, GRATE.reach)) { goTo(den, speed, state, why); return; }
     const dx = c.agent.x - P().x, dz = c.agent.z - P().z, d = Math.hypot(dx, dz) || 1, back = state === 'startled' ? T.backAwayStartled : T.backAway;
     const to = c.agent.grid.sample(c.agent.x + (dx / d) * back, c.agent.z + (dz / d) * back, 0.8);
     if (!to) { goTo(den, speed, state, why); return; }
@@ -463,7 +465,7 @@ export function tunnelMonsterBrain(c) {
     const { depth, dark } = dread();
     const chance = S().chance + S().depthChance * depth + S().darkChance * dark;
     if (!force && c.rand() >= chance) return false;
-    const spot = stalkSpot(); if (!spot || c.tunnel.visibleAt?.(spot.x, spot.z)) return false;   // #294 never appears where you can see it
+    const spot = stalkSpot(); if (!spot || c.tunnel.inViewAt?.(spot.x, spot.z)) return false;   // #294 never appears where you're looking (behind you is its way)
     c.agent.x = spot.x; c.agent.z = spot.z; c.agent.path = null;
     c.mesh.visible = true;
     const L = S().length;
@@ -995,7 +997,7 @@ export class TunnelMonster {
     this.ai.tunnel = { grates: this.grates, dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r),
       trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
       seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); },
-      inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi), visibleAt: (x, z) => this.visibleAt(x, z) };
+      inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi), visibleAt: (x, z) => this.visibleAt(x, z), inViewAt: (x, z) => this.visibleAt(x, z) && this.lookingAt({ x, z }) };
     this.ai.spook = { level: 0 };
     this.bumps = 0;   // #227 clatters since the last tick (main.js: debrisBump)
     this.ai.bluff = threat === 'fast' ? BLUFF_FAST : BLUFF;
@@ -1209,12 +1211,14 @@ export class TunnelMonster {
   /** #200 A spot of floor in sight of you, r[0]..r[1] m away, behind you if possible (it comes out of the dark). */
   darkSpot([lo, hi]) {
     const p = this.senses.player.position, per = this.ai.perception, cam = this.senses.camera;
+    cam.updateMatrixWorld?.();
     const f = cam.getWorldDirection(new THREE.Vector3());
     let best = null, bs = -Infinity;
     for (let r = lo; r <= hi; r += 1) for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       if (!this.grid.isWalkable(x, z) || !per.clearLine(x, z, p)) continue;
       const front = (Math.cos(a) * f.x + Math.sin(a) * f.z) / (Math.hypot(f.x, f.z) || 1);
+      if (front > 0.25) continue;   // #294 never in front of you, where you'd see it pop in: beside or behind, you turn to it
       const sc = -front * 0.5 + this.ai.rand() * 0.2;   // a little behind or beside you: you turn to the hiss
       if (sc > bs) { bs = sc; best = { x, z }; }
     }
@@ -1259,6 +1263,7 @@ export class TunnelMonster {
     ai.mesh.position.set(at.x, 0, at.z); ai.mesh.visible = true;
     ai.setState('linger', 'gym respawn'); ai.lingerLeft = TUNNEL_MONSTER.linger; ai.lingerTime = 0;
     // #294 The gym shows the real arrival: from its den, out of your sight (or up out of a drain), creeping in.
+    ai.p ??= p;   // (before its first update)
     if (creep) { ai.riseLeft = 0; ai.comeOut?.({ ...ai.vantage, key: at.key }); this.respawnHow = ai.comeOutHow; }
     return at.key;
   }
