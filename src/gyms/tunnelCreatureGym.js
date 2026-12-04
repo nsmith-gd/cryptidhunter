@@ -7,7 +7,7 @@ import '../l01/main.js';
 import { gradeOf } from '../evidence/quality.js';
 import { CREATURE_BEHAVIOUR as B } from '../l01/creatureBehaviourTuning.js';
 import { BehaviourDriver } from './creatureBehaviourDriver.js';
-import { SPOOK } from '../l01/creatureSpook.js';
+import { SPOOK, lingerRate } from '../l01/creatureSpook.js';
 import { GUARANTEE } from '../l01/tunnelMonster.js';
 
 const L = window.__l01;
@@ -92,7 +92,7 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<div class="sec">FORCE A BEHAVIOUR</div>` +
   FORCE.map(([id, label], i) => `<button data-force="${id}">${i + 1} ${label}</button>`).join('') +
   `<label><input type="checkbox" id="tc-auto" checked> plan behaviours on its own</label>` +
-  `<div class="sec">LEAVING (#297)</div><button id="tc-startle">Startle now</button><button id="tc-nestgrate">Put it by the nest grate, you 5 m off</button><div class="hint">Startled within 1.5 m of a floor grate it lifts the grate and squeezes down; anywhere else it runs until it is out of sight.</div>` +
+  `<div class="sec">LEAVING (#297)</div><button id="tc-startle">Startle now</button><button id="tc-nestgrate">Put it by the nest grate, you 8 m off</button><div class="hint">Startled within 1.5 m of a floor grate it lifts the grate and squeezes down; anywhere else it runs until it is out of sight.</div>` +
   `<button id="tc-respawn">Respawn it at a vantage</button><button id="tc-fear">Reset fear</button><button id="tc-health">Reset health</button><button id="tc-photo">Count first photo taken (it can lunge)</button>` +
   // #201 body language and its sounds
   `<div class="hint" style="margin-top:8px"><b>BODY LANGUAGE</b> (it holds still and plays the pose, facing you)</div>` +
@@ -149,9 +149,9 @@ panel.querySelector('#tc-nestgrate').onclick = () => {
   at ??= { x: g.x, z: g.z };
   ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; ai.agent.stop?.(); ai.mesh.position.set(at.x, 0, at.z); ai.mesh.visible = true;
   ai.setState('linger', 'gym: by the nest grate'); ai.lingerLeft = 30;
-  // You: about 5 m off, with a clear line to it, facing it.
+  // You: about 8 m off (past its 6.5 m bolt distance), with a clear line to it, facing it.
   let me = null;
-  for (const r of [5, 4.5, 5.5, 4, 6]) for (let k = 0; k < 24 && !me; k++) { const a = (k / 24) * Math.PI * 2, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r; if (creature.grid.isWalkable(x, z) && ai.perception.clearLine(at.x, at.z, { x, y: 0, z })) me = { x, z }; }
+  for (const r of [8, 7.5, 8.5, 7, 9]) for (let k = 0; k < 24 && !me; k++) { const a = (k / 24) * Math.PI * 2, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r; if (creature.grid.isWalkable(x, z) && ai.perception.clearLine(at.x, at.z, { x, y: 0, z })) me = { x, z }; }
   if (me) { player.position.set(me.x, 0, me.z); player.velocity?.set(0, 0, 0); player.yaw = Math.atan2(-(at.x - me.x), -(at.z - me.z)); player.pitch = -0.12; }
   void nest;
   L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-nest-grate' });
@@ -200,6 +200,10 @@ function lastGrade() {
   return `${g.name} (${r.quality.Q})`;
 }
 const fmt = (e) => { const r = Object.entries(e).filter(([k]) => k !== 't' && k !== 'type' && k !== 'forced').map(([k, v]) => `${k} ${v}`).join(', '); return r ? ` · ${r}` : ''; };
+const carefulWhy = () => {   // #293 what counts: torch off or low, and still or crouched
+  const torch = !flashlight.on || (player.pitch ?? 0) < SPOOK.lowPitch, still = Math.hypot(player.velocity.x, player.velocity.z) < 0.3 || player.crouching;
+  return `${torch ? 'flashlight off/low' : 'flashlight on'}, ${still ? (player.crouching ? 'crouched' : 'still') : 'moving'}`;
+};
 const spookBar = (v) => '[' + '#'.repeat(Math.round(v * 10)).padEnd(10, '.') + ']';
 function render() {
   const d = ai.playerDistance;
@@ -215,7 +219,10 @@ function render() {
     `spook           ${spookBar(ai.spook?.level ?? 0)} ${(ai.spook?.level ?? 0).toFixed(2)}${ai.spook?.rising ? ' rising' : (ai.spook?.level ?? 0) > 0 ? ' falling' : ''}\n` +
     `  raised by     ${ai.spook?.why ?? '-'}\n` +
     `  you           ${player.crouching ? 'crouched' : player.sprinting ? 'sprinting' : 'upright'}, ${Math.hypot(player.velocity.x, player.velocity.z).toFixed(1)} m/s${L.thermo.inWater !== 'dry' ? ', in water' : ''}${(player.pitch ?? 0) < SPOOK.lowPitch ? ', flashlight low' : ''}\n` +
-    `  watch clock   x${(SPOOK.calmRate + (1 - SPOOK.calmRate) * (ai.spook?.level ?? 0)).toFixed(2)}${ai.state === 'linger' ? ` · ${Math.max(0, ai.lingerLeft ?? 0).toFixed(1)} s left` : ''}\n` +
+    // #293 how careful you are, and what that buys: its watch clock and the real seconds of linger left at this pace
+    `careful (#293)  ${spookBar(ai.careful ?? 0)} ${(ai.careful ?? 0).toFixed(2)} · ${carefulWhy()}\n` +
+    `  watch clock   x${lingerRate(ai.careful ?? 0, ai.spook?.level ?? 0).toFixed(2)}${ai.state === 'linger' ? ` · linger left ${(Math.max(0, ai.lingerLeft ?? 0) / lingerRate(ai.careful ?? 0, ai.spook?.level ?? 0)).toFixed(1)} s at this pace (cap ${Math.max(0, T.maxLinger - (ai.lingerTime ?? 0)).toFixed(0)} s)` : ''}\n` +
+    `  idle action   ${ai.idle && ai.clock - ai.idle.at < 1.6 ? ai.idle.name : '-'}${(ai.careful ?? 0) >= T.edgeAt ? ' · edging closer' : ''}\n` +
     `  in your sight ${yn(creature.inSight())} (it leaves only round a corner, past ${T.fogHide} m or down a drain grate)\n` +
     `in your view    ${yn(creature.inView)}\n` +
     `watching you    ${yn(creature.watching)}\n` +

@@ -8,7 +8,7 @@ import { sel, seq, when, act, Brain, OK, RUN, FAIL } from '../cryptids/brains/bt
 import { furTexture } from '../art/pixelTex.js';
 import { cellToWorld, PLACES } from './tunnelLayout.js';
 import { DrainGrates, GRATE, grateTimes } from './drainGrates.js';
-import { SPOOK, spookStep, watchRate } from './creatureSpook.js';
+import { SPOOK, spookStep, carefulTarget, lingerRate, CAREFUL } from './creatureSpook.js';
 
 // The Cabbagetown Tunnel Monster (task #123; GDD 1.5 L01, 5.1, 5.4, 12.2), on the shared cryptid
 // framework: CryptidAI + Perception (it really sees your light and hears your steps) + a behaviour
@@ -56,15 +56,20 @@ export const TUNNEL_MONSTER = {
   restPerScare: 14,       // extra rest per scare so far
   maxScares: 3,           // scared off this many times: it stays hidden for the rest of the attempt
   showRange: [10, 56],    // m: picks a vantage this far from you, ahead of you if it can
-  linger: 7,              // s at a vantage if you're careless (moving fast, noisy or lighting it)
-  carefulRate: 0.15,      // while you're careful its linger clock runs at this rate (~45 s)
-  maxLinger: 60,          // s: it never stays longer than this at one vantage
+  linger: 5,              // s at a vantage if you're careless (#293: was 7; moving upright, torch on, lighting it)
+  //   (#293) while you're careful (torch off or low, still or crouched) its clock runs at CAREFUL.carefulRate:
+  //   that 5 s becomes ~40 s. See creatureSpook.js carefulTarget / lingerRate.
+  maxLinger: 45,          // s: it never stays longer than this at one vantage (#293: was 60)
+  edgeAt: 0.75,           // #293 careful at least this much: it edges toward you (to `closest`) and does its idle things
+  lightReach: 4,          // m: from a lit vantage it edges no further than this out of its light (the edge of the light)
+  idleEvery: [3, 5.5],    // s between its idle actions while you're careful
+  idles: ['sniff', 'look', 'claws', 'ears'],   // sniffs the air, turns its head away and back, flexes its claws, ears up
   flinch: 1.1,            // s your beam can rest on it before it bolts (the photo window)
   boltInside: 6.5,        // m: closer than this and it bolts whatever you do (so it's gone before you're within 6 m)
   loud: 0.45,             // hearing level that startles it
   rush: 2.4,              // m/s toward it that startles it
   edgeCloser: 0.35,       // m/s it edges toward you while you're perfectly still and dark
-  closest: 9,             // m: it never edges closer than this
+  closest: 8.5,           // m: it never edges closer than this (#293: the 8-10 m look)
   fogHide: 22,            // m (#227): it only drops out of sight past this (the fog), round a corner or down a drain
   emergeFrom: 12,         // m: it never comes out of a den closer to you than this
   // #189 The one learnable rule. It STARES: while it's out within stareRange and you are not looking
@@ -138,17 +143,13 @@ export const GUARANTEE = {
   patience: [8, 30],      // s it holds out for the planned spot before showing somewhere else in range
 };
 
-// #188: a forgiving first encounter. Until you have one photo with the creature in it
-// (TunnelMonster.photographed), it doesn't count as scared: your light makes it flinch longer, it only
-// bolts if you come very close, noise and rushing don't startle it, and instead of bolting it backs
-// off a few metres and keeps facing you. Its first window after the reveal comes sooner and nearer.
-// Once a creature photo exists, the TUNNEL_MONSTER rules above apply again.
+// #188 / #293: before your first photo with the creature in it (TunnelMonster.photographed), what stays
+// is the guarantee, not an easy shot: its first window after the reveal comes sooner and nearer, and the
+// windows keep coming however you lose them. Everything else is the TUNNEL_MONSTER rule from the start:
+// your beam makes it flinch and go after about a second, rushing it, noise or coming close send it off.
+// (#188's longer flinch, closer bolt and backing-off-instead-of-bolting are gone: the free pass.)
+// The reward is for care (TUNNEL_MONSTER.linger/careful*): torch off and still or crouched, it stays.
 export const FIRST_PHOTO = {
-  flinch: 3,              // s your beam can rest on it before it backs off
-  boltInside: 4,          // m: closer than this and it backs off (it bolts only if it can't)
-  revealBolt: 4,          // m: during the reveal, closer than this and it's gone
-  backOff: 3.5,           // m it backs away from you, still facing you
-  maxBackOffs: 4,         // per showing: after this many it slips away quietly (never a scare)
   rest: [4, 6],           // s after the reveal before the first window
   windowRange: [10, 25],  // m: the first window is this close to you...
   widenAfter: 10,         // s: ...unless nothing has been in that range this long, then GUARANTEE.windowRange
@@ -263,8 +264,8 @@ export function tunnelMonsterBrain(c) {
   c.windows ??= 0; c.grateShown ??= false;
   const F = FIRST_PHOTO;
   const forgiving = () => !c.firstPhoto;                       // #188: no creature photo yet
-  const flinchTime = () => (forgiving() ? F.flinch : T.flinch);
-  const boltInside = () => (forgiving() ? F.boltInside : T.boltInside);
+  const flinchTime = () => T.flinch;                           // #293: no longer stretched before the first photo
+  const boltInside = () => T.boltInside;
   const windowRange = () => (forgiving() && (c.narrowWait ?? 0) < F.widenAfter ? F.windowRange : G.windowRange);
   const owed = () => c.windows < G.windows || (G.grate && !c.grateShown);   // guaranteed showings still due
   const restFor = (secs) => (owed() ? Math.min(secs, G.restCap) : secs);   // #288 never a long rest while windows are owed
@@ -435,7 +436,7 @@ export function tunnelMonsterBrain(c) {
     log('exit', { how: 'run', why, distance: +c.playerDistance.toFixed(1) });
     return RUN;
   };
-  c.startleNow = (why = 'gym: startled') => startle(why);   // #297 the gym's "Startle now"
+  c.startleNow = (why = 'gym: startled') => (c.state === 'drain' ? RUN : startle(why));   // #297 the gym's "Startle now"
   const arrive = () => (c.mesh.visible && seen() ? drain('into the drain by its den') : (c.setState('den', 'safe in its den'), (c.mesh.visible = false), OK));
   // #189 Go to the edge of the light pool you're standing in. emerge: it's in a den (comes out of the
   // dark from the den nearest that spot, never right beside you). False if no spot in sight of you.
@@ -478,6 +479,15 @@ export function tunnelMonsterBrain(c) {
       sinceReveal, sinceLast: c.lastWindowAt != null ? +(c.clock - c.lastWindowAt).toFixed(1) : sinceReveal, guaranteed: wasOwed, inSight: inView() });
     if (c.revealed) c.lastWindowAt = c.clock;
   };
+  // #293 Its idle actions while you're careful: one every idleEvery s, never the same twice running.
+  const idleTick = () => {
+    if ((c.idleIn = (c.idleIn ?? 1.5) - c.dt) > 0) return;
+    c.idleIn = T.idleEvery[0] + c.rand() * (T.idleEvery[1] - T.idleEvery[0]);
+    const opts = T.idles.filter((n) => n !== c.idle?.name);
+    c.idle = { name: opts[Math.floor(c.rand() * opts.length)], at: c.clock };
+    c.mesh.userData.idle = c.idle;
+    log('idle', { action: c.idle.name, distance: +c.playerDistance.toFixed(1) });
+  };
   const root = sel('Tunnel creature',
     act('note when you first see it out', () => {
       if (!c.shown && c.vantage && (c.state === 'creep' || c.state === 'flinch') && c.mesh.visible
@@ -510,7 +520,7 @@ export function tunnelMonsterBrain(c) {
           c.mesh.userData.revealFlinch = true;
           log('flinch', { distance: +c.playerDistance.toFixed(1), during: 'reveal' });
         }
-        if (c.revealLeft <= 0 || c.playerDistance < (forgiving() ? F.revealBolt : G.revealBolt)) {
+        if (c.revealLeft <= 0 || c.playerDistance < G.revealBolt) {
           c.mesh.userData.revealFlinch = false;
           log('reveal-gone', { drivenOff: !!c.revealFlinched });
           goTo(R().den, c.profile.fleeSpeed, 'withdraw', 'gone into the dark');
@@ -695,22 +705,8 @@ export function tunnelMonsterBrain(c) {
         log('lunge-start', { why: c.spookWhy, distance: +c.playerDistance.toFixed(1) });
         return RUN;
       }
-      if (!forgiving()) return startle(c.spookWhy);
-      if (c.spook) c.spook.level = 0.5;   // #188: it backs off rather than run; it settles some
-      // #188: no photo yet, so it isn't scared: it backs off a few metres, facing you. If it has backed
-      // off enough this showing, it slips quietly back to its den (a withdrawal, not a scare).
-      c.backOffs = (c.backOffs ?? 0) + 1;
-      const dx = c.agent.x - P().x, dz = c.agent.z - P().z, d = Math.hypot(dx, dz) || 1;
-      const to = c.backOffs <= F.maxBackOffs && c.agent.grid.sample(c.agent.x + (dx / d) * F.backOff, c.agent.z + (dz / d) * F.backOff, 1);
-      if (!to) {
-        log('slipped-away', { why: c.spookWhy, backOffs: c.backOffs });
-        goTo(c.vantage?.den ?? nearestDen(c.agent), c.profile.roamSpeed * 1.5, 'withdraw', 'backed off enough');
-        c.restLeft = F.rest[0] + c.rand() * (F.rest[1] - F.rest[0]);
-        return RUN;
-      }
-      log('backed-off', { why: c.spookWhy, distance: +c.playerDistance.toFixed(1), backOffs: c.backOffs });
-      goTo(to, c.profile.roamSpeed * 1.2, 'backoff', c.spookWhy);
-      return RUN;
+      // #293 No free pass before the first photo: it goes (the window is lost; the next one is still owed).
+      return startle(c.spookWhy);
     })),
     // Your beam lands on it: it flinches (rears, eyes flare) for a moment first.
     seq('Flinch', when('beam on it', () => (c.state === 'linger' || c.state === 'creep' || c.state === 'lure') && (pc().beamLevel ?? 0) > 0),
@@ -740,23 +736,29 @@ export function tunnelMonsterBrain(c) {
           if (!c.shown) showWindow('lured to the light');
           log('lure-hold', { distance: +c.playerDistance.toFixed(1), pool: c.lightLure?.pool.name ?? null });
         }
+        idleTick();   // #293 held at the edge of your light, it does its idle things too
         return RUN;
       })),
     // At its vantage: watching you, the photo opportunity.
     seq('Lingering', when('lingering', () => c.state === 'linger'),
       act('watch you from the edge of the light', () => {
-        // #227 Its watch clock runs with its spook level: a careful approach (low spook) is a long look.
-        c.lingerLeft -= c.dt * watchRate(c.spook?.level ?? 0);
+        // #293 Its watch clock runs with how careful you are (and faster if you've spooked it): careless,
+        // about T.linger seconds; torch off and still or crouched, ~40 s (capped at maxLinger).
+        c.lingerRate = lingerRate(c.careful ?? 0, c.spook?.level ?? 0);
+        c.lingerLeft -= c.dt * c.lingerRate;
         if ((c.lingerTime ?? 0) > T.maxLinger) c.lingerLeft = 0;
         c.faceToward(P().x, P().z, c.dt, 3);
-        // Perfectly still and dark: it edges a step closer (curious), never nearer than `closest`.
-        const still = Math.hypot(pc().player.velocity.x, pc().player.velocity.z) < 0.2 && (pc().beamLevel ?? 0) <= 0;
-        // (Only from a dark vantage: at a lamp or the streetlight it holds its place in the light, where you can frame it.)
-        if (still && c.vantage?.light === 'dark' && c.playerDistance > T.closest && !c.agent.hasPath) {
+        // #293 Careful: it edges toward you (curious), never nearer than `closest`; from a lit vantage only
+        // to the edge of its light (lightReach), so it stays where you can frame it.
+        const careful = (c.careful ?? 0) >= T.edgeAt;
+        if (careful && c.playerDistance > T.closest && !c.agent.hasPath) {
           const k = T.edgeCloser * c.dt / c.playerDistance;
           const nx = c.agent.x + (P().x - c.agent.x) * k, nz = c.agent.z + (P().z - c.agent.z) * k;
-          const s = c.agent.grid.sample(nx, nz, 0.5); if (s) { c.agent.x = s.x; c.agent.z = s.z; }
+          const lit = c.vantage && c.vantage.light !== 'dark', far = lit ? Math.hypot(nx - c.vantage.x, nz - c.vantage.z) : 0;
+          const s = far <= T.lightReach ? c.agent.grid.sample(nx, nz, 0.5) : null; if (s) { c.agent.x = s.x; c.agent.z = s.z; }
         }
+        // #293 ...and does the small things you came to photograph: sniffs, turns its head, flexes its claws, ears up.
+        if (careful) idleTick();
         c.lingerTime = (c.lingerTime ?? 0) + c.dt;
         if (c.lingerLeft <= 0) { log('slipped-away', { lingered: +c.lingerTime.toFixed(1) }); goTo(c.vantage.den, c.profile.roamSpeed, 'withdraw', 'had its look'); c.restLeft = restFor(T.rest[0] + T.restPerScare * c.scares); }
         return RUN;
@@ -829,6 +831,7 @@ const segDist = (p, a, b) => {
   const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L2)) : 0;
   return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
 };
+const IDLE_SECS = 1.6;   // #293 how long one idle action takes
 const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe']);
 // #227 On its way out of sight: it stays visible until a wall or the fog hides it (TunnelMonster.update).
 const LEAVING_STATES = new Set(['startled', 'withdraw', 'duck']);
@@ -902,8 +905,26 @@ export class TunnelMonster {
     // #286 Caught in your beam at the reveal: its eyes flare (swell and burn brighter) while it flinches.
     const eyes = (m.userData.features ?? []).find((f) => /eyes/.test(f.name))?.parts ?? [];
     const eye0 = eyes.map((e) => e.scale.clone());
+    // #293 Its idle actions while you're careful (userData.idle, set by the brain): small offsets on top of
+    // its own pose, taken off again before each frame's pose so nothing drifts.
+    const J = (n) => m.getObjectByName(n);
+    const jHead = J('head'), jNeck = J('neck'), jArm = J('shoulder-1') ?? J('shoulder1'), jWrist = J('wrist-1') ?? J('wrist1');
+    const ears = []; m.traverse((o) => { if (o.name === 'ear') ears.push(o); });
+    let idleOn = null, idleT = 0, added = [];
+    const undo = () => { for (const [o, ax, v] of added) o.rotation[ax] -= v; added = []; };
+    const add = (o, ax, v) => { if (o && v) { o.rotation[ax] += v; added.push([o, ax, v]); } };
     m.userData.animate = (dt, speed, state) => {
+      undo();
       animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+      const idle = state === 'linger' || state === 'lure' ? m.userData.idle : null;
+      if (idle !== idleOn) { idleOn = idle; idleT = 0; }
+      if (idle && (idleT += dt) < IDLE_SECS) {
+        const k = Math.sin(Math.PI * idleT / IDLE_SECS);   // in and out
+        if (idle.name === 'sniff') { add(jHead, 'x', 0.22 * k + Math.sin(idleT * 18) * 0.04 * k); add(jNeck, 'x', 0.12 * k); }
+        else if (idle.name === 'look') add(jHead, 'y', 0.75 * Math.sin(Math.PI * 2 * idleT / IDLE_SECS) * k);
+        else if (idle.name === 'claws') { add(jArm, 'x', -0.7 * k); add(jWrist, 'x', -0.6 * k + Math.sin(idleT * 9) * 0.15 * k); }
+        else if (idle.name === 'ears') { for (const e of ears) add(e, 'x', -0.35 * k); add(jHead, 'z', 0.25 * k); }
+      }
       const flare = state === 'reveal' && m.userData.revealFlinch;
       eyes.forEach((e, i) => e.scale.copy(eye0[i]).multiplyScalar(flare ? 1.8 : 1));
     };
@@ -1011,6 +1032,14 @@ export class TunnelMonster {
         beam: (per.beamLevel ?? 0) > 0 ? 1 : 0, torchOn: !!s.flashlight?.on, torchLow: (pl.pitch ?? 0) < SPOOK.lowPitch,
         rushing: (v.x * toX + v.z * toZ) / (d || 1) > T.rush, loud: (per.hearLevel ?? 0) > T.loud, bumps: this.bumps,
       }, dt, { forgiving: !ai.firstPhoto });
+    }
+    // #293 How careful you're being (0..1), followed smoothly: torch off or low, and still or crouched.
+    {
+      const pl = s.player, d = ai.playerDistance, toX = ai.agent.x - p.x, toZ = ai.agent.z - p.z;
+      const want = carefulTarget({ speed: Math.hypot(v.x, v.z), crouching: !!pl.crouching, sprinting: !!pl.sprinting, torchOn: !!s.flashlight?.on,
+        torchLow: (pl.pitch ?? 0) < SPOOK.lowPitch, beam: (ai.perception.beamLevel ?? 0) > 0 && ai.mesh.visible ? 1 : 0,
+        rushing: (v.x * toX + v.z * toZ) / (d || 1) > T.rush }, T.stillSpeed);
+      ai.careful = (ai.careful ?? 0) + (want - (ai.careful ?? 0)) * Math.min(1, dt * CAREFUL.follow);
     }
     this.bumps = 0;
     ai.update(dt);

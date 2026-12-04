@@ -48,10 +48,10 @@ const setup = await page.evaluate(() => {
   const g = L.creature.grates.byId('nest'), m = ai.mesh.position;
   window.__aim((m.x + g.x) / 2, (m.z + g.z) / 2);
   window.__frame();
-  return { grate: { x: +g.x.toFixed(1), z: +g.z.toFixed(1) }, creature: { x: +m.x.toFixed(1), z: +m.z.toFixed(1) }, toGrate: +Math.hypot(m.x - g.x, m.z - g.z).toFixed(2), you: +ai.playerDistance.toFixed(1), seen: L.creature.inSight(), grates: L.creature.grates.list.map((x) => x.id) };
+  return { grate: { x: +g.x.toFixed(1), z: +g.z.toFixed(1) }, creature: { x: +m.x.toFixed(1), z: +m.z.toFixed(1) }, toGrate: +Math.hypot(m.x - g.x, m.z - g.z).toFixed(2), you: +ai.playerDistance.toFixed(1), seen: L.creature.inSight(), state: ai.state, grates: L.creature.grates.list.map((x) => x.id) };
 });
 check('4 drain grates on the map, one beside the nest', setup.grates.length === 4 && setup.grates.includes('nest'), setup);
-check('it stands within 1.5 m of the nest grate, in your sight', setup.toGrate <= 1.5 && setup.seen, setup);
+check('it stands within 1.5 m of the nest grate, in your sight, still lingering', setup.toGrate <= 1.5 && setup.seen && setup.state === "linger", setup);
 // A torch-lit look at the grate before anything happens.
 await page.evaluate(() => { const L = window.__l01; if (!L.flashlight.on) L.flashlight.toggle(); window.__step(0.1); window.__frame(); });
 await page.screenshot({ path: `${out}/t297-after-00-nest-grate.png` });
@@ -79,7 +79,7 @@ for (let i = 0; i < FRAMES.length; i++) {
   await page.screenshot({ path: `${out}/t297-strip-${i + 1}.png` });
 }
 const after = await page.evaluate(() => { window.__step(0.4); const L = window.__l01, ai = L.creature.ai; return { state: ai.state, visible: ai.mesh.visible, lid: L.creature.grates.byId('nest').lid, events: (ai.events ?? []).filter((e) => ['exit', 'grate-open', 'drain'].includes(e.type)).map((e) => `${e.type}${e.grate ? ' ' + e.grate : ''}${e.how ? ' ' + e.how : ''}`) }; });
-check('startled by the grate: it leaves by the grate ("exit: grate nest" logged)', consoleLines.includes('exit: grate nest') && after.events.includes('exit nest grate'), { consoleLines, events: after.events });
+check('startled by the grate: it leaves by the grate ("exit: grate nest" logged)', consoleLines.filter((l) => l === 'exit: grate nest').length === 1 && after.events.filter((e) => e === 'exit nest grate').length === 1, { consoleLines, events: after.events });
 check('the lid swings open, then slams shut', track.maxLid >= 0.99 && after.lid === 0 && after.events.includes('grate-open nest') && after.events.includes('drain nest'), { maxLid: track.maxLid, after });
 check('it squeezes down: its body squashes at the rim, never below it while visible', track.minYVisible >= -0.001 && track.minScaleY < 0.4, { minY: track.minYVisible, minScaleY: track.minScaleY });
 check('it is on the grate when it goes, then gone (den)', track.samples.some((s) => s.onGrate < 0.15 && s.visible) && !after.visible && after.state === 'den', { samples: track.samples, after });
