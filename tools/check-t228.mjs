@@ -161,7 +161,7 @@ try {
     // Put it 5 m to your left (out in the open), facing you, and let it be seen.
     const left = { x: p.x + f.z * 8, z: p.z - f.x * 8 };
     const s = cr.grid.sample(left.x, left.z, 2) ?? left;
-    cr.respawnAtVantage(); ai.agent.x = s.x; ai.agent.z = s.z; ai.agent.path = null; ai.mesh.position.set(s.x, 0, s.z); ai.mesh.visible = true;
+    cr.respawnAtVantage({ creep: false }); ai.agent.x = s.x; ai.agent.z = s.z; ai.agent.path = null; ai.mesh.position.set(s.x, 0, s.z); ai.mesh.visible = true;
     ai.setState('linger', 'check'); ai.lingerLeft = 60;
     for (let i = 0; i < 10; i++) g.sim.step();
     window.__played = played; window.__orig = orig;

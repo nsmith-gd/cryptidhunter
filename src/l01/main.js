@@ -396,7 +396,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   threat: q.get('threat'),                // #200 ?threat=fast
   darkFear: () => ({ fear: fear.value, lit: !!inPool || flashlight.on }),   // #200 the dark trigger
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'idle', 'exit', 'grate-open'].includes(type)) return;   // #293 idle; #297 exit, grate-open
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'idle', 'exit', 'grate-open', 'left'].includes(type)) return;   // #293 idle; #297 exit, grate-open; #294 left
     const { cryptid, name, ...data } = d; void cryptid; void name;
     voice.event(type);   // #213 flinch / startled / reveal / gone: the creature's own sounds at its mesh
     // #297 the drain grate: a clank as the lid swings up, a slam as it drops shut (quieter further off).
@@ -426,6 +426,8 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. In your beam it squints and turns away, a bad photo: flashlight off, shoot it in the lamp or streetlight.', 6); ruleToastIn = 5.5; }
     else if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
     if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
+    // #294 Why it left, as a short field note (and in the Tab notes).
+    if (type === 'left') { sightNotes.push(`${fmtTime(simTime)} · ${data.note}`); if (sightNotes.length > 6) sightNotes.shift(); toast(`Field note: ${data.note}`, 3); }
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
     if (type === 'showing' && data.vantage === 'grate') toast('Under the grate, in the streetlight: it\'s there. Keep your flashlight off it and frame it in that light.', 3);
   } });
@@ -748,11 +750,13 @@ function roomFor(litres, what) {
 const teacher = new SurvivalTeacher();
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
 
+const sightNotes = [];   // #294 why it left each time you saw it
 function renderNotes() {
   const places = [...found];
   const clueNotes = clueTrail.clues.filter((c) => pack.clues.includes(c.id)).map((c) => `· ${c.note}`);   // #125
   notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? '<br>' + foundPlaces().map((p) => { const dx = p.x - player.position.x, dz = p.z - player.position.z; return `&nbsp;· ${p.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>') : 'none yet'}<br>` +
     (clueNotes.length ? `Clues:<br>${clueNotes.join('<br>')}<br>` : '') +
+    (sightNotes.length ? `Sightings:<br>${sightNotes.map((n) => `&nbsp;· ${n}`).join('<br>')}<br>` : '') +
     `Cash: ${formatCAD(career.ledger.cash)} · trip cost ${formatCAD(L01.tripCents)} (attempt ${career.s.open?.id ?? '-'})<br>` +
     `Kit: ${(camp?.state.kit ?? L01.kit).join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
 }

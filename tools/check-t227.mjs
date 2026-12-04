@@ -44,7 +44,7 @@ const HELPERS = () => {
   };
   window.__run = (secs, each = () => {}) => { for (let t = 0; t < secs; t += 1 / 60) { each(); g.sim.step(); window.__watch(); } };
   // Put the creature out lingering at a spot in sight of you, d m ahead (or at a vantage), calm.
-  window.__setup = () => { cr.photographed(); cr.respawnAtVantage(); g.fear.value = 0; g.player.velocity.set(0, 0, 0); __keys(); };
+  window.__setup = () => { cr.photographed(); cr.respawnAtVantage({ creep: false }); g.fear.value = 0; g.player.velocity.set(0, 0, 0); __keys(); };
 };
 const shot = async (name, at = 'tc-ro') => { await page.evaluate((id) => { window.__tcGym?.render(); document.getElementById(id)?.scrollIntoView({ block: 'start' }); __l01.sim.frame?.(0); }, at); await page.waitForTimeout(150); await page.screenshot({ path: `${out}/${name}.png` }); };
 

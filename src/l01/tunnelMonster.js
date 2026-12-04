@@ -71,6 +71,13 @@ export const TUNNEL_MONSTER = {
   edgeCloser: 0.35,       // m/s it edges toward you while you're perfectly still and dark
   closest: 8.5,           // m: it never edges closer than this (#293: the 8-10 m look)
   fogHide: 22,            // m (#227): it only drops out of sight past this (the fog), round a corner or down a drain
+  // #294 No pop-ins. It comes out where you can't see it (round a corner, a chamber mouth, past the fog) and
+  // creeps, low and slow, into your sight; if every way out of its den is in your sight, it climbs up out of
+  // a side drain instead (riseTime). It leaves the same way: it backs off facing you, then slips away.
+  creepSpeed: 1.1, comeOutMax: 45,        // m/s coming out to a vantage (low and slow)
+  riseTime: 1.4,          // s climbing up out of a drain grate (#297's squeeze, reversed)
+  backAway: 2.5,          // m it backs off from you, still facing you, before it turns to go (when it had its look)
+  backAwayStartled: 1.2,  // m when something sent it off (quicker)
   emergeFrom: 12,         // m: it never comes out of a den closer to you than this
   // #189 The one learnable rule. It STARES: while it's out within stareRange and you are not looking
   // at it (or your beam is on it), it watches you: fear climbs at stareFear per second on top of the
@@ -277,6 +284,64 @@ export function tunnelMonsterBrain(c) {
   const windowRange = () => (forgiving() && (c.narrowWait ?? 0) < F.widenAfter ? F.windowRange : G.windowRange);
   const owed = () => c.windows < G.windows || (G.grate && !c.grateShown);   // guaranteed showings still due
   const restFor = (secs) => (owed() ? Math.min(secs, G.restCap) : secs);   // #288 never a long rest while windows are owed
+  // #294 Coming out without popping in: it starts on its way from a den at the last point you can't see
+  // (round a corner, in a chamber mouth, past the fog) and creeps into your sight, on a way in that doesn't pass
+  // you. If there's no such way (every way runs past you, or the clear one is a long way round), it climbs up
+  // out of the nearest real drain grate (#297) instead, in view: the lid swings up and it squeezes out.
+  // vp: { x, z, den }; opts.state/why/speed.
+  const comeOut = (vp, { state = 'creep', why = `heading for ${vp.key ?? 'its spot'}`, speed = T.creepSpeed } = {}) => {
+    const vis = (x, z) => !!c.tunnel.visibleAt?.(x, z);
+    const p0 = P() ?? pc()?.player?.position ?? { x: vp.x + 1e3, z: vp.z }, need = Math.min(12, Math.hypot(vp.x - p0.x, vp.z - p0.z) - 1);
+    // A way from (x, z) to the spot: how near it passes you, and where along it you'd first see it.
+    const way = (pt) => {
+      const from = c.agent.grid.sample(pt.x, pt.z, 2) ?? pt, path = c.agent.grid.findPath(from.x, from.z, vp.x, vp.z);
+      const pts = [{ x: from.x, z: from.z }, ...(path ?? [])];
+      const seg = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p0.x - a.x) * dx + (p0.z - a.z) * dz) / l2)); return Math.hypot(a.x + dx * t - p0.x, a.z + dz * t - p0.z); };
+      const near = path ? Math.min(Math.hypot(pts[0].x - p0.x, pts[0].z - p0.z), ...pts.slice(1).map((q, i) => seg(pts[i], q))) : -1;
+      let start = null, left = 0;
+      for (let i = pts.length - 1; i >= 0; i--) { if (i < pts.length - 1) left += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z); if (!vis(pts[i].x, pts[i].z)) { start = pts[i]; break; } }
+      return { from, near, start, left, ok: !!path && near >= need && !!start && left <= T.comeOutMax };
+    };
+    // Its own den first, then the others nearest the spot.
+    const dens = [vp.den, ...[...(c.tunnel.dens ?? [])].sort((a, b) => Math.hypot(a.x - vp.x, a.z - vp.z) - Math.hypot(b.x - vp.x, b.z - vp.z))].filter(Boolean);
+    let best = null, fallback = null;
+    for (const den of dens.slice(0, 6)) { const w = way(den); if (w.ok) { best = w; break; } if (w.start && (!fallback || w.near > fallback.near)) fallback = w; }
+    let grate = null;
+    if (!best) {   // up out of the grate nearest the spot whose way in doesn't pass you
+      const gs = [...(c.tunnel.grates?.list ?? [])].sort((a, b) => Math.hypot(a.x - vp.x, a.z - vp.z) - Math.hypot(b.x - vp.x, b.z - vp.z));
+      grate = gs.find((g) => Math.hypot(g.x - vp.x, g.z - vp.z) <= T.comeOutMax && way(g).near >= Math.min(need, T.closest)) ?? null;
+    }
+    const start = best ? best.start : grate ? grate : fallback ? fallback.start : (c.agent.grid.sample(vp.den.x, vp.den.z, 2) ?? vp.den);
+    c.agent.x = start.x; c.agent.z = start.z; c.agent.path = null; c.agent.stop?.();
+    c.mesh.position.x = start.x; c.mesh.position.z = start.z; c.mesh.visible = true;
+    c.comeOutHow = grate ? 'up out of a drain grate' : 'out of sight';
+    if (grate) {
+      c.riseGrate = grate; c.riseLeft = T.riseTime; c.squeeze = 1;
+      c.setState('rise', 'climbing out of a drain grate'); c.afterRise = () => goTo(vp, speed, state, why);
+      log('grate-open', { grate: grate.id, distance: +c.playerDistance.toFixed(1), rising: true });
+    } else goTo(vp, speed, state, why);
+    return c.comeOutHow;
+  };
+  c.comeOut = comeOut;   // the gym's respawn
+  // #294 Leaving in view: it backs off facing you, then turns and goes (into the dark or down a drain). The
+  // field note says why. Out of your sight already, it just goes.
+  const NOTE = (why) => (why === 'your light' || why === 'you came into the light' ? 'It didn\'t like your light.'
+    : why === 'pulled up short' || why === 'after the swipe' || why === 'warning heeded' ? 'It warned you off.'
+      : why === 'done following you' ? 'It lost interest.'
+    : /close|rushed|struck|lunged/.test(why ?? '') ? 'You came too close.'
+      : why === 'had its look' ? 'It lost interest.' : 'It heard you.');
+  const noteLeft = (why) => { if (c.revealed && c.mesh.visible && c.tunnel.visibleAt?.(c.agent.x, c.agent.z)) log('left', { why, note: NOTE(why), vantage: c.vantage?.key ?? null, distance: +c.playerDistance.toFixed(1) }); };
+  const leave = (state, why, den, speed) => {
+    noteLeft(why);
+    if (!c.mesh.visible || !c.tunnel.visibleAt?.(c.agent.x, c.agent.z)) { goTo(den, speed, state, why); return; }
+    // Startled right by a drain grate: straight down it (#297), no backing off the grate first.
+    if (state === 'startled' && c.tunnel.grates?.nearest(c.agent.x, c.agent.z, GRATE.reach)) { goTo(den, speed, state, why); return; }
+    const dx = c.agent.x - P().x, dz = c.agent.z - P().z, d = Math.hypot(dx, dz) || 1, back = state === 'startled' ? T.backAwayStartled : T.backAway;
+    const to = c.agent.grid.sample(c.agent.x + (dx / d) * back, c.agent.z + (dz / d) * back, 0.8);
+    if (!to) { goTo(den, speed, state, why); return; }
+    c.leaveThen = { den, speed, state, why }; c.backLeft = state === 'startled' ? 1 : 3;
+    goTo(to, state === 'startled' ? 2 : 0.8, 'backaway', why);
+  };
   const startle = (why) => {
     // #288 Scares before the guaranteed windows are delivered don't count toward hiding for good.
     if (owed()) c.owedScares = (c.owedScares ?? 0) + 1; else c.scares++;
@@ -285,7 +350,7 @@ export function tunnelMonsterBrain(c) {
     const own = c.vantage?.den;
     const den = own && away(own) ? own : [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? own ?? nearestDen(c.agent);
     log('startled', { why, scares: c.scares, owed: owed(), distance: +c.playerDistance.toFixed(1) });
-    goTo(den, c.profile.fleeSpeed, 'startled', why);
+    leave('startled', why, den, c.profile.fleeSpeed);   // #294 backs off facing you, then bolts
     c.restLeft = restFor(T.rest[1] + T.restPerScare * c.scares);   // it will come back: the windows are guaranteed
     return RUN;
   };
@@ -363,6 +428,7 @@ export function tunnelMonsterBrain(c) {
   };
   const fleeHome = (state, why, rest) => {
     const den = denAway() ?? nearestDen(c.agent);
+    noteLeft(why);   // #294 after a charge it walks off in view: say why
     goTo(den, c.profile.fleeSpeed, state, why);
     c.restLeft = restFor(rest);
     c.stalkEndAt = Math.max(c.stalkEndAt ?? -1e9, c.clock + rest);   // #198's stalking waits out the rest too
@@ -399,7 +465,7 @@ export function tunnelMonsterBrain(c) {
     const { depth, dark } = dread();
     const chance = S().chance + S().depthChance * depth + S().darkChance * dark;
     if (!force && c.rand() >= chance) return false;
-    const spot = stalkSpot(); if (!spot) return false;
+    const spot = stalkSpot(); if (!spot || c.tunnel.inViewAt?.(spot.x, spot.z)) return false;   // #294 never appears where you're looking (behind you is its way)
     c.agent.x = spot.x; c.agent.z = spot.z; c.agent.path = null;
     c.mesh.visible = true;
     const L = S().length;
@@ -419,6 +485,7 @@ export function tunnelMonsterBrain(c) {
     const away = (d) => (d.x - c.agent.x) * (P().x - c.agent.x) + (d.z - c.agent.z) * (P().z - c.agent.z) < 0;
     const den = [...c.tunnel.dens].filter(away).sort((a, b) => Math.hypot(a.x - c.agent.x, a.z - c.agent.z) - Math.hypot(b.x - c.agent.x, b.z - c.agent.z))[0] ?? nearestDen(c.agent);
     log(type, { distance: +c.playerDistance.toFixed(1), ...data });
+    noteLeft(why);
     goTo(den, state === 'duck' ? c.profile.fleeSpeed : S().speed, state, why);
     c.duckLeft = S().glimpse;
     c.restLeft = Math.max(c.restLeft ?? 0, 3);
@@ -468,14 +535,13 @@ export function tunnelMonsterBrain(c) {
     } else spot = c.tunnel.lureSpot?.(pool, from);
     if (!spot) { c.lureMissAt = c.clock; return false; }
     const den = nearestDen(spot);
-    if (emerge) {
-      c.agent.x = from.x; c.agent.z = from.z; c.agent.path = null;
-      c.mesh.visible = true; c.shown = false; c.spook = { level: 0 };
-      log('emerging', { vantage: 'lure' });
-    }
     c.vantage = { key: `lure:${c.lightLure.pool.name}`, light: c.lightLure.pool.name, den, x: spot.x, z: spot.z };
     c.lureArrived = false;
-    goTo(spot, c.profile.roamSpeed * 0.8, 'lure', 'drawn to the edge of your light');
+    if (emerge) {
+      c.shown = false; c.spook = { level: 0 };
+      const how = comeOut({ x: spot.x, z: spot.z, den: from, key: c.vantage.key }, { state: 'lure', why: 'drawn to the edge of your light', speed: T.creepSpeed });   // #294
+      log('emerging', { vantage: 'lure', how });
+    } else goTo(spot, c.profile.roamSpeed * 0.8, 'lure', 'drawn to the edge of your light');
     log('lured', { pool: c.lightLure.pool.name, distance: +c.playerDistance.toFixed(1) });
     return true;
   };
@@ -543,6 +609,31 @@ export function tunnelMonsterBrain(c) {
         }
         return RUN;
       })),
+    // #294 Climbing up out of a drain, in view, facing you; then on its way.
+    seq('Rising', when('climbing out', () => c.state === 'rise'),
+      act('climb out of the drain', () => {
+        // #297's squeeze, reversed: the lid swings up, it squeezes up out of the hole, the lid drops shut behind it.
+        c.agent.stop?.(); c.faceToward(P().x, P().z, c.dt, 3);
+        c.riseLeft = (c.riseLeft ?? 0) - c.dt;
+        const k = 1 - Math.max(0, c.riseLeft) / T.riseTime, g = c.riseGrate;
+        c.squeeze = Math.max(0, 1 - Math.max(0, k - 0.25) / 0.75);   // the lid opens first (a quarter), then it comes up
+        if (g) g.lid = Math.min(1, k / 0.25);
+        if (c.riseLeft > 0) return RUN;
+        if (g) g.lid = 0;
+        c.squeeze = 0; c.riseGrate = null;
+        const then = c.afterRise; c.afterRise = null; then?.();
+        return RUN;
+      })),
+    // #294 Backing off, facing you, then away.
+    seq('Backing away', when('backing away', () => c.state === 'backaway'),
+      act('back off facing you', () => {
+        c.faceToward(P().x, P().z, c.dt, 6);
+        c.backLeft -= c.dt;
+        if (c.backLeft > 0 && c.agent.hasPath && c.agent.remainingDistance > 0.3) return RUN;
+        const t = c.leaveThen; c.leaveThen = null;
+        goTo(t.den, t.speed, t.state, t.why);
+        return RUN;
+      })),
     // #200 The warning: reared up, hissing, eyes flaring. Back away or beam it and it bolts; else it charges.
     seq('Warning', when('warning you', () => c.state === 'warn'),
       act('rear up and hiss', () => {
@@ -605,7 +696,7 @@ export function tunnelMonsterBrain(c) {
         c.darkFor = 0;
         const spot = c.tunnel.darkSpot?.(B().darkFrom);
         if (!spot) return FAIL;
-        if (c.state === 'den') { c.agent.x = spot.x; c.agent.z = spot.z; log('emerging', { vantage: 'dark' }); }
+        if (c.state === 'den') { c.agent.x = spot.x; c.agent.z = spot.z; c.mesh.visible = true; log('emerging', { vantage: 'dark' }); }
         c.vantage = { key: 'dark', light: 'dark', den: nearestDen(spot), x: c.agent.x, z: c.agent.z };
         return warn('long in the dark');
       })),
@@ -780,13 +871,14 @@ export function tunnelMonsterBrain(c) {
         // #293 ...and does the small things you came to photograph: sniffs, turns its head, flexes its claws, ears up.
         if (careful) idleTick();
         c.lingerTime = (c.lingerTime ?? 0) + c.dt;
-        if (c.lingerLeft <= 0) { log('slipped-away', { lingered: +c.lingerTime.toFixed(1) }); goTo(c.vantage.den, c.profile.roamSpeed, 'withdraw', 'had its look'); c.restLeft = restFor(T.rest[0] + T.restPerScare * c.scares); }
+        if (c.lingerLeft <= 0) { log('slipped-away', { lingered: +c.lingerTime.toFixed(1) }); leave('withdraw', 'had its look', c.vantage.den, c.profile.roamSpeed); c.restLeft = restFor(T.rest[0] + T.restPerScare * c.scares); }
         return RUN;
       })),
     // Moving out to a vantage.
     seq('Creeping', when('creeping', () => c.state === 'creep'),
       act('creep to the vantage', () => {
-        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) return RUN;
+        // #294 Low and slow only where you can see it; out of sight (past the fog, round a bend) it moves at its normal pace.
+        if (c.agent.hasPath && c.agent.remainingDistance > 0.5) { c.agent.speed = c.tunnel.visibleAt?.(c.agent.x, c.agent.z) ? T.creepSpeed : Math.max(T.creepSpeed, c.profile.roamSpeed); return RUN; }
         c.setState('linger', `watching from ${c.vantage.key}`);
         c.lingerLeft = T.linger; c.lingerTime = 0;
         // A guaranteed window has to be one you could take: if you've moved on out of range, it slips
@@ -823,10 +915,9 @@ export function tunnelMonsterBrain(c) {
           const den = nearestDen(spot);
           c.vantage = { key: 'floor-spot', light: spot.light ?? 'dark', den, x: spot.x, z: spot.z }; c.lastVantage = 'floor-spot';
           c.shown = false; c.backOffs = 0; c.narrowWait = 0; c.spook = { level: 0 };
-          c.agent.x = spot.x; c.agent.z = spot.z; c.agent.path = null; c.agent.stop?.();
-          c.mesh.visible = true; c.mesh.position.x = spot.x; c.mesh.position.z = spot.z;
-          log('emerging', { vantage: 'floor-spot', why: 'window due' });
-          c.setState('linger', 'a guaranteed window, due'); c.lingerLeft = T.linger; c.lingerTime = 0;
+          // #294 Out of the drain there, in view (never just standing there): then it watches you.
+          const how = comeOut(c.vantage, { state: 'creep', why: 'a guaranteed window, due' });
+          log('emerging', { vantage: 'floor-spot', why: 'window due', how });
           showWindow('due');
           return RUN;
         }
@@ -841,10 +932,8 @@ export function tunnelMonsterBrain(c) {
       // Never step out of the dark right beside you: if you're by that den, it waits.
       if (Math.hypot(from.x - P().x, from.z - P().z) < T.emergeFrom) { c.restLeft = 1.5; return RUN; }
       c.vantage = vp; c.lastVantage = vp.key; c.shown = false; c.backOffs = 0; c.narrowWait = 0; c.spook = { level: 0 };
-      c.mesh.visible = true;
-      c.agent.x = from.x; c.agent.z = from.z; c.agent.path = null;
-      goTo(vp, c.profile.roamSpeed * (forgiving() ? 1.3 : 0.8), 'creep', `heading for ${vp.key}`);   // #188: the first window doesn't keep you waiting
-      log('emerging', { vantage: vp.key });
+      const how = comeOut(vp);   // #294 from out of your sight (or up out of a drain), creeping low and slow
+      log('emerging', { vantage: vp.key, how });
       return RUN;
     }),
   );
@@ -858,9 +947,9 @@ const segDist = (p, a, b) => {
   return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
 };
 const IDLE_SECS = 1.6;   // #293 how long one idle action takes
-const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe']);
+const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe', 'rise', 'backaway']);
 // #227 On its way out of sight: it stays visible until a wall or the fog hides it (TunnelMonster.update).
-const LEAVING_STATES = new Set(['startled', 'withdraw', 'duck']);
+const LEAVING_STATES = new Set(['startled', 'withdraw', 'duck', 'backaway']);
 const SPOOK_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'backoff']);
 registerModel('tunnelMonster', buildTunnelMonsterModel);
 
@@ -908,7 +997,7 @@ export class TunnelMonster {
     this.ai.tunnel = { grates: this.grates, dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from) => this.lureSpot(pool, from), darkSpot: (r) => this.darkSpot(r),
       trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
       seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); },
-      inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi) };
+      inSight: () => this.inSight(), floorSpot: (lo, hi) => this.floorSpot(lo, hi), visibleAt: (x, z) => this.visibleAt(x, z), inViewAt: (x, z) => this.visibleAt(x, z) && this.lookingAt({ x, z }) };
     this.ai.spook = { level: 0 };
     this.bumps = 0;   // #227 clatters since the last tick (main.js: debrisBump)
     this.ai.bluff = threat === 'fast' ? BLUFF_FAST : BLUFF;
@@ -1082,7 +1171,8 @@ export class TunnelMonster {
       (ai.events ??= []).push({ t: +ai.clock.toFixed(2), type: 'exit-hidden', how: 'run', state: ai.state });
     }
     // #297 Squeezing down a grate: the body squashes flat at the rim (it never goes below it while visible).
-    const sq = ai.state === 'drain' ? (ai.squeeze ?? 0) : 0, base = (ai.mesh.userData.baseScale ??= ai.mesh.scale.clone());
+    // #294 Climbing up out of a grate is the same squeeze, reversed (the brain runs ai.squeeze 1 -> 0).
+    const sq = ai.state === 'drain' || ai.state === 'rise' ? (ai.squeeze ?? 0) : 0, base = (ai.mesh.userData.baseScale ??= ai.mesh.scale.clone());
     ai.mesh.scale.set(base.x * (1 - 0.35 * sq), base.y * (1 - 0.9 * sq), base.z * (1 - 0.35 * sq));
     this.grates.apply();
     // #189 The stare: it's out, close, can see you, and you are not looking at it (or your beam is on it).
@@ -1095,6 +1185,9 @@ export class TunnelMonster {
     this.close = sees && ai.playerDistance < T.closeRange || ai.state === 'lunge';
     if (this.ai.mesh.visible && this.ai.playerDistance < this.closest) { this.closest = this.ai.playerDistance; this.closestWhen = { state: this.ai.state, t: +this.ai.clock.toFixed(1), vantage: this.ai.vantage?.key ?? null }; }
   }
+
+  /** #294 Could you see it at (x, z): a clear line from you, inside the fog? */
+  visibleAt(x, z) { const p = this.senses.player.position; return Math.hypot(x - p.x, z - p.z) < TUNNEL_MONSTER.fogHide && this.ai.perception.clearLine(x, z, p); }
 
   /** #227 Can you see it right now: a clear line to it, inside the fog (whichever way you face)? */
   inSight() {
@@ -1118,12 +1211,14 @@ export class TunnelMonster {
   /** #200 A spot of floor in sight of you, r[0]..r[1] m away, behind you if possible (it comes out of the dark). */
   darkSpot([lo, hi]) {
     const p = this.senses.player.position, per = this.ai.perception, cam = this.senses.camera;
+    cam.updateMatrixWorld?.();
     const f = cam.getWorldDirection(new THREE.Vector3());
     let best = null, bs = -Infinity;
     for (let r = lo; r <= hi; r += 1) for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       if (!this.grid.isWalkable(x, z) || !per.clearLine(x, z, p)) continue;
       const front = (Math.cos(a) * f.x + Math.sin(a) * f.z) / (Math.hypot(f.x, f.z) || 1);
+      if (front > 0.25) continue;   // #294 never in front of you, where you'd see it pop in: beside or behind, you turn to it
       const sc = -front * 0.5 + this.ai.rand() * 0.2;   // a little behind or beside you: you turn to the hiss
       if (sc > bs) { bs = sc; best = { x, z }; }
     }
@@ -1148,8 +1243,9 @@ export class TunnelMonster {
     return best;
   }
 
-  /** Gym (#189): put it out at a vantage in sight of you, 10 to 30 m away, watching you. */
-  respawnAtVantage() {
+  /** Gym (#189): put it out at a vantage in sight of you, 10 to 30 m away, watching you.
+   *  #294 creep (default): it comes out to that vantage the way it does in the level. creep false: it's just there (tests). */
+  respawnAtVantage({ creep = true } = {}) {
     const ai = this.ai, p = this.senses.player.position, per = ai.perception;
     const inSight = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); return d >= 10 && d <= 30 && per.clearLine(x, z, p); };
     let at = this.vantages.filter((v) => inSight(v.x, v.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
@@ -1166,6 +1262,9 @@ export class TunnelMonster {
     ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; ai.agent.stop?.();
     ai.mesh.position.set(at.x, 0, at.z); ai.mesh.visible = true;
     ai.setState('linger', 'gym respawn'); ai.lingerLeft = TUNNEL_MONSTER.linger; ai.lingerTime = 0;
+    // #294 The gym shows the real arrival: from its den, out of your sight (or up out of a drain), creeping in.
+    ai.p ??= p;   // (before its first update)
+    if (creep) { ai.riseLeft = 0; ai.comeOut?.({ ...ai.vantage, key: at.key }); this.respawnHow = ai.comeOutHow; }
     return at.key;
   }
 

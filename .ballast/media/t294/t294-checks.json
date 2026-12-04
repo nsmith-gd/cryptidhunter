@@ -1,0 +1,606 @@
+{
+ "results": [
+  {
+   "name": "pump room: nothing appears or vanishes in plain view (5 min after the reveal)",
+   "ok": true,
+   "s": []
+  },
+  {
+   "name": "pump room: each window arrival is out of sight or up out of a drain",
+   "ok": true,
+   "s": [
+    "out of sight",
+    "out of sight",
+    "out of sight",
+    "out of sight",
+    "out of sight"
+   ]
+  },
+  {
+   "name": "pump room: each time it leaves while you watch, a field note says why",
+   "ok": true,
+   "s": [
+    "It didn't like your light.",
+    "It lost interest.",
+    "It lost interest.",
+    "It lost interest."
+   ]
+  },
+  {
+   "name": "heron junction: nothing appears or vanishes in plain view (5 min after the reveal)",
+   "ok": true,
+   "s": []
+  },
+  {
+   "name": "heron junction: each window arrival is out of sight or up out of a drain",
+   "ok": true,
+   "s": [
+    "out of sight",
+    null,
+    "out of sight"
+   ]
+  },
+  {
+   "name": "heron junction: each time it leaves while you watch, a field note says why",
+   "ok": true,
+   "s": [
+    "It warned you off.",
+    "It warned you off."
+   ]
+  },
+  {
+   "name": "east passage: nothing appears or vanishes in plain view (5 min after the reveal)",
+   "ok": true,
+   "s": []
+  },
+  {
+   "name": "east passage: each window arrival is out of sight or up out of a drain",
+   "ok": true,
+   "s": [
+    "out of sight",
+    "out of sight"
+   ]
+  },
+  {
+   "name": "east passage: each time it leaves while you watch, a field note says why",
+   "ok": true,
+   "s": [
+    "It didn't like your light.",
+    "It warned you off."
+   ]
+  },
+  {
+   "name": "lower junction: nothing appears or vanishes in plain view (5 min after the reveal)",
+   "ok": true,
+   "s": []
+  },
+  {
+   "name": "lower junction: each window arrival is out of sight or up out of a drain",
+   "ok": true,
+   "s": [
+    "up out of a drain grate",
+    null,
+    null,
+    "out of sight"
+   ]
+  },
+  {
+   "name": "lower junction: each time it leaves while you watch, a field note says why",
+   "ok": true,
+   "s": [
+    "It lost interest.",
+    "It didn't like your light.",
+    "It warned you off.",
+    "It warned you off.",
+    "It warned you off."
+   ]
+  },
+  {
+   "name": "play stills: it climbing out of a grate, and backing off facing you",
+   "ok": true,
+   "s": [
+    {
+     "name": "t294-play-rise-1-lid-up",
+     "state": "rise",
+     "d": 19.6,
+     "t": 132.4
+    },
+    {
+     "name": "t294-play-rise-2-squeezing-out",
+     "state": "rise",
+     "d": 19.6,
+     "t": 133.1
+    },
+    {
+     "name": "t294-play-rise-3-creeping-in",
+     "state": "creep",
+     "d": 19.6,
+     "t": 133.4
+    },
+    {
+     "name": "t294-play-backaway",
+     "state": "backaway",
+     "d": 11,
+     "t": 145.2
+    }
+   ]
+  },
+  {
+   "name": "the gym respawn button: it comes in (creeping or up a drain), then watches you",
+   "ok": true,
+   "s": {
+    "t": 0.67,
+    "type": "gym-respawn",
+    "vantage": "gym-spot",
+    "how": "out of sight",
+    "state": "creep",
+    "d": 22.6,
+    "seq": [
+     {
+      "state": "creep",
+      "visible": true,
+      "inSight": false,
+      "d": 21.3
+     },
+     {
+      "state": "creep",
+      "visible": true,
+      "inSight": false,
+      "d": 17.2
+     },
+     {
+      "state": "creep",
+      "visible": true,
+      "inSight": false,
+      "d": 13.9
+     },
+     {
+      "state": "creep",
+      "visible": true,
+      "inSight": true,
+      "d": 12.1
+     },
+     {
+      "state": "linger",
+      "visible": true,
+      "inSight": true,
+      "d": 11.6
+     },
+     {
+      "state": "linger",
+      "visible": true,
+      "inSight": true,
+      "d": 10.4
+     },
+     {
+      "state": "linger",
+      "visible": true,
+      "inSight": true,
+      "d": 9.2
+     },
+     {
+      "state": "linger",
+      "visible": true,
+      "inSight": true,
+      "d": 8.5
+     }
+    ]
+   }
+  }
+ ],
+ "runs": {
+  "pump room": {
+   "pops": [],
+   "behind": [],
+   "tr": [
+    {
+     "type": "emerging",
+     "since": 13.6,
+     "vantage": "pump-passage",
+     "how": "out of sight"
+    },
+    {
+     "type": "showing",
+     "since": 13.7,
+     "vantage": "pump-passage",
+     "how": "coming out"
+    },
+    {
+     "type": "startled",
+     "since": 20.5,
+     "why": "your light"
+    },
+    {
+     "type": "left",
+     "since": 20.5,
+     "vantage": "pump-passage",
+     "note": "It didn't like your light.",
+     "why": "your light"
+    },
+    {
+     "type": "emerging",
+     "since": 37.8,
+     "vantage": "pump-passage",
+     "how": "out of sight"
+    },
+    {
+     "type": "showing",
+     "since": 37.8,
+     "vantage": "pump-passage",
+     "how": "coming out"
+    },
+    {
+     "type": "slipped-away",
+     "since": 85.2
+    },
+    {
+     "type": "left",
+     "since": 85.2,
+     "vantage": "pump-passage",
+     "note": "It lost interest.",
+     "why": "had its look"
+    },
+    {
+     "type": "emerging",
+     "since": 110,
+     "vantage": "pump-passage",
+     "how": "out of sight"
+    },
+    {
+     "type": "showing",
+     "since": 110,
+     "vantage": "pump-passage",
+     "how": "coming out"
+    },
+    {
+     "type": "slipped-away",
+     "since": 157.3
+    },
+    {
+     "type": "left",
+     "since": 157.3,
+     "vantage": "pump-passage",
+     "note": "It lost interest.",
+     "why": "had its look"
+    },
+    {
+     "type": "emerging",
+     "since": 182.1,
+     "vantage": "pump-passage",
+     "how": "out of sight"
+    },
+    {
+     "type": "showing",
+     "since": 182.1,
+     "vantage": "pump-passage",
+     "how": "coming out"
+    },
+    {
+     "type": "slipped-away",
+     "since": 229.5
+    },
+    {
+     "type": "left",
+     "since": 229.5,
+     "vantage": "pump-passage",
+     "note": "It lost interest.",
+     "why": "had its look"
+    },
+    {
+     "type": "emerging",
+     "since": 257.3,
+     "vantage": "pump-passage",
+     "how": "out of sight"
+    },
+    {
+     "type": "showing",
+     "since": 257.3,
+     "vantage": "pump-passage",
+     "how": "coming out"
+    }
+   ],
+   "windows": 5,
+   "states": [
+    "0 withdraw in sight d5",
+    "8.2 den (hidden) d28",
+    "13.7 creep d29",
+    "19.4 linger in sight d16",
+    "19.4 flinch in sight d16",
+    "20.5 backaway in sight d16",
+    "21.5 startled in sight d17",
+    "25.8 den (hidden) d28",
+    "37.8 creep d29",
+    "43.5 linger in sight d16",
+    "85.2 backaway in sight d12",
+    "88.2 withdraw in sight d12",
+    "103.9 den (hidden) d28",
+    "110 creep d29",
+    "115.7 linger in sight d16",
+    "157.4 backaway in sight d12",
+    "160.4 withdraw in sight d12",
+    "176.1 den (hidden) d28",
+    "182.1 creep d29",
+    "187.9 linger in sight d16",
+    "229.5 backaway in sight d12",
+    "232.5 withdraw in sight d12",
+    "248.3 den (hidden) d28",
+    "249.2 duck d29",
+    "251.3 den (hidden) d25",
+    "257.3 creep d25",
+    "263 linger in sight d16"
+   ]
+  },
+  "heron junction": {
+   "pops": [],
+   "behind": [
+    {
+     "t": 231.8,
+     "state": "warn"
+    }
+   ],
+   "tr": [
+    {
+     "type": "emerging",
+     "since": 129.7,
+     "vantage": "floor-spot",
+     "how": "out of sight",
+     "why": "window due"
+    },
+    {
+     "type": "showing",
+     "since": 129.7,
+     "vantage": "floor-spot",
+     "how": "due"
+    },
+    {
+     "type": "left",
+     "since": 191.7,
+     "vantage": "dark",
+     "note": "It warned you off.",
+     "why": "pulled up short"
+    },
+    {
+     "type": "emerging",
+     "since": 231.8,
+     "vantage": "dark"
+    },
+    {
+     "type": "left",
+     "since": 235.9,
+     "vantage": "dark",
+     "note": "It warned you off.",
+     "why": "pulled up short"
+    },
+    {
+     "type": "emerging",
+     "since": 264.8,
+     "vantage": "floor-spot",
+     "how": "out of sight",
+     "why": "window due"
+    },
+    {
+     "type": "showing",
+     "since": 264.8,
+     "vantage": "floor-spot",
+     "how": "due"
+    }
+   ],
+   "windows": 2,
+   "states": [
+    "5.7 withdraw (hidden) d95",
+    "13.9 den (hidden) d86",
+    "20.7 stalk d86",
+    "64 withdraw (hidden) d16",
+    "64 den (hidden) d16",
+    "129.7 creep d16",
+    "186.8 warn in sight d15",
+    "189.3 charge in sight d15",
+    "191.8 withdraw in sight d2",
+    "230.5 den (hidden) d52",
+    "231.8 warn in sight d52",
+    "234.4 charge in sight d8",
+    "235.9 withdraw in sight d2",
+    "264.8 den (hidden) d86",
+    "264.9 creep d86"
+   ]
+  },
+  "east passage": {
+   "pops": [],
+   "behind": [],
+   "tr": [
+    {
+     "type": "emerging",
+     "since": 81.8,
+     "vantage": "east-gallery",
+     "how": "out of sight"
+    },
+    {
+     "type": "showing",
+     "since": 155.2,
+     "vantage": "east-gallery",
+     "how": "coming out"
+    },
+    {
+     "type": "startled",
+     "since": 167.1,
+     "why": "your light"
+    },
+    {
+     "type": "left",
+     "since": 167.1,
+     "vantage": "east-gallery",
+     "note": "It didn't like your light.",
+     "why": "your light"
+    },
+    {
+     "type": "emerging",
+     "since": 208.3,
+     "vantage": "east-gallery",
+     "how": "out of sight"
+    },
+    {
+     "type": "showing",
+     "since": 281.8,
+     "vantage": "east-gallery",
+     "how": "coming out"
+    },
+    {
+     "type": "left",
+     "since": 295.2,
+     "vantage": "dark",
+     "note": "It warned you off.",
+     "why": "pulled up short"
+    }
+   ],
+   "windows": 2,
+   "states": [
+    "5.7 withdraw (hidden) d159",
+    "13.9 den (hidden) d140",
+    "20.7 stalk d140",
+    "76.4 withdraw (hidden) d16",
+    "76.4 den (hidden) d16",
+    "81.8 creep d16",
+    "166 linger in sight d12",
+    "166 flinch in sight d12",
+    "167.2 backaway in sight d12",
+    "168.2 startled in sight d13",
+    "169.3 withdraw in sight d7",
+    "196.3 den (hidden) d32",
+    "208.3 creep d31",
+    "290.3 warn in sight d15",
+    "292.8 charge in sight d15",
+    "295.2 withdraw in sight d2"
+   ]
+  },
+  "lower junction": {
+   "pops": [],
+   "behind": [
+    {
+     "t": 20.7,
+     "state": "stalk"
+    },
+    {
+     "t": 183.8,
+     "state": "warn"
+    },
+    {
+     "t": 228.8,
+     "state": "warn"
+    }
+   ],
+   "tr": [
+    {
+     "type": "left",
+     "since": 79,
+     "vantage": null,
+     "note": "It lost interest.",
+     "why": "done following you"
+    },
+    {
+     "type": "emerging",
+     "since": 129.7,
+     "vantage": "floor-spot",
+     "how": "up out of a drain grate",
+     "why": "window due"
+    },
+    {
+     "type": "showing",
+     "since": 129.7,
+     "vantage": "floor-spot",
+     "how": "due"
+    },
+    {
+     "type": "startled",
+     "since": 138.8,
+     "why": "your light"
+    },
+    {
+     "type": "left",
+     "since": 138.8,
+     "vantage": "floor-spot",
+     "note": "It didn't like your light.",
+     "why": "your light"
+    },
+    {
+     "type": "drain",
+     "since": 142.8
+    },
+    {
+     "type": "emerging",
+     "since": 183.8,
+     "vantage": "dark"
+    },
+    {
+     "type": "left",
+     "since": 187.9,
+     "vantage": "dark",
+     "note": "It warned you off.",
+     "why": "pulled up short"
+    },
+    {
+     "type": "emerging",
+     "since": 228.8,
+     "vantage": "dark"
+    },
+    {
+     "type": "left",
+     "since": 233.5,
+     "vantage": "dark",
+     "note": "It warned you off.",
+     "why": "after the swipe"
+    },
+    {
+     "type": "emerging",
+     "since": 259.7,
+     "vantage": "floor-spot",
+     "how": "out of sight",
+     "why": "window due"
+    },
+    {
+     "type": "showing",
+     "since": 259.7,
+     "vantage": "floor-spot",
+     "how": "due"
+    },
+    {
+     "type": "left",
+     "since": 288.3,
+     "vantage": "dark",
+     "note": "It warned you off.",
+     "why": "pulled up short"
+    }
+   ],
+   "windows": 2,
+   "states": [
+    "5.7 withdraw (hidden) d126",
+    "13.9 den (hidden) d101",
+    "20.7 stalk in sight d101",
+    "79 withdraw in sight d16",
+    "115.1 den (hidden) d62",
+    "129.7 rise in sight d62",
+    "131.1 creep in sight d20",
+    "137.7 linger in sight d12",
+    "137.7 flinch in sight d12",
+    "138.8 backaway in sight d12",
+    "139.8 startled in sight d13",
+    "141.2 drain in sight d18",
+    "142.9 den (hidden) in sight d20",
+    "183.8 warn in sight d20",
+    "186.3 charge in sight d8",
+    "187.9 withdraw in sight d2",
+    "203.1 den (hidden) d62",
+    "228.8 warn in sight d62",
+    "231.4 charge in sight d9",
+    "233 swipe in sight d2",
+    "233.5 withdraw in sight d2",
+    "248.8 den (hidden) d62",
+    "259.7 creep d62",
+    "273.7 linger in sight d18",
+    "283.4 warn in sight d15",
+    "285.9 charge in sight d15",
+    "288.3 withdraw in sight d2"
+   ]
+  }
+ },
+ "errors": []
+}

@@ -38,7 +38,7 @@ const HELPERS = () => {
   // Away from the lamp pools' own rules: no #189 lure (stand still lit by a lamp and it comes to hold at the
   // light's edge indefinitely) and no junk to kick while pacing; this measures the linger itself.
   cr.lightPools = () => []; window.__junk = g.DEBRIS_ITEMS.splice(0); cr.bump = () => {};   // (no junk or kicked cans heard)
-  window.__setup = () => { cr.ai.firstPhoto = false; cr.respawnAtVantage(); cr.ai.careful = 0; cr.ai.idle = null; g.fear.value = 0; g.player.velocity.set(0, 0, 0); __keys(); };
+  window.__setup = () => { cr.ai.firstPhoto = false; cr.respawnAtVantage({ creep: false }); cr.ai.careful = 0; cr.ai.idle = null; g.fear.value = 0; g.player.velocity.set(0, 0, 0); __keys(); };
   window.__out = () => ['linger', 'flinch', 'lure', 'creep'].includes(cr.state);
 };
 const shot = async (name) => { await page.evaluate(() => { window.__tcGym?.render(); __l01.sim.frame?.(0); }); await page.waitForTimeout(150); await page.screenshot({ path: `${out}/${name}.png` }); };
