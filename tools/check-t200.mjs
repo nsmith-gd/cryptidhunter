@@ -58,7 +58,7 @@ try {
     // Somewhere open on the route (the junction), creature already revealed and out near you.
     const at = g.creature.vantages.find((v) => v.key === 'lower-junction');
     g.player.position.set(at.x - 12, 0, at.z); __torch(false);
-    const key = c.respawnAtVantage();
+    const key = c.respawnAtVantage({ creep: false });
     g.health = 100;
     g.nutrition.food.packedLunch = 1;   // (as if you'd picked up your lunch by the stair)
     return { key, state: c.state, dist: +c.ai.playerDistance.toFixed(1), food: { ...g.nutrition.food }, bluff: c.ai.bluff.fastCorner };
@@ -77,7 +77,7 @@ try {
   // Next showing: walk at it and then stand there: the charge, then the swipe.
   const s2 = await page.evaluate(() => {
     const g = __l01, c = g.creature;
-    __run(1); c.respawnAtVantage(); g.health = 100;
+    __run(1); c.respawnAtVantage({ creep: false }); g.health = 100;
     __walkAt(() => c.state === 'warn');
     const h0 = g.health, torch0 = g.flashlight.on;
     __run(4, () => __ev('creature-swipe').length > 0);
@@ -94,11 +94,11 @@ try {
   check('the dropped food can be picked back up (E)', /pick up your/.test(pick.text ?? '') && pick.left === 0 && pick.after === pick.before + 1, pick);
 
   // Second swipe right away is capped (fast: one per 20 s): the charge pulls up short instead.
-  const cap = await page.evaluate(() => { const g = __l01, c = g.creature; c.respawnAtVantage(); __torch(false); __walkAt(() => c.state === 'warn'); __run(4, () => __ev('creature-bluff-pulled-up').length > 0); return { pulled: __ev('creature-bluff-pulled-up').at(-1) ?? null, swipes: __ev('creature-swipe').length, hits: __ev('swiped').length, fearSpike: g.fear.reasons }; });
+  const cap = await page.evaluate(() => { const g = __l01, c = g.creature; c.respawnAtVantage({ creep: false }); __torch(false); __walkAt(() => c.state === 'warn'); __run(4, () => __ev('creature-bluff-pulled-up').length > 0); return { pulled: __ev('creature-bluff-pulled-up').at(-1) ?? null, swipes: __ev('creature-swipe').length, hits: __ev('swiped').length, fearSpike: g.fear.reasons }; });
   check('within the swipe cap it pulls up short instead (a fear spike, no damage)', !!cap.pulled && cap.swipes === 1 && cap.hits === 1, cap);
 
   // Health floor: at 55, a swipe takes you to 50, never lower; at 45 it takes nothing.
-  const floor = await page.evaluate(() => { const g = __l01, c = g.creature, r = []; for (const h of [55, 45]) { c.ai.lastSwipeAt = -1e9; c.respawnAtVantage(); __walkAt(() => c.state === 'warn'); g.health = h; const n = __ev('swiped').length; __run(8, () => __ev('swiped').length > n); const e = __ev('swiped').length > n ? __ev('swiped').at(-1) : {}; r.push({ from: h, damage: e.damage, to: e.health }); } return r; });
+  const floor = await page.evaluate(() => { const g = __l01, c = g.creature, r = []; for (const h of [55, 45]) { c.ai.lastSwipeAt = -1e9; c.respawnAtVantage({ creep: false }); __walkAt(() => c.state === 'warn'); g.health = h; const n = __ev('swiped').length; __run(8, () => __ev('swiped').length > n); const e = __ev('swiped').length > n ? __ev('swiped').at(-1) : {}; r.push({ from: h, damage: e.damage, to: e.health }); } return r; });
   check('it never takes you below 50 health', floor[0].to === 50 && floor[0].damage > 0 && floor[1].damage === 0 && floor[1].to >= 45, floor);
 
   // ---- 2. normal settings --------------------------------------------------------------------------
@@ -106,7 +106,7 @@ try {
   const early = await page.evaluate(() => {
     const g = __l01, c = g.creature, at = c.vantages.find((v) => v.key === 'lower-junction');
     g.player.position.set(at.x - 12, 0, at.z); __torch(false);
-    c.respawnAtVantage(); c.ai.revealedAt = c.ai.clock;   // just revealed
+    c.respawnAtVantage({ creep: false }); c.ai.revealedAt = c.ai.clock;   // just revealed
     __walkAt(() => c.state !== 'linger' && c.state !== 'creep', 10);
     return { warnings: __ev('creature-bluff-warning').length, state: c.state };
   });
@@ -116,7 +116,7 @@ try {
   const corner = await page.evaluate(() => {
     const g = __l01, c = g.creature, ai = c.ai;
     // Its den behind you: put it out in the open with the only den on your side of it.
-    c.respawnAtVantage(); ai.revealedAt = -999; ai.firstPhoto = true;
+    c.respawnAtVantage({ creep: false }); ai.revealedAt = -999; ai.firstPhoto = true;
     const m = ai.mesh.position, den = c.dens.slice().sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
     const saved = c.dens.slice(); c.dens.length = 0; c.dens.push(den); ai.vantage.den = den;
     // Stand between it and its den, 4 m from it.

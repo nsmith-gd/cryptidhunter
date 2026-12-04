@@ -56,7 +56,7 @@ try {
   const out1 = await page.evaluate(async (L) => {
     const g = window[L], cr = g.creature;
     cr.ai.perception.setStage('unaware'); g.voice.wasAware = false;
-    const ok = cr.respawnAtVantage();
+    const ok = cr.respawnAtVantage({ creep: false });
     const t0 = performance.now(); const seen = new Set();
     while (performance.now() - t0 < 25000) {
       await new Promise((r) => setTimeout(r, 250));

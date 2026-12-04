@@ -79,7 +79,7 @@ for (const [name, cell] of WAITS) {
     // Stand 15 m back down the passage it's seen from (north, up the grate leg), torch off.
     const from = { x: v.x, z: v.z - 15 };
     for (let i = 0; i < 40; i++) { P.position.set(from.x, L.map.heightAt(from.x, from.z), from.z); P.velocity.set(0, 0, 0); P.yaw = Math.PI; P.pitch = -0.05; L.sim.step(); }
-    L.creature.respawnAtVantage();
+    L.creature.respawnAtVantage({ creep: false });
     Object.assign(ai.agent, { x: v.x, z: v.z, path: null }); ai.mesh.position.set(v.x, 0, v.z); ai.mesh.visible = true; ai.vantage = { ...ai.vantage, key: 'grate', light: 'streetlight' };
     ai.setState('linger', 'check'); ai.lingerLeft = 60;
     for (let i = 0; i < 10; i++) { P.position.set(from.x, L.map.heightAt(from.x, from.z), from.z); L.sim.step(); }
