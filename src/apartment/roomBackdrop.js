@@ -11,6 +11,7 @@ import { LOOK, LookPost, lightRig } from '../art/look.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
 import { APARTMENT } from './apartmentLook.js';
 import { buildSpareRoom } from './spareRoom.js';
+import { setupRoomLighting } from './roomLights.js';   // #311 the room's light rig, on the gym's 'night' preset
 
 export const BACKDROP = {
   at: [0.2, -2.55],                // just inside the door, a step left of the gym's camera 1 (the bench stays at the frame's edge)
@@ -35,6 +36,7 @@ export function mountRoomBackdrop({ id = 'room-backdrop', zIndex = 5, rows = LOO
   scene.background = new THREE.Color(APARTMENT.fog.color);
   const { room } = buildSpareRoom();
   scene.add(room);
+  const lighting = setupRoomLighting(room, { hemi: rig.hemi, preset: 'night' });
 
   const pixels = new PixelPipeline({ renderer, camera, rows });
   const look = new LookPost(renderer, { managed: false, exposure: LOOK.render.exposure });
@@ -59,7 +61,7 @@ export function mountRoomBackdrop({ id = 'room-backdrop', zIndex = 5, rows = LOO
   draw();
   renderer.setAnimationLoop(tick);
   return {
-    canvas, renderer, scene, camera,
+    canvas, renderer, scene, camera, lighting,
     renderOnce: draw,
     stop() {
       running = false; renderer.setAnimationLoop(null);
