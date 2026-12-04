@@ -4,7 +4,7 @@ Where they come from: each step is one real footfall cut from free CC0 field rec
 How to hear it: open `tunnel.html?play`, then walk, sprint (Shift) and crouch (C) on the dry floor from the stair foot. With `&audio=debug` the overlay names each step (e.g. footsteps-walk/concrete-03). The 10 s clip of each gait at its real pace is in this task's captures (bounce-walk-10s, bounce-sprint-10s, bounce-crouch-10s), and the review page docs/audio/footsteps-review/index.html has every step.
 Assumption: re-cutting the recordings we already have is the quickest way back to natural steps. I can't listen to audio, so whether they now sound right is your call. If they still feel off, the next step is new source recordings (question below).
 Checks: all 441 tests pass and the build is OK. Step timing, pitch wobble and volumes per gait are unchanged from before.
-PR: (link below)
+PR: https://github.com/nsmith-gd/cryptidhunter/pull/303
 
 ## Questions
 ### If these real steps still aren't right, should we look for different recordings?
