@@ -7,8 +7,8 @@ bandLights({ spot: 4, point: 1 });
 
 // Look-development scene (#180): every art round renders here, so rounds compare.
 //   lookdev.html                      grey ball, chrome ball and the palette chart under the bible's rig
-//   ?subject=<name>                   load an asset: dweller, knuckler, gnawer, delver, bigfoot, tunnel-monster, tunnel-materials
-//   ?cam=<preset>                     close, mid, play, chart, slurpee, zellers   (keys 1-6 too)
+//   ?subject=<name>                   load an asset: dweller, knuckler, gnawer, delver, bigfoot, tunnel-monster, tunnel-materials, apartment
+//   ?cam=<preset>                     close, mid, play, chart, slurpee, zellers, room   (keys 1-7 too)
 //   ?angle=<deg>                      fix the turntable angle (default: it turns; T toggles)
 //   ?clean                            no HUD (for captures)
 //   ?night                            (#245) the set graded to night values: wall ~#141a40, floor ~#0c0b1e-#141a40,
@@ -33,6 +33,7 @@ floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 0.4), lookMaterial({ color: NIGHT ? '#30303e' : P.concreteCold.hex }));
 wall.position.set(0, 2.5, -4.2); wall.receiveShadow = true; scene.add(wall);
 let lamp = null;
+const setPieces = [];   // #303 hidden for subjects that bring their own set
 {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 8), lookMaterial({ kind: 'metal', color: P.umberShadow.hex }));
   pole.position.set(-2.6, 1.7, -1.6); pole.castShadow = true; scene.add(pole);
@@ -47,6 +48,7 @@ let lamp = null;
   cone.position.set(-2.0, 3.2, -1.6); scene.add(cone);
   const shaft = lightVolume({ color: P.moonShaft.hex, length: 7, radiusTop: 0.5, radiusBottom: 0.5, opacity: 0.12, sides: 4 });
   shaft.position.set(3.2, 6.2, -2.2); shaft.rotation.z = 0.45; scene.add(shaft);
+  setPieces.push(pole, arm, bulb, lamp, cone, shaft, wall);
 }
 
 // ---- probes: grey ball (18% grey, rough) and chrome ball ----
@@ -100,6 +102,7 @@ const SUBJECTS = {
   'prop-exit-grate': async () => { const H = await import('../l01/heroProps.js'); const g = H.buildExitGrate({ top: 1.2, floor: 0 }); g.position.z = -1; return g; },
   'prop-sign': async () => { const T = await import('../l01/tunnelMaterials.js'); const s = T.signSize('SHAFT 4 ↓ LADDER'); const m = new (await import('three')).Mesh(new (await import('three')).PlaneGeometry(s.w, s.h), T.tunnelMaterials().sign('SHAFT 4 ↓ LADDER')); m.position.y = 1.2; m.rotation.y = Math.PI; return m; },
   'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
+  apartment: async () => (await import('../apartment/apartmentLook.js')).buildSpareRoomCorner(),   // #303 the spare room's swatches, lit
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);
@@ -113,6 +116,12 @@ async function setSubject(name) {
     subject.rotation.y += Math.PI;   // models face -Z; turn them to face the cameras at angle 0
     subject.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); turntable.add(subject);
   }
+  // #303 A subject that brings its own lights (a room) hides the set's lamp, cone, moon shaft, wall and probes.
+  const own = !!subject?.userData?.ownSet;
+  for (const o of setPieces) o.visible = !own;
+  floor.visible = !own;
+  rig.key.intensity = own ? 0 : LOOK.light.key.intensity;   // a room is lit by its own practicals and the sky's violet fill
+  if (own) probes.visible = false; else probes.visible = !NIGHT;
   probes.position.x = subject ? 1.6 : 0;   // probes step aside when a subject is on the turntable
   hud();
 }
@@ -126,6 +135,7 @@ const PRESETS = {
   chart: { pos: [0, 1.35, -0.6], look: [0, 1.35, -2.9], fov: 70 },
   slurpee: { pos: [3.2, 0.9, 6.5], look: [-0.8, 1.4, -1] },   // low, wide, horizon on the lower third, lit pool off-centre
   zellers: { pos: [2.8, 1.65, 7.5], look: [-1.2, 1.6, -1.5] }, // lamp cone left, subject right of centre
+  room: { pos: [0.3, 1.6, 2.1], look: [-0.1, 1.15, -1.0] },   // #303 inside a 3 x 4 m room: the doorway's view, eye 1.6 m
 };
 let camName = 'mid';
 function setCam(name) {
