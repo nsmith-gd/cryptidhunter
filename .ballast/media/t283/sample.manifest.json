@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "mx87hx2d-9k17",
+  "zip_name": "cryptozoology_build-590-d223004-2026-12-03-23-34-utc_l01_tunnel_desktop_101_mx87hx2d-9k17.zip",
+  "complete": true,
+  "verdict": "INCOMPLETE: 0.4 min of 15 min; not reached: pump_room_reveal, grate, exit (failing so far: 50 stalls >100 ms (descent_stair 537 ms, descent_stair 530 ms, descent_stair 521 ms, +47 more); p95 21.9 ms; p99 interval 536.7 ms; 100% missed intervals)",
+  "profiling_overhead": {
+    "status": "measured",
+    "method": "fixed tunnel walk (start -> junction -> east tunnel and back, 2 m/s), 4 alternating runs of 60 s each with the recorder off (?perf&rec=0) and on (?perf), software GPU (SwiftShader), 1280x720",
+    "frames_off": 563,
+    "frames_on": 561,
+    "median_cpu_frame_work_off_ms": 9.5,
+    "median_cpu_frame_work_on_ms": 9.4,
+    "diff_ms": -0.1,
+    "diff_pct": -1.05,
+    "gate_pct": 5,
+    "within_gate": true,
+    "recorder_self_per_frame_us": 16.78,
+    "runs_off_ms": [
+      10.3,
+      9,
+      9.2,
+      9.6
+    ],
+    "runs_on_ms": [
+      8.9,
+      9.4,
+      9.7,
+      10.6
+    ],
+    "measured": "2026-12-03"
+  },
+  "files": [
+    {
+      "name": "summary.json",
+      "records": 1,
+      "bytes": 33475
+    },
+    {
+      "name": "events.jsonl",
+      "records": 5,
+      "bytes": 820
+    },
+    {
+      "name": "manifest.json",
+      "records": 1
+    }
+  ],
+  "record_counts": {
+    "frames_recorded": 95,
+    "frames_kept": 95,
+    "events": 5,
+    "stalls": 95,
+    "transitions": 1,
+    "long_tasks": 95
+  },
+  "truncation": {
+    "frames": 0,
+    "events": 0,
+    "stalls": 0,
+    "long_tasks": 0
+  }
+}

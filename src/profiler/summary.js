@@ -1,4 +1,5 @@
 import { percentile, round, SCHEMA_VERSION, STALL_MS, HZ60_MS, BUDGET_MS } from './frameRecorder.js';
+import { OVERHEAD } from './overhead283.js';
 
 // #282 The summary.json, events.jsonl and manifest.json of a recording. Units are in the field names; anything
 // the browser doesn't expose is null (with a reason where it helps). Worked out only on export.
@@ -67,10 +68,20 @@ export function buildBundle(rec, { renderer = null, baseName, extraIncomplete = 
     machine: { ...machineInfo(renderer), refresh_rate_estimate_hz: p10 ? round(1000 / p10, 1) : null, refresh_rate_method: 'fastest steady frame cadence: 10th percentile of intervals under 50 ms (reads low if the game never reaches the display rate)' },
     event_counts: rec.events.reduce((c, e) => ((c[e.type] = (c[e.type] ?? 0) + 1), c), {}),
   };
+  // #283 The 60 Hz verdict (GDD 16.5): the same line the F6 panel shows. An incomplete recording is never a PASS.
+  if (rec.verdict60) {
+    const v = rec.verdict60.result();
+    summary.verdict = v.verdict;
+    summary.gate_60hz = { status: v.status, reasons: v.reasons, stats: v.stats, areas: v.areas, stalls: v.stall_list, required_areas: rec.verdict60.required, gate: rec.verdict60.gate,
+      ...(v.frames_not_judged ? { frames_not_judged: v.frames_not_judged } : {}) };
+  }
   const events = rec.events.map((e) => JSON.stringify(e)).join('\n') + (rec.events.length ? '\n' : '');
   const summaryText = JSON.stringify(summary, null, 2);
   const manifest = {
     schema_version: SCHEMA_VERSION, run_id: rec.runId, zip_name: `${baseName}.zip`, complete: summary.complete,
+    ...(summary.verdict ? { verdict: summary.verdict } : {}),
+    // #283 What profiling costs: the measured on/off comparison of a fixed tunnel walk (tools/check-t283.mjs).
+    profiling_overhead: OVERHEAD,
     files: [
       { name: 'summary.json', records: 1, bytes: new TextEncoder().encode(summaryText).length },
       { name: 'events.jsonl', records: rec.events.length, bytes: new TextEncoder().encode(events).length },

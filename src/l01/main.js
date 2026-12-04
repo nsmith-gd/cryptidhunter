@@ -4,6 +4,7 @@ import { Input } from '../input.js';
 import { Player } from '../player.js';
 import { Flashlight, torchIndicator, setClickOutput } from '../flashlight.js';
 import { PixelPipeline } from '../render/pixelPipeline.js';
+import { attachWorkMeter } from './workMeter.js';   // #283
 import { PerfReadout } from '../render/perfReadout.js';
 import { warmUp, keepLightCount } from '../render/warmup.js';
 import { TitleBed } from './titleBed.js';   // #254 the story-card sound bed   // #253 build everything behind the premise cards
@@ -79,6 +80,7 @@ const crash = (err) => {
   try { renderer?.setAnimationLoop(null); } catch { /* not built yet */ }
   try { if (typeof camp !== 'undefined' && camp) camp.save = () => false; } catch { /* before the career exists */ }
   try { trace?.push({ t: +simTime.toFixed(2), type: 'crash', error: errorLine(err) }); } catch { /* early */ }
+  try { profiler?.rec.event('crash', { error: String(err?.message ?? err).slice(0, 200) }, 'session'); profiler?.panel.render(); } catch { /* before the profiler exists */ }   // #283: a crash fails the 60 Hz verdict
   showCrashPanel(err);
 };
 addEventListener('error', (e) => crash(e.error ?? e.message));
@@ -163,7 +165,7 @@ let profiler = null;
 // #282 What the recorder reads each frame to name the part of the level (plain functions: no allocation per frame).
 const profilerCtx = { started: () => started, ended: () => ended, locked: () => input.locked, creatureState: () => creature.state,
   cell: () => worldToCell(player.position.x, player.position.z) };
-if (profilerWanted(q)) import('../profiler/tunnel.js').then((m) => { profiler = m.startTunnelProfiler({ q, build: BUILD_STAMP, seed, renderer, ctx: profilerCtx }); }).catch((e) => console.warn('profiler failed to load', e));
+if (profilerWanted(q) && q.get('rec') !== '0') import('../profiler/tunnel.js').then((m) => { profiler = m.startTunnelProfiler({ q, build: BUILD_STAMP, seed, renderer, ctx: profilerCtx }); }).catch((e) => console.warn('profiler failed to load', e));
 // What you bought at home (#88): supplies packed for this trip (once per trip, not per page load), gear you own.
 const kitFromHome = entry.ok ? packForTrip(career.s, `${career.s.open?.id}#${career.s.open?.retries ?? 0}`) : null;
 saveCareer();
@@ -1318,7 +1320,10 @@ const sim = new FixedStepLoop({
   present: (dt, a) => { if (!profiler) return present(dt, a); const t = performance.now(); try { present(dt, a); } finally { profiler.addRender(performance.now() - t); } },
   tracked: () => [player, camera] });
 const clock = new THREE.Clock();
-const perf = PerfReadout.fromQuery(renderer, scene, q);   // #238 ?perf: fps, frame time, draw calls, triangles, lights
+const perf = q.get('rec') === '0' ? null : PerfReadout.fromQuery(renderer, scene, q);   // #238 ?perf: fps, frame time, draw calls, triangles, lights (#283: not in the overhead check's 'off' run)
+// #283 ?perf: the CPU work of each in-play frame, measured the same way with profiling on or off (?perf&rec=0), for
+// the overhead check (tools/check-t283.mjs). Two clock reads a frame; nothing shown.
+var workMeter = attachWorkMeter(q, { inPlay: () => started && input.locked && !ended && !crashed });
 // #238: the grate lamp's shadow map is static; redraw it only while the creature is within its reach.
 const grateLamp = scene.getObjectByName('landmark:grate-lamp');
 const _lampAt = new THREE.Vector3(), _crAt = new THREE.Vector3();
@@ -1330,7 +1335,7 @@ function refreshStaticShadows() {
 }
 // #257's one-frame warm-up at load is folded into #253's warm-up below (behind the cards, over several
 // frames, so the first card is not held up by it): the same idea, plus shader compiles, textures and sounds.
-renderer.setAnimationLoop(() => { profiler?.frameStart(performance.now()); perf?.frameStart(); refreshStaticShadows(); try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } perf?.frameEnd(); profiler?.frameEnd(); });   // #192: a frame-loop exception shows the crash panel
+renderer.setAnimationLoop(() => { workMeter?.begin(); profiler?.frameStart(performance.now()); perf?.frameStart(); refreshStaticShadows(); try { sim.frame(clock.getDelta()); } catch (e) { crash(e); } perf?.frameEnd(); profiler?.frameEnd(); workMeter?.end(); });   // #192: a frame-loop exception shows the crash panel
 gymPanel?.render();
 
 // #253 The creature's eye light rides on its head: keep the scene's light count the same whether it is
@@ -1481,7 +1486,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { revealStaging, get profiler() { return profiler; }, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239

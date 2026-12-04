@@ -14,7 +14,7 @@ export class ProfilerPanel {
     el.id = 'profiler-panel';
     Object.assign(el.style, { position: 'fixed', left: '8px', top: '8px', zIndex: 70, minWidth: '250px', padding: '6px 8px',
       background: '#0c0b1ee6', color: '#d8e4ff', font: '12px/1.45 monospace', border: '1px solid #5a5ab0', display: 'none', userSelect: 'none' });
-    el.innerHTML = `<div data-k="label" style="font-weight:bold"></div><div data-k="stats" style="white-space:pre"></div>
+    el.innerHTML = `<div data-k="label" style="font-weight:bold"></div><div data-k="verdict" style="white-space:pre-wrap;max-width:420px;font-weight:bold;display:none"></div><div data-k="stats" style="white-space:pre"></div>
       <div style="margin-top:4px;display:flex;gap:6px"><button data-a="rec" tabindex="-1"></button><button data-a="export" tabindex="-1">${exportLabel}</button></div>
       <div style="margin-top:3px;color:#8a88a8;font-size:11px">F6 hide · Shift+F6 start/stop${onExport ? ' · F7 save' : ''}</div>`;
     for (const b of el.querySelectorAll('button')) Object.assign(b.style, { font: '12px monospace', background: '#141a40', color: '#d8e4ff', border: '1px solid #5a5ab0', padding: '1px 8px', cursor: 'pointer' });
@@ -52,5 +52,12 @@ export class ProfilerPanel {
       `segment ${L.segment}${r.pages > 1 ? `   page ${r.pages} of this run` : ''}`,
     ].join('\n');
     this.el.querySelector('button[data-a="rec"]').textContent = r.recording ? 'Stop' : 'Start';
+    // #283 The 60 Hz verdict over the whole run so far: the same line summary.json carries.
+    const ve = this.el.querySelector('[data-k="verdict"]');
+    if (r.verdict60) {
+      const v = this.lastVerdict = r.verdict60.result();
+      ve.style.display = 'block'; ve.textContent = `60 Hz: ${v.verdict}`;
+      ve.style.color = v.status === 'PASS' ? '#8fe0a0' : v.status === 'FAIL' ? '#e07050' : '#f0b040';
+    }
   }
 }

@@ -2,6 +2,7 @@ import { FrameRecorder } from './frameRecorder.js';
 import { ProfilerPanel } from './panel.js';
 import { buildBundle } from './summary.js';
 import { zipStore } from './zip.js';
+import { LiveVerdict } from './verdict.js';
 
 // #281 The recorder wired to the Level 1 tunnel page. The page hands every line of its own event log here
 // (`log(type, data)` in src/l01/main.js) and this picks out the evidence and economy events:
@@ -28,6 +29,8 @@ export const AREAS = ['descent_stair', 'mural', 'gallery', 'pump_room_reveal', '
 export const SEGMENTS = ['loading', ...AREAS, 'chase', 'collapse', 'retry', 'paused_hidden', 'debrief'];
 const CHASE = new Set(['warn', 'charge', 'lunge', 'swipe', 'stalk']);
 const STAGE_KEY = 'cz-profile-l01';
+// #283 The parts of the level a complete run must reach for a 60 Hz verdict (the culvert detour and a chase are optional).
+export const REQUIRED_AREAS = ['descent_stair', 'mural', 'pump_room_reveal', 'grate', 'exit'];
 const COLLAPSE_MS = 1000;
 
 /** The area of a tunnel cell (see tunnelLayout.js for the map). */
@@ -46,7 +49,10 @@ export function areaOfCell(x, y) {
  * ctx (functions, read each frame, no allocation): started(), ended(), locked(), creatureState(), cell() -> {x, y}
  */
 export function startTunnelProfiler({ q = new URLSearchParams(location.search), build = 'dev', seed = 0, renderer = null, ctx = null } = {}) {
-  const rec = new FrameRecorder({ meta: { build, level: 'l01_tunnel', platform: 'desktop', seed }, segments: SEGMENTS, playSegments: [...AREAS, 'chase'], transitionSegments: ['loading', 'collapse', 'retry'] });
+  // #283: a 20-minute ring (a full run fits), and the live 60 Hz verdict over every in-play frame.
+  const rec = new FrameRecorder({ maxFrames: 72000, meta: { build, level: 'l01_tunnel', platform: 'desktop', seed }, segments: SEGMENTS, playSegments: [...AREAS, 'chase'], transitionSegments: ['loading', 'collapse', 'retry'] });
+  rec.verdict60 = new LiveVerdict(rec, { required: REQUIRED_AREAS });
+  renderer?.domElement?.addEventListener('webglcontextlost', () => rec.event('context_lost', {}, 'session'));
   let retry = false, collapseUntil = -1;
   // ---- a run staged by the page before this one (a retry, or an interrupted page) ----
   let staged = null;
@@ -105,7 +111,7 @@ export function startTunnelProfiler({ q = new URLSearchParams(location.search), 
       }
     },
     frameStart(t) { rec.setSegment(segmentNow(t)); rec.frameStart(t); },
-    frameEnd: () => rec.frameEnd(),
+    frameEnd: () => { rec.frameEnd(); if ((rec.writes & 63) === 0) rec.verdict60.update(); },   // #283: fold new frames in about once a second
     addUpdate: (ms) => rec.addUpdate(ms),
     addRender: (ms) => rec.addRender(ms),
   };
