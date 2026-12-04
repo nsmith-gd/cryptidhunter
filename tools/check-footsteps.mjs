@@ -37,26 +37,37 @@ try {
     L.player.velocity.set(0, 0, 0);
   }, where);
   const walk = async (name, keys, ms = 2500) => {
+    // #265 the file each step played, in order (sampled on every new step)
+    await pg.evaluate(() => { const F = window.__l01.footsteps; window.__played = []; let n = F.steps; window.__stepWatch = setInterval(() => { if (F.steps !== n) { n = F.steps; window.__played.push(F.cueName); } }, 10); });
     for (const k of keys) await pg.keyboard.down(k);
     await pg.waitForTimeout(ms);
     const t = await cue();
+    played = await pg.evaluate(() => { clearInterval(window.__stepWatch); return window.__played; });
     await pg.screenshot({ path: `${out}/overlay-${name}.png` });
     for (const k of keys) await pg.keyboard.up(k);
     await pg.waitForTimeout(400);
     return t;
   };
+  let played = [];
+  // #265 dry floor: the overlay names the one-shot file (concrete-01..05), never the old long clips.
   const checks = [
-    ['dry-walk', 'dry', ['KeyW'], 'footsteps-walk/concrete-a'],
-    ['dry-crouch', 'dry', ['KeyC', 'KeyW'], 'footsteps-crouch/concrete-soft'],
-    ['dry-sprint', 'dry', ['ShiftLeft', 'KeyW'], 'footsteps-sprint/concrete-fast'],
+    ['dry-walk', 'dry', ['KeyW'], /footsteps-walk\/concrete-0[1-6]/],
+    ['dry-crouch', 'dry', ['KeyC', 'KeyW'], /footsteps-crouch\/concrete-0[1-6]/],
+    ['dry-sprint', 'dry', ['ShiftLeft', 'KeyW'], /footsteps-sprint\/concrete-0[1-6]/],
     ['stair', 'stair', ['KeyW'], 'footsteps-stair/hollow-treads'],
     ['culvert-wading', 'wet', ['KeyW'], 'footsteps-wet/wading-a'],
   ];
   for (const [name, where, keys, want] of checks) {
     await tp(where);
-    const t = await walk(name, keys, where === 'stair' ? 900 : 2500);
-    const ok = t.includes(want); if (!ok) fail++;
+    const dry = where === 'dry';
+    const t = await walk(name, keys, where === 'stair' ? 900 : dry ? 6000 : 2500);
+    const ok = typeof want === 'string' ? t.includes(want) : want.test(t); if (!ok) fail++;
     console.log(ok ? 'ok  ' : 'FAIL', name, '|', t.split('\n').find((l) => l.startsWith('footsteps')) ?? t);
+    if (dry) {   // #265 4-6 one-shots in play, never the same one twice running
+      const files = played.filter((f) => want.test(f)), distinct = new Set(files).size, repeats = files.filter((f, i) => i && f === files[i - 1]).length;
+      const okV = files.length >= 6 && distinct >= 4 && distinct <= 6 && repeats === 0; if (!okV) fail++;
+      console.log(okV ? 'ok  ' : 'FAIL', `${name} variations: ${files.length} steps, ${distinct} files, ${repeats} immediate repeats |`, files.map((f) => f.split('/')[1]).join(' '));
+    }
   }
   const still = await pg.evaluate(async () => { const n = window.__l01.footsteps.steps; await new Promise((r) => setTimeout(r, 1500)); return window.__l01.footsteps.steps - n; });
   console.log(still === 0 ? 'ok  ' : 'FAIL', 'standing still: no steps', still); if (still) fail++;
@@ -69,9 +80,9 @@ try {
       const oc = new OfflineAudioContext(1, sr * secs, sr);
       let t = (d.stride * 0.4) / speed, last = -1;
       while (t < secs - 1) {
-        let i = Math.floor(Math.random() * clip.slices.length); if (clip.slices.length > 1 && i === last) i = (i + 1) % clip.slices.length; last = i;
-        const sl = clip.slices[i], src = oc.createBufferSource(), g = oc.createGain();
-        src.buffer = clip.buffer; src.playbackRate.value = 0.93 + Math.random() * 0.14; g.gain.value = d.gain * (0.8 + Math.random() * 0.2);
+        let i = Math.floor(Math.random() * clip.items.length); if (clip.items.length > 1 && i === last) i = (i + 1) % clip.items.length; last = i;
+        const sl = clip.items[i], src = oc.createBufferSource(), g = oc.createGain();
+        src.buffer = sl.buffer; src.playbackRate.value = 0.93 + Math.random() * 0.14; g.gain.value = d.gain * (0.8 + Math.random() * 0.2);
         src.connect(g).connect(oc.destination); src.start(t, sl.start, sl.end - sl.start);
         t += d.stride / speed;
       }
