@@ -20,7 +20,7 @@ export const SPOOK = {
   crouchFall: 0.1,    // per s: crouch-walking (or crouched still)
   darkFall: 0.06,     // per s: torch off, or pointed at the floor
   stillFall: 0.12,    // per s: standing still
-  firstPhotoScale: 0.4,   // before your first creature photo (#188) everything raises it this much slower
+  firstPhotoScale: 1,     // before your first creature photo (#188 had 0.4: a free pass; #293: careless play costs the window from the start)
   calmRate: 0.15,     // its watch clock at spook 0 (x real time); at spook 1 it runs at full speed
   lowPitch: -0.45,    // rad: the torch pointed this far down counts as kept low
 };
@@ -55,3 +55,19 @@ export function spookStep(s, i, dt, { cfg = SPOOK, forgiving = false } = {}) {
 
 /** How fast its watch clock runs at this spook level (1 = real time). */
 export const watchRate = (level, cfg = SPOOK) => cfg.calmRate + (1 - cfg.calmRate) * Math.max(0, Math.min(1, level));
+
+// #293 How careful you are (0 careless .. 1 careful), and how fast that runs its watch clock.
+//   careful = torch off (or held low) AND standing still or crouched; half credit for one of the two.
+//   Your beam on it, sprinting or rushing it: careless, whatever else.
+export const CAREFUL = {
+  follow: 1.5,        // per s: how quickly the score follows what you're doing
+  carefulRate: 0.12,  // its watch clock at full care (x real time): a 5 s linger lasts ~40 s
+};
+/** The careful target for this tick. i: { speed, crouching, sprinting, torchOn, torchLow, beam, rushing }. Pure. */
+export function carefulTarget(i, stillSpeed = 0.3) {
+  if ((i.beam ?? 0) > 0 || i.sprinting || i.rushing) return 0;
+  const dark = !i.torchOn || !!i.torchLow, quiet = (i.speed ?? 0) < stillSpeed || !!i.crouching;
+  return (dark ? 0.5 : 0) + (quiet ? 0.5 : 0);
+}
+/** Its watch clock rate from your care and its spook: the less careful (or the more spooked), the faster. */
+export const lingerRate = (careful, level = 0, cfg = CAREFUL) => Math.max(1 - (1 - cfg.carefulRate) * Math.max(0, Math.min(1, careful)), Math.max(0, Math.min(1, level)));
