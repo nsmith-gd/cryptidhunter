@@ -7,6 +7,7 @@ import { PixelPipeline } from '../render/pixelPipeline.js';
 import { attachWorkMeter } from './workMeter.js';   // #283
 import { PerfReadout } from '../render/perfReadout.js';
 import { warmUp, keepLightCount } from '../render/warmup.js';
+import { accelerateRaycasts } from '../render/raycastAccel.js';
 import { TitleBed } from './titleBed.js';   // #254 the story-card sound bed   // #253 build everything behind the premise cards
 import { LOOK, LookPost, lightVolume } from '../art/look.js';   // look bible v1 (#180/#216)
 import { addSewerVolumes } from './sewerVolumes.js';   // the beat lights' visible cones (shared with gyms/tunnel-look.html, #205)
@@ -685,6 +686,7 @@ function foundPlaces() { return Object.values(PLACES).filter((p) => p.name && fo
  * the fur on its grate): graded as a clue photo (clueQuality, light measured on it) and kept on the roll.
  * The first one says what kind of sign it was; the target's signs pay at the exit, an ordinary one doesn't.
  */
+const _clueAt = new THREE.Vector3();
 function clueShot() {
   const shot = photo.log.at(-1); if (!shot) return null;
   const ctx = photo.evidenceContext?.() ?? {}, eye = camera.getWorldPosition(new THREE.Vector3()), fwd = camera.getWorldDirection(new THREE.Vector3());
@@ -692,6 +694,8 @@ function clueShot() {
   for (const c of clueTrail.clues) {
     if (!c.photo) continue;
     const at = { x: c.pos.x, y: 0.02, z: c.pos.z, object: c.obj };
+    // #284 Out of reach is out (clueView's own distance, to the same point): only clues near enough cost their rays.
+    if (eye.distanceTo(_clueAt.set(at.x, at.y + 0.03, at.z)) > PHOTO_EVIDENCE.clueReach) continue;
     const view = clueView(photo, at);
     if (!view.inFrame || !view.unobstructed || view.distance > PHOTO_EVIDENCE.clueReach) continue;
     const off = fwd.angleTo(new THREE.Vector3(at.x - eye.x, at.y - eye.y, at.z - eye.z));
@@ -1342,6 +1346,7 @@ gymPanel?.render();
 // shown or hidden (a change recompiles every material: the hitch when it first appeared).
 keepLightCount(scene, [creature.ai?.mesh?.getObjectByName('eye-flare-light')]);
 scares.primeBulbs();   // #284 the lamp scare's bulbs, found now rather than at the scare
+photo.grabFrame = (w, h) => look.grabAsync(w, h);   // #284 the photo's thumbnail read back without stalling the frame (its pass warmed up below)
 requestAnimationFrame(() => requestAnimationFrame(() => {   // after the first frame is on screen
   const w = warmUp({ renderer, scene, camera, target: look.target, before: () => { if (atmosphere) atmosphere.warming = true; atmosphere?.show(); }, after: () => { atmosphere?.hide(); if (atmosphere) atmosphere.warming = false; },
     // The sound context is made now (it stays silent until your first key or click), so every clip is
@@ -1349,7 +1354,10 @@ requestAnimationFrame(() => requestAnimationFrame(() => {   // after the first f
     sounds: () => { sound.unlock(); return [...Object.values(sound._pending ?? {}), footsteps.load(), voice.preload(), audio.preloadCues()]; },
     onProgress: (p) => { warm.progress = p; renderStart(); } });
   const finish = (why) => { if (warm.ready) return; warm.ready = true; warm.report = { ...w.report, why }; renderStart(); log('warmed-up', { ...w.report, why }); };
-  w.done.then(() => finish('ready'), (e) => { console.warn('warm-up failed', e); finish('failed: ' + e.message); });
+  // #284 then, still behind the cards: the trees that make the photo camera's line-of-sight rays cheap, and the
+  // thumbnail pass's shader.
+  w.done.then(() => accelerateRaycasts(scene).then((r) => { w.report.raycast = r; }, (e) => console.warn('raycast trees failed', e)))
+    .then(() => look.grabAsync(160, 90)?.catch(() => null)).then(() => finish('ready'), (e) => { console.warn('warm-up failed', e); finish('failed: ' + e.message); });
   setTimeout(() => finish('timed out'), 45000);   // never keep you out of the game
 }));
 

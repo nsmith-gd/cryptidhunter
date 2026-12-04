@@ -178,7 +178,8 @@
   },
   "homepage": "https://github.com/nsmith-gd/cryptidhunter#readme",
   "dependencies": {
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "three-mesh-bvh": "0.8.3"
   },
   "devDependencies": {
     "vite": "^6.0.7"

@@ -320,4 +320,29 @@ export class LookPost {
     r.setRenderTarget(null); r.render(this.qScene, this.qCam);
     r.toneMapping = tm;
   }
+
+  /** #284 The frame last drawn, shrunk to w x h and read back without stalling (a fenced, asynchronous read of a small
+   *  target, never of the canvas): the final pass is drawn once more into that target from the frame's own inputs,
+   *  which stay put until the next frame (its shader variant differs from the canvas's: warm it up with one grab at
+   *  load). Resolves to { data (RGBA rows, top row first), width, height }; null where
+   *  that read isn't available (WebGL 1, a headset). */
+  grabAsync(w, h) {
+    const r = this.renderer;
+    if (r.xr?.isPresenting || !r.capabilities?.isWebGL2 || !r.readRenderTargetPixelsAsync) return null;
+    let rt = this.grabTarget;
+    if (!rt || rt.width !== w || rt.height !== h) {
+      rt?.dispose();
+      rt = this.grabTarget = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      // Untagged: the bytes the pass writes come back as written (an sRGB-tagged target is encoded again by the GPU).
+    }
+    const prev = r.getRenderTarget(), tm = r.toneMapping;
+    r.toneMapping = THREE.NoToneMapping;
+    try { r.setRenderTarget(rt); r.render(this.qScene, this.qCam); } finally { r.setRenderTarget(prev); r.toneMapping = tm; }
+    const buf = new Uint8Array(w * h * 4), row = w * 4;
+    return r.readRenderTargetPixelsAsync(rt, 0, 0, w, h, buf).then(() => {
+      const data = new Uint8ClampedArray(w * h * 4);   // GL rows run bottom-up
+      for (let y = 0; y < h; y++) data.set(buf.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+      return { data, width: w, height: h };
+    });
+  }
 }
