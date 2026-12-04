@@ -13,6 +13,7 @@
 // they never feed its senses or your fear, so its watch-and-retreat reads the same. Sounds are
 // placeholder synths (none of the listening page's CC0 clips is a rat or a bat), 3D-positioned.
 import * as THREE from 'three';
+import { ceiling } from './oneShotCeiling.js';
 import { pixelTexture } from '../art/pixelTex.js';
 import { lookMaterial } from '../art/look.js';
 import { CELL, CEILING, W, H, cellToWorld, worldToCell } from './tunnelLayout.js';
@@ -118,41 +119,38 @@ function noiseBuf(c) {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   NOISE.set(c, b); return b;
 }
+// #266 (creepy, not jump scares): lower, duller and slower to arrive than the #243 originals (the bright
+// 3.5-6 kHz squeaks, the 3-6 kHz claw ticks, the square-chopped flutter and the 7-9 kHz chirps).
 export const FAUNA_SOUNDS = {
-  /** 2-3 sharp squeaks, 3.5-6 kHz. */
+  /** 2-3 small squeaks, 2.2-3 kHz, soft fronts. */
   squeak(c, out, at = 0) {
     const n = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) {
-      const t = c.currentTime + at + i * (0.07 + Math.random() * 0.05), o = c.createOscillator(), g = c.createGain(), f0 = 3400 + Math.random() * 1200;
-      o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.45, t + 0.025); o.frequency.linearRampToValueAtTime(f0 * 1.1, t + 0.055);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-      o.connect(g).connect(out); o.start(t); o.stop(t + 0.07);
+      const t = c.currentTime + at + 0.15 + i * (0.09 + Math.random() * 0.06), o = c.createOscillator(), g = c.createGain(), f0 = 2200 + Math.random() * 800;
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.25, t + 0.04); o.frequency.linearRampToValueAtTime(f0 * 1.05, t + 0.08);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      o.connect(g).connect(out); o.start(t); o.stop(t + 0.1);
     }
   },
-  /** A scrabble of claws on concrete: fast bright ticks for secs. */
+  /** A scrabble of claws on concrete: dull ticks for secs, rising in over the first 0.3 s. */
   scrabble(c, out, secs = 0.8, at = 0) {
     const t0 = c.currentTime + at;
-    for (let t = 0; t < secs; t += 0.035 + Math.random() * 0.04) {
+    for (let t = 0; t < secs; t += 0.04 + Math.random() * 0.05) {
       const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), tt = t0 + t;
-      s.buffer = noiseBuf(c); f.type = 'bandpass'; f.frequency.value = 3000 + Math.random() * 3000; f.Q.value = 3;
-      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.18 * (1 - t / secs * 0.6), tt + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.018);
-      s.connect(f).connect(g).connect(out); s.start(tt, Math.random() * 0.8, 0.03);
+      s.buffer = noiseBuf(c); f.type = 'bandpass'; f.frequency.value = 1200 + Math.random() * 1200; f.Q.value = 2;
+      const peak = 0.07 * Math.min(1, (t + 0.05) / 0.3) * (1 - t / secs * 0.6);
+      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), tt + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.025);
+      s.connect(f).connect(g).connect(out); s.start(tt, Math.random() * 0.8, 0.035);
     }
   },
-  /** Wing flutter: band-passed noise chopped at ~18 Hz, plus a few very high chirps. */
+  /** Wing flutter: band-passed noise softly chopped at ~16 Hz (a sine, not a square), swelling in over 0.4 s. */
   flutter(c, out, secs = 2.2, at = 0) {
     const t0 = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
-    s.buffer = noiseBuf(c); s.loop = true; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 500; f.Q.value = 0.9;
-    lfo.type = 'square'; lfo.frequency.value = 15 + Math.random() * 6; lg.gain.value = 0.16; g.gain.value = 0;
+    s.buffer = noiseBuf(c); s.loop = true; f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 400; f.Q.value = 0.8;
+    lfo.type = 'sine'; lfo.frequency.value = 14 + Math.random() * 5; lg.gain.value = 0.08; g.gain.value = 0.09;
     lfo.connect(lg).connect(g.gain);
-    const env = c.createGain(); env.gain.setValueAtTime(0.0001, t0); env.gain.exponentialRampToValueAtTime(1, t0 + 0.05); env.gain.setValueAtTime(1, t0 + secs * 0.5); env.gain.exponentialRampToValueAtTime(0.0001, t0 + secs);
+    const env = c.createGain(); env.gain.setValueAtTime(0.0001, t0); env.gain.exponentialRampToValueAtTime(1, t0 + 0.4); env.gain.setValueAtTime(1, t0 + secs * 0.5); env.gain.exponentialRampToValueAtTime(0.0001, t0 + secs);
     s.connect(f).connect(g).connect(env).connect(out); s.start(t0); lfo.start(t0); s.stop(t0 + secs + 0.05); lfo.stop(t0 + secs + 0.05);
-    for (let i = 0; i < 4; i++) {
-      const t = t0 + Math.random() * secs * 0.7, o = c.createOscillator(), og = c.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(7000 + Math.random() * 2500, t); o.frequency.exponentialRampToValueAtTime(5200, t + 0.03);
-      og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.08, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-      o.connect(og).connect(out); o.start(t); o.stop(t + 0.04);
-    }
   },
 };
 
@@ -231,7 +229,7 @@ export class Fauna {
       r.m.rotation.y = Math.atan2(-s.ax * r.dir, -s.az * r.dir);
     }
     const c = grp.rats[0]?.m.position ?? new THREE.Vector3(s.x, 0, s.z);
-    this.sound((ctx, out) => { FAUNA_SOUNDS.squeak(ctx, out); FAUNA_SOUNDS.scrabble(ctx, out, 0.9, 0.05); }, { x: c.x, y: 0.1, z: c.z }, grp.rats[0]);
+    this.sound((ctx, out) => { FAUNA_SOUNDS.squeak(ctx, out); FAUNA_SOUNDS.scrabble(ctx, out, 0.9, 0.05); }, { x: c.x, y: 0.1, z: c.z }, grp.rats[0], 'rats');
     this.stats.squeaks++;
     this.onEvent('fauna-rats-scatter', { why, distance: +Math.hypot(c.x - from.x, c.z - from.z).toFixed(1), rats: grp.rats.length });
   }
@@ -309,7 +307,7 @@ export class Fauna {
       b.m.rotation.set(0, Math.atan2(-dx, -dy), 0);
     }
     const p = this.roostAt;
-    for (let i = 0; i < 3; i++) this.sound((ctx, out) => FAUNA_SOUNDS.flutter(ctx, out, 2 + Math.random(), i * 0.08), { x: p.x + (i - 1) * 0.6, y: p.y - 0.4, z: p.z });
+    this.sound((ctx, out) => FAUNA_SOUNDS.flutter(ctx, out, 2 + Math.random()), { x: p.x, y: p.y - 0.4, z: p.z }, null, 'bats');   // #266 one flutter, not three at once
     this.onEvent('fauna-bats-burst', { why, distance: from ? +Math.hypot(p.x - from.x, p.z - from.z).toFixed(1) : null, bats: this.bats.length });
     return true;
   }
@@ -338,11 +336,13 @@ export class Fauna {
   }
 
   // ---- shared --------------------------------------------------------------------------------------------
-  sound(fn, pos, follow = null) {
+  sound(fn, pos, follow = null, name = null) {
     const c = this.audio.ctx?.(), dest = this.audio.dest?.();
     if (!c || !dest || c.state !== 'running') return;
     const p = makeVoice(c, dest, pos);
-    fn(c, p);
+    let into = p;
+    if (name) { into = c.createGain(); into.gain.value = ceiling.trim(name); into.connect(p); }   // #266 the one-shot ceiling
+    fn(c, into);
     const v = { p, follow, ends: c.currentTime + 3 };
     this.voices.push(v);
   }
