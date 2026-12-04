@@ -22,7 +22,7 @@ mkdirSync(out, { recursive: true });
 const PORT = Number(process.env.PORT || 4884);
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', process.env.DIST || 'dist'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 1500));
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-precise-memory-info'] });
 const page = await browser.newPage({ viewport: { width: W, height: Math.round(W * 9 / 16) } });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 await page.addInitScript(() => {
@@ -34,6 +34,9 @@ await page.addInitScript(() => {
   const C = (window.__glc = {});
   const count = (proto, names) => { for (const n of names) { const f = proto?.[n]; if (!f) continue; proto[n] = function (...a) { C[n] = (C[n] || 0) + 1; return f.apply(this, a); }; } };
   count(window.WebGL2RenderingContext?.prototype, ['compileShader', 'linkProgram', 'bufferData', 'texImage2D', 'texImage3D', 'texStorage2D', 'texStorage3D', 'texSubImage2D', 'generateMipmap', 'getProgramParameter', 'readPixels']);
+  // Time spent writing storage (the checkpoint saves), per frame.
+  const T = (window.__tm = { setItem: 0 }); const si = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (...a) { const t = performance.now(); try { return si.apply(this, a); } finally { T.setItem += performance.now() - t; T.bytes = (T.bytes || 0) + String(a[1]).length; } };
   count(window.BaseAudioContext?.prototype, ['createConvolver', 'createBufferSource', 'createPanner', 'createBiquadFilter', 'createGain', 'createOscillator', 'createBuffer', 'decodeAudioData']);
 });
 await page.goto(`http://127.0.0.1:${PORT}/tunnel.html?play&perf&profile&seed=101&threat=fast`);
@@ -71,16 +74,17 @@ await page.evaluate(() => {
     if (!path?.length) { keys.delete('KeyW'); return true; }
     face(path[0].x, path[0].z); P.pitch = 0; keys.add('KeyW'); return false;
   };
+  const tp = (to, faceTo) => { const s = c.ai.agent.grid.sample(to.x, to.z, 2) ?? to; P.position.set(s.x, L.map.heightAt?.(s.x, s.z) ?? P.position.y, s.z); P.velocity?.set(0, 0, 0); if (faceTo) face(faceTo.x, faceTo.z); };
   const torch = (on) => { if (L.flashlight.on !== on) L.flashlight.toggle(); };
   const m = () => c.mesh.position;
   const state = () => c.state;
   // The script: [phase, enter(), each() -> true when done, maxFrames]
   const steps = [
     ['settle', () => { torch(true); }, () => false, 30],
-    ['lit', () => { torch(true); route(cell(32, 10)); }, follow, 900],
-    ['dark-on', () => { torch(true); route(cell(40, 22)); }, follow, 900],
-    ['dark-off', () => { torch(false); route(cell(29, 24)); }, follow, 900],
-    ['reveal', () => { torch(true); route(cell(15, 24)); }, (f) => {
+    ['lit', () => { torch(true); route(cell(32, 10)); }, follow, 600],
+    ['dark-on', () => { torch(true); tp(cell(40, 14)); route(cell(40, 23)); }, (f) => { if (follow()) { if (f.back) return true; f.back = 1; route(cell(31, 24)); } return false; }, 900],
+    ['dark-off', () => { torch(false); route(cell(40, 14)); }, follow, 900],
+    ['reveal', () => { torch(true); tp(cell(23, 24)); route(cell(15, 24)); }, (f) => {
       if (!c.ai.revealed) return follow();
       keys.delete('KeyW'); lookAt(m().x, m().z, 1);
       if (f.since === undefined) f.since = R.frames.length;
@@ -95,16 +99,18 @@ await page.evaluate(() => {
     }, 900],
     ['charge', () => {}, () => { lookAt(m().x, m().z); return ['swipe', 'startled', 'den', 'duck'].includes(state()) && R.frames.at(-1)?.state === 'swipe'; }, 600],
     ['swipe', () => {}, () => { lookAt(m().x, m().z); return !['swipe', 'charge', 'lunge', 'warn'].includes(state()); }, 600],
-    ['chase-wait', () => { torch(false); route(cell(32, 10)); }, () => { follow(); return state() === 'stalk'; }, 1800],
-    ['chase-on', () => { torch(true); route(cell(44, 9.5)); }, (f) => { follow(); return (f.n = (f.n || 0) + 1) > 420; }, 420],
-    ['chase-off', () => { torch(false); }, (f) => { follow(); return (f.n = (f.n || 0) + 1) > 420; }, 420],
-    ['escape', () => { torch(true); route(cell(58, 20)); }, follow, 600],
+    ['chase-wait', () => { torch(false); tp(cell(40, 14)); route(cell(40, 23)); }, (f) => { if (follow()) route(f.flip ^= 1 ? cell(40, 14) : cell(40, 23)); return state() === 'stalk'; }, 2400],
+    ['chase-on', () => { torch(true); route(cell(31, 24)); }, (f) => { follow(); return (f.n = (f.n || 0) + 1) > 420; }, 420],
+    ['chase-off', () => { torch(false); }, (f) => { if (follow()) route(cell(40, 14)); return (f.n = (f.n || 0) + 1) > 420; }, 420],
+    ['escape', () => { torch(true); route(cell(40, 14)); }, follow, 600],
   ];
   let si = -1, sf = 0, flag = {};
   const next = () => { si++; sf = 0; flag = {}; if (si >= steps.length) { keys.delete('KeyW'); R.done = true; return; } R.phases.push({ name: steps[si][0], from: R.frames.length }); steps[si][1](); };
   next();
   const orig = L.sim.frame.bind(L.sim), info = L.renderer.info;
-  let gl0 = { ...window.__glc };
+  let gl0 = { ...window.__glc }, tr0 = L.trace.length, heap0 = performance.memory?.usedJSHeapSize ?? 0;
+  const lightSig = () => { let n = 0, sh = 0; L.scene.traverse((o) => { if (o.isLight && o.visible) { n++; if (o.castShadow) sh++; } }); return `${n}/${sh}`; };
+  let sig0 = lightSig();
   L.sim.frame = () => {
     if (R.done) return orig(0);
     cur = { sys: {} };
@@ -112,13 +118,18 @@ await page.evaluate(() => {
     let fin = false;
     try { fin = steps[si][2](flag); } catch (e) { R.log.push(`script ${phase}: ${e.message}`); fin = true; }
     const p0 = info.programs.length, g0 = info.memory.geometries, t0 = info.memory.textures;
+    window.__tm.setItem = 0;
     const t = performance.now();
     const r = orig(1 / 60);
     const work = performance.now() - t;
     const gl = {}; for (const [k, v] of Object.entries(window.__glc)) if (v !== (gl0[k] || 0)) gl[k] = v - (gl0[k] || 0);
     gl0 = { ...window.__glc };
     const seg = L.profiler?.rec?.segment ?? null;
-    R.frames.push({ phase, work: +work.toFixed(2), sys: Object.fromEntries(Object.entries(cur.sys).map(([k, v]) => [k, +v.toFixed(2)])), state: state(), torch: L.flashlight.lit,
+    const heap = performance.memory?.usedJSHeapSize ?? 0, gc = heap0 - heap > 1e6 ? +((heap0 - heap) / 1e6).toFixed(1) : 0; heap0 = heap;
+    const ev = L.trace.slice(tr0).map((e) => e.type); tr0 = L.trace.length;
+    const newProgs = info.programs.length > p0 ? info.programs.slice(p0).map((q) => `${q.name}:${(q.cacheKey || '').slice(0, 80)}`) : undefined;
+    const sig = (R.frames.length & 15) === 0 || ev.length ? lightSig() : sig0; const lights = sig !== sig0 ? `${sig0}->${sig}` : undefined; sig0 = sig;
+    R.frames.push({ gc, ev: ev.length ? ev : undefined, store: window.__tm.setItem ? +window.__tm.setItem.toFixed(2) : undefined, newProgs, lights, phase, work: +work.toFixed(2), sys: Object.fromEntries(Object.entries(cur.sys).map(([k, v]) => [k, +v.toFixed(2)])), state: state(), torch: L.flashlight.lit,
       progs: info.programs.length - p0, geoms: info.memory.geometries - g0, texs: info.memory.textures - t0, gl, calls: info.render.calls, seg, x: +P.position.x.toFixed(1), z: +P.position.z.toFixed(1) });
     cur = null;
     if (fin || ++sf >= steps[si][3]) { if (!fin) R.log.push(`${phase}: timed out after ${sf} frames (state ${state()})`); next(); }
@@ -155,9 +166,13 @@ for (let i = 0; i < F.length; i++) {
   const nb = F.slice(Math.max(0, i - 30), i).concat(F.slice(i + 1, i + 31)).map((f) => f.work), m = med(nb);
   if (F[i].work > m * 1.6 && F[i].work > m + 4) {
     const top = Object.entries(F[i].sys).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(', ');
-    outl.push(`#${i} ${F[i].phase}/${F[i].state}${F[i].torch ? '' : ' dark'} ${F[i].work} ms (nbr ${m.toFixed(1)}) [${top}] ${Object.keys(F[i].gl).length ? JSON.stringify(F[i].gl) : ''}${F[i].progs ? ` +${F[i].progs} programs` : ''}${F[i].geoms ? ` +${F[i].geoms} geoms` : ''}${F[i].texs ? ` +${F[i].texs} tex` : ''}`);
+    outl.push(`#${i} ${F[i].phase}/${F[i].state}${F[i].torch ? '' : ' dark'} ${F[i].work} ms (nbr ${m.toFixed(1)}) [${top}] ${Object.keys(F[i].gl).length ? JSON.stringify(F[i].gl) : ''}${F[i].progs ? ` +${F[i].progs} programs` : ''}${F[i].geoms ? ` +${F[i].geoms} geoms` : ''}${F[i].texs ? ` +${F[i].texs} tex` : ''}${F[i].gc ? ` GC ${F[i].gc} MB` : ''}${F[i].store ? ` store ${F[i].store} ms` : ''}${F[i].ev ? ` ev ${F[i].ev.join(',')}` : ''}${F[i].lights ? ` lights ${F[i].lights}` : ''}`);
   }
 }
 console.log(`${outl.length} outlier frames:`); outl.forEach((l) => console.log(' ', l));
 const newProg = F.map((f, i) => [i, f]).filter(([, f]) => f.progs || f.gl.linkProgram || f.gl.compileShader);
-console.log('frames that built shaders:', newProg.map(([i, f]) => `#${i} ${f.phase} +${f.progs} (${JSON.stringify(f.gl)})`).join('; ') || 'none');
+console.log('frames that built shaders:', newProg.map(([i, f]) => `#${i} ${f.phase} +${f.progs} ${JSON.stringify(f.newProgs)} (${JSON.stringify(f.gl)})`).join('; ') || 'none');
+const gcs = F.filter((f) => f.gc), outGc = outl.filter((l) => / GC /.test(l)).length;
+console.log(`GC: ${gcs.length} frames freed >1 MB (median ${med(gcs.map((f) => f.work))?.toFixed(1)} ms work); ${outGc} of ${outl.length} outliers had a GC`);
+console.log('storage writes:', F.map((f, i) => [i, f]).filter(([, f]) => f.store).map(([i, f]) => `#${i} ${f.store} ms (work ${f.work})`).join('; ') || 'none');
+console.log('light changes:', F.map((f, i) => [i, f]).filter(([, f]) => f.lights).map(([i, f]) => `#${i} ${f.lights} (work ${f.work})`).join('; ') || 'none');
