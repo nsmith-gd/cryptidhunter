@@ -43,9 +43,9 @@ export const ROOM_PRESETS = Object.freeze({
       crt: { i: 3.4, c: P.coldFill.hex },
       street: { i: 14, c: P.sodiumMid.hex },
       hall: { i: 0, c: P.sodiumMid.hex },            // the house is asleep
-      window: { i: 1.1, c: P.violetAmbient.hex },
+      window: { i: 1.5, c: P.moonShaft.hex },
       rim: { i: 2.5, c: P.moonShaft.hex },
-      ambient: { i: 0.8, c: LOOK.light.hemisphere.sky },
+      ambient: { i: 1.0, c: LOOK.light.hemisphere.sky },
     },
   },
   dawn: {
@@ -57,9 +57,9 @@ export const ROOM_PRESETS = Object.freeze({
       crt: { i: 1.2, c: P.coldFill.hex },
       street: { i: 4, c: P.sodiumDark.hex },        // the sodium is going out
       hall: { i: 1.2, c: P.sodiumMid.hex },
-      window: { i: 2.4, c: P.lavenderAppliance.hex },
+      window: { i: 1.2, c: P.lavenderAppliance.hex },
       rim: { i: 3, c: P.duskEmber.hex },            // first light catches the board from the window
-      ambient: { i: 1.3, c: '#8a6aa0' },
+      ambient: { i: 0.85, c: '#8a6aa0' },
     },
   },
 });
