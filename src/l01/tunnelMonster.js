@@ -878,9 +878,12 @@ export class TunnelMonster {
     let idleOn = null, idleT = 0, added = [];
     const undo = () => { for (const [o, ax, v] of added) o.rotation[ax] -= v; added = []; };
     const add = (o, ax, v) => { if (o && v) { o.rotation[ax] += v; added.push([o, ax, v]); } };
+    // #292 Your beam on it (userData.beamed, set by the page each frame): it squints (brow down, eyes flared) and
+    // turns its head away and down for as long as the light is on it, eased in and out, on top of its own pose.
     m.userData.animate = (dt, speed, state) => {
       undo();
       animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
+      const u = m.userData, beamed = !!u.beamed && state !== 'withdraw';
       const idle = state === 'linger' || state === 'lure' ? m.userData.idle : null;
       if (idle !== idleOn) { idleOn = idle; idleT = 0; }
       if (idle && (idleT += dt) < IDLE_SECS) {
@@ -890,8 +893,11 @@ export class TunnelMonster {
         else if (idle.name === 'claws') { add(jArm, 'x', -0.7 * k); add(jWrist, 'x', -0.6 * k + Math.sin(idleT * 9) * 0.15 * k); }
         else if (idle.name === 'ears') { for (const e of ears) add(e, 'x', -0.35 * k); add(jHead, 'z', 0.25 * k); }
       }
-      const flare = state === 'reveal' && m.userData.revealFlinch;
+      const flare = (state === 'reveal' && u.revealFlinch) || beamed || state === 'flinch';
       eyes.forEach((e, i) => e.scale.copy(eye0[i]).multiplyScalar(flare ? 1.8 : 1));
+      u.squint = (u.squint ?? 0) + ((beamed ? 1 : 0) - (u.squint ?? 0)) * Math.min(1, dt * 10);
+      if (beamed !== !!u.squinting) { u.squinting = beamed; u.motion?.express(beamed ? 'snarl' : null); }   // brow knitted down, eyes narrowed, ears flat
+      if (u.squint > 0.001) { add(jHead, 'y', 0.95 * u.squint); add(jHead, 'x', 0.35 * u.squint); }
     };
     old.removeFromParent();
     scene.add(m);

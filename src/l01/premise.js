@@ -56,7 +56,7 @@ export function renderPremise(i, { sightingImg = '', cash = PREMISE.startCash } 
     <p><b>It knows you're there.</b> It watches from the dark and follows you when your light is off; you'll
     hear it behind you before you see it. Crowd it, corner it or linger unlit and it gets bolder: it rears up and
     hisses, and if you don't back off it charges. <b>It can hurt you.</b></p>
-    <p class="l01-premise-hint">Your photo: stand still in a pool of light, flashlight off, and it may step out to the edge of it.</p>
+    <p class="l01-premise-hint">Your photo: in your flashlight beam it squints and turns away, a bad photo. Flashlight off: shoot it in the lamplight or streetlight, where it steps out on its own.</p>
     <p><b>Get back out.</b> The tunnels run a long way, cold and wet. Hunger and thirst creep up, and if you ignore
     them you'll end up on the floor. Read the old painted signs; if the way you came in doesn't stay open, find another.</p>`);
 }

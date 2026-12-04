@@ -420,7 +420,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'reveal-gone') revealStaging.gone(new THREE.Vector3(creature.ai.agent.x, 0.4, creature.ai.agent.z));   // #290 let go, then the scuttle
     if (type === 'reveal') { toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
-    if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. It hates the beam: next time keep it low and let it come to you.', 5); ruleToastIn = 5.5; }
+    if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. In your beam it squints and turns away, a bad photo: flashlight off, shoot it in the lamp or streetlight.', 6); ruleToastIn = 5.5; }
     else if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
     if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
@@ -451,10 +451,23 @@ const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, cam
     if (d.fear) { fear.value = Math.min(100, fear.value + d.fear); }
     if (SCARE_TOAST[kind]) toast(SCARE_TOAST[kind], 3);
   } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
+// #292 The photo rule: your torch beam is on the creature when the torch's cone reaches its body (its centre,
+// within the beam's 30 m, nothing in between). Then it squints and turns away and the photo caps at grade 1.
+const _bp = new THREE.Vector3(), _bt = new THREE.Vector3(), _bq = new THREE.Vector3();
+function beamOnCreature(point = null) {
+  const L = flashlight.light, m = creature.ai.mesh;
+  if (!flashlight.lit || !m.visible) return false;
+  const p = point ?? _bq.copy(m.position).setY(0.8);
+  L.updateMatrixWorld(); L.getWorldPosition(_bp); L.target.getWorldPosition(_bt);
+  if (_bp.distanceTo(p) > (L.distance || 30)) return false;
+  const axis = _bt.sub(_bp), to = _bq.copy(p).sub(_bp);
+  if (axis.angleTo(to) > L.angle) return false;
+  return creature.ai.perception?.clearLine ? creature.ai.perception.clearLine(m.position.x, m.position.z, player.position) : true;
+}
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12, liveCheck: true,   // #287 the live line
-  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
+  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01', beamOn: (r) => beamOnCreature(r.subjectPoint) }),   // #292 the photo rule
   onPhoto: (r) => {
     log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
     if (!r.subject) clueShot();   // #289 a photo of one of the signs on the main route
@@ -1237,6 +1250,7 @@ function simulate(dt) {
   }
   if (calm.level() > 0) gust?.update(dt, { pos: player.position, blow: kick ? (o, d, opt) => kick.blow(o, d, opt) : null, log });
   creature.update(dt);
+  creature.ai.mesh.userData.beamed = beamOnCreature();   // #292 it squints and turns from your beam
   presence.update(dt, { at: creature.ai.agent, state: creature.state, pos: player.position, yaw: player.yaw,   // #267 (in the sim: its events are in the trace)
     speed: Math.hypot(player.velocity.x, player.velocity.z), down: isDown() });
   builds.update(dt, { pos: player.position, yaw: player.yaw, torch: flashlight.on, down: isDown(),   // #268: the story lights hold it, not the wall lamps' small pools
