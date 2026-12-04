@@ -10,6 +10,8 @@
 //   drink      bottle: a cap twist and gulps; tap / standpipe: a valve squeak, running water, gulps
 //   clothes    changing: a long cloth rustle
 //   notes      the field notes: a page turn
+//   grate-open the creature lifting a floor drain grate: an iron scrape and a clank (#297)
+//   grate-slam the grate dropping shut behind it: a heavy iron slam (#297)
 //   hatch      the exit: iron rungs (the ladder clip, played by main.js) and the street hatch clanking open
 //   collapse   the stair caving in: rubble and grit raining down all round you and a low rumble, on top of
 //              #212's cave-in clip at the stair (which is positional, so a few metres off it was faint)
@@ -17,7 +19,7 @@
 
 export const INTERACTION = {
   gain: 0.8,                 // all of them, before the effects bus
-  sounds: ['collapse', 'torch', 'shutter', 'raise', 'pickup', 'grate', 'eat', 'drink', 'clothes', 'notes', 'hatch'],
+  sounds: ['collapse', 'torch', 'shutter', 'raise', 'pickup', 'grate', 'eat', 'drink', 'clothes', 'notes', 'hatch', 'grate-open', 'grate-slam'],
 };
 
 /** Which interaction sound a game event makes (trace type + data), or null. Pure. */
@@ -92,6 +94,14 @@ export function makeInteractionSounds({ ctx, dest }) {
       tone(c, o, 0, 2.6, 'sawtooth', 48, 30, 0.12);
       for (let i = 0; i < 40; i++) { const at = 0.1 + Math.pow(Math.random(), 1.6) * 2.8; burst(c, o, at, 0.05 + Math.random() * 0.1, 'bandpass', 600 + Math.random() * 2600, 3, 0.25 + Math.random() * 0.45); }   // rubble
       for (let i = 0; i < 25; i++) burst(c, o, 1.2 + Math.random() * 2.5, 0.02, 'highpass', 5000, 1, 0.12);    // grit settling
+    },
+    'grate-open': (c, o) => {
+      burst(c, o, 0, 0.3, 'bandpass', 1800, 5, 0.25, 0.04, 900);                                                // iron dragging on iron
+      burst(c, o, 0.3, 0.25, 'bandpass', 700, 9, 0.7, 0.003); tone(c, o, 0.3, 0.5, 'triangle', 340, 300, 0.08);  // the clank as it tips up
+    },
+    'grate-slam': (c, o) => {
+      burst(c, o, 0, 0.45, 'bandpass', 420, 7, 1.0, 0.002); tone(c, o, 0, 0.7, 'triangle', 190, 150, 0.14);    // the slam
+      burst(c, o, 0.08, 0.15, 'bandpass', 1300, 6, 0.3, 0.002);                                                 // a rattle of the bars settling
     },
     hatch: (c, o) => {
       burst(c, o, 0.9, 0.5, 'bandpass', 500, 8, 0.8, 0.004); tone(c, o, 0.9, 0.9, 'triangle', 210, 160, 0.12);   // the hatch slams open

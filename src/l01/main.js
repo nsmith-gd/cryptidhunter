@@ -50,7 +50,8 @@ import { calmIn, tunnelMix } from './calmIn.js';   // #273 no abrupt sound in th
 import { SoundPlayer, SOUND } from './soundPlayer.js';   // the clip player: buses, positional sound (#210)
 import { TunnelAmbience } from './tunnelAmbience.js';
 import { buildTorchViewmodel, paintCameraBody, VIEWMODEL_FILL } from './handGear.js';   // #220 the torch and camera in your hands
-import { applyTorchBeam, holdTorch, createHeadBob, buildTorchDust, TORCH_LOOK } from './torchLook.js';
+import { applyTorchBeam, holdTorch, createHeadBob, TORCH_LOOK } from './torchLook.js';
+import { buildAirDust, dustSourcesFromLights, sceneDustLights } from './airDust.js';   // #298
 import { addBuildStamp, BUILD_STAMP } from '../buildStamp.js';   // #258 build number, commit and date in the corner   // #239 the beam's pixel cookie, the held torch, head bob
 import { profilerWanted } from '../profiler/index.js';   // #281 the opt-in F6 profile recorder
 import { buildLampRhythm } from './lampRhythm.js';   // #220: a row of caged lamps, ringed pools on walls, floor and vault
@@ -395,9 +396,11 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   threat: q.get('threat'),                // #200 ?threat=fast
   darkFear: () => ({ fear: fear.value, lit: !!inPool || flashlight.on }),   // #200 the dark trigger
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'idle', 'left'].includes(type)) return;   // #293 idle: its idle actions while you're careful
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'idle', 'exit', 'grate-open', 'left'].includes(type)) return;   // #293 idle; #297 exit, grate-open; #294 left
     const { cryptid, name, ...data } = d; void cryptid; void name;
     voice.event(type);   // #213 flinch / startled / reveal / gone: the creature's own sounds at its mesh
+    // #297 the drain grate: a clank as the lid swings up, a slam as it drops shut (quieter further off).
+    if (type === 'grate-open' || type === 'drain') fx.play(type === 'drain' ? 'grate-slam' : 'grate-open', { gain: Math.max(0.15, 1 - (d.distance ?? 10) / 30) });
     log(`creature-${type}`, data);
     if (type.startsWith('bluff') || type === 'swipe') { onBluff(type, data); return; }   // #200
     if (type === 'lunge-start') { audio.hiss(); fear.scare(LUNGE.fear, 'it lunged at you'); }
@@ -420,7 +423,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'reveal-gone') revealStaging.gone(new THREE.Vector3(creature.ai.agent.x, 0.4, creature.ai.agent.z));   // #290 let go, then the scuttle
     if (type === 'reveal') { toast('Against the rusted wheel: a hunched shape, too big for a raccoon. Its head turns toward you.', 3); if (!creature.firstPhoto) photoHint(6); }
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
-    if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. It hates the beam: next time keep it low and let it come to you.', 5); ruleToastIn = 5.5; }
+    if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. In your beam it squints and turns away, a bad photo: flashlight off, shoot it in the lamp or streetlight.', 6); ruleToastIn = 5.5; }
     else if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
     if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
     // #294 Why it left, as a short field note (and in the Tab notes).
@@ -453,10 +456,23 @@ const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, cam
     if (d.fear) { fear.value = Math.min(100, fear.value + d.fear); }
     if (SCARE_TOAST[kind]) toast(SCARE_TOAST[kind], 3);
   } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
+// #292 The photo rule: your torch beam is on the creature when the torch's cone reaches its body (its centre,
+// within the beam's 30 m, nothing in between). Then it squints and turns away and the photo caps at grade 1.
+const _bp = new THREE.Vector3(), _bt = new THREE.Vector3(), _bq = new THREE.Vector3();
+function beamOnCreature(point = null) {
+  const L = flashlight.light, m = creature.ai.mesh;
+  if (!flashlight.lit || !m.visible) return false;
+  const p = point ?? _bq.copy(m.position).setY(0.8);
+  L.updateMatrixWorld(); L.getWorldPosition(_bp); L.target.getWorldPosition(_bt);
+  if (_bp.distanceTo(p) > (L.distance || 30)) return false;
+  const axis = _bt.sub(_bp), to = _bq.copy(p).sub(_bp);
+  if (axis.angleTo(to) > L.angle) return false;
+  return creature.ai.perception?.clearLine ? creature.ai.perception.clearLine(m.position.x, m.position.z, player.position) : true;
+}
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12, liveCheck: true,   // #287 the live line
-  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01' }),
+  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01', beamOn: (r) => beamOnCreature(r.subjectPoint) }),   // #292 the photo rule
   onPhoto: (r) => {
     log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
     if (!r.subject) clueShot();   // #289 a photo of one of the signs on the main route
@@ -492,7 +508,8 @@ holdTorch(torchModel);   // #239: low in the lower right, steady
 camera.add(torchModel);
 applyTorchBeam(flashlight.light, { cookie: q.get('cookie') ?? undefined });   // #239: the beam's pixel-art light pattern (?cookie=plain: none)
 const headBob = createHeadBob({ camera, model: torchModel });
-const torchDust = buildTorchDust(camera);   // #258 dust caught in the beam
+// #298 No torch-only lens dust: the air's own dust hangs in the lamp pools and drain shafts, the same torch on or off.
+const airDust = buildAirDust({ scene, sources: dustSourcesFromLights(sceneDustLights(scene)) });
 addBuildStamp();   // #258 on the HUD and the pause/briefing screen   // #239: stride-driven bob and sway
 if (q.has('nobob')) headBob.amp = 0;
 // Lit by a fixed cold-violet fill, not the scene: the torch's spotlight sits right behind them and would
@@ -1241,6 +1258,7 @@ function simulate(dt) {
   }
   if (calm.level() > 0) gust?.update(dt, { pos: player.position, blow: kick ? (o, d, opt) => kick.blow(o, d, opt) : null, log });
   creature.update(dt);
+  creature.ai.mesh.userData.beamed = beamOnCreature();   // #292 it squints and turns from your beam
   presence.update(dt, { at: creature.ai.agent, state: creature.state, pos: player.position, yaw: player.yaw,   // #267 (in the sim: its events are in the trace)
     speed: Math.hypot(player.velocity.x, player.velocity.z), down: isDown() });
   builds.update(dt, { pos: player.position, yaw: player.yaw, torch: flashlight.on, down: isDown(),   // #268: the story lights hold it, not the wall lamps' small pools
@@ -1297,7 +1315,7 @@ function present(dt) {
   }
   torchBadge.update();
   if (torchModel.userData.on !== flashlight.on) torchModel.userData.setOn(flashlight.on);
-  torchDust.update(dt, flashlight.lit);   // #258
+  airDust.update(dt, player.position);   // #298: never reads the torch
   water.update(dt);              // the standpipe's drip
   audio.stare(dt);               // #198 its breathing and footsteps while it stalks you (the stare is now #213's scrapes)
   voice.update(dt);              // #213 "it noticed you" and the edge-of-light scrapes
@@ -1472,7 +1490,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, torchDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239

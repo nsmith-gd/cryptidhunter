@@ -328,7 +328,7 @@ await step('photo: three photos in a row (hold right mouse, left-click x3), play
 });
 await step('chase: the creature warns you off and charges (its waits shortened, as ?threat=fast)', async () => {
   // As the director's ?threat=fast test option: walking at it counts as cornering it, short waits.
-  await evalL(() => { const ai = window.__l01.creature.ai; ai.bluff = { ...ai.bluff, darkTime: 3, afterReveal: 0, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true }; /* the swipe always lands: the worst case (torch knocked out, food spilled) */ window.__l01.creature.threatFast = true; ai.threatFast = true; });
+  await evalL(() => { const ai = window.__l01.creature.ai; ai.bluff = { ...ai.bluff, darkTime: 3, afterReveal: 0, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 0 }; /* the swipe always lands: the worst case (torch knocked out, food spilled) */ window.__l01.creature.threatFast = true; ai.threatFast = true; });
   // Torch off, wait in the dark (fast-forward) until it comes at you or shows itself, then walk at it.
   await evalL(() => { if (window.__l01.flashlight.on) { window.__l01.flashlight.on = false; window.__l01.flashlight.setLit?.(false); } });
   let warned = false;

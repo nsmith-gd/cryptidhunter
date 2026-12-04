@@ -49,7 +49,7 @@ try {
         if (lit === 1 && !out && ai.state !== 'linger') lit = 2;   // lit it once; dark and still from then on
         L.sim.step();
         const vis = ai.mesh.visible, sight = cr.inSight(), t = +(L.simTime - t0).toFixed(1);
-        if (!prevVis && vis && sight && ai.state !== 'reveal' && !(ai.riseLeft > 0)) pops.push({ t, kind: 'appeared in plain view', state: ai.state, d: +ai.playerDistance.toFixed(1) });
+        if (!prevVis && vis && sight && ai.state !== 'reveal' && ai.state !== 'rise') pops.push({ t, kind: 'appeared in plain view', state: ai.state, d: +ai.playerDistance.toFixed(1) });
         if (prevVis && !vis && sight && prevState !== 'drain' && prevState !== 'reveal') pops.push({ t, kind: 'vanished in plain view', from: prevState, d: +ai.playerDistance.toFixed(1) });
         if (vis && sight && firstSeen == null) firstSeen = { t, state: ai.state, d: +ai.playerDistance.toFixed(1), rising: ai.riseLeft > 0 };
         if (!vis) firstSeen = null;

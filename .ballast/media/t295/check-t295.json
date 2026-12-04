@@ -1,0 +1,143 @@
+[
+  {
+    "seed": 101,
+    "goneAt": 79,
+    "stalkAt": 107.83,
+    "stalkAfterGone": 28.9,
+    "stalkEv": {
+      "t": 107.83,
+      "type": "creature-stalk",
+      "guaranteed": true,
+      "distance": 3.9,
+      "depth": 1,
+      "dark": 0.25,
+      "length": 56.3
+    },
+    "stateBeforeTurn": "stalk",
+    "followSteps": 8,
+    "maxBreath": 0.45,
+    "maxSpeedWhileYouWalk": 1.9,
+    "speedAfterYouStop": 0,
+    "turned": {
+      "state": "stalk",
+      "visible": true,
+      "dist": 16.5
+    },
+    "glimpse": true,
+    "glimpseAfterOn": {
+      "t": 115.18,
+      "type": "creature-stalk-glimpse",
+      "distance": 16.5,
+      "after": 7.3
+    },
+    "firstWarnOrCharge": 180.37,
+    "scared": 0,
+    "simMin": 3.1,
+    "errors": [],
+    "checks": {
+      "it follows within about a minute of the reveal ending (torch off)": true,
+      "that first stalk is the guaranteed one": true,
+      "you hear its footsteps while it follows": true,
+      "you hear it breathe": true,
+      "its footsteps stop when you stop": true,
+      "turn round: it is there, down the tunnel": true,
+      "your torch on it: it ducks away (a glimpse)": true,
+      "no bluff warning or charge in the first 3 minutes": true,
+      "no page errors": true
+    }
+  },
+  {
+    "seed": 7,
+    "goneAt": 79,
+    "stalkAt": 107.83,
+    "stalkAfterGone": 28.9,
+    "stalkEv": {
+      "t": 107.83,
+      "type": "creature-stalk",
+      "guaranteed": true,
+      "distance": 29.6,
+      "depth": 1,
+      "dark": 0.25,
+      "length": 54
+    },
+    "stateBeforeTurn": "stalk",
+    "followSteps": 8,
+    "maxBreath": 0.45,
+    "maxSpeedWhileYouWalk": 1.9,
+    "speedAfterYouStop": 0,
+    "turned": {
+      "state": "stalk",
+      "visible": true,
+      "dist": 16.5
+    },
+    "glimpse": true,
+    "glimpseAfterOn": {
+      "t": 115.18,
+      "type": "creature-stalk-glimpse",
+      "distance": 16.5,
+      "after": 7.3
+    },
+    "firstWarnOrCharge": 180,
+    "scared": 0,
+    "simMin": 3.1,
+    "errors": [],
+    "checks": {
+      "it follows within about a minute of the reveal ending (torch off)": true,
+      "that first stalk is the guaranteed one": true,
+      "you hear its footsteps while it follows": true,
+      "you hear it breathe": true,
+      "its footsteps stop when you stop": true,
+      "turn round: it is there, down the tunnel": true,
+      "your torch on it: it ducks away (a glimpse)": true,
+      "no bluff warning or charge in the first 3 minutes": true,
+      "no page errors": true
+    }
+  },
+  {
+    "seed": 2024,
+    "goneAt": 79,
+    "stalkAt": 107.83,
+    "stalkAfterGone": 28.9,
+    "stalkEv": {
+      "t": 107.83,
+      "type": "creature-stalk",
+      "guaranteed": true,
+      "distance": 29.6,
+      "depth": 1,
+      "dark": 0.25,
+      "length": 43.9
+    },
+    "stateBeforeTurn": "stalk",
+    "followSteps": 8,
+    "maxBreath": 0.45,
+    "maxSpeedWhileYouWalk": 1.9,
+    "speedAfterYouStop": 0,
+    "turned": {
+      "state": "stalk",
+      "visible": true,
+      "dist": 16.5
+    },
+    "glimpse": true,
+    "glimpseAfterOn": {
+      "t": 115.18,
+      "type": "creature-stalk-glimpse",
+      "distance": 16.5,
+      "after": 7.3
+    },
+    "firstWarnOrCharge": 180,
+    "scared": 0,
+    "simMin": 3.1,
+    "errors": [],
+    "checks": {
+      "it follows within about a minute of the reveal ending (torch off)": true,
+      "that first stalk is the guaranteed one": true,
+      "you hear its footsteps while it follows": true,
+      "you hear it breathe": true,
+      "its footsteps stop when you stop": true,
+      "turn round: it is there, down the tunnel": true,
+      "your torch on it: it ducks away (a glimpse)": true,
+      "no bluff warning or charge in the first 3 minutes": true,
+      "no page errors": true
+    }
+  }
+]

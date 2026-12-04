@@ -1,0 +1,32 @@
+{
+  "notes": {
+    "on": {
+      "near": 31,
+      "total": 108,
+      "systems": [
+        {
+          "name": "torch:dust",
+          "n": 60,
+          "near": 31
+        },
+        {
+          "name": "collapse:dust",
+          "n": 48,
+          "near": 0
+        }
+      ]
+    },
+    "off": {
+      "near": 0,
+      "total": 48,
+      "systems": [
+        {
+          "name": "collapse:dust",
+          "n": 48,
+          "near": 0
+        }
+      ]
+    }
+  },
+  "errors": []
+}
