@@ -24,6 +24,7 @@ export const MENU_ITEMS = {
     { id: 'gym-creature', href: 'gyms/creature.html', label: 'Creature gym', sub: 'look at the tunnel monster designs up close' },
     { id: 'gym-audio', href: 'gyms/audio-l01.html', label: 'Level 1 listening page', sub: 'hear each tunnel sound and its free candidates' },
     { id: 'gym-tunnel-look', href: 'gyms/tunnel-look.html', label: 'Tunnel look gym', sub: 'the Level 1 tunnel lit through the look kit: before/after, light and post controls' },
+    { id: 'gym-apartment', href: 'gyms/apartment.html', label: 'Spare room gym', sub: 'the Toronto apartment greybox: walk the five stations, lamp, window and post controls' },
     { id: 'gym-save', href: 'gyms/save.html', label: 'Save gym', sub: 'the career save file and its kept copy; crash-test the tunnel' },
     { id: 'gym-outdoor', href: './?outdoor', label: 'Outdoor prototype', sub: 'the older Pine Hollow night hunt (Bigfoot) and its shop' },
   ],

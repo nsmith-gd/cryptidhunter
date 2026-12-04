@@ -188,5 +188,7 @@ export function buildSpareRoomCorner() {
   shaft.position.set((wx0 + wx1) / 2, (sill + head) / 2, ZW - 0.02);
   shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); shaft.rotateY(Math.PI / 4); g.add(shaft);
   g.userData.lights = { lamp: lampLight, street, spill, sky };
+  g.userData.parts = { glass, cone, shaft, desk, shelf, board, lamp, window: { x0: wx0, x1: wx1, sill, head, z: ZW } };   // #304 the gym's handles
+  g.userData.bounds = { x0: -W / 2, x1: W / 2, z0: ZW - D, z1: ZW };
   return g;
 }
