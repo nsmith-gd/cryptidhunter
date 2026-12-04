@@ -60,7 +60,7 @@ const GLYPHS = {
   P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
   T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
   I: ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.'],
-  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  D: ['###..', '#..#.', '#...#', '#...#', '#...#', '#..#.', '###..'],   // #275: a pointed bowl and an unbroken stem, so it can't read as O
   H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
   N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
@@ -304,7 +304,7 @@ export function paintLogo({ cell = 5 } = {}) {
     const x0 = pad + Math.round((w - pad * 2 - (line.length * adv - cell)) / 2), y0 = pad + li * (lh + gap);
     [...line].forEach((ch, i) => (GLYPHS[ch] ?? GLYPHS[' ']).forEach((row, ry) => [...row].forEach((v, cx) => {
       if (v !== '#') return;
-      const stencilBreak = ry === 3 && (cx === 0 || cx === 4) && row[cx] === '#' && GLYPHS[ch][2][cx] === '#' && GLYPHS[ch][4][cx] === '#';
+      const stencilBreak = ry === 3 && (cx === 0 || cx === 4) && !(ch === 'D' && cx === 0) && row[cx] === '#' && GLYPHS[ch][2][cx] === '#' && GLYPHS[ch][4][cx] === '#';
       for (let py = 0; py < cell; py++) for (let px = 0; px < cell; px++) {
         if (stencilBreak && (py === 2 || py === 1)) continue;   // the stencil's bridges
         on[(y0 + ry * cell + py) * w + x0 + i * adv + cx * cell + px] = 1;
