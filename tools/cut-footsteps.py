@@ -4,8 +4,8 @@
 Cuts single steps out of the CC0 field recordings already in each folder (GboxMikeFozzy "Footsteps" and
 rubberduck "100 CC0 SFX #2", OpenGameArt): finds each footfall's onset in the energy envelope, keeps the
 impact plus a short natural decay (no scrape: the cut ends before the next sound and fades out), and keeps
-the five strongest, most distinct steps per gait as concrete-01..05.ogg. Levels: walk peaks at -3 dBFS,
-sprint at -1 dBFS (heavier), crouch at -11 dBFS (softer). No other processing: what you hear is the recording.
+the five strongest, most distinct steps per gait as concrete-01..05.ogg. Levels: walk peaks at -5.5 dBFS with its low thump cut below ~110 Hz (#235: lighter),
+sprint at -1 dBFS (heavier), crouch at -13 dBFS (softer, kept under the lighter walk). No other processing: what you hear is the recording.
 
 Run: python3 tools/cut-footsteps.py   (numpy + ffmpeg)
 """
@@ -16,9 +16,9 @@ import numpy as np
 SR = 44100
 AUDIO = os.path.join(os.path.dirname(__file__), '..', 'public', 'audio', 'l01')
 GAITS = {
-    'walk':   dict(sources=['concrete-a', 'concrete-b'], keep=0.26, peak_db=-3.0, gap=0.3),
+    'walk':   dict(sources=['concrete-a', 'concrete-b'], keep=0.26, peak_db=-5.5, gap=0.3, lowcut=110),   # #235: lighter (the director: 'a bit heavy')
     'sprint': dict(sources=['concrete-fast'],            keep=0.22, peak_db=-1.0, gap=0.2),
-    'crouch': dict(sources=['concrete-soft'],            keep=0.24, peak_db=-11.0, gap=0.3),
+    'crouch': dict(sources=['concrete-soft'],            keep=0.24, peak_db=-13.0, gap=0.3),
 }
 
 
@@ -46,6 +46,17 @@ def onsets(x, win=0.005, rise=0.2, gap=0.12):
     return out
 
 
+def lowcut(x, hz):
+    """#235 Two passes of a one-pole high-pass at hz: takes the boot's low thump down, leaves the heel and toe."""
+    a = 1 / (1 + 2 * np.pi * hz / SR)
+    for _ in range(2):
+        y = np.zeros_like(x); prev_x = prev_y = 0.0
+        for i, v in enumerate(x):
+            prev_y = a * (prev_y + v - prev_x); prev_x = v; y[i] = prev_y
+        x = y
+    return x
+
+
 def cut(x, at, nxt, keep):
     start = max(0, at - int(0.004 * SR))
     end = min(len(x), at + int(keep * SR), (nxt - int(0.01 * SR)) if nxt else len(x))
@@ -61,6 +72,7 @@ def main():
         steps = []
         for src in g['sources']:
             x = decode(os.path.join(AUDIO, f'footsteps-{gait}', src + '.ogg'))
+            if g.get('lowcut'): x = lowcut(x, g['lowcut'])
             on = onsets(x, gap=g['gap'])   # heel and toe stay one step (the gaps #211 used)
             for k, at in enumerate(on):
                 s = cut(x, at, on[k + 1] if k + 1 < len(on) else None, g['keep'])
