@@ -19,8 +19,8 @@ let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 const label = process.argv[2] || 'run', out = process.argv[3] || '.ballast/media/t284', W = Number(process.argv[4] || 480);
 mkdirSync(out, { recursive: true });
-const PORT = 4884;
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', 'dist'], { stdio: 'ignore' });
+const PORT = Number(process.env.PORT || 4884);
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', process.env.DIST || 'dist'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 1500));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
 const page = await browser.newPage({ viewport: { width: W, height: Math.round(W * 9 / 16) } });
