@@ -1341,6 +1341,7 @@ gymPanel?.render();
 // #253 The creature's eye light rides on its head: keep the scene's light count the same whether it is
 // shown or hidden (a change recompiles every material: the hitch when it first appeared).
 keepLightCount(scene, [creature.ai?.mesh?.getObjectByName('eye-flare-light')]);
+scares.primeBulbs();   // #284 the lamp scare's bulbs, found now rather than at the scare
 requestAnimationFrame(() => requestAnimationFrame(() => {   // after the first frame is on screen
   const w = warmUp({ renderer, scene, camera, target: look.target, before: () => { if (atmosphere) atmosphere.warming = true; atmosphere?.show(); }, after: () => { atmosphere?.hide(); if (atmosphere) atmosphere.warming = false; },
     // The sound context is made now (it stays silent until your first key or click), so every clip is
