@@ -17,7 +17,7 @@ export const BACKDROP = {
   at: [0.4, -2.75],                // #309 a step in from the door of the 4.8 m room, by the bench wall
   // right: turned so the back wall runs window -> case board + desk across the left half, the shelf wall's corner
   // at the panel's edge (#309); centre: the gym's camera 1.
-  look: { right: [-0.95, 1.15, -0.07], centre: [-0.45, 1.3, 1.0] },
+  look: { right: [-1.18, 1.15, -0.2], centre: [-0.45, 1.3, 1.0] },
   drift: 0.035,                    // rad of yaw either way
   period: 32,                      // s for one slow sway
   fps: 30,
