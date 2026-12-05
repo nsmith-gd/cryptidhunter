@@ -29,7 +29,9 @@ try {
     for (let i = 0; i < 6 && L.overlayStage === 'setup'; i++) document.querySelector('#l01-overlay').click();
     L.input.locked = true; document.querySelector('#l01-overlay').classList.add('hidden');
     const cell = (x, y) => ({ x: (x - 32 + 0.5) * 4, z: (y - 24 + 0.5) * 4 });
-    const lamp = cell(32, 1);   // the entrance lamp's pool
+    // A lamp that stays lit (the entrance's daylight goes when the stair caves in): the junction mural's pool.
+    const lamp = (() => { const m = cell(34, 10), q = L.LIGHT_POOLS.slice().sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; return { x: q.x, z: q.z }; })();
+    window.__lamp = lamp;
     const at = (p) => { P.position.set(p.x, L.map.heightAt(p.x, p.z), p.z); P.velocity.set(0, 0, 0); };
     // A truly dark spot on the way down: no lamp light reaching it, not in a pool.
     const g = L.layout.grid, cands = [];
@@ -38,7 +40,7 @@ try {
     for (const [x, y] of cands) { if (!(g[y * 64 + x] > 0)) continue; const c = cell(x, y); at(c); L.sim.step(); L.sim.step(); if (L.fear.lampLight() < 0.05 && !L.inPool) { dark = { ...c, cell: [x, y] }; break; } }
     window.__dark = dark;
     L.flashlight.on = false;
-    const run = (p, secs, each) => { for (let i = 0; i < secs * 60; i++) { at(p); L.flashlight.on = false; L.sim.step(); each?.(); } };
+    const run = (p, secs, each) => { for (let i = 0; i < secs * 60; i++) { at(p); L.flashlight.on = false; L.nutrition.energy = Math.max(8, L.nutrition.energy); L.hydration.value = Math.max(8, L.hydration.value); L.sim.step(); each?.(); } };   // (kept just off empty: since #322 empty means a faint)
     // A dark climb: fear from 0, 10 s in the dark; the heartbeat as fear passes 60.
     const climb = (label) => {
       L.fear.value = 0; let bpmAt60 = null, watched = false, line = '';
@@ -59,7 +61,7 @@ try {
   await page.evaluate(() => { const L = __l01; L.fear.value = 55; for (let i = 0; i < 30; i++) { L.flashlight.on = false; L.sim.step(); } L.sim.frame(0); });
   await page.screenshot({ path: `${out}/t321-hud-nerves-fraying.png`, clip: { x: 0, y: 0, width: 640, height: 260 } });
   const after = await page.evaluate(() => {
-    const L = __l01, P = L.player, cell = (x, y) => ({ x: (x - 32 + 0.5) * 4, z: (y - 24 + 0.5) * 4 }), lamp = cell(32, 1), dark = window.__dark;
+    const L = __l01, P = L.player, cell = (x, y) => ({ x: (x - 32 + 0.5) * 4, z: (y - 24 + 0.5) * 4 }), lamp = window.__lamp, dark = window.__dark;
     const at = (p) => { P.position.set(p.x, L.map.heightAt(p.x, p.z), p.z); P.velocity.set(0, 0, 0); };
     // Eat and drink (the same calls as Z and the standpipe), in the light while it goes down.
     L.nutrition.food.packedLunch = (L.nutrition.food.packedLunch ?? 0) + 1; L.nutrition.eat(); L.nutrition.food.trailSnack = (L.nutrition.food.trailSnack ?? 0) + 1; L.nutrition.eat();

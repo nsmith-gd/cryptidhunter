@@ -7,6 +7,6 @@ PASS clean water at the pumpRoom: an "E ·" prompt, and drinking brings THIRST b
 PASS clean water at the grate: an "E ·" prompt, and drinking brings THIRST back {"prompt":"E · drink from the dripping tap (clean, cold)","before":34,"after":54,"toast":"You drink from the dripping tap. Cold and clean. +20 THIRST back over 6 s."}
 PASS the culvert is still too foul to drink {"prompt":"E · drink the culvert water","toast":"Too foul to drink: oily, stagnant culvert water. Find clean water: the standpipe in the pump room drips clean."}
 PASS the junction standpipe's little bulb only shows it (not a pool of light that eases fear or calls it) {"glowIsPool":false}
-PASS ?survival=fast: thirst runs out in about a minute and an empty reserve costs health, named "Parched" {"health":95,"emptyAt":37,"warn":"⚠ Parched: losing health. Find clean water: the standpipe at the painted junction, the pump room or the grate tap (E)","afterDrinking":{"thirst":88,"health":100,"healthRising":true}}
-PASS drinking stops it and health comes back {"thirst":88,"health":100,"healthRising":true}
+PASS ?survival=fast: thirst runs out in about a minute; empty, it warns you're about to faint and names where to drink {"emptyAt":37,"warn":"⚠ You're going to faint: you're parched. Drink at a standpipe (E): the painted junction or the pump room. (5 s)","afterDrinking":{"thirst":85,"fainted":false,"warning":null}}
+PASS drinking in time stops it: no faint {"thirst":85,"fainted":false,"warning":null}
 PASS no page errors []
