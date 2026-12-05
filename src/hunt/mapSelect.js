@@ -5,6 +5,7 @@
 // (`?map=` in the address is a developer override and skips locks.)
 import { unlockStatus } from '../research/dossier.js';
 import { STARTER_BOUNTIES } from './bounties.js';
+import { EXPEDITION } from './expedition.js';
 import { pixelIcon, TARGET_ICON } from '../ui/pixelIcons.js';
 import { installPixelType } from '../ui/pixelType.js';
 
@@ -70,7 +71,7 @@ export function huntCards({ current, ctx }) {
   return MAP_CHOICES.map((c) => {
     const st = unlockStatus(c, ctx), pay = topPayoutCents(c.target);
     return { id: c.id, place: c.name, target: c.target, icon: TARGET_ICON[c.target] ?? 'unknown', open: st.open, here: c.id === current,
-      trip: c.tripCents != null ? money(c.tripCents) : '—', pay: pay ? money(pay) : '—', lock: st.open ? '' : shortLock(c, st), blurb: c.blurb };
+      trip: money(c.tripCents ?? EXPEDITION.tripCents), pay: pay ? money(pay) : '—', lock: st.open ? '' : shortLock(c, st), blurb: c.blurb };
   });
 }
 /** The cards as HTML (no wrapper): buttons carry data-id; locked ones are disabled. */
