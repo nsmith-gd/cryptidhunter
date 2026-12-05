@@ -1,4 +1,5 @@
 import { scareSounds } from './scareSounds.js';
+import { installPixelType } from '../ui/pixelType.js';   // #308 the hub screens' pixel type
 import { ceiling } from './oneShotCeiling.js';
 import { RevealStaging } from './revealStaging.js';
 import * as THREE from 'three';
@@ -674,6 +675,7 @@ css.textContent = `
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
 css.textContent += DEBRIEF_CSS + CAMP_CSS + PREMISE_CSS;
+installPixelType();
 document.head.append(css);
 const el = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; document.body.append(e); return e; };
 const hud = el('l01-hud'), warnEl = el('l01-warn'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), packEl = el('l01-pack'), notesEl = el('l01-notes');
