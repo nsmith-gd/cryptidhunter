@@ -7,6 +7,7 @@ import { setupRoomLighting, ROOM_PRESETS } from '../apartment/roomLights.js';   
 import { installCrashGuard } from '../core/crashGuard.js';
 import { backToMenuLink } from '../menu.js';
 import { addBuildStamp } from '../buildStamp.js';
+import { colliderLines, resolveCircle } from '../apartment/roomColliders.js';
 
 // Spare room gym (#304): gyms/apartment.html. The Toronto spare room from the #303 board (apartmentLook.js:
 // 3.6 x 4.8 m, 2.6 m ceiling, desk lamp + sodium streetlight through the window) as a walkable greybox, posted
@@ -38,11 +39,14 @@ scene.fog = new THREE.FogExp2(APARTMENT.fog.color, APARTMENT.fog.density);
 scene.background = new THREE.Color(APARTMENT.fog.color);
 
 // #306 The room and its five stations are built once in src/apartment/spareRoom.js (shared with the home screen).
-const { room, stations, S5, local } = buildSpareRoom();
+const { room, stations, S5, local, colliders } = buildSpareRoom();
 scene.add(room);
 const presetQ = (q.get('preset') || 'night').replace(/-/g, ' ');
 const lighting = setupRoomLighting(room, { hemi: rig.hemi, preset: ROOM_PRESETS[presetQ] ? presetQ : 'night' });
 const parts = room.userData.parts, B = room.userData.bounds;
+// #313 Solid furniture: the footprints as wireframes (C toggles them).
+const colliderView = colliderLines(colliders); scene.add(colliderView);
+if (q.has('colliders')) colliderView.visible = true;
 
 // ---- floating labels: canvas sprites, emitter-matched so they land on their hex through the post ---------------
 const labels = new THREE.Group(); labels.name = 'station-labels'; scene.add(labels);
@@ -107,6 +111,7 @@ function closeup(key) {
   const st = stations.find((s) => s.key === key); if (!st) return null;
   const e = local(st.group, ...st.group.userData.eye), t = local(st.group, ...LOOK_AT[key]);
   pos.set(THREE.MathUtils.clamp(e.x, B.x0 + 0.31, B.x1 - 0.31), APARTMENT.eye, THREE.MathUtils.clamp(e.z, B.z0 + 0.31, B.z1 - 0.31));
+  resolveCircle(pos, 0.25, colliders, B);   // #313 never stand inside the furniture
   const dx = t.x - pos.x, dz2 = t.z - pos.z;
   yaw = Math.atan2(-dx, -dz2); pitch = Math.atan2(t.y - APARTMENT.eye, Math.hypot(dx, dz2)); state.cam = 0; syncPanel();
   return { key, at: [+pos.x.toFixed(2), +pos.z.toFixed(2)], distance: +Math.hypot(dx, dz2).toFixed(2) };
@@ -141,6 +146,7 @@ const slider = (id, label, min, max, step) => `${label} <input id="${id}" type="
 panel.innerHTML = `<b>SPARE ROOM GYM</b> (#304 greybox, #305 stations)<br>
 Camera <button data-cam="1">1</button><button data-cam="2">2</button><button data-cam="3">3</button><button data-cam="4">4</button><br>
 Walk up to (1.5 m) ${stations.map((s) => `<button data-near="${s.key}">${s.n}</button>`).join('')}<br>
+Colliders <button data-colliders="1">show (C)</button><br>
 <b>Lighting</b> ${Object.keys(ROOM_PRESETS).map((k) => `<button data-preset="${k}">${k}</button>`).join('')}<br>
 ${slider('ap-bal', 'Cold · Warm', -1, 1, 0.05)}
 <div class="lt">${Object.entries(lighting.lights).map(([k, l]) => `<span class="${l.kind}">${l.label}</span><input id="ap-li-${k}" type="range" min="0" max="${LIGHT_MAX[k]}" step="0.05"><span id="ap-li-${k}-v"></span><input id="ap-lc-${k}" type="color">`).join('')}</div>
@@ -151,7 +157,7 @@ ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">3
 ${slider('ap-fog', 'Fog', 0, 0.1, 0.005)}<button id="ap-capture">Capture PNG</button> <a id="ap-dl" style="color:#5aa0ff"></a>`;
 const readEl = document.createElement('div'); readEl.id = 'ap-read';
 const help = document.createElement('div'); help.id = 'ap-help';
-help.textContent = '1-4 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · click to look, WASD to walk (Shift: faster)';
+help.textContent = '1-4 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
 if (!clean) {
   document.body.append(panel, readEl, help, backToMenuLink({ href: '../' }));
   addBuildStamp({ corner: { left: '8px', bottom: '22px' } });
@@ -161,6 +167,7 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.cam) { setCam(Number(b.dataset.cam)); return; }
   if (b.dataset.near) { closeup(b.dataset.near); return; }
+  if (b.dataset.colliders) { colliderView.visible = !colliderView.visible; syncPanel(); return; }
   if (b.dataset.preset) { lighting.preset(b.dataset.preset); apply(); return; }
   if (b.id === 'ap-copy') { const t = JSON.stringify({ balance: lighting.state.balance, window: lighting.state.window, lights: lighting.state.lights }); navigator.clipboard?.writeText(t).catch(() => {}); console.log('lights', t); b.textContent = 'Copied (also in the console)'; return; }
   if (b.dataset.win) lighting.state.window = b.dataset.win;
@@ -178,7 +185,7 @@ for (const k of Object.keys(lighting.lights)) {
 $('ap-pixel').addEventListener('change', (e) => { state.pixel = e.target.checked; apply(); });
 $('ap-labels').addEventListener('change', (e) => { labels.visible = e.target.checked; });
 function syncPanel() {
-  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.cam) === state.cam || b.dataset.win === lighting.state.window || b.dataset.preset === lighting.state.preset || Number(b.dataset.rows) === state.rows);
+  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.cam) === state.cam || b.dataset.win === lighting.state.window || b.dataset.preset === lighting.state.preset || Number(b.dataset.rows) === state.rows || (!!b.dataset.colliders && colliderView.visible));
   $('ap-pixel').checked = state.pixel; $('ap-labels').checked = labels.visible;
   $('ap-bal').value = lighting.state.balance; $('ap-bal-v').textContent = lighting.state.balance.toFixed(2);
   for (const [k, s] of Object.entries(lighting.state.lights)) { $(`ap-li-${k}`).value = s.i; $(`ap-li-${k}-v`).textContent = s.i.toFixed(1); $(`ap-lc-${k}`).value = s.c; }
@@ -197,6 +204,7 @@ addEventListener('keydown', (e) => {
   if (k === 'KeyN') lighting.state.window = lighting.state.window === 'night' ? 'dusk' : 'night';
   else if (k === 'KeyP') state.pixel = !state.pixel;
   else if (k === 'KeyL') labels.visible = !labels.visible;
+  else if (k === 'KeyC') colliderView.visible = !colliderView.visible;
   else { keys.add(k); return; }
   apply();
 });
@@ -218,7 +226,7 @@ function frame() {
   const walk = keys.has('ShiftLeft') ? 2.6 : 1.4;   // indoor pace
   if (fwd || side) {
     pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * walk * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * walk * dt;
-    pos.x = THREE.MathUtils.clamp(pos.x, B.x0 + 0.06 + R, B.x1 - 0.06 - R); pos.z = THREE.MathUtils.clamp(pos.z, B.z0 + 0.06 + R, B.z1 - 0.06 - R);
+    resolveCircle(pos, R, colliders, B);   // #313 slide along the furniture and the walls
   }
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
   renderer.info.reset();
@@ -233,5 +241,5 @@ function frame() {
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__apt = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting,
+window.__apt = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView,
   get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get info() { return { ...renderer.info.render }; }, ready: true };
