@@ -9,6 +9,7 @@ import { LOOK, lookMaterial } from '../art/look.js';
 import { APARTMENT, buildSpareRoomCorner } from './apartmentLook.js';
 import { buildCaseBoard, buildComputerDesk, buildShelfAndPack, buildBench, buildDoor } from './stations.js';
 import { buildWallProps } from './wallProps.js';
+import { footprintOf, footprint } from './roomColliders.js';   // #313 solid furniture
 
 const P = LOOK.palette;
 
@@ -42,5 +43,16 @@ export function buildSpareRoom() {
   const hall = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.02), lookMaterial({ kind: 'emitter', color: P.sodiumDark.hex }));
   hall.position.copy(local(S5.door, 0, 0.012, 0.03)); hall.rotation.x = -Math.PI / 2; room.add(hall);
   const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.name = 'door:hall'; hallLight.position.copy(local(S5.door, 0, 0.1, 0.25)); room.add(hallLight);
-  return { room, stations, S5, local };
+  // #313 What you can't walk through: the floor footprint of each standing station and large prop (the case board
+  // hangs over the desk and the door is flush with its wall, so they need none).
+  const ZB = B.z1 - WALL, RX = B.x1 - WALL, [wx0, wx1] = parts.window ? [parts.window.x0, parts.window.x1] : [0.55, 1.45];
+  const colliders = [
+    footprintOf(S5.computer, 'desk + chair'),
+    footprintOf(S5.shelf, 'shelf + packing table'),
+    footprintOf(S5.bench, 'gear bench'),
+    footprint('radiator', RX - 0.16, RX, 0.2, 0.9, 0.75),                         // wallProps.js: 9 columns on the bench wall
+    footprint('boxes under the window', wx0 - 0.15, wx1 - 0.05, ZB - 0.52, ZB, 0.72),  // apartmentLook.js: the taped boxes
+  ];
+  room.userData.colliders = colliders;
+  return { room, stations, S5, local, colliders };
 }
