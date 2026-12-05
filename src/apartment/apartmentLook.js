@@ -126,7 +126,7 @@ export function buildSpareRoomCorner() {
   }
   const sillBoard = chunky(1.06, 0.035, 0.22, frameMat, 0.01); sillBoard.position.set((wx0 + wx1) / 2, sill - 0.02, ZW - 0.06); g.add(sillBoard);
   // #310 The glass is clear now: a faint cold tint over the view of the back lane (windowView.js) beyond it.
-  const glassMat = lookMaterial({ kind: 'emitter', color: P.nightSkyHorizon.hex }); glassMat.transparent = true; glassMat.opacity = 0.1; glassMat.depthWrite = false;
+  const glassMat = lookMaterial({ kind: 'emitter', color: P.nightSkyHorizon.hex }); glassMat.transparent = true; glassMat.opacity = 0.04;   // #317 just a breath of tint: more washed the street's darks to lavender glassMat.depthWrite = false;
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(wx1 - wx0, head - sill), glassMat);
   glass.position.set((wx0 + wx1) / 2, (sill + head) / 2, ZW + 0.04); glass.rotation.y = Math.PI; g.add(glass);
   Object.defineProperty(glass, 'castShadow', { get: () => false, set() {} });   // the glass lets the streetlight in (the frame and sash still shadow it)

@@ -1,35 +1,83 @@
 import * as THREE from 'three';
-import { LOOK, lookMaterial } from '../art/look.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { LOOK, lookMaterial, emitterLinear } from '../art/look.js';
 import { pixelTexture } from '../art/pixelTex.js';
 import { fadingBandedVolume } from '../art/bandedLights.js';
 
-// #310 The view out of the spare-room window: a Toronto night over the back lane, built as real layers outside
-// the glass so it shifts with parallax as you move. Near to far:
-//   the back fence and the laneway, a sodium streetlight on a wooden pole with its banded cone and pool
-//   hydro wires strung across the lane
-//   the rooflines of the neighbouring semis across the lane (about 20 m out), a few windows lit (warm lamps, one cold TV)
-//   the far skyline over a dithered night sky with pixel stars, and the CN Tower with its light
-// Everything out here is painted and unlit (the room's lights don't reach it): the night is baked into the
-// textures, in the look bible's palette. The room is on the second floor (the lane sits 3 m below its floor).
+// #317 The night out of the spare-room window, built as a real street in 3D (it replaces #310's painted cards).
+// An east-end Toronto residential street, seen from a second-floor window. Near to far:
+//   near   the porch roof right under the window (wet shingles, a gutter), the front yard, the sidewalk, the
+//          sodium cobra-head streetlight on its wooden hydro pole, a bare maple on the boulevard
+//   mid    the wet street (banded sodium pools and broken reflections of every lamp and lit window), parked cars
+//          on both curbs, the bay-and-gable rowhouses opposite (a few windows lamplit, one TV, a porch light),
+//          hydro poles and sagging wires, bare trees, a corner variety store with a flickering neon sign
+//   far    rooftops and chimneys a block over, a water tower and a church spire, low haze, the skyline glow and
+//          the CN Tower on a dithered sky with pixel stars
+// Everything out here is painted and unlit (the room's lights don't reach it): the night is baked into vertex
+// colours and textures, in the look bible's palette, and run backwards through the post (emitterLinear) so each
+// lands on its hex. Static parts are merged into a handful of meshes to stay in the frame budget. The near and
+// mid layers take the scene's fog (depth); the sky does not.
 //
-// buildWindowView({ x0, x1, sill, head, z }) returns a Group in the room's own coordinates (+Z is outside).
+// buildWindowView({ x0, x1, sill, head, z }) returns a Group in the room's own coordinates (+Z is outside), with
+//   userData.update(t)        life: the sign flickers, the TV flickers, a car passes now and then (t in seconds)
+//   userData.setMode(mode)    'night' | 'dusk' (the sky and the far glow change; the street stays lit)
 
 const P = LOOK.palette;
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-const LANE = -3.0;   // m: the lane, below the room's floor
+const G = -3.0;
+const PORCH_TOP = 0.4;   // m: the porch roof meets the wall just under the sill (0.9), so you see it from near the glass   // m: street level, below the room's floor (second floor)
+// Distances out from the window wall (+Z).
+const D = { porchEnd: 1.9, yard: 2.0, walk: 4.2, curb: 6.0, road: 6.2, roadFar: 14.2, walkFar: 15.8, houses: 18.0, far: 30 };
 
-/** Unlit, painted: the texel colours are what you see (no fog for the far layers). */
-const painted = (map, { fog = true, alpha = false } = {}) => {
-  const m = lookMaterial({ kind: 'emitter', color: '#e0dcd0', map });
+/** Unlit, painted: the texel colours are what you see. */
+const painted = (map, { fog = true, alpha = false, color = '#e0dcd0' } = {}) => {
+  const m = lookMaterial({ kind: 'emitter', color, map });
   m.fog = fog;
-  if (alpha) { m.transparent = false; m.alphaTest = 0.5; }
+  if (alpha) m.alphaTest = 0.5;
   return m;
 };
-const plane = (w, h, mat) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-// Planes face +Z by default; out here they must face the room (-Z).
-const facingIn = (m) => { m.rotation.y = Math.PI; return m; };
+const lin = (hex) => emitterLinear(hex);
 
-/** A vertical gradient in posterised bands with a Bayer-dithered edge between each pair of bands. */
+// ---- merged, vertex-coloured silhouettes ---------------------------------------------------------------------------
+// Every face takes a colour by which way it faces: towards the room (the street-lit fronts), up, or the sides.
+class Bucket {
+  constructor() { this.geos = []; }
+  add(geo, shade, m = null) {
+    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (m) g.applyMatrix4(m);
+    g.computeVertexNormals();
+    const n = g.attributes.normal, col = new Float32Array(n.count * 3);
+    const s = typeof shade === 'string' ? { front: shade, side: shade, top: shade, back: shade } : shade;
+    const cache = {};
+    for (let i = 0; i < n.count; i++) {
+      const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i);
+      const key = ny > 0.45 ? 'top' : nz < -0.5 ? 'front' : nz > 0.5 ? 'back' : 'side';
+      const c = cache[key] ??= lin(s[key] ?? s.side ?? s.front);
+      col.set(c, i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.geos.push(g);
+    return this;
+  }
+  mesh(name, { fog = true } = {}) {
+    const geo = mergeGeometries(this.geos, false);
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog });
+    const m = new THREE.Mesh(geo, mat); m.name = name; return m;
+  }
+}
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
+const at = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(sx, sy, sz));
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+/** A flat quad facing the room (-Z). */
+const quadIn = (w, h) => new THREE.PlaneGeometry(w, h).rotateY(Math.PI);
+/** A flat quad lying on the ground. */
+const quadFlat = (w, d) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+
+/** A seeded random (so the street is the same every time). */
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// ---- textures --------------------------------------------------------------------------------------------------------
 function bands(g, colors, y0, y1, w) {
   const n = colors.length, span = (y1 - y0) / n;
   for (let y = y0; y < y1; y++) {
@@ -41,144 +89,394 @@ function bands(g, colors, y0, y1, w) {
   }
 }
 
-function skyTexture() {
-  return pixelTexture('apt-view-sky', 128, 64, (g, px, r, w, h) => {
-    bands(g, [P.nightSkyLow.hex, '#122050', '#172a6c', P.nightSkyHorizon.hex], 0, 52, w);   // zenith down to the horizon glow
-    for (let i = 0; i < 70; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 34); px(x, y, r() < 0.8 ? P.starBlue.hex : P.fluorescentWhite.hex); }
-    for (const [x, y] of [[20, 8], [77, 14], [109, 5]]) { px(x, y, P.fluorescentWhite.hex); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + dx, y + dy, P.starBlue.hex); }   // a few 3 px crosses
-    // The far skyline: towers in two value planes, the nearer darker, a sprinkle of lit floors.
+function skyTexture(mode) {
+  const night = mode !== 'dusk';
+  return pixelTexture(`apt-street-sky-${mode}`, 128, 64, (g, px, r, w, h) => {
+    // Zenith down to the horizon. At night the city's glow warms the last band; at dusk the sky is lavender over ember.
+    bands(g, night ? [P.nightSkyLow.hex, '#122050', '#172a6c', P.nightSkyHorizon.hex, '#2a2a78', '#3a2a5a']
+      : [P.violetAmbient.hex, '#3a2a7a', '#4a3a8a', '#6a4a90', '#8a6aa0', P.duskEmber.hex], 0, 60, w);
+    const stars = night ? 70 : 14;
+    for (let i = 0; i < stars; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 30); px(x, y, r() < 0.8 ? P.starBlue.hex : P.fluorescentWhite.hex); }
+    if (night) for (const [x, y] of [[20, 8], [77, 14], [109, 5]]) { px(x, y, P.fluorescentWhite.hex); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + dx, y + dy, P.starBlue.hex); }
+    // The far downtown skyline low on the horizon, lit floors sprinkled.
     let x = 0;
-    while (x < w) { const bw = 3 + Math.floor(r() * 6), bh = 6 + Math.floor(r() * 12); g.fillStyle = '#18225a'; g.fillRect(x, h - 12 - bh, bw, bh + 12); x += bw + Math.floor(r() * 3); }
-    x = 0;
     while (x < w) {
-      const bw = 4 + Math.floor(r() * 8), bh = 3 + Math.floor(r() * 9); g.fillStyle = P.ultramarineShadow.hex; g.fillRect(x, h - 10 - bh, bw, bh + 10);
-      for (let k = 0; k < bw * bh / 9; k++) px(x + Math.floor(r() * bw), h - 10 - Math.floor(r() * bh), r() < 0.75 ? P.sodiumMid.hex : P.coldFill.hex);
-      x += bw;
+      const bw = 3 + Math.floor(r() * 7), bh = 2 + Math.floor(r() * 8); g.fillStyle = night ? '#18225a' : '#3a2a6a'; g.fillRect(x, h - 4 - bh, bw, bh + 4);
+      for (let k = 0; k < bw * bh / 8; k++) px(x + Math.floor(r() * bw), h - 4 - Math.floor(r() * bh), r() < 0.75 ? P.sodiumMid.hex : P.coldFill.hex);
+      x += bw + Math.floor(r() * 2);
     }
-    g.fillStyle = P.nightFloor.hex; g.fillRect(0, h - 10, w, 10);
-  }, { seed: 3101 });
+  }, { seed: mode === 'dusk' ? 3172 : 3171 });
 }
 
 function towerTexture() {
-  // 16 x 128: the CN Tower's shaft, the pod two thirds up, the antenna and its light (alpha cut).
   return pixelTexture('apt-view-cntower', 16, 128, (g, px, r, w, h) => {
     g.clearRect(0, 0, w, h);
     const dark = '#141a48', lit = '#1c2a64';
-    g.fillStyle = dark; g.fillRect(6, 44, 4, h - 44);                     // the concrete shaft, tapering at the base
-    g.fillRect(5, 100, 6, h - 100); g.fillRect(4, 118, 8, h - 118);
-    g.fillStyle = lit; g.fillRect(9, 44, 1, h - 44);                      // the city glow on one edge
-    g.fillStyle = dark; g.fillRect(3, 58, 10, 6); g.fillRect(4, 56, 8, 2); g.fillRect(4, 64, 8, 2);   // the main pod
-    g.fillStyle = P.sodiumMid.hex; for (let x = 4; x < 12; x += 2) g.fillRect(x, 60, 1, 1);           // its lit windows
-    g.fillStyle = dark; g.fillRect(6, 36, 4, 3);                          // the SkyPod
-    g.fillStyle = dark; g.fillRect(7, 4, 2, 32);                          // the antenna
-    px(7, 2, P.signalRed.hex); px(8, 2, P.duskEmber.hex); px(7, 3, P.signalRed.hex); px(8, 3, P.signalRed.hex);   // the beacon
-    for (let y = 70; y < 118; y += 8) px(9, y, P.signalRed.hex);         // the aircraft lights down the shaft
+    g.fillStyle = dark; g.fillRect(6, 44, 4, h - 44); g.fillRect(5, 100, 6, h - 100); g.fillRect(4, 118, 8, h - 118);
+    g.fillStyle = lit; g.fillRect(9, 44, 1, h - 44);
+    g.fillStyle = dark; g.fillRect(3, 58, 10, 6); g.fillRect(4, 56, 8, 2); g.fillRect(4, 64, 8, 2);
+    g.fillStyle = P.sodiumMid.hex; for (let x = 4; x < 12; x += 2) g.fillRect(x, 60, 1, 1);
+    g.fillStyle = dark; g.fillRect(6, 36, 4, 3); g.fillRect(7, 4, 2, 32);
+    px(7, 2, P.signalRed.hex); px(8, 2, P.duskEmber.hex); px(7, 3, P.signalRed.hex); px(8, 3, P.signalRed.hex);
+    for (let y = 70; y < 118; y += 8) px(9, y, P.signalRed.hex);
   }, { seed: 3102, alpha: true });
 }
 
-function semiTexture(seed, lit) {
-  // A semi's back: dark brick, a gable, windows (most dark, `lit` of them lamplit or TV-cold), a downpipe.
-  return pixelTexture(`apt-view-semi-${seed}`, 32, 32, (g, px, r, w, h) => {
-    g.fillStyle = '#20183a'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 2) for (let x = (y & 2) ? 0 : 2; x < w; x += 4) px(x, y, '#2a1e44');   // brick courses, barely there
-    g.fillStyle = P.nightFloor.hex; g.fillRect(29, 4, 1, h - 4);                                          // downpipe
-    const wins = [[5, 7], [18, 7], [5, 20], [18, 20]];
-    wins.forEach(([x, y], i) => {
-      const on = lit[i];
-      g.fillStyle = on === 'warm' ? P.practicalWarm.hex : on === 'tv' ? P.coldFill.hex : '#0f1438'; g.fillRect(x, y, 7, 8);
-      if (on === 'warm') { g.fillStyle = P.sodiumMid.hex; g.fillRect(x, y + 6, 7, 2); g.fillStyle = P.sodiumDark.hex; g.fillRect(x + 1, y, 1, 8); }   // a blind half down, a curtain edge
-      if (on === 'tv') { g.fillStyle = P.moonShaft.hex; g.fillRect(x + 4, y + 2, 3, 6); }
-      g.fillStyle = '#3a3050'; g.fillRect(x - 1, y + 8, 9, 1);                                            // the sill
+function shingleTexture() {
+  // The porch roof: courses of asphalt shingles, wet, the streetlight catching the drips on each course's edge.
+  return pixelTexture('apt-street-shingles', 32, 32, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) { g.fillStyle = (y >> 2) & 1 ? '#241c3a' : '#2a2042'; g.fillRect(0, y, w, 1); }
+    for (let y = 0; y < h; y += 4) { g.fillStyle = '#161230'; g.fillRect(0, y + 3, w, 1); for (let x = ((y >> 2) & 1) * 4; x < w; x += 8) px(x, y, '#161230'), px(x, y + 1, '#161230'), px(x, y + 2, '#161230'); }
+    for (let i = 0; i < 30; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 8) * 4 + 2; px(x, y, r() < 0.6 ? P.umberShadow.hex : P.sodiumDark.hex); }
+    for (let i = 0; i < 10; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#3a3a7a');   // sky glints in the wet
+  }, { seed: 3173 });
+}
+
+function asphaltTexture() {
+  // Wet asphalt in the night shadow: near-black blue, grit, and patches of sky reflected in the wet.
+  return pixelTexture('apt-street-asphalt', 64, 64, (g, px, r, w, h) => {
+    g.fillStyle = '#10143a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 160; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.5 ? '#161a44' : '#0c0f30');
+    for (let k = 0; k < 6; k++) {   // puddles holding the sky
+      const cx = r() * w, cy = r() * h, rx = 4 + r() * 8, ry = 1.5 + r() * 2.5;
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+        if (d < 1 - BAYER[y & 3][x & 3] / 40) px(x, y, d < 0.4 ? '#1f2a68' : '#182258');
+      }
+    }
+  }, { seed: 3174 });
+}
+
+function walkTexture() {
+  // Concrete sidewalk slabs: joints every metre (the texture spans 2 m).
+  return pixelTexture('apt-street-walk', 32, 16, (g, px, r, w, h) => {
+    g.fillStyle = '#1c2050'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#222658');
+    g.fillStyle = '#121640'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h); g.fillRect(16, 0, 1, h);
+  }, { seed: 3175 });
+}
+
+// 3 x 5 letters for the store sign.
+const FONT = { V: '101101101101010', A: '010101111101101', R: '110101110101101', I: '111010010010111', E: '111100110100111', T: '111010010010010', Y: '101101010010010' };
+function signTexture() {
+  return pixelTexture('apt-street-sign', 32, 9, (g, px, r, w, h) => {
+    g.fillStyle = '#1a1430'; g.fillRect(0, 0, w, h);
+    g.fillStyle = P.signalRed.hex; g.fillRect(0, 0, w, 1); g.fillRect(0, h - 1, w, 1);
+    [...'VARIETY'].forEach((ch, i) => {
+      const bits = FONT[ch], x0 = 2 + i * 4;
+      for (let k = 0; k < 15; k++) if (bits[k] === '1') px(x0 + (k % 3), 2 + Math.floor(k / 3), P.duskEmber.hex);
     });
-  }, { seed });
+  }, { seed: 3176 });
 }
 
-function fenceTexture() {
-  return pixelTexture('apt-view-fence', 32, 16, (g, px, r, w, h) => {
-    for (let x = 0; x < w; x += 4) {
-      const c = r() < 0.5 ? '#2a2034' : '#30263a'; g.fillStyle = c; g.fillRect(x, 0, 4, h);
-      g.fillStyle = P.nightFloor.hex; g.fillRect(x, 0, 1, h);                    // the gap between boards
-      g.fillStyle = '#3a2a1a'; g.fillRect(x + 1, 0, 3, 1);                       // the sodium catching the tops
-    }
-    g.fillStyle = '#1a1430'; g.fillRect(0, 5, w, 1); g.fillRect(0, 12, w, 1);    // the rails behind
-  }, { seed: 3104 });
+function hazeTexture() {
+  // A low band of haze: dithered alpha, thickest at the bottom.
+  return pixelTexture('apt-street-haze', 64, 16, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((y / h) * 16 > BAYER[y & 3][x & 3] + 2) px(x, y, '#2a2a70');
+  }, { seed: 3177, alpha: true });
 }
 
-function laneTexture() {
-  // The lane under the far streetlight: asphalt in the night shadow, the sodium pool in 4 posterised rings.
-  return pixelTexture('apt-view-lane', 64, 32, (g, px, r, w, h) => {
-    g.fillStyle = P.ultramarineShadow.hex; g.fillRect(0, 0, w, h);
-    const rings = [[P.umberShadow.hex, 1.0], [P.sodiumDark.hex, 0.72], ['#a07818', 0.46], [P.sodiumMid.hex, 0.24]];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const d = Math.hypot((x - 40) / 22, (y - 16) / 11);
-      let c = null;
-      for (const [col, rr] of rings) if (d < rr + (BAYER[y & 3][x & 3] / 16 - 0.5) * 0.06) c = col;
-      if (c) px(x, y, c);
-    }
-    for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#1a1e4a');   // grit
-    g.fillStyle = '#20244e'; g.fillRect(0, 2, w, 1);                                          // the gutter
-  }, { seed: 3105 });
-}
-
-/** A sagging hydro wire from a to b (world points), as a few short dark boxes. */
-function wire(a, b, sag, mat) {
-  const g = new THREE.Group(), n = 8, pts = [];
-  for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new THREE.Vector3().lerpVectors(a, b, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0))); }
-  for (let i = 0; i < n; i++) {
-    const p = pts[i], q = pts[i + 1], len = p.distanceTo(q);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, len), mat);
-    s.position.copy(p).add(q).multiplyScalar(0.5); s.lookAt(q); g.add(s);
+// ---- parts ------------------------------------------------------------------------------------------------------------
+/** A sagging wire from a to b as a run of thin boxes (added to a bucket). */
+function wire(bucket, a, b, sag, color = '#080a24') {
+  const n = 10; let p = a.clone();
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, q = new THREE.Vector3().lerpVectors(a, b, t); q.y -= sag * 4 * t * (1 - t);
+    const len = p.distanceTo(q), m = new THREE.Matrix4().lookAt(p, q, new THREE.Vector3(0, 1, 0));
+    m.setPosition(V.copy(p).add(q).multiplyScalar(0.5));
+    bucket.add(box(0.03, 0.03, len), color, m);
+    p = q;
   }
-  return g;
+}
+
+/** A bare tree: a trunk splitting into ever thinner branches (seeded), into a bucket. */
+function tree(bucket, x, z, seed, { height = 4.5, shade } = {}) {
+  const r = rng(seed);
+  const up = new THREE.Vector3(0, 1, 0);
+  const grow = (pos, dir, len, rad, depth) => {
+    const end = pos.clone().addScaledVector(dir, len);
+    const geo = new THREE.CylinderGeometry(rad * 0.7, rad, len, 5).translate(0, len / 2, 0);
+    const m = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromUnitVectors(up, dir), S1);
+    bucket.add(geo, shade, m);
+    if (depth === 0) return;
+    const kids = depth > 2 ? 2 : 3;
+    for (let i = 0; i < kids; i++) {
+      const d = dir.clone().add(new THREE.Vector3((r() - 0.5) * 1.3, 0.35 + r() * 0.4, (r() - 0.5) * 1.3)).normalize();
+      grow(end, d, len * (0.62 + r() * 0.15), rad * 0.62, depth - 1);
+    }
+  };
+  grow(new THREE.Vector3(x, G, z), up, height * 0.45, 0.17, 4);
+}
+
+/** A parked car: a body and a cabin, wheels, and the street's light on the roof and glass. */
+function car(bucket, glass, x, z, ry, paint) {
+  const m = at(x, G, z, ry);
+  bucket.add(box(4.2, 0.62, 1.8).translate(0, 0.52, 0), { front: paint, side: shadeDown(paint), top: '#2a2c60', back: shadeDown(paint) }, m);
+  bucket.add(box(2.2, 0.55, 1.62).translate(-0.2, 1.1, 0), { front: '#0c1030', side: '#0c1030', top: '#30306a' }, m);
+  for (const sx of [-1.35, 1.35]) for (const sz of [-0.82, 0.82]) bucket.add(box(0.66, 0.6, 0.22).translate(sx, 0.3, sz), '#0a0b22', m);
+  glass.add(quadIn(1.9, 0.3).translate(-0.2, 1.18, -0.82), '#3a3a7a', m);   // the sodium glint along the glass
+}
+const shadeDown = (hex) => { const c = new THREE.Color(hex).multiplyScalar(0.6); return `#${c.getHexString()}`; };
+
+/** One bay-and-gable rowhouse, its front at z = 0 (the street side), centred on x = 0, into buckets. */
+function rowhouse(b, x, z, seed, lit) {
+  const r = rng(seed);
+  const brick = ['#2a1830', '#221a38', '#2e1c32', '#261a36'][seed % 4];   // red and buff brick, in the night
+  const m = at(x, G, z);
+  const w = 5.0, wallH = 6.4, peak = 9.4, depth = 9;
+  // Main block: a pentagon (the front gable) extruded back from the street.
+  const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w / 2, wallH), new THREE.Vector2(0, peak), new THREE.Vector2(-w / 2, wallH)]);
+  const body = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+  b.walls.add(body, { front: brick, side: '#140f2a', top: '#161438', back: '#140f2a' }, m);
+  // The roof's slopes: two thin slabs over the gable, overhanging, catching a little moonlight.
+  const slope = Math.atan2(peak - wallH, w / 2), len = Math.hypot(w / 2, peak - wallH) + 0.3;
+  for (const sx of [-1, 1]) {
+    const g = box(len, 0.14, depth + 0.5).translate(0, 0.07, (depth) / 2 - 0.25);
+    const mm = new THREE.Matrix4().compose(new THREE.Vector3(sx * w / 4, (wallH + peak) / 2, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -sx * slope)), S1);
+    b.roofs.add(g, { top: '#1c1a4a', front: '#121034', side: '#121034' }, m.clone().multiply(mm));
+  }
+  // The bargeboard: pale trim up the gable edges (the street catches it).
+  for (const sx of [-1, 1]) {
+    const mm = new THREE.Matrix4().compose(new THREE.Vector3(sx * w / 4, (wallH + peak) / 2 - 0.12, -0.12), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -sx * slope)), S1);
+    b.trim.add(box(len - 0.1, 0.16, 0.08), '#4a3a5a', m.clone().multiply(mm));
+  }
+  // The two-storey bay: a trapezoid in plan, pushed out of the front on the left, with its own little roof.
+  const bayX = -0.9, bay = new THREE.Shape([new THREE.Vector2(-1.3, 0), new THREE.Vector2(1.3, 0), new THREE.Vector2(0.9, 0.85), new THREE.Vector2(-0.9, 0.85)]);
+  const bayGeo = new THREE.ExtrudeGeometry(bay, { depth: 5.2, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(bayX, 0.4, 0);
+  // rotateX(-PI/2) stands it up (the extrusion runs up +Y) with the trapezoid's narrow side out towards the street.
+  b.walls.add(bayGeo, { front: brick, side: shadeDown(brick), top: '#1c1a46' }, m);
+  b.roofs.add(box(2.7, 0.18, 1.1).translate(bayX, 5.7, -0.42), { top: '#1c1a4a', front: '#121034', side: '#121034' }, m);
+  // The porch: a flat roof on two posts, right of the bay, and the front door under it.
+  b.roofs.add(box(2.2, 0.16, 1.7).translate(1.35, 2.9, -0.85), { top: '#1c1a4a', front: '#2a2040', side: '#1a1430' }, m);
+  for (const px of [0.4, 2.3]) b.trim.add(box(0.12, 2.8, 0.12).translate(px, 1.4, -1.6), '#3a3050', m);
+  b.walls.add(box(2.4, 0.5, 1.8).translate(1.35, 0.25, -0.9), { front: '#241c3a', top: '#2a2244', side: '#1a1430' }, m);   // porch deck and steps
+  // Windows: the bay's three faces on two floors, the upper window right, the attic window in the gable.
+  const win = (wx, wy, wz, ww, wh, ry, state) => {
+    const mm = m.clone().multiply(at(wx, wy, wz, ry));
+    b.sash.add(quadIn(ww + 0.16, wh + 0.16), '#2a2238', mm);
+    const g = mm.clone().multiply(at(0, 0, -0.01));
+    if (state === 'tv') { b.tv.add(quadIn(ww, wh), P.coldFill.hex, g); return; }
+    if (state === 'warm') {
+      b.glass.add(quadIn(ww, wh * 0.62).translate(0, wh * 0.19, 0), P.practicalWarm.hex, g);
+      b.glass.add(quadIn(ww, wh * 0.38).translate(0, -wh * 0.31, 0), P.sodiumMid.hex, g);   // a blind half down
+      b.glass.add(quadIn(0.08, wh).translate(-ww / 2 + 0.1, 0, -0.002), P.sodiumDark.hex, g);   // a curtain edge
+      b.lit.push(new THREE.Vector3(wx, wy, wz).applyMatrix4(m));
+      return;
+    }
+    if (state === 'dim') { b.glass.add(quadIn(ww, wh), '#3a2a1a', g); return; }
+    b.glass.add(quadIn(ww, wh), '#0f1438', g);
+  };
+  const L = (i) => lit[i] ?? 'dark';
+  win(bayX, 1.7, -0.86, 1.2, 1.6, 0, L(0));
+  win(bayX, 4.3, -0.86, 1.2, 1.4, 0, L(1));
+  win(1.35, 4.3, -0.01, 1.1, 1.4, 0, L(2));
+  win(0, 7.4, -0.01, 0.7, 0.9, 0, L(3));
+  for (const sx of [-1, 1]) { win(bayX + sx * 1.12, 1.7, -0.44, 0.5, 1.6, -sx * 1.13, L(0) === 'warm' ? 'dim' : 'dark'); win(bayX + sx * 1.12, 4.3, -0.44, 0.5, 1.4, -sx * 1.13, L(1) === 'warm' ? 'dim' : 'dark'); }
+  b.glass.add(quadIn(0.9, 2.0).translate(1.35, 1.5, -0.02), lit[4] === 'door' ? '#3a2a1a' : '#14102c', m);   // the door (a glow behind its glass)
+  if (lit[4] === 'door') { b.glass.add(quadIn(0.16, 0.2).translate(2.0, 2.3, -0.03), P.warmHot.hex, m); b.lit.push(new THREE.Vector3(x + 2.0, G + 2.3, z)); }   // the porch light
+  // A chimney on the party wall.
+  b.walls.add(box(0.6, 1.6, 0.8).translate(w / 2 - 0.3, wallH + 1.2, 3.5), { front: shadeDown(brick), side: '#1a1430', top: '#0c0b1e' }, m);
+  return r;
+}
+
+/** Concentric banded discs: a sodium pool on the ground. */
+function pool(bucket, x, z, y, rx, rz, rings) {
+  rings.forEach(([hex, k], i) => bucket.add(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), hex, at(x, y + i * 0.006, z, 0, rx * k, 1, rz * k)));
+}
+
+/** A broken reflection on the wet road, from the foot of a light towards the window. */
+function streak(bucket, x, z0, z1, y, width, colors) {
+  const n = 7, step = (z0 - z1) / n;
+  for (let i = 0; i < n; i++) {
+    const zz = z0 - step * (i + 0.5), hex = colors[Math.min(colors.length - 1, Math.floor(i / n * colors.length))];
+    const wob = (i % 2 ? 0.08 : -0.06) * width * 4;
+    bucket.add(quadFlat(width * (1 - i / n * 0.4), step * 0.62), hex, at(x + wob, y, zz));
+  }
 }
 
 export function buildWindowView({ x0, x1, sill, head, z }) {
   const g = new THREE.Group(); g.name = 'window-view';
-  const cx = (x0 + x1) / 2;
-  // Far: the sky and skyline, scaled down to sit 36 m out (inside the cameras' far plane: 40 m on the home screen)
-  // and wide enough to fill the window from anywhere in the room.
-  const skyTex = skyTexture().clone(); skyTex.repeat.set(3, 1); skyTex.needsUpdate = true;
-  const sky = facingIn(plane(170, 30, painted(skyTex, { fog: false }))); sky.position.set(cx, 12.5, z + 36); sky.name = 'view:sky'; g.add(sky);
-  const tower = facingIn(plane(2.2, 17.6, painted(towerTexture(), { fog: false, alpha: true }))); tower.position.set(cx + 3.6, 8.2, z + 34); tower.name = 'view:cn-tower'; g.add(tower);
-  // Mid: the semis across the lane, 13-16 m out, their gables against the sky band.
-  const roofMat = painted(null); roofMat.color.setRGB(0.012, 0.012, 0.03);
-  const semis = [[-12, 21, 'tv', null, null, 'warm'], [-5.5, 20, null, 'warm', null, null], [1, 21.5, null, null, 'warm', 'tv'], [7.5, 20.5, 'warm', null, null, null], [14, 22, null, 'warm', null, null], [20.5, 21, null, null, 'tv', null]];
-  semis.forEach(([x, dz, ...lit], i) => {
-    const house = new THREE.Group(); house.position.set(cx + x, LANE, z + dz); house.name = 'view:semi';
-    const face = facingIn(plane(6, 5.2, painted(semiTexture(3110 + i, lit))));
-    face.position.y = 2.6; house.add(face);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.3, 2.6, 4, 1), roofMat);   // a 4-sided pyramid squashed into a gable
-    roof.scale.set(1, 1, 0.55); roof.rotation.y = Math.PI / 4; roof.position.y = 5.2 + 1.3; house.add(roof);
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), roofMat); chimney.position.set(1.6, 6.8, 0.4); house.add(chimney);
-    g.add(house);
-  });
-  // Near: the back fence (1.8 m) at 5 m, the lane beyond it, the yard below the window.
-  const fenceTex = fenceTexture().clone(); fenceTex.repeat.set(6, 1); fenceTex.needsUpdate = true;
-  const fence = facingIn(plane(24, 1.8, painted(fenceTex))); fence.position.set(cx, LANE + 0.9, z + 5); fence.name = 'view:fence'; g.add(fence);
-  const yard = plane(24, 5, painted(null)); yard.material.color.setRGB(0.006, 0.006, 0.02);
-  yard.rotation.x = -Math.PI / 2; yard.position.set(cx, LANE, z + 2.5); g.add(yard);
-  const lane = plane(32, 8, painted(laneTexture())); lane.rotation.x = -Math.PI / 2; lane.position.set(cx - 2, LANE - 0.02, z + 9); lane.name = 'view:lane'; g.add(lane);
-  const yards = plane(48, 12, painted(null)); yards.material.color.setRGB(0.008, 0.008, 0.026);   // the far yards up to the houses
-  yards.rotation.x = -Math.PI / 2; yards.position.set(cx, LANE - 0.03, z + 18); g.add(yards);
-  // The lane's streetlight: a wooden hydro pole, a cobra head, its hot lamp and a banded sodium cone.
-  const pole = new THREE.Group(); pole.position.set(cx - 0.6, LANE, z + 8.6); pole.name = 'view:streetlight';
-  const woodMat = painted(null); woodMat.color.setRGB(0.02, 0.016, 0.03);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 8.5, 8), woodMat); post.position.y = 4.25; pole.add(post);
-  const cross = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), woodMat); cross.position.y = 7.9; pole.add(cross);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.4), woodMat); arm.position.set(0, 6.4, -0.7); pole.add(arm);
-  const cobra = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.6), woodMat); cobra.position.set(0, 6.36, -1.4); pole.add(cobra);
-  const lampHot = plane(0.22, 0.4, lookMaterial({ kind: 'emitter', color: P.warmHot.hex })); lampHot.rotation.x = Math.PI / 2; lampHot.position.set(0, 6.29, -1.4); pole.add(lampHot);
-  const cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, opacity: 0.1, length: 6.2, radiusTop: 0.15, radiusBottom: 2.4, sides: 10 }, 4);
-  cone.position.set(0, 6.25, -1.4); pole.add(cone);   // pointing down (the volume runs along -Y from its top)
-  g.add(pole);
-  // Hydro wires across the lane, pole to pole, and down to the house: dark against the sky band.
-  const wireMat = painted(null); wireMat.color.setRGB(0.004, 0.004, 0.012);
-  const pTop = new THREE.Vector3(cx - 0.6, LANE + 7.9, z + 8.6);
-  for (const [dy, sag] of [[0, 0.5], [0.25, 0.6], [-0.35, 0.45]]) {
-    g.add(wire(new THREE.Vector3(cx - 30, pTop.y + dy, z + 8.6), pTop.clone().add(new THREE.Vector3(-0.8, dy, 0)), sag, wireMat));
-    g.add(wire(pTop.clone().add(new THREE.Vector3(0.8, dy, 0)), new THREE.Vector3(cx + 30, pTop.y + dy, z + 8.6), sag, wireMat));
+  const cx = (x0 + x1) / 2, Z = (d) => z + d;
+  const b = { walls: new Bucket(), roofs: new Bucket(), trim: new Bucket(), sash: new Bucket(), glass: new Bucket(), tv: new Bucket(), near: new Bucket(), ground: new Bucket(), refl: new Bucket(), cars: new Bucket(), carGlass: new Bucket(), trees: new Bucket(), wires: new Bucket(), far: new Bucket(), lit: [] };
+
+  // ---- far: the sky, the CN Tower, rooftops a block over, a water tower and a spire, haze ------------------------------
+  const skyMat = painted(null, { fog: false });
+  const skyTex = { night: skyTexture('night'), dusk: skyTexture('dusk') };
+  for (const t of Object.values(skyTex)) { t.repeat.set(3, 1); t.needsUpdate = true; }
+  skyMat.map = skyTex.night;
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(170, 34), skyMat); sky.rotation.y = Math.PI;
+  sky.position.set(cx, G + 15, Z(36.5)); sky.name = 'view:sky'; g.add(sky);
+  const tower = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 16), painted(towerTexture(), { fog: false, alpha: true })); tower.rotation.y = Math.PI;
+  tower.position.set(cx + 5.5, G + 9.5, Z(35.5)); tower.name = 'view:cn-tower'; g.add(tower);
+  const fr = rng(3178);
+  for (let x = -40; x < 40;) {   // the next street's rooftops: gables and flat tops at 28-33 m
+    const w = 4 + fr() * 4, h = 6 + fr() * 4, dz = D.far - 2 + fr() * 5;
+    b.far.add(box(w, h, 6), { front: '#161a46', side: '#121640', top: '#1a1e50' }, at(cx + x + w / 2, G + h / 2, Z(dz)));
+    if (fr() < 0.6) b.far.add(new THREE.ConeGeometry(w * 0.72, 2.4, 4).rotateY(Math.PI / 4), { front: '#121640', side: '#121640', top: '#1a1e50' }, at(cx + x + w / 2, G + h + 1.2, Z(dz), 0, 1, 1, 0.6));
+    if (fr() < 0.5) b.far.add(box(0.5, 1.4, 0.5), '#0e1238', at(cx + x + w * fr(), G + h + 0.7, Z(dz)));
+    if (fr() < 0.35) b.glass.add(quadIn(0.8, 0.9), fr() < 0.7 ? P.sodiumMid.hex : P.coldFill.hex, at(cx + x + w * (0.25 + fr() * 0.5), G + h * (0.4 + fr() * 0.4), Z(dz - 3.02)));
+    x += w + 0.3;
   }
-  g.add(wire(pTop.clone(), new THREE.Vector3(cx + 2.2, head + 0.6, z + 0.3), 0.7, wireMat));   // the drop to this house
+  // The water tower: a tank on four legs, a cone hat, a red aircraft light.
+  const wt = at(cx - 7, G, Z(32));
+  b.far.add(new THREE.CylinderGeometry(2.0, 2.0, 3.2, 10).translate(0, 15.6, 0), { front: '#1a1e50', side: '#161a46', top: '#20245a' }, wt);
+  b.far.add(new THREE.ConeGeometry(2.2, 1.4, 10).translate(0, 17.9, 0), { front: '#161a46', side: '#161a46', top: '#20245a' }, wt);
+  for (const [lx, lz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) b.far.add(box(0.2, 14, 0.2).translate(lx, 7, lz), '#10143c', wt);
+  b.far.add(box(3.2, 0.12, 0.12).translate(0, 9, -1.4), '#10143c', wt);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), lookMaterial({ kind: 'emitter', color: P.signalRed.hex })); beacon.position.set(cx - 7, G + 18.8, Z(32)); g.add(beacon);
+  // The church spire.
+  const sp = at(cx + 15, G, Z(33));
+  b.far.add(box(3, 12, 3).translate(0, 6, 0), { front: '#1a1e50', side: '#141842', top: '#1a1e50' }, sp);
+  b.far.add(new THREE.ConeGeometry(1.9, 8, 4).rotateY(Math.PI / 4).translate(0, 16, 0), { front: '#161a46', side: '#121640', top: '#1a1e50' }, sp);
+  b.glass.add(quadIn(0.7, 1.6), P.sodiumDark.hex, at(cx + 15, G + 9, Z(31.48)));   // the belfry's lit louvre
+  // Haze: two low dithered bands in front of the far roofs.
+  const hazeTex = hazeTexture(); hazeTex.repeat.set(4, 1);
+  for (const [dz, hgt, op] of [[24, 5, 1], [29, 8, 1]]) {
+    const hz = new THREE.Mesh(new THREE.PlaneGeometry(90, hgt), painted(hazeTex, { fog: false, alpha: true })); hz.rotation.y = Math.PI;
+    hz.position.set(cx, G + hgt / 2, Z(dz)); hz.name = 'view:haze'; g.add(hz);
+  }
+
+  // ---- mid: the rowhouses opposite, the corner store ------------------------------------------------------------------
+  // Window states for each house: [bay ground, bay upper, upper right, attic, door/porch light]
+  const LIT = [['warm', null, null, null], [null, 'warm', null, null, 'door'], ['tv', null, null, 'warm'], [null, null, 'warm', null], ['warm', null, null, null, 'door'], [null, 'tv', null, null], [null, null, null, 'warm'], ['warm', 'warm', null, null]];
+  const HX = [-21, -16, -11, -6, -1, 4, 9, 14];
+  HX.forEach((hx, i) => rowhouse(b, cx + hx, Z(D.houses), 3180 + i, LIT[i]));
+  // The corner store at the right end: a flat-roofed brick block, a lit shop window and the neon VARIETY sign.
+  const st = at(cx + 20.2, G, Z(D.houses - 0.5));
+  b.walls.add(box(7, 7.2, 10).translate(0, 3.6, 5), { front: '#2e2244', side: '#1a1430', top: '#1c1a46' }, st);
+  b.trim.add(box(7.3, 0.4, 0.4).translate(0, 7.3, 0), '#3a3050', st);
+  b.glass.add(quadIn(4.4, 1.9).translate(-0.6, 1.5, -0.02), P.coldFill.hex, st);           // the cooler-lit shop window
+  b.glass.add(quadIn(4.4, 0.4).translate(-0.6, 0.35, -0.03), '#2a2a68', st);
+  b.glass.add(quadIn(1.0, 2.2).translate(2.4, 1.1, -0.02), '#1f2a68', st);
+  b.lit.push(new THREE.Vector3(cx + 19.6, G + 1.5, Z(D.houses - 0.5)));
+  const signMat = painted(signTexture());
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.46), signMat); sign.rotation.y = Math.PI;
+  sign.position.set(cx + 19.6, G + 3.3, Z(D.houses - 0.56)); sign.name = 'view:sign'; g.add(sign);
+  const signOn = signMat.color.clone();
+
+  // ---- the ground: yard, sidewalks, the wet road, its curbs ---------------------------------------------------------
+  const walkTex = walkTexture().clone(); walkTex.repeat.set(30, 1); walkTex.needsUpdate = true;
+  const roadTex = asphaltTexture().clone(); roadTex.repeat.set(10, 1.3); roadTex.needsUpdate = true;
+  const flat = (w, d, mat, x, y, zz, name) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, zz); if (name) m.name = name; g.add(m); return m; };
+  b.ground.add(quadFlat(80, D.walk - D.yard), '#0c0f2c', at(cx, G, Z((D.yard + D.walk) / 2)));                  // the front yards (dark, wet grass)
+  flat(80, D.curb - D.walk, painted(walkTex), cx, G + 0.002, Z((D.walk + D.curb) / 2), 'view:walk');
+  flat(80, D.roadFar - D.curb, painted(roadTex), cx, G, Z((D.curb + D.roadFar) / 2), 'view:road');
+  flat(80, D.walkFar - D.roadFar, painted(walkTex), cx, G + 0.002, Z((D.roadFar + D.walkFar) / 2));
+  b.ground.add(quadFlat(80, D.houses - D.walkFar), '#0c0f2c', at(cx, G, Z((D.walkFar + D.houses) / 2)));
+  b.ground.add(quadFlat(90, 10), '#0c0b1e', at(cx, G - 0.01, Z(D.houses + 5)));                                // between the houses
+  for (const dz of [D.curb, D.roadFar]) b.ground.add(box(80, 0.15, 0.2), { front: '#2a2c60', top: '#22265a', side: '#22265a' }, at(cx, G + 0.075, Z(dz)));   // curbs
+  b.ground.add(quadFlat(80, 0.12), '#5a5470', at(cx, G + 0.004, Z((D.curb + D.roadFar) / 2)));                    // a faded centre line
+  for (let i = -6; i <= 6; i++) b.ground.add(quadFlat(0.25, 0.3), '#0a0c28', at(cx + i * 6.5, G + 0.005, Z(D.curb + 0.35)));   // drains and patches
+
+  // ---- streetlights: this side's cobra head (the one lighting the room), and two along the far side ------------------
+  const lamps = [
+    { x: cx - 1.6, dz: D.walk + 0.9, armTo: D.curb + 1.2, h: 6.0, main: true },
+    { x: cx - 25, dz: D.walk + 0.9, armTo: D.curb + 1.2, h: 6.0 },
+    { x: cx + 12.5, dz: D.walkFar - 0.6, armTo: D.roadFar - 1.4, h: 6.0 },
+    { x: cx - 13, dz: D.walkFar - 0.6, armTo: D.roadFar - 1.4, h: 6.0 },
+  ];
+  const lampHotMat = lookMaterial({ kind: 'emitter', color: P.warmHot.hex });
+  for (const L of lamps) {
+    const top = G + L.h + 2.2;
+    b.near.add(new THREE.CylinderGeometry(0.12, 0.16, L.h + 2.4, 7).translate(0, (L.h + 2.4) / 2, 0), { front: '#1e1830', side: '#141026', top: '#1e1830' }, at(L.x, G, Z(L.dz)));   // the hydro pole
+    b.near.add(box(2.0, 0.12, 0.12), '#141026', at(L.x, top - 0.2, Z(L.dz)));   // the crossarm
+    const len = Math.abs(L.armTo - L.dz), dir = Math.sign(L.armTo - L.dz);
+    b.near.add(box(0.08, 0.08, len), '#141026', at(L.x, G + L.h + 0.18, Z(L.dz + dir * len / 2)));
+    b.near.add(box(0.36, 0.14, 0.7), { front: '#2a2240', side: '#1a1430', top: '#3a3050' }, at(L.x, G + L.h + 0.1, Z(L.armTo)));
+    const hot = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.46), lampHotMat); hot.rotation.x = Math.PI / 2; hot.position.set(L.x, G + L.h + 0.02, Z(L.armTo)); g.add(hot);
+    const cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, opacity: L.main ? 0.1 : 0.07, length: L.h - 0.2, radiusTop: 0.15, radiusBottom: 2.6, sides: 10 }, 4);
+    cone.position.set(L.x, G + L.h, Z(L.armTo)); g.add(cone);
+    // The pool on the ground (sidewalk and road read as one wet plane from up here) and its reflection.
+    pool(b.refl, L.x, Z(L.armTo), G + 0.012, 3.4, 2.4, [[P.umberShadow.hex, 1], [P.sodiumDark.hex, 0.72], ['#a07818', 0.46], [P.sodiumMid.hex, 0.24], [P.practicalWarm.hex, 0.08]]);
+    const zf = Z(L.armTo), zNear = Math.max(Z(D.curb), zf - 6);
+    if (zf - zNear > 1) streak(b.refl, L.x, zf, zNear, G + 0.05, 0.42, [P.practicalWarm.hex, P.sodiumMid.hex, P.sodiumDark.hex]);
+    else streak(b.refl, L.x, Z(D.roadFar - 0.2), Z(D.curb + 0.2), G + 0.05, 0.3, [P.sodiumDark.hex, P.umberShadow.hex]);
+  }
+  // Reflections of the lit windows and the shop across the wet road.
+  for (const p of b.lit) streak(b.refl, p.x, Z(D.roadFar - 0.3), Z(D.roadFar - 4.5), G + 0.04, 0.5, [P.sodiumDark.hex, P.umberShadow.hex]);
+  const signRefl = new Bucket(); streak(signRefl, cx + 19.6, Z(D.roadFar - 0.3), Z(D.roadFar - 5.5), G + 0.045, 1.4, [P.signalRed.hex, '#4a1a20']);
+  const signReflMesh = signRefl.mesh('view:sign-reflection'); g.add(signReflMesh);
+
+  // ---- hydro wires: along this side from pole to pole, across the street, and the drop to this house -----------------
+  const poleTop = (L) => new THREE.Vector3(L.x, G + L.h + 2.0, Z(L.dz));
+  const [main, west, eastFar, westFar] = lamps;
+  for (const dy of [0, 0.3, -0.4]) {
+    const off = new THREE.Vector3(0, dy, 0);
+    wire(b.wires, poleTop(west).add(off), poleTop(main).add(off), 0.6);
+    wire(b.wires, poleTop(main).add(off), new THREE.Vector3(cx + 30, poleTop(main).y + dy, Z(main.dz)), 0.7);
+    wire(b.wires, poleTop(westFar).add(off), poleTop(eastFar).add(off), 0.7);
+    wire(b.wires, poleTop(eastFar).add(off), new THREE.Vector3(cx + 40, poleTop(eastFar).y + dy, Z(eastFar.dz)), 0.6);
+  }
+  wire(b.wires, poleTop(main), poleTop(eastFar), 0.9);                                       // across the street
+  wire(b.wires, poleTop(main), new THREE.Vector3(cx + 1.8, head + 0.7, Z(0.2)), 0.5);       // the drop to this house
+  for (const hx of [-11, 4]) wire(b.wires, poleTop(eastFar).add(new THREE.Vector3(0, -0.3, 0)), new THREE.Vector3(cx + hx + 2.3, G + 6.0, Z(D.houses - 0.1)), 0.4);
+
+  // ---- parked cars, both curbs ----------------------------------------------------------------------------------------
+  for (const [x, side, paint] of [[-9, 0, '#2a1e44'], [-3.2, 0, '#4a1a20'], [6.5, 0, '#1c2a64'], [-17, 1, '#3a2a1a'], [-6, 1, '#20244e'], [2.8, 1, '#3a3050'], [10.5, 1, '#2a1e44']]) {
+    car(b.cars, b.carGlass, cx + x, Z(side ? D.roadFar - 1.15 : D.curb + 1.15), 0, paint);
+  }
+
+  // ---- bare trees: the boulevard maples on both sides ---------------------------------------------------------------
+  const nearTree = { front: '#221a38', side: '#161230', top: '#2a2244' }, farTree = { front: '#1a1636', side: '#120f2c', top: '#1e1a40' };
+  tree(b.trees, cx + 3.6, Z(D.walk - 0.5), 3190, { height: 9, shade: nearTree });
+  tree(b.trees, cx - 9, Z(D.walk - 0.5), 3191, { height: 8, shade: nearTree });
+  for (const [x, s] of [[-18.5, 3192], [-3.5, 3193], [6.5, 3194], [17, 3195]]) tree(b.trees, cx + x, Z(D.walkFar - 0.6), s, { height: 8.5, shade: farTree });
+
+  // ---- near: the porch roof under the window, its gutter, the porch's own corner post -------------------------------
+  const shTex = shingleTexture().clone(); shTex.repeat.set(4, 2); shTex.needsUpdate = true;
+  const roofLen = Math.hypot(D.porchEnd - 0.12, 0.75), tilt = Math.atan2(0.75, D.porchEnd - 0.12);
+  const porch = new THREE.Mesh(new THREE.PlaneGeometry(6.4, roofLen), painted(shTex)); porch.name = 'view:porch-roof'; porch.material.side = THREE.DoubleSide;
+  porch.rotation.x = -Math.PI / 2 + tilt; porch.position.set(cx + 0.4, PORCH_TOP - 0.375, Z(0.12 + (D.porchEnd - 0.12) / 2)); g.add(porch);
+  b.near.add(box(6.5, 0.14, 0.14), { front: '#3a3050', top: '#4a3a5a', side: '#2a2240' }, at(cx + 0.4, PORCH_TOP - 0.83, Z(D.porchEnd + 0.04)));   // the gutter
+  b.near.add(box(0.1, 3.0, 0.1), '#241c3a', at(cx + 3.55, PORCH_TOP - 2.3, Z(D.porchEnd + 0.1)));   // its downpipe
+  b.near.add(box(0.06, 0.06, 0.06), P.sodiumMid.hex, at(cx - 0.8, PORCH_TOP - 0.77, Z(D.porchEnd + 0.13)));   // a drip catching the streetlight
+  // The house's own front wall below the window, and the next-door house's wall edge at the left.
+  b.near.add(box(8, 3.2, 0.1), { front: '#2a2040', side: '#1a1430' }, at(cx + 0.4, (G + PORCH_TOP) / 2, Z(0.0), 0, 1, (PORCH_TOP - G) / 3.2, 1));
+
+  // ---- merge -------------------------------------------------------------------------------------------------------
+  for (const [k, name, fog] of [['far', 'view:far', true], ['walls', 'view:rowhouses', true], ['roofs', 'view:roofs', true], ['trim', 'view:trim', true], ['sash', 'view:sash', true], ['glass', 'view:windows', false], ['ground', 'view:ground', true], ['refl', 'view:reflections', false], ['cars', 'view:cars', true], ['carGlass', 'view:car-glass', true], ['trees', 'view:trees', true], ['wires', 'view:wires', true], ['near', 'view:near', true]]) {
+    if (b[k].geos.length) g.add(b[k].mesh(name, { fog }));
+  }
+  const tvMesh = b.tv.mesh('view:tv', { fog: false }); g.add(tvMesh);
+  const tvColor = tvMesh.material.color;
+
+  // ---- life: a car passing now and then, headlights first -------------------------------------------------------
+  const mover = new THREE.Group(); mover.name = 'view:passing-car'; mover.visible = false;
+  const mc = new Bucket(), mg = new Bucket();
+  car(mc, mg, 0, 0, 0, '#2a2c50');
+  mover.add(mc.mesh('body'), mg.mesh('glass'));
+  const hl = new Bucket(), tl = new Bucket();
+  for (const sz of [-0.62, 0.62]) { hl.add(box(0.06, 0.16, 0.3), P.warmHot.hex, at(2.12, G + 0.62, sz)); tl.add(box(0.06, 0.14, 0.26), P.signalRed.hex, at(-2.12, G + 0.64, sz)); }
+  mover.add(hl.mesh('headlights', { fog: false }), tl.mesh('taillights', { fog: false }));
+  const beamPool = new Bucket();
+  pool(beamPool, 6.5, 0, G + 0.03, 4.2, 1.4, [['#2a2a68', 1], [P.moonShaft.hex, 0.7], [P.coldFill.hex, 0.4], [P.lavenderAppliance.hex, 0.15]]);
+  streak(beamPool, 2.6, -0.2, -3.6, G + 0.06, 0.5, [P.lavenderAppliance.hex, P.moonShaft.hex]);   // its headlights in the wet, towards us
+  mover.add(beamPool.mesh('beam-pool', { fog: false }));
+  const beam = fadingBandedVolume({ color: P.lavenderAppliance.hex, colorEnd: P.moonShaft.hex, opacity: 0.06, length: 8, radiusTop: 0.2, radiusBottom: 1.6, sides: 8 }, 4);
+  beam.position.set(2.1, G + 0.62, 0); beam.rotation.z = Math.PI / 2 + 0.06; mover.add(beam);   // the cone runs down -Y: turn it to point ahead (+X)
+  g.add(mover);
+  const PASS = { period: 17, speed: 13, span: 46 };
+
+  const pulse = (t, k) => { const s = Math.sin(t * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
+  g.userData.update = (t) => {
+    // The sign: steady, then a stutter for a second every few seconds, with its reflection.
+    const ph = t % 6.3, stutter = ph > 4.6 && ph < 5.5, on = !stutter || pulse(Math.floor(t * 14), 1) > 0.45;
+    signMat.color.copy(signOn).multiplyScalar(on ? 1 : 0.3);
+    signReflMesh.visible = on;
+    // The TV: a cold flicker stepping a few times a second.
+    const k = 0.55 + 0.45 * pulse(Math.floor(t * 4), 2);
+    tvColor.setScalar(k);
+    // The passing car, alternating direction and lane.
+    const n = Math.floor(t / PASS.period), u = t - n * PASS.period, dirn = n % 2 ? -1 : 1, dur = (PASS.span * 2) / PASS.speed;
+    mover.visible = u < dur;
+    if (mover.visible) {
+      mover.position.set(cx + dirn * (-PASS.span + u * PASS.speed), 0, Z(dirn > 0 ? D.curb + 3.4 : D.roadFar - 3.4));
+      mover.scale.x = dirn;   // mirrored, so its reflection still runs towards the window
+    }
+  };
+  g.userData.setMode = (mode) => { skyMat.map = skyTex[mode === 'dusk' ? 'dusk' : 'night']; skyMat.needsUpdate = true; };
+  g.userData.update(0);
   return g;
 }
 

@@ -85,17 +85,15 @@ const look = new LookPost(renderer, { managed: false, exposure: state.exposure }
 pixels.onResize((w, h) => look.setSize(w, h));
 document.body.style.background = LOOK.render.letterbox;
 
-// Window: night (the board) or dusk (a lavender sky, an ember band low in the glass); the dawn preset uses dusk.
-const dusk = { glass: '#4a3a8a' };
-const w = parts.window;
-const ember = new THREE.Mesh(new THREE.PlaneGeometry(w.x1 - w.x0, 0.16), lookMaterial({ kind: 'emitter', color: P.duskEmber.hex }));
-ember.position.set((w.x0 + w.x1) / 2, w.sill + 0.12, w.z + 0.035); ember.rotation.y = Math.PI; room.add(ember);
-const glassMats = { night: parts.glass.material, dusk: lookMaterial({ kind: 'emitter', color: dusk.glass }) };
+// Window: night (the board) or dusk (#317: the street's sky turns lavender over an ember band; the glass keeps a
+// faint tint so the street shows through either way). The dawn preset uses dusk.
+const glassMats = { night: parts.glass.material, dusk: parts.glass.material.clone() };
+glassMats.dusk.color.setRGB(...emitterLinear('#4a3a8a'));
 
 function apply() {
   lighting.apply();
   const win = lighting.state.window;
-  parts.glass.material = glassMats[win]; ember.visible = win === 'dusk';
+  parts.glass.material = glassMats[win]; parts.view.userData.setMode?.(win);   // #317
   parts.shaft.visible = win === 'night' && lighting.state.lights.street.i > 0.5;
   look.exposure = state.exposure;
   scene.fog.density = state.fog;
@@ -244,6 +242,7 @@ function frame() {
     pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * walk * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * walk * dt;
     resolveCircle(pos, R, colliders, B);   // #313 slide along the furniture and the walls
   }
+  parts.view.userData.update?.(clock.elapsedTime);   // #317 the street's life: the sign, the TV, a passing car
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
   aimed = screens.open ? null : pickTarget(useAt, camera.position, camera.getWorldDirection(aimDir), pos);   // #315
