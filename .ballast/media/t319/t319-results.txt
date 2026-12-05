@@ -1,0 +1,9 @@
+PASS layout: the reveal (pump room) is not reachable dry {"exitReachable":true,"exitReachableDry":true,"revealReachableDry":false,"alcoveReachableDry":true,"lunchReachable":true,"traceReachable":true,"traceInDetour":true,"landmarksReachable":true,"shortestEscapeM":408,"tunnelM":1140}
+PASS layout: the warm alcove is reachable dry from the pump room; the exit still dry from the start {"exitReachable":true,"exitReachableDry":true,"revealReachableDry":false,"alcoveReachableDry":true,"lunchReachable":true,"traceReachable":true,"traceInDetour":true,"landmarksReachable":true,"shortestEscapeM":408,"tunnelM":1140}
+PASS the water's edge is signed (COLD WATER AHEAD / STEAM MAIN EAST) ["sign:COLD WATER AHEAD","sign:STEAM MAIN EAST"]
+PASS a lamp hangs at the water's edge {"on":true,"at":{"x":-71.15,"y":2.45,"z":-39.8}}
+PASS stepping in says it once: cold water, no way round, the steam main east {"told":true}
+PASS the route crosses shallow and deep water ["dry","shallow","deep"]
+PASS before the pump room: the WET bar is showing {"wet":97.66666666666879,"at":{"x":14,"y":22}}
+PASS before the pump room: BODY has started dropping {"before":36.846237042047015,"now":36.52943191933319}
+PASS no page errors []

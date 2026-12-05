@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { bevelBox } from '../l01/propArt.js';
 import { tiled, fitted, picture, mergeStatic } from './stationArt.js';
 import { APARTMENT } from './apartmentLook.js';
+import { buildRadiator, posterMaterial, POSTER_SIZES } from './propArt314.js';
 
 const WALL = 0.06;   // half the wall thickness: the room's bounds are the walls' centre lines
 
@@ -18,8 +19,12 @@ export function buildWallProps(B, { window: win = { x0: 0.45, x1: 1.35, head: 2.
   const back = B.z1 - WALL, front = B.z0 + WALL, left = B.x0 + WALL, right = B.x1 - WALL;
   // Wall-hung things face into the room: back wall faces -z (ry = PI), right wall faces -x (ry = -PI/2).
 
-  // Poster on the bench wall, over the radiator, between the window corner and the bench: SEEN? and a trail-cam shot.
-  box(0.48, 0.66, 0.004, fitted('poster', 0.48, 0.66), right - 0.003, 1.58, 0.55, -Math.PI / 2, 0.02, 0.001);
+  // #314 Three posters: BELIEVE YOUR EYES over the radiator, a vintage Ontario map by the door, and a made-up creature
+  // feature (NIGHT OF THE KNUCKLER) between the map and the coat hooks.
+  const poster = (key, x, y, z, ry, rz) => { const [w, h] = POSTER_SIZES[key]; box(w, h, 0.004, posterMaterial(key, w, h), x, y, z, ry, rz, 0.001); };
+  poster('believe', right - 0.003, 1.58, 0.55, -Math.PI / 2, 0.015);
+  poster('ontario', -1.15, 1.55, front + 0.003, 0, -0.01);
+  poster('knuckler', -0.55, 1.55, front + 0.003, 0, 0.02);
   // Calendar in the gap between the case board and the window, on a nail.
   box(0.24, 0.34, 0.006, fitted('calendar', 0.24, 0.34), 0.15, 1.45, back - 0.004, Math.PI, -0.03, 0.001);
   box(0.01, 0.01, 0.03, tiled('steel'), 0.15, 1.64, back - 0.015, Math.PI);
@@ -28,12 +33,8 @@ export function buildWallProps(B, { window: win = { x0: 0.45, x1: 1.35, head: 2.
   const rim = add(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 12), tiled('walnut'), cx, cy, back - 0.02); rim.rotation.x = Math.PI / 2;
   const face = add(new THREE.CircleGeometry(0.11, 12), picture('clock'), cx, cy, back - 0.041, Math.PI, 0, { cast: false });
   face.rotation.set(0, Math.PI, 0);
-  // Cast-iron column radiator on the bench wall, under the poster: 9 columns, a pipe down to the floor.
-  const iron = tiled('iron');
-  for (let i = 0; i < 9; i++) box(0.12, 0.6, 0.05, iron, right - 0.1, 0.42, 0.25 + i * 0.075, -Math.PI / 2, 0, 0.012);
-  box(0.06, 0.04, 0.68, iron, right - 0.1, 0.12, 0.55, 0, 0, 0.01); box(0.06, 0.04, 0.68, iron, right - 0.1, 0.71, 0.55, 0, 0, 0.01);   // the headers
-  add(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), tiled('steel'), right - 0.1, 0.05, 0.18);   // supply pipe into the floor
-  add(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), tiled('brass'), right - 0.1, 0.72, 0.17);     // the valve
+  // #314 Cast-iron column radiator on the bench wall, under the poster: 10 even columns, a valve, a pipe into the floor.
+  const rad = buildRadiator(); rad.position.set(right, 0, 0.55); g.add(rad);
   // Cable runs: the CRT's lead down the back wall to a socket on the skirting, along to the corner; the bench lamp's
   // flex down the bench wall. Thin grey runs with a clip every 30 cm.
   const cable = tiled('cable'), beige = tiled('beige');
