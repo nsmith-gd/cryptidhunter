@@ -14,8 +14,10 @@ import { buildSpareRoom } from './spareRoom.js';
 import { setupRoomLighting } from './roomLights.js';   // #311 the room's light rig, on the gym's 'night' preset
 
 export const BACKDROP = {
-  at: [0.4, -3.25],                // just inside the door, a step left of the gym's camera 1 (#309: the 4.8 m room's doorway)
-  look: { right: [-1.5, 1.1, -0.5], centre: [-0.35, 1.25, 1.0] },
+  at: [0.4, -2.75],                // #309 a step in from the door of the 4.8 m room, by the bench wall
+  // right: turned so the back wall runs window -> case board + desk across the left half, the shelf wall's corner
+  // at the panel's edge (#309); centre: the gym's camera 1.
+  look: { right: [-0.95, 1.15, -0.07], centre: [-0.45, 1.3, 1.0] },
   drift: 0.035,                    // rad of yaw either way
   period: 32,                      // s for one slow sway
   fps: 30,
