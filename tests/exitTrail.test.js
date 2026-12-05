@@ -6,13 +6,15 @@ import { trailRoute, trailMarks, isJunction, TRAIL } from '../src/l01/exitTrail.
 const g = buildGrid();
 const key = (c) => `${c.x},${c.y}`;
 
-test('the trail runs from the collapse to the ladder, dry, through the pump room', () => {
+test('the trail runs from the collapse to the ladder through the pump room, dry except the flooded stretches', () => {
   const r = trailRoute(g);
   assert.ok(r && r.length > 50);
   assert.deepEqual(r[0], TRAIL.from);
   assert.deepEqual(r.at(-1), TRAIL.to);
   assert.ok(r.some((c) => c.x === PLACES.pumpRoom.x && c.y === PLACES.pumpRoom.y), 'passes the pump room');
-  for (const c of r) assert.ok(g[c.y * 64 + c.x] === 1, `cell ${key(c)} is dry tunnel`);
+  // #319 the only water on it: the flooded stretch before the pump room and the back way out of the alcove (no dry way round either).
+  const flooded = new Set([...[14, 15, 16, 17, 18, 19].map((y) => `14,${y}`), '34,21', '34,22']);
+  for (const c of r) assert.ok(g[c.y * 64 + c.x] === 1 || flooded.has(key(c)), `cell ${key(c)} is dry tunnel or the flooded stretch`);
   for (let i = 1; i < r.length; i++) assert.equal(Math.abs(r[i].x - r[i - 1].x) + Math.abs(r[i].y - r[i - 1].y), 1, 'one step at a time');
 });
 
