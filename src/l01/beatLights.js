@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GUARANTEE } from './tunnelMonster.js';   // #288 the grate's streetlight strength is tuned with the guaranteed windows
-import { PLACES, cellToWorld, CEILING } from './tunnelLayout.js';
+import { PLACES, FLOOD, cellToWorld, CEILING } from './tunnelLayout.js';
 import { buildWorkLamp } from './propArt.js';   // #229 the caged lamp model
 import { preExposure } from '../art/bandedLights.js';
 
@@ -12,6 +12,7 @@ import { preExposure } from '../art/bandedLights.js';
 //
 //   descent        amber street light spilling down the entrance stair (only while the stair is open)
 //   heron mural    a dying caged service bulb over the mural (the first signs)
+//   the flood      a caged lamp at the water's edge in the passage to the pump room (#319): it reads as water first
 //   the cold       a cold blue shaft from a storm drain in the culvert roof, onto the black water
 //   pump room      a work lamp on the wall behind the great wheel: whatever stands before it is a silhouette
 //   grate          the amber streetlight through the iron grate, strong enough to light the floor beneath
@@ -50,6 +51,17 @@ export function addBeatLights(scene, map) {
     b.position.copy(l.position);
     const cage = buildWorkLamp({ conduit: 0.12, reach: 0.88 }); cage.position.copy(l.position); cage.rotation.y = Math.atan2(n.x, n.z);   // #229: its cage and bracket
     root.add(l, b, cage); lights.mural = l;
+  }
+
+  // #319 The flood: a caged work lamp on the west wall at the water's edge, hung just before the first wet cell, so its
+  // sodium ellipse lands on the water and the dark surface reads as water before you step in.
+  {
+    const e = W(FLOOD.edge), f = W(FLOOD.first), dz = Math.sign(f.z - e.z);
+    const l = new THREE.PointLight(0xffc887, 24, 9, 1.6); l.name = 'flood:lamp';
+    l.position.set(e.x - 1.15, CEILING - 0.75, e.z + dz * 2.2);   // just over the waterline
+    const b = bulb(0xfff0c0, 0.05); b.position.copy(l.position);
+    const cage = buildWorkLamp({ conduit: 0.3, reach: 0.7 }); cage.position.copy(l.position); cage.rotation.y = Math.PI / 2;   // bracket on the west wall
+    root.add(l, b, cage); lights.flood = l;
   }
 
   // The cold: a storm-drain shaft in the culvert roof over the deep stretch.

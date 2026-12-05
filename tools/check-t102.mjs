@@ -257,7 +257,7 @@ for (const seed of [7, 2024, 31337]) {
   await load(`?gym&seed=${seed}`, { fresh: true });
   seeds.push(await page.evaluate(() => ({ seed: __l01.seed, ...__l01.layoutAudit, lunch: __l01.layout.lunch, trace: __l01.layout.trace, creature: __l01.layout.creature.side })));
 }
-check('every seed: reachable exit (also dry), useful recovery, lunch and an optional trace', seeds.every((s) => s.exitReachable && s.exitReachableDry && s.alcoveReachableDry && s.lunchReachable && s.traceReachable && s.traceInDetour), seeds.map((s) => ({ seed: s.seed, lunch: s.lunch, trace: s.trace, creature: s.creature })));
+check('every seed: reachable exit (also dry), useful recovery, lunch and an optional trace', seeds.every((s) => s.exitReachable && s.exitReachableDry && s.revealReachableDry === false && s.alcoveReachableDry && s.lunchReachable && s.traceReachable && s.traceInDetour), seeds.map((s) => ({ seed: s.seed, lunch: s.lunch, trace: s.trace, creature: s.creature })));
 
 // Capture the creature watching (east glimpse spot seed).
 await load('?gym&seed=101', { fresh: true });

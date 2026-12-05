@@ -1,0 +1,46 @@
+{
+ "fed": {
+  "label": "fed and watered",
+  "normalBpm": 73,
+  "fear10s": 40,
+  "perSec": 4,
+  "bpm": 73,
+  "bpmAt60": null,
+  "hunger": 54,
+  "thirst": 49,
+  "watched": false,
+  "hud": "",
+  "reasons": [
+   "dark"
+  ]
+ },
+ "low": {
+  "label": "hungry and thirsty",
+  "normalBpm": 92,
+  "fear10s": 60,
+  "perSec": 6,
+  "bpm": 108,
+  "bpmAt60": 88,
+  "hunger": 7,
+  "thirst": 6,
+  "watched": false,
+  "hud": " · hungry and thirsty: your nerves are fraying",
+  "reasons": [
+   "dark",
+   "hungry and thirsty: your nerves are fraying"
+  ]
+ },
+ "waited": 20,
+ "dark": [
+  32,
+  4
+ ],
+ "after": {
+  "label": "after eating and drinking",
+  "fear10s": 40,
+  "perSec": 4,
+  "hunger": 37,
+  "thirst": 59,
+  "hud": ""
+ }
+}

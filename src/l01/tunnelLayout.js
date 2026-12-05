@@ -11,6 +11,9 @@
 //   landmark 1: the painted junction (an old mural of a heron), where the tunnel splits three ways
 //   landmark 2: the pump room (a huge rusted pump wheel)
 //   landmark 3: the grate (a shaft of streetlight falling through an iron grate far above)
+//   the flooded stretch (#319): the west passage from the junction to the pump room crosses cold water
+//                    (ankle-deep, knee-deep in the middle), and so does the back way in from the lower
+//                    junction: every path to the reveal gets you wet; the alcove is dry from the pump room
 //   cold wet detour: a flooded culvert south of the pump room (shallow, with a deep stretch);
 //                    the optional trace (a tuft of coarse fur on a grate) is down there
 //   dry recovery alcove: a maintenance alcove where an old steam main still gives off heat
@@ -67,8 +70,16 @@ const SEGMENTS = [
 
 const WATER_SHALLOW = [[14, 31], [14, 36], [15, 36], [16, 36], [17, 36], [18, 36], [19, 36], [20, 36], [21, 36],
   [26, 36], [27, 36], [28, 36], [29, 36], [30, 36], [30, 35], [22, 37], [22, 38], [22, 39], [22, 40],
-  [14, 32], [14, 33], [14, 34], [14, 35]];
-const WATER_DEEP = [[22, 36], [23, 36], [24, 36], [25, 36]];
+  [14, 32], [14, 33], [14, 34], [14, 35],
+  // #319 The flooded stretch of the west passage (junction -> pump room), wall to wall: no dry way round.
+  [14, 14], [14, 15], [14, 17], [14, 18], [14, 19],
+  // and the back way into the alcove from the lower junction, so the pump room can't be reached dry from the east either.
+  [34, 21], [34, 22]];
+const WATER_DEEP = [[22, 36], [23, 36], [24, 36], [25, 36],
+  [14, 16]];   // #319 the knee-deep middle of the flooded stretch (one cell: short)
+
+/** #319 The flooded stretch on the way to the reveal: where it starts (the lamp and the stencils are on the dry cell before it). */
+export const FLOOD = Object.freeze({ edge: { x: 14, y: 13 }, first: { x: 14, y: 14 }, last: { x: 14, y: 19 }, back: [{ x: 34, y: 21 }, { x: 34, y: 22 }] });
 
 /** Fixed places (cell coordinates). */
 export const PLACES = {
@@ -106,6 +117,8 @@ export const SIGN_Y = 1.7;
 export const SIGNS = [
   { x: 32, y: 10, face: 'S', text: '< PUMP RM  SHAFT 3 >' },   // #261: each arrow on the outside of its own line
   { x: 14, y: 22, face: 'N', text: 'PUMP RM' },
+  { x: 14, y: 13, face: 'W', text: 'COLD WATER AHEAD' },   // #319 at the water's edge: the fix is taught before you need it
+  { x: 14, y: 13, face: 'E', text: 'STEAM MAIN EAST' },
   { x: 58, y: 18, face: 'N', text: 'SHAFT 3' },
   { x: 40, y: 21, face: 'N', text: 'SHAFT 4 ↓ LADDER' },
   { x: 59, y: 32, face: 'W', text: 'NO EXIT' },
@@ -200,10 +213,13 @@ export function audit(layout) {
   const dry = distances(g, from, { blocked: (x, y) => collapsed(x, y) || g[y * W + x] >= 2 });
   const at = (arr, c) => arr[c.y * W + c.x];
   let cells = 0; for (const v of g) if (v) cells++;
+  // #319 From the pump room (the reveal): the warm alcove up the east passage must be dry, so you can dry off.
+  const dryFromPump = distances(g, PLACES.pumpRoom, { blocked: (x, y) => g[y * W + x] >= 2 });
   return {
     exitReachable: at(d, PLACES.exit) >= 0,
-    exitReachableDry: at(dry, PLACES.exit) >= 0,           // the cold detour is optional
-    alcoveReachableDry: at(dry, PLACES.alcove) >= 0,       // recovery without getting wet first
+    exitReachableDry: at(dry, PLACES.exit) >= 0,           // the cold detour is optional (the exit itself is dry)
+    revealReachableDry: at(dry, PLACES.pumpRoom) >= 0,     // #319: must be false, every path to the reveal crosses water
+    alcoveReachableDry: at(dryFromPump, PLACES.alcove) >= 0,   // #319: recovery from the pump room without getting wet again
     lunchReachable: at(d, layout.lunch) >= 0,
     traceReachable: at(d, layout.trace) >= 0,
     traceInDetour: g[layout.trace.y * W + layout.trace.x] >= 2,

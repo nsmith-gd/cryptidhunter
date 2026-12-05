@@ -17,13 +17,16 @@ export const TRAIL = {
   stencil: 1.8,                             // metres across (#261: and 1.5x that, scaled, along the floor)
 };
 
-const dry = (g) => (x, y) => g[y * 64 + x] >= 2;   // keep out of the culvert water
+const dry = (g) => (x, y) => g[y * 64 + x] >= 2;   // keep out of the culvert water where there's a dry way
 const DIRS = { '1,0': 'E', '-1,0': 'W', '0,1': 'S', '0,-1': 'N' };
 
 /** The trail's cells, in order (pure: tests use it). */
 export function trailRoute(grid) {
-  const a = path(grid, TRAIL.from, TRAIL.via, { blocked: dry(grid) });
-  const b = path(grid, TRAIL.via, TRAIL.to, { blocked: dry(grid) });
+  // #319 Dry where it can be; where there's no dry way (the flooded stretch before the pump room, and the back way
+  // from the alcove), straight through the water on the shortest route.
+  const leg = (p, q) => path(grid, p, q, { blocked: dry(grid) }) ?? path(grid, p, q);
+  const a = leg(TRAIL.from, TRAIL.via);
+  const b = leg(TRAIL.via, TRAIL.to);
   if (!a || !b) return null;
   return [...a, ...b.slice(1)];
 }
@@ -107,6 +110,7 @@ export function buildExitTrail(scene, grid) {
   const mat = (map) => new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.3, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
   const chev = mat(chevronTexture()), sten = { straight: mat(stencilTexture('straight')), left: mat(stencilTexture('left')), right: mat(stencilTexture('right')) };
   for (const m of marks) {
+    if (grid[m.cell.y * 64 + m.cell.x] >= 2) continue;   // #319 no paint under the water: the trail picks up again on the far side
     const w = cellToWorld(m.cell), st = m.kind === 'stencil';
     const quad = st
       ? new THREE.Mesh(new THREE.PlaneGeometry(TRAIL.stencil, TRAIL.stencil * STENCIL_TEX.h / STENCIL_TEX.w * 1.5), sten[m.turn])   // #261: drawn long, read at a low angle

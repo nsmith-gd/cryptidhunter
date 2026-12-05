@@ -1,6 +1,8 @@
 import { scareSounds } from './scareSounds.js';
 import { installPixelType } from '../ui/pixelType.js';   // #308 the hub screens' pixel type
 import { ceiling } from './oneShotCeiling.js';
+import { Faint } from './faint.js';   // #322 fainting: the hard limit (fear held at 100, or hunger, thirst or cold at the bottom)
+import { nervesFor } from './frayedNerves.js';   // #321 hungry or thirsty: fear climbs faster
 import { FearAudio } from './fearSounds.js';   // #301 hear your fear: heartbeat, breathing, band cues
 import { RevealStaging } from './revealStaging.js';
 import * as THREE from 'three';
@@ -34,7 +36,7 @@ import { Thermoregulation, THERMO } from '../survival/thermoregulation.js';
 import { Nutrition, NUTRITION } from '../survival/nutrition.js';
 import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
-import { layoutFor, audit, PLACES, cellToWorld, worldToCell, CEILING } from './tunnelLayout.js';
+import { layoutFor, audit, PLACES, FLOOD, cellToWorld, worldToCell, CEILING } from './tunnelLayout.js';
 import { TEACH126, SurvivalTeacher, packLitres, fits, compassStrip, compassWord, bearingDeg, nearestPlace } from './survivalTeach.js';   // #126 survival teaching
 import { buildTunnelMap } from './tunnelMap.js';
 import { buildClueTrail, TEACH } from './clueTrail.js';
@@ -294,11 +296,12 @@ const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, 
 thermo.waterResist = kitFromHome?.waterResist ?? 0;   // hiking boots bought at home (#88)
 // Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
 const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
-const nutrition = new Nutrition({ player, food: { packedLunch: kitFromHome?.food.packedLunch ?? 0, trailSnack: kitFromHome?.food.trailSnack ?? 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
+// #320 Level 1 runs about 10 minutes: hunger and thirst drain a smidge (hunger 20%, thirst 15%) faster than the shared pace, so
+// someone who never eats or drinks is warned around minute 5 and near empty around minute 10.
+const L01_PACE = { hunger: 1.2, thirst: 1.15 };
+const nutrition = new Nutrition({ player, food: { packedLunch: kitFromHome?.food.packedLunch ?? 0, trailSnack: kitFromHome?.food.trailSnack ?? 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul * L01_PACE.hunger });
 deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
   fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
-// Thirst (#167) joins the same way once its meter lands:
-//   deprivation.add({ id: 'thirst', cause: 'thirst', label: 'Parched', value: () => <thirst reserve 0..100>, fix: () => 'Drink something' });
 // Food along the route (#166): a trail snack in the junction locker, a chocolate bar in the pump room.
 const foodProps = buildFoodPickups(scene);
 for (const f of Object.values(foodProps)) if (f.collider) map.colliders.push(f.collider);
@@ -311,8 +314,12 @@ const pack = { lunch: false, furSample: null, trackSketch: null, hairSample: nul
 // Thirst (#167): the shared S07 hydration reserve. It drains as you go (faster when you sprint or
 // are warm); Q drinks from the bottle, E at the pump-room standpipe drinks as much as you like.
 const hydration = new Hydration({ player, bottles: { get: () => pack.waterL ?? 0, set: (n) => { pack.waterL = n; } }, lethal: false, start: 70,
-  getWarm: () => !!thermo.nearHeat });
+  getWarm: () => !!thermo.nearHeat, drainMul: deprivation.reserveMul * L01_PACE.thirst });
+// #320 Thirst on the same empty-reserve path as hunger: empty, and you lose health until you drink.
+deprivation.add({ id: 'thirst', cause: 'thirst', label: 'Parched', value: () => hydration.value,
+  fix: () => ((pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the standpipe at the painted junction, the pump room or the grate tap (E)') });
 const water = buildWaterSources(scene);
+atmosphere?.lights.push(water.junctionGlow);   // #320 drawn, not a gameplay light (no pool: it never eases fear or calls it)
 // #241: the puddles sit in the floor and mirror the lamps and the torch; ?puddles=before shows the old flat discs.
 const puddles = buildLevelPuddles(scene, { lampRow, water, keepOld: q.get('puddles') === 'before',
   lights: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {})].filter((l) => l?.isLight && !l.isAmbientLight && !l.isHemisphereLight) });
@@ -432,7 +439,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
     if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. In your beam it squints and turns away, a bad photo: flashlight off, shoot it in the lamp or streetlight.', 6); ruleToastIn = 5.5; }
     else if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
-    if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
+    if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6 * fear.riseMul); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
     // #294 Why it left, as a short field note (and in the Tab notes).
     if (type === 'left') { sightNotes.push(`${fmtTime(simTime)} · ${data.note}`); if (sightNotes.length > 6) sightNotes.shift(); toast(`Field note: ${data.note}`, 3); }
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
@@ -460,7 +467,7 @@ const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, cam
   sound: { growl: (pan, chit) => audio.growl(pan, chit), clatter: (pan) => audio.clatter(pan), scuttle: (pan) => audio.scuttle(pan), flicker: (pan) => audio.flicker(pan) },
   onScare: (kind, d) => {
     log(kind === 'lamp-back' ? 'scare-lamp-back' : 'scare', { ...d });
-    if (d.fear) { fear.value = Math.min(100, fear.value + d.fear); }
+    if (d.fear) { fear.value = Math.min(100, fear.value + d.fear * fear.riseMul); }   // #321
     if (SCARE_TOAST[kind]) toast(SCARE_TOAST[kind], 3);
   } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
 // #292 The photo rule: your torch beam is on the creature when the torch's cone reaches its body (its centre,
@@ -536,22 +543,40 @@ function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = sec
 // ---- #200 the bluff charge: warning, charge, swipe ---------------------------------------------------
 let torchKnock = 0, torchWasOn = false;
 const dropped = [];   // food knocked out of your pack by a swipe, on the floor to pick back up
-let warnedOnce = false;   // #299 the light rule is taught on the first warning
+let warnedOnce = false;
+let warnRamp = null, warnFromFear = 0, hitHold = null;   // #323 also: your fear when it reared up; the brink after the hit   // #323 the rear-up's fear climb: where it started and how fast it rises   // #299 the light rule is taught on the first warning
 function onBluff(type, data) {
   if (type === 'bluff-warning') {
     audio.warn();   // #266 a low breath and a grunt, not a hiss
+    warnFromFear = fear.value;
+    warnRamp = { from: fear.value, rate: (BLUFF.warnFearCap - fear.value) / Math.max(0.5, data.seconds) };   // #323
     fearAudio.startle();   // #301 your heart jumps
     const secs = Math.max(2, data.seconds + 0.5);
-    if (!warnedOnce) { warnedOnce = true; toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} It hates the light up close. Kill your flashlight or back off.`, Math.max(4, secs + 1.5), 2.5); }   // locked: the lesson stays readable
+    if (!warnedOnce) {   // locked: the lesson stays readable. #323 and it goes in the field notes (Tab)
+      warnedOnce = true;
+      toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} It hates the light up close. Kill your flashlight or back off. Stand your ground and it charges. For the photo, lure it into a lamp you control.`, Math.max(6, secs + 2.5), 2.5);
+      sightNotes.push(`${fmtTime(simTime)} · Light on it up close makes it rear up; stand there and it charges. Back off or kill the flashlight. Get the photo by luring it into a lamp you control (the breakers).`); if (sightNotes.length > 6) sightNotes.shift();
+    }
     else toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} ${data.trigger === 'your light' ? 'Kill your flashlight or back off.' : 'Back off.'}`, secs);
   }
-  if (type === 'bluff-broken') toast(data.why === 'light off' ? 'Your light goes out. It sinks down and slinks off into the dark.' : data.why === 'too soon to charge' ? 'It holds its ground a moment longer, then slinks off past you.' : 'You back off. It drops down and slinks off into the dark.', 3);
-  if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); fear.scare(BLUFF.fearSpike, 'it charged you'); toast('It charges!', 1.5); }
+  if (type === 'bluff-broken') { fear.value = Math.max(0, fear.value - BLUFF.brokenRelief); fear.lastReason = 'it broke off'; }   // #323 your fear starts to settle
+  if (type === 'bluff-broken') toast(data.why === 'into the lamp' ? 'You step back into the lamplight, flashlight off. It sinks down and slinks off into the dark.' : data.why === 'light off' ? 'Your light goes out. It sinks down and slinks off into the dark.' : data.why === 'too soon to charge' ? 'It holds its ground a moment longer, then slinks off past you.' : 'You back off. It drops down and slinks off into the dark.', 3);
+  if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); fear.scare(8, 'it charges you'); toast('It charges!', 1.5); }   // #323 the big jolt is when it connects
+  if (type === 'bluff-pulled-up') chargeConnects('it charged you');
   if (type === 'bluff-pulled-up') {   // #299 it pulls up short: a jolt, and the torch knocked out of your hand for a few seconds
     shake = Math.max(shake, 1.0); knockTorch();
-    toast('It pulls up an arm\'s length short and roars in your face. Your flashlight goes dark. Next time, heed the warning.', 4, 2.5);   // over the field note
+    toast('It slams up an arm\'s length short and roars in your face. Your flashlight goes dark and your head swims: you\'re close to fainting. Next time, back off.', 4.5, 2.5);   // over the field note
   }
   if (type === 'swipe') swipeHit();
+}
+/** #323 You stood your ground and the charge connects: fear to at least BLUFF.connectFear (about 96), and all the
+ *  way to 100 if you were already near the edge: the fear faint. */
+function chargeConnects(why) {
+  const before = fear.value, edge = warnFromFear >= BLUFF.faintEdge;   // already terrified when it reared up: over the edge
+  fear.value = edge ? 100 : BLUFF.connectFear;
+  hitHold = { value: fear.value, left: BLUFF.hitHold };   // a moment on the brink before anything else moves it
+  fear.lastReason = why;
+  log('bluff-connect', { why, before: Math.round(before), after: Math.round(fear.value), rearedUpAt: Math.round(warnFromFear) });
 }
 // #299 What you see when it rears up, by what set it off.
 const WARN_LINES = {
@@ -571,7 +596,7 @@ function swipeHit() {
   // Never below BLUFF.healthFloor from the creature (if you're already lower, it costs nothing).
   const before = health;
   health = Math.max(Math.min(health, BLUFF.healthFloor), health - BLUFF.swipeDamage);
-  audio.thud(); shake = Math.max(shake, 1.1); fear.scare(BLUFF.fearSpike, 'it swiped you');
+  audio.thud(); shake = Math.max(shake, 1.1); chargeConnects('it swiped you');
   // The torch is knocked off for a few seconds.
   knockTorch();
   // One food item out of the pack, onto the floor at your feet.
@@ -604,7 +629,7 @@ function swipeHit() {
 let LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt });
 // Sewers round 2 (#218): dense, readable props (64 texels/m) inside every lamp's floor pool. Visual only,
 // its own seed. A prop stands only on a dry cell and clear of that cell's walls.
-if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS, rand: makeRng(2180), floorAt: map.heightAt, isFloor: (x, z) => {
+if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS.filter((p) => p.name !== 'flood:lamp'),   /* #319 keep the water's edge clear: you should see the water, not crates */  rand: makeRng(2180), floorAt: map.heightAt, isFloor: (x, z) => {
   const g = layout.grid, W = 64, cx = Math.floor(x / 4 + 32), cy = Math.floor(z / 4 + 24);
   const at = (a, b) => (a >= 0 && b >= 0 && a < W && b < 48 ? g[b * W + a] : 0);
   if (at(cx, cy) !== 1) return false;
@@ -623,6 +648,17 @@ let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 // #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
 // fear climbs fast and you hear it. Turn and look at it and that climb stops.
+let nerves = { mul: 1, frayed: 0, reason: '' };   // #321 (set each sim step from hunger and thirst)
+// #322 fainting
+const faint = new Faint();
+let faintState = { warning: null, progress: 0, fainted: null }, faintWarned = null;
+const faintFixes = () => ({
+  hunger: nutrition.foodLeft ? 'Eat something now (Z).' : 'Find food: the lockers, the pump room.',
+  thirst: (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink now (Q).' : 'Drink at a standpipe (E): the painted junction or the pump room.',
+  cold: `Get out of the water and into the warm alcove${pack.dryChanges > 0 ? ', or change into dry clothes (X)' : ''}.`,
+});
+const faintEl = document.createElement('div'); faintEl.id = 'l01-faint';   // #322 the edges closing in
+faintEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;z-index:4'; document.body.append(faintEl);
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 
@@ -695,7 +731,7 @@ function renderHud() {
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
   const fv = fear.value;
   const lbl = (t) => `<span class="lbl">${t}</span>`;   // #274 a fixed label column (FLASHLIGHT is the longest)
-  let h = `${lbl('FEAR')}${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}<br>`;
+  let h = `${lbl('FEAR')}${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}${nerves.reason && fear.reasons?.includes(nerves.reason) ? `<span id="l01-nerves" style="color:#e0a070;font-size:0.8em"> · ${nerves.reason}</span>` : ''}<br>`;   // #321
   h += `${lbl('HUNGER')}${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
   { const v = hydration.value; h += `${lbl('THIRST')}${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `${lbl('BODY')}${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
@@ -711,11 +747,14 @@ function renderHud() {
   if (thermo.warnings().some((x) => x.id === 'cold')) w.forEach((x) => { if (x.id === 'cold') x.text = x.text.replace('stamina recovers slower', 'you move slower').replace('find a fire', 'find somewhere warm'); });
   // Thirst (#167), in Level 1's words: the cause and the fix (Q from the bottle, or the clean standpipe).
   if (hydration.value <= 50) {
-    const fix = (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the dripping standpipe in the pump room (E)';
+    const fix = (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the dripping standpipes at the painted junction and in the pump room (E)';
     w.push({ id: 'thirst', level: hydration.value <= 25 ? 2 : 1, text: `${hydration.value <= 25 ? 'Dehydrated: you are slow and weak' : 'Thirsty: you tire and slow down'}. ${fix}` });
   }
-  w.unshift(...deprivation.warnings());
-  if (exposed()) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
+  if (exposed() && !faintState.warning) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
+  if (faintState.warning) w.unshift({ id: 'faint', level: 2, text: `${faintState.warning.text} (${Math.ceil(faintState.warning.left)} s)` });   // #322
+  // #322 The screen edges close in as you're about to faint.
+  faintEl.style.opacity = faintState.warning ? (0.35 + 0.65 * faintState.progress).toFixed(3) : '0';
+  faintEl.style.background = `radial-gradient(ellipse at center, transparent ${Math.round(62 - 42 * faintState.progress)}%, rgba(0,0,0,0.96) ${Math.round(100 - 30 * faintState.progress)}%)`;
   warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
   warnEl.style.top = `${hud.offsetTop + hud.offsetHeight + 8}px`;   // #261: below the (now bigger) HUD, whatever its height
   // The pack line lists only the food you carry (#186).
@@ -794,6 +833,7 @@ const interactables = () => {
   list.push({ id: 'standpipe', pos: water.spout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });
   if (!pack.bottle2) list.push({ id: 'bottle2', obj: water.bottle2, text: 'E · pick up the sealed water bottle', reach: 2.2 });   // #186
   list.push({ id: 'tap', pos: water.tapSpout(), text: 'E · drink from the dripping tap (clean, cold)', reach: 2.2 });
+  list.push({ id: 'junction-water', pos: water.junctionSpout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });   // #320
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   for (const [i, f] of dropped.entries()) list.push({ id: `dropped:${i}`, obj: f.obj, text: `E · pick up your ${f.name.toLowerCase()}`, reach: 2.2 });   // #200
   // #125 the clue trail: look closer first; the clues you can carry then offer to be taken. The first
@@ -868,6 +908,10 @@ function interact() {
     const r = hydration.drinkSource('tap', L01_WATER.tapGulp);
     toast(`You drink from the dripping tap. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s.`, 5);
     log('drink', { src: 'tap', gain: r.gain, before: Math.round(hydration.value) });
+  } else if (target.id === 'junction-water') {   // #320
+    const r = hydration.drinkSource('junction standpipe', L01_WATER.junctionGulp);
+    toast(`You drink from the standpipe under the little caged bulb. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
+    log('drink', { src: 'junction', gain: r.gain, before: Math.round(hydration.value) });
   } else if (target.id === 'standpipe') {
     const r = hydration.drinkSource('standpipe', L01_WATER.standpipeGulp);
     toast(`You cup your hands under the tap and drink. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
@@ -1046,8 +1090,9 @@ function openCamp(freeRetry) {
   campScreen.classList.remove('hidden');
 }
 // Blackout causes (#169): the end screen names what did it.
-const BLACKOUT = {
-  cold: { career: 'hypothermia', log: 'hypothermia (critical cold in the deep culvert)', line: 'The cold water took everything you had.' },
+const BLACKOUT = {   // #322 you faint (the level ends): the screen names the cause
+  terror: { career: 'fainted from terror', log: 'terror (fear held at its peak)', line: 'Your heart hammered, the edges went black, and your legs folded under you.' },
+  cold: { career: 'hypothermia', log: 'cold (body temperature critical)', line: 'The cold took everything you had. You sank down against the wall and the dark closed in.' },
   hunger: { career: 'starvation', log: 'hunger (no food left in you)', line: 'You ran out of food. Your legs gave out in the dark.' },
   thirst: { career: 'dehydration', log: 'thirst (no water left in you)', line: 'You ran out of water. Your head swam and the tunnel went black.' },
 };
@@ -1062,7 +1107,7 @@ function die(cause = 'cold') {
   log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
   document.exitPointerLock?.();
   endScreen.classList.remove('l01-desk');   // #307 the desk is only for the results
-  endScreen.innerHTML = `<div><b class="t">YOU BLACKED OUT</b><br><i>${B.line}</i><br>Cause: ${cause === 'cold' ? 'cold' : cause}.<br><br>` +
+  endScreen.innerHTML = `<div><b class="t">YOU FAINTED</b><br><i>${B.line}</i><br>Cause: ${BLACKOUT[cause] ? cause : 'cold'}.<br><br>` +
     (r?.tutorialRetry ? `This is the tutorial: you'll start again at the tunnel entry with the same kit.<br>No extra trip fee. Cash: ${formatCAD(career.ledger.cash)}.` : `The attempt is over. Cash: ${formatCAD(career.ledger.cash)}.`) +
     `<br><br><b id="l01-retry" style="cursor:pointer">Click to go back down</b></div>`;
   endScreen.classList.remove('hidden');
@@ -1274,18 +1319,14 @@ function simulate(dt) {
   if (exposed() && !wasExposed) log('exposure', { core: +thermo.core.toFixed(2), surface: thermo.inWater });
   if (thermo.band === 'very cold' && !warnedVeryCold) { warnedVeryCold = true; log('warning', { text: 'very cold' }); }
   wasExposed = exposed();
-  // Health (shared path): critical cold in the water, and empty food/water reserves (#169), drain it.
-  // Health the cold took comes back quickly once you're out of the water (as before); health hunger or
-  // thirst took comes back slowly, and only once you're fed and watered.
+  // #322 Fainting (below, after fear) is the hard limit now: empty food or water and critical cold no longer drain
+  // health. Health is only the hits' (floored, so they never kill); it comes back slowly once you're fed and watered.
   const dep = deprivation.step(dt, { hurtElsewhere: exposed() });
-  draining = exposed() || dep.delta < 0;
-  if (exposed()) { const d = Math.min(health, EXPOSURE.drain * dt); health -= d; coldDebt += d; }
-  else if (thermo.inWater === 'dry' && coldDebt > 0) { const r = Math.min(coldDebt, 100 - health, EXPOSURE.recover * dt * (thermo.nearHeat ? 2 : 1)); health += r; coldDebt -= r; }
-  health = Math.max(0, Math.min(100, health + dep.delta));
+  draining = false;
+  if (dep.delta > 0) health = Math.min(100, health + dep.delta);
   if (dep.causes.length && !wasDeprived) log('deprived', { causes: dep.causes, health: Math.round(health) });
   if (!dep.causes.length && wasDeprived) log('deprivation-ended', { health: Math.round(health) });
   wasDeprived = dep.causes.length > 0;
-  if (health <= 0) { die(exposed() ? 'cold' : dep.causes[0] ?? 'cold'); return; }
   // #227 Walk into the floor junk upright and it clatters: you hear it, and so does the creature.
   fauna?.update(dt, { pos: player.position, cam: camera, torchOn: flashlight.on, noise: player.noise ?? 0 });
   clueTrail.update(dt, { eye: camera.position, fwd: camera.getWorldDirection(_fwd289), torchOn: flashlight.on });   // #289 the fur's glint
@@ -1309,15 +1350,36 @@ function simulate(dt) {
   // #242 the lived-in things; in the sim since #300 (a thrown breaker's bulb is light the creature and fear answer to).
   livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });
   refreshPools(dt);
+  const fear0 = fear.value;   // #323 (the rear-up replaces the frame's other rises with its own steady climb, below)
+  nerves = nervesFor(nutrition.energy, hydration.value);   // #321 hungry or thirsty: every rise is bigger
+  fear.riseMul = nerves.mul;
   fear.update(dt);
   if (creature.watching) {   // #189 the stare, on top of the light rule
-    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * dt);
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * nerves.mul * dt);
     if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
   }
   if (creature.close) {   // very close and in sight: a modest rise even while you look at it
-    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * dt);
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * nerves.mul * dt);
     if (!fear.reasons.includes('it is right there')) fear.reasons.push('it is right there');
   }
+  // #323 Standing your ground while it rears up: fear climbs steadily the whole warning (at least warnFear a second,
+  // faster with your beam on it) and tops out just under the edge when it charges; the hit is what takes you over.
+  if ((creature.ai.state === 'warn' || creature.ai.state === 'charge') && warnRamp) {   // (through the rush too: the hit is the jump)
+    const cap = Math.max(BLUFF.warnFearCap, warnRamp.from), rate = Math.max(BLUFF.warnFear * (flashlight.on ? BLUFF.warnBeamMul : 1), warnRamp.rate);
+    const base = warnRamp.last ?? fear0;   // the climb owns fear for the warning: nothing else moves it meanwhile
+    fear.value = base >= cap ? base : Math.min(cap, base + rate * dt);
+    warnRamp.last = fear.value;
+    fear.lastReason = 'it rears up at you';
+  } else warnRamp = null;
+  if (hitHold && (hitHold.left -= dt) > 0) fear.value = Math.min(fear.value, hitHold.value); else hitHold = null;   // #323 held on the brink
+  if (nerves.reason && fear.value > fear0 && !fear.reasons.includes(nerves.reason)) fear.reasons.push(nerves.reason);   // #321 named while it's pushing fear up
+  // #322 Fainting: fear held at 100, or hunger, thirst or body heat at the bottom (after a warning that names the fix).
+  faintState = faint.update(dt, { fear: fear.value, easing: fear.value < fear0 - 1e-6, hunger: nutrition.energy, thirst: hydration.value, cold: thermo.core <= EXPOSURE.atCore, fixes: faintFixes() });
+  { const c = faintState.warning?.cause ?? null;
+    if (c !== faintWarned) { if (c) log('faint-warning', { cause: c, fear: Math.round(fear.value), hunger: Math.round(nutrition.energy), thirst: Math.round(hydration.value), core: +thermo.core.toFixed(2) }); else if (faintWarned) log('faint-averted', { cause: faintWarned }); faintWarned = c; }
+    if (c === 'terror') fearAudio.startle();   // the heart pounds for the whole countdown
+  }
+  if (faintState.fainted) { die(faintState.fainted); return; }
   if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
   if (ruleToastIn > 0 && (ruleToastIn -= dt) <= 0) { toast(RULE_TOAST, 7); log('rule-taught', {}); }
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
@@ -1337,6 +1399,12 @@ function simulate(dt) {
       toast({ junction: 'A faded mural of a heron. The tunnel splits three ways here.', pumpRoom: 'The old pump room. A rusted wheel as tall as you.', grate: 'Streetlight falls through an iron grate, high above. You can hear a car pass.', alcove: 'Warm air. An old steam main still runs hot along the wall.', culvert: 'The culvert is flooded. Freezing water over your boots.' }[k], 5);
       log('place-found', { place: pl.name, landmark: pl.landmark ?? null });
     }
+  }
+  // #319 The flooded stretch of the passage to the pump room: said once, the first time you step into it.
+  if (!found.has('the flooded passage') && c.x === FLOOD.first.x && c.y >= FLOOD.first.y && c.y <= FLOOD.last.y) {
+    found.add('the flooded passage');
+    toast('Cold water across the whole passage, over your boots. No way round. Keep moving: the steam main runs warm east of the pump room.', 6);
+    log('place-found', { place: 'the flooded passage', landmark: null });
   }
   { // #126 one short hint the first time each survival threshold is crossed
     const near = nearestPlace(foundPlaces(), player.position.x, player.position.z);
@@ -1378,7 +1446,7 @@ function present(dt) {
     const pr = cellToWorld(PLACES.pumpRoom);
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
     tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); ceiling.setMix(tension.mix); }   // #266 the one-shot ceiling follows the beds
-  if (input.locked && !ended) { const cues = fearAudio.update(dt, { fear: fear.value, inLight: !!inPool }); for (const c of cues) log('fear-cue', { cue: c, fear: Math.round(fear.value) }); }   // #301
+  if (input.locked && !ended) { const cues = fearAudio.update(dt, { fear: fear.value, inLight: !!inPool, frayed: nerves.frayed }); for (const c of cues) log('fear-cue', { cue: c, fear: Math.round(fear.value) }); }   // #301
   audioDebug?.(dt);
   dripSources?.update(dt);   // #259 the drops fall and ring the puddles
   lampRow?.update(camera, livedIn?.lamps());
@@ -1534,8 +1602,8 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { L01_PACE, faint, get faintState() { return faintState; }, get nerves() { return nerves; }, fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get warnRamp() { return warnRamp; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
 
