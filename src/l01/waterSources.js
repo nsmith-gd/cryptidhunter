@@ -17,6 +17,7 @@ export const L01_WATER = {
   standpipeGulp: 0.5,                            // litres per E at the standpipe
   bottle2L: 1,                                   // a second sealed bottle, under the junction mural's bulb (#186)
   tapGulp: 0.5,                                  // litres per E at the grate-chamber tap (#186)
+  junctionGulp: 0.5,                             // litres per E at the painted junction's standpipe (#320)
 };
 
 export function buildWaterSources(scene) {
@@ -71,6 +72,19 @@ export function buildWaterSources(scene) {
   tap.add(tPipe, tSpout, tElbow, tWheel, tStem, tPuddle, tDrop, tStreaks);
   tap.position.set(g.x, 0, g.z - 1.9);
   root.add(tap);
+  // #320: a third clean source on the main route: a standpipe on the painted junction's mural wall, 11 m
+  // west of the heron, under its own small caged bulb. The bulb is look-only (main.js hands it to the atmosphere, which
+  // switches it on just for the draw), so it shows the water without being a pool of light that eases fear or calls it.
+  const jn = stand.clone(); jn.name = 'water:junction';
+  const jSpout = jn.children[3], jDrop = jn.children[8], jPuddle = jn.children[7]; jPuddle.name = 'water:junction-puddle';
+  jn.position.set(-3, 0, -52.25); jn.rotation.y = Math.PI;   // on the plain brick of the mural wall, west of the PUMP RM sign, facing into the junction
+  const jGlow = new THREE.PointLight(0xcfe2ff, 7, 5.5, 2); jGlow.visible = false; jGlow.name = 'water:junction-glow'; jGlow.position.set(0, 2.45, 0.2);
+  const jBulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xeaf4ff }));
+  jBulb.position.copy(jGlow.position);
+  const jCage = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a2a28, wireframe: true }));
+  jCage.position.copy(jGlow.position);
+  jn.add(jGlow, jBulb, jCage);
+  root.add(jn);
   let t = 0;
 
   return {
@@ -82,8 +96,13 @@ export function buildWaterSources(scene) {
     tap,
     /** The grate tap's spout (#186). */
     tapSpout: () => tSpout.getWorldPosition(new THREE.Vector3()),
+    junction: jn,
+    /** Its look-only bulb (#320). */
+    junctionGlow: jGlow,
+    /** The junction standpipe's spout (#320). */
+    junctionSpout: () => jSpout.getWorldPosition(new THREE.Vector3()),
     /** Animate the drip: a drop falls from the spout into the puddle about once a second. */
-    puddles: [puddle, tPuddle],
+    puddles: [puddle, tPuddle, jPuddle],
     /** Called with (x, z) each time a drop lands (#241: the puddle ripples). */
     onDrip: null,
     update(dt) {
@@ -92,12 +111,15 @@ export function buildWaterSources(scene) {
       if (this.onDrip) {   // a drop lands at t = 1.1 (standpipe) and t2 = 1.1, i.e. t = 0.6 (tap)
         if (t < was) { const p = spout.getWorldPosition(new THREE.Vector3()); this.onDrip(p.x, p.z); }
         if (was < 0.6 && t >= 0.6) { const p = tSpout.getWorldPosition(new THREE.Vector3()); this.onDrip(p.x, p.z); }
+        if (was < 0.3 && t >= 0.3) { const p = jSpout.getWorldPosition(new THREE.Vector3()); this.onDrip(p.x, p.z); }
       }
       const fall = Math.max(0, t - 0.6) / 0.5;           // hangs, then falls
       drop.position.y = 0.97 - 0.95 * fall * fall;
       drop.scale.setScalar(t < 0.6 ? 0.6 + t / 1.5 : 1);
       const t2 = (t + 0.5) % 1.1, f2 = Math.max(0, t2 - 0.6) / 0.5;
       tDrop.position.y = 0.89 - 0.87 * f2 * f2;
+      const t3 = (t + 0.8) % 1.1, f3 = Math.max(0, t3 - 0.6) / 0.5;
+      jDrop.position.y = 0.97 - 0.95 * f3 * f3;
     },
   };
 }

@@ -1,0 +1,73 @@
+{
+ "minutes": 10.2,
+ "first": {
+  "thirsty": {
+   "min": 4.35,
+   "text": "Thirsty: you tire and slow down. Find clean water: the dripping standpipes at the painted junction and in the pump room (E)"
+  },
+  "hungry": {
+   "min": 5.52,
+   "text": "Hungry: you tire and slow down"
+  }
+ },
+ "samples": [
+  {
+   "min": 1,
+   "hunger": 68,
+   "thirst": 65
+  },
+  {
+   "min": 2,
+   "hunger": 64,
+   "thirst": 61
+  },
+  {
+   "min": 3,
+   "hunger": 60,
+   "thirst": 56
+  },
+  {
+   "min": 4,
+   "hunger": 56,
+   "thirst": 52
+  },
+  {
+   "min": 5,
+   "hunger": 52,
+   "thirst": 47
+  },
+  {
+   "min": 6,
+   "hunger": 48,
+   "thirst": 42
+  },
+  {
+   "min": 7,
+   "hunger": 44,
+   "thirst": 38
+  },
+  {
+   "min": 8,
+   "hunger": 40,
+   "thirst": 33
+  },
+  {
+   "min": 9,
+   "hunger": 36,
+   "thirst": 29
+  },
+  {
+   "min": 10,
+   "hunger": 32,
+   "thirst": 24
+  }
+ ],
+ "end": {
+  "hunger": 31,
+  "thirst": 23
+ },
+ "pace": {
+  "hunger": 1.2,
+  "thirst": 1.15
+ }
+}

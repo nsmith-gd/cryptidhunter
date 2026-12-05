@@ -1,0 +1,12 @@
+PASS no Hungry/Thirsty warning in the first 2 minutes; the first comes around the middle (3.5-6.5 min) {"thirsty":{"min":4.35,"text":"Thirsty: you tire and slow down. Find clean water: the dripping standpipes at the painted junction and in the pump room (E)"},"hungry":{"min":5.52,"text":"Hungry: you tire and slow down"}}
+PASS both warn before the 10 minutes are up {"thirsty":{"min":4.35,"text":"Thirsty: you tire and slow down. Find clean water: the dripping standpipes at the painted junction and in the pump room (E)"},"hungry":{"min":5.52,"text":"Hungry: you tire and slow down"}}
+PASS low by minute 10: thirst in the bottom band (25 or under), hunger close to it (32 or under) {"hunger":31,"thirst":23}
+PASS but not yet empty at 10 minutes (no health loss on a normal run) {"hunger":31,"thirst":23}
+PASS clean water at the junction: an "E ·" prompt, and drinking brings THIRST back {"prompt":"E · drink from the dripping standpipe (clean, cold)","before":39,"after":58,"toast":"You drink from the standpipe under the little caged bulb. Cold and clean. +20 THIRST back over 6 s. Drink as much as you like."}
+PASS clean water at the pumpRoom: an "E ·" prompt, and drinking brings THIRST back {"prompt":"E · drink from the dripping standpipe (clean, cold)","before":40,"after":59,"toast":"You drink from the standpipe under the little caged bulb. Cold and clean. +20 THIRST back over 6 s. Drink as much as you like."}
+PASS clean water at the grate: an "E ·" prompt, and drinking brings THIRST back {"prompt":"E · drink from the dripping tap (clean, cold)","before":34,"after":54,"toast":"You drink from the dripping tap. Cold and clean. +20 THIRST back over 6 s."}
+PASS the culvert is still too foul to drink {"prompt":"E · drink the culvert water","toast":"Too foul to drink: oily, stagnant culvert water. Find clean water: the standpipe in the pump room drips clean."}
+PASS the junction standpipe's little bulb only shows it (not a pool of light that eases fear or calls it) {"glowIsPool":false}
+PASS ?survival=fast: thirst runs out in about a minute and an empty reserve costs health, named "Parched" {"health":95,"emptyAt":37,"warn":"⚠ Parched: losing health. Find clean water: the standpipe at the painted junction, the pump room or the grate tap (E)","afterDrinking":{"thirst":88,"health":100,"healthRising":true}}
+PASS drinking stops it and health comes back {"thirst":88,"health":100,"healthRising":true}
+PASS no page errors []
