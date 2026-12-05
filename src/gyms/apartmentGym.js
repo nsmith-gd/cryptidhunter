@@ -8,6 +8,7 @@ import { installCrashGuard } from '../core/crashGuard.js';
 import { backToMenuLink } from '../menu.js';
 import { addBuildStamp } from '../buildStamp.js';
 import { colliderLines, resolveCircle } from '../apartment/roomColliders.js';
+import { demoCareer, useTargets, pickTarget, StationScreens } from '../apartment/stationUse.js';   // #315 E at a station
 
 // Spare room gym (#304): gyms/apartment.html. The Toronto spare room from the #303 board (apartmentLook.js:
 // 3.6 x 4.8 m, 2.6 m ceiling, desk lamp + sodium streetlight through the window) as a walkable greybox, posted
@@ -47,6 +48,13 @@ const parts = room.userData.parts, B = room.userData.bounds;
 // #313 Solid furniture: the footprints as wireframes (C toggles them).
 const colliderView = colliderLines(colliders); scene.add(colliderView);
 if (q.has('colliders')) colliderView.visible = true;
+
+// #315 Using the stations: look at the computer, the case board or the door from within 1.5 m and press E.
+// The gym plays a demo career (stationUse.js demoCareer): $250, one Pine Hollow trip behind you, Bigfoot documented.
+const career = demoCareer();
+const useAt = useTargets(stations, local);
+const screens = new StationScreens({ career, onClose: () => { keys.clear(); } });
+let aimed = null;
 
 // ---- floating labels: canvas sprites, emitter-matched so they land on their hex through the post ---------------
 const labels = new THREE.Group(); labels.name = 'station-labels'; scene.add(labels);
@@ -157,7 +165,7 @@ ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">3
 ${slider('ap-fog', 'Fog', 0, 0.1, 0.005)}<button id="ap-capture">Capture PNG</button> <a id="ap-dl" style="color:#5aa0ff"></a>`;
 const readEl = document.createElement('div'); readEl.id = 'ap-read';
 const help = document.createElement('div'); help.id = 'ap-help';
-help.textContent = '1-4 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
+help.textContent = 'E use the station you look at (computer, case board, door; Esc closes) · 1-4 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
 if (!clean) {
   document.body.append(panel, readEl, help, backToMenuLink({ href: '../' }));
   addBuildStamp({ corner: { left: '8px', bottom: '22px' } });
@@ -200,6 +208,8 @@ const keys = new Set();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
   const k = e.code;
+  if (screens.key(k)) { e.preventDefault(); return; }   // #315 a station's screen is open: Esc closes it, the room waits
+  if (k === 'KeyE' && aimed) { use(aimed.key); return; }
   if (/^Digit[1-4]$/.test(k)) { setCam(Number(k.slice(-1))); return; }
   if (k === 'KeyN') lighting.state.window = lighting.state.window === 'night' ? 'dusk' : 'night';
   else if (k === 'KeyP') state.pixel = !state.pixel;
@@ -209,7 +219,12 @@ addEventListener('keydown', (e) => {
   apply();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock?.());
+renderer.domElement.addEventListener('click', () => { if (!screens.open) renderer.domElement.requestPointerLock?.(); });
+/** Open a station's screen: the mouse comes back for the desktop, the board and the door's prep panel. */
+function use(key) {
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  keys.clear(); screens.show(key);
+}
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
   yaw -= e.movementX * 0.0022; pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.0022));
@@ -218,6 +233,7 @@ addEventListener('mousemove', (e) => {
 // ---- loop ----------------------------------------------------------------------------------------------------------
 const clock = new THREE.Clock();
 let fps = 60;
+const aimDir = new THREE.Vector3();
 const R = 0.25;   // body radius: the walls stop you this far off
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
@@ -229,6 +245,9 @@ function frame() {
     resolveCircle(pos, R, colliders, B);   // #313 slide along the furniture and the walls
   }
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  camera.updateMatrixWorld();
+  aimed = screens.open ? null : pickTarget(useAt, camera.position, camera.getWorldDirection(aimDir), pos);   // #315
+  screens.showPrompt(aimed);
   renderer.info.reset();
   pixels.frame(() => look.render(scene, camera));
   if (!clean) {
@@ -241,5 +260,5 @@ function frame() {
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__apt = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView,
+window.__apt = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView, career, screens, useAt, use, get aimed() { return aimed?.key ?? null; },
   get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get info() { return { ...renderer.info.render }; }, ready: true };
