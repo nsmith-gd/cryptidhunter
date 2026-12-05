@@ -187,8 +187,20 @@ export const BLUFF = {
   darkFear: 70,           // fear above this...
   darkTime: 45,           // s ...unlit, this long in a row: it comes out at you
   darkFrom: [7, 10],      // m: where it comes out to warn you, in sight of you
-  warn: 1.5,              // s of warning
-  warnFirst: 2.5,         // s of warning before your first photo
+  warn: 3,                // s of warning (#323: long enough to feel your fear climb while you stand there)
+  warnFirst: 3.5,         // s of warning before your first photo
+  // #323 Standing your ground escalates. While it rears up and you hold your ground, fear climbs warnFear per
+  // second (warnBeamMul times that with your beam on it), but never past warnFearCap from the warning alone. If
+  // you're still there when it charges, it connects: fear jumps to connectFear, and if you were already past
+  // faintEdge when it reared up it goes all the way to 100 (the fear faint). Back off, or torch off and into a lamp, and it breaks
+  // off; your fear eases by brokenRelief.
+  warnFear: 4,            // at least this per second; normally the climb is paced to reach warnFearCap as it charges
+  warnBeamMul: 1.5,
+  warnFearCap: 92,
+  connectFear: 96,        // the hit: on the brink of the fear faint...
+  faintEdge: 85,          // ...or over it (100) if you were already this afraid when it reared up
+  hitHold: 2.5,           // s the hit holds you on the brink before fear moves again
+  brokenRelief: 10,
   backAway: 1.5,          // m further from it than when the warning began counts as backing away
   chargeSpeed: 8,         // m/s
   pullUp: 1.8,            // m short of you where a charge stops
@@ -433,7 +445,7 @@ export function tunnelMonsterBrain(c) {
   };
   const warn = (trigger) => {
     c.agent.stop?.(); c.agent.path = null; c.mesh.visible = true;
-    c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger; c.warnFor = 0;
+    c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger; c.warnFor = 0; c.warnInLamp = !!c.playerInLight;
     c.setState('warn', trigger);
     log('bluff-warning', { trigger, distance: +c.playerDistance.toFixed(1), seconds: c.warnLeft, ignoredBefore: c.ignored });
     return RUN;
@@ -655,9 +667,10 @@ export function tunnelMonsterBrain(c) {
         // (any warning) or, when your beam set it off, put the torch out (or off it), and it slinks away.
         const backed = c.playerDistance >= c.warnFrom + B().backAway, beamed = (pc().beamLevel ?? 0) > 0;
         const dark = c.warnTrigger === 'your light' && !beamed;
-        if (backed || dark) {
+        const lamp = c.playerInLight && !c.torchOn && !c.warnInLamp;   // #323 torch off and back into a lamp after it reared up: whatever set it off
+        if (backed || dark || lamp) {
           c.heeded++;
-          log('bluff-broken', { why: backed ? 'you backed away' : 'light off', distance: +c.playerDistance.toFixed(1), heeded: c.heeded, after: +(c.warnFor ?? 0).toFixed(1) });
+          log('bluff-broken', { why: lamp ? 'into the lamp' : backed ? 'you backed away' : 'light off', distance: +c.playerDistance.toFixed(1), heeded: c.heeded, after: +(c.warnFor ?? 0).toFixed(1) });
           fleeHome('withdraw', 'warning heeded', T.rest[1]);
           return RUN;
         }
@@ -1168,6 +1181,7 @@ export class TunnelMonster {
     // #189 The lure: still, torch off, in a light pool.
     const pool = this.poolAt(p);
     this.playerInLight = !!pool;
+    ai.playerInLight = !!pool; ai.torchOn = !!s.flashlight?.on;   // #323 the warning breaks if you step into a lamp, torch off
     const v = s.player.velocity ?? { x: 0, z: 0 };
     const stillDark = Math.hypot(v.x, v.z) < T.stillSpeed && !s.flashlight?.on;
     this.stillTime = pool && stillDark ? this.stillTime + dt : 0;
