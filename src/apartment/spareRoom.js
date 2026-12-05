@@ -3,13 +3,18 @@
 // (stations.js) in place of the board's own desk, corkboard and shelf. One builder, so the gym and the
 // between-trips screen show the same room.
 //   buildSpareRoom() -> { room (THREE.Group: add it to a scene with the look kit's rig), stations
-//   ([{ n, name, sub, key, group, anchor }]), S5 (key -> station group), local(group, x, y, z) -> world point }
+//   ([{ n, name, sub, key, group, anchor }]), S5 (key -> station group), local(group, x, y, z) -> world point,
+//   colliders, bounds (#318: the whole apartment's outer walls), apt (apartmentRooms.js parts) }
+// #318 The spare room stays the workroom (computer, case board); its door is now an open doorway onto the hall, where
+// the shelf + packing table and the front door (coats, boots: still the departure station) are; the gear bench is in
+// the living room's corner.
 import * as THREE from 'three';
 import { LOOK, lookMaterial } from '../art/look.js';
 import { APARTMENT, buildSpareRoomCorner } from './apartmentLook.js';
 import { buildCaseBoard, buildComputerDesk, buildShelfAndPack, buildBench, buildDoor } from './stations.js';
 import { buildWallProps } from './wallProps.js';
 import { footprintOf, footprint } from './roomColliders.js';   // #313 solid furniture
+import { buildApartmentRooms, APT_LAYOUT } from './apartmentRooms.js';   // #318 the hall, the living room, the kitchenette
 
 const P = LOOK.palette;
 
@@ -21,15 +26,18 @@ export function buildSpareRoom() {
   // board's own desk, corkboard and shelf; its red anglepoise stays (it is the room's key light), so the computer
   // desk comes without a lamp of its own.
   for (const k of ['desk', 'board', 'shelf']) parts[k].visible = false;
+  if (parts.front) parts.front.visible = false;   // #318 replaced by a front wall with a doorway (apartmentRooms.js)
+  const apt = buildApartmentRooms(room);
   const S5 = { board: buildCaseBoard(), computer: buildComputerDesk({ lamp: false }), shelf: buildShelfAndPack(), bench: buildBench(), door: buildDoor() };
   const WALL = 0.06;   // the walls are 12 cm thick, centred on the room's bounds
   const A = APARTMENT.layout;   // #309 the 3.6 x 4.8 m room: each station has a clear 1 m or more in front of it
   const put = (g, x, z, ry) => { g.position.set(x, 0, z); g.rotation.y = ry; room.add(g); g.updateMatrixWorld(true); return g; };
   put(S5.board, A.deskX, B.z1 - WALL, Math.PI);                  // back wall, over the desk, at eye level
   put(S5.computer, A.deskX, B.z1 - WALL, Math.PI);               // back wall, under the board (the window is to its right)
-  put(S5.shelf, B.x0 + WALL, A.shelfZ, Math.PI / 2);              // left wall: the shelf unit, then the packing table towards the door
-  put(S5.bench, B.x1 - WALL, A.benchZ, -Math.PI / 2);              // right wall
-  put(S5.door, A.doorX, B.z0 + WALL, 0);                          // front wall: out to the hall
+  const Lt = APT_LAYOUT;   // #318
+  put(S5.shelf, Lt.shelfX, Lt.hall.z0 + WALL, 0);                    // the hall's south wall: the shelf unit and the packing table
+  put(S5.bench, Lt.benchX, Lt.living.z1 - WALL, Math.PI);            // the living room's corner by its window
+  put(S5.door, Lt.hall.x0 + WALL, Lt.frontDoorZ, Math.PI / 2);       // the hall's west wall: the front door, coats and boots
   room.add(buildWallProps(B, { window: parts.window }));   // #312 poster, calendar, clock, cables, sticky notes, radiator, rug
   const stations = [];
   const local = (g, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);
@@ -39,10 +47,8 @@ export function buildSpareRoom() {
   station(3, 'Shelf + packing table', 'store finds, pack the kit', 'shelf', local(S5.shelf, 0.05, 2.0, 0.3));
   station(4, 'Gear bench', 'charge, swap and load gear', 'bench', local(S5.bench, 0, 2.0, 0.3));
   station(5, 'Front door', 'head out: departure', 'door', local(S5.door, 0, 2.35, 0.15));
-  // The hall light under the door: a warm sliver on the floor (the door's own practical).
-  const hall = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.02), lookMaterial({ kind: 'emitter', color: P.sodiumDark.hex }));
-  hall.position.copy(local(S5.door, 0, 0.012, 0.03)); hall.rotation.x = -Math.PI / 2; room.add(hall);
-  const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.name = 'door:hall'; hallLight.position.copy(local(S5.door, 0, 0.1, 0.25)); room.add(hallLight);
+  // The hall's light through the open doorway (roomLights.js turns it into a warm wedge on the spare room's floor).
+  const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.name = 'door:hall'; hallLight.position.set(A.doorX, 0.1, B.z0 - 0.25); room.add(hallLight);
   // #313 What you can't walk through: the floor footprint of each standing station and large prop (the case board
   // hangs over the desk and the door is flush with its wall, so they need none).
   const ZB = B.z1 - WALL, RX = B.x1 - WALL, [wx0, wx1] = parts.window ? [parts.window.x0, parts.window.x1] : [0.55, 1.45];
@@ -52,7 +58,9 @@ export function buildSpareRoom() {
     footprintOf(S5.bench, 'gear bench'),
     footprint('radiator', RX - 0.16, RX, 0.2, 0.9, 0.75),                         // wallProps.js: 9 columns on the bench wall
     footprint('boxes under the window', wx0 - 0.15, wx1 - 0.05, ZB - 0.52, ZB, 0.72),  // apartmentLook.js: the taped boxes
+    ...apt.furniture, ...apt.walls,                                                  // #318 the other rooms and the walls between
   ];
   room.userData.colliders = colliders;
-  return { room, stations, S5, local, colliders };
+  room.userData.apartment = apt.bounds;
+  return { room, stations, S5, local, colliders, bounds: apt.bounds, apt };
 }
