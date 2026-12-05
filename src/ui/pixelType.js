@@ -1,12 +1,13 @@
 // #308 One type treatment for the hub screens (HOME · THE APARTMENT, the results sheet, the case board).
 // Three pixel fonts, all on an 8-px grid, drawn at 8 × the pixel unit so every glyph pixel lands on whole
 // screen pixels (look bible: "HUD and text are drawn at render resolution with a pixel font, or at an integer
-// multiple of it"). The pixel unit is one 360th of the screen height in device pixels, rounded: 3 at 1080p,
-// 2 at 720p, 4 at 1440p. It's set in CSS pixels (unit / devicePixelRatio) so Windows display scaling can't
+// multiple of it"). #316 raised it so body text reads at arm's length: one 280th of the screen height in device
+// pixels, rounded, never under 3: 4 at 1080p, 3 at 720p, 5 at 1440p. It's set in CSS pixels (unit / devicePixelRatio) so Windows display scaling can't
 // smear it.
-//   --pt-body   Tiny5          8u      body text (24 px at 1080p, 16 at 720p)
+//   --pt-body   Tiny5          8u      body text (32 px at 1080p, 24 at 720p)
 //   --pt-label  Silkscreen     8u      labels, small caps, dimmer colour
-//   --pt-head   Silkscreen B   8(u+1)  headings (32 px at 1080p, 24 at 720p)
+//   --pt-head   Silkscreen B   8(u+1)  headings (40 px at 1080p, 32 at 720p)
+//   --pt-big    Silkscreen B   8(u+2)  the one thing a card or panel is about: a target's name, your cash (48 / 40 px)
 //   --pt-num    Press Start 2P 8u      numbers: cash, credibility, prices, payout
 //   --pt-u      one pixel unit; spacing and line heights are whole multiples of it.
 
@@ -18,12 +19,12 @@ export const PIXEL_FONT = {
 };
 
 /** The pixel unit in device pixels for a screen of this height (device pixels). */
-export function pixelUnit(deviceHeight) { return Math.max(1, Math.round(deviceHeight / 360)); }
+export function pixelUnit(deviceHeight) { return Math.max(3, Math.round(deviceHeight / 280)); }
 
 /** The CSS custom properties for a window of `innerHeight` CSS px at `dpr`. */
 export function pixelTypeVars(innerHeight, dpr = 1) {
   const u = pixelUnit(innerHeight * dpr), px = (n) => `${+(n / dpr).toFixed(4)}px`;
-  return { '--pt-u': px(u), '--pt-body': px(8 * u), '--pt-label': px(8 * u), '--pt-num': px(8 * u), '--pt-head': px(8 * (u + 1)),
+  return { '--pt-u': px(u), '--pt-body': px(8 * u), '--pt-label': px(8 * u), '--pt-num': px(8 * u), '--pt-head': px(8 * (u + 1)), '--pt-big': px(8 * (u + 2)),
     '--pt-lh': px(12 * u), '--pt-lh-tight': px(10 * u) };
 }
 

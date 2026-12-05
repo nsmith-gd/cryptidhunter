@@ -8,8 +8,8 @@
 // list with its unlock rule; the door mounts hunt/expedition.js's prep panel. Pixel type from src/ui/pixelType.js.
 import * as THREE from 'three';
 import { Ledger, formatCAD } from '../economy/ledger.js';
-import { freshCamp, shopModel, buy } from '../l01/basecamp.js';
-import { MAP_CHOICES, TARGET_BY_MAP } from '../hunt/mapSelect.js';
+import { freshCamp, buy, renderShopRows, CAMP_CSS } from '../l01/basecamp.js';
+import { MAP_CHOICES, TARGET_BY_MAP, renderHuntCards, HUNT_CARDS_CSS } from '../hunt/mapSelect.js';
 import { unlockStatus } from '../research/dossier.js';
 import { Expedition, EXPEDITION } from '../hunt/expedition.js';
 import { CAMP, huntSummary } from '../hunt/camp.js';
@@ -76,6 +76,13 @@ const iconURL = (key) => {
   return c.toDataURL();
 };
 
+const STATION_316_CSS = `
+#st-use .st-hunts { border-width: var(--pt-u); padding: calc(var(--pt-u) * 2); }
+#st-use .st-hunts .hs-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--pt-u) * 120)), 1fr)); gap: calc(var(--pt-u) * 2); }
+#st-use .st-shop { background: #0c0b1e; color: #e0dcd0; padding: calc(var(--pt-u) * 2); font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; }
+#st-use .st-shop button { background: #f0b040; color: #3a2814; border: 0; padding: 0 calc(var(--pt-u) * 3); font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; cursor: pointer; }
+#st-use .st-shop .note { color: #f0b040; min-height: var(--pt-lh); }
+`;
 export const STATION_CSS = `
 #st-use { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: #0c0b1ef2;
   font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; color: #e0dcd0; }
@@ -145,7 +152,7 @@ export class StationScreens {
   constructor({ career, doc = document, onClose = () => {}, onLeave = null } = {}) {
     this.career = career; this.doc = doc; this.onClose = onClose; this.onLeave = onLeave;
     installPixelType(doc);
-    if (!doc.getElementById('station-use-css')) doc.head.append(Object.assign(doc.createElement('style'), { id: 'station-use-css', textContent: STATION_CSS }));
+    if (!doc.getElementById('station-use-css')) doc.head.append(Object.assign(doc.createElement('style'), { id: 'station-use-css', textContent: STATION_CSS + HUNT_CARDS_CSS + CAMP_CSS.slice(CAMP_CSS.indexOf('.camp-shop {'), CAMP_CSS.indexOf('#l01-camp #camp-note')) + STATION_316_CSS }));
     this.el = Object.assign(doc.createElement('div'), { id: 'st-use', className: 'hidden pt' });
     this.prompt = Object.assign(doc.createElement('div'), { id: 'st-prompt', className: 'hidden pt' });
     doc.body.append(this.el, this.prompt);
@@ -198,22 +205,15 @@ export class StationScreens {
       `<div class="icons">${icons}</div>${win}</div><i class="led"></i></div>`;
   }
 
+  // #316 The same hunt cards and shop rows as the start screen and the HOME panel (mapSelect.js, basecamp.js).
   app_hunts() {
     const s = this.career.state, ctx = { research: s.research, extractedFrom: s.extractedFrom ?? [], moneyCents: this.cash };
-    return `<small>Where to next. Unlocks follow your record: a good extraction and a documented target open the next ground.</small>` +
-      MAP_CHOICES.map((c) => {
-        const st = unlockStatus(c, ctx), here = s.map === c.id;
-        const act = !st.open ? `<span class="tag">LOCKED</span>` : here ? `<button class="here" data-map="${c.id}">NEXT TRIP</button>` : `<button data-map="${c.id}">PICK</button>`;
-        return `<div class="row${st.open ? '' : ' locked'}"><div><b>${esc(c.name)}</b> · target ${esc(c.target)}<br><small>${esc(c.blurb)}</small>${st.open ? '' : `<br><small class="why">Needs ${esc(st.reasons.join(' + '))}</small>`}</div>` +
-          `<span class="num">${c.tripCents ? formatCAD(c.tripCents) : formatCAD(EXPEDITION.tripCents)}</span>${act}</div>`;
-      }).join('');
+    return `<div class="hunt-screen st-hunts"><div class="hs-grid">${renderHuntCards({ current: s.map, ctx })}</div></div>`;
   }
 
   app_shop() {
-    return `<small>Paid from your base-camp cash. Supplies go in the pack for the next trip; gear is yours to keep.</small>` +
-      shopModel(this.career.state, this.cash).map((r) => `<div class="row${r.unlocked ? '' : ' locked'}"><div><b>${esc(r.name)}</b> <small>${r.kind === 'gear' ? 'gear' : `supply · you have ${r.have}`}</small><br><small>${esc(r.what)}</small></div>` +
-        `<span class="num">${formatCAD(r.cents)}</span>${r.canBuy ? `<button data-buy="${r.id}">BUY</button>` : `<small>${esc(r.why)}</small>`}</div>`).join('') +
-      `<div class="note" id="st-note">${esc(this.note ?? '')}</div>`;
+    return `<div class="st-shop"><ul class="camp-shop">${renderShopRows(this.career.state, this.cash)}</ul>` +
+      `<div class="note" id="st-note">${esc(this.note ?? '')}</div></div>`;
   }
 
   app_ledger() {
@@ -259,6 +259,7 @@ export class StationScreens {
       this.note = r.ok ? `Bought: ${r.item.name}. Cash now ${formatCAD(r.cash)}.` : `Can't buy: ${r.reason}.`;
       this.career.save(); this.render(); return;
     }
+    if (b.dataset.id && !b.disabled) { this.career.state.map = b.dataset.id; this.career.save(); this.render(); return; }
     if (b.dataset.map) { this.career.state.map = b.dataset.map; this.career.save(); this.render(); }
   }
 
