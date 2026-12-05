@@ -1,6 +1,7 @@
 import { gradeOf, GRADES } from '../evidence/quality.js';
 import { titlePhoto } from '../ui/titleArt.js';
 import { formatCAD } from '../economy/ledger.js';
+import { HUB_TYPE_CSS, HUB_SURFACES as S } from '../ui/hubType.js';   // #308 the hub screens' shared type
 
 // L01 set-up and debrief beats (GDD 11.2; task #164). The apartment side of the Cabbagetown attempt.
 //
@@ -73,14 +74,14 @@ export function renderDebrief(m, { via = 'the ladder', time = '' } = {}) {
   const D = L01_DEBRIEF, p = m.photo;
   const stars = (n) => '■'.repeat(n) + '□'.repeat(4 - n);
   const rows = [];
-  if (p) rows.push(`<tr><td>Creature photo · grade ${p.grade} ${p.gradeName} <span class="l01-grade">${stars(p.grade)}</span></td><td>${p.cents ? formatCAD(p.cents) : '$0'}</td></tr>`);
-  for (const t of m.traces) rows.push(`<tr><td>${t.label}</td><td>${formatCAD(t.cents)}</td></tr>`);
-  rows.push(`<tr class="l01-total"><td>Paid</td><td>${formatCAD(m.total)}</td></tr>`);
+  if (p) rows.push(`<tr><td>Creature photo · grade ${p.grade} ${p.gradeName} <span class="l01-grade">${stars(p.grade)}</span></td><td class="ht-num">${p.cents ? formatCAD(p.cents) : '$0'}</td></tr>`);
+  for (const t of m.traces) rows.push(`<tr><td>${t.label}</td><td class="ht-num">${formatCAD(t.cents)}</td></tr>`);
+  rows.push(`<tr class="l01-total"><td>Paid</td><td class="ht-num">${formatCAD(m.total)}</td></tr>`);
   return `<div class="l01-debrief">
-    <div class="l01-deb-where">THE CRIER'S OFFICE · next morning <small>(you came up ${via}${time ? `, ${time} underground` : ''})</small></div>
+    <div class="l01-deb-where ht-label">THE CRIER'S OFFICE · next morning <small>(you came up ${via}${time ? `, ${time} underground` : ''})</small></div>
     <div class="l01-deb-photo">${p?.thumb ? `<img src="${p.thumb}" alt="Your photo">` : `<div class="l01-deb-nophoto">${p ? 'your photo' : 'no photo'}</div>`}
       <div class="l01-deb-verdict"><b>${D.editor}</b>, editor, holds it up to the window.<br>“${m.verdict}”
-      ${p ? `<div class="l01-deb-grade">VERIFIED · grade ${p.grade} of 4 · ${p.gradeName}${p.accepted ? ' · Documented: the proof' : p.reason ? ` · ${p.reason}` : ''}</div>` : ''}</div></div>
+      ${p ? `<div class="l01-deb-grade ht-label">VERIFIED · grade ${p.grade} of 4 · ${p.gradeName}${p.accepted ? ' · Documented: the proof' : p.reason ? ` · ${p.reason}` : ''}</div>` : ''}</div></div>
     <table class="l01-deb-pay">${rows.join('')}</table>
     ${m.lead ? `<div class="l01-deb-lead"><b>THE LEAD</b> · “${m.lead.text}”<br>Next trip unlocked: <b>${m.lead.name}</b> (${m.lead.place}).</div>`
       : `<div class="l01-deb-retry"><b>NOT ACCEPTED</b> · “${m.retry.text}”<br>${m.retry.free === true ? 'Your next trip down the tunnels is free.' : m.retry.free === false ? 'The next trip down costs the usual fee.' : 'Head back down when you\'re ready.'} No new lead until she has a photo she can print.</div>`}
@@ -129,43 +130,61 @@ export const DEBRIEF_CSS = `
 .l01-deb-lead { border: 1px solid #8a7a4a; background: #2b2416; padding: 8px 10px; font: 13px Georgia, serif; line-height: 1.5; }
 .l01-deb-retry { border: 1px solid #8a4a3a; background: #2b1816; padding: 8px 10px; font: 13px Georgia, serif; line-height: 1.5; }
 
-/* #307 The results as a sheet on the apartment desk (the home screen's palette and monospace type): a wood
-   desk under a warm lamp pool in hard bands, the report sheet pinned with your photo, the money in a ledger. */
-.l01-screen.l01-desk { background-color: #3a2a1a; color: #e0dcd0;
+`;
+
+// #307 The results as a sheet on the apartment desk (the home screen's palette): a wood desk under a warm lamp pool in
+// hard bands, the report sheet pinned with your photo, the money in a ledger.
+// #308 The shared hub type (ui/hubType.js): Hub Pixel at whole-pixel sizes, the sheet square to the screen (a rotated
+// pixel font blurs), the paper surface's inks on the sheet, and everything under the sheet (go back down, go home,
+// the foot line) on a solid night panel instead of straight on the desk.
+const PA = S.paper.ink, CR = S.cream.ink, NI = S.night.ink, AM = S.amber;
+export const DESK_CSS = HUB_TYPE_CSS + `
+.l01-screen.l01-desk { background-color: #3a2a1a; color: ${NI.text};
   background-image:
     radial-gradient(ellipse 85% 85% at 34% 30%, transparent 0 58%, #141a4066 58% 74%, #141a40aa 74% 90%, #0c0b1ecc 90%),   /* the night past the lamp, in hard bands */
     radial-gradient(ellipse 50% 44% at 32% 26%, #f0b04040 0 34%, #c89a2033 34% 56%, #8a601028 56% 78%, transparent 78%),
     repeating-linear-gradient(180deg, transparent 0 46px, #3a2814 46px 48px),
     repeating-linear-gradient(90deg, #5a3a2a 0 14px, #6a4a28 14px 16px, #5a3a2a 16px 38px, #503426 38px 40px, #5a3a2a 40px 64px); }
-.l01-desk > div { max-width: min(760px, 94vw); }
-.l01-desk .l01-sheet { position: relative; background: #e0dcd0; color: #3a2814; padding: 18px 22px 14px; text-align: left; transform: rotate(-0.5deg);
-  box-shadow: 0 0 0 1px #c8a888, 8px 8px 0 #0c0b1e; border-bottom: 4px solid #c8a888;
-  background-image: repeating-linear-gradient(180deg, transparent 0 25px, #b0a8e044 25px 26px); }
-.l01-desk .l01-sheet::before { content: 'TRIP REPORT'; position: absolute; right: 14px; top: 10px; font: bold 11px monospace; letter-spacing: 3px; color: #8a6010; }
+.l01-desk > div { max-width: min(980px, 94vw); }
+.l01-desk .l01-sheet { position: relative; background: ${S.paper.panel}; color: ${PA.text}; padding: 20px 24px 16px; text-align: left;
+  box-shadow: 0 0 0 2px #c8a888, 8px 8px 0 #0c0b1e; border-bottom: 4px solid #c8a888; }
+.l01-desk .l01-sheet::before { content: 'TRIP REPORT'; position: absolute; right: 16px; top: 12px; color: ${PA.label}; letter-spacing: calc(var(--hp) * 2); }
 .l01-desk .l01-debrief { max-width: none; }
-.l01-desk .l01-deb-where { color: #6a4a28; font-weight: bold; padding-right: 110px; }
-.l01-desk .l01-deb-where small { font-weight: normal; color: #5a3a2a; }
-.l01-desk .l01-deb-photo img, .l01-desk .l01-deb-nophoto { border: 8px solid #fff2c0; border-bottom-width: 22px; box-shadow: 4px 4px 0 #3a2a1a; background: #141a40; color: #8a88a8; }
+.l01-desk .l01-debrief div, .l01-desk .l01-debrief td, .l01-desk .l01-deb-verdict, .l01-desk .l01-deb-lead, .l01-desk .l01-deb-retry, .l01-desk .l01-deb-where, .l01-desk .l01-deb-grade, .l01-desk .l01-deb-pay, .l01-desk .l01-deb-nophoto { font-size: calc(var(--hp) * 9); line-height: calc(var(--hp) * 12); font-family: inherit; }
+.l01-desk .l01-debrief td.ht-num { font-size: calc(var(--hp-big) * 9); line-height: calc(var(--hp-big) * 11); }
+.l01-desk .l01-deb-where { color: ${PA.label}; padding-right: calc(var(--hp) * 80); margin-bottom: 12px; }
+.l01-desk .l01-deb-where small { color: ${PA.dim}; letter-spacing: 0; text-transform: none; }
+.l01-desk .l01-deb-photo { gap: 18px; }
+.l01-desk .l01-deb-photo img, .l01-desk .l01-deb-nophoto { transform: none; border: 8px solid #fff2c0; border-bottom-width: 22px; box-shadow: 4px 4px 0 #3a2a1a; background: #141a40; color: ${S.tag.ink.text}; }
 .l01-desk .l01-deb-photo > :first-child { position: relative; }
-.l01-desk .l01-deb-verdict { font: 14px/1.55 monospace; color: #3a2814; }
-.l01-desk .l01-deb-verdict b { color: #0c0b1e; }
-.l01-desk .l01-deb-grade { color: #8a6010; }
-.l01-desk .l01-grade { color: #8a6010; }
-.l01-desk .l01-deb-pay { font: 14px monospace; color: #3a2814; }
-.l01-desk .l01-deb-pay td { border-bottom: 1px dashed #a07a48; }
+.l01-desk .l01-deb-verdict { color: ${PA.text}; }
+.l01-desk .l01-deb-verdict b { color: ${PA.head}; }
+.l01-desk .l01-deb-grade { margin-top: 10px; color: ${PA.label}; letter-spacing: var(--hp); }
+.l01-desk .l01-grade { color: ${PA.label}; letter-spacing: var(--hp); }
+.l01-desk .l01-deb-pay { margin: 14px 0 10px; width: 100%; border-collapse: collapse; color: ${PA.text}; }
+.l01-desk .l01-deb-pay td { padding: 4px 4px; border-bottom: 2px dashed #a07a48; vertical-align: bottom; }
+.l01-desk .l01-deb-pay td:last-child { text-align: right; }
+.l01-desk .l01-deb-pay td.ht-num, .l01-desk .l01-deb-pay td:last-child { color: ${PA.num}; }
 .l01-desk .l01-deb-pay .l01-total td { border-bottom: 2px solid #3a2814; }
+.l01-desk .l01-deb-pay .l01-total td:first-child { color: ${PA.head}; text-shadow: var(--hp) 0 0 currentColor; letter-spacing: var(--hp); }
 .l01-desk .l01-deb-ledger { margin-top: 0; }
-.l01-desk .l01-deb-ledger td:first-child { color: #5a3a2a; }
-.l01-desk .l01-deb-ledger .l01-close td { font-weight: bold; font-size: 16px; color: #0c0b1e; border-bottom: 3px double #3a2814; }
-.l01-desk .l01-deb-lead, .l01-desk .l01-deb-retry { font: 13px/1.5 monospace; background: transparent; color: #3a2814; padding: 8px 10px; }
-.l01-desk .l01-deb-lead { border: 2px solid #8a6010; box-shadow: inset 0 0 0 1px #c89a20; }
-.l01-desk .l01-deb-lead b:first-child { color: #8a6010; letter-spacing: 2px; }
-.l01-desk .l01-deb-retry { border: 2px solid #7a2018; transform: rotate(0.4deg); }
-.l01-desk .l01-deb-retry b:first-child { color: #7a2018; letter-spacing: 2px; }
-.l01-desk .l01-desk-actions { margin-top: 18px; }
-.l01-desk #l01-to-camp { font: bold 15px monospace !important; padding: 9px 18px !important; background: #f0b040 !important; color: #3a2814 !important; border: 1px solid #8a6010 !important; box-shadow: 4px 4px 0 #0c0b1e; letter-spacing: 1px; }
+.l01-desk .l01-deb-ledger td:first-child { color: ${PA.dim}; }
+.l01-desk .l01-deb-ledger td:last-child, .l01-desk .l01-deb-ledger td:last-child b { font-size: calc(var(--hp-big) * 9); line-height: calc(var(--hp-big) * 11); color: ${PA.num}; }
+.l01-desk .l01-deb-ledger .l01-close td { color: ${PA.head}; border-bottom: 4px double #3a2814; }
+.l01-desk .l01-deb-ledger .l01-close td b { text-shadow: none; letter-spacing: 0; }
+.l01-desk .l01-deb-lead, .l01-desk .l01-deb-retry { background: transparent; color: ${PA.text}; padding: 10px 12px; }
+.l01-desk .l01-deb-lead { border: 2px solid #8a6010; box-shadow: inset 0 0 0 2px #c89a20; }
+.l01-desk .l01-deb-lead b { color: ${PA.head}; }
+.l01-desk .l01-deb-lead b:first-child { color: ${PA.label}; letter-spacing: calc(var(--hp) * 2); }
+.l01-desk .l01-deb-retry { border: 2px solid #7a2018; transform: none; }
+.l01-desk .l01-deb-retry b:first-child { color: ${PA.alert}; letter-spacing: calc(var(--hp) * 2); }
+.l01-desk .l01-desk-actions { margin-top: 18px; padding: 14px 18px; background: ${S.night.panel}; border: 2px solid #8a6010; box-shadow: 4px 4px 0 #0c0b1e; color: ${NI.text}; }
+.l01-desk .l01-desk-actions b { color: ${NI.num}; }
+.l01-desk .l01-desk-actions small { color: ${NI.dim}; }
+.l01-desk #l01-to-camp { font-size: calc(var(--hp) * 9) !important; line-height: calc(var(--hp) * 12) !important; font-family: inherit !important; padding: 8px 18px !important; background: ${AM.panel} !important; color: ${AM.ink.text} !important; border: 2px solid #8a6010 !important; box-shadow: 4px 4px 0 #0c0b1e; }
 .l01-desk #l01-to-camp:hover, .l01-desk #l01-to-camp:focus { outline: 2px solid #fff2c0; }
-.l01-desk #l01-try-again { color: #f0b040 !important; }
-.l01-desk .l01-desk-foot { display: inline-block; margin-top: 10px; padding: 3px 10px; background: #0c0b1ecc; color: #c8a888; }
-.l01-desk .l01-desk-foot a { color: #b0a8e0 !important; }
+.l01-desk #l01-try-again { color: ${NI.head} !important; }
+.l01-desk .l01-desk-foot { display: inline-block; margin-top: 12px; padding: 4px 12px; background: ${S.night.panel}; color: ${NI.meta}; }
+.l01-desk .l01-desk-foot b { color: ${NI.meta}; }
+.l01-desk .l01-desk-foot a { color: ${NI.dim} !important; }
 `;

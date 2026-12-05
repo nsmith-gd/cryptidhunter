@@ -15,6 +15,7 @@
 // (career.s.camp): the real save in the game, the session fixture in ?play and ?gym.
 
 import { formatCAD } from '../economy/ledger.js';
+import { HUB_TYPE_CSS, HUB_SURFACES as S } from '../ui/hubType.js';   // #308 the hub screens' shared type
 
 export const CAMP_ITEMS = Object.freeze([
   { id: 'A01', key: 'lunch', name: 'Packed lunch', kind: 'supply', cents: 800, unlock: 'L01', max: 3,
@@ -133,43 +134,50 @@ export function packedLine(lo) {
 export function renderCamp({ state, cash, note = '', goLabel = 'Go back down', credibility = null }) {
   const rows = shopModel(state, cash).map((r) => `<tr class="${r.unlocked ? '' : 'locked'}">` +
     `<td><b>${r.name}</b> <small>${r.kind === 'gear' ? 'gear, kept' : 'supply'}</small><br><small>${r.what}</small></td>` +
-    `<td class="n">${formatCAD(r.cents)}</td><td class="n">${r.kind === 'gear' ? '' : `×${r.have}`}</td>` +
+    `<td class="n ht-num">${formatCAD(r.cents)}</td><td class="n">${r.kind === 'gear' ? '' : `×${r.have}`}</td>` +
     `<td>${r.canBuy ? `<button data-buy="${r.id}">Buy</button>` : `<small>${r.why}</small>`}</td></tr>`).join('');
   const lo = loadout(state), c = campOf(state);
   const next = [c.stock.lunch ? `${c.stock.lunch} extra packed lunch${c.stock.lunch > 1 ? 'es' : ''}` : '', c.stock.snack ? `${c.stock.snack} trail snack${c.stock.snack > 1 ? 's' : ''}` : '',
     lo.dryChanges > 1 ? 'spare dry clothes' : '', lo.waterResist ? 'hiking boots' : ''].filter(Boolean);
-  return `<div class="camp"><div class="camp-head"><b class="t">HOME · THE APARTMENT</b>` +
+  return `<div class="camp hub-type"><div class="camp-head"><b class="t ht-head">HOME · THE APARTMENT</b>` +
     `<i>Your spare room in Toronto: a desk, a shelf, hand-me-down gear.</i>` +
-    `<div class="camp-nums">Cash <b id="camp-cash">${formatCAD(cash)}</b>${credibility == null ? '' : ` <span class="sep">·</span> Credibility <b id="camp-cred">${credibility}</b>`}</div></div>` +
-    `<div class="camp-st"><div class="camp-sth">COMPUTER · SHOP</div><table class="camp-shop">${rows}</table></div>` +
-    `<div class="camp-st"><div class="camp-sth">SHELF · PACK</div><small>Next trip you'll take the starter kit${next.length ? ` plus: <b>${next.join(', ')}</b>` : ''}.</small></div>` +
+    `<div class="camp-nums">Cash <b id="camp-cash" class="ht-num">${formatCAD(cash)}</b>${credibility == null ? '' : ` <span class="sep">·</span> Credibility <b id="camp-cred" class="ht-num">${credibility}</b>`}</div></div>` +
+    `<div class="camp-st"><div class="camp-sth ht-label">COMPUTER · SHOP</div><table class="camp-shop">${rows}</table></div>` +
+    `<div class="camp-st"><div class="camp-sth ht-label">SHELF · PACK</div><small>Next trip you'll take the starter kit${next.length ? ` plus: <b>${next.join(', ')}</b>` : ''}.</small></div>` +
     `${note ? `<div id="camp-note">${note}</div>` : '<div id="camp-note"></div>'}` +
-    `<button id="camp-go"><span class="camp-btn-st">DOOR ·</span> ${goLabel}</button></div>`;
+    `<button id="camp-go"><span class="camp-btn-st ht-label">DOOR ·</span> ${goLabel}</button></div>`;
 }
 
 // #306 The board palette: night floor panel over the room, sodium-dark frame, practical-warm heads, birch-bark text,
 // signal red kept off it (the bible saves red for gear and clues). Sits in the right third so the room shows.
-export const CAMP_CSS = `
+// #308 The shared hub type (ui/hubType.js): Hub Pixel at whole-pixel sizes, every line on the solid night panel, and
+// only the night/button/go surfaces' inks (each 4.5:1 or better against its panel). Locked rows dim their ink rather
+// than fading the row (a faded row would fall under 4.5:1).
+const N = S.night.ink, BT = S.button, GO = S.go;
+export const CAMP_CSS = HUB_TYPE_CSS + `
 #l01-camp { background: transparent; justify-content: flex-end; z-index: 6; }
-#l01-camp .camp { max-width: min(560px, 44vw); margin: auto 4vw auto auto; text-align: left; background: rgba(12, 11, 30, 0.86); border: 2px solid #8a6010; box-shadow: inset 0 0 0 1px #3a2a1a, 4px 4px 0 #0c0b1e; padding: 14px 18px 18px; color: #e0dcd0; font-size: 0.82em; line-height: 1.45; }
-#l01-camp .camp-head { border-bottom: 1px solid #3a2a1a; padding-bottom: 8px; margin-bottom: 4px; }
-#l01-camp .camp-head b.t { display: block; color: #f0b040; font-size: 1.35em; letter-spacing: 3px; }
-#l01-camp .camp-head i { display: block; color: #8a88a8; font-size: 0.9em; }
-#l01-camp .camp-nums { margin-top: 6px; color: #c8a888; }
-#l01-camp .camp-nums b { color: #e0dcd0; font-variant-numeric: tabular-nums; }
-#l01-camp .camp-nums .sep { color: #5a5ab0; padding: 0 6px; }
-#l01-camp .camp-st { margin-top: 10px; }
-#l01-camp .camp-sth { color: #c89a20; font-weight: bold; letter-spacing: 2px; font-size: 0.85em; border-left: 3px solid #c89a20; padding-left: 6px; margin-bottom: 2px; }
+#l01-camp .camp { width: min(760px, 52vw); max-width: none; margin: auto 3vw auto auto; text-align: left; background: ${S.night.panel}; border: 2px solid #8a6010; box-shadow: inset 0 0 0 2px #3a2a1a, 4px 4px 0 #0c0b1e; padding: 16px 20px 20px; color: ${N.text}; }
+#l01-camp .camp-head { border-bottom: 2px solid #3a2a1a; padding-bottom: 10px; margin-bottom: 4px; }
+#l01-camp .camp-head b.t { display: block; color: ${N.head}; }
+#l01-camp .camp-head i { display: block; color: ${N.dim}; }
+#l01-camp .camp-nums { margin-top: 8px; color: ${N.meta}; }
+#l01-camp .camp-nums b { color: ${N.num}; }
+#l01-camp .camp-nums .sep { color: ${N.cold}; padding: 0 8px; }
+#l01-camp .camp-st { margin-top: 14px; }
+#l01-camp .camp-sth { color: ${N.label}; border-left: 4px solid #c89a20; padding-left: 8px; margin-bottom: 4px; }
 #l01-camp table.camp-shop { width: 100%; margin: 2px 0; border-collapse: collapse; text-align: left; }
-#l01-camp table.camp-shop td { padding: 5px 6px; border-top: 1px solid #2a1a6a; vertical-align: top; }
-#l01-camp table.camp-shop td.n { white-space: nowrap; color: #c8a888; }
-#l01-camp table.camp-shop small { color: #8a88a8; }
-#l01-camp tr.locked { opacity: 0.5; }
-#l01-camp button { font: inherit; background: #141a40; color: #e0dcd0; border: 1px solid #5a5ab0; padding: 3px 12px; cursor: pointer; }
-#l01-camp button:hover { background: #1f3590; border-color: #8090d0; }
-#l01-camp button#camp-go { display: block; width: 100%; margin-top: 12px; font-size: 1.05em; padding: 7px 14px; background: #3a2a1a; border: 2px solid #c89a20; color: #fff2c0; text-align: left; }
-#l01-camp button#camp-go:hover { background: #6a4a28; }
-#l01-camp .camp-btn-st { color: #f0b040; font-weight: bold; letter-spacing: 2px; }
-#l01-camp #camp-note { color: #f0b040; min-height: 1.4em; margin-top: 6px; }
-@media (max-aspect-ratio: 4/3) { #l01-camp .camp { max-width: 92vw; margin: auto; } }
+#l01-camp table.camp-shop td { padding: 6px 6px; border-top: 2px solid #2a1a6a; vertical-align: top; }
+#l01-camp table.camp-shop td.n { white-space: nowrap; color: ${N.meta}; }
+#l01-camp table.camp-shop td.ht-num { color: ${N.num}; }
+#l01-camp table.camp-shop small { color: ${N.dim}; }
+#l01-camp tr.locked td, #l01-camp tr.locked b, #l01-camp tr.locked small, #l01-camp tr.locked td.ht-num { color: ${N.dim}; text-shadow: none; }
+#l01-camp tr.locked b { letter-spacing: 0; }
+#l01-camp button { background: ${BT.panel}; color: ${BT.ink.text}; border: 2px solid #5a5ab0; padding: 2px 12px; cursor: pointer; }
+#l01-camp button:hover { background: ${S.buttonHover.panel}; border-color: #8090d0; color: ${S.buttonHover.ink.hover}; }
+#l01-camp button#camp-go { display: block; width: 100%; margin-top: 14px; padding: 8px 14px; background: ${GO.panel}; border: 2px solid #c89a20; color: ${GO.ink.text}; text-align: left; }
+#l01-camp button#camp-go:hover { background: #3a2a1a; border-color: #f0b040; }
+#l01-camp .camp-btn-st { color: ${GO.ink.head}; }
+#l01-camp #camp-note { color: ${N.head}; min-height: calc(var(--hp) * 12); margin-top: 8px; }
+@media (max-height: 800px) { #l01-camp .camp { padding: 10px 16px 12px; } #l01-camp .camp-st { margin-top: 8px; } #l01-camp table.camp-shop td { padding: 3px 6px; } #l01-camp button#camp-go { margin-top: 8px; padding: 5px 12px; } }
+@media (max-aspect-ratio: 4/3) { #l01-camp .camp { width: auto; max-width: 92vw; margin: auto; } }
 `;

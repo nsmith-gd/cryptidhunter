@@ -94,7 +94,7 @@ addEventListener('unhandledrejection', (e) => crash(e.reason ?? 'Unhandled promi
 const CRASH_AT = new URLSearchParams(location.search).has('crash') ? Number(new URLSearchParams(location.search).get('crash')) || 10 : null;
 import { CAMP_CSS, renderCamp, buy as campBuy, packForTrip, unpack, packedLine } from './basecamp.js';   // the apartment between trips (#88)
 import { mountRoomBackdrop } from '../apartment/roomBackdrop.js';   // #306 the spare room behind the home screen
-import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
+import { debriefModel, renderDebrief, blurrySighting, DEBRIEF_CSS, DESK_CSS, L01_DEBRIEF } from './debrief.js';   // set-up and debrief beats (#164)
 import { showPremise, renderPremise, PREMISE, PREMISE_CSS } from './premise.js';
 import { resumeSpot, placeName, RESUME, THREAT_STATES } from './resume.js';   // #252 Continue puts you back where you were   // the New Career premise cards (#177)
 import { Fauna } from './fauna.js';   // rats and bats (#243)
@@ -679,7 +679,7 @@ css.textContent = `
 #l01-notes { position: fixed; right: 12px; top: 40px; font: bold clamp(15px, 1.6vh, 30px) monospace; color: #e0dcd0; background: rgba(12, 11, 30, 0.9); padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
 #l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
-css.textContent += DEBRIEF_CSS + CAMP_CSS + PREMISE_CSS;
+css.textContent += DEBRIEF_CSS + DESK_CSS + CAMP_CSS + PREMISE_CSS;
 document.head.append(css);
 const el = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; document.body.append(e); return e; };
 const hud = el('l01-hud'), warnEl = el('l01-warn'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), packEl = el('l01-pack'), notesEl = el('l01-notes');
@@ -992,7 +992,7 @@ function showDebrief(view) {
   // #307 The results as a sheet on the apartment desk: the editor's verdict and pay, then the trip's own ledger
   // (paid, the trip cost, the cash you close on) on the same sheet; going home or back down sits on the desk below.
   endScreen.classList.add('l01-desk');
-  endScreen.innerHTML = `<div><div class="l01-sheet">${renderDebrief(view.debrief, { via: view.via, time: view.time })}` +
+  endScreen.innerHTML = `<div class="hub-type"><div class="l01-sheet">${renderDebrief(view.debrief, { via: view.via, time: view.time })}` +
     `<table class="l01-deb-pay l01-deb-ledger"><tr><td>Trip cost</td><td>${formatCAD(-view.expense)}</td></tr>` +
     `<tr class="l01-close"><td>Cash now</td><td><b id="l01-cash-now">${formatCAD(view.cash)}</b></td></tr></table></div>` +
     `<div class="l01-desk-actions">${retryLine}${homeLine}<br>` +
