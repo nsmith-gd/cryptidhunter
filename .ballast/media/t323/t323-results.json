@@ -1,0 +1,96 @@
+{
+ "results": [
+  {
+   "name": "A: beam held on it up close: it rears up",
+   "ok": true,
+   "s": {
+    "t": 1.13,
+    "state": "warn",
+    "fearAtRearUp": 70,
+    "toast": "Your beam is full in its face. It rears up, breathing hard, eyes blazing. It hates the light up close. Kill your flashlight or back off. Stand your ground and it charges. For the photo, lure it into a lamp you control."
+   }
+  },
+  {
+   "name": "A: the first rear-up states the rule (light up close provokes it; lure it into a lamp for the photo)",
+   "ok": true,
+   "s": "Your beam is full in its face. It rears up, breathing hard, eyes blazing. It hates the light up close. Kill your flashlight or back off. Stand your ground and it charges. For the photo, lure it into a lamp you control."
+  },
+  {
+   "name": "A: standing your ground, fear keeps climbing every half second of the rear-up",
+   "ok": true,
+   "s": {
+    "climb": [
+     73,
+     76,
+     80,
+     83,
+     86,
+     89,
+     92
+    ]
+   }
+  },
+  {
+   "name": "A: still there when it charges: it connects, fear 95+ and held on the brink (not over it)",
+   "ok": true,
+   "s": {
+    "before": 92,
+    "after": 96,
+    "onBrink": 96,
+    "why": "it charged you",
+    "charged": 1,
+    "toast": "It slams up an arm's length short and roars in your face. Your flashlight goes dark and your head swims: you're close to fainting. Next time, back off."
+   }
+  },
+  {
+   "name": "B: already terrified when it reared up, stayed through it: the hit takes fear to 100 (the fear faint)",
+   "ok": true,
+   "s": {
+    "atWarn": 98,
+    "atCharge": 98,
+    "after": 100
+   }
+  },
+  {
+   "name": "C: back off during the rear-up: it breaks off, no charge, and your fear eases",
+   "ok": true,
+   "s": {
+    "moved": true,
+    "peak": 66,
+    "after": 56,
+    "later": 50,
+    "broken": {
+     "t": 16.58,
+     "type": "bluff-broken",
+     "why": "you backed away",
+     "distance": 10.4,
+     "heeded": 1,
+     "after": 1
+    },
+    "newCharges": 0
+   }
+  },
+  {
+   "name": "D: flashlight off, back into a lamp: it breaks off, no charge",
+   "ok": true,
+   "s": {
+    "pool": "lamp",
+    "broken": {
+     "t": 21.27,
+     "type": "bluff-broken",
+     "why": "into the lamp",
+     "distance": 7.3,
+     "heeded": 2,
+     "after": 0.5
+    },
+    "newCharges": 0,
+    "fear": 32
+   }
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "s": []
+  }
+ ]
+}
