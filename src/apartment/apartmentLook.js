@@ -112,11 +112,11 @@ export function buildSpareRoomCorner() {
   // scuffs, so the camera stands inside it and only the room's own lights reach in.
   const D = APARTMENT.room.depth, zc = ZW - D / 2;
   for (const sx of [-1, 1]) { const sw = chunky(0.12, H, D, wallMat(D, H), 0.004); sw.position.set(sx * W / 2, H / 2, zc); g.add(sw); }
-  const front = chunky(W, H, 0.12, wallMat(W, H), 0.004); front.position.set(0, H / 2, ZW - D); g.add(front);
+  const front = chunky(W, H, 0.12, wallMat(W, H), 0.004); front.position.set(0, H / 2, ZW - D); front.name = 'wall:front'; g.add(front);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), lookMaterial({ color: '#8a7a78', map: tex(T.laminate, W, D) }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.001, zc); floor.receiveShadow = true; g.add(floor);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), lookMaterial({ color: '#ffffff', map: tex(T.drywall, W, D) }));
-  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, zc); g.add(ceil);
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, zc); ceil.name = 'ceiling'; g.add(ceil);
   const skirtMat = lookMaterial({ color: '#8a7068' });
   for (const [w, d, x, z] of [[W, 0.02, 0, ZW - 0.07], [0.02, D, -W / 2 + 0.07, zc], [0.02, D, W / 2 - 0.07, zc]]) { const k = chunky(w, 0.09, d, skirtMat, 0.004); k.position.set(x, 0.045, z); g.add(k); }
   // Window: frame (white painted wood, bevelled), glass showing the night sky band, a sash bar.
@@ -196,7 +196,7 @@ export function buildSpareRoomCorner() {
   shaft.position.set((wx0 + wx1) / 2, (sill + head) / 2, ZW - 0.02);
   shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); shaft.rotateY(Math.PI / 4); g.add(shaft);
   g.userData.lights = { lamp: lampLight, street, spill, sky };
-  g.userData.parts = { glass, view, curtain, cone, shaft, desk, shelf, board, lamp, window: { x0: wx0, x1: wx1, sill, head, z: ZW } };   // #304 the gym's handles
+  g.userData.parts = { glass, view, curtain, cone, shaft, desk, shelf, board, lamp, front, window: { x0: wx0, x1: wx1, sill, head, z: ZW } };   // #304 the gym's handles
   g.userData.bounds = { x0: -W / 2, x1: W / 2, z0: ZW - D, z1: ZW };
   return g;
 }

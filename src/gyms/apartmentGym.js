@@ -16,7 +16,7 @@ import { demoCareer, useTargets, pickTarget, StationScreens } from '../apartment
 // Five stations as plain blockouts, each with a floating label: 1 case board (wall), 2 desk + computer,
 // 3 storage shelf + packing table, 4 gear bench, 5 front door (departure).
 // Panel: lighting (#311: presets night / late night / dawn, warm-cold balance, each light's intensity and colour),
-// window night/dusk, exposure, pixel rows, fog, camera presets 1-4.
+// window night/dusk, exposure, pixel rows, fog, camera presets 1-8 (#318: 5-8 the hall, living room, kitchenette).
 // ?clean hides the HUD (labels stay: they are the greybox), ?nolabels hides the labels, ?cam=N picks a camera,
 // ?preset=night|late-night|dawn picks a lighting preset (night is the default, as on the home screen).
 // Click to look, WASD to walk (Shift: faster); the room's walls stop you.
@@ -40,11 +40,11 @@ scene.fog = new THREE.FogExp2(APARTMENT.fog.color, APARTMENT.fog.density);
 scene.background = new THREE.Color(APARTMENT.fog.color);
 
 // #306 The room and its five stations are built once in src/apartment/spareRoom.js (shared with the home screen).
-const { room, stations, S5, local, colliders } = buildSpareRoom();
+const { room, stations, S5, local, colliders, bounds } = buildSpareRoom();   // #318 bounds: the whole apartment
 scene.add(room);
 const presetQ = (q.get('preset') || 'night').replace(/-/g, ' ');
 const lighting = setupRoomLighting(room, { hemi: rig.hemi, preset: ROOM_PRESETS[presetQ] ? presetQ : 'night' });
-const parts = room.userData.parts, B = room.userData.bounds;
+const parts = room.userData.parts, B = bounds ?? room.userData.bounds;
 // #313 Solid furniture: the footprints as wireframes (C toggles them).
 const colliderView = colliderLines(colliders); scene.add(colliderView);
 if (q.has('colliders')) colliderView.visible = true;
@@ -106,7 +106,12 @@ const CAMS = {
   1: { name: '1 · Doorway: the whole room', at: [0.75, -3.15], look: [-0.45, 1.3, 1.0] },
   2: { name: '2 · Desk + case board', at: [-0.3, -0.65], look: [-0.75, 1.3, 1.05] },
   3: { name: '3 · Shelf + packing table', at: [0.85, -2.2], look: [-1.75, 0.95, -0.6] },
-  4: { name: '4 · Gear bench + front door', at: [-0.75, -0.35], look: [1.25, 0.9, -2.7] },
+  4: { name: '4 · Spare room from the desk: the doorway', at: [-0.75, -0.35], look: [1.25, 0.9, -2.7] },
+  // #318 the rest of the apartment
+  5: { name: '5 · Hall: to the front door', at: [3.6, -4.6], look: [-1.8, 1.1, -4.85] },
+  6: { name: '6 · Living room: bench, TV, window', at: [5.6, -3.0], look: [2.6, 1.0, 0.3] },
+  7: { name: '7 · Kitchenette + couch', at: [2.6, 0.2], look: [6.4, 1.0, -2.6] },
+  8: { name: '8 · Hall from the front door', at: [-1.2, -4.6], look: [6.4, 1.2, -4.4] },
 };
 let yaw = 0, pitch = 0;
 const pos = new THREE.Vector3();
@@ -147,10 +152,10 @@ css.textContent = `
 #ap-help { position: fixed; left: 10px; bottom: 40px; color: #8a88a8; font: 11px monospace; pointer-events: none; z-index: 3; }`;
 document.head.append(css);
 const panel = document.createElement('div'); panel.id = 'ap-panel';
-const LIGHT_MAX = { lamp: 30, bench: 20, lantern: 4, crt: 8, street: 40, hall: 8, window: 3, rim: 15, ambient: 2.5 };
+const LIGHT_MAX = { lamp: 30, bench: 20, lantern: 4, crt: 8, street: 40, hall: 8, window: 3, rim: 15, ambient: 2.5, hallCeil: 12, fridge: 5, tv: 8 };
 const slider = (id, label, min, max, step) => `${label} <input id="${id}" type="range" min="${min}" max="${max}" step="${step}"> <span id="${id}-v"></span><br>`;
 panel.innerHTML = `<b>SPARE ROOM GYM</b> (#304 greybox, #305 stations)<br>
-Camera <button data-cam="1">1</button><button data-cam="2">2</button><button data-cam="3">3</button><button data-cam="4">4</button><br>
+Camera ${Object.keys(CAMS).map((n) => `<button data-cam="${n}">${n}</button>`).join('')}<br>
 Walk up to (1.5 m) ${stations.map((s) => `<button data-near="${s.key}">${s.n}</button>`).join('')}<br>
 Colliders <button data-colliders="1">show (C)</button><br>
 <b>Lighting</b> ${Object.keys(ROOM_PRESETS).map((k) => `<button data-preset="${k}">${k}</button>`).join('')}<br>
@@ -163,7 +168,7 @@ ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">3
 ${slider('ap-fog', 'Fog', 0, 0.1, 0.005)}<button id="ap-capture">Capture PNG</button> <a id="ap-dl" style="color:#5aa0ff"></a>`;
 const readEl = document.createElement('div'); readEl.id = 'ap-read';
 const help = document.createElement('div'); help.id = 'ap-help';
-help.textContent = 'E use the station you look at (computer, case board, door; Esc closes) · 1-4 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
+help.textContent = 'E use the station you look at (computer, case board, door; Esc closes) · 1-8 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
 if (!clean) {
   document.body.append(panel, readEl, help, backToMenuLink({ href: '../' }));
   addBuildStamp({ corner: { left: '8px', bottom: '22px' } });
@@ -208,7 +213,7 @@ addEventListener('keydown', (e) => {
   const k = e.code;
   if (screens.key(k)) { e.preventDefault(); return; }   // #315 a station's screen is open: Esc closes it, the room waits
   if (k === 'KeyE' && aimed) { use(aimed.key); return; }
-  if (/^Digit[1-4]$/.test(k)) { setCam(Number(k.slice(-1))); return; }
+  if (/^Digit[1-8]$/.test(k)) { setCam(Number(k.slice(-1))); return; }
   if (k === 'KeyN') lighting.state.window = lighting.state.window === 'night' ? 'dusk' : 'night';
   else if (k === 'KeyP') state.pixel = !state.pixel;
   else if (k === 'KeyL') labels.visible = !labels.visible;
@@ -242,7 +247,7 @@ function frame() {
     pos.x += (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) * walk * dt; pos.z += (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) * walk * dt;
     resolveCircle(pos, R, colliders, B);   // #313 slide along the furniture and the walls
   }
-  parts.view.userData.update?.(clock.elapsedTime);   // #317 the street's life: the sign, the TV, a passing car
+  parts.view.userData.update?.(clock.elapsedTime); lighting.tick?.(clock.elapsedTime);   // #318 the TV flickers   // #317 the street's life: the sign, the TV, a passing car
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
   aimed = screens.open ? null : pickTarget(useAt, camera.position, camera.getWorldDirection(aimDir), pos);   // #315

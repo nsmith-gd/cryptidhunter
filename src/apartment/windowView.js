@@ -426,13 +426,14 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   // ---- near: the porch roof under the window, its gutter, the porch's own corner post -------------------------------
   const shTex = shingleTexture().clone(); shTex.repeat.set(4, 2); shTex.needsUpdate = true;
   const roofLen = Math.hypot(D.porchEnd - 0.12, 0.75), tilt = Math.atan2(0.75, D.porchEnd - 0.12);
-  const porch = new THREE.Mesh(new THREE.PlaneGeometry(6.4, roofLen), painted(shTex)); porch.name = 'view:porch-roof'; porch.material.side = THREE.DoubleSide;
-  porch.rotation.x = -Math.PI / 2 + tilt; porch.position.set(cx + 0.4, PORCH_TOP - 0.375, Z(0.12 + (D.porchEnd - 0.12) / 2)); g.add(porch);
-  b.near.add(box(6.5, 0.14, 0.14), { front: '#3a3050', top: '#4a3a5a', side: '#2a2240' }, at(cx + 0.4, PORCH_TOP - 0.83, Z(D.porchEnd + 0.04)));   // the gutter
-  b.near.add(box(0.1, 3.0, 0.1), '#241c3a', at(cx + 3.55, PORCH_TOP - 2.3, Z(D.porchEnd + 0.1)));   // its downpipe
+  const porch = new THREE.Mesh(new THREE.PlaneGeometry(9.2, roofLen),   // #318 wide enough to sit under both windows
+  painted(shTex)); porch.name = 'view:porch-roof'; porch.material.side = THREE.DoubleSide;
+  porch.rotation.x = -Math.PI / 2 + tilt; porch.position.set(cx + 1.8, PORCH_TOP - 0.375, Z(0.12 + (D.porchEnd - 0.12) / 2)); g.add(porch);
+  b.near.add(box(9.3, 0.14, 0.14), { front: '#3a3050', top: '#4a3a5a', side: '#2a2240' }, at(cx + 1.8, PORCH_TOP - 0.83, Z(D.porchEnd + 0.04)));   // the gutter
+  b.near.add(box(0.1, 3.0, 0.1), '#241c3a', at(cx + 6.3, PORCH_TOP - 2.3, Z(D.porchEnd + 0.1)));   // its downpipe
   b.near.add(box(0.06, 0.06, 0.06), P.sodiumMid.hex, at(cx - 0.8, PORCH_TOP - 0.77, Z(D.porchEnd + 0.13)));   // a drip catching the streetlight
   // The house's own front wall below the window, and the next-door house's wall edge at the left.
-  b.near.add(box(8, 3.2, 0.1), { front: '#2a2040', side: '#1a1430' }, at(cx + 0.4, (G + PORCH_TOP) / 2, Z(0.0), 0, 1, (PORCH_TOP - G) / 3.2, 1));
+  b.near.add(box(11, 3.2, 0.1), { front: '#2a2040', side: '#1a1430' }, at(cx + 1.8, (G + PORCH_TOP) / 2, Z(0.0), 0, 1, (PORCH_TOP - G) / 3.2, 1));
 
   // ---- merge -------------------------------------------------------------------------------------------------------
   for (const [k, name, fog] of [['far', 'view:far', true], ['walls', 'view:rowhouses', true], ['roofs', 'view:roofs', true], ['trim', 'view:trim', true], ['sash', 'view:sash', true], ['glass', 'view:windows', false], ['ground', 'view:ground', true], ['refl', 'view:reflections', false], ['cars', 'view:cars', true], ['carGlass', 'view:car-glass', true], ['trees', 'view:trees', true], ['wires', 'view:wires', true], ['near', 'view:near', true]]) {

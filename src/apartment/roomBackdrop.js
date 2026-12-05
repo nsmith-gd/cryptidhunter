@@ -52,7 +52,7 @@ export function mountRoomBackdrop({ id = 'room-backdrop', zIndex = 5, rows = LOO
   let t = 0, last = performance.now(), acc = 0, running = true;
   const draw = () => {
     const yaw = yaw0 + Math.sin((t / BACKDROP.period) * Math.PI * 2) * BACKDROP.drift;
-    room.userData.parts.view.userData.update?.(t);   // #317 the street outside keeps moving
+    room.userData.parts.view.userData.update?.(t); lighting.tick?.(t);   // #317 the street outside keeps moving
     camera.position.set(ax, APARTMENT.eye, az); camera.rotation.set(pitch0, yaw, 0, 'YXZ');
     pixels.frame(() => look.render(scene, camera));
   };

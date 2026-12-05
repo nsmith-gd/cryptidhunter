@@ -32,6 +32,9 @@ export const ROOM_PRESETS = Object.freeze({
       window: { i: 1.5, c: P.moonShaft.hex },       // cold sky fill through the glass, reaching the door half
       rim: { i: 2, c: P.coldFill.hex },             // cold kicker grazing the case board from the window side
       ambient: { i: 1.0, c: LOOK.light.hemisphere.sky },
+      hallCeil: { i: 0.55, c: P.practicalWarm.hex }, // #318 the hall's ceiling dome (close walls: keep it low)
+      fridge: { i: 1.6, c: P.coldFill.hex },        // #318 the fridge door left ajar
+      tv: { i: 2.2, c: P.coldFill.hex },            // #318 the TV, flickering (tick)
     },
   },
   'late night': {
@@ -46,6 +49,9 @@ export const ROOM_PRESETS = Object.freeze({
       window: { i: 1.5, c: P.moonShaft.hex },
       rim: { i: 2.5, c: P.moonShaft.hex },
       ambient: { i: 1.0, c: LOOK.light.hemisphere.sky },
+      hallCeil: { i: 0, c: P.practicalWarm.hex },   // off: the TV and the fridge are all that's awake
+      fridge: { i: 1.4, c: P.coldFill.hex },
+      tv: { i: 3.0, c: P.coldFill.hex },
     },
   },
   dawn: {
@@ -60,6 +66,9 @@ export const ROOM_PRESETS = Object.freeze({
       window: { i: 1.2, c: P.lavenderAppliance.hex },
       rim: { i: 3, c: P.duskEmber.hex },            // first light catches the board from the window
       ambient: { i: 0.85, c: '#8a6aa0' },
+      hallCeil: { i: 0.35, c: P.sodiumMid.hex },
+      fridge: { i: 0.8, c: P.coldFill.hex },
+      tv: { i: 0, c: P.coldFill.hex },               // finally switched off
     },
   },
 });
@@ -68,6 +77,7 @@ const LABELS = {
   lamp: ['Desk lamp', 'warm'], bench: ['Pegboard lamp', 'warm'], lantern: ['Pack lantern', 'warm'], crt: ['CRT glow', 'cold'],
   street: ['Streetlight', 'warm'], hall: ['Hall (under door)', 'warm'], window: ['Window fill', 'cold'], rim: ['Board kicker', 'cold'],
   ambient: ['Ambient', 'cold'],
+  hallCeil: ['Hall ceiling', 'warm'], fridge: ['Fridge glow', 'cold'], tv: ['TV flicker', 'cold'],   // #318
 };
 
 const byName = (room, name) => { let o = null; room.traverse((c) => { if (!o && c.name === name) o = c; }); return o; };
@@ -117,6 +127,8 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   const def = (key, objects) => { const [label, kind] = LABELS[key]; lights[key] = { label, kind, objects: objects.filter(Boolean) }; };
   def('lamp', [lamp, spill]); def('bench', [bench]); def('lantern', [lantern]); def('crt', [crtSpot, glow]);
   def('street', [L.street]); def('hall', [hallSpot, hallPt]); def('window', [fill, L.sky]); def('rim', [rim]); def('ambient', [hemi]);
+  def('hallCeil', [byName(room, 'hall:ceiling')]); def('fridge', [byName(room, 'kitchen:fridge')]); def('tv', [byName(room, 'living:tv')]);   // #318
+  const tvScreen = byName(room, 'living:tv-screen'), tvScreenOn = tvScreen?.material.color.clone();
   // Secondary lights follow their family's slider at a fixed share.
   const share = new Map([[spill, 0.06], [glow, 0.35], [hallPt, 0.3], [L.sky, 0.4], [hemi, 1]]);
 
@@ -142,6 +154,14 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
       }
       if (room.userData.parts.cone) room.userData.parts.cone.visible = state.lights.lamp?.i > 0.05;
       return ctl;
+    },
+    /** #318 The TV's flicker: a cold light and its screen stepping between brightnesses a few times a second. */
+    tick(t) {
+      const tvl = lights.tv?.objects[0]; if (!tvl) return;
+      const base = (state.lights.tv?.i ?? 0) * (1 - 0.75 * THREE.MathUtils.clamp(state.balance, -1, 1));
+      const s = Math.sin(Math.floor(t * 5) * 12.9898) * 43758.5453, n = s - Math.floor(s);
+      tvl.intensity = base * (0.45 + 0.55 * n);
+      if (tvScreen) { tvScreen.visible = base > 0.05; tvScreen.material.color.copy(tvScreenOn).multiplyScalar(0.6 + 0.4 * n); }
     },
   };
   return ctl.preset(preset);
