@@ -67,7 +67,9 @@ played normally: no debug keys, no `?gym`, no `?audio=debug`, no F6 profiler.
 Play only once #287, #288, #289 and #290 (and the reveal flinch, #286) are all on main.
 Since then the creature's behaviour after the reveal has changed again (#292 the photo rule, #293 no free pass before the
 first photo, #294 it creeps in and leaves in view, #295 a guaranteed stalk after the reveal, #297 real drain grates, and
-#299 the light rule biting back: warn, then a bluff charge). Play on a main that has #299 merged, so Run 2 judges what ships.
+#299 the light rule biting back: warn, then a bluff charge, and #319 the flooded stretch of the junction-to-pump-room passage:
+the route to the reveal now crosses cold water). Play on a main that has #299 and #319 merged, so Run 2 judges what ships.
+Also note in the findings whether the WET bar showed and BODY started dropping before the pump-room wheel came into view.
 
 - **Build:** main at `_______` (`git log -1 --format=%h`), date `____`. **Who:** `____`. **Seed:** new career default.
   **Length:** `__ min __ s` in the tunnels. **Captures:** `.ballast/media/t291/`.
