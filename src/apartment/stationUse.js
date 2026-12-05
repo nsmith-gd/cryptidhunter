@@ -93,23 +93,26 @@ export const STATION_CSS = `
   background: #1f3590; box-shadow: 0 0 0 calc(var(--pt-u) * 3) #141a40, inset 0 0 calc(var(--pt-u) * 12) #141a40;
   background-image: repeating-linear-gradient(#1f359000 0 calc(var(--pt-u) * 2), #19307a calc(var(--pt-u) * 2) calc(var(--pt-u) * 3)); }
 #st-use .bar { display: flex; justify-content: space-between; padding: var(--pt-u) calc(var(--pt-u) * 4); background: #e0dcd0; color: #141a40; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
-#st-use .icons { display: flex; gap: calc(var(--pt-u) * 14); padding: calc(var(--pt-u) * 12) calc(var(--pt-u) * 12); }
+#st-use .icons { display: flex; flex-direction: column; gap: calc(var(--pt-u) * 6); padding: calc(var(--pt-u) * 8) calc(var(--pt-u) * 6); width: calc(var(--pt-u) * 44); }
 #st-use .icon { display: flex; flex-direction: column; align-items: center; gap: calc(var(--pt-u) * 2); background: none; border: 0; color: #e0dcd0; padding: calc(var(--pt-u) * 2); }
 #st-use .icon img { width: calc(var(--pt-u) * 32); height: calc(var(--pt-u) * 32); image-rendering: pixelated; }
 #st-use .icon:hover span, #st-use .icon:focus span { background: #f0b040; color: #3a2814; }
 #st-use .icon span { padding: 0 var(--pt-u); }
-#st-use .win { position: absolute; left: calc(var(--pt-u) * 8); right: calc(var(--pt-u) * 8); top: calc(var(--pt-u) * 18); bottom: calc(var(--pt-u) * 8);
+#st-use .win { position: absolute; left: calc(var(--pt-u) * 58); right: calc(var(--pt-u) * 8); top: calc(var(--pt-u) * 18); bottom: calc(var(--pt-u) * 8);
   display: flex; flex-direction: column; background: #e0dcd0; color: #141a40; box-shadow: calc(var(--pt-u) * 2) calc(var(--pt-u) * 2) 0 #0c0b1e; }
 #st-use .win.hidden { display: none; }
 #st-use .win-t { display: flex; justify-content: space-between; align-items: center; padding: var(--pt-u) calc(var(--pt-u) * 3); background: #2a1a6a; color: #e0dcd0; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 #st-use .win-t button { background: #e0dcd0; color: #2a1a6a; border: 0; padding: 0 calc(var(--pt-u) * 2); }
 #st-use .win-b { flex: 1; overflow-y: auto; padding: calc(var(--pt-u) * 4) calc(var(--pt-u) * 5); }
-#st-use .row { display: grid; grid-template-columns: 1fr auto auto; gap: calc(var(--pt-u) * 4); align-items: center; padding: calc(var(--pt-u) * 2) 0; border-bottom: var(--pt-u) solid #b0a8e0; }
+#st-use .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: calc(var(--pt-u) * 4); align-items: center; padding: calc(var(--pt-u) * 2) 0; border-bottom: var(--pt-u) solid #b0a8e0; }
 #st-use .row small { color: #3a2a50; }
 #st-use .row b { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; font-weight: 700; }
 #st-use .row button { background: #f0b040; color: #3a2814; border: 0; padding: 0 calc(var(--pt-u) * 3); box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
 #st-use .row button.here { background: #3a8a40; color: #e0dcd0; box-shadow: var(--pt-u) var(--pt-u) 0 #1e4a28; }
 #st-use .row.locked { color: #5a5470; }
+#st-use .row .tag { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #3a2a50; }
+#st-use .row .why { color: #7a2018; }
+#st-use .icon.on span { background: #e0dcd0; color: #141a40; }
 #st-use .note { margin-top: calc(var(--pt-u) * 3); color: #7a2018; min-height: var(--pt-lh); }
 #st-use .big { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--pt-u) * 3) calc(var(--pt-u) * 8); }
 #st-use .big dt { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #3a2a50; }
@@ -155,7 +158,7 @@ export class StationScreens {
     const label = t && !this.open ? t.label : '';
     if (this.prompt.dataset.label === label) return;
     this.prompt.dataset.label = label;
-    this.prompt.innerHTML = label ? `<b>E</b> ${esc(label.slice(4))}` : '';
+    this.prompt.innerHTML = label ? `<b>E</b> · ${esc(label.slice(4))}` : '';
     this.prompt.classList.toggle('hidden', !label);
   }
 
@@ -189,7 +192,7 @@ export class StationScreens {
 
   desktop() {
     const apps = [['hunts', 'HUNTS'], ['shop', 'SHOP'], ['ledger', 'LEDGER']];
-    const icons = apps.map(([k, n]) => `<button class="icon" data-app="${k}"><img alt="" src="${(this.icons ??= {})[k] ??= iconURL(k)}"><span>${n}</span></button>`).join('');
+    const icons = apps.map(([k, n]) => `<button class="icon${this.app === k ? ' on' : ''}" data-app="${k}"><img alt="" src="${(this.icons ??= {})[k] ??= iconURL(k)}"><span>${n}</span></button>`).join('');
     const win = this.app ? `<div class="win" data-win="${this.app}"><div class="win-t">${this.app.toUpperCase()}.EXE <button data-act="close-app">X</button></div><div class="win-b">${this[`app_${this.app}`]()}</div></div>` : '';
     return `<div class="crt"><div class="screen"><div class="bar"><span>CRYPTID-OS</span><span>CASH <span class="num" id="st-cash">${formatCAD(this.cash)}</span></span></div>` +
       `<div class="icons">${icons}</div>${win}</div><i class="led"></i></div>`;
@@ -200,8 +203,8 @@ export class StationScreens {
     return `<small>Where to next. Unlocks follow your record: a good extraction and a documented target open the next ground.</small>` +
       MAP_CHOICES.map((c) => {
         const st = unlockStatus(c, ctx), here = s.map === c.id;
-        const act = !st.open ? `<small>needs ${esc(st.reasons.join(' + '))}</small>` : here ? `<button class="here" data-map="${c.id}">NEXT TRIP</button>` : `<button data-map="${c.id}">PICK</button>`;
-        return `<div class="row${st.open ? '' : ' locked'}"><div><b>${esc(c.name)}</b> · target ${esc(c.target)}<br><small>${esc(c.blurb)}</small></div>` +
+        const act = !st.open ? `<span class="tag">LOCKED</span>` : here ? `<button class="here" data-map="${c.id}">NEXT TRIP</button>` : `<button data-map="${c.id}">PICK</button>`;
+        return `<div class="row${st.open ? '' : ' locked'}"><div><b>${esc(c.name)}</b> · target ${esc(c.target)}<br><small>${esc(c.blurb)}</small>${st.open ? '' : `<br><small class="why">Needs ${esc(st.reasons.join(' + '))}</small>`}</div>` +
           `<span class="num">${c.tripCents ? formatCAD(c.tripCents) : formatCAD(EXPEDITION.tripCents)}</span>${act}</div>`;
       }).join('');
   }
@@ -240,6 +243,7 @@ export class StationScreens {
     const root = this.el.querySelector('#st-prep');
     this.expedition = new Expedition({ camp: this.career, loadout: null, mapName: c.name, target: TARGET_BY_MAP[c.id] ?? c.target, tripCents: c.tripCents ?? EXPEDITION.tripCents });
     this.expedition.mount(root, { onCommit: (r) => {
+      if (r.resumed) { this.close(); return; }   // 'Back to the field' after committing: the gym has no field, back to the room
       this.left = `Committed (${r.attemptId}): ${formatCAD(r.charged ?? 0)} paid. In the game this drives you out to ${c.name}; the gym stays here.`;
       this.onLeave?.(r);
       const g = this.el.querySelector('#st-gone'); if (g) g.textContent = this.left; else this.el.querySelector('.door')?.insertAdjacentHTML('beforeend', `<div class="gone" id="st-gone">${esc(this.left)}</div>`);

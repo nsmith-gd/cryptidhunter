@@ -1,0 +1,37 @@
+{
+ "log": {
+  "computerFar": {
+   "aimed": null,
+   "prompt": null
+  },
+  "computerNear": {
+   "aimed": "computer",
+   "prompt": "E · Use computer"
+  },
+  "buy": {
+   "before": 25000,
+   "after": 24200,
+   "note": "Bought: Packed lunch. Cash now $242."
+  },
+  "computerClosed": true,
+  "board": {
+   "aimed": "board",
+   "prompt": "E · Read board"
+  },
+  "boardClosed": true,
+  "door": {
+   "aimed": "door",
+   "prompt": "E · Leave for the hunt"
+  },
+  "commit": {
+   "before": 24200,
+   "after": 21700,
+   "line": "Committed (A2): $25 paid. In the game this drives you out to Pine Hollow Forest; the gym stays here."
+  },
+  "doorClosed": true,
+  "backInRoom": {
+   "prompt": "E · Leave for the hunt"
+  }
+ },
+ "errors": []
+}
