@@ -1,6 +1,7 @@
 import { scareSounds } from './scareSounds.js';
 import { installPixelType } from '../ui/pixelType.js';   // #308 the hub screens' pixel type
 import { ceiling } from './oneShotCeiling.js';
+import { nervesFor } from './frayedNerves.js';   // #321 hungry or thirsty: fear climbs faster
 import { FearAudio } from './fearSounds.js';   // #301 hear your fear: heartbeat, breathing, band cues
 import { RevealStaging } from './revealStaging.js';
 import * as THREE from 'three';
@@ -437,7 +438,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'backed-off') toast(data.why === 'your light' ? 'It shrinks back from your light, a few steps, still watching you.' : 'It edges back from you, still watching.', 2.5);
     if (type === 'reveal-gone' && data.drivenOff) { photoHint(0); toast('Your light drove it off. In your beam it squints and turns away, a bad photo: flashlight off, shoot it in the lamp or streetlight.', 6); ruleToastIn = 5.5; }
     else if (type === 'reveal-gone') { photoHint(0); toast(creature.firstPhoto ? 'And it\'s gone into the dark. It will be back: the streetlight grate to the east is where to look.' : 'And it\'s gone into the dark. It won\'t go far: stay close, keep your light low, have the camera ready.', 4); ruleToastIn = 4.5; }
-    if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
+    if (type === 'stalk-glimpse') { fear.value = Math.min(100, fear.value + 6 * fear.riseMul); toast('Eyes, back the way you came. Then nothing: it slipped away into the dark.', 3); }   // #198
     // #294 Why it left, as a short field note (and in the Tab notes).
     if (type === 'left') { sightNotes.push(`${fmtTime(simTime)} · ${data.note}`); if (sightNotes.length > 6) sightNotes.shift(); toast(`Field note: ${data.note}`, 3); }
     if (type === 'lure-hold') toast('It has come to the edge of the light. Stay still. Raise the camera.', 3);
@@ -465,7 +466,7 @@ const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, cam
   sound: { growl: (pan, chit) => audio.growl(pan, chit), clatter: (pan) => audio.clatter(pan), scuttle: (pan) => audio.scuttle(pan), flicker: (pan) => audio.flicker(pan) },
   onScare: (kind, d) => {
     log(kind === 'lamp-back' ? 'scare-lamp-back' : 'scare', { ...d });
-    if (d.fear) { fear.value = Math.min(100, fear.value + d.fear); }
+    if (d.fear) { fear.value = Math.min(100, fear.value + d.fear * fear.riseMul); }   // #321
     if (SCARE_TOAST[kind]) toast(SCARE_TOAST[kind], 3);
   } });   // #198 test: ?threat=fast, stalking (and scare events) about every 20 s
 // #292 The photo rule: your torch beam is on the creature when the torch's cone reaches its body (its centre,
@@ -646,6 +647,7 @@ let poolsAge = 0, inPool = null;
 const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt }); } };
 // #189 The creature frightens you while it WATCHES you (out, close, and you're not looking at it):
 // fear climbs fast and you hear it. Turn and look at it and that climb stops.
+let nerves = { mul: 1, frayed: 0, reason: '' };   // #321 (set each sim step from hunger and thirst)
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
   getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 
@@ -718,7 +720,7 @@ function renderHud() {
   const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
   const fv = fear.value;
   const lbl = (t) => `<span class="lbl">${t}</span>`;   // #274 a fixed label column (FLASHLIGHT is the longest)
-  let h = `${lbl('FEAR')}${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}<br>`;
+  let h = `${lbl('FEAR')}${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}${nerves.reason && fear.reasons?.includes(nerves.reason) ? `<span id="l01-nerves" style="color:#e0a070;font-size:0.8em"> · ${nerves.reason}</span>` : ''}<br>`;   // #321
   h += `${lbl('HUNGER')}${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
   { const v = hydration.value; h += `${lbl('THIRST')}${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
   h += `${lbl('BODY')}${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
@@ -1336,13 +1338,15 @@ function simulate(dt) {
   livedIn?.update(dt, { camera, pos: player.position, torchOn: flashlight.on });
   refreshPools(dt);
   const fear0 = fear.value;   // #323 (the rear-up replaces the frame's other rises with its own steady climb, below)
+  nerves = nervesFor(nutrition.energy, hydration.value);   // #321 hungry or thirsty: every rise is bigger
+  fear.riseMul = nerves.mul;
   fear.update(dt);
   if (creature.watching) {   // #189 the stare, on top of the light rule
-    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * dt);
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * nerves.mul * dt);
     if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
   }
   if (creature.close) {   // very close and in sight: a modest rise even while you look at it
-    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * dt);
+    fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * nerves.mul * dt);
     if (!fear.reasons.includes('it is right there')) fear.reasons.push('it is right there');
   }
   // #323 Standing your ground while it rears up: fear climbs steadily the whole warning (at least warnFear a second,
@@ -1355,6 +1359,7 @@ function simulate(dt) {
     fear.lastReason = 'it rears up at you';
   } else warnRamp = null;
   if (hitHold && (hitHold.left -= dt) > 0) fear.value = Math.min(fear.value, hitHold.value); else hitHold = null;   // #323 held on the brink
+  if (nerves.reason && fear.value > fear0 && !fear.reasons.includes(nerves.reason)) fear.reasons.push(nerves.reason);   // #321 named while it's pushing fear up
   if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
   if (ruleToastIn > 0 && (ruleToastIn -= dt) <= 0) { toast(RULE_TOAST, 7); log('rule-taught', {}); }
   fear.applySway(dt);                                  // after the player sets the view (screen share only)
@@ -1421,7 +1426,7 @@ function present(dt) {
     const pr = cellToWorld(PLACES.pumpRoom);
     if (!creature.ai.revealed && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < TENSION.revealNear) tension.silence('reveal');   // just before the reveal
     tension.update(dt, { fear: fear.value, darkTime: creature.darkTime, inLight: !!inPool, down }); ceiling.setMix(tension.mix); }   // #266 the one-shot ceiling follows the beds
-  if (input.locked && !ended) { const cues = fearAudio.update(dt, { fear: fear.value, inLight: !!inPool }); for (const c of cues) log('fear-cue', { cue: c, fear: Math.round(fear.value) }); }   // #301
+  if (input.locked && !ended) { const cues = fearAudio.update(dt, { fear: fear.value, inLight: !!inPool, frayed: nerves.frayed }); for (const c of cues) log('fear-cue', { cue: c, fear: Math.round(fear.value) }); }   // #301
   audioDebug?.(dt);
   dripSources?.update(dt);   // #259 the drops fall and ring the puddles
   lampRow?.update(camera, livedIn?.lamps());

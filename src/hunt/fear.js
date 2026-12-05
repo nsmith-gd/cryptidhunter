@@ -83,7 +83,7 @@ export class Fear {
 
   /** Spike fear right now (other systems can call this: wood-knocks, roars, ...). */
   scare(amount = FEAR.scareAmount, why = 'scare') {
-    this.value = Math.min(100, this.value + amount);
+    this.value = Math.min(100, this.value + amount * (this.riseMul ?? 1));
     this.lastReason = why;
   }
 
@@ -120,6 +120,8 @@ export class Fear {
       else if (lamp >= 0.3) { rate -= FEAR.lampFall * lamp; reasons.push('lamplight'); }
       else if (torch) { rate -= FEAR.torchFall; reasons.push('torch'); }
     }
+    // riseMul (#321, L1: hungry or thirsty) scales a rise only; lamps, the torch and safe places ease fear as before.
+    if (rate > 0) rate *= this.riseMul ?? 1;
     this.value = Math.max(0, Math.min(100, this.value + rate * dt));
     this.rate = rate;
     this.reasons = reasons;
