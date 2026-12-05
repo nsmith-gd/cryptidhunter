@@ -37,7 +37,8 @@ export class Hydration {
    * canteen: owns one? tablets: count. health: S08 (illness and critical dehydration). getWater(): 'dry'|'shallow'|'deep'.
    */
   constructor({ player, bottles, canteen = false, tablets = 0, health = null, getWater = () => 'dry', getWarm = () => false,
-    enabled = true, lethal = true, rand = Math.random, start = HYDRATION.start }) {
+    enabled = true, lethal = true, rand = Math.random, start = HYDRATION.start, drainMul = 1 }) {
+    this.drainMul = drainMul;   // a level's pace (L01 #320) and the ?survival=fast test speed-up
     this.player = player;
     this.bottles = bottles;
     this.hasCanteen = canteen;
@@ -110,7 +111,7 @@ export class Hydration {
     this.time += dt;
     if (!this.enabled) return;
     const mul = (this.player.sprinting ? HYDRATION.sprintMul : 1) * (this.getWarm() ? HYDRATION.warmMul : 1);
-    this.value -= HYDRATION.baseDrain * mul * dt;
+    this.value -= HYDRATION.baseDrain * mul * this.drainMul * dt;
     for (const a of this.absorbing) { const g = Math.min(a.left, a.rate * dt); a.left -= g; this.value += g; }
     this.absorbing = this.absorbing.filter((a) => a.left > 1e-6);
     this.value = Math.max(0, Math.min(100, this.value));

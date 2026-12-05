@@ -294,11 +294,12 @@ const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, 
 thermo.waterResist = kitFromHome?.waterResist ?? 0;   // hiking boots bought at home (#88)
 // Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
 const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
-const nutrition = new Nutrition({ player, food: { packedLunch: kitFromHome?.food.packedLunch ?? 0, trailSnack: kitFromHome?.food.trailSnack ?? 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul });
+// #320 Level 1 runs about 10 minutes: hunger and thirst drain a smidge (hunger 20%, thirst 15%) faster than the shared pace, so
+// someone who never eats or drinks is warned around minute 5 and near empty around minute 10.
+const L01_PACE = { hunger: 1.2, thirst: 1.15 };
+const nutrition = new Nutrition({ player, food: { packedLunch: kitFromHome?.food.packedLunch ?? 0, trailSnack: kitFromHome?.food.trailSnack ?? 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul * L01_PACE.hunger });
 deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
   fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
-// Thirst (#167) joins the same way once its meter lands:
-//   deprivation.add({ id: 'thirst', cause: 'thirst', label: 'Parched', value: () => <thirst reserve 0..100>, fix: () => 'Drink something' });
 // Food along the route (#166): a trail snack in the junction locker, a chocolate bar in the pump room.
 const foodProps = buildFoodPickups(scene);
 for (const f of Object.values(foodProps)) if (f.collider) map.colliders.push(f.collider);
@@ -311,8 +312,12 @@ const pack = { lunch: false, furSample: null, trackSketch: null, hairSample: nul
 // Thirst (#167): the shared S07 hydration reserve. It drains as you go (faster when you sprint or
 // are warm); Q drinks from the bottle, E at the pump-room standpipe drinks as much as you like.
 const hydration = new Hydration({ player, bottles: { get: () => pack.waterL ?? 0, set: (n) => { pack.waterL = n; } }, lethal: false, start: 70,
-  getWarm: () => !!thermo.nearHeat });
+  getWarm: () => !!thermo.nearHeat, drainMul: deprivation.reserveMul * L01_PACE.thirst });
+// #320 Thirst on the same empty-reserve path as hunger: empty, and you lose health until you drink.
+deprivation.add({ id: 'thirst', cause: 'thirst', label: 'Parched', value: () => hydration.value,
+  fix: () => ((pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the standpipe at the painted junction, the pump room or the grate tap (E)') });
 const water = buildWaterSources(scene);
+atmosphere?.lights.push(water.junctionGlow);   // #320 drawn, not a gameplay light (no pool: it never eases fear or calls it)
 // #241: the puddles sit in the floor and mirror the lamps and the torch; ?puddles=before shows the old flat discs.
 const puddles = buildLevelPuddles(scene, { lampRow, water, keepOld: q.get('puddles') === 'before',
   lights: [...Object.values(beatLights ?? {}), ...Object.values(sewerLightsR2 ?? {})].filter((l) => l?.isLight && !l.isAmbientLight && !l.isHemisphereLight) });
@@ -711,7 +716,7 @@ function renderHud() {
   if (thermo.warnings().some((x) => x.id === 'cold')) w.forEach((x) => { if (x.id === 'cold') x.text = x.text.replace('stamina recovers slower', 'you move slower').replace('find a fire', 'find somewhere warm'); });
   // Thirst (#167), in Level 1's words: the cause and the fix (Q from the bottle, or the clean standpipe).
   if (hydration.value <= 50) {
-    const fix = (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the dripping standpipe in the pump room (E)';
+    const fix = (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the dripping standpipes at the painted junction and in the pump room (E)';
     w.push({ id: 'thirst', level: hydration.value <= 25 ? 2 : 1, text: `${hydration.value <= 25 ? 'Dehydrated: you are slow and weak' : 'Thirsty: you tire and slow down'}. ${fix}` });
   }
   w.unshift(...deprivation.warnings());
@@ -794,6 +799,7 @@ const interactables = () => {
   list.push({ id: 'standpipe', pos: water.spout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });
   if (!pack.bottle2) list.push({ id: 'bottle2', obj: water.bottle2, text: 'E · pick up the sealed water bottle', reach: 2.2 });   // #186
   list.push({ id: 'tap', pos: water.tapSpout(), text: 'E · drink from the dripping tap (clean, cold)', reach: 2.2 });
+  list.push({ id: 'junction-water', pos: water.junctionSpout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });   // #320
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
   for (const [i, f] of dropped.entries()) list.push({ id: `dropped:${i}`, obj: f.obj, text: `E · pick up your ${f.name.toLowerCase()}`, reach: 2.2 });   // #200
   // #125 the clue trail: look closer first; the clues you can carry then offer to be taken. The first
@@ -868,6 +874,10 @@ function interact() {
     const r = hydration.drinkSource('tap', L01_WATER.tapGulp);
     toast(`You drink from the dripping tap. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s.`, 5);
     log('drink', { src: 'tap', gain: r.gain, before: Math.round(hydration.value) });
+  } else if (target.id === 'junction-water') {   // #320
+    const r = hydration.drinkSource('junction standpipe', L01_WATER.junctionGulp);
+    toast(`You drink from the standpipe under the little caged bulb. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
+    log('drink', { src: 'junction', gain: r.gain, before: Math.round(hydration.value) });
   } else if (target.id === 'standpipe') {
     const r = hydration.drinkSource('standpipe', L01_WATER.standpipeGulp);
     toast(`You cup your hands under the tap and drink. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
@@ -1532,7 +1542,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { L01_PACE, fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
