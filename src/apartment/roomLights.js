@@ -109,8 +109,8 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   // ---- the kicker: a cold picture light raking down the case board from the ceiling, so the frame's top edge, the
   // pins and the notes catch it and throw short shadows down the cork -----------------------------------------------
   const rim = spot(P.coldFill.hex, 1.7, 24, 0.1); rim.name = 'board:kicker';
-  rim.position.set(-0.55, APARTMENT.room.height - 0.06, w.z - 0.32);
-  rim.target.position.set(-0.55, 1.35, w.z - 0.02);
+  rim.position.set(APARTMENT.layout.deskX, APARTMENT.room.height - 0.06, w.z - 0.32);
+  rim.target.position.set(APARTMENT.layout.deskX, 1.35, w.z - 0.02);
   room.add(rim, rim.target);
 
   const lights = {};
