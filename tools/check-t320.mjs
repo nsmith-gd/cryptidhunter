@@ -143,20 +143,21 @@ try {
     check('the junction standpipe\'s little bulb only shows it (not a pool of light that eases fear or calls it)', !d.glowIsPool, { glowIsPool: d.glowIsPool });
     await page.close();
   }
-  // ---- 3. ?survival=fast: thirst on the empty-reserve path ----
+  // ---- 3. ?survival=fast: thirst on the empty-reserve path (since #322: empty means a faint after a warning) ----
   {
     const page = await open('play&survival=fast');
     const f = await page.evaluate(() => {
       const L = __l01; L.nutrition.energy = 100;
       const t0 = L.simTime; let emptyAt = null;
-      for (let i = 0; i < 60 * 150 && L.health >= 95; i++) { L.nutrition.energy = 100; L.sim.step(); if (emptyAt == null && L.hydration.value <= 0.01) emptyAt = L.simTime - t0; }
+      const keep = () => { L.nutrition.energy = 100; L.fear.value = 0; };   // only thirst in play
+      for (let i = 0; i < 60 * 150 && L.faintState.warning?.cause !== 'thirst'; i++) { keep(); L.sim.step(); if (emptyAt == null && L.hydration.value <= 0.01) emptyAt = L.simTime - t0; }
       L.sim.frame(0);
-      const lost = { health: Math.round(L.health), emptyAt: emptyAt && +emptyAt.toFixed(0), warn: document.querySelector('#l01-warn').innerText.split('\n')[0] };
-      L.hydration.drinkSource('test', 2.5); for (let i = 0; i < 60 * 6; i++) { L.nutrition.energy = 100; L.sim.step(); }
-            return { ...lost, afterDrinking: { thirst: Math.round(L.hydration.value), health: Math.round(L.health), healthRising: L.health > lost.health + 2 } };
+      const empty = { emptyAt: emptyAt && +emptyAt.toFixed(0), warn: document.querySelector('#l01-warn').innerText.split('\n')[0] };
+      L.hydration.drinkSource('test', 2.5); for (let i = 0; i < 60 * 8; i++) { keep(); L.sim.step(); }
+      return { ...empty, afterDrinking: { thirst: Math.round(L.hydration.value), fainted: L.ended, warning: L.faintState.warning } };
     });
-    check('?survival=fast: thirst runs out in about a minute and an empty reserve costs health, named "Parched"', f.emptyAt != null && f.emptyAt < 120 && f.health < 96 && /Parched/.test(f.warn), f);
-    check('drinking stops it and health comes back', f.afterDrinking.thirst > 0 && f.afterDrinking.healthRising, f.afterDrinking);
+    check('?survival=fast: thirst runs out in about a minute; empty, it warns you\'re about to faint and names where to drink', f.emptyAt != null && f.emptyAt < 120 && /faint: you're parched\. Drink/.test(f.warn), f);
+    check('drinking in time stops it: no faint', f.afterDrinking.thirst > 0 && !f.afterDrinking.fainted && f.afterDrinking.warning == null, f.afterDrinking);
     await page.close();
   }
 } finally {

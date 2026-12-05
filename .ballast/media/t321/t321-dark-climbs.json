@@ -21,8 +21,8 @@
   "perSec": 6,
   "bpm": 108,
   "bpmAt60": 88,
-  "hunger": 3,
-  "thirst": 0,
+  "hunger": 7,
+  "thirst": 6,
   "watched": false,
   "hud": " · hungry and thirsty: your nerves are fraying",
   "reasons": [
@@ -37,10 +37,10 @@
  ],
  "after": {
   "label": "after eating and drinking",
-  "fear10s": 40.5,
-  "perSec": 4.05,
-  "hunger": 33,
-  "thirst": 53,
+  "fear10s": 40,
+  "perSec": 4,
+  "hunger": 37,
+  "thirst": 59,
   "hud": ""
  }
 }

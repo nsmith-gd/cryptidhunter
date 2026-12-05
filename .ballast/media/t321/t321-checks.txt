@@ -2,5 +2,5 @@ PASS fed and watered: the usual dark climb, nothing about nerves {"label":"fed a
 PASS hungry and thirsty: the same dark climbs about 1.5x faster {"fed":40,"low":60,"ratio":1.5,"waited":20}
 PASS the HUD names it: "hungry and thirsty: your nerves are fraying" {"hud":" · hungry and thirsty: your nerves are fraying","reasons":["dark","hungry and thirsty: your nerves are fraying"]}
 PASS the heartbeat picks up: faster than the normal beat for the same fear when hungry and thirsty, the normal beat when fed {"fed":{"bpm":73,"normal":73},"low":{"bpm":108,"normal":92}}
-PASS eat and drink: the climb slows back down {"after":{"label":"after eating and drinking","fear10s":40.5,"perSec":4.05,"hunger":33,"thirst":53,"hud":""},"fed":40}
+PASS eat and drink: the climb slows back down {"after":{"label":"after eating and drinking","fear10s":40,"perSec":4,"hunger":37,"thirst":59,"hud":""},"fed":40}
 PASS no page errors []
