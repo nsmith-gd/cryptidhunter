@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { bevelBox } from '../l01/propArt.js';
 import { lookMaterial } from '../art/look.js';
 import { tiled, fitted, mergeStatic } from './stationArt.js';
+import { addBoardItems } from './propArt314.js';
 
 export const EYE = 1.6;
 export const STATION_SIZES = Object.freeze({
@@ -70,22 +71,9 @@ export function buildCaseBoard() {
   const cy = S.centreY;
   g.add(box(S.w, S.h, 0.025, M.cork, 0, cy, 0.0125, { b: 0.005 }));
   for (const [w, h, x, y] of [[S.w + 0.06, 0.04, 0, cy + S.h / 2 + 0.01], [S.w + 0.06, 0.04, 0, cy - S.h / 2 - 0.01], [0.04, S.h, -S.w / 2 - 0.01, cy], [0.04, S.h, S.w / 2 + 0.01, cy]]) g.add(box(w, h, 0.045, M.frame, x, y, 0.0225, { b: 0.01 }));
-  // The city map, top left, and the cards: leads (paper), photos (dark), a few skewed.
-  g.add(box(0.36, 0.26, 0.004, M.map, -0.36, cy + 0.2, 0.028, { b: 0.001, rz: 0.03 }));
-  const r = seeded(305), pins = [];
-  const cards = [[-0.38, -0.12, 'photo'], [-0.12, 0.25, 'paper'], [0.05, 0.02, 'photo'], [0.3, 0.26, 'paper'], [0.42, -0.05, 'paperDim'], [0.18, -0.27, 'paper'],
-    [-0.2, -0.3, 'paperDim'], [-0.5, 0.05, 'paper'], [0.48, 0.3, 'photo'], [-0.05, -0.12, 'paper']];
-  for (const [x, y, k] of cards) {
-    const w = k === 'photo' ? 0.1 : 0.13, h = k === 'photo' ? 0.13 : 0.09, rz = (r() - 0.5) * 0.18;
-    g.add(box(w, h, 0.003, k === 'photo' ? fitted('photo', w, h) : fitted('note', w, h, k === 'paperDim' ? '#d8c8b0' : '#ffffff'), x, cy + y, 0.03, { b: 0.001, rz }));
-    const pin = new THREE.Vector3(x, cy + y + h / 2 - 0.015, 0.036); pins.push(pin);
-    g.add(cyl(0.008, 0.008, 0.012, M.red, pin.x, pin.y, pin.z, { seg: 6, rx: Math.PI / 2 }));
-  }
-  // Red string: pin to pin along the case (a thin chamfered bar each).
-  for (const [a, b] of [[0, 2], [2, 4], [2, 9], [9, 5], [1, 2], [3, 8], [7, 0]]) {
-    const p = pins[a], q = pins[b], d = q.clone().sub(p), L = Math.hypot(d.x, d.y);
-    g.add(box(L, 0.005, 0.003, M.red, (p.x + q.x) / 2, (p.y + q.y) / 2, 0.04, { b: 0.0005, rz: Math.atan2(d.y, d.x) }));
-  }
+  // #314 What's pinned up: a Cabbagetown map, five different photos, a newspaper clipping, index cards and sticky notes
+  // in a 3x5 pixel hand big enough to read from 'Walk up to 1', and red string from pin to pin (propArt314.js).
+  addBoardItems(g, cy, 0.028, M.red, M.red);
   // A ledge under it: a pin tin and a torch-sized marker.
   g.add(box(0.5, 0.025, 0.08, M.woodDark, 0, cy - S.h / 2 - 0.06, 0.04));
   g.add(cyl(0.025, 0.025, 0.03, M.lavender, -0.12, cy - S.h / 2 - 0.03, 0.045, { seg: 8 }));
