@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
-import { cellToWorld, CELL, PLACES } from './tunnelLayout.js';
+import { cellToWorld, worldToCell, buildGrid, W, CELL, PLACES } from './tunnelLayout.js';
+const GRID = buildGrid();   // #319 to keep the print line out of the water
 import { tunnelMaterials } from './tunnelMaterials.js';
 import { bevelBox, buildHairHank, buildFurTuft, buildNest } from './propArt.js';   // #229, #289
 import { batchStatic } from '../render/batchStatic.js';   // #238
@@ -166,6 +167,7 @@ export function buildClueTrail(scene) {
     for (let s = 0.6, k = 0; s < len; s += 0.9, k++) {
       const side = k % 2 ? 1 : -1, wob = Math.sin(k * 2.3) * 0.08;
       const x = a.x + ux * s - uz * side * 0.22 + uz * wob, z = a.z + uz * s + ux * side * 0.22;
+      { const c = worldToCell(x, z); if (GRID[c.y * W + c.x] >= 2) continue; }   // #319 no prints under the flooded stretch: they stop at the water and pick up again past it
       decal(foot, 0.2, 0.4, x, z, yaw + side * 0.12, 'print:foot');
       if (k % 2 === 0) decal(knuckle, 0.22, 0.11, a.x + ux * (s + 0.45) - uz * side * 0.38, a.z + uz * (s + 0.45) + ux * side * 0.38, yaw, 'print:knuckle');
     }

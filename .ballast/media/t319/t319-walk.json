@@ -1,0 +1,559 @@
+{
+ "audit": {
+  "exitReachable": true,
+  "exitReachableDry": true,
+  "revealReachableDry": false,
+  "alcoveReachableDry": true,
+  "lunchReachable": true,
+  "traceReachable": true,
+  "traceInDetour": true,
+  "landmarksReachable": true,
+  "shortestEscapeM": 408,
+  "tunnelM": 1140
+ },
+ "before": {
+  "core": 36.846237042047015,
+  "wet": 0
+ },
+ "walk": {
+  "log": [
+   {
+    "cell": {
+     "x": 14,
+     "y": 13
+    },
+    "surface": "dry",
+    "wet": 0,
+    "core": 36.827,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 13
+    },
+    "surface": "dry",
+    "wet": 0,
+    "core": 36.826,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 13
+    },
+    "surface": "dry",
+    "wet": 0,
+    "core": 36.826,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 14
+    },
+    "surface": "shallow",
+    "wet": 1.5,
+    "core": 36.823,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 14
+    },
+    "surface": "shallow",
+    "wet": 6,
+    "core": 36.818,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 14
+    },
+    "surface": "shallow",
+    "wet": 10.5,
+    "core": 36.812,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 14
+    },
+    "surface": "shallow",
+    "wet": 15,
+    "core": 36.807,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 14
+    },
+    "surface": "shallow",
+    "wet": 19.5,
+    "core": 36.802,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 14
+    },
+    "surface": "shallow",
+    "wet": 24,
+    "core": 36.796,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 15
+    },
+    "surface": "shallow",
+    "wet": 28.5,
+    "core": 36.791,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 15
+    },
+    "surface": "shallow",
+    "wet": 33,
+    "core": 36.785,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 15
+    },
+    "surface": "shallow",
+    "wet": 37.5,
+    "core": 36.78,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 15
+    },
+    "surface": "shallow",
+    "wet": 42,
+    "core": 36.774,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 15
+    },
+    "surface": "shallow",
+    "wet": 46.5,
+    "core": 36.768,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 15
+    },
+    "surface": "shallow",
+    "wet": 51,
+    "core": 36.762,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 15
+    },
+    "surface": "shallow",
+    "wet": 55.5,
+    "core": 36.757,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 16
+    },
+    "surface": "deep",
+    "wet": 66.5,
+    "core": 36.746,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 16
+    },
+    "surface": "deep",
+    "wet": 77.5,
+    "core": 36.735,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 16
+    },
+    "surface": "deep",
+    "wet": 88.5,
+    "core": 36.724,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 16
+    },
+    "surface": "deep",
+    "wet": 99.5,
+    "core": 36.713,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 16
+    },
+    "surface": "deep",
+    "wet": 100,
+    "core": 36.701,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 16
+    },
+    "surface": "deep",
+    "wet": 100,
+    "core": 36.689,
+    "hud": false
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 17
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.677,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 17
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.67,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 17
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.663,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 17
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.656,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 17
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.649,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 17
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.642,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 18
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.634,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 18
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.627,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 18
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.62,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 18
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.614,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 18
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.607,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 18
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.6,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 19
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.593,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 19
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.586,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 19
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.579,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 19
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.573,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 19
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.566,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 19
+    },
+    "surface": "shallow",
+    "wet": 100,
+    "core": 36.559,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 20
+    },
+    "surface": "dry",
+    "wet": 99.9,
+    "core": 36.555,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 20
+    },
+    "surface": "dry",
+    "wet": 99.7,
+    "core": 36.553,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 20
+    },
+    "surface": "dry",
+    "wet": 99.6,
+    "core": 36.551,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 20
+    },
+    "surface": "dry",
+    "wet": 99.4,
+    "core": 36.549,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 20
+    },
+    "surface": "dry",
+    "wet": 99.2,
+    "core": 36.547,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 20
+    },
+    "surface": "dry",
+    "wet": 99,
+    "core": 36.545,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 21
+    },
+    "surface": "dry",
+    "wet": 98.9,
+    "core": 36.543,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 21
+    },
+    "surface": "dry",
+    "wet": 98.7,
+    "core": 36.541,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 21
+    },
+    "surface": "dry",
+    "wet": 98.5,
+    "core": 36.539,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 21
+    },
+    "surface": "dry",
+    "wet": 98.3,
+    "core": 36.537,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 21
+    },
+    "surface": "dry",
+    "wet": 98.2,
+    "core": 36.535,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 21
+    },
+    "surface": "dry",
+    "wet": 98,
+    "core": 36.533,
+    "hud": true
+   },
+   {
+    "cell": {
+     "x": 14,
+     "y": 22
+    },
+    "surface": "dry",
+    "wet": 97.8,
+    "core": 36.531,
+    "hud": true
+   }
+  ],
+  "core": 36.52943191933319,
+  "wet": 97.66666666666879,
+  "hud": "FEAR\n uneasy IN LIGHT\nHUNGER\n fed\nTHIRST\n hydrated\nBODY\n 36.5°C comfortable\nWET\n 98%\nFLASHLIGHT\n 94% · off · spare ×1 (R)\nPACK\n 5.2 / 12 L\nCOMPASS E · SE · [S] · SW · W\nGOAL photograph it: head and eyes clear\n\n○ FLASHLIGHT OFFpress F to turn it on",
+  "at": {
+   "x": 14,
+   "y": 22
+  }
+ }
+}

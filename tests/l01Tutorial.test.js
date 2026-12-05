@@ -5,7 +5,7 @@ import { layoutFor, audit, OPTIONS } from '../src/l01/tunnelLayout.js';
 import { TutorialCareer, freshL01, L01, documents } from '../src/l01/tutorialCareer.js';
 import { Ledger } from '../src/economy/ledger.js';
 
-test('every seeded layout: exit and warm alcove reachable dry, trace optional in the cold detour', () => {
+test('every seeded layout: exit reachable dry, the reveal never dry, the warm alcove dry from the pump room, trace optional', () => {
   // Enumerate every combination of seeded picks (the seed only chooses among these options).
   const combos = OPTIONS.lunch.length * OPTIONS.trace.length * OPTIONS.creature.length;
   for (let i = 0; i < combos * 4; i++) {
@@ -13,7 +13,8 @@ test('every seeded layout: exit and warm alcove reachable dry, trace optional in
     let k = 0;
     const a = audit(layoutFor(() => seq[k++ % 3]));
     assert.ok(a.exitReachable && a.exitReachableDry, 'exit reachable without the water');
-    assert.ok(a.alcoveReachableDry, 'recovery reachable without getting wet');
+    assert.equal(a.revealReachableDry, false, '#319 every path to the pump room crosses water');
+    assert.ok(a.alcoveReachableDry, 'recovery reachable from the pump room without getting wet again');
     assert.ok(a.lunchReachable && a.traceReachable && a.traceInDetour && a.landmarksReachable);
   }
 });

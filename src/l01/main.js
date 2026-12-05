@@ -34,7 +34,7 @@ import { Thermoregulation, THERMO } from '../survival/thermoregulation.js';
 import { Nutrition, NUTRITION } from '../survival/nutrition.js';
 import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
-import { layoutFor, audit, PLACES, cellToWorld, worldToCell, CEILING } from './tunnelLayout.js';
+import { layoutFor, audit, PLACES, FLOOD, cellToWorld, worldToCell, CEILING } from './tunnelLayout.js';
 import { TEACH126, SurvivalTeacher, packLitres, fits, compassStrip, compassWord, bearingDeg, nearestPlace } from './survivalTeach.js';   // #126 survival teaching
 import { buildTunnelMap } from './tunnelMap.js';
 import { buildClueTrail, TEACH } from './clueTrail.js';
@@ -604,7 +604,7 @@ function swipeHit() {
 let LIGHT_POOLS = lightPools(scene, { camera, floorAt: map.heightAt });
 // Sewers round 2 (#218): dense, readable props (64 texels/m) inside every lamp's floor pool. Visual only,
 // its own seed. A prop stands only on a dry cell and clear of that cell's walls.
-if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS, rand: makeRng(2180), floorAt: map.heightAt, isFloor: (x, z) => {
+if (!q.has('nobeatlights')) dressLitPools(scene, { pools: LIGHT_POOLS.filter((p) => p.name !== 'flood:lamp'),   /* #319 keep the water's edge clear: you should see the water, not crates */  rand: makeRng(2180), floorAt: map.heightAt, isFloor: (x, z) => {
   const g = layout.grid, W = 64, cx = Math.floor(x / 4 + 32), cy = Math.floor(z / 4 + 24);
   const at = (a, b) => (a >= 0 && b >= 0 && a < W && b < 48 ? g[b * W + a] : 0);
   if (at(cx, cy) !== 1) return false;
@@ -1335,6 +1335,12 @@ function simulate(dt) {
       toast({ junction: 'A faded mural of a heron. The tunnel splits three ways here.', pumpRoom: 'The old pump room. A rusted wheel as tall as you.', grate: 'Streetlight falls through an iron grate, high above. You can hear a car pass.', alcove: 'Warm air. An old steam main still runs hot along the wall.', culvert: 'The culvert is flooded. Freezing water over your boots.' }[k], 5);
       log('place-found', { place: pl.name, landmark: pl.landmark ?? null });
     }
+  }
+  // #319 The flooded stretch of the passage to the pump room: said once, the first time you step into it.
+  if (!found.has('the flooded passage') && c.x === FLOOD.first.x && c.y >= FLOOD.first.y && c.y <= FLOOD.last.y) {
+    found.add('the flooded passage');
+    toast('Cold water across the whole passage, over your boots. No way round. Keep moving: the steam main runs warm east of the pump room.', 6);
+    log('place-found', { place: 'the flooded passage', landmark: null });
   }
   { // #126 one short hint the first time each survival threshold is crossed
     const near = nearestPlace(foundPlaces(), player.position.x, player.position.z);

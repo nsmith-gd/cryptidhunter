@@ -264,7 +264,9 @@ export function buildTunnelMap(scene, layout, { collapsed = true, materials = 'a
       // #276 (critic: the grate's gameplay pool was a pinkish beige with no cone): sodium rings where its streetlight lands.
       warmPools: [{ ...cellToWorld(PLACES.grate), dx: -0.3, dz: 0.2 },
         // #279 (critic r10: the culvert pool was small and muddy): a clear 4-ring sodium ellipse on the water, with cold glints.
-        { ...cw(21, 36), y: WATER_Y, scale: 1.25, scaleZ: 0.8, alphas: [0.42, 0.34, 0.26, 0.2], glints: 14 }],
+        { ...cw(21, 36), y: WATER_Y, scale: 1.25, scaleZ: 0.8, alphas: [0.42, 0.34, 0.26, 0.2], glints: 14 },
+        // #319 the flood lamp's pool on the water at the edge of the flooded stretch (beatLights 'flood:lamp').
+        { ...cw(13.85, 14.1), y: WATER_Y, scale: 0.85, scaleZ: 1.1, alphas: [0.38, 0.3, 0.22, 0.16], glints: 10 }],
     });
   }   // #220: haunches, pipe bundles, trays, signs, valves, rust
 
