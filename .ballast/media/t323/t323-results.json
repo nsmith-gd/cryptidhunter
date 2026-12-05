@@ -60,7 +60,7 @@
     "after": 56,
     "later": 50,
     "broken": {
-     "t": 16.57,
+     "t": 16.58,
      "type": "bluff-broken",
      "why": "you backed away",
      "distance": 10.4,
@@ -76,7 +76,7 @@
    "s": {
     "pool": "lamp",
     "broken": {
-     "t": 21.25,
+     "t": 21.27,
      "type": "bluff-broken",
      "why": "into the lamp",
      "distance": 7.3,
