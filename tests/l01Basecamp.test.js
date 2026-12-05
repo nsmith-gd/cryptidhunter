@@ -60,5 +60,5 @@ test('gear changes the next trip: spare dry clothes and boots', () => {
   assert.equal(lo.dryChanges, 2);
   assert.equal(lo.waterResist, 0.5);
   assert.match(packedLine(lo), /spare change of dry clothes.*hiking boots/);
-  assert.match(renderCamp({ state: c.s, cash: c.ledger.cash }), /owned/);
+  assert.match(renderCamp({ state: c.s, cash: c.ledger.cash, view: 'shop' }), /Owned/);
 });

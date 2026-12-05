@@ -98,9 +98,9 @@ export const HUNT_CARDS_CSS = `
 .hc-card .hc-pick { display: flex; gap: ${U(4)}; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: ${U(3)}; cursor: pointer; }
 .hc-card .hc-pick:not(:disabled):hover, .hc-card .hc-pick:not(:disabled):focus { background: #1f3590; outline: none; }
 .hc-card .hc-pick:disabled { cursor: not-allowed; }
-.hc-card .hc-pic { flex: none; width: ${U(32)}; height: ${U(32)}; border: ${U(1)} solid #2a1a6a; }
+.hc-card .hc-pic { flex: none; width: ${U(24)}; height: ${U(24)}; border: ${U(1)} solid #2a1a6a; }
 .hc-card .hc-txt { display: flex; flex-direction: column; min-width: 0; gap: ${U(1)}; }
-.hc-card .hc-name { font: 700 var(--pt-big) / calc(var(--pt-big) * 1.15) 'CH Silkscreen', monospace; color: #fff2c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-card .hc-name { font: 700 var(--pt-big) / calc(var(--pt-big) * 1.1) 'CH Silkscreen', monospace; color: #fff2c0; overflow-wrap: anywhere; }
 .hc-card .hc-place { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #b0a8e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hc-card .hc-stats { display: flex; flex-wrap: wrap; gap: 0 ${U(6)}; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #b0a8e0; }
 .hc-card .hc-stats b { font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; color: #f0b040; margin-left: ${U(1)}; }

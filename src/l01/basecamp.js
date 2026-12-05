@@ -15,6 +15,7 @@
 // (career.s.camp): the real save in the game, the session fixture in ?play and ?gym.
 
 import { formatCAD } from '../economy/ledger.js';
+import { pixelIcon } from '../ui/pixelIcons.js';
 
 export const CAMP_ITEMS = Object.freeze([
   { id: 'A01', key: 'lunch', name: 'Packed lunch', kind: 'supply', cents: 800, unlock: 'L01', max: 3,
@@ -125,58 +126,81 @@ export function packedLine(lo) {
 }
 
 /**
- * The apartment screen (#88; #306 styled to the spare room board and laid over a live render of the room). Each
- * part is headed by the station it happens at: COMPUTER · SHOP (the supplier list: data-buy="<id>" buttons),
- * SHELF · PACK (what goes down with you next trip), DOOR · GO BACK DOWN (#camp-go). Cash and credibility are plain
- * numbers. The rules are unchanged.
+ * The apartment screen (#88; #306 laid over a live render of the room). #316 cut to what you need at a glance: your
+ * cash and credibility, then one button per station. COMPUTER opens the shop (view 'shop'), SHELF shows what goes
+ * down with you next trip (view 'pack'), DOOR goes back down (#camp-go, on every view). Shop rows are an icon, the
+ * name, the price and Buy (data-buy="<id>"); the description shows when the row is hovered or focused. The rules
+ * are unchanged.
  */
-export function renderCamp({ state, cash, note = '', goLabel = 'Go back down', credibility = null }) {
-  const rows = shopModel(state, cash).map((r) => `<tr class="${r.unlocked ? '' : 'locked'}">` +
-    `<td><b>${r.name}</b> <small>${r.kind === 'gear' ? 'gear, kept' : 'supply'}</small><br><small>${r.what}</small></td>` +
-    `<td class="n">${formatCAD(r.cents)}</td><td class="n">${r.kind === 'gear' ? '' : `×${r.have}`}</td>` +
-    `<td>${r.canBuy ? `<button data-buy="${r.id}">Buy</button>` : `<small>${r.why}</small>`}</td></tr>`).join('');
-  const lo = loadout(state), c = campOf(state);
-  const next = [c.stock.lunch ? `${c.stock.lunch} extra packed lunch${c.stock.lunch > 1 ? 'es' : ''}` : '', c.stock.snack ? `${c.stock.snack} trail snack${c.stock.snack > 1 ? 's' : ''}` : '',
-    lo.dryChanges > 1 ? 'spare dry clothes' : '', lo.waterResist ? 'hiking boots' : ''].filter(Boolean);
-  return `<div class="camp pt"><div class="camp-head"><b class="t">HOME · THE APARTMENT</b>` +
-    `<i>Your spare room in Toronto: a desk, a shelf, hand-me-down gear.</i>` +
-    `<div class="camp-nums">Cash <b id="camp-cash">${formatCAD(cash)}</b>${credibility == null ? '' : ` <span class="sep">·</span> Credibility <b id="camp-cred">${credibility}</b>`}</div></div>` +
-    `<div class="camp-st"><div class="camp-sth">COMPUTER · SHOP</div><table class="camp-shop">${rows}</table></div>` +
-    `<div class="camp-st"><div class="camp-sth">SHELF · PACK</div><small>Next trip you'll take the starter kit${next.length ? ` plus: <b>${next.join(', ')}</b>` : ''}.</small></div>` +
-    `${note ? `<div id="camp-note">${note}</div>` : '<div id="camp-note"></div>'}` +
-    `<button id="camp-go"><span class="camp-btn-st">DOOR ·</span> ${goLabel}</button></div>`;
+const SHOP_ICON = { lunch: 'lunch', dryClothes: 'dryClothes', snack: 'snack', boots: 'boots' };
+/** The one-word-ish reason an item can't be bought, for the row. */
+export function shortWhy(why) {
+  if (!why) return '';
+  if (/cleared/.test(why)) return 'Clear Level 1';
+  if (/full/.test(why)) return 'Pack full';
+  if (/owned/.test(why)) return 'Owned';
+  return why.replace(/^need /, 'Need ');
+}
+/** Shop rows as HTML (no wrapper), shared with the desk computer's SHOP app. */
+export function renderShopRows(state, cash) {
+  return shopModel(state, cash).map((r) => `<li class="cs-row${r.unlocked ? '' : ' locked'}" tabindex="0" title="${r.what}">` +
+    `${pixelIcon(SHOP_ICON[r.key] ?? 'unknown', { cls: 'cs-ic' })}<span class="cs-name">${r.name}${r.kind === 'gear' || !r.have ? '' : ` <small>×${r.have}</small>`}</span>` +
+    `<b class="cs-price">${formatCAD(r.cents)}</b>` +
+    (r.canBuy ? `<button data-buy="${r.id}">BUY</button>` : `<span class="cs-why">${r.unlocked ? '' : pixelIcon('lock', { cls: 'cs-lk' })}${shortWhy(r.why)}</span>`) +
+    `<span class="cs-what">${r.what}</span></li>`).join('');
 }
 
-// #306 The board palette: night floor panel over the room, sodium-dark frame, practical-warm heads, birch-bark text,
-// signal red kept off it (the bible saves red for gear and clues). Sits in the right third so the room shows.
-// #308 The hub type treatment (src/ui/pixelType.js): Tiny5 body, Silkscreen labels and headings, Press Start 2P
-// numbers, all at whole multiples of the pixel unit --pt-u, on a solid night panel so the room never shows
-// through the words. Every colour pair here is at least 4.5:1.
+export function renderCamp({ state, cash, note = '', goLabel = 'Go back down', credibility = null, view = 'home' }) {
+  const lo = loadout(state), c = campOf(state);
+  const next = [c.stock.lunch ? `${c.stock.lunch} lunch` : '', c.stock.snack ? `${c.stock.snack} snack` : '', lo.dryChanges > 1 ? 'dry clothes' : '', lo.waterResist ? 'boots' : ''].filter(Boolean);
+  const station = (v, st, label, extra = '') => `<button class="camp-station" data-view="${v}"><span class="camp-btn-st">${st}</span>${label}${extra}</button>`;
+  const back = '<button class="camp-back" data-view="home">◀ BACK</button>';
+  let body;
+  if (view === 'shop') body = `${back}<div class="camp-sth">COMPUTER · SHOP</div><ul class="camp-shop">${renderShopRows(state, cash)}</ul>`;
+  else if (view === 'pack') body = `${back}<div class="camp-sth">SHELF · PACK</div><div class="camp-line">Starter kit${next.length ? ` + ${next.join(', ')}` : ''}</div>`;
+  else body = `<div class="camp-stations">${station('shop', 'COMPUTER', 'Shop')}${station('pack', 'SHELF', 'Pack', next.length ? ` <small>+${next.length}</small>` : '')}</div>`;
+  return `<div class="camp pt"><div class="camp-head"><b class="t">HOME</b>` +
+    `<div class="camp-nums"><span>CASH <b id="camp-cash">${formatCAD(cash)}</b></span>${credibility == null ? '' : `<span>CRED <b id="camp-cred">${credibility}</b></span>`}</div></div>` +
+    body + `<div id="camp-note">${note}</div>` +
+    `<button id="camp-go"><span class="camp-btn-st">DOOR</span>${goLabel}</button></div>`;
+}
+
+// #306 The board palette: night floor panel over the room, sodium-dark frame, practical-warm heads, birch-bark text.
+// #308/#316 The hub pixel type (src/ui/pixelType.js) at whole multiples of --pt-u, every line on the solid night
+// panel, every colour pair 4.5:1 or better. Sits in the right third so the room shows.
+const U = (n) => `calc(var(--pt-u) * ${n})`;
 export const CAMP_CSS = `
 #l01-camp { background: transparent; justify-content: flex-end; z-index: 6; }
-#l01-camp .camp { max-width: min(calc(var(--pt-u) * 240), 46vw); margin: auto 4vw auto auto; text-align: left; background: #0c0b1e; border: var(--pt-u) solid #8a6010;
-  box-shadow: inset 0 0 0 var(--pt-u) #3a2814, calc(var(--pt-u) * 2) calc(var(--pt-u) * 2) 0 #0c0b1e; padding: calc(var(--pt-u) * 6) calc(var(--pt-u) * 7) calc(var(--pt-u) * 7);
+#l01-camp .camp { box-sizing: border-box; width: min(${U(200)}, 50vw); margin: auto 4vw auto auto; text-align: left; background: #0c0b1e; border: ${U(1)} solid #8a6010;
+  box-shadow: inset 0 0 0 ${U(1)} #3a2814, ${U(2)} ${U(2)} 0 #0c0b1e; padding: ${U(5)} ${U(5)} ${U(5)};
   color: #e0dcd0; font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; }
-#l01-camp .camp b { font-weight: normal; color: #fff2c0; }
-#l01-camp .camp small { font-size: inherit; color: #8a88a8; }
-#l01-camp .camp-head { border-bottom: var(--pt-u) solid #3a2814; padding-bottom: calc(var(--pt-u) * 4); margin-bottom: calc(var(--pt-u) * 2); }
-#l01-camp .camp-head b.t { display: block; color: #f0b040; font: 700 var(--pt-head) / calc(var(--pt-head) * 1.5) 'CH Silkscreen', monospace; letter-spacing: 0; }
-#l01-camp .camp-head i { display: block; font-style: normal; color: #c8a888; }
-#l01-camp .camp-nums { margin-top: calc(var(--pt-u) * 3); color: #8a88a8; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 calc(var(--pt-u) * 4); }
-#l01-camp .camp-nums b { color: #f0b040; font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; margin-left: calc(var(--pt-u) * 2); }
-#l01-camp .camp-nums .sep { color: #8a88a8; }
-#l01-camp .camp-st { margin-top: calc(var(--pt-u) * 5); }
-#l01-camp .camp-sth { color: #f0b040; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; border-left: var(--pt-u) solid #c89a20; padding-left: calc(var(--pt-u) * 3); margin-bottom: var(--pt-u); }
-#l01-camp table.camp-shop { width: 100%; margin: var(--pt-u) 0; border-collapse: collapse; text-align: left; }
-#l01-camp table.camp-shop td { padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 2); border-top: var(--pt-u) solid #2a1a6a; vertical-align: top; }
-#l01-camp table.camp-shop td > small:first-of-type { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; margin-left: var(--pt-u); }
-#l01-camp table.camp-shop td.n { white-space: nowrap; color: #c8a888; font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; text-align: right; }
-#l01-camp tr.locked b, #l01-camp tr.locked td, #l01-camp tr.locked td.n { color: #8a88a8; }
-#l01-camp button { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; background: #141a40; color: #e0dcd0; border: var(--pt-u) solid #5a5ab0; padding: 0 calc(var(--pt-u) * 4); cursor: pointer; }
-#l01-camp button:hover { background: #2a1a6a; border-color: #8a88a8; }
-#l01-camp button#camp-go { display: block; width: 100%; margin-top: calc(var(--pt-u) * 5); font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 5); background: #3a2814; border: var(--pt-u) solid #c89a20; color: #fff2c0; text-align: left; }
-#l01-camp button#camp-go:hover { background: #6a4a28; }
-#l01-camp .camp-btn-st { color: #f0b040; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; margin-right: calc(var(--pt-u) * 2); }
-#l01-camp #camp-note { color: #f0b040; min-height: var(--pt-lh); margin-top: calc(var(--pt-u) * 3); }
-@media (max-aspect-ratio: 4/3) { #l01-camp .camp { max-width: 92vw; margin: auto; } }
+#l01-camp .camp b { font-weight: normal; }
+#l01-camp .camp small { font-size: inherit; color: #b0a8e0; }
+#l01-camp .camp-head { border-bottom: ${U(1)} solid #3a2814; padding-bottom: ${U(3)}; margin-bottom: ${U(4)}; }
+#l01-camp .camp-head b.t { display: block; color: #f0b040; font: 700 var(--pt-big) / calc(var(--pt-big) * 1.2) 'CH Silkscreen', monospace; }
+#l01-camp .camp-nums { display: flex; flex-wrap: wrap; gap: ${U(1)} ${U(8)}; margin-top: ${U(2)}; color: #b0a8e0; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; align-items: baseline; }
+#l01-camp .camp-nums b { color: #fff2c0; font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; margin-left: ${U(2)}; }
+#l01-camp button { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; background: #141a40; color: #e0dcd0; border: ${U(1)} solid #5a5ab0; padding: 0 ${U(3)}; cursor: pointer; }
+#l01-camp button:hover, #l01-camp button:focus { background: #1f3590; border-color: #8090d0; outline: none; }
+#l01-camp .camp-stations { display: flex; flex-direction: column; gap: ${U(3)}; }
+#l01-camp button.camp-station, #l01-camp button#camp-go { display: flex; align-items: baseline; gap: ${U(4)}; width: 100%; text-align: left; font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; padding: ${U(3)} ${U(4)}; }
+#l01-camp button#camp-go { margin-top: ${U(3)}; background: #3a2814; border-color: #c89a20; color: #fff2c0; }
+#l01-camp button#camp-go:hover, #l01-camp button#camp-go:focus { background: #3a2a1a; border-color: #f0b040; }
+#l01-camp .camp-btn-st { color: #f0b040; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; min-width: ${U(36)}; }
+#l01-camp button.camp-back { margin-bottom: ${U(3)}; }
+#l01-camp .camp-sth { color: #f0b040; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; border-left: ${U(1)} solid #c89a20; padding-left: ${U(3)}; margin-bottom: ${U(2)}; }
+#l01-camp .camp-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.camp-shop { list-style: none; margin: 0; padding: 0; }
+.camp-shop .cs-row { display: grid; grid-template-columns: ${U(10)} 1fr auto auto; align-items: center; gap: 0 ${U(3)}; padding: ${U(2)} ${U(1)}; border-top: ${U(1)} solid #2a1a6a; outline: none; }
+.camp-shop .cs-row:hover, .camp-shop .cs-row:focus, .camp-shop .cs-row:focus-within { background: #141a40; }
+.camp-shop .cs-ic { width: ${U(8)}; height: ${U(8)}; }
+.camp-shop .cs-name { color: #e0dcd0; }
+.camp-shop .cs-price { color: #f0b040; font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; text-align: right; }
+.camp-shop .cs-why { display: inline-flex; align-items: center; gap: ${U(1)}; color: #b0a8e0; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; white-space: nowrap; }
+.camp-shop .cs-lk { width: ${U(6)}; height: ${U(6)}; }
+.camp-shop .cs-what { display: none; grid-column: 2 / -1; color: #b0a8e0; }
+.camp-shop .cs-row:hover .cs-what, .camp-shop .cs-row:focus .cs-what, .camp-shop .cs-row:focus-within .cs-what { display: block; }
+.camp-shop .cs-row.locked .cs-name, .camp-shop .cs-row.locked .cs-price { color: #b0a8e0; }
+#l01-camp #camp-note { color: #f0b040; min-height: var(--pt-lh); margin-top: ${U(2)}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-aspect-ratio: 4/3) { #l01-camp .camp { width: 92vw; margin: auto; } }
 `;

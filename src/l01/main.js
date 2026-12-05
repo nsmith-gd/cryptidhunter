@@ -1028,14 +1028,16 @@ function openCamp(freeRetry) {
     try { campRoom = mountRoomBackdrop({ id: 'l01-camp-room', zIndex: 5 }); } catch (e) { console.warn('home screen: no room render', e); }
   }
   const goLabel = freeRetry ? 'Go back down (free retry)' : `Go back down (trip ${formatCAD(L01.tripCents)})`;
+  let campView = 'home';   // #316 home: cash, credibility and a button per station; shop; pack
   const draw = (note = '') => {
-    campScreen.innerHTML = renderCamp({ state: career.s, cash: career.ledger.cash, note, goLabel, credibility: camp?.state?.research?.credibility ?? 0 });
+    campScreen.innerHTML = renderCamp({ state: career.s, cash: career.ledger.cash, note, goLabel, credibility: camp?.state?.research?.credibility ?? 0, view: campView });
+    campScreen.querySelectorAll('[data-view]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); campView = b.dataset.view; draw(); campScreen.querySelector(campView === 'home' ? '.camp-station' : '.camp-back')?.focus(); }; });
     campScreen.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = (e) => {
       e.stopPropagation();
       const res = campBuy(career.ledger, career.s, b.dataset.buy);
       if (res.ok) saveCareer();
       log('camp-buy', { item: b.dataset.buy, ok: res.ok, reason: res.reason ?? null, cash: career.ledger.cash });
-      draw(res.ok ? `Bought: ${res.item.name}. It goes down with you next trip.` : `Can't buy that: ${res.reason}.`);
+      draw(res.ok ? `Bought: ${res.item.name}` : `Can't buy: ${res.reason}`);
     }; });
     campScreen.querySelector('#camp-go').onclick = (e) => { e.stopPropagation(); log('camp-leave', { cash: career.ledger.cash }); location.reload(); };
   };

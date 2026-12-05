@@ -1,0 +1,1611 @@
+{
+ "summary": {
+  "results-1080p": {
+   "lines": 26,
+   "smallestPx": 32,
+   "smallestText": "THE CRIER'S OFFICE · next morning",
+   "lowestContrast": 5.84,
+   "lowestText": "(you came up the maintenance ladder, 0:0",
+   "fonts": [
+    "CH Silkscreen 700",
+    "CH Tiny5 400",
+    "CH Silkscreen 400",
+    "monospace 400",
+    "CH Press Start 2P 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  },
+  "home-1080p": {
+   "lines": 11,
+   "smallestPx": 32,
+   "smallestText": "CASH",
+   "lowestContrast": 7.36,
+   "lowestText": "DOOR",
+   "fonts": [
+    "CH Silkscreen 700",
+    "CH Silkscreen 400",
+    "CH Press Start 2P 400",
+    "CH Tiny5 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  },
+  "hunt-1080p": {
+   "lines": 39,
+   "smallestPx": 32,
+   "smallestText": "CREDIBILITY",
+   "lowestContrast": 6.3,
+   "lowestText": "More",
+   "fonts": [
+    "CH Silkscreen 700",
+    "CH Silkscreen 400",
+    "CH Press Start 2P 400",
+    "CH Tiny5 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  },
+  "results-720p": {
+   "lines": 26,
+   "smallestPx": 24,
+   "smallestText": "THE CRIER'S OFFICE · next morning",
+   "lowestContrast": 5.84,
+   "lowestText": "(you came up the maintenance ladder, 0:0",
+   "fonts": [
+    "CH Silkscreen 700",
+    "CH Tiny5 400",
+    "CH Silkscreen 400",
+    "monospace 400",
+    "CH Press Start 2P 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  },
+  "home-720p": {
+   "lines": 11,
+   "smallestPx": 24,
+   "smallestText": "CASH",
+   "lowestContrast": 7.36,
+   "lowestText": "DOOR",
+   "fonts": [
+    "CH Silkscreen 700",
+    "CH Silkscreen 400",
+    "CH Press Start 2P 400",
+    "CH Tiny5 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  },
+  "hunt-720p": {
+   "lines": 39,
+   "smallestPx": 24,
+   "smallestText": "CREDIBILITY",
+   "lowestContrast": 6.3,
+   "lowestText": "More",
+   "fonts": [
+    "CH Silkscreen 700",
+    "CH Silkscreen 400",
+    "CH Press Start 2P 400",
+    "CH Tiny5 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  }
+ },
+ "report": {
+  "results-1080p": {
+   "n": 26,
+   "smallest": {
+    "text": "THE CRIER'S OFFICE · next morning",
+    "px": 32,
+    "font": "CH Silkscreen",
+    "weight": "700",
+    "contrast": 10.26,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "(you came up the maintenance ladder, 0:0",
+    "px": 32,
+    "font": "CH Tiny5",
+    "weight": "400",
+    "contrast": 5.84,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "THE CRIER'S OFFICE · next morning",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(you came up the maintenance ladder, 0:0",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Dee Marchetti",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": ", editor, holds it up to the window.",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "“Now THAT is a photograph. Sharp enough ",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "VERIFIED · grade 3 of 4 · Compelling · D",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Creature photo · grade 3 Compelling",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "■■■□",
+     "px": 32,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$70",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Fur sample (compelling physical trace)",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$30",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Paid",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$100",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "THE LEAD",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "· “A reader in Oro-Medonte, ON wrote in ",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Next trip unlocked:",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Sidehill Gouger",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(Oro-Medonte, ON).",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Trip cost",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "-$25",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Cash now",
+     "px": 40,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 40,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go home: spend your earnings at the apar",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 7.36,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Click, F9 or Shift+Backspace: play Level",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "·",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "main menu",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "home-1080p": {
+   "n": 11,
+   "smallest": {
+    "text": "CASH",
+    "px": 32,
+    "font": "CH Silkscreen",
+    "weight": "400",
+    "contrast": 8.8,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "DOOR",
+    "px": 32,
+    "font": "CH Silkscreen",
+    "weight": "700",
+    "contrast": 7.36,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "HOME",
+     "px": 48,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "CASH",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "CRED",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "0",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "COMPUTER",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.78,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Shop",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "SHELF",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.78,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pack",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "DOOR",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 7.36,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go back down (trip $25)",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 12.53,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "hunt-1080p": {
+   "n": 39,
+   "smallest": {
+    "text": "CREDIBILITY",
+    "px": 32,
+    "font": "CH Silkscreen",
+    "weight": "400",
+    "contrast": 8.8,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "More",
+    "px": 32,
+    "font": "CH Silkscreen",
+    "weight": "400",
+    "contrast": 6.3,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "HUNTS",
+     "px": 40,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "CREDIBILITY",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "0",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Jersey Devil",
+     "px": 48,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Barrens",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$15,000",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "—",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Finish Point Pleasant",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Flat sand and pitch pines. Something pat",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Bigfoot",
+     "px": 48,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Hollow Forest",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "—",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$1,200",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "PICK",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Dense night pines, a creek and a ridge. ",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Sidehill Gouger",
+     "px": 48,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Oro-Medonte Woods",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$75",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "—",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Finish Pine Hollow",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Rolling hills, a lake and one trail from",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Mothman",
+     "px": 48,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Blackwater Swamp",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$40",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$400",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Finish Pine Hollow",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Boardwalks over black water and the old ",
+     "px": 32,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "results-720p": {
+   "n": 26,
+   "smallest": {
+    "text": "THE CRIER'S OFFICE · next morning",
+    "px": 24,
+    "font": "CH Silkscreen",
+    "weight": "700",
+    "contrast": 10.26,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "(you came up the maintenance ladder, 0:0",
+    "px": 24,
+    "font": "CH Tiny5",
+    "weight": "400",
+    "contrast": 5.84,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "THE CRIER'S OFFICE · next morning",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(you came up the maintenance ladder, 0:0",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Dee Marchetti",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": ", editor, holds it up to the window.",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "“Now THAT is a photograph. Sharp enough ",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "VERIFIED · grade 3 of 4 · Compelling · D",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Creature photo · grade 3 Compelling",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "■■■□",
+     "px": 24,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$70",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Fur sample (compelling physical trace)",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$30",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Paid",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$100",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "THE LEAD",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "· “A reader in Oro-Medonte, ON wrote in ",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Next trip unlocked:",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Sidehill Gouger",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(Oro-Medonte, ON).",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Trip cost",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "-$25",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Cash now",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 32,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go home: spend your earnings at the apar",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 7.36,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Click, F9 or Shift+Backspace: play Level",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "·",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "main menu",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "home-720p": {
+   "n": 11,
+   "smallest": {
+    "text": "CASH",
+    "px": 24,
+    "font": "CH Silkscreen",
+    "weight": "400",
+    "contrast": 8.8,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "DOOR",
+    "px": 24,
+    "font": "CH Silkscreen",
+    "weight": "700",
+    "contrast": 7.36,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "HOME",
+     "px": 40,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "CASH",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "CRED",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "0",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "COMPUTER",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.78,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Shop",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "SHELF",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.78,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pack",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "DOOR",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 7.36,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go back down (trip $25)",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 12.53,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "hunt-720p": {
+   "n": 39,
+   "smallest": {
+    "text": "CREDIBILITY",
+    "px": 24,
+    "font": "CH Silkscreen",
+    "weight": "400",
+    "contrast": 8.8,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "More",
+    "px": 24,
+    "font": "CH Silkscreen",
+    "weight": "400",
+    "contrast": 6.3,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "HUNTS",
+     "px": 32,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "CREDIBILITY",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "0",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Jersey Devil",
+     "px": 40,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Barrens",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$15,000",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "—",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Finish Point Pleasant",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Flat sand and pitch pines. Something pat",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Bigfoot",
+     "px": 40,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 17.29,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Hollow Forest",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "—",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$1,200",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "PICK",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Dense night pines, a creek and a ridge. ",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Sidehill Gouger",
+     "px": 40,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Oro-Medonte Woods",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$75",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "—",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Finish Pine Hollow",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Rolling hills, a lake and one trail from",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Mothman",
+     "px": 40,
+     "font": "CH Silkscreen",
+     "weight": "700",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Blackwater Swamp",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TRIP",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$40",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "TOP PAY",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$400",
+     "px": 24,
+     "font": "CH Press Start 2P",
+     "weight": "400",
+     "contrast": 10.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Finish Pine Hollow",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "More",
+     "px": 24,
+     "font": "CH Silkscreen",
+     "weight": "400",
+     "contrast": 6.3,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Boardwalks over black water and the old ",
+     "px": 24,
+     "font": "CH Tiny5",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  }
+ },
+ "errors": []
+}
