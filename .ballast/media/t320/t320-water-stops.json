@@ -7,14 +7,14 @@
  },
  "pumpRoom": {
   "prompt": "E · drink from the dripping standpipe (clean, cold)",
-  "before": 35,
-  "after": 54,
-  "toast": "It watches from the dark. Stand still in the light, flashlight off, and it may come to the edge of it."
+  "before": 40,
+  "after": 59,
+  "toast": "You drink from the standpipe under the little caged bulb. Cold and clean. +20 THIRST back over 6 s. Drink as much as you like."
  },
  "grate": {
   "prompt": "E · drink from the dripping tap (clean, cold)",
-  "before": 32,
-  "after": 51,
+  "before": 34,
+  "after": 54,
   "toast": "You drink from the dripping tap. Cold and clean. +20 THIRST back over 6 s."
  },
  "culvert": {
