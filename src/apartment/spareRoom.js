@@ -6,7 +6,7 @@
 //   ([{ n, name, sub, key, group, anchor }]), S5 (key -> station group), local(group, x, y, z) -> world point }
 import * as THREE from 'three';
 import { LOOK, lookMaterial } from '../art/look.js';
-import { buildSpareRoomCorner } from './apartmentLook.js';
+import { APARTMENT, buildSpareRoomCorner } from './apartmentLook.js';
 import { buildCaseBoard, buildComputerDesk, buildShelfAndPack, buildBench, buildDoor } from './stations.js';
 import { buildWallProps } from './wallProps.js';
 
@@ -22,12 +22,13 @@ export function buildSpareRoom() {
   for (const k of ['desk', 'board', 'shelf']) parts[k].visible = false;
   const S5 = { board: buildCaseBoard(), computer: buildComputerDesk({ lamp: false }), shelf: buildShelfAndPack(), bench: buildBench(), door: buildDoor() };
   const WALL = 0.06;   // the walls are 12 cm thick, centred on the room's bounds
+  const A = APARTMENT.layout;   // #309 the 3.6 x 4.8 m room: each station has a clear 1 m or more in front of it
   const put = (g, x, z, ry) => { g.position.set(x, 0, z); g.rotation.y = ry; room.add(g); g.updateMatrixWorld(true); return g; };
-  put(S5.board, -0.55, B.z1 - WALL, Math.PI);                  // back wall, over the desk, at eye level
-  put(S5.computer, -0.55, B.z1 - WALL, Math.PI);               // back wall, under the board (the window is to its right)
-  put(S5.shelf, B.x0 + WALL, -0.55, Math.PI / 2);              // left wall: the shelf unit, then the packing table towards the door
-  put(S5.bench, B.x1 - WALL, -1.0, -Math.PI / 2);              // right wall
-  put(S5.door, 0.75, B.z0 + WALL, 0);                          // front wall: out to the hall
+  put(S5.board, A.deskX, B.z1 - WALL, Math.PI);                  // back wall, over the desk, at eye level
+  put(S5.computer, A.deskX, B.z1 - WALL, Math.PI);               // back wall, under the board (the window is to its right)
+  put(S5.shelf, B.x0 + WALL, A.shelfZ, Math.PI / 2);              // left wall: the shelf unit, then the packing table towards the door
+  put(S5.bench, B.x1 - WALL, A.benchZ, -Math.PI / 2);              // right wall
+  put(S5.door, A.doorX, B.z0 + WALL, 0);                          // front wall: out to the hall
   room.add(buildWallProps(B, { window: parts.window }));   // #312 poster, calendar, clock, cables, sticky notes, radiator, rug
   const stations = [];
   const local = (g, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);

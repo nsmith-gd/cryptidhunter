@@ -9,7 +9,7 @@ import { backToMenuLink } from '../menu.js';
 import { addBuildStamp } from '../buildStamp.js';
 
 // Spare room gym (#304): gyms/apartment.html. The Toronto spare room from the #303 board (apartmentLook.js:
-// 3 x 4 m, 2.45 m ceiling, desk lamp + sodium streetlight through the window) as a walkable greybox, posted
+// 3.6 x 4.8 m, 2.6 m ceiling, desk lamp + sodium streetlight through the window) as a walkable greybox, posted
 // through the same chain as the tunnel look gym (PixelPipeline + LookPost, 540 rows, exposure 3.2).
 // Five stations as plain blockouts, each with a floating label: 1 case board (wall), 2 desk + computer,
 // 3 storage shelf + packing table, 4 gear bench, 5 front door (departure).
@@ -93,10 +93,10 @@ function apply() {
 
 // ---- camera presets ---------------------------------------------------------------------------------------------
 const CAMS = {
-  1: { name: '1 · Doorway: the whole room', at: [0.55, -2.45], look: [-0.35, 1.25, 1.0] },
-  2: { name: '2 · Desk + case board', at: [-0.15, -0.35], look: [-0.55, 1.3, 1.05] },
-  3: { name: '3 · Shelf + packing table', at: [0.65, -1.75], look: [-1.25, 0.95, -0.2] },
-  4: { name: '4 · Gear bench + front door', at: [-0.55, -0.1], look: [0.95, 0.9, -2.2] },
+  1: { name: '1 · Doorway: the whole room', at: [0.75, -3.15], look: [-0.45, 1.3, 1.0] },
+  2: { name: '2 · Desk + case board', at: [-0.3, -0.65], look: [-0.75, 1.3, 1.05] },
+  3: { name: '3 · Shelf + packing table', at: [0.85, -2.2], look: [-1.75, 0.95, -0.6] },
+  4: { name: '4 · Gear bench + front door', at: [-0.75, -0.35], look: [1.25, 0.9, -2.7] },
 };
 let yaw = 0, pitch = 0;
 const pos = new THREE.Vector3();
