@@ -1,0 +1,93 @@
+<title>Hub Text Pass</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Tiny5&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a before/after review for the director
+   IDEA the game's own night panel and pixel type, holding the captures like a case board
+   PICTURE the screenshots themselves, before beside after, at true pixels
+   COLOUR night floor #0c0b1e ground, paper #e0dcd0 ink, amber #f0b040 accent, lilac #8a88a8 labels
+   TYPE Silkscreen headings + Tiny5 body (the same faces as the hub screens)
+   LAYOUT tabs for the three screens, then 1080p and 720p pairs side by side; stacked on a phone */
+:root{color-scheme:dark;--bg:#0c0b1e;--panel:#141a40;--ink:#e0dcd0;--dim:#8a88a8;--amber:#f0b040;--edge:#3a2814}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 'Tiny5',monospace;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1640px;margin:0 auto}
+h1{font:700 clamp(28px,4vw,44px)/1.1 'Silkscreen',monospace;color:var(--amber);margin:0 0 8px}
+h2{font:700 22px/1.2 'Silkscreen',monospace;color:var(--amber);margin:0 0 12px}
+p{margin:0 0 10px;max-width:72ch}
+.lede{font-size:20px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 16px}
+.tabs button{font:16px 'Silkscreen',monospace;background:var(--panel);color:var(--ink);border:2px solid #5a5ab0;padding:8px 14px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{background:var(--amber);color:#3a2814;border-color:#8a6010}
+.res{margin-bottom:28px}
+.res h3{font:16px 'Silkscreen',monospace;color:var(--dim);margin:0 0 8px;font-weight:400}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure{margin:0;background:var(--panel);border:2px solid var(--edge);padding:8px}
+figcaption{font:14px 'Silkscreen',monospace;color:var(--dim);margin-bottom:6px}
+figcaption b{color:var(--amber);font-weight:700}
+figure a{display:block}
+figure img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin:14px 0 0}
+.num{background:var(--panel);padding:12px 14px;border-left:3px solid var(--amber)}
+.num b{display:block;font:700 18px 'Silkscreen',monospace;color:var(--amber)}
+.num span{color:var(--dim)}
+.zoom{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+ul{margin:0;padding-left:1.2em;max-width:80ch}
+li{margin-bottom:6px}
+@media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="band">
+  <h1>Hub text pass</h1>
+  <p class="lede">Task #308: one pixel type treatment for the results sheet, HOME · THE APARTMENT and the hunt cards. Same numbers, buttons and flow. Click any shot to see it full size.</p>
+  <div class="nums">
+    <div class="num"><b>Body 24 px at 1080p</b><span>was 10–13 px monospace. 16 px at 720p.</span></div>
+    <div class="num"><b>Worst contrast 4.93:1</b><span>was 3.26:1. Every text pair now passes 4.5:1.</span></div>
+    <div class="num"><b>0 tilted lines</b><span>was 5 rotated cards. Every word sits on a solid panel.</span></div>
+    <div class="num"><b>3 pixel fonts, 8-px grid</b><span>Tiny5 body · Silkscreen labels and headings · Press Start 2P numbers</span></div>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="view"></div>
+
+  <h2 style="margin-top:28px">At the pixel</h2>
+  <p>Zoomed with no smoothing: every glyph pixel lands on whole screen pixels at 720p (unit 2) and 1080p (unit 3).</p>
+  <div class="zoom">
+    <figure><figcaption><b>720p</b> home panel, 4×</figcaption><a href="after-home-720p-zoom.png"><img src="after-home-720p-zoom.png" alt="Zoomed shop row text, crisp pixels"></a></figure>
+    <figure><figcaption><b>1080p</b> results sheet, 2×</figcaption><a href="after-results-1080p-zoom.png"><img src="after-results-1080p-zoom.png" alt="Zoomed payout rows, crisp pixels"></a></figure>
+  </div>
+
+  <h2 style="margin-top:28px">Still short of the targets</h2>
+  <p>Compared against the diner wallpaper target (the menu boards are the only text in the targets).</p>
+  <ul>
+    <li>The target's lettering belongs to the lit world; ours is flat UI over it, and the home panel still covers about 40% of the room.</li>
+    <li>The cork board and paper cards are still flat CSS with no light on them. The target's boards catch the room's light.</li>
+    <li>The ✓, 🔒 and ■□ symbols, the outdoor start text around the board, and the Quit link are still in the system font.</li>
+  </ul>
+</div>
+
+<script>
+{
+  const screens = [
+    { id: 'results', name: 'Results sheet' },
+    { id: 'home', name: 'Home · apartment' },
+    { id: 'hunt', name: 'Choose your hunt' },
+  ];
+  const tabs = document.getElementById('tabs'), view = document.getElementById('view');
+  const shot = (when, s, r) => `<figure><figcaption><b>${when}</b> · ${r}</figcaption><a href="${when}-${s}-${r}.png"><img src="${when}-${s}-${r}.png" alt="${when} ${s} at ${r}" loading="lazy"></a></figure>`;
+  const show = (id) => {
+    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.id === id));
+    view.innerHTML = ['1080p', '720p'].map((r) => `<div class="res"><h3>${r}</h3><div class="pair">${shot('before', id, r)}${shot('after', id, r)}</div></div>`).join('');
+  };
+  tabs.innerHTML = screens.map((s) => `<button role="tab" data-id="${s.id}">${s.name}</button>`).join('');
+  tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.id); });
+  tabs.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = screens.findIndex((s) => tabs.children[screens.indexOf(s)].getAttribute('aria-selected') === 'true');
+    const n = (i + (e.key === 'ArrowRight' ? 1 : screens.length - 1)) % screens.length;
+    show(screens[n].id); tabs.children[n].focus();
+  });
+  show('results');
+}
+</script>

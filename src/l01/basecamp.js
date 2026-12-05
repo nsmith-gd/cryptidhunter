@@ -138,7 +138,7 @@ export function renderCamp({ state, cash, note = '', goLabel = 'Go back down', c
   const lo = loadout(state), c = campOf(state);
   const next = [c.stock.lunch ? `${c.stock.lunch} extra packed lunch${c.stock.lunch > 1 ? 'es' : ''}` : '', c.stock.snack ? `${c.stock.snack} trail snack${c.stock.snack > 1 ? 's' : ''}` : '',
     lo.dryChanges > 1 ? 'spare dry clothes' : '', lo.waterResist ? 'hiking boots' : ''].filter(Boolean);
-  return `<div class="camp"><div class="camp-head"><b class="t">HOME · THE APARTMENT</b>` +
+  return `<div class="camp pt"><div class="camp-head"><b class="t">HOME · THE APARTMENT</b>` +
     `<i>Your spare room in Toronto: a desk, a shelf, hand-me-down gear.</i>` +
     `<div class="camp-nums">Cash <b id="camp-cash">${formatCAD(cash)}</b>${credibility == null ? '' : ` <span class="sep">·</span> Credibility <b id="camp-cred">${credibility}</b>`}</div></div>` +
     `<div class="camp-st"><div class="camp-sth">COMPUTER · SHOP</div><table class="camp-shop">${rows}</table></div>` +
@@ -149,27 +149,34 @@ export function renderCamp({ state, cash, note = '', goLabel = 'Go back down', c
 
 // #306 The board palette: night floor panel over the room, sodium-dark frame, practical-warm heads, birch-bark text,
 // signal red kept off it (the bible saves red for gear and clues). Sits in the right third so the room shows.
+// #308 The hub type treatment (src/ui/pixelType.js): Tiny5 body, Silkscreen labels and headings, Press Start 2P
+// numbers, all at whole multiples of the pixel unit --pt-u, on a solid night panel so the room never shows
+// through the words. Every colour pair here is at least 4.5:1.
 export const CAMP_CSS = `
 #l01-camp { background: transparent; justify-content: flex-end; z-index: 6; }
-#l01-camp .camp { max-width: min(560px, 44vw); margin: auto 4vw auto auto; text-align: left; background: rgba(12, 11, 30, 0.86); border: 2px solid #8a6010; box-shadow: inset 0 0 0 1px #3a2a1a, 4px 4px 0 #0c0b1e; padding: 14px 18px 18px; color: #e0dcd0; font-size: 0.82em; line-height: 1.45; }
-#l01-camp .camp-head { border-bottom: 1px solid #3a2a1a; padding-bottom: 8px; margin-bottom: 4px; }
-#l01-camp .camp-head b.t { display: block; color: #f0b040; font-size: 1.35em; letter-spacing: 3px; }
-#l01-camp .camp-head i { display: block; color: #8a88a8; font-size: 0.9em; }
-#l01-camp .camp-nums { margin-top: 6px; color: #c8a888; }
-#l01-camp .camp-nums b { color: #e0dcd0; font-variant-numeric: tabular-nums; }
-#l01-camp .camp-nums .sep { color: #5a5ab0; padding: 0 6px; }
-#l01-camp .camp-st { margin-top: 10px; }
-#l01-camp .camp-sth { color: #c89a20; font-weight: bold; letter-spacing: 2px; font-size: 0.85em; border-left: 3px solid #c89a20; padding-left: 6px; margin-bottom: 2px; }
-#l01-camp table.camp-shop { width: 100%; margin: 2px 0; border-collapse: collapse; text-align: left; }
-#l01-camp table.camp-shop td { padding: 5px 6px; border-top: 1px solid #2a1a6a; vertical-align: top; }
-#l01-camp table.camp-shop td.n { white-space: nowrap; color: #c8a888; }
-#l01-camp table.camp-shop small { color: #8a88a8; }
-#l01-camp tr.locked { opacity: 0.5; }
-#l01-camp button { font: inherit; background: #141a40; color: #e0dcd0; border: 1px solid #5a5ab0; padding: 3px 12px; cursor: pointer; }
-#l01-camp button:hover { background: #1f3590; border-color: #8090d0; }
-#l01-camp button#camp-go { display: block; width: 100%; margin-top: 12px; font-size: 1.05em; padding: 7px 14px; background: #3a2a1a; border: 2px solid #c89a20; color: #fff2c0; text-align: left; }
+#l01-camp .camp { max-width: min(calc(var(--pt-u) * 240), 46vw); margin: auto 4vw auto auto; text-align: left; background: #0c0b1e; border: var(--pt-u) solid #8a6010;
+  box-shadow: inset 0 0 0 var(--pt-u) #3a2814, calc(var(--pt-u) * 2) calc(var(--pt-u) * 2) 0 #0c0b1e; padding: calc(var(--pt-u) * 6) calc(var(--pt-u) * 7) calc(var(--pt-u) * 7);
+  color: #e0dcd0; font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; }
+#l01-camp .camp b { font-weight: normal; color: #fff2c0; }
+#l01-camp .camp small { font-size: inherit; color: #8a88a8; }
+#l01-camp .camp-head { border-bottom: var(--pt-u) solid #3a2814; padding-bottom: calc(var(--pt-u) * 4); margin-bottom: calc(var(--pt-u) * 2); }
+#l01-camp .camp-head b.t { display: block; color: #f0b040; font: 700 var(--pt-head) / calc(var(--pt-head) * 1.5) 'CH Silkscreen', monospace; letter-spacing: 0; }
+#l01-camp .camp-head i { display: block; font-style: normal; color: #c8a888; }
+#l01-camp .camp-nums { margin-top: calc(var(--pt-u) * 3); color: #8a88a8; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 calc(var(--pt-u) * 4); }
+#l01-camp .camp-nums b { color: #f0b040; font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; margin-left: calc(var(--pt-u) * 2); }
+#l01-camp .camp-nums .sep { color: #8a88a8; }
+#l01-camp .camp-st { margin-top: calc(var(--pt-u) * 5); }
+#l01-camp .camp-sth { color: #f0b040; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; border-left: var(--pt-u) solid #c89a20; padding-left: calc(var(--pt-u) * 3); margin-bottom: var(--pt-u); }
+#l01-camp table.camp-shop { width: 100%; margin: var(--pt-u) 0; border-collapse: collapse; text-align: left; }
+#l01-camp table.camp-shop td { padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 2); border-top: var(--pt-u) solid #2a1a6a; vertical-align: top; }
+#l01-camp table.camp-shop td > small:first-of-type { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; margin-left: var(--pt-u); }
+#l01-camp table.camp-shop td.n { white-space: nowrap; color: #c8a888; font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; text-align: right; }
+#l01-camp tr.locked b, #l01-camp tr.locked td, #l01-camp tr.locked td.n { color: #8a88a8; }
+#l01-camp button { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; background: #141a40; color: #e0dcd0; border: var(--pt-u) solid #5a5ab0; padding: 0 calc(var(--pt-u) * 4); cursor: pointer; }
+#l01-camp button:hover { background: #2a1a6a; border-color: #8a88a8; }
+#l01-camp button#camp-go { display: block; width: 100%; margin-top: calc(var(--pt-u) * 5); font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 5); background: #3a2814; border: var(--pt-u) solid #c89a20; color: #fff2c0; text-align: left; }
 #l01-camp button#camp-go:hover { background: #6a4a28; }
-#l01-camp .camp-btn-st { color: #f0b040; font-weight: bold; letter-spacing: 2px; }
-#l01-camp #camp-note { color: #f0b040; min-height: 1.4em; margin-top: 6px; }
+#l01-camp .camp-btn-st { color: #f0b040; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; margin-right: calc(var(--pt-u) * 2); }
+#l01-camp #camp-note { color: #f0b040; min-height: var(--pt-lh); margin-top: calc(var(--pt-u) * 3); }
 @media (max-aspect-ratio: 4/3) { #l01-camp .camp { max-width: 92vw; margin: auto; } }
 `;

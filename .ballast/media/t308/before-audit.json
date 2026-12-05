@@ -1,0 +1,1633 @@
+{
+ "summary": {
+  "results-1080p": {
+   "lines": 26,
+   "smallestPx": 10,
+   "smallestText": "(you came up the maintenance ladder, 0:0",
+   "lowestContrast": 4.07,
+   "lowestText": "VERIFIED · grade 3 of 4 · Compelling · D",
+   "fonts": [
+    "monospace 700",
+    "monospace 400",
+    "monospace 900"
+   ],
+   "seeThrough": [
+    "Click, F9 or Shift+Backspace: play Level",
+    "·",
+    "main menu"
+   ],
+   "tilted": 0
+  },
+  "home-1080p": {
+   "lines": 34,
+   "smallestPx": 12.9,
+   "smallestText": "supply",
+   "lowestContrast": 3.26,
+   "lowestText": "·",
+   "fonts": [
+    "monospace 700",
+    "monospace 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  },
+  "hunt-1080p": {
+   "lines": 17,
+   "smallestPx": 11,
+   "smallestText": "case board · credibility 0",
+   "lowestContrast": 4.24,
+   "lowestText": "— target: Jersey Devil",
+   "fonts": [
+    "monospace 700",
+    "monospace 400"
+   ],
+   "seeThrough": [],
+   "tilted": 5
+  },
+  "results-720p": {
+   "lines": 26,
+   "smallestPx": 10,
+   "smallestText": "(you came up the maintenance ladder, 0:0",
+   "lowestContrast": 4.07,
+   "lowestText": "VERIFIED · grade 3 of 4 · Compelling · D",
+   "fonts": [
+    "monospace 700",
+    "monospace 400",
+    "monospace 900"
+   ],
+   "seeThrough": [
+    "Click, F9 or Shift+Backspace: play Level",
+    "·",
+    "main menu"
+   ],
+   "tilted": 0
+  },
+  "home-720p": {
+   "lines": 34,
+   "smallestPx": 10.9,
+   "smallestText": "supply",
+   "lowestContrast": 3.26,
+   "lowestText": "·",
+   "fonts": [
+    "monospace 700",
+    "monospace 400"
+   ],
+   "seeThrough": [],
+   "tilted": 0
+  },
+  "hunt-720p": {
+   "lines": 17,
+   "smallestPx": 11,
+   "smallestText": "case board · credibility 0",
+   "lowestContrast": 4.24,
+   "lowestText": "— target: Jersey Devil",
+   "fonts": [
+    "monospace 700",
+    "monospace 400"
+   ],
+   "seeThrough": [],
+   "tilted": 5
+  }
+ },
+ "report": {
+  "results-1080p": {
+   "n": 26,
+   "smallest": {
+    "text": "(you came up the maintenance ladder, 0:0",
+    "px": 10,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 7.39,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "VERIFIED · grade 3 of 4 · Compelling · D",
+    "px": 12,
+    "font": "monospace",
+    "weight": "700",
+    "contrast": 4.07,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [
+    "Click, F9 or Shift+Backspace: play Level",
+    "·",
+    "main menu"
+   ],
+   "rows": [
+    {
+     "text": "THE CRIER'S OFFICE · next morning",
+     "px": 12,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(you came up the maintenance ladder, 0:0",
+     "px": 10,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 7.39,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Dee Marchetti",
+     "px": 14,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": ", editor, holds it up to the window.",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "“Now THAT is a photograph. Sharp enough ",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "VERIFIED · grade 3 of 4 · Compelling · D",
+     "px": 12,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.07,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Creature photo · grade 3 Compelling",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "■■■□",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.07,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$70",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Fur sample (compelling physical trace)",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$30",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Paid",
+     "px": 14,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$100",
+     "px": 14,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "THE LEAD",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.07,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "· “A reader in Oro-Medonte, ON wrote in ",
+     "px": 13,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Next trip unlocked:",
+     "px": 13,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Sidehill Gouger",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(Oro-Medonte, ON).",
+     "px": 13,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Trip cost",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 7.39,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "-$25",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Cash now",
+     "px": 16,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 16,
+     "font": "monospace",
+     "weight": "900",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go home: spend your earnings at the apar",
+     "px": 15,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.36,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Click, F9 or Shift+Backspace: play Level",
+     "px": 15.8,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 8.7,
+     "panelAlpha": 0.8,
+     "transform": false
+    },
+    {
+     "text": "·",
+     "px": 15.8,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.8,
+     "transform": false
+    },
+    {
+     "text": "main menu",
+     "px": 15.8,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 0.8,
+     "transform": false
+    }
+   ]
+  },
+  "home-1080p": {
+   "n": 34,
+   "smallest": {
+    "text": "supply",
+    "px": 12.9,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 5.7,
+    "panelAlpha": 0.86,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "·",
+    "px": 15.5,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 3.26,
+    "panelAlpha": 0.86,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "HOME · THE APARTMENT",
+     "px": 20.9,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Your spare room in Toronto: a desk, a sh",
+     "px": 13.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Cash",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "·",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 3.26,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Credibility",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "0",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "COMPUTER · SHOP",
+     "px": 13.2,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.48,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Packed lunch",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "supply",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "One more packed lunch in your pack from ",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$8",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "×0",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Spare dry clothing bundle",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "gear, kept",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "A second change of dry clothes on every ",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$20",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Trail snack",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "supply",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Quick energy in your pocket from the sta",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$4",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "×0",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Hiking boots",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "gear, kept",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Replace the walking shoes: wading soaks ",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$90",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 15.5,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "SHELF · PACK",
+     "px": 13.2,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.48,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Next trip you'll take the starter kit.",
+     "px": 12.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "DOOR ·",
+     "px": 16.3,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.2,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go back down (trip $25)",
+     "px": 16.3,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.26,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "hunt-1080p": {
+   "n": 17,
+   "smallest": {
+    "text": "case board · credibility 0",
+    "px": 11,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 5.84,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "— target: Jersey Devil",
+    "px": 12,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 4.24,
+    "panelAlpha": 1,
+    "transform": true
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "CHOOSE YOUR HUNT",
+     "px": 12,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "case board · credibility 0",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Barrens",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.93,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Jersey Devil",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Flat sand and pitch pines. Something pat",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "🔒 needs a successful extraction from Po",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 13.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Hollow Forest",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Bigfoot",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Dense night pines, a creek and a ridge. ",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 7.39,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Oro-Medonte Woods",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.93,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Sidehill Gouger",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Rolling hills, a lake and one trail from",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "🔒 needs a successful extraction from Pi",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 13.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Blackwater Swamp",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.93,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Mothman",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Boardwalks over black water and the old ",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "🔒 needs a successful extraction from Pi",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 13.15,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "results-720p": {
+   "n": 26,
+   "smallest": {
+    "text": "(you came up the maintenance ladder, 0:0",
+    "px": 10,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 7.39,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "VERIFIED · grade 3 of 4 · Compelling · D",
+    "px": 12,
+    "font": "monospace",
+    "weight": "700",
+    "contrast": 4.07,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "seeThrough": [
+    "Click, F9 or Shift+Backspace: play Level",
+    "·",
+    "main menu"
+   ],
+   "rows": [
+    {
+     "text": "THE CRIER'S OFFICE · next morning",
+     "px": 12,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(you came up the maintenance ladder, 0:0",
+     "px": 10,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 7.39,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Dee Marchetti",
+     "px": 14,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": ", editor, holds it up to the window.",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "“Now THAT is a photograph. Sharp enough ",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "VERIFIED · grade 3 of 4 · Compelling · D",
+     "px": 12,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.07,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Creature photo · grade 3 Compelling",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "■■■□",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.07,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$70",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Fur sample (compelling physical trace)",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$30",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Paid",
+     "px": 14,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$100",
+     "px": 14,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "THE LEAD",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.07,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "· “A reader in Oro-Medonte, ON wrote in ",
+     "px": 13,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Next trip unlocked:",
+     "px": 13,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Sidehill Gouger",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "(Oro-Medonte, ON).",
+     "px": 13,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Trip cost",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 7.39,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "-$25",
+     "px": 14,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Cash now",
+     "px": 16,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 16,
+     "font": "monospace",
+     "weight": "900",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go home: spend your earnings at the apar",
+     "px": 15,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.36,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Click, F9 or Shift+Backspace: play Level",
+     "px": 13.3,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 8.7,
+     "panelAlpha": 0.8,
+     "transform": false
+    },
+    {
+     "text": "·",
+     "px": 13.3,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.8,
+     "transform": false
+    },
+    {
+     "text": "main menu",
+     "px": 13.3,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.8,
+     "panelAlpha": 0.8,
+     "transform": false
+    }
+   ]
+  },
+  "home-720p": {
+   "n": 34,
+   "smallest": {
+    "text": "supply",
+    "px": 10.9,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 5.7,
+    "panelAlpha": 0.86,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "·",
+    "px": 13.1,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 3.26,
+    "panelAlpha": 0.86,
+    "transform": false
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "HOME · THE APARTMENT",
+     "px": 17.7,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Your spare room in Toronto: a desk, a sh",
+     "px": 11.8,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Cash",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$325",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "·",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 3.26,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Credibility",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "0",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "COMPUTER · SHOP",
+     "px": 11.2,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.48,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Packed lunch",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "supply",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "One more packed lunch in your pack from ",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$8",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "×0",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Spare dry clothing bundle",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "gear, kept",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "A second change of dry clothes on every ",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$20",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Trail snack",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "supply",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Quick energy in your pocket from the sta",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$4",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "×0",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Hiking boots",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "gear, kept",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Replace the walking shoes: wading soaks ",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "$90",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 8.7,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Buy",
+     "px": 13.1,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "SHELF · PACK",
+     "px": 11.2,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.48,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "Next trip you'll take the starter kit.",
+     "px": 10.9,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 14.15,
+     "panelAlpha": 0.86,
+     "transform": false
+    },
+    {
+     "text": "DOOR ·",
+     "px": 13.8,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 7.2,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Go back down (trip $25)",
+     "px": 13.8,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 12.26,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  },
+  "hunt-720p": {
+   "n": 17,
+   "smallest": {
+    "text": "case board · credibility 0",
+    "px": 11,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 5.84,
+    "panelAlpha": 1,
+    "transform": false
+   },
+   "lowestContrast": {
+    "text": "— target: Jersey Devil",
+    "px": 12,
+    "font": "monospace",
+    "weight": "400",
+    "contrast": 4.24,
+    "panelAlpha": 1,
+    "transform": true
+   },
+   "seeThrough": [],
+   "rows": [
+    {
+     "text": "CHOOSE YOUR HUNT",
+     "px": 12,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "case board · credibility 0",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 5.84,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Barrens",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.93,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Jersey Devil",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Flat sand and pitch pines. Something pat",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "🔒 needs a successful extraction from Po",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 13.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Pine Hollow Forest",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 14.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Bigfoot",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 10.26,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Dense night pines, a creek and a ridge. ",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 7.39,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Oro-Medonte Woods",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.93,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Sidehill Gouger",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Rolling hills, a lake and one trail from",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "🔒 needs a successful extraction from Pi",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 13.15,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "Blackwater Swamp",
+     "px": 13,
+     "font": "monospace",
+     "weight": "700",
+     "contrast": 4.93,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "— target: Mothman",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": true
+    },
+    {
+     "text": "Boardwalks over black water and the old ",
+     "px": 12,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 4.24,
+     "panelAlpha": 1,
+     "transform": false
+    },
+    {
+     "text": "🔒 needs a successful extraction from Pi",
+     "px": 11,
+     "font": "monospace",
+     "weight": "400",
+     "contrast": 13.15,
+     "panelAlpha": 1,
+     "transform": false
+    }
+   ]
+  }
+ },
+ "errors": []
+}
