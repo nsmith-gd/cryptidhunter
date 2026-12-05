@@ -4,6 +4,8 @@
 // afford the trip. Picking an unlocked map remembers it at base camp and reloads into it.
 // (`?map=` in the address is a developer override and skips locks.)
 import { unlockStatus } from '../research/dossier.js';
+import { STARTER_BOUNTIES } from './bounties.js';
+import { pixelIcon, TARGET_ICON } from '../ui/pixelIcons.js';
 import { installPixelType } from '../ui/pixelType.js';
 
 export const MAP_CHOICES = [
@@ -44,40 +46,80 @@ export function resolveMap(search, camp) {
 }
 
 /**
- * #307 The case board look (the apartment's palette and type): a cork board in its frame, each hunting ground
- * a paper card pinned to it. Locked ones are greyed cards that still say what opens them.
- * #308 The hub type treatment (src/ui/pixelType.js): Tiny5 body, Silkscreen headings and labels, Press Start 2P
- * numbers, at whole multiples of the pixel unit --pt-u. The cards sit square (tilted text can't land on whole
- * pixels) and every colour pair is at least 4.5:1, the locked cards included.
+ * #316 The hunt list as cards on a computer screen (the same cards the desk computer's HUNTS app can show): each card
+ * is the target's picture, its name in big type, where it is, the trip cost, the top payout on the bounty board, and
+ * either a lock with a short reason ('Finish Pine Hollow') or 'Selected'. The longer briefing sits behind 'More'.
+ * Type from src/ui/pixelType.js at whole multiples of the pixel unit --pt-u; every colour pair is 4.5:1 or better on
+ * its solid panel.
  */
-export const CASE_BOARD_CSS = `
-#map-picker { position: relative; left: 50%; width: min(calc(var(--pt-u) * 340), 94vw); margin: 0 0 calc(var(--pt-u) * 6) calc(min(calc(var(--pt-u) * 340), 94vw) / -2);
-  box-sizing: border-box; padding: calc(var(--pt-u) * 5) calc(var(--pt-u) * 5) calc(var(--pt-u) * 6); text-align: left;
-  font: var(--pt-body) / var(--pt-lh-tight) 'CH Tiny5', monospace; color: #3a2814; font-synthesis: none; -webkit-font-smoothing: none;
-  background-color: #6a4a28;
-  background-image: radial-gradient(#8a6010 1px, transparent 1.5px), radial-gradient(#3a2a1a 1px, transparent 1.5px);
-  background-size: 7px 7px, 11px 11px; background-position: 0 0, 3px 5px;
-  border: calc(var(--pt-u) * 3) solid #3a2814; box-shadow: inset 0 0 0 var(--pt-u) #a07a48, 0 0 0 var(--pt-u) #0c0b1e, calc(var(--pt-u) * 2) calc(var(--pt-u) * 2) 0 #0c0b1e; }
-#map-picker b { font-weight: normal; }
-#map-picker .cb-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 calc(var(--pt-u) * 4); margin: 0 0 calc(var(--pt-u) * 5); padding: var(--pt-u) calc(var(--pt-u) * 4);
-  background: #e0dcd0; color: #3a2814; font: 700 var(--pt-head) / calc(var(--pt-head) * 1.5) 'CH Silkscreen', monospace; box-shadow: var(--pt-u) var(--pt-u) 0 #3a2a1a; }
-#map-picker .cb-head small { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #6a4a28; }
-#map-picker .cb-head .cb-num { font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; color: #3a2814; margin-left: var(--pt-u); }
-#map-picker .cb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--pt-u) * 120), 1fr)); gap: calc(var(--pt-u) * 5); }
-#map-picker button.cb-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; width: 100%; text-align: left; font: inherit; padding: calc(var(--pt-u) * 5) calc(var(--pt-u) * 4) calc(var(--pt-u) * 4);
-  cursor: pointer; border: 0; border-bottom: var(--pt-u) solid #a07a48; background: #e0dcd0; color: #6a4a28; box-shadow: var(--pt-u) var(--pt-u) 0 #3a2a1a; }
-#map-picker button.cb-card::before { content: ''; position: absolute; left: 50%; top: calc(var(--pt-u) * -2); width: calc(var(--pt-u) * 4); height: calc(var(--pt-u) * 4); margin-left: calc(var(--pt-u) * -2);
-  background: #7a2018; box-shadow: inset calc(var(--pt-u) * -1) calc(var(--pt-u) * -1) 0 #4a0e14, inset var(--pt-u) var(--pt-u) 0 #e07050, var(--pt-u) var(--pt-u) 0 #3a2a1a; }
-#map-picker button.cb-card b { display: block; color: #0c0b1e; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
-#map-picker button.cb-card .cb-blurb { display: block; color: #3a2814; margin-top: calc(var(--pt-u) * 2); }
-#map-picker button.cb-card .cb-tag { display: inline-block; margin-top: calc(var(--pt-u) * 3); padding: 0 calc(var(--pt-u) * 2); font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
-#map-picker button.cb-card.here { background: #fff2c0; outline: var(--pt-u) solid #f0b040; }
-#map-picker button.cb-card.here .cb-tag { background: #f0b040; color: #3a2814; }
-#map-picker button.cb-card:not(:disabled):hover, #map-picker button.cb-card:not(:disabled):focus { outline: var(--pt-u) solid #c89a20; }
-#map-picker button.cb-card:disabled { cursor: not-allowed; background: #8a88a8; color: #141a40; border-bottom-color: #5a5ab0; }
-#map-picker button.cb-card:disabled::before { background: #5a5ab0; box-shadow: inset calc(var(--pt-u) * -1) calc(var(--pt-u) * -1) 0 #2a1a6a, inset var(--pt-u) var(--pt-u) 0 #b0a8e0, var(--pt-u) var(--pt-u) 0 #3a2a1a; }
-#map-picker button.cb-card:disabled b, #map-picker button.cb-card:disabled .cb-blurb { color: #141a40; }
-#map-picker button.cb-card:disabled .cb-tag { display: block; background: #141a40; color: #e0dcd0; font: var(--pt-body) / var(--pt-lh-tight) 'CH Tiny5', monospace; padding: var(--pt-u) calc(var(--pt-u) * 2); }
+const money = (cents) => `$${Math.round(cents / 100).toLocaleString('en-CA')}`;
+/** The biggest bounty bonus on offer for a target, in cents (0 when the board has none for it). */
+export function topPayoutCents(target) {
+  const id = String(target).toLowerCase();
+  return Math.max(0, ...STARTER_BOUNTIES.filter((b) => b.cryptid === id).map((b) => b.bonus * 100));
+}
+/** One short reason a hunt is locked: the first thing that opens it. */
+export function shortLock(choice, st) {
+  const r = st.reasons[0]; if (!r) return '';
+  if (/extraction/.test(r)) return `Finish ${choice.after?.mapName ?? 'the last hunt'}`;
+  if (/Documented/.test(r)) return `Document ${choice.after?.speciesName ?? 'the target'}`;
+  const m = r.match(/\$[\d,]+/); return m ? `Need ${m[0]}` : r;
+}
+/** The card view model for every hunting ground. */
+export function huntCards({ current, ctx }) {
+  return MAP_CHOICES.map((c) => {
+    const st = unlockStatus(c, ctx), pay = topPayoutCents(c.target);
+    return { id: c.id, place: c.name, target: c.target, icon: TARGET_ICON[c.target] ?? 'unknown', open: st.open, here: c.id === current,
+      trip: c.tripCents != null ? money(c.tripCents) : '—', pay: pay ? money(pay) : '—', lock: st.open ? '' : shortLock(c, st), blurb: c.blurb };
+  });
+}
+/** The cards as HTML (no wrapper): buttons carry data-id; locked ones are disabled. */
+export function renderHuntCards({ current, ctx }) {
+  return huntCards({ current, ctx }).map((k) => `<div class="hc-card${k.here ? ' here' : ''}${k.open ? '' : ' locked'}">` +
+    `<button class="hc-pick" data-id="${k.id}" ${k.open ? '' : 'disabled'}>${pixelIcon(k.icon, { cls: 'hc-pic', label: k.target })}` +
+    `<span class="hc-txt"><span class="hc-name">${k.target}</span><span class="hc-place">${k.place}</span>` +
+    `<span class="hc-stats"><span>TRIP <b>${k.trip}</b></span><span>TOP PAY <b>${k.pay}</b></span></span>` +
+    (k.open ? (k.here ? '<span class="hc-tag">✓ SELECTED</span>' : '<span class="hc-tag go">PICK</span>') : `<span class="hc-lock">${pixelIcon('lock', { cls: 'hc-lk' })}${k.lock}</span>`) +
+    `</span></button><details class="hc-more"><summary>More</summary><p>${k.blurb}</p></details></div>`).join('');
+}
+
+const U = (n) => `calc(var(--pt-u) * ${n})`;
+export const HUNT_CARDS_CSS = `
+.hunt-screen { box-sizing: border-box; text-align: left; color: #e0dcd0; font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace;
+  background: #141a40; border: ${U(3)} solid #3a2814; box-shadow: inset 0 0 0 ${U(1)} #6a4a28, 0 0 0 ${U(1)} #0c0b1e, ${U(2)} ${U(2)} 0 #0c0b1e; padding: ${U(4)}; }
+.hunt-screen b { font-weight: normal; }
+.hunt-screen .hs-bar { display: flex; justify-content: space-between; align-items: baseline; gap: ${U(4)}; margin: 0 0 ${U(4)}; padding: ${U(1)} ${U(3)};
+  background: #0c0b1e; color: #f0b040; font: 700 var(--pt-head) / calc(var(--pt-head) * 1.25) 'CH Silkscreen', monospace; }
+.hunt-screen .hs-bar small { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #b0a8e0; white-space: nowrap; }
+.hunt-screen .hs-bar small b { font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; color: #fff2c0; margin-left: ${U(1)}; }
+.hunt-screen .hs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, ${U(150)}), 1fr)); gap: ${U(4)}; align-items: start; }
+.hc-card { display: flex; flex-direction: column; background: #0c0b1e; border: ${U(1)} solid #5a5ab0; }
+.hc-card.here { border-color: #f0b040; box-shadow: 0 0 0 ${U(1)} #f0b040; }
+.hc-card .hc-pick { display: flex; gap: ${U(4)}; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: ${U(3)}; cursor: pointer; }
+.hc-card .hc-pick:not(:disabled):hover, .hc-card .hc-pick:not(:disabled):focus { background: #1f3590; outline: none; }
+.hc-card .hc-pick:disabled { cursor: not-allowed; }
+.hc-card .hc-pic { flex: none; width: ${U(32)}; height: ${U(32)}; border: ${U(1)} solid #2a1a6a; }
+.hc-card .hc-txt { display: flex; flex-direction: column; min-width: 0; gap: ${U(1)}; }
+.hc-card .hc-name { font: 700 var(--pt-big) / calc(var(--pt-big) * 1.15) 'CH Silkscreen', monospace; color: #fff2c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-card .hc-place { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #b0a8e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-card .hc-stats { display: flex; flex-wrap: wrap; gap: 0 ${U(6)}; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #b0a8e0; }
+.hc-card .hc-stats b { font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; color: #f0b040; margin-left: ${U(1)}; }
+.hc-card .hc-tag, .hc-card .hc-lock { align-self: flex-start; margin-top: ${U(1)}; padding: 0 ${U(2)}; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
+.hc-card .hc-tag { background: #f0b040; color: #3a2814; }
+.hc-card .hc-tag.go { background: #141a40; color: #e0dcd0; box-shadow: inset 0 0 0 ${U(1)} #5a5ab0; }
+.hc-card .hc-lock { display: inline-flex; align-items: center; gap: ${U(2)}; background: #141a40; color: #e0dcd0; }
+.hc-card .hc-lk { width: ${U(8)}; height: ${U(8)}; }
+.hc-card.locked .hc-name { color: #b0a8e0; }
+.hc-card .hc-more { border-top: ${U(1)} solid #2a1a6a; padding: 0 ${U(3)}; }
+.hc-card .hc-more summary { cursor: pointer; padding: ${U(1)} 0; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #8090d0; list-style: none; }
+.hc-card .hc-more summary::-webkit-details-marker { display: none; }
+.hc-card .hc-more summary::before { content: '+ '; }
+.hc-card .hc-more[open] summary::before { content: '- '; }
+.hc-card .hc-more p { margin: 0 0 ${U(2)}; color: #e0dcd0; }
+`;
+// The start screen's panel: the screen centred over the start text, wider than the text column.
+export const CASE_BOARD_CSS = HUNT_CARDS_CSS + `
+#map-picker { position: relative; left: 50%; width: min(${U(330)}, 96vw); margin: 0 0 ${U(6)} calc(min(${U(330)}, 96vw) / -2); }
 `;
 
 /** "CHOOSE YOUR HUNT" panel on the start screen. onPick(id) is called for an unlocked map. */
@@ -86,17 +128,11 @@ export function showMapPicker({ current, ctx, onPick, root = document.querySelec
   installPixelType();
   if (!document.getElementById('case-board-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'case-board-css', textContent: CASE_BOARD_CSS }));
   const el = document.createElement('div');
-  el.id = 'map-picker';
-  el.innerHTML = `<div class="cb-head">CHOOSE YOUR HUNT <small>case board · credibility <b class="cb-num">${ctx.research?.credibility ?? 0}</b></small></div><div class="cb-grid">` + MAP_CHOICES.map((c) => {
-    const st = unlockStatus(c, ctx), open = st.open, here = c.id === current;
-    return `<button data-id="${c.id}" class="cb-card${here ? ' here' : ''}" ${open ? '' : 'disabled'}>` +
-      `<b>${c.name}</b>target: ${c.target}<span class="cb-blurb">${c.blurb}</span>` +
-      (here ? '<span class="cb-tag">✓ selected</span>' : '') +
-      (open ? '' : `<span class="cb-tag">🔒 needs ${st.reasons.join(' + ')}</span>`) + `</button>`;
-  }).join('') + '</div>';
+  el.id = 'map-picker'; el.className = 'hunt-screen pt';
+  el.innerHTML = `<div class="hs-bar">HUNTS <small>CREDIBILITY <b>${ctx.research?.credibility ?? 0}</b></small></div><div class="hs-grid">${renderHuntCards({ current, ctx })}</div>`;
   el.addEventListener('click', (e) => {
-    e.stopPropagation();                       // don't start the hunt
-    const b = e.target.closest('button');
+    e.stopPropagation();                       // don't start the hunt (the More toggle included)
+    const b = e.target.closest('button[data-id]');
     if (!b || b.disabled) return;
     if (b.dataset.id !== current) onPick?.(b.dataset.id);
   });
