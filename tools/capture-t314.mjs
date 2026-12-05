@@ -18,8 +18,8 @@ const errors = [], info = {};
 const VIEWS = {
   radiator: { at: [0.55, 1.2, -0.25], look: [1.62, 0.45, 0.55] },
   'poster-bench-wall': { at: [0.55, 1.6, 0.4], look: [1.74, 1.55, 0.55] },
-  'poster-door-wall': { at: [-0.55, 1.6, -2.55], look: [-0.6, 1.5, -3.64] },
-  'poster-by-the-door': { at: [0.6, 1.6, -2.95], look: [1.74, 1.5, -3.1] },
+  'poster-door-wall': { at: [-1.1, 1.6, -2.75], look: [-1.15, 1.5, -3.64] },
+  'poster-by-the-door': { at: [-0.5, 1.6, -2.75], look: [-0.55, 1.5, -3.64] },
 };
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });

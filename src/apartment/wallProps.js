@@ -20,11 +20,11 @@ export function buildWallProps(B, { window: win = { x0: 0.45, x1: 1.35, head: 2.
   // Wall-hung things face into the room: back wall faces -z (ry = PI), right wall faces -x (ry = -PI/2).
 
   // #314 Three posters: BELIEVE YOUR EYES over the radiator, a vintage Ontario map by the door, and a made-up creature
-  // feature (NIGHT OF THE KNUCKLER) on the bench wall by the door corner.
+  // feature (NIGHT OF THE KNUCKLER) between the map and the coat hooks.
   const poster = (key, x, y, z, ry, rz) => { const [w, h] = POSTER_SIZES[key]; box(w, h, 0.004, posterMaterial(key, w, h), x, y, z, ry, rz, 0.001); };
   poster('believe', right - 0.003, 1.58, 0.55, -Math.PI / 2, 0.015);
-  poster('ontario', -0.6, 1.55, front + 0.003, 0, -0.01);
-  poster('knuckler', right - 0.003, 1.5, -3.1, -Math.PI / 2, -0.02);
+  poster('ontario', -1.15, 1.55, front + 0.003, 0, -0.01);
+  poster('knuckler', -0.55, 1.55, front + 0.003, 0, 0.02);
   // Calendar in the gap between the case board and the window, on a nail.
   box(0.24, 0.34, 0.006, fitted('calendar', 0.24, 0.34), 0.15, 1.45, back - 0.004, Math.PI, -0.03, 0.001);
   box(0.01, 0.01, 0.03, tiled('steel'), 0.15, 1.64, back - 0.015, Math.PI);

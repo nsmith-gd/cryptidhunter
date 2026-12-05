@@ -49,13 +49,13 @@ const PAPER = '#e0dcd0', CARD = '#d8d0c0', INK = '#2a1a6a', RED = '#7a2018', STI
  */
 export const BOARD_ITEMS = Object.freeze([
   { key: 'map', kind: 'map', rect: [0, 0, 56, 40], at: [-0.37, 0.24], rz: 0.02 },
-  { key: 'sighting', kind: 'card', rect: [56, 0, 48, 32], at: [0.02, 0.28], rz: -0.03, lines: ['SIGHTING #3', 'WELLESLEY ST', 'DRAIN, 2 AM'] },
+  { key: 'sighting', kind: 'card', rect: [56, 0, 48, 32], at: [0.02, 0.28], rz: -0.03, lines: ['SIGHTING #3', 'WELLESLEY', 'ST DRAIN', '2 AM'] },
   { key: 'tunnel', kind: 'photo', rect: [104, 0, 28, 22], at: [0.38, 0.3], rz: 0.06 },
   { key: 'clipping', kind: 'clipping', rect: [132, 0, 32, 42], at: [0.44, 0.04], rz: -0.04 },
   { key: 'silhouette', kind: 'photo', rect: [164, 0, 28, 22], at: [-0.45, -0.03], rz: -0.07 },
   { key: 'smell', kind: 'card', rect: [192, 0, 48, 32], at: [-0.15, 0.03], rz: 0.04, lines: ['SMELL:', 'WET DOG +', 'COPPER'] },
   { key: 'footprint', kind: 'photo', rect: [0, 42, 28, 22], at: [0.18, 0.06], rz: 0.05 },
-  { key: 'prints', kind: 'card', rect: [28, 42, 48, 32], at: [-0.36, -0.28], rz: -0.02, lines: ['PRINTS 40 CM', '3 TOES?', 'NOT A BEAR'] },
+  { key: 'prints', kind: 'card', rect: [28, 42, 48, 32], at: [-0.36, -0.28], rz: -0.02, lines: ['PRINTS 40CM', '3 TOES?', 'NOT A BEAR'] },
   { key: 'ladder', kind: 'card', rect: [76, 42, 48, 32], at: [0.05, -0.25], rz: 0.03, lines: ['LADDER AT', 'RIVER ST', 'UNLOCKED!'] },
   { key: 'crew', kind: 'sticky', rect: [124, 42, 26, 26], at: [0.42, -0.26], rz: 0.08, lines: ['ASK', 'TTC', 'CREW'] },
   { key: 'climb', kind: 'sticky', rect: [150, 42, 26, 26], at: [0.25, -0.1], rz: -0.09, lines: ['IT CAN', 'CLIMB'] },
@@ -78,9 +78,10 @@ const PAINTERS = {
   },
   card(g, px, r, x, y, w, h, it) {
     g.fillStyle = CARD; g.fillRect(x, y, w, h);
-    g.fillStyle = '#7a2018'; g.fillRect(x, y + 6, w, 1);                                      // the index card's red rule
-    g.fillStyle = '#b0a8e0'; for (let j = y + 12; j < y + h; j += 6) g.fillRect(x + 1, j, w - 2, 1);   // blue rules under each line
-    it.lines.forEach((line, i) => drawText(g, x + 2, y + 1 + i * 6 + (i ? 1 : 0), line, i ? INK : RED, r));
+    // The heading sits under the pin, the red rule under it, then the body lines on blue rules.
+    g.fillStyle = '#7a2018'; g.fillRect(x, y + 9, w, 1);                                      // the index card's red rule
+    g.fillStyle = '#b0a8e0'; for (let j = y + 16; j < y + h - 1; j += 6) g.fillRect(x + 1, j, w - 2, 1);   // blue rules under each line
+    it.lines.forEach((line, i) => drawText(g, x + 2, i ? y + 5 + i * 6 : y + 3, line, i ? INK : RED, i ? r : null));
     g.fillStyle = '#a8a090'; g.fillRect(x, y + h - 1, w, 1); g.fillRect(x + w - 1, y, 1, h);  // a shadowed edge
   },
   sticky(g, px, r, x, y, w, h, it) {
@@ -166,7 +167,7 @@ export function addBoardItems(g, cy, z, pinMat, stringMat) {
     m.position.set(it.at[0], cy + it.at[1], z + 0.001 * (i % 4)); m.rotation.z = it.rz; m.receiveShadow = true;
     g.add(m);
     // The pin: top middle (stickies have none: they stick).
-    const top = new THREE.Vector3(0, h / 2 - 0.012, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), it.rz);
+    const top = new THREE.Vector3(0, h / 2 - 0.009, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), it.rz);
     const p = new THREE.Vector3(it.at[0] + top.x, cy + it.at[1] + top.y, z + 0.008); pins[it.key] = p;
     if (it.kind !== 'sticky') { const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 6), pinMat); pin.rotation.x = Math.PI / 2; pin.position.copy(p); pin.castShadow = true; g.add(pin); }
   });
@@ -205,7 +206,7 @@ const POSTERS = {
     lake([[44, 31, 14, 3], [46, 30, 9, 1]]);                                   // Ontario
     lake([[30, 37, 14, 3], [34, 36, 8, 1]]);                                   // Erie
     g.fillStyle = '#8a8a40'; for (let i = 0; i < 26; i++) px(4 + Math.floor(r() * 56), 4 + Math.floor(r() * 40), '#8a8a40');   // forest dots
-    g.fillStyle = '#7a2018'; g.fillRect(45, 28, 2, 2); drawText(g, 36, 22, 'TORONTO', '#7a2018');
+    g.fillStyle = '#7a2018'; g.fillRect(45, 28, 2, 2); drawText(g, 33, 22, 'TORONTO', '#7a2018');
     g.fillStyle = '#6a4a28'; g.fillRect(3, 40, 30, 6); drawText(g, 5, 40, 'ONTARIO', '#e0dcd0');
     g.fillStyle = '#3a2814'; g.fillRect(56, 4, 1, 7); g.fillRect(53, 7, 7, 1); px(56, 3, '#7a2018');   // compass
     for (let i = 0; i < 6; i++) { g.fillStyle = '#b0a070'; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2, 1); }      // foxing
@@ -240,10 +241,10 @@ export const POSTER_SIZES = Object.freeze({ believe: [0.48, 0.64], ontario: [0.6
 // Cast-iron column radiator in the room's iron paint: evenly spaced columns with rounded tops on a header tube top
 // and bottom, two feet, a valve with a wheel on the supply side and its pipe into the floor through a brass collar.
 // Built along +z, standing on the floor, its back against a wall at local x = 0 (the room is toward -x).
-export function buildRadiator({ columns = 10, height = 0.62, pitch = 0.07, depth = 0.16 } = {}) {
+export function buildRadiator({ columns = 10, height = 0.62, pitch = 0.07, depth = 0.14 } = {}) {
   const g = new THREE.Group(); g.name = 'radiator';
   const iron = tiled('iron'), dark = tiled('rubber'), brass = tiled('brass');
-  const len = columns * pitch, z0 = -len / 2 + pitch / 2, foot = 0.08, x = -depth / 2 - 0.03;
+  const len = columns * pitch, z0 = -len / 2 + pitch / 2, foot = 0.08, x = -depth / 2 - 0.012;
   const add = (geo, mat, px_, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px_, py, pz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   for (let i = 0; i < columns; i++) {
     const z = z0 + i * pitch;
