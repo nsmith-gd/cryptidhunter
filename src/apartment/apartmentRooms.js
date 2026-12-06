@@ -129,9 +129,9 @@ export function buildApartmentRooms(room) {
   };
   // Couch: facing the TV across the room (local +z turned to -x).
   const couch = piece('living:couch', L.couchX, L.tvZ, -Math.PI / 2, (box) => {
-    box(2.0, 0.36, 0.86, M.fabricDark, 0, 0.22, 0);
+    box(2.0, 0.36, 0.84, M.fabricDark, 0, 0.22, 0);   // (#325 base, back and arms no longer share their rear face)
     for (const sx of [-0.48, 0.48]) box(0.94, 0.14, 0.66, M.fabric, sx, 0.47, 0.07, { b: 0.04 });
-    box(2.0, 0.5, 0.22, M.fabric, 0, 0.6, -0.32, { b: 0.05 });
+    box(2.0, 0.5, 0.22, M.fabric, 0, 0.6, -0.315, { b: 0.05 });
     for (const sx of [-1, 1]) box(0.2, 0.6, 0.86, M.fabric, sx * 0.99, 0.32, 0, { b: 0.05 });
     box(0.42, 0.34, 0.12, M.red, -0.6, 0.64, -0.16, { b: 0.05, rz: 0.15 });   // a cushion
     // (#325 the flat lavender slab that read as a stray object on the seat is gone)
@@ -169,7 +169,7 @@ export function buildApartmentRooms(room) {
     box(x1 - S.x1 - 0.02, 0.84, 0.58, M.beige, (S.x1 + 0.02 + x1) / 2, 0.44, 0.31, { b: 0.01 });
     box(sw + 0.04, 0.6, 0.58, M.beige, sxc, 0.32, 0.31, { b: 0.006 });                  // under the basin
     box(sw + 0.04, 0.24, 0.06, M.beige, sxc, 0.74, 0.57, { b: 0.006 });                 // the front panel in front of it
-    box(len, 0.08, 0.5, M.rubber, cx, 0.04, 0.27, { b: 0.004 });   // the toe kick
+    box(len - 0.03, 0.08, 0.5, M.rubber, cx, 0.04, 0.27, { b: 0.004 });   // the toe kick (#325 its ends tucked inside the end panels: no z-fight)
     // The counter top in four pieces round the hole.
     box(S.x0 - tx0, 0.04, cz1 - cz0, M.trimM, (tx0 + S.x0) / 2, 0.88, (cz0 + cz1) / 2, { b: 0.006 });
     box(tx1 - S.x1, 0.04, cz1 - cz0, M.trimM, (S.x1 + tx1) / 2, 0.88, (cz0 + cz1) / 2, { b: 0.006 });
@@ -177,8 +177,8 @@ export function buildApartmentRooms(room) {
     box(sw, 0.04, cz1 - S.z1, M.trimM, sxc, 0.88, (S.z1 + cz1) / 2, { b: 0.004 });
     // The basin: four steel walls and a floor, a drain, and a thin steel lip on the counter round the hole.
     const bh = 0.9 - S.floor, wt = 0.012;
-    box(sw, bh, wt, M.steel, sxc, S.floor + bh / 2, S.z0 + wt / 2, { b: 0.002 });
-    box(sw, bh, wt, M.steel, sxc, S.floor + bh / 2, S.z1 - wt / 2, { b: 0.002 });
+    box(sw - 0.004, bh, wt, M.steel, sxc, S.floor + bh / 2, S.z0 + wt / 2, { b: 0.002 });   // (ends inside the side walls: no coplanar faces)
+    box(sw - 0.004, bh, wt, M.steel, sxc, S.floor + bh / 2, S.z1 - wt / 2, { b: 0.002 });
     box(wt, bh, sd, M.steel, S.x0 + wt / 2, S.floor + bh / 2, szc, { b: 0.002 });
     box(wt, bh, sd, M.steel, S.x1 - wt / 2, S.floor + bh / 2, szc, { b: 0.002 });
     box(sw - 2 * wt, 0.012, sd - 2 * wt, M.steel, sxc, S.floor + 0.006, szc, { b: 0.002 });
@@ -238,7 +238,7 @@ export function buildApartmentRooms(room) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, 0.14, 0.06, M.walnut, sx * (bedW / 2 - 0.04), 0.07, sz * (bedL / 2 - 0.04), { b: 0.008 });
     box(bedW - 0.04, 0.16, bedL - 0.06, tiled('beige', '#e0dcd0'), 0, 0.36, 0, { b: 0.03 });   // the mattress in a pale sheet
     box(bedW + 0.02, 0.06, bedL * 0.68, M.fabric, 0, 0.46, -bedL * 0.16, { b: 0.025 });          // the quilt, folded back
-    box(bedW + 0.03, 0.04, 0.22, M.fabricDark, 0, 0.47, bedL * 0.19, { b: 0.02 });                 // its turned-down edge
+    box(bedW + 0.03, 0.05, 0.22, M.fabricDark, 0, 0.47, bedL * 0.19, { b: 0.02 });   // (#325 5 mm proud of the quilt top)                 // its turned-down edge
     box(bedW - 0.24, 0.12, 0.34, M.lav, 0, 0.5, bedL / 2 - 0.24, { b: 0.05, rx: -0.15 });         // the pillow
     box(bedW, 0.78, 0.05, M.walnut, 0, 0.42, bedL / 2 - 0.02, { b: 0.015 });                       // the headboard
     box(bedW, 0.42, 0.05, M.walnut, 0, 0.24, -bedL / 2 + 0.02, { b: 0.015 });                      // the footboard
