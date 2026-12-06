@@ -15,20 +15,24 @@ const targets = useTargets(stations, local);
 const look = (from, at) => { const eye = new THREE.Vector3(...from), dir = new THREE.Vector3(...at).sub(eye).normalize(); return pickTarget(targets, eye, dir, eye)?.key ?? null; };
 const centre = (key) => targets.find((t) => t.key === key).box.getCenter(new THREE.Vector3());
 
-test('three usable stations with their prompts', () => {
-  assert.deepEqual(targets.map((t) => t.key).sort(), ['board', 'computer', 'door']);
+test('five usable stations with their prompts', () => {
+  assert.deepEqual(targets.map((t) => t.key).sort(), ['bench', 'board', 'computer', 'door', 'shelf']);
+  assert.equal(USE_LABELS.shelf, 'E · Pack for the trip');
+  assert.equal(USE_LABELS.bench, 'E · Check your gear');
   assert.equal(USE_LABELS.computer, 'E · Use computer');
   assert.equal(USE_LABELS.board, 'E · Read board');
   assert.equal(USE_LABELS.door, 'E · Leave for the hunt');
 });
 
 test('looking at a station from inside 1.5 m picks it; from further, or looking away, picks nothing', () => {
-  for (const key of ['computer', 'board', 'door']) {
-    const c = centre(key), into = key === 'door' ? 1 : -1;   // the door is on the front wall (-z), the others on the back wall
-    const near = [c.x, 1.6, c.z + into * 1.2], far = [c.x, 1.6, c.z + into * 2.2];
-    assert.equal(look(near, c.toArray()), key, `${key} near`);
-    assert.equal(look(far, c.toArray()), null, `${key} far`);
-    assert.equal(look(near, [c.x, 1.6, c.z + into * 3]), null, `${key} looking away`);
+  for (const key of ['computer', 'board', 'door', 'shelf', 'bench']) {
+    const g = stations.find((st) => st.key === key).group, c = centre(key);
+    const out = local(g, 0, 0, 1).sub(local(g, 0, 0, 0)).setY(0).normalize();   // the way the station faces, into the room
+    const front = targets.find((t) => t.key === key).box, half = Math.abs(out.x) > 0.5 ? (front.max.x - front.min.x) / 2 : (front.max.z - front.min.z) / 2;
+    const at = (d) => [c.x + out.x * (half + d), 1.6, c.z + out.z * (half + d)];
+    assert.equal(look(at(1.0), c.toArray()), key, `${key} near`);
+    assert.equal(look(at(1.9), c.toArray()), null, `${key} far`);
+    const up = at(1.0); up[1] = 6; assert.equal(look(at(1.0), up), null, `${key} looking at the ceiling`);   // (turning round in the hall faces the next station)
   }
   assert.equal(REACH, 1.5);
 });
@@ -51,4 +55,17 @@ test('the door plans and commits a trip on the demo career', () => {
   const r = ex.commit();
   assert.ok(r.ok);
   assert.equal(k.ledger.cash, 25000 - r.charged);
+});
+
+test('the packing table lists the kit and the trip; the bench lists gear with its condition', async () => {
+  const { ownedGear, packList, conditionWord } = await import('../src/apartment/stationUse.js');
+  const k = demoCareer();
+  const pack = packList(k.state);
+  assert.ok(pack.some((i) => i.name === 'Packed lunch' && i.home));
+  assert.ok(pack.some((i) => /bait/.test(i.name)));
+  const gear = ownedGear(k.state);
+  const fl = gear.find((g) => g.key === 'flashlight');
+  assert.equal(fl.condition, 0.6);
+  assert.equal(conditionWord(fl.condition), 'TIRED');
+  assert.equal(conditionWord(1), 'GOOD');
 });
