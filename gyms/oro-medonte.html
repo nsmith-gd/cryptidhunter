@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cryptid Hunter · Oro-Medonte gym</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: monospace; }
+    canvas { display: block; image-rendering: pixelated; }
+    #overlay { position: fixed; inset: 0; display: flex; align-items: safe center; justify-content: center; overflow-y: auto;
+      color: #ddd; background: rgba(0,0,0,.45); cursor: pointer; text-align: center; line-height: 1.6; z-index: 13; }
+    #overlay.hidden { display: none; }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #fff8; }
+    #hud { position: fixed; left: 8px; bottom: 8px; color: #ccc; font-size: 12px; text-shadow: 0 0 2px #000; white-space: pre; }
+  </style>
+</head>
+<body>
+  <!-- #340 The Oro-Medonte hill loop straight into play (no briefing, an in-memory career), the clock paused unless switched
+       on, the Gouger at the meadow, and a side panel: live slope, thirst, injury and Gouger readouts, tuning sliders,
+       teleports. F9 resets. -->
+  <div id="crosshair"></div>
+  <div id="hud"></div>
+  <div id="overlay"><div style="max-width:560px"><b style="font-size:18px;letter-spacing:2px">ORO-MEDONTE GYM</b><br />Click to play · Esc to use the panel · F9 reset</div></div>
+  <script type="module">
+    import { installCrashGuard } from '/src/core/crashGuard.js';
+    installCrashGuard();
+    // The game reads the address: this page always runs Oro-Medonte on a throwaway career (?dev).
+    const q = new URLSearchParams(location.search);
+    if (q.get('map') !== 'oromedonte' || !q.has('dev')) { q.set('map', 'oromedonte'); q.set('dev', ''); history.replaceState(null, '', `${location.pathname}?${q.toString().replace(/=(&|$)/g, '$1')}`); }
+    window.__ORO_GYM = true;
+    import('/src/gyms/oroMedonteGym.js');
+  </script>
+</body>
+</html>

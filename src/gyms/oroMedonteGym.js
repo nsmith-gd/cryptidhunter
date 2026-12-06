@@ -1,0 +1,133 @@
+// #340 Oro-Medonte gym (gyms/oro-medonte.html): the Level 2 hill loop with the real game running (map, player, survival,
+// terrain injury, the Gouger), committed straight away on an in-memory career, the trip clock paused unless switched on,
+// the Gouger put at the meadow. A side panel shows the live numbers and drives the tunables:
+//   slope (SLOPE in player.js), thirst (HYDRATION), injury (TERRAIN_INJURY), the Gouger (its profile, copied so it can be
+//   tuned live) and the dusk clock (paused, 1x, 10x, 60x). Teleports to the named places; 'Startle Gouger'; F9 reloads.
+import '../main.js';
+import { SLOPE } from '../player.js';
+import { HYDRATION } from '../survival/hydration.js';
+import { TERRAIN_INJURY } from '../survival/terrainInjury.js';
+import { ORO_BANK } from '../maps/oroMedonte.js';
+import { groundAt } from '../maps/ground.js';
+
+const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
+const L = map.landmarks, H = map.heightAt;
+
+// Straight into play: no briefing, the trip committed on the throwaway career, the clock not running until asked.
+if (expedition && !expedition.committed) expedition.commit();
+hunt.start();
+const clock = { scale: 0 };
+const huntUpdate = hunt.update.bind(hunt);
+hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * clock.scale; };
+
+// The Gouger at the meadow, grazing, with a profile of its own the sliders can change.
+const gouger = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
+if (gouger) {
+  gouger.profile = { ...gouger.profile, stalk: { ...gouger.profile.stalk } };
+  const at = (x, z) => { gouger.agent.x = x; gouger.agent.z = z; gouger.agent.stop(); gouger.home = { x, z }; gouger.contourY = groundAt(x, z); gouger.perception?.reset?.(); gouger.enterRoam?.('gym: at the meadow'); };
+  at(L.meadow.x, L.meadow.z);
+  G.gymGouger = { at };
+}
+
+// ---- teleports -------------------------------------------------------------------------------------------------
+// yaw 0 faces north (-z). Each spot faces the thing you go there to try.
+const face = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
+const SPOTS = {
+  car: { name: 'Car', x: map.exit.x + 2, z: map.exit.z - 4, look: [map.exit.x, map.exit.z - 40] },
+  trailEnd: { name: 'Trail end (lower camp)', x: L.lowerCamp.x + 3, z: L.lowerCamp.z + 3, look: [ORO_BANK.x, ORO_BANK.top] },
+  bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
+  stream: { name: 'Stream', x: map.creek[3].x, z: map.creek[3].z, look: [map.creek[2].x, map.creek[2].z] },
+  shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
+  meadow: { name: 'Meadow', x: L.meadow.x, z: L.meadow.z + 26, look: [L.meadow.x, L.meadow.z] },
+  den: { name: 'Den', x: L.den.x, z: L.den.z + 9, look: [L.den.x, L.den.z] },
+};
+function teleport(id) {
+  const s = SPOTS[id];
+  player.position.set(s.x, H(s.x, s.z), s.z); player.velocity.set(0, 0, 0);
+  player.yaw = face(s.x, s.z, ...s.look); player.pitch = id === 'bank' ? -0.25 : 0;
+  if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
+}
+G.gymTeleport = teleport;
+
+// ---- panel -----------------------------------------------------------------------------------------------------
+const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 30; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
+  background: #0c0b1ee8; color: #e0dcd0; font: 12px/1.45 monospace; border-left: 1px solid #f0b040; }
+#oro-gym h3 { margin: 10px 0 4px; color: #f0b040; font-size: 12px; letter-spacing: 1px; }
+#oro-gym .ro { display: grid; grid-template-columns: 120px 1fr; gap: 0 6px; }
+#oro-gym .ro b { color: #fff2c0; font-weight: 400; }
+#oro-gym .ro .warn { color: #ff8a70; }
+#oro-gym label { display: grid; grid-template-columns: 1fr 52px; gap: 0 6px; align-items: center; margin: 2px 0; }
+#oro-gym label input { grid-column: 1 / -1; width: 100%; }
+#oro-gym label span:last-of-type { text-align: right; color: #fff2c0; }
+#oro-gym button { margin: 2px 2px 2px 0; padding: 2px 6px; font: 12px monospace; background: #1f3590; color: #e0dcd0; border: 1px solid #5a5ab0; cursor: pointer; }
+#oro-gym button.on { background: #f0b040; color: #3a2814; border-color: #8a6010; }
+#oro-gym .hint { color: #c8c4e8; font-size: 11px; }`;
+document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
+const panel = Object.assign(document.createElement('div'), { id: 'oro-gym' });
+const SLIDERS = [
+  ['Uphill drain (stamina/s per grade)', SLOPE, 'uphillDrain', 0, 0.5, 0.01],
+  ['Min slope speed', SLOPE, 'minSpeed', 0.2, 1, 0.01],
+  ['Thirst drain (per s)', HYDRATION, 'baseDrain', 0, 0.5, 0.005],
+  ['Thirst sprint multiplier', HYDRATION, 'sprintMul', 1, 8, 0.1],
+  ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
+  ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
+  ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5]] : []),
+];
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 · F9 reset</span>
+<h3>LIVE</h3><div class="ro" id="og-ro"></div>
+<h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
+<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
+<h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
+<h3>TUNING</h3>${SLIDERS.map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
+<div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
+document.body.append(panel);
+const showVals = () => SLIDERS.forEach(([, o, k, , , st], i) => { panel.querySelector(`#og-v${i}`).textContent = (+o[k]).toFixed(st < 0.01 ? 3 : 2); });
+showVals();
+panel.addEventListener('input', (e) => { const i = e.target.dataset.i; if (i == null) return; const [, o, k] = SLIDERS[i]; o[k] = Number(e.target.value); showVals(); });
+const markClock = () => panel.querySelectorAll('[data-clock]').forEach((b) => b.classList.toggle('on', Number(b.dataset.clock) === clock.scale));
+markClock();
+panel.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tp) teleport(b.dataset.tp);
+  if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); markClock(); }
+  if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
+  if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
+  b.blur();
+});
+addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); location.reload(); } });
+
+// ---- readouts --------------------------------------------------------------------------------------------------
+const C = hunt.clockCfg;
+const fmtTime = () => { const m = C.startMin + Math.min(1, hunt.elapsed / C.seconds) * (C.endMin - C.startMin) + Math.max(0, hunt.elapsed - C.seconds) * (C.endMin - C.startMin) / C.seconds; const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+export function gougerState(g) {
+  if (!g) return '-';
+  if (g.state === 'flee') return 'flee';
+  if (g.state === 'stalk') return g.perception?.observed ? 'watched-freeze' : 'stalk (shadowing)';
+  if (g.state === 'roam' || g.state === 'feed') return 'graze/contour';
+  return g.state;
+}
+const ro = panel.querySelector('#og-ro');
+function readouts() {
+  const p = player.position, hy = survival.hydration, inj = terrainInjury;
+  const gr = player.grade, dir = Math.abs(gr) < 0.02 ? 'flat' : gr > 0 ? 'uphill' : 'downhill';
+  const cx = map.exit.x - p.x, cz = map.exit.z - p.z, brg = (Math.atan2(cx, -cz) * 180 / Math.PI + 360) % 360;
+  const gd = gouger ? Math.hypot(gouger.agent.x - p.x, gouger.agent.z - p.z) : null;
+  const rows = [
+    ['Grade', `${gr.toFixed(2)} ${dir}${gr > SLOPE.minGrade ? ' · costs stamina' : ''}`],
+    ['Speed factor', `${(player.speedFactor * player.slopeFactor).toFixed(2)} (ground ${player.speedFactor.toFixed(2)} × slope ${player.slopeFactor.toFixed(2)})`],
+    ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''}`],
+    ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band}`],
+    ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
+    ['Health', `${survival.health.value.toFixed(0)}`],
+    ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
+    ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
+    ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
+    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
+  ];
+  ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');
+}
+setInterval(readouts, 100);
+readouts();
+G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
