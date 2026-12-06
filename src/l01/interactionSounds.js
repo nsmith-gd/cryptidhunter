@@ -6,10 +6,11 @@
 //   raise      lifting the camera: a strap rustle
 //   pickup     something into the pack: a zip and a soft cloth thump
 //   grate      tugging the fur off the grate: a rattle of loose iron bars
-//   eat        a wrapper crinkle, then three chews
+//   eat        #330: a short wrapper tear and one clean bite (about half a second, at the drink's level)
 //   drink      bottle: a cap twist and gulps; tap / standpipe: a valve squeak, running water, gulps
 //   clothes    changing: a long cloth rustle
 //   notes      the field notes: a page turn
+//   battery-low #330 the battery warning: two soft falling beeps and a weak flicker of the switch
 //   grate-open the creature lifting a floor drain grate: an iron scrape and a clank (#297)
 //   grate-slam the grate dropping shut behind it: a heavy iron slam (#297)
 //   hatch      the exit: iron rungs (the ladder clip, played by main.js) and the street hatch clanking open
@@ -19,7 +20,7 @@
 
 export const INTERACTION = {
   gain: 0.8,                 // all of them, before the effects bus
-  sounds: ['collapse', 'torch', 'shutter', 'raise', 'pickup', 'grate', 'eat', 'drink', 'clothes', 'notes', 'hatch', 'grate-open', 'grate-slam'],
+  sounds: ['collapse', 'torch', 'shutter', 'raise', 'pickup', 'grate', 'eat', 'drink', 'clothes', 'notes', 'battery-low', 'hatch', 'grate-open', 'grate-slam'],
 };
 
 /** Which interaction sound a game event makes (trace type + data), or null. Pure. */
@@ -78,8 +79,9 @@ export function makeInteractionSounds({ ctx, dest }) {
       SYNTH.pickup(c, o);
     },
     eat: (c, o) => {
-      for (let i = 0; i < 8; i++) burst(c, o, i * 0.035 + Math.random() * 0.02, 0.03, 'highpass', 4000, 1, 0.3);   // wrapper
-      for (let i = 0; i < 3; i++) { burst(c, o, 0.5 + i * 0.32, 0.09, 'bandpass', 900, 2, 0.55); burst(c, o, 0.53 + i * 0.32, 0.05, 'lowpass', 300, 1, 0.4); }
+      for (let i = 0; i < 4; i++) burst(c, o, i * 0.03, 0.035, 'bandpass', 3200 + i * 300, 1.5, 0.45);   // a quick wrapper tear
+      burst(c, o, 0.2, 0.06, 'bandpass', 1500, 1.4, 0.95, 0.001);                                       // the bite: a crisp snap...
+      burst(c, o, 0.21, 0.12, 'lowpass', 260, 0.8, 0.75, 0.003);                                         // ...and its soft thump
     },
     drink: (c, o, { tap = false } = {}) => {
       let at = 0;
@@ -88,6 +90,10 @@ export function makeInteractionSounds({ ctx, dest }) {
       for (let i = 0; i < 3; i++) { tone(c, o, at + i * 0.36, 0.12, 'sine', 180, 120, 0.35); burst(c, o, at + i * 0.36, 0.1, 'lowpass', 400, 1, 0.25); }   // gulps
     },
     clothes: (c, o) => { for (let i = 0; i < 6; i++) burst(c, o, i * 0.22 + Math.random() * 0.08, 0.3, 'bandpass', 1400 + Math.random() * 800, 1.1, 0.3, 0.05); },
+    'battery-low': (c, o) => {
+      tone(c, o, 0, 0.09, 'sine', 1320, 1240, 0.12); tone(c, o, 0.14, 0.14, 'sine', 990, 880, 0.12);   // two falling beeps
+      burst(c, o, 0.33, 0.015, 'bandpass', 2600, 4, 0.25); burst(c, o, 0.38, 0.015, 'bandpass', 2600, 4, 0.18);   // a weak flicker
+    },
     notes: (c, o) => { burst(c, o, 0, 0.18, 'highpass', 2500, 0.7, 0.3, 0.03); burst(c, o, 0.14, 0.05, 'bandpass', 1600, 2, 0.25); },
     collapse: (c, o) => {
       burst(c, o, 0, 3.2, 'lowpass', 180, 0.7, 1.2, 0.05);                                                   // the rumble

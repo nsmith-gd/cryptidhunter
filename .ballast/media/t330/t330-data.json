@@ -1,0 +1,187 @@
+{
+ "first": {
+  "at": 19.85,
+  "toast": "Watch your flashlight battery: switch it off (F) in lit areas. It only drains while on.",
+  "cues": [
+   "battery-low"
+  ]
+ },
+ "later": [
+  {
+   "at": 0.5,
+   "id": "torchHalf",
+   "toast": "Flashlight battery at 50%. Watch your flashlight battery: switch it off (F) in lit areas."
+  },
+  {
+   "at": 0.25,
+   "id": "torchQuarter",
+   "toast": "Flashlight battery at 25%. Watch your flashlight battery: switch it off (F) in lit areas."
+  }
+ ],
+ "collapse": {
+  "collapsed": true,
+  "s": [
+   {
+    "t": 0,
+    "fear": 25,
+    "jolt": 1,
+    "bpm": 90
+   },
+   {
+    "t": 5,
+    "fear": 18.7,
+    "jolt": 0.75,
+    "bpm": 83
+   },
+   {
+    "t": 10,
+    "fear": 12.5,
+    "jolt": 0.5,
+    "bpm": 76
+   },
+   {
+    "t": 15,
+    "fear": 6.2,
+    "jolt": 0.25,
+    "bpm": 69
+   },
+   {
+    "t": 20,
+    "fear": 0,
+    "jolt": 0,
+    "bpm": 62
+   },
+   {
+    "t": 25,
+    "fear": 0,
+    "jolt": 0,
+    "bpm": 62
+   }
+  ]
+ },
+ "b1": {
+  "glint": true,
+  "dist": 8.4,
+  "target": "battery:stair",
+  "prompt": "E · take the spare battery",
+  "spares0": 1,
+  "spares": 2,
+  "hidden": true,
+  "found": true
+ },
+ "b2": {
+  "glint": true,
+  "dist": 10.8,
+  "target": "battery:gallery",
+  "prompt": "E · take the spare battery",
+  "spares0": 2,
+  "spares": 3,
+  "hidden": true,
+  "found": true
+ },
+ "boxes": {
+  "sewer": [
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55
+  ],
+  "detail": {
+   "minY": 2.23,
+   "maxY": 2.37
+  },
+  "breakers": 12,
+  "sewerSize": [
+   0.2,
+   0.2,
+   0.2
+  ]
+ },
+ "eat": {
+  "eat": {
+   "peak": 0.204,
+   "secs": 0.24,
+   "rms": 0.0234
+  },
+  "drink": {
+   "peak": 0.257,
+   "secs": 0.97,
+   "rms": 0.0293
+  }
+ },
+ "drain": {
+  "pace": {
+   "hunger": 1.1,
+   "thirst": 1.2
+  },
+  "hungerMul": 27.500000000000004,
+  "thirstMul": 30,
+  "hungerDrop": 30.71,
+  "thirstDrop": 40.2
+ }
+}

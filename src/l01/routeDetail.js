@@ -258,9 +258,11 @@ export function buildRouteDetail(scene, { layout, shade = () => {}, avoid = [], 
       G.fixGlass.push(placed(new THREE.SphereGeometry(0.09, 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), o(0.22, 2.08)));   // dead dome, hanging under
       for (let k = -1; k <= 1; k++) G.fixMetal.push(placed(new THREE.BoxGeometry(0.008, 0.1, 0.008), o(0.22 + k * 0.05, 2.03)));   // the cage
     } else {
-      G.box.push(placed(new THREE.BoxGeometry(0.3, 0.36, 0.12), o(0.06, 1.45), [0, r, 0]));
-      G.conduit.push(placed(new THREE.CylinderGeometry(0.022, 0.022, 0.9, 6), o(0.06, 1.95, 0.08)));
-      G.conduit.push(placed(new THREE.CylinderGeometry(0.022, 0.022, 0.35, 6), o(0.06, 1.0, -0.05)));
+      // #330 a small conduit box high up where a cable comes down the wall and turns, not a hand-height panel
+      // (those read as breakers you could throw; only the real breakers are boxes at hand height)
+      G.box.push(placed(new THREE.BoxGeometry(0.14, 0.14, 0.08), o(0.05, 2.3), [0, r, 0]));
+      G.conduit.push(placed(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 6), o(0.06, 2.62)));
+      G.conduit.push(placed(new THREE.CylinderGeometry(0.022, 0.022, 0.5, 6).rotateZ(Math.PI / 2), o(0.06, 2.3, 0.3), [0, r, 0]));
     }
     fixtures++;
   });

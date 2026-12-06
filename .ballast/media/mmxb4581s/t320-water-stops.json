@@ -1,0 +1,25 @@
+{
+ "junction": {
+  "prompt": "E · drink from the dripping standpipe (clean, cold)",
+  "before": 39,
+  "after": 58,
+  "toast": "You drink from the standpipe under the little caged bulb. Cold and clean. +20 THIRST back over 6 s. Drink as much as you like."
+ },
+ "pumpRoom": {
+  "prompt": "E · drink from the dripping standpipe (clean, cold)",
+  "before": 40,
+  "after": 59,
+  "toast": "You drink from the standpipe under the little caged bulb. Cold and clean. +20 THIRST back over 6 s. Drink as much as you like."
+ },
+ "grate": {
+  "prompt": "E · drink from the dripping tap (clean, cold)",
+  "before": 34,
+  "after": 53,
+  "toast": "You drink from the dripping tap. Cold and clean. +20 THIRST back over 6 s."
+ },
+ "culvert": {
+  "prompt": "E · drink the culvert water",
+  "toast": "Too foul to drink: oily, stagnant culvert water. Find clean water: the standpipe in the pump room drips clean."
+ },
+ "glowIsPool": false
+}

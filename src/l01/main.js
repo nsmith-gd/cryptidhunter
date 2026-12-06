@@ -37,12 +37,13 @@ import { Nutrition, NUTRITION } from '../survival/nutrition.js';
 import { Camp } from '../hunt/camp.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
 import { layoutFor, audit, PLACES, FLOOD, cellToWorld, worldToCell, CEILING } from './tunnelLayout.js';
-import { TEACH126, SurvivalTeacher, packLitres, fits, compassStrip, compassWord, bearingDeg, nearestPlace } from './survivalTeach.js';   // #126 survival teaching
+import { TEACH126, BATTERY_WARNING, SurvivalTeacher, packLitres, fits, compassStrip, compassWord, bearingDeg, nearestPlace } from './survivalTeach.js';   // #126 survival teaching
 import { buildTunnelMap } from './tunnelMap.js';
 import { buildClueTrail, TEACH } from './clueTrail.js';
 import { addBeatLights } from './beatLights.js';
 import { buildExitTrail } from './exitTrail.js';   // painted floor arrows to the ladder (#187)
 import { buildFoodPickups, L01_FOODS } from './foodPickups.js';   // food along the route (#166)
+import { buildBatteryPickups, L01_BATTERIES } from './batteryPickups.js';   // #330 spare batteries you can see
 import { buildWaterSources, L01_WATER } from './waterSources.js';
 import { InteractHighlight } from './interactHighlight.js';   // #229 a faint lift on what the E prompt offers
 import { buildFood } from './propArt.js';   // #229 the swipe drops the real model   // thirst: the bottle and the standpipe (#167)
@@ -251,7 +252,7 @@ flashlight.baseIntensity = TORCH_LOOK.beam.intensity;   // #258 the shared torch
 flashlight.light.angle = THREE.MathUtils.degToRad(30);
 const torchSlot = document.createElement('div');   // filled into the HUD column below the meters
 const torchBadge = torchIndicator(flashlight, { parent: torchSlot });   // always on screen: on/off and the key (#113)
-let torchOffHinted = false;
+let torchOffHinted = false, torchOnFor = 0;   // #330 torchOnFor: seconds the flashlight has been on (the first battery warning)
 flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Flashlight off. Press F to turn it back on.', 3); } };
 // #208 ?pixel=0: the pixel filter off (full-resolution render, no dither) for comparison; the grade stays.
 const PIXEL = q.get('pixel') !== '0';
@@ -299,9 +300,10 @@ const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, 
 thermo.waterResist = kitFromHome?.waterResist ?? 0;   // hiking boots bought at home (#88)
 // Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
 const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
-// #320 Level 1 runs about 10 minutes: hunger and thirst drain a smidge (hunger 20%, thirst 15%) faster than the shared pace, so
-// someone who never eats or drinks is warned around minute 5 and near empty around minute 10.
-const L01_PACE = { hunger: 1.2, thirst: 1.15 };
+// #320 Level 1 runs about 10 minutes: hunger drains 10% and thirst 20% faster than the shared pace (the director's starting point,
+// cycle 4): hunger stays slower than thirst, so water is the one you feel first. Tune after playtests.
+// (#330 asked for the same: hunger 10% and thirst 20% faster; food and water restore the same amounts.)
+const L01_PACE = { hunger: 1.1, thirst: 1.2 };
 const nutrition = new Nutrition({ player, food: { packedLunch: kitFromHome?.food.packedLunch ?? 0, trailSnack: kitFromHome?.food.trailSnack ?? 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul * L01_PACE.hunger });
 deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
   fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
@@ -309,6 +311,10 @@ deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () =>
 const foodProps = buildFoodPickups(scene);
 for (const f of Object.values(foodProps)) if (f.collider) map.colliders.push(f.collider);
 const foundFood = new Set();
+const batteries = buildBatteryPickups(scene);   // #330
+for (const b of Object.values(batteries.props)) if (b.collider) map.colliders.push(b.collider);
+const foundBatteries = new Set();
+const batteryAt = () => L01_BATTERIES.map((b) => batteries.props[b.id].pos);
 // Critical cold (shared health path, GDD 9): only reached by staying in the deep culvert at the
 // edge of hypothermia. Health shows only once it starts to fall (GDD 13 HUD).
 const EXPOSURE = { atCore: THERMO.floor + 0.15, drain: 1.6, recover: 4 };
@@ -377,14 +383,14 @@ const fauna = q.has('nofauna') ? null : new Fauna({ scene, grid: layout.grid, ra
 // route to the ladder (E on each), plus cables, tags, cobwebs, a ladder, litter and dust in the beam. ?nolivedin hides it.
 const livedIn = q.has('nolivedin') ? null : buildLivedIn(scene, { layout, mats: map.art.materialsAfter, shade: (m) => lampRow?.shade(m), colliders: map.colliders,   // #300 the service passage's walls
   getCtx: () => sound.ctx, dest: () => sound.out('effects'), gate: calm,
-  avoid: [...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), water.bottle, water.bottle2, water.standpipe, water.tap, map.props.lunch, map.props.fur]
+  avoid: [...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), ...batteryAt(), water.bottle, water.bottle2, water.standpipe, water.tap, map.props.lunch, map.props.fur]
     .filter(Boolean).map((o) => (o.isObject3D ? o.getWorldPosition(new THREE.Vector3()) : o)).concat(clueTrail.clues.map((c) => c.pos)) });
 // #259 A ceiling source over every puddle (weeping pipe joint, cracked vault, mineral straws) with drops that fall
 // and ring the water, and the route detail (salt blooms, mortar loss, a floor-line grime band, old fixtures, four
 // litter stories). ?nodetail259 hides both (the before shots).
 const dripSources = q.has('nodetail259') ? null : buildDripSources(scene, puddles, { ceilingAt: ceilingFinder(map.root, CEILING), grid: layout.grid, shade: (m) => lampRow?.shade(m) });
 const routeDetail = q.has('nodetail259') ? null : buildRouteDetail(scene, { layout, shade: (m) => lampRow?.shade(m),
-  avoid: [...Object.values(LIVED_IN.cells).map(cellToWorld), ...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), ...clueTrail.clues.map((c) => c.pos)] });
+  avoid: [...Object.values(LIVED_IN.cells).map(cellToWorld), ...L01_FOODS.map((f) => foodProps[f.id].obj.getWorldPosition(new THREE.Vector3())), ...batteryAt(), ...clueTrail.clues.map((c) => c.pos)] });
 logSound = (type, d) => {
   const n = soundForEvent(type, d); if (!n) return;
   fx.play(n);
@@ -695,7 +701,8 @@ fear.lampLight = () => {
   inPool = poolAt(LIGHT_POOLS, player.position.x, player.position.z) ?? poolAt(LAMP_POOLS, player.position.x, player.position.z);   // #220: the wall lamps count for fear
   return inPool ? Math.max(0.3, Math.min(1, inPool.depth * 1.6)) : 0;   // anywhere in the pool is lit; brighter toward its middle
 };
-const FEAR_COLLAPSE = 35;                              // the stair caving in behind you
+const FEAR_COLLAPSE = 25;                              // the stair caving in behind you (#330: a spike that eases off...)
+const COLLAPSE_EASE = 20;                              // ...over about 20 s, with the heartbeat thudding through it
 const fearBand = (v) => (v < FEAR.swayStart ? 'calm' : v < 70 ? 'uneasy' : 'terrified');
 let lastFearBand = 'calm';
 
@@ -824,6 +831,7 @@ const teacher = new SurvivalTeacher();
 function exposed() { return thermo.core <= EXPOSURE.atCore && thermo.inWater !== 'dry'; }
 
 const sightNotes = [];   // #294 why it left each time you saw it
+const tipNotes = [];     // #330 survival tips you've been shown (the battery warning)
 function renderNotes() {
   const places = [...found];
   const clueNotes = clueTrail.clues.filter((c) => pack.clues.includes(c.id)).map((c) => `· ${c.note}`);   // #125
@@ -831,6 +839,7 @@ function renderNotes() {
   notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? '<br>' + foundPlaces().map((p) => { const dx = p.x - player.position.x, dz = p.z - player.position.z; return `&nbsp;· ${p.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>') : 'none yet'}<br>` +
     (clueNotes.length ? `Clues:<br>${clueNotes.join('<br>')}<br>` : '') +
     ((livedIn?.madeLights() ?? []).length ? `Light you made:<br>${livedIn.madeLights().map((l) => { const dx = l.x - player.position.x, dz = l.z - player.position.z; return `&nbsp;· a bulb over ${l.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>')}<br>` : '') +   // #300
+    (tipNotes.length ? `Tips:<br>${tipNotes.map((n) => `&nbsp;· ${n}`).join('<br>')}<br>` : '') +
     (sightNotes.length ? `Sightings:<br>${sightNotes.map((n) => `&nbsp;· ${n}`).join('<br>')}<br>` : '') +
     `Cash: ${formatCAD(career.ledger.cash)} · trip cost ${formatCAD(L01.tripCents)} (attempt ${career.s.open?.id ?? '-'})<br>` +
     `Kit: ${(camp?.state.kit ?? L01.kit).join(', ')}<br><small>${collapsed ? 'The stair I came down has caved in. There must be another way up.' : career.entranceCollapses ? '' : 'The stair I came down is still open behind me.'}</small>`;
@@ -846,6 +855,7 @@ const interactables = () => {
   list.push({ id: 'tap', pos: water.tapSpout(), text: 'E · drink from the dripping tap (clean, cold)', reach: 2.2 });
   list.push({ id: 'junction-water', pos: water.junctionSpout(), text: 'E · drink from the dripping standpipe (clean, cold)', reach: 2.2 });   // #320
   for (const f of L01_FOODS) if (!foundFood.has(f.id)) list.push({ id: `food:${f.id}`, obj: foodProps[f.id].obj, text: f.prompt, reach: 2.2 });
+  for (const b of L01_BATTERIES) if (!foundBatteries.has(b.id)) list.push({ id: `battery:${b.id}`, obj: batteries.props[b.id].obj, text: b.prompt, reach: 2.2 });   // #330
   for (const [i, f] of dropped.entries()) list.push({ id: `dropped:${i}`, obj: f.obj, text: `E · pick up your ${f.name.toLowerCase()}`, reach: 2.2 });   // #200
   // #125 the clue trail: look closer first; the clues you can carry then offer to be taken. The first
   // time each kind of interaction comes up, the prompt carries a light line saying what it's for.
@@ -903,6 +913,11 @@ function interact() {
     const [f] = dropped.splice(Number(target.id.slice(8)), 1);
     nutrition.food[f.kind] = (nutrition.food[f.kind] ?? 0) + 1; f.obj.removeFromParent();
     toast(`You snatch up your ${f.name.toLowerCase()}. Back in the pack.`); log('pickup', { item: f.name, where: 'dropped by the swipe' });
+  } else if (target.id.startsWith('battery:')) {   // #330
+    const b = L01_BATTERIES.find((x) => `battery:${x.id}` === target.id);
+    if (!roomFor(TEACH126.pack.gear.battery, 'spare battery')) return;
+    foundBatteries.add(b.id); flashlight.spares++; batteries.props[b.id].obj.visible = false;
+    toast(b.toast); log('pickup', { item: 'spare battery', where: b.where });
   } else if (target.id.startsWith('food:')) {
     const f = L01_FOODS.find((x) => `food:${x.id}` === target.id);
     if (!roomFor(TEACH126.pack.food[f.kind] ?? 0.3, f.name.toLowerCase())) return;   // #126 the pack has a limit
@@ -978,7 +993,7 @@ addEventListener('keydown', (e) => {
 });
 
 // ---- the collapse (first attempt) ---------------------------------------------------------------
-let shake = 0;
+let shake = 0, collapseEase = 0, collapseFloor = 0;
 function maybeCollapse() {
   if (collapsed || !career.entranceCollapses) return;
   const s = cellToWorld(PLACES.start);
@@ -988,6 +1003,7 @@ function maybeCollapse() {
   shake = 0.9;
   tension.caveIn(map.props.entrance.position);   // #212 the cave-in at the stair (the old rumble if the clip isn't ready), then a hush
   fear.scare(FEAR_COLLAPSE, 'the stair caved in');
+  collapseEase = COLLAPSE_EASE; collapseFloor = fear.value; fearAudio.startle();   // #330 the spike, the heartbeat, then it eases off
   toast('With a roar, the stairway behind you caves in. Dust everywhere. You\'ll have to find another way out.', 7);
   log('entrance-collapsed', {});
 }
@@ -1140,7 +1156,7 @@ function checkpoint(why) {
   if (!o || ended || !entry.ok) return;
   o.checkpoint = {
     retries: o.retries ?? 0, why, at: +simTime.toFixed(1),
-    pack: { ...pack }, food: { ...nutrition.food }, foundFood: [...foundFood],
+    pack: { ...pack }, food: { ...nutrition.food }, foundFood: [...foundFood], foundBatteries: [...foundBatteries],
     photo: { film: photo.film, records: photo.records,
       log: photo.log.map(({ result, subject, distance, score, frame, thumb, evidence }) => ({ result, subject, distance, score, frame, thumb: evidence ? null : thumb, evidenceId: evidence?.id ?? null })) },
     where: { x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) },
@@ -1159,6 +1175,7 @@ function restoreCheckpoint() {
   for (const k of Object.keys(nutrition.food)) nutrition.food[k] = 0;
   Object.assign(nutrition.food, cp.food);
   for (const id of cp.foundFood ?? []) { foundFood.add(id); if (foodProps[id]) foodProps[id].obj.visible = false; }
+  for (const id of cp.foundBatteries ?? []) { foundBatteries.add(id); if (batteries.props[id]) batteries.props[id].obj.visible = false; }   // #330
   if (pack.lunch) map.props.lunch.visible = false;
   if (pack.waterL != null && water.bottle) water.bottle.visible = false;
   if (pack.bottle2 && water.bottle2) water.bottle2.visible = false;
@@ -1341,6 +1358,7 @@ function simulate(dt) {
   // #227 Walk into the floor junk upright and it clatters: you hear it, and so does the creature.
   fauna?.update(dt, { pos: player.position, cam: camera, torchOn: flashlight.on, noise: player.noise ?? 0 });
   clueTrail.update(dt, { eye: camera.position, fwd: camera.getWorldDirection(_fwd289), torchOn: flashlight.on });   // #289 the fur's glint
+  batteries.update(dt, { eye: camera.position, fwd: _fwd289, torchOn: flashlight.on });   // #330 the spare batteries' glint
   for (const it of bumpsAt(DEBRIS_ITEMS, player.position, { speed: Math.hypot(player.velocity.x, player.velocity.z), crouching: player.crouching }, simTime)) {
     creature.bump(); audio.cues?.play('debris', { gain: 0.45 });
     log('debris-bump', { x: +it.x.toFixed(1), z: +it.z.toFixed(1), spook: +(creature.ai.spook?.level ?? 0).toFixed(2) });
@@ -1398,6 +1416,13 @@ function simulate(dt) {
   photo.update(dt);
   if (photoHintLeft > 0 && ((photoHintLeft -= dt) <= 0 || photo.raised)) photoHint(0);   // #188
   maybeCollapse();
+  if (collapseEase > 0) {   // #330 the collapse spike eases off over about 20 s (it can't fall faster), the heartbeat fading with it
+    collapseEase = Math.max(0, collapseEase - dt);
+    const left = collapseEase / COLLAPSE_EASE;
+    fear.value = Math.min(100, Math.max(fear.value, collapseFloor * left));
+    fearAudio.model.jolt = Math.max(fearAudio.model.jolt ?? 0, left);
+  }
+  torchOnFor = flashlight.on && flashlight.batteryLife !== Infinity ? torchOnFor + dt : torchOnFor;   // #330
   // #252 a checkpoint every ~10 s while you walk, so Continue puts you back about where you were.
   if (simTime - lastSaveAt >= RESUME.every && player.position.distanceTo(lastSavePos) >= RESUME.moved) checkpoint('walking');
   // Landmarks and places (S04 navigation: they go in your field notes).
@@ -1419,9 +1444,12 @@ function simulate(dt) {
   }
   { // #126 one short hint the first time each survival threshold is crossed
     const near = nearestPlace(foundPlaces(), player.position.x, player.position.z);
-    const hint = teacher.step(dt, { energy: nutrition.energy, food: nutrition.foodLeft, core: thermo.core, wetness: thermo.wetness, battery: flashlight.batteryLife === Infinity ? 1 : flashlight.battery, spares: flashlight.spares,
+    const hint = teacher.step(dt, { energy: nutrition.energy, food: nutrition.foodLeft, core: thermo.core, wetness: thermo.wetness, battery: flashlight.batteryLife === Infinity ? 1 : flashlight.battery, spares: flashlight.spares, torchOn: flashlight.on, torchOnFor,
       packRatio: packLitres(packState()) / TEACH126.pack.capacity, newPlace: newPlace || (near && near.dist < 6), nearestFound: near, atExit: ended });
-    if (hint) { toast(hint.text, 7); log('survival-hint', { id: hint.id }); }
+    if (hint) {
+      toast(hint.text, 7); log('survival-hint', { id: hint.id });
+      if (/^torch/.test(hint.id)) { fx.play('battery-low'); if (!tipNotes.includes(BATTERY_WARNING)) tipNotes.push(BATTERY_WARNING); }   // #330 a low-battery cue; the tip goes in your notes
+    }
   }
   const s = thermo.inWater;
   if (s !== lastSurface) { log(s === 'dry' ? 'left-water' : 'entered-water', { surface: s }); lastSurface = s; }
@@ -1613,7 +1641,7 @@ function makeAudio() {
 function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 
 // Test / gym hooks.
-window.__l01 = { L01_PACE, faint, get faintState() { return faintState; }, get nerves() { return nerves; }, fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
+window.__l01 = { L01_PACE, makeInteractionSounds, batteries, foundBatteries, get tipNotes() { return tipNotes; }, renderNotes, get collapseEase() { return collapseEase; }, faint, get faintState() { return faintState; }, get nerves() { return nerves; }, fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
   beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get warnRamp() { return warnRamp; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
