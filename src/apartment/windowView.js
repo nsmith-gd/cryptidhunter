@@ -32,6 +32,11 @@ const D = { porchEnd: 1.9, yard: 2.0, walk: 4.2, curb: 6.0, road: 6.2, roadFar: 
 // sight lines grazing the wall out to about 84 degrees either side; the room's fog (0.02) is 95% thick by 87 m, so the
 // street, its two rows and the rooftops behind run well past that and their ends are never seen. The sky is a dome.
 const SIDE = { x0: 24.0, x1: 32.4 };   // #328 the side street at the corner store (x off the spare room's window)
+const SHOPS = [   // #328 the shops across the side street (x of each centre, off the spare room's window)
+  { kind: 'laundry', x: SIDE.x1 + 3.5, w: 7, word: 'COIN LAUNDRY', fg: P.fluorescentWhite.hex, bar: P.starBlue.hex, brick: '#2a1c34', upLit: true },
+  { kind: 'pizza', x: SIDE.x1 + 10, w: 6, word: 'PIZZA', fg: P.practicalWarm.hex, bar: P.signalRed.hex, brick: '#2e1c2c', warm: true, awning: ['#5a1a1a', '#7a6a5a'] },
+];
+const SHOPS_W = 13;
 const RUN = 130, SKY_R = 200, PORCH_RUN = 9.2 * 7;   // the porch roofs: ours and three neighbours' each way
 
 /** Unlit, painted: the texel colours are what you see. */
@@ -162,7 +167,64 @@ function walkTexture() {
 }
 
 // 3 x 5 letters for the store sign.
-const FONT = { V: '101101101101010', A: '010101111101101', R: '110101110101101', I: '111010010010111', E: '111100110100111', T: '111010010010010', Y: '101101010010010' };
+// A 3x5 pixel face (#328: the whole alphabet, for the shop signs and window cards).
+const FONT = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100',
+  G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111',
+  M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101',
+  S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101',
+  Y: '101101010010010', Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
+  4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
+  $: '011110010011110', '.': '000000000000010', '-': '000000111000000', ' ': '000000000000000',
+};
+/** Pixel text in the 3x5 face, 4 px a letter. */
+function text(px, str, x0, y0, col) {
+  [...str].forEach((ch, i) => { const bits = FONT[ch] ?? FONT[' ']; for (let k = 0; k < 15; k++) if (bits[k] === '1') px(x0 + i * 4 + (k % 3), y0 + Math.floor(k / 3), col); });
+}
+/** #328 A lit shop sign: a word on a dark board between two bars. */
+function wordSign(name, word, fg, bar, bg = '#1a1430') {
+  return pixelTexture(`apt-street-sign-${name}`, word.length * 4 + 3, 9, (g, px, r, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = bar; g.fillRect(0, 0, w, 1); g.fillRect(0, h - 1, w, 1);
+    text(px, word, 2, 2, fg);
+  }, { seed: 3282 });
+}
+/**
+ * #328 The inside of a lit shop, painted for its window: the fluorescent strips, the back wall, what fills the floor
+ * (the variety store's shelves and cooler, the laundromat's machines, the pizza counter and its oven), and the cards
+ * taped to the glass.
+ */
+function shopInterior(kind) {
+  return pixelTexture(`apt-street-shop-${kind}`, 48, 20, (g, px, r, w, h) => {
+    const warm = kind === 'pizza';
+    g.fillStyle = warm ? '#6a4a28' : '#5a5ab0'; g.fillRect(0, 0, w, h);                                        // the back wall
+    g.fillStyle = warm ? P.sodiumMid.hex : P.coldFill.hex; g.fillRect(0, 0, w, 3);                               // the ceiling, lit
+    for (let x = 3; x < w; x += 12) { g.fillStyle = warm ? P.warmHot.hex : P.fluorescentWhite.hex; g.fillRect(x, 1, 7, 1); }   // the tubes
+    g.fillStyle = warm ? '#3a2a1a' : '#2a2a68'; g.fillRect(0, h - 3, w, 3);                                       // the floor
+    if (kind === 'variety') {
+      for (const sx of [2, 14, 26]) {   // three runs of shelving, stocked
+        g.fillStyle = '#2a2a68'; g.fillRect(sx, 6, 10, 11);
+        for (let y = 7; y < 17; y += 3) for (let x = sx + 1; x < sx + 9; x++) if (r() < 0.8) px(x, y, [P.practicalWarm.hex, P.signalRed.hex, P.starBlue.hex, P.swampMoss.hex, P.duskPink.hex, P.lavenderAppliance.hex][Math.floor(r() * 6)]), r() < 0.6 && px(x, y + 1, '#8a6010');
+      }
+      g.fillStyle = '#20245a'; g.fillRect(38, 4, 10, 13);   // the cooler, its glass doors lit
+      for (let x = 39; x < 47; x += 3) { g.fillStyle = P.fluorescentWhite.hex; g.fillRect(x, 5, 2, 11); for (let y = 6; y < 16; y += 2) px(x + (y & 1), y, r() < 0.5 ? P.signalRed.hex : P.starBlue.hex); }
+      text(px, 'LOTTO', 2, 14, P.signalRed.hex); text(px, 'ICE', 30, 14, P.starBlue.hex);   // cards on the glass
+    } else if (kind === 'laundry') {
+      for (let x = 2; x < w - 4; x += 6) {   // the washers along the wall, their round doors, two running
+        g.fillStyle = P.lavenderAppliance.hex; g.fillRect(x, 9, 5, 8);
+        g.fillStyle = '#20245a'; g.fillRect(x + 1, 11, 3, 3); if (r() < 0.35) { px(x + 2, 12, P.coldFill.hex); }
+      }
+      g.fillStyle = '#8a88a8'; g.fillRect(0, 5, w, 2);   // the dryers' row above
+      for (let x = 2; x < w - 4; x += 6) px(x + 2, 5, '#20245a');
+      text(px, 'OPEN', 34, 14, P.signalRed.hex);
+    } else {
+      g.fillStyle = '#3a2a1a'; g.fillRect(4, 11, 28, 6);  g.fillStyle = P.beigePainted.hex; g.fillRect(4, 10, 28, 1);   // the counter
+      g.fillStyle = '#1a1430'; g.fillRect(34, 5, 12, 10); g.fillStyle = P.duskEmber.hex; g.fillRect(36, 9, 8, 3); g.fillStyle = P.practicalWarm.hex; g.fillRect(37, 10, 6, 1);   // the oven's mouth
+      g.fillStyle = '#1a1430'; g.fillRect(6, 4, 18, 5); for (let y = 5; y < 8; y++) for (let x = 7; x < 23; x += 2) if (r() < 0.7) px(x, y, P.beigePainted.hex);   // the menu board
+      text(px, 'SLICE', 6, 13, P.warmHot.hex);
+    }
+  }, { seed: kind === 'pizza' ? 3285 : kind === 'laundry' ? 3284 : 3283 });
+}
+
 function signTexture() {
   return pixelTexture('apt-street-sign', 32, 9, (g, px, r, w, h) => {
     g.fillStyle = '#1a1430'; g.fillRect(0, 0, w, h);
@@ -403,7 +465,7 @@ function streetscape(b, { cx, ox, Z, W }) {
   }
   // The yards opposite: a hedge or a low iron fence along each, gates where the walks come in; hedges under our porch.
   for (let hx = -RUN + 1; hx < RUN - 1; hx += 5) {
-    if (Math.abs(hx) > 75 || (hx + 2.5 > SIDE.x0 - 4 && hx - 2.5 < SIDE.x1)) continue;   // past the fog; the store and the side street
+    if (Math.abs(hx) > 75 || (hx + 2.5 > SIDE.x0 - 4 && hx - 2.5 < SIDE.x1 + SHOPS_W)) continue;   // past the fog; the store and the side street
     const m = at(cx + hx, G, Z(D.walkFar + 0.25));
     if (r() < 0.5) b.trees.add(box(3.0, 0.8 + r() * 0.3, 0.6).translate(-1.0, 0.45, 0), { front: '#16263a', side: '#101c30', top: '#22343a' }, m);
     else {
@@ -473,15 +535,50 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   const lr = rng(3280), far = (i) => (lr() < 0.22 ? [['warm', null, null, null], [null, 'warm', null, null], [null, null, 'warm', null], ['tv', null, null, null]][i % 4] : []);
   for (let hx = -26, i = 0; hx > -RUN; hx -= 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3200 + i, far(i), { detail: hx > -60 });
   // A side street opens right past the store (it really is the corner store), then the row picks up again.
-  for (let hx = SIDE.x1 + 2.5, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i), { detail: hx < 60 });
+  for (let hx = SIDE.x1 + SHOPS_W + 2.5, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i), { detail: hx < 60 });
   // The corner store at the right end: a flat-roofed brick block, a lit shop window and the neon VARIETY sign.
   const st = at(cx + 20.2, G, Z(D.houses - 0.5));
   b.walls.add(box(7, 7.2, 10).translate(0, 3.6, 5), { front: '#2e2244', side: '#1a1430', top: '#1c1a46' }, st);
   b.trim.add(box(7.3, 0.4, 0.4).translate(0, 7.3, 0), '#3a3050', st);
-  b.glass.add(quadIn(4.4, 1.9).translate(-0.6, 1.5, -0.02), P.coldFill.hex, st);           // the cooler-lit shop window
+  // #328 Its window shows the shop: shelves, the cooler, cards on the glass (painted, unfogged: it's lit).
+  const shopWin = (kind, w, h, mm) => { const q = new THREE.Mesh(quadIn(w, h), painted(shopInterior(kind), { fog: false })); q.applyMatrix4(mm); q.name = `view:shop-${kind}`; g.add(q); };
+  shopWin('variety', 4.4, 1.9, st.clone().multiply(at(-0.6, 1.5, -0.02)));
   b.glass.add(quadIn(4.4, 0.4).translate(-0.6, 0.35, -0.03), '#2a2a68', st);
-  b.glass.add(quadIn(1.0, 2.2).translate(2.4, 1.1, -0.02), '#1f2a68', st);
+  shopWin('variety', 1.0, 2.2, st.clone().multiply(at(2.4, 1.1, -0.02)));   // the door, glass, the same shop beyond
+  for (const mx of [-2.8, -1.33, 0.13, 1.6]) b.trim.add(box(0.08, 2.0, 0.06).translate(mx, 1.45, -0.05), '#2a2238', st);   // the window's mullions
+  b.trim.add(box(4.6, 0.1, 0.08).translate(-0.6, 2.47, -0.05), '#2a2238', st);
+  b.trim.add(box(5.8, 0.12, 0.9).translate(-0.2, 2.68, -0.45), { top: '#3a3a5a', front: '#2a2240', side: '#2a2240' }, st);   // a shallow canopy over the front
+  // Out front: the freezer of ice, two newspaper boxes, a payphone on the side wall by the corner, a cold pool of the window's light.
+  b.near.add(box(1.3, 0.95, 0.7).translate(-2.2, 0.475, -1.0), { front: P.lavenderAppliance.hex, side: '#8a88a8', top: '#c8c0d0' }, st);
+  b.glass.add(quadIn(0.9, 0.28).translate(-2.2, 0.65, -1.36), P.starBlue.hex, st);
+  for (const [nx, col] of [[-0.6, '#1c2a64'], [-0.05, '#4a1a20']]) b.near.add(box(0.45, 1.0, 0.4).translate(nx, 0.5, -0.9), { front: col, side: shadeDown(col), top: '#3a3a5a' }, st);
+  b.near.add(box(0.5, 0.8, 0.3).translate(3.65, 1.5, 1.2).rotateY(0), { front: '#3a3a5a', side: '#2a2a48', top: '#3a3a5a' }, st);   // the payphone box on the side wall
+  b.near.add(box(0.06, 0.7, 0.6).translate(3.52, 1.6, 1.2), { front: '#5a5a8a', side: '#4a4a7a' }, st);
+  pool(b.refl, cx + 19.6, Z(D.houses - 2.2), G + 0.014, 3.6, 1.6, [['#20245a', 1], ['#2a2a68', 0.7], [P.moonShaft.hex, 0.4]]);
   b.lit.push(new THREE.Vector3(cx + 19.6, G + 1.5, Z(D.houses - 0.5)));
+  // #328 Across the side street, two more shops under flats: a coin laundry (fluorescent) and a pizza place (warm).
+  for (const S of SHOPS) {
+    const sm = at(cx + S.x, G, Z(D.houses)), wdt = S.w;
+    b.walls.add(box(wdt, 7.4, 9).translate(0, 3.7, 4.5), { front: S.brick, side: '#140f2a', top: '#1c1a46' }, sm);
+    b.trim.add(box(wdt + 0.1, 0.32, 0.5).translate(0, 7.2, -0.18), { front: '#3a3050', side: '#2a2240', top: '#4a3e60' }, sm);      // the cornice
+    for (let k = -wdt / 2 + 0.4; k <= wdt / 2 - 0.3; k += 0.55) b.trim.add(box(0.12, 0.3, 0.3).translate(k, 6.9, -0.15), '#3a3050', sm);
+    b.trim.add(box(wdt, 0.12, 0.08).translate(0, 3.4, -0.04), { front: '#3e3456', top: '#4a3e60' }, sm);                                // the string course over the shop
+    b.trim.add(box(wdt - 0.4, 0.6, 0.1).translate(0, 0.3, -0.05), { front: '#3e3456', top: '#4a3e60', side: '#2a2240' }, sm);         // the bulkhead under the glass
+    shopWin(S.kind, wdt - 1.8, 2.0, sm.clone().multiply(at(-0.5, 1.6, -0.02)));
+    b.glass.add(quadIn(0.9, 2.3).translate(wdt / 2 - 0.75, 1.15, -0.02), S.warm ? '#3a2a1a' : '#2a2a68', sm);                       // the shop door
+    for (const mx of [-wdt / 2 + 0.4, -0.5, wdt / 2 - 1.3]) b.trim.add(box(0.08, 2.3, 0.06).translate(mx, 1.6, -0.05), '#2a2238', sm);
+    const sign = new THREE.Mesh(quadIn(wdt - 0.6, 0.7), painted(wordSign(S.kind, S.word, S.fg, S.bar), { fog: false }));
+    sign.applyMatrix4(sm.clone().multiply(at(0, 3.0, -0.06))); sign.name = `view:sign-${S.kind}`; g.add(sign);
+    if (S.awning) for (let k = 0; k < 9; k++) b.trim.add(box((wdt - 0.4) / 9, 0.03, 1.1), { top: S.awning[k % 2], front: S.awning[k % 2], side: S.awning[k % 2] }, sm.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(-(wdt - 0.4) / 2 + (wdt - 0.4) / 9 * (k + 0.5), 2.6, -0.5), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, 0, 0)), S1)));
+    // The flats above: two windows, one lit.
+    for (const [ux, on] of [[-wdt / 4, S.upLit], [wdt / 4, false]]) {
+      b.sash.add(quadIn(1.3, 1.5), '#2a2238', sm.clone().multiply(at(ux, 5.2, -0.01)));
+      b.glass.add(quadIn(1.14, 1.34), on ? P.practicalWarm.hex : '#0f1438', sm.clone().multiply(at(ux, 5.2, -0.02)));
+      b.trim.add(box(1.5, 0.15, 0.1).translate(ux, 6.1, -0.03), '#3e3456', sm);
+    }
+    pool(b.refl, cx + S.x - 0.5, Z(D.houses - 1.6), G + 0.014, 2.8, 1.3, S.warm ? [[P.umberShadow.hex, 1], [P.sodiumDark.hex, 0.6]] : [['#20245a', 1], ['#2a2a68', 0.6]]);
+    b.lit.push(new THREE.Vector3(cx + S.x - 0.5, G + 1.6, Z(D.houses)));
+  }
   const signMat = painted(signTexture());
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.46), signMat); sign.rotation.y = Math.PI;
   sign.position.set(cx + 19.6, G + 3.3, Z(D.houses - 0.56)); sign.name = 'view:sign'; g.add(sign);

@@ -30,6 +30,8 @@ await look([4.6, 1.6, -1.5], [4.6, 1.4, 5]); await shot('living-straight-out');
 await look([1.0, 1.6, 0.75], [1.0, -0.5, 12]); await shot('spare-at-glass');
 await look([4.6, 1.6, 0.75], [9, -0.5, 12]); await shot('living-at-glass');
 await look([4.0, 1.6, 0.75], [30, 0, 16]); await shot('living-at-glass-left');
+await look([4.3, 1.6, 0.3], [30, -1.5, 19]); await shot('corner-shops');
+await look([22, -1.3, 7.5], [36, -0.5, 19]); await shot('street-level-shops');
 // With the overlay.
 const lines = await page.evaluate(() => { window.__apt.toggleCoverage(true); return window.__apt.coverage.lines; });
 console.log(lines.join('\n'));
