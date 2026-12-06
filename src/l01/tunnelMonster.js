@@ -212,8 +212,19 @@ export const BLUFF = {
   darkFear: 70,           // fear above this...
   darkTime: 45,           // s ...unlit, this long in a row: it comes out at you
   darkFrom: [7, 10],      // m: where it comes out to warn you, in sight of you
-  warn: 3,                // s of warning (#323: long enough to feel your fear climb while you stand there)
-  warnFirst: 3.5,         // s of warning before your first photo
+  warn: 2,                // s of warning (#331: about 2 s of rear-up and hiss before the charge)
+  warnFirst: 2,           // s of warning before your first photo
+  // #331 The light-hold rule (director): keep your beam on it for holdTime s anywhere within holdDist and it stops
+  // whatever it was doing (fleeing included), turns to face you and rears up; then it charges. Not during the
+  // reveal (the first beam in the pump room is still a flinch-and-go), and not again within holdCooldown s of
+  // the last rear-up ending.
+  holdTime: 2.5,          // s of beam held on it
+  holdDist: 15,           // m
+  holdCooldown: 6,        // s
+  // #331 A charge that connects: fear +chargeFear; if your fear was already above faintAbove, you faint on the spot.
+  chargeFear: 50,
+  faintAbove: 60,
+  connectReach: 1.6,      // m beyond pullUp: further than this when the charge ends and it missed you
   // #323 Standing your ground escalates. While it rears up and you hold your ground, fear climbs warnFear per
   // second (warnBeamMul times that with your beam on it), but never past warnFearCap from the warning alone. If
   // you're still there when it charges, it connects: fear jumps to connectFear, and if you were already past
@@ -244,7 +255,7 @@ export const BLUFF = {
   // #299 The light rule bites back. After the reveal, your beam held on it closer than beamWarnDist, past its
   // flinch, sets off the warning (not a quiet bolt). Torch off or back away during it and it slinks off; keep the
   // beam on it and it charges. Cornering it always gives the warning (it never drops out of sight while cornered).
-  beamWarnDist: 10,       // m
+  beamWarnDist: 10,       // m (#331: superseded by holdTime/holdDist; kept for older tools)
   fearSpike: 35,          // fear added by a charge (a swipe adds the same)
   rest: 20,               // s it rests after a charge
 };
@@ -478,6 +489,7 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
     return RUN;
   };
   const fleeHome = (state, why, rest) => {
+    c.bluffEndAt = c.clock;   // #331 the light-hold rule waits holdCooldown s after this
     const den = denAway() ?? nearestDen(c.agent);
     noteLeft(why);   // #294 after a charge it walks off in view: say why
     goTo(den, c.profile.fleeSpeed, state, why);
@@ -675,6 +687,14 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
         const then = c.afterRise; c.afterRise = null; then?.();
         return RUN;
       })),
+    // #331 The light-hold rule: your beam held on it for holdTime s within holdDist, whatever it is doing (lingering,
+    // flinching, bolting, slinking off): it stops, turns to face you and rears up. Until then the rest of the tree runs.
+    seq('Light held', when('your beam held on it', () => {
+      const ok = HOLD_STATES.has(c.state) && c.mesh.visible && (pc().beamLevel ?? 0) > 0 && c.playerDistance <= B().holdDist
+        && canCharge() && c.clock - (c.bluffEndAt ?? -1e9) >= B().holdCooldown;
+      c.beamHeld = ok ? (c.beamHeld ?? 0) + c.dt : Math.max(0, (c.beamHeld ?? 0) - 2 * c.dt);
+      return ok && c.beamHeld >= B().holdTime;
+    }), act('stop, face you and rear up', () => { const held = c.beamHeld; c.beamHeld = 0; log('light-held', { seconds: +held.toFixed(1), distance: +c.playerDistance.toFixed(1), was: c.state }); return warn('your light'); })),
     // #333 The drain-grate pop-out: burst up, duck, then come back up and hold half-out for your photo.
     seq('Grate pop', when('you walk up to a drain grate after the reveal', () => {
       // From anywhere off-stage you can't see it (in its den, on its way home, following you in the dark).
@@ -819,7 +839,7 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
           c.swipeLeft = 0.45;
           log('swipe', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, chance: +chance.toFixed(2) });
         } else {
-          log('bluff-pulled-up', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, swipeIn: sinceSwipe >= B().swipeEvery ? 0 : Math.round(B().swipeEvery - sinceSwipe) });
+          log('bluff-pulled-up', { distance: +c.playerDistance.toFixed(1), connected: c.playerDistance <= B().pullUp + B().connectReach, ignored: c.ignored, swipeIn: sinceSwipe >= B().swipeEvery ? 0 : Math.round(B().swipeEvery - sinceSwipe) });
           fleeHome('withdraw', 'pulled up short', B().rest);
         }
         return RUN;
@@ -951,14 +971,15 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
       // #227 No instant startle for noise, rushing or your light: they raise its spook level
       // (creatureSpook.js, worked out in TunnelMonster.update) and it runs when that tops out.
       c.spookWhy = d < (c.state === 'lure' ? T.lureBolt : boltInside()) ? 'you came too close' : (c.spook?.level ?? 0) >= 1 ? (c.spook.why ?? 'spooked') : null;
+      // #331 Your beam on it within holdDist (once charges are open) doesn't send it off any more: it holds there,
+      // flinching and facing you, until the light-hold rule makes it rear up.
+      if (c.spookWhy === 'your light' && (pc().beamLevel ?? 0) > 0 && d <= B().holdDist && canCharge()) return false;
       return !!c.spookWhy;
     }), act('chitter and bolt', () => {
       // #227 Cornered (its way out runs through you): it stands its ground and warns you off (#200).
-      if (canWarn() && cornered()) return warn('cornered');
-      // #299 Your beam held on it up close, past its flinch: it rears up and warns you (after the reveal, once
-      // charges are allowed); before that, or further off, it bolts as before.
-      if ((c.spookWhy === 'your light' || c.spookWhy === 'you came too close') && (pc().beamLevel ?? 0) > 0 && c.state !== 'lure'
-        && canCharge() && c.playerDistance <= B().beamWarnDist) return warn('your light');
+      // (#331 ?threat=fast's "anything counts as cornered" is for walking at it, not for your beam from afar.)
+      if (canWarn() && cornered() && !(B().fastCorner && c.spookWhy === 'your light')) return warn('cornered');
+      // #331 (#299's beam-up-close warning is now the light-hold rule above: hold the beam on it for B().holdTime s.)
       // Crowded or rushed at close range (after your first photo): it lunges at you before it bolts.
       if (!forgiving() && (c.spookWhy === 'you came too close' || c.spookWhy === 'you rushed it') && c.playerDistance < T.lungeRange
         && c.clock - (c.lastLunge ?? -Infinity) > T.lungeCooldown) {
@@ -1100,6 +1121,8 @@ const segDist = (p, a, b) => {
   return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
 };
 const IDLE_SECS = 1.6;   // #293 how long one idle action takes
+// #331 states the light-hold rule can catch it in (out in view; not the reveal, a rear-up, a charge or a stalk)
+const HOLD_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'startled', 'withdraw', 'backaway', 'backoff', 'duck']);
 const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe', 'rise', 'backaway', 'pop']);
 // #227 On its way out of sight: it stays visible until a wall or the fog hides it (TunnelMonster.update).
 const LEAVING_STATES = new Set(['startled', 'withdraw', 'duck', 'backaway']);

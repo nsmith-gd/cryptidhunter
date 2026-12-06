@@ -5,19 +5,20 @@ import { Faint, FAINT } from '../src/l01/faint.js';
 
 const run = (f, secs, s) => { let r; for (let t = 0; t < secs - 1e-9; t += 0.1) { r = f.update(0.1, s); if (r.fainted) break; } return r; };
 
-test('fear at 100 held for about 4 s: a warning to get into light or back away, then you faint from terror', () => {
+test('fear at 100 held for 8 s (#331): a warning to get into light or back away, then you faint from terror', () => {
   const f = new Faint();
-  const w = run(f, 2, { fear: 100 });
+  const w = run(f, 6, { fear: 100 });
   assert.equal(w.warning.cause, 'terror'); assert.match(w.warning.text, /faint\. Get into light or back away/);
+  assert.ok(w.progress > 0.7 && w.progress < 0.8, `the edges close over all 8 s (${w.progress})`);
   assert.equal(run(f, 2.2, { fear: 95 }).fainted, 'terror');
 });
 
 test('fear dropping below 90 in that time resets the countdown', () => {
   const f = new Faint();
-  run(f, 3.5, { fear: 100 });
+  run(f, 7.5, { fear: 100 });
   assert.equal(run(f, 0.5, { fear: 85 }).warning, null);
-  assert.equal(run(f, 3.5, { fear: 99 }).fainted, null);   // 99 isn't the peak: nothing armed
-  assert.equal(run(f, 3.5, { fear: 100 }).fainted, null);  // a fresh 4 s
+  assert.equal(run(f, 7.5, { fear: 99 }).fainted, null);   // 99 isn't the peak: nothing armed
+  assert.equal(run(f, 7.5, { fear: 100 }).fainted, null);  // a fresh 8 s
   assert.equal(run(f, 0.6, { fear: 100 }).fainted, 'terror');
 });
 
