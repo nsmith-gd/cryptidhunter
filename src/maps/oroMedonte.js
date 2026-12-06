@@ -38,6 +38,17 @@ const L = {
 };
 export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
 const TRAIL = [L.car, { x: -14, z: 128 }, { x: -30, z: 104 }, { x: -52, z: 86 }, L.lowerCamp];
+// #337 The rocky bank: the first off-trail climb north of the lower campsite, a 5.5 m step of bare rock (slope 0.5, over
+// the injury threshold) up to a little shelf, so there is one known place to rush down and turn an ankle.
+export const ORO_BANK = { x: -60, foot: 61, top: 50, shelf: 44, back: 30, rise: 5.5, half: 10, edge: 6 };
+function bankHeight(x, z) {
+  const B = ORO_BANK, dx = Math.abs(x - B.x);
+  const sx = dx <= B.half ? 1 : Math.max(0, 1 - (dx - B.half) / B.edge);
+  if (!sx || z > B.foot || z < B.back) return 0;
+  const p = z > B.top ? (B.foot - z) / (B.foot - B.top) : z > B.shelf ? 1 : (z - B.back) / (B.shelf - B.back);
+  return B.rise * sx * p;
+}
+const onBank = (x, z) => Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 2 && z < ORO_BANK.foot + 2 && z > ORO_BANK.back - 2;
 const STREAM = [{ x: 100, z: -170 }, { x: 92, z: -120 }, { x: 78, z: -80 }, { x: 82, z: -45 }, { x: 96, z: -22 }];
 
 // Each spot kept level (radius, flat to ground height there): car park at 0.
@@ -63,7 +74,7 @@ export function oroHeight(x, z) {
     const target = level ?? rawHeight(p.x, p.z);
     h = target + (h - target) * k;
   }
-  return h;
+  return h + bankHeight(x, z);   // #337
 }
 
 export function buildOroMedonteMap(scene) {
@@ -86,7 +97,8 @@ export function buildOroMedonteMap(scene) {
     const slope = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
     const lk = Math.hypot(x - ORO.lake.x, z - ORO.lake.z) - ORO.lake.r;
     const onTrail = distToPolyline(x, z, TRAIL) < 2.2;
-    c.set(lk < 4 ? sand : onTrail ? dirt : slope > 0.45 ? rock : grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3]);
+    const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
+    c.set(lk < 4 ? sand : onTrail ? dirt : slope > 0.45 || bankFace ? rock : grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3]);
     col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -117,7 +129,7 @@ export function buildOroMedonteMap(scene) {
   // --- Trees: mixed pine and bare hardwood, dense off-trail; young pines fill the understory ----
   const clear = (x, z) => distToPolyline(x, z, TRAIL) < 3.5 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2)
     || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 3 || distToPolyline(x, z, STREAM) < 3
-    || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22;
+    || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22 || onBank(x, z);   // #337 the bank stays bare rock
   const kit = new ForestKit(2002);
   const pineKeys = kit.variants('pine'), youngKeys = kit.variants('youngPine');
   const rnd = (a, b) => a + rng() * (b - a);
@@ -202,17 +214,14 @@ export function buildOroMedonteMap(scene) {
     if (d < lk.r + 3 || distToPolyline(x, z, STREAM) < 1.6) return 'shallow';
     return 'dry';
   };
-  // Slopes slow you (and make you work harder: the player's terrain factor reads this).
-  const speedAt = (x, z, y) => {
-    if (surfaceAt(x, z, y) === 'shallow') return 0.65;
-    const g = Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) / 1.6;
-    return Math.max(0.55, 1 - g * 0.9);
-  };
+  // Shallow water slows you (0.65) and costs more. Slopes are the player's job now (#338: player.slopeHeightAt, SLOPE in
+  // player.js): uphill slows you and drains stamina, downhill doesn't, so the cost depends on which way you're going.
+  const speedAt = (x, z, y) => (surfaceAt(x, z, y) === 'shallow' ? 0.65 : 1);
   const slopeAt = (x, z) => Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) / 1.6;
 
   return {
     colliders, bounds: H, signs, places, trails: [TRAIL], creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
-    surfaceAt, speedAt, slopeAt, heightAt, trees,
+    surfaceAt, speedAt, slopeAt, heightAt, trees, slopeEffort: true,
     keepClear: (x, z) => clear(x, z),
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
     clock: ORO.dusk,              // daylight to dusk: be back at the car by 7:40 PM

@@ -272,5 +272,5 @@ function frame() {
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__apt = { apt, sayLine, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView, career, screens, useAt, use, get aimed() { return aimed?.key ?? null; },
+window.__apt = { look, apt, sayLine, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView, career, screens, useAt, use, get aimed() { return aimed?.key ?? null; },
   get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get info() { return { ...renderer.info.render }; }, ready: true };
