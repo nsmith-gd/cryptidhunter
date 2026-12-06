@@ -7,7 +7,7 @@ import { fadingBandedVolume } from '../art/bandedLights.js';
 // #317 The night out of the spare-room window, built as a real street in 3D (it replaces #310's painted cards).
 // An east-end Toronto residential street, seen from a second-floor window. Near to far:
 //   near   the porch roof right under the window (wet shingles, a gutter), the front yard, the sidewalk, the
-//          sodium cobra-head streetlight on its wooden hydro pole, a bare maple on the boulevard
+//          sodium cobra-head streetlight on its wooden hydro pole, maples in full leaf on the boulevard (#328 summer)
 //   mid    the wet street (banded sodium pools and broken reflections of every lamp and lit window), parked cars
 //          on both curbs, the bay-and-gable rowhouses opposite (a few windows lamplit, one TV, a porch light),
 //          hydro poles and sagging wires, bare trees, a corner variety store with a flickering neon sign
@@ -257,23 +257,58 @@ function wire(bucket, a, b, sag, color = '#080a24') {
   }
 }
 
-/** A bare tree: a trunk splitting into ever thinner branches (seeded), into a bucket. */
-function tree(bucket, x, z, seed, { height = 4.5, shade } = {}) {
-  const r = rng(seed);
-  const up = new THREE.Vector3(0, 1, 0);
-  const grow = (pos, dir, len, rad, depth) => {
-    const end = pos.clone().addScaledVector(dir, len);
-    const geo = new THREE.CylinderGeometry(rad * 0.7, rad, len, 5).translate(0, len / 2, 0);
-    const m = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromUnitVectors(up, dir), S1);
-    bucket.add(geo, shade, m);
-    if (depth === 0) return;
-    const kids = depth > 2 ? 2 : 3;
-    for (let i = 0; i < kids; i++) {
-      const d = dir.clone().add(new THREE.Vector3((r() - 0.5) * 1.3, 0.35 + r() * 0.4, (r() - 0.5) * 1.3)).normalize();
-      grow(end, d, len * (0.62 + r() * 0.15), rad * 0.62, depth - 1);
-    }
-  };
-  grow(new THREE.Vector3(x, G, z), up, height * 0.45, 0.17, 4);
+/**
+ * #328 A parked car of one of five kinds: a sedan (the old car()), a hatchback (short, the cabin to the back), a wagon
+ * (the cabin running to the tail), a minivan (tall, one box) or a pickup (a cab and an open bed). Wheels, a bumper,
+ * the glass catching the street, and tail lights (dark: it's parked).
+ */
+function parkedCar(bucket, glass, x, z, ry, paint, kind = 'sedan') {
+  if (kind === 'sedan') return car(bucket, glass, x, z, ry, paint);
+  const m = at(x, G, z, ry), sd = shadeDown(paint);
+  const body = { front: paint, side: sd, top: '#2a2c60', back: sd }, cab = { front: '#0c1030', side: '#0c1030', top: '#30306a' };
+  const L = { hatch: 3.7, wagon: 4.6, van: 4.8, pickup: 5.2 }[kind], hw = L / 2;
+  if (kind === 'van') {
+    bucket.add(box(L, 1.3, 1.9).translate(0, 0.95, 0), body, m);
+    bucket.add(box(L * 0.7, 0.5, 1.92).translate(-0.3, 1.3, 0), cab, m);
+    bucket.add(box(0.8, 0.5, 1.8).translate(hw - 0.3, 0.6, 0).rotateZ(0), body, m);
+  } else if (kind === 'pickup') {
+    bucket.add(box(L, 0.7, 1.9).translate(0, 0.6, 0), body, m);
+    bucket.add(box(1.6, 0.65, 1.8).translate(0.4, 1.28, 0), cab, m);
+    for (const sz of [-0.9, 0.9]) bucket.add(box(2.0, 0.35, 0.08).translate(-1.5, 1.1, sz), body, m);   // the bed's sides
+    bucket.add(box(0.08, 0.35, 1.9).translate(-hw + 0.04, 1.1, 0), body, m);
+  } else {
+    bucket.add(box(L, 0.62, 1.75).translate(0, 0.52, 0), body, m);
+    const cl = kind === 'wagon' ? L * 0.68 : L * 0.55, cxo = kind === 'wagon' ? -L * 0.13 : -L * 0.15;
+    bucket.add(box(cl, 0.58, 1.6).translate(cxo, 1.1, 0), cab, m);
+  }
+  for (const sx of [-hw + 0.75, hw - 0.8]) for (const sz of [-0.86, 0.86]) bucket.add(box(0.66, 0.6, 0.22).translate(sx, 0.3, sz), '#0a0b22', m);
+  for (const sx of [-hw - 0.02, hw + 0.02]) bucket.add(box(0.08, 0.16, 1.7).translate(sx, 0.38, 0), '#2a2a48', m);   // bumpers
+  for (const sz of [-0.62, 0.62]) bucket.add(box(0.05, 0.12, 0.24).translate(-hw - 0.01, kind === 'van' ? 0.9 : 0.66, sz), '#4a1a20', m);   // tail lights, off
+  glass.add(quadIn(L * 0.42, 0.28).translate(kind === 'van' ? -0.3 : -0.2, kind === 'van' ? 1.4 : 1.16, kind === 'van' ? -0.97 : -0.82), '#3a3a7a', m);   // the glint along the glass
+}
+
+/** #328 A summer street tree: a trunk and limbs under a full canopy of faceted leaf clumps (seeded), into a bucket. */
+function summerTree(bucket, x, z, seed, { height = 9, width = 6, shade, fine = false } = {}) {
+  const r = rng(seed), m = at(x, G, z, r() * Math.PI * 2);
+  const trunkH = height * 0.42;
+  bucket.add(new THREE.CylinderGeometry(0.16, 0.24, trunkH, 6).translate(0, trunkH / 2, 0), { front: '#1e1830', side: '#141026', top: '#1e1830' }, m);
+  for (let k = 0; k < 3; k++) {   // limbs reaching into the canopy
+    const a = k * 2.1 + r(), len = height * 0.32;
+    const limb = new THREE.CylinderGeometry(0.06, 0.12, len, 5).translate(0, len / 2, 0).rotateZ(0.6).rotateY(a).translate(0, trunkH - 0.2, 0);
+    bucket.add(limb, { front: '#1e1830', side: '#141026', top: '#1e1830' }, m);
+  }
+  const n = fine ? 16 : 9, cy = trunkH + (height - trunkH) * 0.5, ry = (height - trunkH) * 0.5;
+  for (let k = 0; k < n; k++) {
+    const t = r() * Math.PI * 2, u = r() * 2 - 1, rr = Math.cbrt(r()) * 0.8;
+    const px = Math.cos(t) * Math.sqrt(1 - u * u) * rr * width / 2, py = u * rr * ry, pz = Math.sin(t) * Math.sqrt(1 - u * u) * rr * width / 2;
+    const rad = (fine ? 1.1 : 1.5) + r() * (width * 0.14);
+    const blob = new THREE.IcosahedronGeometry(1, fine ? 1 : 0);
+    const pos = blob.attributes.position;
+    for (let i = 0; i < pos.count; i++) {   // jitter by where the vertex is, so the faces that share it stay joined
+      const hsh = Math.sin(Math.round(pos.getX(i) * 1e3) * 0.1271 + Math.round(pos.getY(i) * 1e3) * 0.3117 + Math.round(pos.getZ(i) * 1e3) * 0.0747 + k * 19.3 + seed) * 43758.5453, j = 0.85 + (hsh - Math.floor(hsh)) * 0.3;
+      pos.setXYZ(i, pos.getX(i) * j, pos.getY(i) * j * 0.8, pos.getZ(i) * j); }
+    bucket.add(blob, shade, m.clone().multiply(at(px, cy + py, pz, 0, rad, rad, rad)));
+  }
 }
 
 /** A parked car: a body and a cabin, wheels, and the street's light on the roof and glass. */
@@ -652,15 +687,38 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   }
 
   // ---- parked cars, both curbs ----------------------------------------------------------------------------------------
-  for (const [x, side, paint] of [[-9, 0, '#2a1e44'], [-3.2, 0, '#4a1a20'], [6.5, 0, '#1c2a64'], [-17, 1, '#3a2a1a'], [-6, 1, '#20244e'], [2.8, 1, '#3a3050'], [10.5, 1, '#2a1e44']]) {
-    car(b.cars, b.carGlass, cx + x, Z(side ? D.roadFar - 1.15 : D.curb + 1.15), 0, paint);
+  // #328 Down both curbs for the run, most spaces taken: sedans, hatchbacks, wagons, minivans and pickups, in the
+  // colours of an old street at night. Kept clear: the hydrant, the side street's mouth and its crosswalk.
+  const cr = rng(3286), KINDS = ['sedan', 'sedan', 'hatch', 'wagon', 'van', 'pickup'];
+  const PAINTS = ['#2a1e44', '#4a1a20', '#1c2a64', '#3a2a1a', '#20244e', '#3a3050', '#5a4a3a', '#6a6888', '#141428', '#1a2e2a', '#6a2a1a'];
+  for (const side of [0, 1]) {
+    for (let x = -72 + side * 3; x < 72; x += 5.6 + cr() * 2.2) {
+      if (cr() < 0.25) continue;
+      if (!side && Math.abs(x - 6.2) < 3) continue;
+      if (side && x > SIDE.x0 - 3 && x < SIDE.x1 + 1) continue;
+      parkedCar(b.cars, b.carGlass, cx + x, Z(side ? D.roadFar - 1.15 : D.curb + 1.15), (cr() - 0.5) * 0.04, PAINTS[Math.floor(cr() * PAINTS.length)], KINDS[Math.floor(cr() * KINDS.length)]);
+    }
   }
 
-  // ---- bare trees: the boulevard maples on both sides ---------------------------------------------------------------
-  const nearTree = { front: '#221a38', side: '#161230', top: '#2a2244' }, farTree = { front: '#1a1636', side: '#120f2c', top: '#1e1a40' };
-  tree(b.trees, cx + 3.6, Z(D.walk - 0.5), 3190, { height: 9, shade: nearTree });
-  tree(b.trees, cx - 9, Z(D.walk - 0.5), 3191, { height: 8, shade: nearTree });
-  for (const [x, s] of [[-18.5, 3192], [-3.5, 3193], [6.5, 3194], [17, 3195]]) tree(b.trees, cx + x, Z(D.walkFar - 0.6), s, { height: 8.5, shade: farTree });
+  // ---- #328 summer trees: the boulevard maples on both sides in full leaf, and back-garden trees over the roofs -------
+  // The two in front of us stand either side of the windows, so their canopies frame the view instead of filling it.
+  const leaf = { front: '#16263a', side: '#101c30', top: '#22364a', back: '#101c30' };
+  const leafLit = { front: '#3a3420', side: '#16263a', top: '#2a3a3a', back: '#101c30' };   // under a streetlight: warm from below
+  const lampXs = lamps.map((L) => [L.x, L.side]);
+  const nearLamp = (x, side) => lampXs.some(([lx, ls]) => ls === side && Math.abs(lx - x) < 6);
+  summerTree(b.trees, cx - 5.2, Z(D.walk - 0.5), 3190, { height: 10, width: 7, shade: nearLamp(cx - 5.2, 0) ? leafLit : leaf, fine: true });
+  summerTree(b.trees, cx + 9.6, Z(D.walk - 0.5), 3191, { height: 9.5, width: 6.5, shade: leaf, fine: true });
+  const tr = rng(3287);
+  for (let x = -72; x < 72; x += 9 + tr() * 4) {
+    if (x > -9 && x < 13) continue;
+    summerTree(b.trees, cx + x, Z(D.walk - 0.5), 3300 + Math.round(x * 10), { height: 8.5 + tr() * 2, width: 5.5 + tr() * 2, shade: nearLamp(cx + x, 0) ? leafLit : leaf, fine: Math.abs(x) < 40 });
+  }
+  for (let x = -72; x < 72; x += 8 + tr() * 4) {
+    if (x > SIDE.x0 - 4 && x < SIDE.x1 + SHOPS_W) continue;
+    summerTree(b.trees, cx + x, Z(D.walkFar - 0.6), 3400 + Math.round(x * 10), { height: 8 + tr() * 2.5, width: 5 + tr() * 2, shade: nearLamp(cx + x, 1) ? leafLit : leaf, fine: Math.abs(x) < 40 });
+  }
+  const backLeaf = { front: '#121c36', side: '#0e1630', top: '#1a2844', back: '#0e1630' };
+  for (let x = -90; x < 90; x += 6 + tr() * 7) summerTree(b.trees, cx + x, Z(D.houses + 13 + tr() * 4), 3500 + Math.round(x * 10), { height: 11 + tr() * 4, width: 7 + tr() * 3, shade: backLeaf });
 
   // ---- near: the porch roof under the window, its gutter, the porch's own corner post -------------------------------
   const shTex = shingleTexture().clone(); shTex.repeat.set(4 * PORCH_RUN / 9.2, 2); shTex.needsUpdate = true;
