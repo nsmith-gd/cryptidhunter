@@ -236,6 +236,31 @@ function signTexture() {
   }, { seed: 3176 });
 }
 
+/**
+ * #328 A band of distant buildings for a skyline layer (alpha): flat tops, setbacks, a few masts with a red light,
+ * lit windows thinning out with distance. Layer 0 is the midrise ring (~75 m), layer 1 downtown (~150 m), hazier.
+ */
+function skylineTexture(layer) {
+  return pixelTexture(`apt-street-skyline-${layer}`, 256, 64, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const body = layer ? '#1c2462' : '#161c52', edge = layer ? '#222c6c' : '#1c2460';
+    const lights = layer ? [P.sodiumDark.hex, '#5a5ab0', P.sodiumMid.hex] : [P.sodiumMid.hex, P.coldFill.hex, P.practicalWarm.hex];
+    let x = 0;
+    while (x < w) {
+      const bw = 6 + Math.floor(r() * (layer ? 14 : 18)), tall = r() < (layer ? 0.3 : 0.15);
+      const bh = Math.floor(layer ? (tall ? 34 + r() * 26 : 12 + r() * 20) : (tall ? 26 + r() * 18 : 8 + r() * 16));
+      if (r() < 0.2) { x += 2 + Math.floor(r() * 6); continue; }   // a gap: sky between
+      g.fillStyle = body; g.fillRect(x, h - bh, bw, bh);
+      g.fillStyle = edge; g.fillRect(x, h - bh, 1, bh);                                       // the lit edge
+      if (r() < 0.4) { const sw = Math.max(2, Math.floor(bw * 0.6)), sh = 2 + Math.floor(r() * 6); g.fillStyle = body; g.fillRect(x + Math.floor((bw - sw) / 2), h - bh - sh, sw, sh); }   // a setback
+      if (tall && r() < 0.7) { const mx = x + Math.floor(bw / 2); g.fillStyle = body; g.fillRect(mx, h - bh - 9, 1, 9); px(mx, h - bh - 10, P.signalRed.hex); }   // a mast, its light
+      const density = layer ? 0.12 : 0.22;
+      for (let yy = h - bh + 3; yy < h - 1; yy += 3) for (let xx = x + 2; xx < x + bw - 1; xx += 2) if (r() < density) px(xx, yy, lights[Math.floor(r() * lights.length)]);
+      x += bw;
+    }
+  }, { seed: 3288 + layer, alpha: true });
+}
+
 function hazeTexture() {
   // A low band of haze: dithered alpha, thickest at the bottom.
   return pixelTexture('apt-street-haze', 64, 16, (g, px, r, w, h) => {
@@ -247,7 +272,7 @@ function hazeTexture() {
 // ---- parts ------------------------------------------------------------------------------------------------------------
 /** A sagging wire from a to b as a run of thin boxes (added to a bucket). */
 function wire(bucket, a, b, sag, color = '#080a24') {
-  const n = 10; let p = a.clone();
+  const n = 8; let p = a.clone();
   for (let i = 1; i <= n; i++) {
     const t = i / n, q = new THREE.Vector3().lerpVectors(a, b, t); q.y -= sag * 4 * t * (1 - t);
     const len = p.distanceTo(q), m = new THREE.Matrix4().lookAt(p, q, new THREE.Vector3(0, 1, 0));
@@ -288,7 +313,7 @@ function parkedCar(bucket, glass, x, z, ry, paint, kind = 'sedan') {
 }
 
 /** #328 A summer street tree: a trunk and limbs under a full canopy of faceted leaf clumps (seeded), into a bucket. */
-function summerTree(bucket, x, z, seed, { height = 9, width = 6, shade, fine = false } = {}) {
+function summerTree(bucket, x, z, seed, { height = 9, width = 6, shade, fine = false, clumps = fine ? 16 : 9 } = {}) {
   const r = rng(seed), m = at(x, G, z, r() * Math.PI * 2);
   const trunkH = height * 0.42;
   bucket.add(new THREE.CylinderGeometry(0.16, 0.24, trunkH, 6).translate(0, trunkH / 2, 0), { front: '#1e1830', side: '#141026', top: '#1e1830' }, m);
@@ -297,7 +322,7 @@ function summerTree(bucket, x, z, seed, { height = 9, width = 6, shade, fine = f
     const limb = new THREE.CylinderGeometry(0.06, 0.12, len, 5).translate(0, len / 2, 0).rotateZ(0.6).rotateY(a).translate(0, trunkH - 0.2, 0);
     bucket.add(limb, { front: '#1e1830', side: '#141026', top: '#1e1830' }, m);
   }
-  const n = fine ? 16 : 9, cy = trunkH + (height - trunkH) * 0.5, ry = (height - trunkH) * 0.5;
+  const n = clumps, cy = trunkH + (height - trunkH) * 0.5, ry = (height - trunkH) * 0.5;
   for (let k = 0; k < n; k++) {
     const t = r() * Math.PI * 2, u = r() * 2 - 1, rr = Math.cbrt(r()) * 0.8;
     const px = Math.cos(t) * Math.sqrt(1 - u * u) * rr * width / 2, py = u * rr * ry, pz = Math.sin(t) * Math.sqrt(1 - u * u) * rr * width / 2;
@@ -554,6 +579,21 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   b.far.add(box(3, 12, 3).translate(0, 6, 0), { front: '#1a1e50', side: '#141842', top: '#1a1e50' }, sp);
   b.far.add(new THREE.ConeGeometry(1.9, 8, 4).rotateY(Math.PI / 4).translate(0, 16, 0), { front: '#161a46', side: '#121640', top: '#1a1e50' }, sp);
   b.glass.add(quadIn(0.7, 1.6), P.sodiumDark.hex, at(cx + 15, G + 9, Z(31.48)));   // the belfry's lit louvre
+  // #328 The layered skyline beyond: two rings of billboards on arcs round the windows (so the grazing lines see them
+  // too), midrise blocks at ~75 m and downtown at ~150 m, each higher and hazier than the one in front.
+  for (const [layer, R, hgt, rep] of [[1, 150, 70, 2], [0, 75, 34, 1]]) {
+    const n = 24, a0 = -88 * Math.PI / 180, a1 = 88 * Math.PI / 180, parts = [];
+    for (let i = 0; i < n; i++) {
+      const aa = a0 + (a1 - a0) * (i + 0.5) / n, wSeg = 2 * R * Math.sin((a1 - a0) / n / 2) * 1.03;
+      const q = new THREE.PlaneGeometry(wSeg, hgt), uv = q.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / n * rep);
+      q.rotateY(aa + Math.PI).translate(ox + R * Math.sin(aa), G + hgt / 2 - 1, z + R * Math.cos(aa));
+      parts.push(q);
+    }
+    const tex = skylineTexture(layer);
+    const mat = painted(tex, { fog: false, alpha: true }); mat.side = THREE.DoubleSide;
+    const ring = new THREE.Mesh(mergeGeometries(parts, false), mat); ring.name = `view:skyline-${layer ? 'downtown' : 'midrise'}`; g.add(ring);
+  }
   // Haze: two low dithered bands in front of the far roofs.
   const hazeTex = hazeTexture(); hazeTex.repeat.set(12, 1);
   for (const [dz, hgt, op] of [[24, 5, 1], [29, 8, 1]]) {
@@ -568,9 +608,9 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   HX.forEach((hx, i) => rowhouse(b, cx + hx, Z(D.houses), 3180 + i, LIT[i]));
   // #328 The row carries on both ways past the eight you see straight out (the corner store breaks it on the left).
   const lr = rng(3280), far = (i) => (lr() < 0.22 ? [['warm', null, null, null], [null, 'warm', null, null], [null, null, 'warm', null], ['tv', null, null, null]][i % 4] : []);
-  for (let hx = -26, i = 0; hx > -RUN; hx -= 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3200 + i, far(i), { detail: hx > -60 });
+  for (let hx = -26, i = 0; hx > -RUN; hx -= 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3200 + i, far(i), { detail: hx > -45 });
   // A side street opens right past the store (it really is the corner store), then the row picks up again.
-  for (let hx = SIDE.x1 + SHOPS_W + 2.5, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i), { detail: hx < 60 });
+  for (let hx = SIDE.x1 + SHOPS_W + 2.5, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i), { detail: hx < 45 });
   // The corner store at the right end: a flat-roofed brick block, a lit shop window and the neon VARIETY sign.
   const st = at(cx + 20.2, G, Z(D.houses - 0.5));
   b.walls.add(box(7, 7.2, 10).translate(0, 3.6, 5), { front: '#2e2244', side: '#1a1430', top: '#1c1a46' }, st);
@@ -711,11 +751,11 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   const tr = rng(3287);
   for (let x = -72; x < 72; x += 9 + tr() * 4) {
     if (x > -9 && x < 13) continue;
-    summerTree(b.trees, cx + x, Z(D.walk - 0.5), 3300 + Math.round(x * 10), { height: 8.5 + tr() * 2, width: 5.5 + tr() * 2, shade: nearLamp(cx + x, 0) ? leafLit : leaf, fine: Math.abs(x) < 40 });
+    summerTree(b.trees, cx + x, Z(D.walk - 0.5), 3300 + Math.round(x * 10), { height: 8.5 + tr() * 2, width: 5.5 + tr() * 2, shade: nearLamp(cx + x, 0) ? leafLit : leaf, clumps: Math.abs(x) < 40 ? 14 : 9 });
   }
   for (let x = -72; x < 72; x += 8 + tr() * 4) {
     if (x > SIDE.x0 - 4 && x < SIDE.x1 + SHOPS_W) continue;
-    summerTree(b.trees, cx + x, Z(D.walkFar - 0.6), 3400 + Math.round(x * 10), { height: 8 + tr() * 2.5, width: 5 + tr() * 2, shade: nearLamp(cx + x, 1) ? leafLit : leaf, fine: Math.abs(x) < 40 });
+    summerTree(b.trees, cx + x, Z(D.walkFar - 0.6), 3400 + Math.round(x * 10), { height: 8 + tr() * 2.5, width: 5 + tr() * 2, shade: nearLamp(cx + x, 1) ? leafLit : leaf, clumps: Math.abs(x) < 40 ? 14 : 9 });
   }
   const backLeaf = { front: '#121c36', side: '#0e1630', top: '#1a2844', back: '#0e1630' };
   for (let x = -90; x < 90; x += 6 + tr() * 7) summerTree(b.trees, cx + x, Z(D.houses + 13 + tr() * 4), 3500 + Math.round(x * 10), { height: 11 + tr() * 4, width: 7 + tr() * 3, shade: backLeaf });
