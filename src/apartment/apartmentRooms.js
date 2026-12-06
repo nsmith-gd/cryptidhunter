@@ -160,8 +160,7 @@ export function buildApartmentRooms(room) {
     box(0.03, 0.26, 0.03, M.steel, 0.75, 1.03, 0.08, { b: 0.006 }); box(0.03, 0.03, 0.16, M.steel, 0.75, 1.15, 0.15, { b: 0.006 });   // the tap
     box(0.56, 0.03, 0.46, M.rubber, -0.25, 0.915, 0.3, { b: 0.006 });   // the two-ring hob
     for (const sx of [-0.13, 0.13]) box(0.18, 0.012, 0.18, M.steel, -0.25 + sx, 0.935, 0.3, { b: 0.004 });
-    box(0.16, 0.2, 0.16, M.steel, -0.38, 1.04, 0.28, { b: 0.03 });   // the kettle
-    box(0.3, 0.12, 0.22, M.lav, 1.2, 0.96, 0.25, { b: 0.01 });       // a dish rack
+    // (#327: the kettle and the dish rack are dressing327.js's now, with mugs, a cutting board and plates)
     box(len, 0.62, 0.34, M.beige, cx, 1.88, 0.17, { b: 0.01 });      // wall cabinets
     for (let x = x0 + 0.26; x < x1; x += 0.52) box(0.008, 0.55, 0.01, M.walnut, x, 1.88, 0.345, { b: 0.002 });
     box(len, 0.6, 0.012, M.lav, cx, 1.22, 0.008, { b: 0.002 });      // the backsplash

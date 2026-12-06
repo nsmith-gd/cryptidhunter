@@ -15,7 +15,8 @@ import { buildCaseBoard, buildComputerDesk, buildShelfAndPack, buildBench, build
 import { buildWallProps } from './wallProps.js';
 import { footprintOf, footprint } from './roomColliders.js';   // #313 solid furniture
 import { buildApartmentRooms, APT_LAYOUT } from './apartmentRooms.js';
-import { buildFixtures } from './fixtures327.js';   // #327 a visible fixture for every light   // #318 the hall, the living room, the kitchenette
+import { buildFixtures } from './fixtures327.js';
+import { buildDressing } from './dressing327.js';   // #327 prints, a bookshelf, a plant, kitchen clutter   // #327 a visible fixture for every light   // #318 the hall, the living room, the kitchenette
 
 const P = LOOK.palette;
 
@@ -51,6 +52,7 @@ export function buildSpareRoom() {
   // The hall's light through the open doorway (roomLights.js turns it into a warm wedge on the spare room's floor).
   // #327 it comes from a plug-in night-light on the hall side of the front wall (fixtures327.js names it 'door:hall').
   const fixtures = buildFixtures(room, { layout: APT_LAYOUT, height: APARTMENT.room.height, deskX: A.deskX });
+  const dressing = buildDressing(room, { layout: APT_LAYOUT });
   // #313 What you can't walk through: the floor footprint of each standing station and large prop (the case board
   // hangs over the desk and the door is flush with its wall, so they need none).
   const ZB = B.z1 - WALL, RX = B.x1 - WALL, [wx0, wx1] = parts.window ? [parts.window.x0, parts.window.x1] : [0.55, 1.45];
@@ -60,7 +62,7 @@ export function buildSpareRoom() {
     footprintOf(S5.bench, 'gear bench'),
     footprint('radiator', RX - 0.16, RX, 0.2, 0.9, 0.75),                         // wallProps.js: 9 columns on the bench wall
     footprint('boxes under the window', wx0 - 0.15, wx1 - 0.05, ZB - 0.52, ZB, 0.72),  // apartmentLook.js: the taped boxes
-    ...apt.furniture, ...apt.walls,                                                  // #318 the other rooms and the walls between
+    ...apt.furniture, ...apt.walls, ...dressing.colliders,   // #327 the bookshelf and the plant                                                  // #318 the other rooms and the walls between
   ];
   room.userData.colliders = colliders;
   room.userData.apartment = apt.bounds;
