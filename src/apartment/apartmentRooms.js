@@ -30,7 +30,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { LOOK, lookMaterial } from '../art/look.js';
 import { bevelBox } from '../l01/propArt.js';
 import { APARTMENT, apartmentTextures } from './apartmentLook.js';
-import { tiled, picture, mergeStatic, fitted } from './stationArt.js';
+import { tiled, picture, repeated, mergeStatic, fitted } from './stationArt.js';
 import { buildCurtain } from './windowView.js';
 import { footprint, footprintOf } from './roomColliders.js';
 
@@ -105,7 +105,8 @@ export function buildApartmentRooms(room) {
   const lino = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.9), lookMaterial({ color: '#ffffff', map: rep(linoTexture(), 1.3 / 0.6, 2.9 / 0.6) }));
   lino.rotation.x = -Math.PI / 2; lino.position.set(L.bounds.x1 - 0.06 - 0.65, 0.003, L.kitchenZ); lino.receiveShadow = true; lino.name = 'floor:lino'; g.add(lino);
   // A long runner down the hall.
-  const runner = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 0.7), picture('rug')); runner.rotation.x = -Math.PI / 2; runner.position.set(2.7, 0.004, -4.6); runner.receiveShadow = true; g.add(runner);
+  // #325 a narrow kilim runner, its 0.75 m tile repeated along the hall so texels stay square (32 texels/m)
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 0.75), repeated('runner', 6.0 / 0.75, 1)); runner.rotation.x = -Math.PI / 2; runner.position.set(2.7, 0.004, -4.6); runner.receiveShadow = true; g.add(runner);
 
   // ---- the living room's window: frame, glass, curtain (the street is the same #317 view: it spans both) -----------
   const frameMat = lookMaterial({ color: P.beigePainted.hex }), sill = 0.9, head = 2.0, zw = L.living.z1;

@@ -248,6 +248,24 @@ const FITTED = {
     g.fillStyle = '#d8c078'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8a868'; g.fillRect(0, h - 2, w, 2); g.fillStyle = '#e0d098'; g.fillRect(0, 0, w, 1);
     for (const y of [2, 4]) for (let x = 1; x < 6; x++) if (r() < 0.75) px(x, y, '#2a1a6a');
   }],
+  // #325 A hall runner tile, 24 x 24 texels = 0.75 m at 32 texels/m: a kilim strip that repeats along the length
+  // (U) and spans the width (V). Navy borders with a beige stitch line, a brick field and one diamond per tile.
+  runner: [24, 24, 3151, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const e = Math.min(y, h - 1 - y);                 // distance from the long edge
+      let c;
+      if (e === 0) c = '#3a2814';                       // binding
+      else if (e <= 2) c = '#1f2a60';                   // navy border
+      else if (e === 3) c = (x % 2) ? '#a8927a' : '#1f2a60';   // stitch line
+      else {
+        const d = Math.abs(x - 11.5) + Math.abs(y - 11.5);     // diamond, one per tile
+        c = d < 3 ? '#c89a20' : d < 5 ? '#2e3a78' : d < 7 ? '#a8927a' : (x + y) % 6 === 0 ? '#4a0e14' : '#7a2018';
+        if (d >= 7 && (x === 0 || x === w - 1) && y > 5 && y < h - 6) c = '#6a2a1a';   // a ladder between diamonds
+      }
+      px(x, y, c);
+    }
+    for (const [x, y, ww] of [[3, 15, 3], [17, 6, 2], [20, 17, 3]]) { g.fillStyle = '#4a1a1a'; g.fillRect(x, y, ww, 2); }   // foot scuffs
+  }, false],
   // A braided oval-ish rug: concentric bands in faded red, navy and beige, frayed and dark where the chair rolls.
   rug: [48, 32, 3150, (g, px, r, w, h) => {
     const cols = ['#4a0e14', '#6a2a1a', '#2e3a78', '#a8927a', '#7a2018', '#1f2a60', '#8a6234'];
@@ -266,7 +284,7 @@ const FLAT = {   // the base colour each painted material falls back to without 
   oak: '#8a6234', walnut: '#3a2814', beige: '#c8a888', steel: '#4c4c68', canvas: '#8a8a40', redCanvas: '#7a2018', navy: '#1f2a60',
   peg: '#b89a68', rubber: '#141a40', brass: '#c89a20', iron: '#b0a090', trim: '#a8927a', cable: '#4c4c68', cork: '#8e6234', cardboard: '#8e6c40',
   note: '#d8d0c0', photo: '#2a1a6a', map: '#c8bca8', screen: '#8090d0', pegboard: '#b89a68', door: '#b8aaa8', poster: '#7a2018', calendar: '#e0dcd0',
-  clock: '#d8d0c0', sticky: '#d8c078', rug: '#6a2a1a',
+  clock: '#d8d0c0', sticky: '#d8c078', rug: '#6a2a1a', runner: '#7a2018',
 };
 const KIND = { steel: 'metal', brass: 'metal', screen: 'emitter' };
 // Texels per metre (look bible: world surfaces 32, hero props 64).
@@ -274,7 +292,7 @@ const DENSITY = { oak: 64, walnut: 64, beige: 64, steel: 64, canvas: 64, redCanv
 
 // #329 How many times each painted texture is up-resolved (pixelTex detailUpres): features keep their size, band
 // edges dither one fine texel wide, and the texture lands near 1 texel per screen pixel at 540 rows from 2.5 m.
-const UPRES = { trim: 4, rug: 5, door: 4, pegboard: 4, oak: 2, walnut: 2, beige: 2, steel: 2, canvas: 2, redCanvas: 2, navy: 2, peg: 2, rubber: 2, iron: 2, cable: 2, brass: 2 };
+const UPRES = { trim: 4, rug: 5, runner: 4, door: 4, pegboard: 4, oak: 2, walnut: 2, beige: 2, steel: 2, canvas: 2, redCanvas: 2, navy: 2, peg: 2, rubber: 2, iron: 2, cable: 2, brass: 2 };
 
 const cache = new Map();
 function texture(key) {
@@ -307,6 +325,8 @@ export function tiled(key, tint) {
 export function fitted(key, w, h, tint) { return material(key, { repeat: [1 / w, 1 / h], offset: [0.5, 0.5], tint }); }
 /** A picture on a 0..1-UV face (a plane or a circle). */
 export function picture(key) { return material(key); }
+/** #325 A picture repeated rx x ry times over a 0..1-UV face (square texels when rx:ry matches the face's aspect). */
+export function repeated(key, rx, ry = 1) { return material(key, { repeat: [rx, ry] }); }
 
 export const STATION_ART = new Proxy({}, { get: (_, k) => tiled(k) });
 
