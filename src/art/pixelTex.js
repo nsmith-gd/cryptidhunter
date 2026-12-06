@@ -23,9 +23,10 @@ export function rng(seed) {
  * #329 detail: k > 1 paints at w x h, then up-resolves the picture to kw x kh texels with an ordered-dither
  * upscale (detailUpres): every feature keeps its size on the surface, but band edges break into a 4x4 Bayer
  * pattern one fine texel wide, so the texture lands near 1 texel per screen pixel at 540 rows instead of each
- * texel covering 3-5 pixels. mips: false turns mipmaps off (Nearest/Nearest, no anisotropy).
+ * texel covering 3-5 pixels. after(g, px, r, W, H) paints on the up-resolved canvas (fine detail such as 1-texel
+ * stars). mips: false turns mipmaps off (Nearest/Nearest, no anisotropy).
  */
-export function pixelTexture(name, w, h, draw, { seed = 1, alpha = false, detail = 1, mips = true } = {}) {
+export function pixelTexture(name, w, h, draw, { seed = 1, alpha = false, detail = 1, mips = true, after = null } = {}) {
   if (cache.has(name)) return cache.get(name);
   let c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -34,6 +35,10 @@ export function pixelTexture(name, w, h, draw, { seed = 1, alpha = false, detail
   const px = (x, y, col) => { g.fillStyle = col; g.fillRect(((x % w) + w) % w, ((y % h) + h) % h, 1, 1); };
   draw(g, px, r, w, h);
   if (detail > 1) c = detailUpres(c, detail);
+  if (after) {   // fine detail painted on the up-resolved canvas (1-texel stars that must not grow k times)
+    const G = c.getContext('2d'), W = c.width, H = c.height;
+    after(G, (x, y, col) => { G.fillStyle = col; G.fillRect(((x % W) + W) % W, ((y % H) + H) % H, 1, 1); }, r, W, H);
+  }
   const t = new THREE.CanvasTexture(c);
   t.name = name;   // #329 the texel audit names each texture
   crispTexture(t, mips);
