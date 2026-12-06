@@ -1,0 +1,32 @@
+  dev {"min":0,"heapMB":58,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4358,"clues":742,"prints":215,"path":366,"photos":0,"thumbKB":0}
+  dev {"min":1,"heapMB":61.2,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":5203,"clues":861,"prints":330,"path":693,"photos":4,"thumbKB":22}
+  dev {"min":2,"heapMB":63,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":5753,"clues":937,"prints":400,"path":1067,"photos":8,"thumbKB":38}
+  dev {"min":3,"heapMB":59.6,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4608,"clues":773,"prints":235,"path":1183,"photos":12,"thumbKB":61}
+  dev {"min":4,"heapMB":58.3,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4456,"clues":750,"prints":209,"path":1438,"photos":16,"thumbKB":83}
+  dev {"min":5,"heapMB":60.9,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4395,"clues":743,"prints":206,"path":1704,"photos":20,"thumbKB":102}
+  dev {"min":6,"heapMB":60.9,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4430,"clues":748,"prints":211,"path":1924,"photos":24,"thumbKB":120}
+  dev {"min":7,"heapMB":59.9,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4281,"clues":728,"prints":194,"path":2132,"photos":28,"thumbKB":138}
+  dev {"min":8,"heapMB":59.4,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4266,"clues":725,"prints":189,"path":2364,"photos":32,"thumbKB":156}
+  dev {"min":9,"heapMB":59.6,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4350,"clues":737,"prints":201,"path":2605,"photos":36,"thumbKB":178}
+  dev {"min":10,"heapMB":59.6,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4382,"clues":742,"prints":207,"path":2850,"photos":40,"thumbKB":200}
+PASS dev: 40 photos, 10 simulated minutes to the meadow and back, no errors {"shots":40,"meadow":true,"stepErr":null,"errors":[],"crashed":false}
+PASS dev: nothing grows without bound {"growth":{"heapMB":-1.6,"buffers":60,"textures":0,"framebuffers":0,"objs":-821,"clues":-119},"last":{"min":10,"heapMB":59.6,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4382,"clues":742,"prints":207,"path":2850,"photos":40,"thumbKB":200}}
+PASS dev: the sun's shadow isn't re-rendered every frame {"shadowRenders":390,"budget":441,"framesPresented":9000}
+PASS dev: the mid-hunt pause screen holds no hunt cards or shop, and every click goes back into the field {"visible":{"#map-picker":false,"#shop-panel":false,"#supplier-panel":false,"#equipment-panel":false,"#prep-panel":true},"resumed":4,"missed":[],"navigations":[]}
+PASS dev: no page errors []
+  direct {"min":0,"heapMB":56.2,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":3889,"clues":679,"prints":157,"path":268,"photos":0,"thumbKB":0}
+  direct {"min":1,"heapMB":58.7,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4507,"clues":766,"prints":241,"path":511,"photos":4,"thumbKB":21}
+  direct {"min":2,"heapMB":61.6,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":5425,"clues":895,"prints":365,"path":850,"photos":8,"thumbKB":38}
+  direct {"min":3,"heapMB":59.5,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4587,"clues":774,"prints":241,"path":1065,"photos":12,"thumbKB":61}
+  direct {"min":4,"heapMB":58.5,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4432,"clues":751,"prints":216,"path":1235,"photos":16,"thumbKB":83}
+  direct {"min":5,"heapMB":58.4,"geo":130,"tex":21,"gl":{"buffer":556,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4111,"clues":706,"prints":173,"path":1481,"photos":20,"thumbKB":102}
+  direct {"min":6,"heapMB":58.6,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4356,"clues":741,"prints":208,"path":1702,"photos":24,"thumbKB":120}
+  direct {"min":7,"heapMB":58.1,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4238,"clues":725,"prints":194,"path":1910,"photos":28,"thumbKB":137}
+  direct {"min":8,"heapMB":57.5,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4175,"clues":716,"prints":185,"path":2131,"photos":32,"thumbKB":156}
+  direct {"min":9,"heapMB":58.5,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4297,"clues":733,"prints":201,"path":2386,"photos":36,"thumbKB":178}
+  direct {"min":10,"heapMB":58.6,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4377,"clues":744,"prints":211,"path":2627,"photos":40,"thumbKB":200}
+PASS direct: 40 photos, 10 simulated minutes to the meadow and back, no errors {"shots":40,"meadow":true,"stepErr":null,"errors":[],"crashed":false}
+PASS direct: nothing grows without bound {"growth":{"heapMB":-0.1,"buffers":60,"textures":0,"framebuffers":0,"objs":-130,"clues":-22},"last":{"min":10,"heapMB":58.6,"geo":145,"tex":21,"gl":{"buffer":616,"texture":25,"framebuffer":1,"renderbuffer":1},"objs":4377,"clues":744,"prints":211,"path":2627,"photos":40,"thumbKB":200}}
+PASS direct: the sun's shadow isn't re-rendered every frame {"shadowRenders":390,"budget":441,"framesPresented":9000}
+PASS direct: the mid-hunt pause screen holds no hunt cards or shop, and every click goes back into the field {"visible":{"#map-picker":false,"#shop-panel":false,"#supplier-panel":false,"#equipment-panel":false,"#prep-panel":true},"resumed":4,"missed":[],"navigations":[]}
+PASS direct: no page errors []
