@@ -102,7 +102,7 @@ export function traceCoverage(view, rays, { far = 600, edgeTol = 1.0 } = {}) {
     if (EDGE_NAMES.test(best.mesh.name)) {
       const b = boxes.get(best.mesh), p = best.p;
       // Seen from the room looking out, the low-X end is on the right.
-      const side = p.x - b.min.x < edgeTol ? 'right end' : b.max.x - p.x < edgeTol ? 'left end' : b.max.y - p.y < edgeTol && best.mesh.name === 'view:sky' ? 'top' : null;
+      const side = p.x - b.min.x < edgeTol ? 'right end' : b.max.x - p.x < edgeTol ? 'left end' : null;
       if (side) edges.push({ ray: r, point: p, name: best.mesh.name, side });
     }
   }

@@ -28,6 +28,10 @@ const G = -3.0;
 const PORCH_TOP = 0.4;   // m: the porch roof meets the wall just under the sill (0.9), so you see it from near the glass   // m: street level, below the room's floor (second floor)
 // Distances out from the window wall (+Z).
 const D = { porchEnd: 1.9, yard: 2.0, walk: 4.2, curb: 6.0, road: 6.2, roadFar: 14.2, walkFar: 15.8, houses: 18.0, far: 30 };
+// #328 How far the street runs each way from between the two windows. The coverage trace (windowCoverage.js) finds
+// sight lines grazing the wall out to about 84 degrees either side; the room's fog (0.02) is 95% thick by 87 m, so the
+// street, its two rows and the rooftops behind run well past that and their ends are never seen. The sky is a dome.
+const RUN = 130, SKY_R = 200, PORCH_RUN = 9.2 * 7;   // the porch roofs: ours and three neighbours' each way
 
 /** Unlit, painted: the texel colours are what you see. */
 const painted = (map, { fog = true, alpha = false, color = '#e0dcd0' } = {}) => {
@@ -303,14 +307,22 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   // ---- far: the sky, the CN Tower, rooftops a block over, a water tower and a spire, haze ------------------------------
   const skyMat = painted(null, { fog: false });
   const skyTex = { night: skyTexture('night'), dusk: skyTexture('dusk') };
-  for (const t of Object.values(skyTex)) { t.repeat.set(3, 1); t.needsUpdate = true; }
   skyMat.map = skyTex.night;
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(170, 34), skyMat); sky.rotation.y = Math.PI;
-  sky.position.set(cx, G + 15, Z(36.5)); sky.name = 'view:sky'; g.add(sky);
+  // #328 A dome all round (the flat card's edges and top showed from the corners of the rooms): an open cylinder
+  // carrying the painted sky from just under the horizon to 40 degrees up, and a cap in the zenith's colour above it.
+  const ox = cx + 1.8;   // between the two windows (the living room's is 3.6 m along)
+  for (const t of Object.values(skyTex)) { t.repeat.set(8, 1); t.needsUpdate = true; }
+  const skyTop = 1.6 + SKY_R * Math.tan(40 * Math.PI / 180), skyH = skyTop - (G - 1);
+  const sky = new THREE.Mesh(new THREE.CylinderGeometry(SKY_R, SKY_R, skyH, 72, 1, true), skyMat); skyMat.side = THREE.BackSide;
+  sky.position.set(ox, G - 1 + skyH / 2, z); sky.name = 'view:sky'; g.add(sky);
+  const zenith = { night: P.nightSkyLow.hex, dusk: P.violetAmbient.hex };
+  const capMat = new THREE.MeshBasicMaterial({ color: new THREE.Color().fromArray(lin(zenith.night)), fog: false, toneMapped: false });
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(SKY_R, 72).rotateX(Math.PI / 2), capMat);
+  cap.position.set(ox, skyTop - 0.01, z); cap.name = 'view:sky-cap'; g.add(cap);
   const tower = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 16), painted(towerTexture(), { fog: false, alpha: true })); tower.rotation.y = Math.PI;
   tower.position.set(cx + 5.5, G + 9.5, Z(35.5)); tower.name = 'view:cn-tower'; g.add(tower);
   const fr = rng(3178);
-  for (let x = -40; x < 40;) {   // the next street's rooftops: gables and flat tops at 28-33 m
+  for (let x = -RUN; x < RUN;) {   // the next street's rooftops: gables and flat tops at 28-33 m (#328 the whole run)
     const w = 4 + fr() * 4, h = 6 + fr() * 4, dz = D.far - 2 + fr() * 5;
     b.far.add(box(w, h, 6), { front: '#161a46', side: '#121640', top: '#1a1e50' }, at(cx + x + w / 2, G + h / 2, Z(dz)));
     if (fr() < 0.6) b.far.add(new THREE.ConeGeometry(w * 0.72, 2.4, 4).rotateY(Math.PI / 4), { front: '#121640', side: '#121640', top: '#1a1e50' }, at(cx + x + w / 2, G + h + 1.2, Z(dz), 0, 1, 1, 0.6));
@@ -331,10 +343,10 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   b.far.add(new THREE.ConeGeometry(1.9, 8, 4).rotateY(Math.PI / 4).translate(0, 16, 0), { front: '#161a46', side: '#121640', top: '#1a1e50' }, sp);
   b.glass.add(quadIn(0.7, 1.6), P.sodiumDark.hex, at(cx + 15, G + 9, Z(31.48)));   // the belfry's lit louvre
   // Haze: two low dithered bands in front of the far roofs.
-  const hazeTex = hazeTexture(); hazeTex.repeat.set(4, 1);
+  const hazeTex = hazeTexture(); hazeTex.repeat.set(12, 1);
   for (const [dz, hgt, op] of [[24, 5, 1], [29, 8, 1]]) {
-    const hz = new THREE.Mesh(new THREE.PlaneGeometry(90, hgt), painted(hazeTex, { fog: false, alpha: true })); hz.rotation.y = Math.PI;
-    hz.position.set(cx, G + hgt / 2, Z(dz)); hz.name = 'view:haze'; g.add(hz);
+    const hz = new THREE.Mesh(new THREE.PlaneGeometry(RUN * 2, hgt), painted(hazeTex, { fog: false, alpha: true })); hz.rotation.y = Math.PI;
+    hz.position.set(ox, G + hgt / 2, Z(dz)); hz.name = 'view:haze'; g.add(hz);
   }
 
   // ---- mid: the rowhouses opposite, the corner store ------------------------------------------------------------------
@@ -342,6 +354,10 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   const LIT = [['warm', null, null, null], [null, 'warm', null, null, 'door'], ['tv', null, null, 'warm'], [null, null, 'warm', null], ['warm', null, null, null, 'door'], [null, 'tv', null, null], [null, null, null, 'warm'], ['warm', 'warm', null, null]];
   const HX = [-21, -16, -11, -6, -1, 4, 9, 14];
   HX.forEach((hx, i) => rowhouse(b, cx + hx, Z(D.houses), 3180 + i, LIT[i]));
+  // #328 The row carries on both ways past the eight you see straight out (the corner store breaks it on the left).
+  const lr = rng(3280), far = (i) => (lr() < 0.22 ? [['warm', null, null, null], [null, 'warm', null, null], [null, null, 'warm', null], ['tv', null, null, null]][i % 4] : []);
+  for (let hx = -26, i = 0; hx > -RUN; hx -= 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3200 + i, far(i));
+  for (let hx = 26.2, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i));
   // The corner store at the right end: a flat-roofed brick block, a lit shop window and the neon VARIETY sign.
   const st = at(cx + 20.2, G, Z(D.houses - 0.5));
   b.walls.add(box(7, 7.2, 10).translate(0, 3.6, 5), { front: '#2e2244', side: '#1a1430', top: '#1c1a46' }, st);
@@ -356,18 +372,19 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   const signOn = signMat.color.clone();
 
   // ---- the ground: yard, sidewalks, the wet road, its curbs ---------------------------------------------------------
-  const walkTex = walkTexture().clone(); walkTex.repeat.set(30, 1); walkTex.needsUpdate = true;
-  const roadTex = asphaltTexture().clone(); roadTex.repeat.set(10, 1.3); roadTex.needsUpdate = true;
+  const walkTex = walkTexture().clone(); walkTex.repeat.set(30 * RUN / 40, 1); walkTex.needsUpdate = true;
+  const roadTex = asphaltTexture().clone(); roadTex.repeat.set(10 * RUN / 40, 1.3); roadTex.needsUpdate = true;
   const flat = (w, d, mat, x, y, zz, name) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, zz); if (name) m.name = name; g.add(m); return m; };
-  b.ground.add(quadFlat(80, D.walk - D.yard), '#0c0f2c', at(cx, G, Z((D.yard + D.walk) / 2)));                  // the front yards (dark, wet grass)
-  flat(80, D.curb - D.walk, painted(walkTex), cx, G + 0.002, Z((D.walk + D.curb) / 2), 'view:walk');
-  flat(80, D.roadFar - D.curb, painted(roadTex), cx, G, Z((D.curb + D.roadFar) / 2), 'view:road');
-  flat(80, D.walkFar - D.roadFar, painted(walkTex), cx, G + 0.002, Z((D.roadFar + D.walkFar) / 2));
-  b.ground.add(quadFlat(80, D.houses - D.walkFar), '#0c0f2c', at(cx, G, Z((D.walkFar + D.houses) / 2)));
-  b.ground.add(quadFlat(90, 10), '#0c0b1e', at(cx, G - 0.01, Z(D.houses + 5)));                                // between the houses
-  for (const dz of [D.curb, D.roadFar]) b.ground.add(box(80, 0.15, 0.2), { front: '#2a2c60', top: '#22265a', side: '#22265a' }, at(cx, G + 0.075, Z(dz)));   // curbs
-  b.ground.add(quadFlat(80, 0.12), '#5a5470', at(cx, G + 0.004, Z((D.curb + D.roadFar) / 2)));                    // a faded centre line
-  for (let i = -6; i <= 6; i++) b.ground.add(quadFlat(0.25, 0.3), '#0a0c28', at(cx + i * 6.5, G + 0.005, Z(D.curb + 0.35)));   // drains and patches
+  const W = RUN * 2;   // #328 the street's whole run
+  b.ground.add(quadFlat(W, D.walk), '#0c0f2c', at(ox, G, Z(D.walk / 2)));                                          // the front yards (dark, wet grass), up to the houses
+  flat(W, D.curb - D.walk, painted(walkTex), ox, G + 0.002, Z((D.walk + D.curb) / 2), 'view:walk');
+  flat(W, D.roadFar - D.curb, painted(roadTex), ox, G, Z((D.curb + D.roadFar) / 2), 'view:road');
+  flat(W, D.walkFar - D.roadFar, painted(walkTex), ox, G + 0.002, Z((D.roadFar + D.walkFar) / 2));
+  b.ground.add(quadFlat(W, D.houses - D.walkFar), '#0c0f2c', at(ox, G, Z((D.walkFar + D.houses) / 2)));
+  b.ground.add(new THREE.CircleGeometry(SKY_R + 5, 48).rotateX(-Math.PI / 2), '#0c0b1e', at(ox, G - 0.01, z));      // the ground out to the sky all round
+  for (const dz of [D.curb, D.roadFar]) b.ground.add(box(W, 0.15, 0.2), { front: '#2a2c60', top: '#22265a', side: '#22265a' }, at(ox, G + 0.075, Z(dz)));   // curbs
+  b.ground.add(quadFlat(W, 0.12), '#5a5470', at(ox, G + 0.004, Z((D.curb + D.roadFar) / 2)));                    // a faded centre line
+  for (let i = -20; i <= 20; i++) b.ground.add(quadFlat(0.25, 0.3), '#0a0c28', at(cx + i * 6.5, G + 0.005, Z(D.curb + 0.35)));   // drains and patches
 
   // ---- streetlights: this side's cobra head (the one lighting the room), and two along the far side ------------------
   const lamps = [
@@ -424,16 +441,18 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   for (const [x, s] of [[-18.5, 3192], [-3.5, 3193], [6.5, 3194], [17, 3195]]) tree(b.trees, cx + x, Z(D.walkFar - 0.6), s, { height: 8.5, shade: farTree });
 
   // ---- near: the porch roof under the window, its gutter, the porch's own corner post -------------------------------
-  const shTex = shingleTexture().clone(); shTex.repeat.set(4, 2); shTex.needsUpdate = true;
+  const shTex = shingleTexture().clone(); shTex.repeat.set(4 * PORCH_RUN / 9.2, 2); shTex.needsUpdate = true;
   const roofLen = Math.hypot(D.porchEnd - 0.12, 0.75), tilt = Math.atan2(0.75, D.porchEnd - 0.12);
-  const porch = new THREE.Mesh(new THREE.PlaneGeometry(9.2, roofLen),   // #318 wide enough to sit under both windows
+  const porch = new THREE.Mesh(new THREE.PlaneGeometry(PORCH_RUN, roofLen),   // #318 under both windows; #328 the neighbours' carry on along the row
   painted(shTex)); porch.name = 'view:porch-roof'; porch.material.side = THREE.DoubleSide;
   porch.rotation.x = -Math.PI / 2 + tilt; porch.position.set(cx + 1.8, PORCH_TOP - 0.375, Z(0.12 + (D.porchEnd - 0.12) / 2)); g.add(porch);
-  b.near.add(box(9.3, 0.14, 0.14), { front: '#3a3050', top: '#4a3a5a', side: '#2a2240' }, at(cx + 1.8, PORCH_TOP - 0.83, Z(D.porchEnd + 0.04)));   // the gutter
+  b.near.add(box(PORCH_RUN + 0.1, 0.14, 0.14), { front: '#3a3050', top: '#4a3a5a', side: '#2a2240' }, at(cx + 1.8, PORCH_TOP - 0.83, Z(D.porchEnd + 0.04)));   // the gutter
+  // The party walls between the porches: a low brick parapet up the roof every house width.
+  for (let k = -3; k <= 3; k++) if (k) b.near.add(box(0.24, 0.3, roofLen + 0.1), { front: '#2a1830', top: '#3a2440', side: '#221a38' }, new THREE.Matrix4().compose(new THREE.Vector3(cx + 1.8 + (k - Math.sign(k) * 0.5) * 9.2, PORCH_TOP - 0.3, Z(0.12 + (D.porchEnd - 0.12) / 2)), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, 0)), S1));
   b.near.add(box(0.1, 3.0, 0.1), '#241c3a', at(cx + 6.3, PORCH_TOP - 2.3, Z(D.porchEnd + 0.1)));   // its downpipe
   b.near.add(box(0.06, 0.06, 0.06), P.sodiumMid.hex, at(cx - 0.8, PORCH_TOP - 0.77, Z(D.porchEnd + 0.13)));   // a drip catching the streetlight
   // The house's own front wall below the window, and the next-door house's wall edge at the left.
-  b.near.add(box(11, 3.2, 0.1), { front: '#2a2040', side: '#1a1430' }, at(cx + 1.8, (G + PORCH_TOP) / 2, Z(0.0), 0, 1, (PORCH_TOP - G) / 3.2, 1));
+  b.near.add(box(PORCH_RUN + 2, 3.2, 0.1), { front: '#2a2040', side: '#1a1430' }, at(cx + 1.8, (G + PORCH_TOP) / 2, Z(0.0), 0, 1, (PORCH_TOP - G) / 3.2, 1));
 
   // ---- merge -------------------------------------------------------------------------------------------------------
   for (const [k, name, fog] of [['far', 'view:far', true], ['walls', 'view:rowhouses', true], ['roofs', 'view:roofs', true], ['trim', 'view:trim', true], ['sash', 'view:sash', true], ['glass', 'view:windows', false], ['ground', 'view:ground', true], ['refl', 'view:reflections', false], ['cars', 'view:cars', true], ['carGlass', 'view:car-glass', true], ['trees', 'view:trees', true], ['wires', 'view:wires', true], ['near', 'view:near', true]]) {
@@ -476,7 +495,7 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
       mover.scale.x = dirn;   // mirrored, so its reflection still runs towards the window
     }
   };
-  g.userData.setMode = (mode) => { skyMat.map = skyTex[mode === 'dusk' ? 'dusk' : 'night']; skyMat.needsUpdate = true; };
+  g.userData.setMode = (mode) => { const k = mode === 'dusk' ? 'dusk' : 'night'; skyMat.map = skyTex[k]; skyMat.needsUpdate = true; capMat.color.fromArray(lin(zenith[k])); };
   g.userData.update(0);
   return g;
 }

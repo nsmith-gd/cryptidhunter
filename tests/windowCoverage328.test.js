@@ -35,5 +35,7 @@ test('#328 coverage report: how far each window reaches, and the gaps left', () 
     console.log(describeCoverage(w.name, res));
     assert.ok(res.hits.length > res.rays * 0.5, `${w.name}: most lines land on something`);
     assert.ok(res.extents.left > 60 && res.extents.right > 60, `${w.name}: the grazing lines reach far along the street`);
+    assert.equal(res.gaps.length, 0, `${w.name}: no sight line leaves the built exterior`);
+    assert.equal(res.edges.length, 0, `${w.name}: no sight line lands on the end of the street, the row or the porch roofs`);
   }
 });

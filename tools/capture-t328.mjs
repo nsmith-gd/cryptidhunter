@@ -23,8 +23,8 @@ const shot = async (name) => { await wait(1500); await page.screenshot({ path: `
 // Without the overlay: the grazing views along the street, where the ends show.
 await look([-1.5, 1.6, 0.85], [8, 1.2, 1.6]); await shot('grazing-spare-left');
 await look([1.6, 1.6, 0.85], [-8, 1.2, 1.6]); await shot('grazing-spare-right');
-await look([2.1, 1.6, 0.85], [12, 1.2, 1.6]); await shot('grazing-living-left');
-await look([6.3, 1.6, 0.85], [-6, 1.2, 1.6]); await shot('grazing-living-right');
+await look([3.6, 1.6, 0.4], [14, 0.6, 6]); await shot('grazing-living-left');
+await look([5.7, 1.6, 0.4], [-6, 0.6, 6]); await shot('grazing-living-right');
 await look([1.0, 1.6, -1.5], [1.0, 1.4, 5]); await shot('spare-straight-out');
 await look([4.6, 1.6, -1.5], [4.6, 1.4, 5]); await shot('living-straight-out');
 // With the overlay.
