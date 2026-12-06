@@ -1,0 +1,3484 @@
+{
+ "pxPerM": 154.23998472814839,
+ "fov": 70,
+ "list": [
+  {
+   "group": "exterior",
+   "mesh": "view:haze",
+   "texture": "apt-street-haze",
+   "tex": "64x16",
+   "repeat": [
+    4,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    90,
+    8,
+    0
+   ],
+   "density": 2.4,
+   "viewDist": 31.5,
+   "texelsPerPx": 0.19,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:haze"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "view:haze",
+   "texture": "apt-street-haze",
+   "tex": "64x16",
+   "repeat": [
+    4,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    90,
+    5,
+    0
+   ],
+   "density": 3,
+   "viewDist": 26.5,
+   "texelsPerPx": 0.21,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:haze"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "view:sky",
+   "texture": "apt-street-sky-night",
+   "tex": "128x64",
+   "repeat": [
+    3,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    170,
+    34,
+    0
+   ],
+   "density": 2.1,
+   "viewDist": 40.5,
+   "texelsPerPx": 0.22,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:sky"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "view:walk",
+   "texture": "apt-street-walk",
+   "tex": "32x16",
+   "repeat": [
+    30,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    80,
+    0,
+    1.8
+   ],
+   "density": 10.3,
+   "viewDist": 9.2,
+   "texelsPerPx": 0.25,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:walk"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "view:porch-roof",
+   "texture": "apt-street-shingles",
+   "tex": "32x32",
+   "repeat": [
+    4,
+    2
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    9.2,
+    0.75,
+    1.78
+   ],
+   "density": 21.5,
+   "viewDist": 5,
+   "texelsPerPx": 0.28,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:porch-roof"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "view:road",
+   "texture": "apt-street-asphalt",
+   "tex": "64x64",
+   "repeat": [
+    10,
+    1.3
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    80,
+    0,
+    8.2
+   ],
+   "density": 9,
+   "viewDist": 13.5,
+   "texelsPerPx": 0.32,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:road"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "view:sign",
+   "texture": "apt-street-sign",
+   "tex": "32x9",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    5.2,
+    1.46,
+    0
+   ],
+   "density": 6.2,
+   "viewDist": 28.7,
+   "texelsPerPx": 0.46,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:sign"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "window-view",
+   "texture": "apt-street-walk",
+   "tex": "32x16",
+   "repeat": [
+    30,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    80,
+    0,
+    1.6
+   ],
+   "density": 11,
+   "viewDist": 18.1,
+   "texelsPerPx": 0.51,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "window-view"
+   ]
+  },
+  {
+   "group": "exterior",
+   "mesh": "view:cn-tower",
+   "texture": "apt-view-cntower",
+   "tex": "16x128",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    2,
+    16,
+    0
+   ],
+   "density": 8,
+   "viewDist": 38.7,
+   "texelsPerPx": 0.8,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "view:cn-tower"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "st312-rug",
+   "tex": "48x32",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    5.6,
+    0,
+    0.7
+   ],
+   "density": 19.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.13,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "st312-rug",
+   "tex": "48x32",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.48,
+    0,
+    2.05
+   ],
+   "density": 23.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.15,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "floor:lino",
+   "texture": "(unnamed canvas)",
+   "tex": "16x16",
+   "repeat": [
+    2.167,
+    4.833
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.3,
+    0,
+    2.9
+   ],
+   "density": 26.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.17,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "floor:lino"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-laminate",
+   "tex": "32x32",
+   "repeat": [
+    3.6,
+    4.8
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    3.6,
+    0,
+    4.8
+   ],
+   "density": 32,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.21,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 3,
+   "meshes": [
+    "spare-room-corner",
+    "floor"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "ceiling",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    3.6,
+    4.8
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    3.6,
+    0,
+    4.8
+   ],
+   "density": 32,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.21,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 3,
+   "meshes": [
+    "ceiling"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:counter",
+   "texture": "st312-trim",
+   "tex": "16x16",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    2.15,
+    1.02
+   ],
+   "world": [
+    0.63,
+    0.04,
+    2.15
+   ],
+   "density": 31.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.21,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:counter"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-rug",
+   "tex": "48x32",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.55,
+    0,
+    1.07
+   ],
+   "density": 32,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.21,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    0.35,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.35,
+    2.6,
+    0.12
+   ],
+   "density": 47.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.31,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    0.9,
+    0.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.9,
+    0.6,
+    0.12
+   ],
+   "density": 48.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.31,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    0.4,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.4,
+    2.6,
+    0.12
+   ],
+   "density": 48,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.31,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    0.9,
+    0.5
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.9,
+    0.5,
+    0.12
+   ],
+   "density": 47.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.31,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    1.4,
+    0.4
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.4,
+    0.4,
+    0.12
+   ],
+   "density": 47.3,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.31,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    0.9,
+    0.9
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.9,
+    0.9,
+    0.12
+   ],
+   "density": 49.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.32,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    1.2,
+    0.9
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.2,
+    0.9,
+    0.12
+   ],
+   "density": 50.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.32,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    1.2,
+    0.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.2,
+    0.6,
+    0.12
+   ],
+   "density": 48.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.32,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    2.35,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    2.35,
+    2.6,
+    0.12
+   ],
+   "density": 53,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.34,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 2,
+   "meshes": [
+    "spare-room-corner",
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    1.2,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.2,
+    2.6,
+    0.12
+   ],
+   "density": 51.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.34,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    2.2,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    2.2,
+    2.6,
+    0.12
+   ],
+   "density": 52.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.34,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 2,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    1.4,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.4,
+    2.6,
+    0.12
+   ],
+   "density": 52.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.34,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    1.8,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.12,
+    2.6,
+    1.8
+   ],
+   "density": 52.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.34,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    4.8,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.12,
+    2.6,
+    4.8
+   ],
+   "density": 53.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.35,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 2,
+   "meshes": [
+    "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall:front",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    3.6,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    3.6,
+    2.6,
+    0.12
+   ],
+   "density": 53.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.35,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall:front"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "(unnamed)",
+   "texture": "apt-laminate",
+   "tex": "32x32",
+   "repeat": [
+    1.4,
+    0.7
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.4,
+    0.03,
+    0.7
+   ],
+   "density": 54.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.35,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "(unnamed)"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "(unnamed)",
+   "texture": "apt-cork",
+   "tex": "32x32",
+   "repeat": [
+    1,
+    0.68
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1,
+    0.68,
+    0.02
+   ],
+   "density": 54.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.35,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "(unnamed)"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    6.6,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.12,
+    2.6,
+    6.6
+   ],
+   "density": 53.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.35,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "32x32",
+   "repeat": [
+    8.4,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    8.4,
+    2.6,
+    0.12
+   ],
+   "density": 53.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.35,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "(unnamed)",
+   "texture": "apt-metal",
+   "tex": "32x32",
+   "repeat": [
+    0.9,
+    0.4
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.38,
+    0.03,
+    0.9
+   ],
+   "density": 54.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.36,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 4,
+   "meshes": [
+    "(unnamed)"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:couch",
+   "texture": "st312-redCanvas",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.42,
+    1.17
+   ],
+   "world": [
+    0.12,
+    0.4,
+    0.47
+   ],
+   "density": 60.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.39,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:couch"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:counter",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.7,
+    1.35
+   ],
+   "world": [
+    0.27,
+    2.05,
+    1.57
+   ],
+   "density": 60.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.39,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:counter"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:couch",
+   "texture": "st312-navy",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    2,
+    1.3
+   ],
+   "world": [
+    0.86,
+    0.83,
+    2.18
+   ],
+   "density": 62.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:couch"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:coffee-table",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.4,
+    1.2
+   ],
+   "world": [
+    0.45,
+    0.4,
+    0.93
+   ],
+   "density": 62.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 2,
+   "meshes": [
+    "living:coffee-table",
+    "kitchen:fridge-body"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:coffee-table",
+   "texture": "st312-redCanvas",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.1,
+    1.05
+   ],
+   "world": [
+    0.08,
+    0.1,
+    0.08
+   ],
+   "density": 61.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:coffee-table"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:tv-set",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.66,
+    1.28
+   ],
+   "world": [
+    0.58,
+    0.54,
+    0.66
+   ],
+   "density": 62.3,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:tv-set"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:fridge-body",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.4,
+    1.2
+   ],
+   "world": [
+    0.04,
+    0.4,
+    0.03
+   ],
+   "density": 61.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:fridge-body"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.01,
+    1
+   ],
+   "world": [
+    0.01,
+    0.01,
+    0.03
+   ],
+   "density": 62,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:couch",
+   "texture": "st312-navy",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    2,
+    1.18
+   ],
+   "world": [
+    0.86,
+    0.36,
+    2
+   ],
+   "density": 63.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:couch"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:couch",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.7,
+    1.02
+   ],
+   "world": [
+    0.62,
+    0.04,
+    0.78
+   ],
+   "density": 63.3,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 2,
+   "meshes": [
+    "living:couch",
+    "kitchen:fridge-body"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:coffee-table",
+   "texture": "st312-oak",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1,
+    1.02
+   ],
+   "world": [
+    0.5,
+    0.05,
+    1
+   ],
+   "density": 63.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:coffee-table"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:coffee-table",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.22,
+    1.02
+   ],
+   "world": [
+    0.35,
+    0.03,
+    0.3
+   ],
+   "density": 63.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:coffee-table"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:tv-set",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.2,
+    1.23
+   ],
+   "world": [
+    0.42,
+    0.46,
+    1.2
+   ],
+   "density": 63.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:tv-set"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:tv-set",
+   "texture": "st312-oak",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.1,
+    1.01
+   ],
+   "world": [
+    0.36,
+    0.02,
+    1.1
+   ],
+   "density": 63.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:tv-set"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "living:tv-set",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.42,
+    1.16
+   ],
+   "world": [
+    0.28,
+    0.94,
+    0.67
+   ],
+   "density": 62.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "living:tv-set"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:counter",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    2.11,
+    1.42
+   ],
+   "world": [
+    0.6,
+    2.17,
+    2.11
+   ],
+   "density": 63.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:counter"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:counter",
+   "texture": "st312-rubber",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    2.11,
+    1.04
+   ],
+   "world": [
+    0.51,
+    0.93,
+    2.11
+   ],
+   "density": 63.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:counter"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:counter",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.5,
+    1.15
+   ],
+   "world": [
+    0.56,
+    0.43,
+    1.66
+   ],
+   "density": 62.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:counter"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:counter",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    2.11,
+    1.31
+   ],
+   "world": [
+    0.36,
+    0.62,
+    2.11
+   ],
+   "density": 63.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:counter"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "kitchen:fridge-body",
+   "texture": "st312-redCanvas",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.1,
+    1.05
+   ],
+   "world": [
+    0,
+    0.1,
+    0.1
+   ],
+   "density": 63.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "kitchen:fridge-body"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-cardboard",
+   "tex": "32x32",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.52,
+    0.4,
+    0.43
+   ],
+   "density": 75.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.49,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-cardboard",
+   "tex": "32x32",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.45,
+    0.32,
+    0.4
+   ],
+   "density": 88.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.58,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare-room-corner",
+   "texture": "apt-cardboard",
+   "tex": "32x32",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.46,
+    0.3,
+    0.41
+   ],
+   "density": 94.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.61,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "(unnamed)",
+   "texture": "apt-cardboard",
+   "tex": "32x32",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.32,
+    0.3,
+    0.4
+   ],
+   "density": 95.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.62,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "(unnamed)"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "(unnamed)",
+   "texture": "apt-metal",
+   "tex": "32x32",
+   "repeat": [
+    0.2,
+    1.8
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.04,
+    1.8,
+    0.04
+   ],
+   "density": 96.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.63,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 4,
+   "meshes": [
+    "(unnamed)"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "poster314-believe",
+   "tex": "48x64",
+   "repeat": [
+    2.083,
+    1.563
+   ],
+   "uvSpan": [
+    0.64,
+    1.32
+   ],
+   "world": [
+    0,
+    0.65,
+    0.49
+   ],
+   "density": 99.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.65,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "poster314-ontario",
+   "tex": "64x48",
+   "repeat": [
+    1.563,
+    2.083
+   ],
+   "uvSpan": [
+    0.64,
+    1.24
+   ],
+   "world": [
+    0.64,
+    0.49,
+    0
+   ],
+   "density": 99.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.65,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "poster314-knuckler",
+   "tex": "40x60",
+   "repeat": [
+    2.5,
+    1.667
+   ],
+   "uvSpan": [
+    0.6,
+    1.3
+   ],
+   "world": [
+    0.41,
+    0.61,
+    0
+   ],
+   "density": 99.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.65,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-calendar",
+   "tex": "24x34",
+   "repeat": [
+    4.167,
+    2.941
+   ],
+   "uvSpan": [
+    0.34,
+    1.17
+   ],
+   "world": [
+    0.25,
+    0.35,
+    0.01
+   ],
+   "density": 99.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.65,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-clock",
+   "tex": "24x24",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.22,
+    0.22,
+    0
+   ],
+   "density": 109.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.71,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-sticky",
+   "tex": "8x8",
+   "repeat": [
+    14.286,
+    14.286
+   ],
+   "uvSpan": [
+    0.07,
+    1.04
+   ],
+   "world": [
+    3.18,
+    0.39,
+    4.65
+   ],
+   "density": 113,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.73,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-iron",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    1.28,
+    1.28
+   ],
+   "world": [
+    0.14,
+    0.67,
+    0.77
+   ],
+   "density": 235.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.53,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.26,
+    0.26,
+    0.04
+   ],
+   "density": 276.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.79,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-rubber",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    1.05,
+    1.04
+   ],
+   "world": [
+    0.1,
+    0.21,
+    0.71
+   ],
+   "density": 369.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 2.39,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-cable",
+   "tex": "8x8",
+   "repeat": [
+    8,
+    8
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.99,
+    1.82,
+    3.59
+   ],
+   "density": 823,
+   "viewDist": 2.5,
+   "texelsPerPx": 5.34,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-brass",
+   "tex": "16x16",
+   "repeat": [
+    8,
+    8
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.07,
+    0.2,
+    0.07
+   ],
+   "density": 1965,
+   "viewDist": 2.5,
+   "texelsPerPx": 12.74,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.06,
+    1.06
+   ],
+   "world": [
+    2,
+    1.83,
+    3.63
+   ],
+   "density": 1991.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 12.91,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "wall-props"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-door",
+   "tex": "26x64",
+   "repeat": [
+    1.22,
+    0.493
+   ],
+   "uvSpan": [
+    2.03,
+    2.01
+   ],
+   "world": [
+    0.05,
+    2.03,
+    0.82
+   ],
+   "density": 31.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.2,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-trim",
+   "tex": "16x16",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    2.1,
+    2.08
+   ],
+   "world": [
+    0.03,
+    2.1,
+    0.96
+   ],
+   "density": 30.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.2,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-trim",
+   "tex": "16x16",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1,
+    1.01
+   ],
+   "world": [
+    1,
+    0.03,
+    0.55
+   ],
+   "density": 31.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.21,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:bench",
+   "texture": "st312-pegboard",
+   "tex": "48x24",
+   "repeat": [
+    0.833,
+    1.667
+   ],
+   "uvSpan": [
+    1.2,
+    1.3
+   ],
+   "world": [
+    1.2,
+    0.6,
+    0.01
+   ],
+   "density": 39.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.26,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-door",
+   "tex": "26x64",
+   "repeat": [
+    1.667,
+    1.111
+   ],
+   "uvSpan": [
+    0.9,
+    1.45
+   ],
+   "world": [
+    0.01,
+    0.9,
+    0.6
+   ],
+   "density": 55.3,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.36,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:board",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.26,
+    1.45
+   ],
+   "world": [
+    1.26,
+    1,
+    0.08
+   ],
+   "density": 60.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.39,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:board"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-canvas",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.75,
+    1.37
+   ],
+   "world": [
+    0.16,
+    0.75,
+    0.5
+   ],
+   "density": 60.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.39,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:computer",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.44,
+    1.18
+   ],
+   "world": [
+    0.56,
+    0.4,
+    0.59
+   ],
+   "density": 62.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:computer"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:computer",
+   "texture": "st312-rubber",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    0.3,
+    1.02
+   ],
+   "world": [
+    0.58,
+    0.03,
+    0.55
+   ],
+   "density": 61.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:computer"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.8,
+    1.9
+   ],
+   "world": [
+    0.93,
+    1.8,
+    0.38
+   ],
+   "density": 61.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-redCanvas",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.5,
+    1.25
+   ],
+   "world": [
+    0.78,
+    0.73,
+    0.3
+   ],
+   "density": 61.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-navy",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    0.22,
+    1.06
+   ],
+   "world": [
+    0.22,
+    0.12,
+    0.2
+   ],
+   "density": 62.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:bench",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.14,
+    1.05
+   ],
+   "world": [
+    0.14,
+    0.14,
+    0.21
+   ],
+   "density": 62.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.11,
+    1.05
+   ],
+   "world": [
+    0.01,
+    0.11,
+    0.07
+   ],
+   "density": 61.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.6,
+    1.1
+   ],
+   "world": [
+    0.36,
+    1.71,
+    0.6
+   ],
+   "density": 61.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.4,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:board",
+   "texture": "apt-cork",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.2,
+    1.45
+   ],
+   "world": [
+    1.2,
+    0.9,
+    0.02
+   ],
+   "density": 63.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:board"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:computer",
+   "texture": "st312-oak",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.2,
+    1.01
+   ],
+   "world": [
+    1.2,
+    0.58,
+    0.6
+   ],
+   "density": 63.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 2,
+   "meshes": [
+    "station:computer",
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:computer",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.1,
+    1.36
+   ],
+   "world": [
+    1.16,
+    0.72,
+    0.57
+   ],
+   "density": 63.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:computer"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:computer",
+   "texture": "st312-navy",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    0.5,
+    1.25
+   ],
+   "world": [
+    0.58,
+    0.6,
+    0.61
+   ],
+   "density": 62.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:computer"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "apt-cardboard",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.4,
+    1.15
+   ],
+   "world": [
+    0.77,
+    1.62,
+    0.41
+   ],
+   "density": 63.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 3,
+   "meshes": [
+    "station:shelf",
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:bench",
+   "texture": "st312-walnut",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.4,
+    1.43
+   ],
+   "world": [
+    1.46,
+    1.66,
+    0.59
+   ],
+   "density": 63,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.02,
+    1.01
+   ],
+   "world": [
+    0.08,
+    0.05,
+    0.42
+   ],
+   "density": 63,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-navy",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    0.75,
+    1.01
+   ],
+   "world": [
+    0.45,
+    0.01,
+    0.75
+   ],
+   "density": 63.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.41,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-door",
+   "tex": "26x64",
+   "repeat": [
+    1.667,
+    1.667
+   ],
+   "uvSpan": [
+    0.6,
+    1.3
+   ],
+   "world": [
+    0.01,
+    0.6,
+    0.6
+   ],
+   "density": 67.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.44,
+   "densityFlag": "TOO COARSE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "desk:crt-screen",
+   "texture": "st312-screen",
+   "tex": "32x24",
+   "repeat": [
+    2.941,
+    3.846
+   ],
+   "uvSpan": [
+    0.34,
+    1.13
+   ],
+   "world": [
+    0.34,
+    0.26,
+    0.01
+   ],
+   "density": 92.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.6,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "desk:crt-screen"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.47,
+    1.36
+   ],
+   "world": [
+    1.98,
+    1.8,
+    0.54
+   ],
+   "density": 93.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.61,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:computer",
+   "texture": "st312-sticky",
+   "tex": "8x8",
+   "repeat": [
+    16.667,
+    16.667
+   ],
+   "uvSpan": [
+    0.06,
+    1.03
+   ],
+   "world": [
+    0.45,
+    0.32,
+    0
+   ],
+   "density": 131.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.85,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:computer"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:board",
+   "texture": "board314",
+   "tex": "256x128",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    0.94,
+    0.58
+   ],
+   "world": [
+    1.09,
+    0.77,
+    0
+   ],
+   "density": 160,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.04,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:board"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-rubber",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    1.3,
+    1.02
+   ],
+   "world": [
+    0.34,
+    1.51,
+    1.17
+   ],
+   "density": 160.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.04,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-canvas",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.63,
+    0.62,
+    0.25
+   ],
+   "density": 179.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.16,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:bench",
+   "texture": "st312-rubber",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    1.18,
+    1.14
+   ],
+   "world": [
+    0.9,
+    0.67,
+    0.39
+   ],
+   "density": 291.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.89,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-rubber",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    1.06,
+    1.04
+   ],
+   "world": [
+    0.44,
+    0.16,
+    0.16
+   ],
+   "density": 299.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.94,
+   "densityFlag": "",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:computer",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.11,
+    1.11
+   ],
+   "world": [
+    0.12,
+    0.59,
+    0.27
+   ],
+   "density": 321.6,
+   "viewDist": 2.5,
+   "texelsPerPx": 2.09,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:computer"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-navy",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.13,
+    0.2,
+    0.19
+   ],
+   "density": 326.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 2.12,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:shelf",
+   "texture": "st312-navy",
+   "tex": "16x16",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.01,
+    0.35,
+    0.1
+   ],
+   "density": 401.8,
+   "viewDist": 2.5,
+   "texelsPerPx": 2.6,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:shelf"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:bench",
+   "texture": "st312-steel",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1.03,
+    1.03
+   ],
+   "world": [
+    0.34,
+    0.78,
+    0.68
+   ],
+   "density": 432.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 2.8,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:bench",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.06,
+    0.16,
+    0.08
+   ],
+   "density": 706.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 4.58,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:bench"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:board",
+   "texture": "st312-beige",
+   "tex": "32x32",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    0.05,
+    0.03,
+    0.05
+   ],
+   "density": 1103,
+   "viewDist": 2.5,
+   "texelsPerPx": 7.15,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:board"
+   ]
+  },
+  {
+   "group": "station",
+   "mesh": "station:door",
+   "texture": "st312-brass",
+   "tex": "16x16",
+   "repeat": [
+    8,
+    8
+   ],
+   "uvSpan": [
+    1.06,
+    1.06
+   ],
+   "world": [
+    0.04,
+    0.33,
+    0.12
+   ],
+   "density": 1111.9,
+   "viewDist": 2.5,
+   "texelsPerPx": 7.21,
+   "densityFlag": "TOO FINE",
+   "filterFlags": [
+    "min NearestMipmapNearest",
+    "mipmaps"
+   ],
+   "count": 1,
+   "meshes": [
+    "station:door"
+   ]
+  }
+ ]
+}

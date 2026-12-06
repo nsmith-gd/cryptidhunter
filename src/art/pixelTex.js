@@ -28,6 +28,7 @@ export function pixelTexture(name, w, h, draw, { seed = 1, alpha = false } = {})
   const px = (x, y, col) => { g.fillStyle = col; g.fillRect(((x % w) + w) % w, ((y % h) + h) % h, 1, 1); };
   draw(g, px, r, w, h);
   const t = new THREE.CanvasTexture(c);
+  t.name = name;   // #329 the texel audit names each texture
   t.magFilter = THREE.NearestFilter;
   t.minFilter = THREE.NearestMipmapNearestFilter;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
