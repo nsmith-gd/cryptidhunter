@@ -117,7 +117,8 @@ const keyRemap = new KeyRemap();
 
 // One world seed per run (#66): ?seed=N replays a run exactly; otherwise a fresh one is logged.
 // Gyms (#108) have a fixed default seed, so the fixture is the same every time.
-const gymRun = ['g02', 'g03', 'g04', 'g05', 'g06', 'g07', 'g09'].includes(new URLSearchParams(location.search).get('map'));
+// #336 &dev (the Developer page's entries): a throwaway in-memory career, and the first click commits and starts the trip.
+const gymRun = ['g02', 'g03', 'g04', 'g05', 'g06', 'g07', 'g09'].includes(new URLSearchParams(location.search).get('map')) || new URLSearchParams(location.search).has('dev');
 setSeed(Number(new URLSearchParams(location.search).get('seed')) || GYM_SEEDS[new URLSearchParams(location.search).get('map')] || randomSeed());
 console.info(`[seed] ${getSeed()}  (add ?seed=${getSeed()} to replay this world)`);
 

@@ -19,7 +19,7 @@ const P = LOOK.palette;
 export const FIXTURES327 = {
   kicker: { color: P.coldFill.hex },
   nightLight: { at: [0.3, 0.3], color: P.sodiumMid.hex },          // x along the spare room's front wall, height
-  floorLamp: { at: [6.05, 0.55], h: 1.52, color: P.practicalWarm.hex },
+  floorLamp: { fromEast: 0.55, z: 0.55, h: 1.52, color: P.practicalWarm.hex },   // 55 cm off the east wall, by the window
   strip: { color: P.practicalWarm.hex },
 };
 
@@ -52,7 +52,7 @@ export function buildFixtures(room, { layout: L, height: H, deskX }) {
 
   // ---- the floor lamp: weighted base, a thin pole, a fabric drum shade lit from inside -----------------------------
   {
-    const [x, z] = FIXTURES327.floorLamp.at, top = FIXTURES327.floorLamp.h, c = FIXTURES327.floorLamp.color;
+    const x = L.bounds.x1 - FIXTURES327.floorLamp.fromEast, z = FIXTURES327.floorLamp.z, top = FIXTURES327.floorLamp.h, c = FIXTURES327.floorLamp.color;
     mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.035, 10), metal, x, 0.018, z);
     mesh(new THREE.CylinderGeometry(0.012, 0.012, top - 0.05, 8), brass, x, (top - 0.05) / 2 + 0.03, z);
     mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 8), brass, x, 0.9, z);                            // the switch collar
