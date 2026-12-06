@@ -65,6 +65,10 @@ if (await page.evaluate(() => typeof __apt.screens.bench === 'function')) {
   await page.screenshot({ path: `${out}/${label}-bench-empty.png` });
 }
 await shot('door');
+// Station text is sized from the window, not the world's render rows: the same px at 360, 540 and 720 rows.
+const sizes = await page.evaluate(async () => { const out = {}; for (const r of [360, 540, 720]) { __apt.state.rows = r; __apt.apply(); await new Promise((f) => requestAnimationFrame(() => f()));
+  const s = __apt.screens; s.close(); s.show('board'); out[r] = getComputedStyle(document.querySelector('#st-use .card')).fontSize; } __apt.state.rows = 540; __apt.apply(); return out; });
+check('station text ignores world pixel rows', sizes[360] === sizes[540] && sizes[540] === sizes[720], sizes);
 check('no page errors', errors.length === 0, errors);
 await browser.close(); server.kill();
 process.exit(failed ? 1 : 0);

@@ -140,19 +140,28 @@ const STATION_316_CSS = `
 #st-use .st-shop { background: #0c0b1e; color: #e0dcd0; padding: calc(var(--pt-u) * 2); font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; }
 #st-use .st-shop button { background: #f0b040; color: #3a2814; border: 0; padding: 0 calc(var(--pt-u) * 3); font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; cursor: pointer; }
 #st-use .st-shop .note { color: #f0b040; min-height: var(--pt-lh); }
+#st-use .camp-shop .cs-why, #st-use .camp-shop .cs-what, #st-use .camp-shop .cs-row.locked .cs-name, #st-use .camp-shop .cs-row.locked .cs-price { color: #d0cce8; }
+#st-use .camp-shop .cs-ic { width: calc(var(--pt-up1)); height: calc(var(--pt-up1)); }
+#st-use .camp-shop .cs-row { grid-template-columns: calc(var(--pt-up1) + var(--pt-u) * 2) 1fr auto auto; }
+#st-use .hunt-screen .hs-bar small, #st-use .hc-card .hc-place, #st-use .hc-card .hc-stats { color: #d0cce8; }
 `;
+// #324 Station screens read one pixel-font size up from the hub screens (--pt-up*), sized from the window like all pixel type
+// (src/ui/pixelType.js), never from the world's render rows: the overlay is plain HTML over the canvas, so 360/540/720 rows
+// change the room behind it and nothing in it. Text colours are kept at 7:1 or better against their own panels.
 export const STATION_CSS = `
-#st-use { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: #0c0b1ef2;
-  font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; color: #e0dcd0; }
+#st-use { --pt-body: var(--pt-up1); --pt-label: var(--pt-up1); --pt-num: var(--pt-up1); --pt-head: var(--pt-up2); --pt-big: var(--pt-up3); --pt-lh: var(--pt-lh-up);
+  position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  padding: calc(var(--pt-lh) + 4vh) 2vw 2vh; background: #0c0b1ef7; font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace; color: #f0ece0;
+  image-rendering: auto; transform: none; zoom: 1; }
 #st-use.hidden { display: none; }
 #st-use button { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; cursor: pointer; }
 #st-use .num { font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; }
-#st-use .esc { position: absolute; left: 50%; bottom: calc(var(--pt-u) * 6); transform: translateX(-50%); color: #8a88a8; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
+#st-use .esc { position: absolute; left: 50%; top: 1.5vh; transform: translateX(-50%); padding: 0 calc(var(--pt-u) * 3); background: #0c0b1e; color: #f0ece0; box-shadow: 0 0 0 var(--pt-u) #f0b040; white-space: nowrap; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 /* The CRT: a sun-yellowed beige case, a dark bezel, a cold screen with faint scanlines. */
-#st-use .crt { position: relative; width: min(calc(var(--pt-u) * 400), 92vw); aspect-ratio: 4 / 3; max-height: 84vh; box-sizing: border-box;
+#st-use .crt { position: relative; width: min(calc(var(--pt-u) * 480), 96vw); height: min(calc(var(--pt-u) * 330), calc(100vh - var(--pt-lh) - 7vh)); box-sizing: border-box;
   padding: calc(var(--pt-u) * 14) calc(var(--pt-u) * 16) calc(var(--pt-u) * 22); background: #c8b8a0; border-radius: calc(var(--pt-u) * 8);
   box-shadow: inset calc(var(--pt-u) * -3) calc(var(--pt-u) * -3) 0 #8a7a70, inset calc(var(--pt-u) * 3) calc(var(--pt-u) * 3) 0 #e0d0b8, 0 0 0 var(--pt-u) #3a2814; }
-#st-use .crt::after { content: 'CH-1990'; position: absolute; left: calc(var(--pt-u) * 16); bottom: calc(var(--pt-u) * 7); color: #6a5a50; font: var(--pt-label) / 1 'CH Silkscreen', monospace; }
+#st-use .crt::after { content: 'CH-1990'; position: absolute; left: calc(var(--pt-u) * 16); bottom: calc(var(--pt-u) * 7); color: #3a2814; font: var(--pt-label) / 1 'CH Silkscreen', monospace; }
 #st-use .crt .led { position: absolute; right: calc(var(--pt-u) * 18); bottom: calc(var(--pt-u) * 8); width: calc(var(--pt-u) * 4); height: calc(var(--pt-u) * 2); background: #3a8a40; }
 #st-use .screen { position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; border-radius: calc(var(--pt-u) * 4);
   background: #1f3590; box-shadow: 0 0 0 calc(var(--pt-u) * 3) #141a40, inset 0 0 calc(var(--pt-u) * 12) #141a40;
@@ -170,11 +179,11 @@ export const STATION_CSS = `
 #st-use .win-t button { background: #e0dcd0; color: #2a1a6a; border: 0; padding: 0 calc(var(--pt-u) * 2); }
 #st-use .win-b { flex: 1; overflow-y: auto; padding: calc(var(--pt-u) * 4) calc(var(--pt-u) * 5); }
 #st-use .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: calc(var(--pt-u) * 4); align-items: center; padding: calc(var(--pt-u) * 2) 0; border-bottom: var(--pt-u) solid #b0a8e0; }
-#st-use .row small { color: #3a2a50; }
+#st-use .row small { color: #2a1a40; }
 #st-use .row b { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; font-weight: 700; }
 #st-use .row button { background: #f0b040; color: #3a2814; border: 0; padding: 0 calc(var(--pt-u) * 3); box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
 #st-use .row button.here { background: #3a8a40; color: #e0dcd0; box-shadow: var(--pt-u) var(--pt-u) 0 #1e4a28; }
-#st-use .row.locked { color: #5a5470; }
+#st-use .row.locked { color: #3a3450; }
 #st-use .row .tag { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #3a2a50; }
 #st-use .row .why { color: #7a2018; }
 #st-use .icon.on span { background: #e0dcd0; color: #141a40; }
@@ -183,7 +192,7 @@ export const STATION_CSS = `
 #st-use .big dt { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #3a2a50; }
 #st-use .big dd { margin: 0; }
 /* The case board, flat and readable: cork, cards in rows. */
-#st-use .board { width: min(calc(var(--pt-u) * 440), 94vw); max-height: 86vh; overflow-y: auto; box-sizing: border-box; padding: calc(var(--pt-u) * 6);
+#st-use .board { width: min(calc(var(--pt-u) * 480), 96vw); max-height: calc(100vh - var(--pt-lh) - 7vh); overflow-y: auto; box-sizing: border-box; padding: calc(var(--pt-u) * 6);
   background: #8e6234; border: calc(var(--pt-u) * 4) solid #3a2814; box-shadow: inset 0 0 0 var(--pt-u) #a07a48; }
 #st-use .board h2 { margin: 0 0 calc(var(--pt-u) * 4); padding: var(--pt-u) calc(var(--pt-u) * 4); background: #e0dcd0; color: #3a2814; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
 #st-use .board h3 { margin: calc(var(--pt-u) * 5) 0 calc(var(--pt-u) * 3); color: #f0d898; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
@@ -191,18 +200,24 @@ export const STATION_CSS = `
 #st-use .card { background: #d8d0c0; color: #2a1a6a; padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 4); box-shadow: var(--pt-u) var(--pt-u) 0 #3a2a1a; border-top: calc(var(--pt-u) * 2) solid #7a2018; }
 #st-use .card.sticky { background: #d8c078; border-top-color: #c8a868; }
 #st-use .card.lead { border-top-color: #3a8a40; }
-#st-use .card.lead.locked { background: #8a88a8; color: #141a40; border-top-color: #5a5ab0; }
+#st-use .card.lead.locked { background: #b8b6d4; color: #141a40; border-top-color: #5a5ab0; }
 #st-use .card b { display: block; color: #7a2018; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 #st-use .card.lead b { color: #1e4a28; } #st-use .card.lead.locked b { color: #141a40; }
-#st-use .door { width: min(calc(var(--pt-u) * 380), 94vw); }
-#st-use .pack { width: min(calc(var(--pt-u) * 360), 94vw); box-sizing: border-box; padding: calc(var(--pt-u) * 6); background: #1a1838; box-shadow: 0 0 0 var(--pt-u) #f0b040; }
+#st-use .door { width: min(calc(var(--pt-u) * 440), 96vw); max-height: calc(100vh - var(--pt-lh) - 7vh); overflow-y: auto; }
+/* The door's prep panel (hunt/expedition.js) styles itself inline at 13 px: in the station view it takes the station type. */
+#st-use #prep-panel { font: calc(var(--pt-u) * 8) / calc(var(--pt-u) * 11) 'CH Tiny5', monospace !important; color: #f0ece0 !important; background: #1a1838 !important; border-color: #f0b040 !important; padding: calc(var(--pt-u) * 4) calc(var(--pt-u) * 5) !important; }
+#st-use #prep-panel * { font-size: inherit !important; line-height: inherit !important; }
+#st-use #prep-panel [style*="8f8468"] { color: #c8c4e8 !important; }
+#st-use #prep-panel button { font: calc(var(--pt-u) * 8) / calc(var(--pt-u) * 11) 'CH Silkscreen', monospace !important; padding: var(--pt-u) calc(var(--pt-u) * 3) !important; }
+#st-use .pack { width: min(calc(var(--pt-u) * 320), 96vw); max-height: calc(100vh - var(--pt-lh) - 7vh); overflow-y: auto; box-sizing: border-box; padding: calc(var(--pt-u) * 6); background: #1a1838; box-shadow: 0 0 0 var(--pt-u) #f0b040; }
 #st-use .pack h2 { margin: 0 0 calc(var(--pt-u) * 4); color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
 #st-use .pack .big dt { color: #c8c4e8; }
 #st-use .pack .short { color: #ff8a70; }
 #st-use .pack .go { margin-top: calc(var(--pt-u) * 5); background: #f0b040; color: #3a2814; border: 0; padding: var(--pt-u) calc(var(--pt-u) * 4); box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
 #st-use .pack .go:disabled { background: #4a4660; color: #c8c4e8; box-shadow: none; cursor: not-allowed; }
 #st-use .pack .note { color: #f0d898; }
-#st-use .bench .gear { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow-y: auto; }
+#st-use .pack.bench { width: min(calc(var(--pt-u) * 440), 96vw); }
+#st-use .bench .gear { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--pt-u) * 170)), 1fr)); column-gap: calc(var(--pt-u) * 10); }
 #st-use .bench .gear li { display: flex; justify-content: space-between; gap: calc(var(--pt-u) * 4); padding: calc(var(--pt-u) * 1.5) 0; border-bottom: var(--pt-u) solid #3a3660; }
 #st-use .bench .gear small { color: #c8c4e8; }
 #st-use .bench .gear b { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #8ad890; }
