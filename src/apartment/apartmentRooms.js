@@ -2,14 +2,18 @@
 // living room with a kitchenette opens off the hallway. One frame with the spare room (spareRoom.js): x across,
 // z from the back wall (the street side, z 1.1) to the front. Plan (metres, wall centre lines, walls 12 cm):
 //
-//        z 1.1  +-----------------+------------------------+   back wall: the street (#317), a window in each room
-//               |   spare room    |  living room       win |
-//               |   (workroom)    |  bench    couch  kitch-|   x 1.8: the shared wall (the TV against it)
-//               |                 |  TV              enette|
-//        z -3.7 +------+ +--------+----+      +------------+   doorway x 0.5..1.4; living-room opening x 3.0..4.4
-//               | door  hallway: shelf + packing table     |
-//        z -5.5 +------------------------------------------+
-//             x -1.8              x 1.8                  x 6.6
+//        z 1.1  +-----------------+-----------------------------------+   back wall: the street (#317), a window in each room
+//               | desk  spare room|  living room       win            |
+//               | bed  (workroom) |  bench    couch   (gap)   kitch-  |   x 1.8: the shared wall (the TV against it)
+//               |                 |  TV                       enette  |
+//        z -3.7 +------+ +--------+----+      +-----------------------+   doorway x 0.5..1.4; living-room opening x 3.0..4.4
+//               | door  hallway: shelf + packing table        bathroom|   #326 the hall ends at the bathroom door
+//        z -5.5 +-----------------------------------------------------+
+//             x -1.8              x 1.8                             x 7.6
+//
+//   #326 The east wall moved out 1 m (6.6 -> 7.6): the couch now stands clear of the kitchenette with a walkable
+//   gap behind it; the hall's dead end is a bathroom door (it doesn't open: E says "Bathroom"; a cold strip of light
+//   under it); the workroom has a single bed along its west wall beside the desk, with a side table in the corner.
 //
 //   HALL      the storage shelf and packing table on the south wall; coats and boots by the front door at the
 //             west end (still the departure station); a ceiling light.
@@ -24,16 +28,16 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { LOOK, lookMaterial } from '../art/look.js';
 import { bevelBox } from '../l01/propArt.js';
 import { APARTMENT, apartmentTextures } from './apartmentLook.js';
-import { tiled, picture, mergeStatic } from './stationArt.js';
+import { tiled, picture, mergeStatic, fitted } from './stationArt.js';
 import { buildCurtain } from './windowView.js';
 import { footprint, footprintOf } from './roomColliders.js';
 
 const P = LOOK.palette;
 export const APT_LAYOUT = Object.freeze({
-  bounds: { x0: -1.8, x1: 6.6, z0: -5.5, z1: 1.1 },
+  bounds: { x0: -1.8, x1: 7.6, z0: -5.5, z1: 1.1 },   // #326 x1 6.6 -> 7.6: the longer living room (and hall)
   spare: { x0: -1.8, x1: 1.8, z0: -3.7, z1: 1.1 },
-  hall: { x0: -1.8, x1: 6.6, z0: -5.5, z1: -3.7 },
-  living: { x0: 1.8, x1: 6.6, z0: -3.7, z1: 1.1 },
+  hall: { x0: -1.8, x1: 7.6, z0: -5.5, z1: -3.7 },
+  living: { x0: 1.8, x1: 7.6, z0: -3.7, z1: 1.1 },
   spareDoorway: [0.5, 1.4],          // in the spare room's front wall (the old door at layout.doorX 0.95)
   livingOpening: [3.0, 4.4],         // a wide cased opening from the hall
   livingWindow: [4.0, 5.2],          // on the back wall, sill 0.9, head 2.0 (as the spare room's)
@@ -42,6 +46,9 @@ export const APT_LAYOUT = Object.freeze({
   benchX: 2.75,                      // the gear bench in the living room's corner by the window
   tvZ: -1.3, couchX: 4.85,
   kitchenZ: -2.2,                    // the kitchenette run's middle, on the east wall
+  bathroomZ: -4.6,                   // #326 the bathroom door, centred on the hall's east end
+  bed: { x0: -1.74, x1: -0.84, z0: -2.05, z1: -0.15 },   // #326 a single bed (0.9 x 1.9 m) along the workroom's west wall
+  sideTable: { x: -1.55, z: 0.72 },  // #326 in the corner between the bed's wall and the desk
 });
 const T = 0.12, H = APARTMENT.room.height;
 
@@ -94,7 +101,7 @@ export function buildApartmentRooms(room) {
   const lino = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.9), lookMaterial({ color: '#ffffff', map: rep(linoTexture(), 1.3 / 0.6, 2.9 / 0.6) }));
   lino.rotation.x = -Math.PI / 2; lino.position.set(L.bounds.x1 - 0.06 - 0.65, 0.003, L.kitchenZ); lino.receiveShadow = true; lino.name = 'floor:lino'; g.add(lino);
   // A long runner down the hall.
-  const runner = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.7), picture('rug')); runner.rotation.x = -Math.PI / 2; runner.position.set(2.2, 0.004, -4.6); runner.receiveShadow = true; g.add(runner);
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 0.7), picture('rug')); runner.rotation.x = -Math.PI / 2; runner.position.set(2.7, 0.004, -4.6); runner.receiveShadow = true; g.add(runner);
 
   // ---- the living room's window: frame, glass, curtain (the street is the same #317 view: it spans both) -----------
   const frameMat = lookMaterial({ color: P.beigePainted.hex }), sill = 0.9, head = 2.0, zw = L.living.z1;
@@ -180,9 +187,51 @@ export function buildApartmentRooms(room) {
   dome.rotation.x = Math.PI; dome.position.set(2.2, H - 0.005, -4.6); dome.name = 'hall:dome'; g.add(dome);
   const hallCeil = new THREE.PointLight(P.practicalWarm.hex, 0.55, 4.5, 2); hallCeil.name = 'hall:ceiling'; hallCeil.position.set(2.2, H - 0.3, -4.6); g.add(hallCeil);
 
+  // ---- #326 the bathroom door at the hall's east end: casing, a cream panel door, a lever, light under it ---------
+  const bx = L.bounds.x1 - T / 2, bz = L.bathroomZ, DW = 0.76, DH = 2.03;
+  const bathroom = piece('hall:bathroom-door', bx, bz, -Math.PI / 2, (box) => {   // local +z into the hall (-x)
+    box(DW, DH, 0.04, fitted('door', DW, DH), 0, DH / 2 + 0.008, 0.02, { b: 0.01 });
+    for (const [w, h, x, y] of [[0.08, DH + 0.06, -DW / 2 - 0.04, (DH + 0.06) / 2], [0.08, DH + 0.06, DW / 2 + 0.04, (DH + 0.06) / 2], [DW + 0.16, 0.08, 0, DH + 0.06]]) box(w, h, 0.05, M.trimM, x, y, 0.025, { b: 0.008 });
+    box(0.1, 0.022, 0.03, M.steel, DW / 2 - 0.09, 1.0, 0.065, { b: 0.006 });   // the lever
+    box(0.05, 0.08, 0.012, M.steel, DW / 2 - 0.07, 1.0, 0.046, { b: 0.004 });   // its rose
+    box(0.012, 0.03, 0.012, M.steel, DW / 2 - 0.07, 0.93, 0.046, { b: 0.003 });  // the privacy turn's slot
+  });
+  const spillMat = lookMaterial({ kind: 'emitter', color: P.fluorescentWhite.hex });
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(DW - 0.04, 0.014), spillMat); spill.name = 'hall:bathroom-spill';
+  spill.position.set(bx - 0.045, 0.007, bz); spill.rotation.y = -Math.PI / 2; g.add(spill);   // the gap under the door, lit from inside
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, DW), (() => { const m = lookMaterial({ kind: 'emitter', color: P.coldFill.hex }); m.transparent = true; m.opacity = 0.18; m.depthWrite = false; return m; })());
+  glow.rotation.x = -Math.PI / 2; glow.position.set(bx - 0.3, 0.005, bz); glow.name = 'hall:bathroom-floor-glow'; g.add(glow);   // the fan of light on the floor
+  const bathLight = new THREE.PointLight(P.coldFill.hex, 0.9, 2.2, 2); bathLight.name = 'hall:bathroom'; bathLight.position.set(bx - 0.15, 0.06, bz); g.add(bathLight);
+
+  // ---- #326 the workroom's single bed and a side table beside the desk ---------------------------------------------
+  const Bd = L.bed, bedW = Bd.x1 - Bd.x0, bedL = Bd.z1 - Bd.z0;
+  const bed = piece('spare:bed', (Bd.x0 + Bd.x1) / 2, (Bd.z0 + Bd.z1) / 2, 0, (box) => {   // local z along the bed, +z = the head (towards the desk)
+    box(bedW, 0.16, bedL, M.walnut, 0, 0.2, 0, { b: 0.015 });                         // the frame rail
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, 0.14, 0.06, M.walnut, sx * (bedW / 2 - 0.04), 0.07, sz * (bedL / 2 - 0.04), { b: 0.008 });
+    box(bedW - 0.04, 0.16, bedL - 0.06, tiled('beige', '#e0dcd0'), 0, 0.36, 0, { b: 0.03 });   // the mattress in a pale sheet
+    box(bedW + 0.02, 0.06, bedL * 0.68, M.fabric, 0, 0.46, -bedL * 0.16, { b: 0.025 });          // the quilt, folded back
+    box(bedW + 0.03, 0.04, 0.22, M.fabricDark, 0, 0.47, bedL * 0.19, { b: 0.02 });                 // its turned-down edge
+    box(bedW - 0.24, 0.12, 0.34, M.lav, 0, 0.5, bedL / 2 - 0.24, { b: 0.05, rx: -0.15 });         // the pillow
+    box(bedW, 0.78, 0.05, M.walnut, 0, 0.42, bedL / 2 - 0.02, { b: 0.015 });                       // the headboard
+    box(bedW, 0.42, 0.05, M.walnut, 0, 0.24, -bedL / 2 + 0.02, { b: 0.015 });                      // the footboard
+    box(0.34, 0.03, 0.26, M.red, 0.12, 0.5, -0.35, { b: 0.01, ry: 0.4 });                          // a field guide left open on the quilt
+  });
+  const st = L.sideTable;
+  const side = piece('spare:side-table', st.x, st.z, 0, (box) => {
+    box(0.38, 0.04, 0.4, M.oak, 0, 0.56, 0, { b: 0.008 });
+    box(0.34, 0.16, 0.36, M.oak, 0, 0.44, 0, { b: 0.01 });     // the drawer box
+    box(0.12, 0.02, 0.02, M.steel, 0, 0.44, -0.185, { b: 0.004 });   // its pull (faces the room)
+    for (const sx of [-0.16, 0.16]) for (const sz of [-0.17, 0.17]) box(0.035, 0.36, 0.035, M.walnut, sx, 0.18, sz, { b: 0.005 });
+    box(0.12, 0.1, 0.08, M.steel, -0.06, 0.63, 0.05, { b: 0.02 });   // an alarm clock
+    box(0.07, 0.12, 0.07, M.red, 0.1, 0.64, -0.06, { b: 0.012 });    // a mug
+  });
+
   room.add(g);
-  const furniture = [footprintOf(couch, 'couch'), footprintOf(table, 'coffee table'), footprintOf(tv, 'TV + stand'), footprintOf(kitchen, 'kitchenette'), footprintOf(fridge, 'fridge')];
-  return { group: g, bounds: { ...L.bounds }, walls, furniture, parts: { glass, screen, crack, couch, tv, kitchen, fridge, window: { x0: w0, x1: w1, sill, head, z: zw } } };
+  const furniture = [footprintOf(couch, 'couch'), footprintOf(table, 'coffee table'), footprintOf(tv, 'TV + stand'), footprintOf(kitchen, 'kitchenette'), footprintOf(fridge, 'fridge'),
+    footprintOf(bed, 'bed'), footprintOf(side, 'side table'), { ...footprintOf(bathroom, 'bathroom door'), x1: L.bounds.x1 }];
+  // #326 E at the bathroom door: a world box over the door's face (the gym adds it to the usable targets).
+  const bathUse = new THREE.Box3(new THREE.Vector3(bx - 0.12, 0, bz - DW / 2), new THREE.Vector3(bx, DH, bz + DW / 2));
+  return { group: g, bounds: { ...L.bounds }, walls, furniture, parts: { glass, screen, crack, couch, tv, kitchen, fridge, bed, side, bathroom, spill, bathUse, window: { x0: w0, x1: w1, sill, head, z: zw } } };
 }
 
 function linoTexture() {
