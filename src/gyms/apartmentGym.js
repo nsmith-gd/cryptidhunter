@@ -168,7 +168,7 @@ ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">3
 ${slider('ap-fog', 'Fog', 0, 0.1, 0.005)}<button id="ap-capture">Capture PNG</button> <a id="ap-dl" style="color:#5aa0ff"></a>`;
 const readEl = document.createElement('div'); readEl.id = 'ap-read';
 const help = document.createElement('div'); help.id = 'ap-help';
-help.textContent = 'E use the station you look at (computer, case board, door; Esc closes) · 1-8 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
+help.textContent = 'E use the station you look at (computer, case board, packing table, gear bench, door; Esc closes) · 1-8 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
 if (!clean) {
   document.body.append(panel, readEl, help, backToMenuLink({ href: '../' }));
   addBuildStamp({ corner: { left: '8px', bottom: '22px' } });

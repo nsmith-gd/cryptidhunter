@@ -21,9 +21,10 @@ export const PIXEL_FONT = {
 /** The pixel unit in device pixels for a screen of this height (device pixels). */
 export function pixelUnit(deviceHeight) { return Math.max(3, Math.round(deviceHeight / 280)); }
 
-/** The CSS custom properties for a window of `innerHeight` CSS px at `dpr`. */
-export function pixelTypeVars(innerHeight, dpr = 1) {
-  const u = pixelUnit(innerHeight * dpr), px = (n) => `${+(n / dpr).toFixed(4)}px`;
+/** The CSS custom properties for a window of `innerHeight` CSS px at `dpr`. `step` adds whole units (#324: the
+ *  station screens use one more unit than the hub, so their text is a size up and still lands on whole pixels). */
+export function pixelTypeVars(innerHeight, dpr = 1, step = 0) {
+  const u = pixelUnit(innerHeight * dpr) + step, px = (n) => `${+(n / dpr).toFixed(4)}px`;
   return { '--pt-u': px(u), '--pt-body': px(8 * u), '--pt-label': px(8 * u), '--pt-num': px(8 * u), '--pt-head': px(8 * (u + 1)), '--pt-big': px(8 * (u + 2)),
     '--pt-lh': px(12 * u), '--pt-lh-tight': px(10 * u) };
 }

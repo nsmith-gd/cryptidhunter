@@ -1,0 +1,82 @@
+{
+ "log": {
+  "computer": {
+   "before": {
+    "rows": 540,
+    "aimed": "computer",
+    "prompt": "E · Use computer",
+    "cash": 25000,
+    "bodyPx": 40
+   },
+   "open": "computer",
+   "closed": true
+  },
+  "board": {
+   "before": {
+    "rows": 540,
+    "aimed": "board",
+    "prompt": "E · Read board",
+    "cash": 25000,
+    "bodyPx": 40
+   },
+   "open": "board",
+   "closed": true
+  },
+  "shelf": {
+   "before": {
+    "rows": 540,
+    "aimed": "shelf",
+    "prompt": "E · Pack for the trip",
+    "cash": 25000,
+    "bodyPx": 40
+   },
+   "open": "shelf",
+   "closed": true
+  },
+  "bench": {
+   "before": {
+    "rows": 540,
+    "aimed": "bench",
+    "prompt": "E · Check your gear",
+    "cash": 25000,
+    "bodyPx": 40
+   },
+   "open": "bench",
+   "closed": true
+  },
+  "door": {
+   "before": {
+    "rows": 540,
+    "aimed": "door",
+    "prompt": "E · Leave for the hunt",
+    "cash": 25000,
+    "bodyPx": 40
+   },
+   "open": "door",
+   "closed": true
+  },
+  "pack": {
+   "screen": "door",
+   "afterCommit": 22500,
+   "before": 25000,
+   "doorAgain": {
+    "cash": 22500,
+    "buttons": [
+     "BACK TO THE FIELD"
+    ]
+   }
+  },
+  "benchShop": {
+   "open": "computer",
+   "app": "shop"
+  },
+  "rows360": {
+   "rows": 360,
+   "aimed": null,
+   "prompt": null,
+   "cash": 22500,
+   "bodyPx": 40
+  }
+ },
+ "errors": []
+}

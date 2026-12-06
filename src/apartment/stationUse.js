@@ -3,17 +3,21 @@
 //   useTargets(stations, local)                the three usable stations as world-space boxes, with their prompts
 //   pickTarget(targets, eye, dir, pos, reach)  which one you're looking at within reach (horizontal metres), or null
 //   StationScreens                             the full-screen views: the computer desktop (HUNTS, SHOP, LEDGER) on a
-//                                              CRT, the flat case board, and the door's existing prep and commit panel
+//                                              CRT, the flat case board, the door's existing prep and commit panel,
+//                                              #324 the packing table (stock, trip cost, cash after, 'Pack & go to door')
+//                                              and the gear bench (owned gear and its condition, a link to the shop)
+// #324 The screens are page text over the room, never part of the 3D render, so the world's pixel rows (360/540/720)
+// don't touch them; their type is one pixel unit bigger than the hub's (40 px body at 1080p, 32 at 720p).
 // The shop is the basecamp.js shop and buy flow (a ledger purchase from base-camp cash); the hunts are mapSelect.js's
 // list with its unlock rule; the door mounts hunt/expedition.js's prep panel. Pixel type from src/ui/pixelType.js.
 import * as THREE from 'three';
 import { Ledger, formatCAD } from '../economy/ledger.js';
-import { freshCamp, buy, renderShopRows, CAMP_CSS } from '../l01/basecamp.js';
+import { freshCamp, buy, renderShopRows, CAMP_CSS, CAMP_ITEMS, packForTrip } from '../l01/basecamp.js';
 import { MAP_CHOICES, TARGET_BY_MAP, renderHuntCards, HUNT_CARDS_CSS } from '../hunt/mapSelect.js';
 import { unlockStatus } from '../research/dossier.js';
 import { Expedition, EXPEDITION } from '../hunt/expedition.js';
-import { CAMP, huntSummary } from '../hunt/camp.js';
-import { installPixelType } from '../ui/pixelType.js';
+import { CAMP, GEAR_NAMES, huntSummary } from '../hunt/camp.js';
+import { installPixelType, pixelTypeVars } from '../ui/pixelType.js';
 import { BOARD_ITEMS } from './propArt314.js';
 
 export const REACH = 1.5;   // metres from where you stand to the thing you use
@@ -24,6 +28,7 @@ export function demoCareer() {
   const camp = freshCamp(); camp.stock.lunch = 1;
   const state = {
     camp, unlocked: [], map: 'forest', gear: { ...CAMP.starter }, extractedFrom: ['forest'], attemptSeq: 1, activeAttempt: null,
+    wear: { camera: 0.85, flashlight: 0.6, nightVision: 0.45, trailCamera: 0.9, audioLure: 0.7 },   // #324 condition after one trip (1 = new)
     research: { credibility: 3, awarded: ['bigfoot:located', 'bigfoot:documented'], species: { bigfoot: { name: 'Bigfoot', milestones: { lead: true, located: true, documented: true } } } },
   };
   const lastHunt = { n: 1, outcome: 'complete', earned: 84, photosLost: 0, evidenceLost: 0, sold: [{ subject: 'Bigfoot', score: 42, value: 84 }], evidenceSold: [] };
@@ -38,10 +43,12 @@ const USE = {
   computer: { label: 'E · Use computer', box: [[-0.42, 0.74, 0.04], [0.22, 1.2, 0.62]] },
   board: { label: 'E · Read board', box: [[-0.64, 1.08, -0.01], [0.64, 2.02, 0.07]] },
   door: { label: 'E · Leave for the hunt', box: [[-0.46, 0.0, -0.03], [0.46, 2.06, 0.1]] },
+  shelf: { label: 'E · Pack for the trip', box: [[-0.98, 0.0, -0.01], [1.1, 1.86, 0.62]] },
+  bench: { label: 'E · Check your gear', box: [[-0.76, 0.0, -0.01], [0.76, 1.9, 0.64]] },
 };
 export const USE_LABELS = Object.freeze(Object.fromEntries(Object.entries(USE).map(([k, v]) => [k, v.label])));
 
-/** The three usable stations as world boxes. stations: spareRoom's list; local(group, x, y, z) -> world point. */
+/** The usable stations as world boxes (#324: all five). stations: spareRoom's list; local(group, x, y, z) -> world point. */
 export function useTargets(stations, local) {
   return stations.filter((s) => USE[s.key]).map((s) => {
     const [a, b] = USE[s.key].box, box = new THREE.Box3();
@@ -61,6 +68,22 @@ export function pickTarget(targets, eye, dir, pos = eye, reach = REACH) {
     if (d <= reach && along < bestD) { best = t; bestD = along; }
   }
   return best;
+}
+
+// #324 What's on the shelf and the bench: the kit you own (durable gear, the starter kit's consumables, home supplies).
+const DURABLE = ['camera', 'flashlight', 'nightVision', 'knockStick', 'binoculars', 'whistle', 'fieldRecorder', 'bivy', 'tent', 'canteen', 'trailCamera', 'audioLure'];
+export function ownedGear(state) {
+  const g = state.gear ?? {}, wear = state.wear ?? {};
+  const kit = DURABLE.filter((k) => g[k] > 0).map((k) => ({ key: k, name: GEAR_NAMES[k] ?? k, n: g[k], condition: wear[k] ?? 1 }));
+  const bought = (state.camp?.owned ?? []).map((k) => { const it = CAMP_ITEMS.find((i) => i.key === k); return { key: k, name: it?.name ?? k, n: 1, condition: wear[k] ?? 1, bought: true }; });
+  return [...kit, ...bought];
+}
+export function conditionWord(c) { return c >= 0.9 ? 'GOOD' : c >= 0.65 ? 'WORN' : c >= 0.4 ? 'TIRED' : 'NEEDS REPAIR'; }
+export function packList(state) {
+  const g = state.gear ?? {}, st = state.camp?.stock ?? {}, pk = state.camp?.packed ?? {};
+  const consumables = Object.entries(g).filter(([k, n]) => n > 0 && !DURABLE.includes(k)).map(([k, n]) => ({ name: GEAR_NAMES[k] ?? k, n }));
+  const supplies = CAMP_ITEMS.filter((i) => i.kind === 'supply' && (st[i.key] ?? 0) + (pk[i.key] ?? 0) > 0).map((i) => ({ name: i.name, n: (st[i.key] ?? 0) + (pk[i.key] ?? 0), home: true }));
+  return [...consumables, ...supplies];
 }
 
 // ---- the screens ------------------------------------------------------------------------------------------------
@@ -89,7 +112,7 @@ export const STATION_CSS = `
 #st-use.hidden { display: none; }
 #st-use button { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; cursor: pointer; }
 #st-use .num { font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; }
-#st-use .esc { position: absolute; left: 50%; bottom: calc(var(--pt-u) * 6); transform: translateX(-50%); color: #8a88a8; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
+#st-use .esc { position: absolute; left: 50%; bottom: calc(var(--pt-u) * 6); transform: translateX(-50%); color: #b0a8e0; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 /* The CRT: a sun-yellowed beige case, a dark bezel, a cold screen with faint scanlines. */
 #st-use .crt { position: relative; width: min(calc(var(--pt-u) * 400), 92vw); aspect-ratio: 4 / 3; max-height: 84vh; box-sizing: border-box;
   padding: calc(var(--pt-u) * 14) calc(var(--pt-u) * 16) calc(var(--pt-u) * 22); background: #c8b8a0; border-radius: calc(var(--pt-u) * 8);
@@ -100,9 +123,9 @@ export const STATION_CSS = `
   background: #1f3590; box-shadow: 0 0 0 calc(var(--pt-u) * 3) #141a40, inset 0 0 calc(var(--pt-u) * 12) #141a40;
   background-image: repeating-linear-gradient(#1f359000 0 calc(var(--pt-u) * 2), #19307a calc(var(--pt-u) * 2) calc(var(--pt-u) * 3)); }
 #st-use .bar { display: flex; justify-content: space-between; padding: var(--pt-u) calc(var(--pt-u) * 4); background: #e0dcd0; color: #141a40; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
-#st-use .icons { display: flex; flex-direction: column; gap: calc(var(--pt-u) * 6); padding: calc(var(--pt-u) * 8) calc(var(--pt-u) * 6); width: calc(var(--pt-u) * 44); }
+#st-use .icons { display: flex; flex-direction: column; gap: calc(var(--pt-u) * 2); padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 6); width: calc(var(--pt-u) * 44); }
 #st-use .icon { display: flex; flex-direction: column; align-items: center; gap: calc(var(--pt-u) * 2); background: none; border: 0; color: #e0dcd0; padding: calc(var(--pt-u) * 2); }
-#st-use .icon img { width: calc(var(--pt-u) * 32); height: calc(var(--pt-u) * 32); image-rendering: pixelated; }
+#st-use .icon img { width: calc(var(--pt-u) * 20); height: calc(var(--pt-u) * 20); image-rendering: pixelated; }
 #st-use .icon:hover span, #st-use .icon:focus span { background: #f0b040; color: #3a2814; }
 #st-use .icon span { padding: 0 var(--pt-u); }
 #st-use .win { position: absolute; left: calc(var(--pt-u) * 58); right: calc(var(--pt-u) * 8); top: calc(var(--pt-u) * 18); bottom: calc(var(--pt-u) * 8);
@@ -112,7 +135,7 @@ export const STATION_CSS = `
 #st-use .win-t button { background: #e0dcd0; color: #2a1a6a; border: 0; padding: 0 calc(var(--pt-u) * 2); }
 #st-use .win-b { flex: 1; overflow-y: auto; padding: calc(var(--pt-u) * 4) calc(var(--pt-u) * 5); }
 #st-use .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: calc(var(--pt-u) * 4); align-items: center; padding: calc(var(--pt-u) * 2) 0; border-bottom: var(--pt-u) solid #b0a8e0; }
-#st-use .row small { color: #3a2a50; }
+#st-use .row small { color: #2a1a50; }
 #st-use .row b { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; font-weight: 700; }
 #st-use .row button { background: #f0b040; color: #3a2814; border: 0; padding: 0 calc(var(--pt-u) * 3); box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
 #st-use .row button.here { background: #3a8a40; color: #e0dcd0; box-shadow: var(--pt-u) var(--pt-u) 0 #1e4a28; }
@@ -128,7 +151,7 @@ export const STATION_CSS = `
 #st-use .board { width: min(calc(var(--pt-u) * 440), 94vw); max-height: 86vh; overflow-y: auto; box-sizing: border-box; padding: calc(var(--pt-u) * 6);
   background: #8e6234; border: calc(var(--pt-u) * 4) solid #3a2814; box-shadow: inset 0 0 0 var(--pt-u) #a07a48; }
 #st-use .board h2 { margin: 0 0 calc(var(--pt-u) * 4); padding: var(--pt-u) calc(var(--pt-u) * 4); background: #e0dcd0; color: #3a2814; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
-#st-use .board h3 { margin: calc(var(--pt-u) * 5) 0 calc(var(--pt-u) * 3); color: #f0d898; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
+#st-use .board h3 { display: inline-block; margin: calc(var(--pt-u) * 5) 0 calc(var(--pt-u) * 3); padding: 0 calc(var(--pt-u) * 2); background: #3a2814; color: #f0d898; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 #st-use .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--pt-u) * 96), 1fr)); gap: calc(var(--pt-u) * 4); }
 #st-use .card { background: #d8d0c0; color: #2a1a6a; padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 4); box-shadow: var(--pt-u) var(--pt-u) 0 #3a2a1a; border-top: calc(var(--pt-u) * 2) solid #7a2018; }
 #st-use .card.sticky { background: #d8c078; border-top-color: #c8a868; }
@@ -138,7 +161,30 @@ export const STATION_CSS = `
 #st-use .card.lead b { color: #1e4a28; } #st-use .card.lead.locked b { color: #141a40; }
 #st-use .door { width: min(calc(var(--pt-u) * 380), 94vw); }
 #st-use .door h2 { margin: 0 0 calc(var(--pt-u) * 4); color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
+/* #324 The door's prep panel in the station type: the pixel body font, night panel, high-contrast text. */
+#st-use #prep-panel { font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace !important; background: #141a40 !important; color: #e0dcd0 !important;
+  border: var(--pt-u) solid #f0b040 !important; padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 5) !important; }
+#st-use #prep-panel * { font: inherit !important; color: inherit !important; }
+#st-use #prep-panel > div:first-child { color: #f0b040 !important; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace !important; }
+#st-use #prep-panel span[style*="width"] { width: 11em !important; color: #b0a8e0 !important; }
+#st-use #prep-panel button { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace !important; color: #3a2814 !important; background: #f0b040 !important; border: 0 !important; padding: var(--pt-u) calc(var(--pt-u) * 4) !important; }
 #st-use .door .gone { margin-top: calc(var(--pt-u) * 4); color: #f0d898; }
+/* #324 The packing table and the gear bench: a paper sheet on a dark clipboard. */
+#st-use .sheet { width: min(calc(var(--pt-u) * 330), 94vw); max-height: 86vh; overflow-y: auto; box-sizing: border-box; padding: calc(var(--pt-u) * 6);
+  background: #e0dcd0; color: #141a40; border: calc(var(--pt-u) * 4) solid #3a2814; box-shadow: calc(var(--pt-u) * 2) calc(var(--pt-u) * 2) 0 #0c0b1e; }
+#st-use .sheet h2 { margin: 0 0 calc(var(--pt-u) * 4); padding: var(--pt-u) calc(var(--pt-u) * 4); background: #3a2814; color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
+#st-use .sheet.pack .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 calc(var(--pt-u) * 10); }
+#st-use .sheet h3 { margin: calc(var(--pt-u) * 4) 0 calc(var(--pt-u) * 2); color: #2a1a6a; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
+#st-use .sheet ul { margin: 0; padding: 0; list-style: none; }
+#st-use .sheet li { display: flex; justify-content: space-between; gap: calc(var(--pt-u) * 4); padding: var(--pt-u) 0; border-bottom: var(--pt-u) solid #b0a8e0; }
+#st-use .sheet li .c { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; padding: 0 calc(var(--pt-u) * 2); }
+#st-use .sheet .c.good { background: #3a8a40; color: #e0dcd0; } #st-use .sheet .c.worn { background: #c89a20; color: #141a40; }
+#st-use .sheet .c.tired { background: #e07050; color: #141a40; } #st-use .sheet .c.bad { background: #7a2018; color: #e0dcd0; }
+#st-use .sheet .sums { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: var(--pt-u) calc(var(--pt-u) * 8); margin-top: calc(var(--pt-u) * 3); }
+#st-use .sheet .sums b { font: var(--pt-num) / var(--pt-lh) 'CH Press Start 2P', monospace; font-weight: 400; text-align: right; }
+#st-use .sheet .go { margin-top: calc(var(--pt-u) * 5); background: #f0b040; color: #3a2814; border: 0; padding: var(--pt-u) calc(var(--pt-u) * 5); box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
+#st-use .sheet .go:disabled { background: #8a88a8; color: #141a40; box-shadow: none; cursor: default; }
+#st-use .sheet .hint { color: #3a2a50; margin-top: calc(var(--pt-u) * 2); }
 #st-prompt { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 4; pointer-events: none; padding: var(--pt-u) calc(var(--pt-u) * 4);
   background: #0c0b1ee6; color: #e0dcd0; box-shadow: 0 0 0 var(--pt-u) #f0b040; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 #st-prompt b { color: #f0b040; font-weight: 400; }
@@ -156,6 +202,10 @@ export class StationScreens {
     this.el = Object.assign(doc.createElement('div'), { id: 'st-use', className: 'hidden pt' });
     this.prompt = Object.assign(doc.createElement('div'), { id: 'st-prompt', className: 'hidden pt' });
     doc.body.append(this.el, this.prompt);
+    // #324 One pixel unit above the hub's, set on the screens themselves (the world's render rows never reach them).
+    const win = doc.defaultView;
+    this.applyType = () => { for (const [k, v] of Object.entries(pixelTypeVars(win.innerHeight, win.devicePixelRatio || 1, 1))) { this.el.style.setProperty(k, v); this.prompt.style.setProperty(k, v); } };
+    this.applyType(); win.addEventListener('resize', this.applyType);
     this.open = null; this.app = null;
     this.el.addEventListener('click', (e) => this.click(e));
   }
@@ -169,7 +219,7 @@ export class StationScreens {
     this.prompt.classList.toggle('hidden', !label);
   }
 
-  /** Open a station's screen: 'computer' | 'board' | 'door'. */
+  /** Open a station's screen: 'computer' | 'board' | 'door' | 'shelf' | 'bench'. */
   show(key) {
     this.open = key; this.app = null; this.left = null;
     this.render();
@@ -180,7 +230,6 @@ export class StationScreens {
     if (!this.open) return;
     this.open = null; this.app = null;
     this.el.classList.add('hidden'); this.el.innerHTML = '';
-    this.expedition = null;
     this.onClose();
   }
 
@@ -194,6 +243,8 @@ export class StationScreens {
     if (k === 'computer') this.el.innerHTML = this.desktop();
     else if (k === 'board') this.el.innerHTML = this.board();
     else if (k === 'door') { this.el.innerHTML = this.door(); this.mountPrep(); }
+    else if (k === 'shelf') this.el.innerHTML = this.shelf();
+    else if (k === 'bench') this.el.innerHTML = this.bench();
     this.el.insertAdjacentHTML('beforeend', `<div class="esc">ESC · back to the room</div>`);
   }
 
@@ -233,15 +284,46 @@ export class StationScreens {
       `<h3>LEADS</h3><div class="cards">${leads}</div><h3>PINNED UP</h3><div class="cards">${pics.map((p) => `<div class="card sticky">${esc(p)}</div>`).join('')}</div></div>`;
   }
 
+  /** The next trip: its hunting ground and cost. */
+  nextTrip() {
+    const s = this.career.state, c = MAP_CHOICES.find((m) => m.id === s.map) ?? MAP_CHOICES.find((m) => m.id === 'forest');
+    return { choice: c, tripCents: c.tripCents ?? EXPEDITION.tripCents };
+  }
+
+  /** #324 The packing table: what goes down with you, what the trip costs, and the cash left after paying for it. */
+  shelf() {
+    const { choice, tripCents } = this.nextTrip(), cash = this.cash, committed = !!this.expedition?.committed;
+    const after = cash >= tripCents ? cash - tripCents : cash;
+    const items = packList(this.career.state).map((i) => `<li><span>${esc(i.name)}${i.home ? ' <small>(from home)</small>' : ''}</span><b>×${i.n}</b></li>`).join('');
+    const gear = ownedGear(this.career.state).map((g) => esc(g.name)).join(', ');
+    return `<div class="sheet pack"><h2>PACKING TABLE</h2><div>Next trip: <b>${esc(choice.name)}</b> · target ${esc(TARGET_BY_MAP[choice.id] ?? choice.target)}</div>` +
+      `<div class="cols"><div><h3>IN THE PACK</h3><ul>${items}</ul></div><div><h3>GEAR YOU CARRY</h3><div>${gear}</div>` +
+      `<div class="sums"><span>Trip cost</span><b id="st-trip">${formatCAD(tripCents)}</b><span>Cash now</span><b>${formatCAD(cash)}</b>` +
+      `<span>Cash after paying</span><b id="st-after">${formatCAD(after)}</b></div></div></div>` +
+      (committed ? `<button class="go" disabled>TRIP ALREADY PAID</button><div class="hint">You've committed to this trip. The door takes you out.</div>`
+        : `<button class="go" data-act="pack">PACK &amp; GO TO DOOR</button><div class="hint">Packs your supplies; you pay for the trip at the door, once.</div>`) + `</div>`;
+  }
+
+  /** #324 The gear bench: everything you own and the shape it's in, and the way to the shop. */
+  bench() {
+    const rows = ownedGear(this.career.state).map((g) => {
+      const w = conditionWord(g.condition), cls = { GOOD: 'good', WORN: 'worn', TIRED: 'tired', 'NEEDS REPAIR': 'bad' }[w];
+      return `<li><span>${esc(g.name)}${g.n > 1 ? ` ×${g.n}` : ''}${g.bought ? ' <small>(bought)</small>' : ''}</span><span class="c ${cls}">${w} ${Math.round(g.condition * 100)}%</span></li>`;
+    }).join('');
+    return `<div class="sheet bench"><h2>GEAR BENCH</h2><h3>YOUR GEAR</h3><ul>${rows}</ul>` +
+      `<button class="go" data-act="to-shop">OPEN THE SHOP ON THE COMPUTER</button><div class="hint">Better gear and supplies are on the desk computer's SHOP.</div></div>`;
+  }
+
   door() {
     return `<div class="door"><h2>LEAVE FOR THE HUNT</h2><div id="st-prep"></div>${this.left ? `<div class="gone" id="st-gone">${esc(this.left)}</div>` : ''}</div>`;
   }
 
   /** The door: the existing expedition prep and commit panel (hunt/expedition.js) for the next trip. */
+  // #324 One expedition per trip, kept between visits, so the door commits (and charges) it once.
   mountPrep() {
-    const s = this.career.state, c = MAP_CHOICES.find((m) => m.id === s.map) ?? MAP_CHOICES.find((m) => m.id === 'forest');
+    const { choice: c, tripCents } = this.nextTrip();
     const root = this.el.querySelector('#st-prep');
-    this.expedition = new Expedition({ camp: this.career, loadout: null, mapName: c.name, target: TARGET_BY_MAP[c.id] ?? c.target, tripCents: c.tripCents ?? EXPEDITION.tripCents });
+    if (!this.expedition || (!this.expedition.committed && this.expedition.mapName !== c.name)) this.expedition = new Expedition({ camp: this.career, loadout: null, mapName: c.name, target: TARGET_BY_MAP[c.id] ?? c.target, tripCents });
     this.expedition.mount(root, { onCommit: (r) => {
       if (r.resumed) { this.close(); return; }   // 'Back to the field' after committing: the gym has no field, back to the room
       this.left = `Committed (${r.attemptId}): ${formatCAD(r.charged ?? 0)} paid. In the game this drives you out to ${c.name}; the gym stays here.`;
@@ -254,6 +336,8 @@ export class StationScreens {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.app) { this.openApp(b.dataset.app); return; }
     if (b.dataset.act === 'close-app') { this.app = null; this.render(); return; }
+    if (b.dataset.act === 'pack') { this.packed = packForTrip(this.career.state, `trip:${this.career.state.attemptSeq}`); this.career.save(); this.show('door'); return; }
+    if (b.dataset.act === 'to-shop') { this.show('computer'); this.openApp('shop'); return; }
     if (b.dataset.buy) {
       const r = buy(this.career.ledger, this.career.state, b.dataset.buy);
       this.note = r.ok ? `Bought: ${r.item.name}. Cash now ${formatCAD(r.cash)}.` : `Can't buy: ${r.reason}.`;
