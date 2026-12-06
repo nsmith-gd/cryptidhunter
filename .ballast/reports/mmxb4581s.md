@@ -4,4 +4,4 @@ On a 10-minute walk of the main route with no eating or drinking: "Thirsty" at a
 To test: open `tunnel.html?play` and play for 10 minutes without eating or drinking; the warnings appear under the meters, thirst first. Water is at the painted junction's standpipe, the pump room and the grate tap.
 Assumptions: these are the starting point you named, kept as two numbers in one place so they're quick to retune after the next playtest. The other notes in your verdict (more fear after the collapse, pointing out the flashlight battery) aren't part of this answer and need their own tasks.
 Captures: `.ballast/media/mmxb4581s/`: the minute-by-minute numbers of the 10-minute run (`t320-ten-minute-run.json`), the junction standpipe and the check results.
-PR: (pending)
+PR: https://github.com/nsmith-gd/cryptidhunter/pull/336
