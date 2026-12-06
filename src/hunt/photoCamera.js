@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lightAt, creatureQuality, photoRecord, PHOTO_EVIDENCE, BEAM_PROBLEM } from '../evidence/photoEvidence.js';
+import { lightAt, creatureQuality, photoRecord, PHOTO_EVIDENCE, BEAM_PROBLEM, PHOTO_RANGE } from '../evidence/photoEvidence.js';
 
 // Handheld camera (L0 greybox). Hold right mouse to raise it: the view zooms into a
 // viewfinder. Left-click while raised snaps a photo. The shot is a HIT if a cryptid is inside
@@ -114,12 +114,14 @@ export class PhotoCamera {
     const ctx = this.evidenceContext?.() ?? {};
     const light = lightAt(this.scene, r.subjectPoint, { ambient: ctx.ambient ?? 0.05, nightVision: !!ctx.nightVision });
     const { steadiness } = photoScore(r, this.getShake() + this.lookSpeed / PHOTO.lookBlur);
-    const quality = creatureQuality({ shot: r, light, steadiness, committed: ctx.committed !== false, beamOn: !!ctx.beamOn?.(r) });   // #292
+    const quality = creatureQuality({ shot: r, light, steadiness, committed: ctx.committed !== false, beamOn: !!ctx.beamOn?.(r), rangeRule: !!ctx.rangeRule, fear: ctx.fear ?? 0 });   // #292 #332
     const E = PHOTO_EVIDENCE, size = r.screenSize ?? 0;
     const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
     let key = 'good', text = 'Good frame: shoot';
     if (quality.beamOn) { key = 'beam'; text = BEAM_PROBLEM; }   // #292 first: no other fix helps while it's in your beam
     else if (light < E.darkBelow) { key = 'dark'; text = 'Too dark: it needs light on it'; }
+    else if (ctx.rangeRule && quality.range < PHOTO_RANGE.farBelow) { key = 'far'; text = `Too far, ~${Math.round(r.distance)} m: lure it closer`; }   // #332
+    else if (ctx.rangeRule && quality.shake < PHOTO_RANGE.fear.shakyBelow) { key = 'shaky'; text = 'Too shaky: calm down first'; }   // #332 (fear)
     else if (size < E.smallBelow) {
       // Size on screen falls off with distance: where it would fill smallBelow of the frame.
       // Rounded to 5 m, the target always below where you stand (never "about 15 m, get within ~15 m").
@@ -129,6 +131,7 @@ export class PhotoCamera {
     } else if (steadiness < E.blurBelow) { key = 'blur'; text = 'Hold still: it will blur'; }
     else if (r.visible / Math.max(1, r.samples) < E.coverBelow) { key = 'cover'; text = 'Part of it is hidden: wait for a clear view'; }
     else if (!r.headVisible) { key = 'head'; text = 'Its head is hidden: wait for a clear view'; }
+    else if (ctx.rangeRule && quality.range < 0.8) { key = 'closer'; text = `Good frame, ~${Math.round(r.distance)} m: closer is better`; }   // #332 shoot now, or risk getting nearer
     return { key, text, quality, distance: +r.distance.toFixed(1), light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), screenSize: +size.toFixed(3) };
   }
 
@@ -225,7 +228,7 @@ export class PhotoCamera {
   recordCreature(r, entry) {
     const ctx = this.evidenceContext?.() ?? {};
     const light = lightAt(this.scene, r.subjectPoint, { ambient: ctx.ambient ?? 0.05, nightVision: !!ctx.nightVision });
-    const quality = creatureQuality({ shot: r, light, steadiness: entry.steadiness, committed: ctx.committed !== false, beamOn: !!ctx.beamOn?.(r) });   // #292
+    const quality = creatureQuality({ shot: r, light, steadiness: entry.steadiness, committed: ctx.committed !== false, beamOn: !!ctx.beamOn?.(r), rangeRule: !!ctx.rangeRule, fear: ctx.fear ?? 0 });   // #292 #332
     const time = ctx.time ?? 0;
     // One sighting is one event: frames of the same creature within a short gap document the same event.
     const last = [...this.records].reverse().find((x) => x.kind === 'creature' && x.source.id === r.subjectId);

@@ -1,5 +1,5 @@
 // #322 Fainting: the hard limit in Level 1 (it replaces the slow health drain, so threats never kill you).
-//   terror  fear at 100 starts a countdown (about 4 s): the screen edges close in, the heart pounds, a
+//   terror  fear at 100 starts a countdown (8 s, #331): the screen edges close in, the heart pounds, a
 //           warning says to get into light or back away. Fear back below 90 in that time resets it; while fear
 //           is falling (your torch, a lamp, it breaking off) the countdown holds, so doing the right thing
 //           always saves you; if not, you faint.
@@ -9,7 +9,7 @@
 // Fainting ends the level through the blackout flow (main.js die()). Pure: no DOM, no audio.
 
 export const FAINT = {
-  terror: { at: 99.5, secs: 4, resetBelow: 90 },
+  terror: { at: 99.5, secs: 8, resetBelow: 90 },   // #331 8 s (was 4): the edges close and the heart speeds up over all of it
   leadIn: 5,                 // s of warning before a hunger, thirst or cold faint
   empty: 0.01,               // a reserve at or under this is empty
 };

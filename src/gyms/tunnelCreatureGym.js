@@ -8,8 +8,10 @@ import { gradeOf } from '../evidence/quality.js';
 import { CREATURE_BEHAVIOUR as B } from '../l01/creatureBehaviourTuning.js';
 import { BehaviourDriver } from './creatureBehaviourDriver.js';
 import { SPOOK, lingerRate } from '../l01/creatureSpook.js';
-import { GUARANTEE } from '../l01/tunnelMonster.js';
+import { GUARANTEE, BLUFF, BLUFF_FAST } from '../l01/tunnelMonster.js';
 import { RETREAT } from '../l01/tunnelMonsterRetreat.js';
+import { FAINT } from '../l01/faint.js';
+import { PHOTO_RANGE, farFrom, HELD_BACK } from '../evidence/photoEvidence.js';
 
 const L = window.__l01;
 const { creature, player, camera, fear, photo, TUNNEL_MONSTER: T, flashlight } = L;
@@ -70,6 +72,15 @@ const RETREATS = [   // [key, label]: an angle off straight away from you (deg, 
   ['180', 'Straight away'], ['135', 'Away-left'], ['-135', 'Away-right'], ['90', 'Hard left'], ['-90', 'Hard right'], ['corner', 'Bolt round a corner'], ['drain', 'Bolt for the nearest drain'], ['slink', 'Slink off (walk)'],
 ];
 const RETREAT_SLIDERS = [['lean', 'Lean into turns', 0, 1.6, 0.05], ['launch', 'Speed-up time (s)', 0.1, 1.2, 0.05], ['tailLag', 'Tail lag (s)', 0, 0.8, 0.02]];
+// #331 [key, label, min, max, step] (written into BLUFF, ?threat=fast's copy and the faint table)
+const H331 = [
+  ['holdTime', 'Beam hold before it rears (s)', 0.5, 6, 0.1],
+  ['holdDist', 'Hold works within (m)', 5, 30, 1],
+  ['chargeFear', 'Fear added by a charge that connects', 0, 100, 1],
+  ['faintAbove', 'Faint threshold: fear above this when hit', 0, 100, 1],
+  ['warn', 'Rear-up length (s)', 0.5, 5, 0.1],
+  ['terror', 'Terror countdown at fear 100 (s)', 2, 15, 0.5],
+];
 const SLIDERS = [  // [key, label, min, max, step, table]
   ['stareRange', 'Stare range (m)', 5, 40, 1],
   ['stareFear', 'Fear per second while it stares', 0, 25, 0.5],
@@ -124,9 +135,21 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<label>Window due after (s): <span id="tc-v-dl">${GUARANTEE.deadline}</span><input type="range" id="tc-dl" min="30" max="300" step="5" value="${GUARANTEE.deadline}"></label>` +
   `<label>Grate streetlight strength: <span id="tc-v-gl">${GUARANTEE.grateLight}</span><input type="range" id="tc-gl" min="20" max="300" step="5" value="${GUARANTEE.grateLight}"></label>` +
   `<button id="tc-owed">Start the clock: as if just revealed</button>` +
+  // #331 the light-hold threat: hold time, the hit's fear, the faint threshold (and the terror countdown)
+  `<div class="sec">PHOTO GRADE: DISTANCE AND SHAKE (#332)</div>` +
+  `<label>Distance falloff (m): <span id="tc-v-pr-falloff">${PHOTO_RANGE.falloff}</span><input type="range" id="tc-pr-falloff" min="2" max="20" step="0.5" value="${PHOTO_RANGE.falloff}"></label>` +
+  `<label>Steadiness at fear 100: <span id="tc-v-pr-at100">${PHOTO_RANGE.fear.at100}</span><input type="range" id="tc-pr-at100" min="0.1" max="1" step="0.05" value="${PHOTO_RANGE.fear.at100}"></label>` +
+  `<div class="hint">The top of the panel grades the shot you'd take right now (point the camera at it; no need to raise it). Best within ${PHOTO_RANGE.near} m and calm.</div>` +
+  `<div class="sec">LIGHT-HOLD THREAT (#331)</div>` +
+  H331.map(([k, label, min, max, step]) => `<label>${label}: <span id="tc-v-h-${k}">${k === 'terror' ? FAINT.terror.secs : BLUFF[k]}</span><input type="range" id="tc-h-${k}" min="${min}" max="${max}" step="${step}" value="${k === 'terror' ? FAINT.terror.secs : BLUFF[k]}"></label>`).join('') +
+  `<button id="tc-hold10">You 10 m from it, charges open</button><button id="tc-fear20">Fear 20</button><button id="tc-fear70">Fear 70</button><button id="tc-fear100">Fear 100</button>` +
+  `<div class="hint">Hold the flashlight on it (F) from up to ${BLUFF.holdDist} m: the hold timer fills, it rears up (about 2 s), then charges. Back off or kill the flashlight while it rears and it breaks off. A hit adds the charge fear; if your fear was above the faint threshold when it hits, you faint.</div>` +
   `<div class="ro" id="tc-ro"></div>` +
-  `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off during the rear-up. #299 the light rule: after the reveal, hold your beam on it inside 10 m past its flinch and it rears up; turn the flashlight off (or back off) and it slinks away, keep the beam on it and it charges. The warn line above shows the timings.</div><div class="hint">Spook (#227): sneak up crouched with the flashlight off or low and it stays (watch the clock slow); sprint, splash or knock the junk in the lamp pools and the bar fills until it runs, in sight, scrambling. Corner it in a dead end and it rears up instead. It never blinks out.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the flashlight off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
+  `<div class="hint">Stalk follows the real rule: it only keeps following while you are out of the lamp light, so walk into the dark first. The game pauses while the mouse is free: press a button, then click the game, or press keys 1 to 8 while you play. Forced behaviours start at once; a forced swipe always lands (if off cooldown) so you can test the floor. Planned charges can be avoided: back off during the rear-up. #331 the light rule: after the reveal, hold your beam on it for about 2.5 s from up to 15 m and it rears up; turn the flashlight off (or back off) and it slinks away, keep the beam on it and it charges. The warn line above shows the timings.</div><div class="hint">Spook (#227): sneak up crouched with the flashlight off or low and it stays (watch the clock slow); sprint, splash or knock the junk in the lamp pools and the bar fills until it runs, in sight, scrambling. Corner it in a dead end and it rears up instead. It never blinks out.</div><div class="hint">Try: let it stare (fear climbs, you hear it on one side), turn to find it. Then stand still in the lamp light with the flashlight off (F) for a few seconds: it comes to the edge of the light. Raise the camera (right mouse) and shoot.</div>`;
 document.body.append(panel);
+// #331 the light-hold readout sits at the top of the panel
+const h331 = document.createElement('div'); h331.className = 'ro'; h331.id = 'tc-h331';
+panel.insertBefore(h331, panel.children[2]);
 // #202: the buttons and the live readout first (watch it follow as you press), the sliders below.
 { const secs = panel.querySelectorAll('.sec'), forceSec = secs[2], first = secs[0];
   const moving = []; for (let n = forceSec; n && !(n.classList?.contains('ro')); n = n.nextSibling) moving.push(n);
@@ -140,6 +163,30 @@ for (const [k, , , , , tb = T] of SLIDERS) {
     if (k === 'stalkDistance' && T.stalk) { const w = T.stalk.follow[1] - T.stalk.follow[0]; T.stalk.follow = [tb[k], tb[k] + w]; }   // #198's real stalk: nearest distance
     panel.querySelector(`#tc-v-${k}`).textContent = inp.value; });
 }
+for (const [k] of H331) {
+  const inp = panel.querySelector(`#tc-h-${k}`);
+  inp.addEventListener('input', () => { const v = Number(inp.value);
+    if (k === 'terror') FAINT.terror.secs = v; else { BLUFF[k] = v; BLUFF_FAST[k] = v; if (ai.bluff) ai.bluff[k] = v; if (k === 'warn') { BLUFF.warnFirst = v; BLUFF_FAST.warnFirst = v; if (ai.bluff) ai.bluff.warnFirst = v; } }
+    panel.querySelector(`#tc-v-h-${k}`).textContent = inp.value; });
+}
+for (const [id, set] of [['falloff', (v) => { PHOTO_RANGE.falloff = v; }], ['at100', (v) => { PHOTO_RANGE.fear.at100 = v; }]]) {
+  const inp = panel.querySelector(`#tc-pr-${id}`); inp.addEventListener('input', () => { set(Number(inp.value)); panel.querySelector(`#tc-v-pr-${id}`).textContent = inp.value; });
+}
+for (const [id, v] of [['fear20', 20], ['fear70', 70], ['fear100', 100]]) panel.querySelector(`#tc-${id}`).onclick = () => { fear.value = v; };
+// #331 Charges open (as if the reveal was long ago); it out at a vantage, lingering; you 10 m off with a clear line, facing it.
+panel.querySelector('#tc-hold10').onclick = () => {
+  creature.respawnAtVantage({ creep: false });
+  Object.assign(ai, { revealed: true, revealedAt: ai.clock - 999, bluffEndAt: -1e9, beamHeld: 0, lastSwipeAt: ai.clock });
+  const m = ai.agent; let me = null;
+  for (const r of [10, 9.5, 10.5, 9, 11, 8.5, 11.5]) for (let k = 0; k < 36 && !me; k++) { const a = (k / 36) * Math.PI * 2, x = m.x + Math.cos(a) * r, z = m.z + Math.sin(a) * r; if (creature.grid.isWalkable(x, z) && ai.perception.clearLine(m.x, m.z, { x, y: 0, z })) me = { x, z }; }
+  if (!me) { L.toast('No spot 10 m from it with a clear view: press it again.', 3); return; }
+  ai.mesh.position.set(m.x, 0, m.z); ai.mesh.visible = true;
+  player.position.set(me.x, 0, me.z); player.velocity?.set(0, 0, 0);
+  player.yaw = Math.atan2(-(m.x - me.x), -(m.z - me.z)); player.pitch = -0.05;
+  ai.setState('linger', 'gym: 10 m from you'); ai.lingerLeft = 60;
+  if (ai.spook) ai.spook.level = 0;
+  L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-hold-10m', distance: +Math.hypot(m.x - me.x, m.z - me.z).toFixed(1) });
+};
 // #288 sliders and the "as if just revealed" clock.
 const g288 = (id, fn) => { const inp = panel.querySelector(`#tc-${id}`); inp.addEventListener('input', () => { fn(Number(inp.value)); panel.querySelector(`#tc-v-${id}`).textContent = inp.value; }); };
 g288('wr', (v) => { GUARANTEE.windowRange = [GUARANTEE.windowRange[0], v]; });
@@ -316,17 +363,37 @@ const carefulWhy = () => {   // #293 what counts: torch off or low, and still or
 };
 // #299 The light rule: when charges open (from the reveal), the warning now, and how the last one went (s from rear-up).
 const warnLine = () => {
-  const since = ai.revealed && ai.revealedAt != null ? ai.clock - ai.revealedAt : null, open = Math.max(B.afterReveal, B.noChargeBefore ?? 0);
+  const since = ai.revealed && ai.revealedAt != null ? ai.clock - ai.revealedAt : null, open = Math.max((ai.bluff ?? BLUFF).afterReveal, (ai.bluff ?? BLUFF).noChargeBefore ?? 0);
   const gate = since == null ? 'not revealed yet' : since < open ? `charges open in ${(open - since).toFixed(0)} s` : 'charges open';
   if (ai.state === 'warn') return `${gate} · REARING (${ai.warnTrigger}) ${Math.max(0, ai.warnLeft).toFixed(1)} s left · beam ${(ai.perception.beamLevel ?? 0) > 0 ? 'on it' : 'off'}`;
   const ev = ai.events ?? [], w = ev.map((e) => e.type).lastIndexOf('bluff-warning');
-  if (w < 0) return `${gate} · beam on it inside ${B.beamWarnDist} m past the flinch, or corner it`;
+  if (w < 0) return `${gate} · hold your beam on it inside ${(ai.bluff ?? BLUFF).holdDist} m for ${(ai.bluff ?? BLUFF).holdTime} s, or corner it`;
   const after = ev.slice(w + 1).find((e) => e.type === 'bluff-charge' || e.type === 'bluff-broken');
   return `${gate} · last: ${ev[w].trigger ?? '?'} at ${ev[w].t.toFixed(1)} s -> ${after ? (after.type === 'bluff-charge' ? `charged after ${after.warned ?? '?'} s` : `${after.why} after ${after.after ?? '?'} s`) : 'still rearing'}`;
 };
+// #332 the shot you'd take right now, graded live (photo.liveCheck: the same numbers the shutter uses)
+const pct = (v) => (v == null ? '-' : String(Math.round(v * 100)).padStart(3));
+function gradeNow() {
+  let r = null; try { r = photo.liveCheck(); } catch { r = null; }
+  if (!r) return `<span class="yes">PHOTO GRADE (#332)</span>\n  (point the camera at it: not in frame)\n`;
+  const q = r.quality, g = gradeOf(q.Q), h = q.heldBack?.[0], hb = h ? (typeof HELD_BACK[h.factor] === 'function' ? HELD_BACK[h.factor](q.distance) : HELD_BACK[h.factor]) : 'nothing';
+  return `<span class="yes">PHOTO GRADE (#332)</span>\n` +
+    `  distance      ${r.distance} m · factor ${pct(q.range)}% (too far past ${farFrom()} m)\n` +
+    `  fear          ${Math.round(fear.value)} · steadiness ${pct(q.shake)}% · hands ${pct(r.steadiness)}%\n` +
+    `  light ${pct(r.light)}%  C ${pct(q.C)} I ${pct(q.I)} K ${pct(q.K)} P ${pct(q.P)} -> base ${q.base}\n` +
+    `  grade         ${q.base} x ${(q.range ?? 1).toFixed(2)} x ${(q.shake ?? 1).toFixed(2)} = <b>${q.Q} ${g.name}</b>${q.diagnostic ? ' · head clear' : ' · head NOT clear'}${g.grade >= 2 && q.diagnostic ? ' · clears the level' : ''}\n` +
+    `  viewfinder    ${r.text}\n  held back by  ${hb}\n`;
+}
+const holdBar = () => '[' + '#'.repeat(Math.round(Math.min(1, (ai.beamHeld ?? 0) / (ai.bluff ?? BLUFF).holdTime) * 10)).padEnd(10, '.') + ']';
 const spookBar = (v) => '[' + '#'.repeat(Math.round(v * 10)).padEnd(10, '.') + ']';
 function render() {
   const d = ai.playerDistance;
+  h331.innerHTML = gradeNow() + `distance        ${Number.isFinite(d) ? d.toFixed(1) + ' m' : '-'} · fear ${Math.round(fear.value)}\n` +
+    `<span class="yes">LIGHT HOLD (#331)</span>\n` +
+    `  beam hold     ${holdBar()} ${(ai.beamHeld ?? 0).toFixed(1)} / ${(ai.bluff ?? BLUFF).holdTime} s${(ai.perception.beamLevel ?? 0) > 0 ? ' · beam ON it' : ''}${Number.isFinite(d) && d > (ai.bluff ?? BLUFF).holdDist ? ` · too far (> ${(ai.bluff ?? BLUFF).holdDist} m)` : ''}\n` +
+    `  threat        ${ai.state === 'warn' ? `REARING ${Math.max(0, ai.warnLeft).toFixed(1)} s` : ai.state === 'charge' ? 'CHARGING' : ai.state === 'swipe' ? 'SWIPING' : ai.clock - (ai.bluffEndAt ?? -1e9) < (ai.bluff ?? BLUFF).holdCooldown ? `cooling off ${((ai.bluff ?? BLUFF).holdCooldown - (ai.clock - ai.bluffEndAt)).toFixed(1)} s` : 'calm'}\n` +
+    `  last hit      ${L.lastHit ? `fear ${L.lastHit.before} -> ${L.lastHit.after}${L.lastHit.fainted ? ' FAINTED (was above ' + (ai.bluff ?? BLUFF).faintAbove + ')' : ''} at ${L.lastHit.at} s` : 'none yet'}\n` +
+    `  rule          +${(ai.bluff ?? BLUFF).chargeFear} fear per hit · faint if above ${(ai.bluff ?? BLUFF).faintAbove} · terror ${FAINT.terror.secs} s${L.faintState?.warning?.cause === 'terror' ? ` · COUNTDOWN ${L.faintState.warning.left.toFixed(1)} s` : ''}\n`;
   const a = drv.active;
   const next = drv.auto ? `${drv.next.kind}${drv.next.variant ? ` (${drv.next.variant})` : ''} in ${Math.max(0, drv.nextIn).toFixed(1)} s` : 'plan off';
   ro.innerHTML = `creature state  ${creature.preview ? `pose: ${creature.preview.state}` : a ? `${a.kind}: ${a.phase}` : ai.state}${ai.mesh.visible ? '' : ' (hidden)'}\n` +

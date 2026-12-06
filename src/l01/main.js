@@ -72,7 +72,7 @@ import { continueGate } from '../save/careerSummary.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
-import { lightAt, clueQuality, photoRecord, PHOTO_EVIDENCE } from '../evidence/photoEvidence.js';   // #289 clue photos
+import { lightAt, clueQuality, photoRecord, PHOTO_EVIDENCE, HELD_BACK } from '../evidence/photoEvidence.js';   // #289 clue photos
 import { clueView } from '../evidence/evidence.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { backToMenuLink } from '../menu.js';   // #111
@@ -489,6 +489,9 @@ const scares = new ScareEvents({ scene, creature, grid: layout.grid, player, cam
 // #292 The photo rule: your torch beam is on the creature when the torch's cone reaches its body (its centre,
 // within the beam's 30 m, nothing in between). Then it squints and turns away and the photo caps at grade 1.
 const _bp = new THREE.Vector3(), _bt = new THREE.Vector3(), _bq = new THREE.Vector3();
+/** #331 Your beam held on it while you look at it, and its rear-up, charge and swipe, are the light-hold threat's:
+ *  the stare and its closeness don't also push fear up then (a first charge taken at low fear is the +50, not a faint). */
+function threatOwnsFear() { return (beamOnCreature() && creature.inView) || ['warn', 'charge', 'swipe'].includes(creature.ai.state); }
 function beamOnCreature(point = null) {
   const L = flashlight.light, m = creature.ai.mesh;
   if (!flashlight.lit || !m.visible) return false;
@@ -502,7 +505,7 @@ function beamOnCreature(point = null) {
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12, liveCheck: true,   // #287 the live line
-  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01', beamOn: (r) => beamOnCreature(r.subjectPoint) }),   // #292 the photo rule
+  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01', beamOn: (r) => beamOnCreature(r.subjectPoint), rangeRule: true, fear: fear.value }),   // #292 the photo rule; #332 distance and fear shake count
   onPhoto: (r) => {
     log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
     if (!r.subject) clueShot();   // #289 a photo of one of the signs on the main route
@@ -515,19 +518,21 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
     }
     // #287 A shot that clears the level: grade 2+ with its head and eyes readable (the debrief's own rule).
     const rec = r.subject && photo.records.filter((x) => x.kind === 'creature').at(-1), g = rec && gradeOf(rec.quality.Q);
-    if (g && g.grade >= 2 && !levelPhotoDone) {
-      if (rec.quality.diagnostic) {
-        levelPhotoDone = true;
-        toast(`That's the shot. Grade: ${g.name}, its head and eyes are clear. This photo clears the level: now find the way out.`, 7, 4);
-        log('level-photo', { grade: g.grade, gradeName: g.name, Q: rec.quality.Q });
-      } else {
-        const q = rec.quality, missing = !q.problems.length ? 'its head and eyes aren\'t clear enough to say what it is'
-          : q.problems.some((x) => /^Too dark/.test(x)) ? 'its head is too dark to make out: get light on it'
-          : q.problems.some((x) => /^Too small/.test(x)) ? 'it\'s too small in the frame to make out its head: get closer'
-          : 'its head isn\'t in the shot';
-        toast(`Grade: ${g.name}, but ${missing}. This one doesn't clear the level: get its head and eyes clear.`, 6, 3);
-      }
+    if (g && g.grade >= 2 && rec.quality.diagnostic) {
+      const first = !levelPhotoDone; levelPhotoDone = true;
+      toast(`Grade: ${g.name}, its head and eyes are clear. That's the shot that clears the level.${first ? ' Now find the way out.' : ''}${g.grade < 4 ? clearedHint(rec.quality) : ''}`, 7, 4);
+      if (first) log('level-photo', { grade: g.grade, gradeName: g.name, Q: rec.quality.Q, distance: rec.quality.distance, fear: rec.quality.fear });
+    } else if (g && g.grade >= 2) {
+      const q = rec.quality, missing = !q.problems.length ? 'its head and eyes aren\'t clear enough to say what it is'
+        : q.problems.some((x) => /^Too dark/.test(x)) ? 'its head is too dark to make out: get light on it'
+        : q.problems.some((x) => /^Too small/.test(x)) ? 'it\'s too small in the frame to make out its head: get closer'
+        : 'its head isn\'t in the shot';
+      toast(`Grade: ${g.name}, but ${missing}. This one doesn't clear the level: get its head and eyes clear.`, 6, 3);
+    } else if (g) {   // #332 grade 0-1: say what held it back most
+      const why = heldBackLine(rec.quality);
+      toast(`Grade: ${g.name}.${why ? ` Held back by: ${why}.` : ''} It takes Suggestive or better, head and eyes clear, to clear the level.`, 6, 3);
     }
+    if (rec) log('photo-grade', { grade: g.grade, Q: rec.quality.Q, base: rec.quality.base, distance: rec.quality.distance, range: rec.quality.range, fear: rec.quality.fear, shake: rec.quality.shake, heldBack: rec.quality.heldBack?.[0]?.factor ?? null });
     checkpoint('photo');   // #194: the frame and its evidence record go into the open attempt
   } });
 // #220 Hand gear, painted to the look: the photo camera in the left hand, the torch in the right (its lens
@@ -554,6 +559,12 @@ Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', t
 document.body.append(photoHintEl);
 let photoHintLeft = 0;
 let levelPhotoDone = false;   // #287 a photo that clears the level is on the roll
+/** #332 The factor that cost a creature photo most grade points, in plain words (or null). */
+function clearedHint(q) {   // #332 a shot that clears the level but could grade higher: what would raise it
+  const h = q?.heldBack?.[0]; if (!h || h.points < 5) return '';
+  return h.factor === 'far' ? ` (Closer would grade higher: it was ~${Math.round(q.distance)} m off.)` : ` (Held back by: ${heldBackLine(q)}.)`;
+}
+function heldBackLine(q) { const h = q?.heldBack?.[0]; if (!h) return null; const t = HELD_BACK[h.factor]; return typeof t === 'function' ? t(q.distance ?? 0) : t ?? null; }
 function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
 
 // ---- #200 the bluff charge: warning, charge, swipe ---------------------------------------------------
@@ -563,36 +574,42 @@ let warnedOnce = false;
 let warnRamp = null, warnFromFear = 0, hitHold = null;   // #323 also: your fear when it reared up; the brink after the hit   // #323 the rear-up's fear climb: where it started and how fast it rises   // #299 the light rule is taught on the first warning
 function onBluff(type, data) {
   if (type === 'bluff-warning') {
-    audio.warn();   // #266 a low breath and a grunt, not a hiss
-    warnFromFear = fear.value;
-    warnRamp = { from: fear.value, rate: (BLUFF.warnFearCap - fear.value) / Math.max(0.5, data.seconds) };   // #323
+    audio.warn();   // #266 a low breath and a grunt
+    if (data.trigger === 'your light') audio.hiss();   // #331 the director's rule: held in your beam it rears up with a hiss
+    warnFromFear = fear.value;   // #331 (the #323 fear climb during the rear-up is gone: the hit itself is the +50)
     fearAudio.startle();   // #301 your heart jumps
     const secs = Math.max(2, data.seconds + 0.5);
     if (!warnedOnce) {   // locked: the lesson stays readable. #323 and it goes in the field notes (Tab)
       warnedOnce = true;
-      toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} It hates the light up close. Kill your flashlight or back off. Stand your ground and it charges. For the photo, lure it into a lamp you control.`, Math.max(6, secs + 2.5), 2.5);
-      sightNotes.push(`${fmtTime(simTime)} · Light on it up close makes it rear up; stand there and it charges. Back off or kill the flashlight. Get the photo by luring it into a lamp you control (the breakers).`); if (sightNotes.length > 6) sightNotes.shift();
+      toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} It hates a beam held on it. Kill your flashlight or back off. Stand your ground and it charges. For the photo, lure it into a lamp you control.`, Math.max(6, secs + 2.5), 2.5);
+      sightNotes.push(`${fmtTime(simTime)} · Hold your beam on it a couple of seconds and it rears up; stand there and it charges. Back off or kill the flashlight. Get the photo by luring it into a lamp you control (the breakers).`); if (sightNotes.length > 6) sightNotes.shift();
     }
     else toast(`${WARN_LINES[data.trigger] ?? WARN_LINES.dark} ${data.trigger === 'your light' ? 'Kill your flashlight or back off.' : 'Back off.'}`, secs);
   }
   if (type === 'bluff-broken') { fear.value = Math.max(0, fear.value - BLUFF.brokenRelief); fear.lastReason = 'it broke off'; }   // #323 your fear starts to settle
   if (type === 'bluff-broken') toast(data.why === 'into the lamp' ? 'You step back into the lamplight, flashlight off. It sinks down and slinks off into the dark.' : data.why === 'light off' ? 'Your light goes out. It sinks down and slinks off into the dark.' : data.why === 'too soon to charge' ? 'It holds its ground a moment longer, then slinks off past you.' : 'You back off. It drops down and slinks off into the dark.', 3);
-  if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); fear.scare(8, 'it charges you'); toast('It charges!', 1.5); }   // #323 the big jolt is when it connects
-  if (type === 'bluff-pulled-up') chargeConnects('it charged you');
+  if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); toast('It charges!', 1.5); }   // #331 the jump is when it connects
+  if (type === 'bluff-pulled-up' && data.connected === false) { toast('It skids up short, well clear of you, and wheels away.', 2.5); return; }   // #331 you got out of its way
+  if (type === 'bluff-pulled-up' && chargeConnects('it charged you')) return;
   if (type === 'bluff-pulled-up') {   // #299 it pulls up short: a jolt, and the torch knocked out of your hand for a few seconds
     shake = Math.max(shake, 1.0); knockTorch();
-    toast('It slams up an arm\'s length short and roars in your face. Your flashlight goes dark and your head swims: you\'re close to fainting. Next time, back off.', 4.5, 2.5);   // over the field note
+    toast(`It slams up an arm's length short and roars in your face. Your flashlight goes dark and your heart hammers. ${fear.value > bluffTune().faintAbove ? 'Take another one this shaken and you\'ll faint. ' : ''}Next time, back off or kill your light.`, 4.5, 2.5);   // over the field note
   }
   if (type === 'swipe') swipeHit();
 }
-/** #323 You stood your ground and the charge connects: fear to at least BLUFF.connectFear (about 96), and all the
- *  way to 100 if you were already near the edge: the fear faint. */
+/** #331 The charge connects: fear +BLUFF.chargeFear (50). If you were already above BLUFF.faintAbove (60), you faint
+ *  on the spot. Returns true when you fainted. (The guaranteed photo windows stay owed either way.) */
+const bluffTune = () => creature.ai.bluff ?? BLUFF;
+let lastHit = null;   // #331 for the gym: fear before and after the last hit
 function chargeConnects(why) {
-  const before = fear.value, edge = warnFromFear >= BLUFF.faintEdge;   // already terrified when it reared up: over the edge
-  fear.value = edge ? 100 : BLUFF.connectFear;
-  hitHold = { value: fear.value, left: BLUFF.hitHold };   // a moment on the brink before anything else moves it
+  const T = bluffTune(), before = fear.value, out = before > T.faintAbove;
+  fear.value = out ? 100 : Math.min(100, before + T.chargeFear);
+  hitHold = { value: fear.value, left: BLUFF.hitHold };   // a moment at the new level before anything else moves it
   fear.lastReason = why;
-  log('bluff-connect', { why, before: Math.round(before), after: Math.round(fear.value), rearedUpAt: Math.round(warnFromFear) });
+  lastHit = { why, before: Math.round(before), after: Math.round(fear.value), fainted: out, at: +simTime.toFixed(1) };
+  log('bluff-connect', { why, before: Math.round(before), after: Math.round(fear.value), rearedUpAt: Math.round(warnFromFear), fainted: out });
+  if (out) { die('charged'); return true; }
+  return false;
 }
 // #299 What you see when it rears up, by what set it off.
 const WARN_LINES = {
@@ -612,7 +629,7 @@ function swipeHit() {
   // Never below BLUFF.healthFloor from the creature (if you're already lower, it costs nothing).
   const before = health;
   health = Math.max(Math.min(health, BLUFF.healthFloor), health - BLUFF.swipeDamage);
-  audio.thud(); shake = Math.max(shake, 1.1); chargeConnects('it swiped you');
+  audio.thud(); shake = Math.max(shake, 1.1); if (chargeConnects('it swiped you')) return;
   // The torch is knocked off for a few seconds.
   knockTorch();
   // One food item out of the pack, onto the floor at your feet.
@@ -667,7 +684,7 @@ const refreshPools = (dt) => { if ((poolsAge += dt) >= 0.5) { poolsAge = 0; LIGH
 let nerves = { mul: 1, frayed: 0, reason: '' };   // #321 (set each sim step from hunger and thirst)
 // #322 fainting
 const faint = new Faint();
-let faintState = { warning: null, progress: 0, fainted: null }, faintWarned = null;
+let faintState = { warning: null, progress: 0, fainted: null }, faintWarned = null, terrorStarted = false;
 const faintFixes = () => ({
   hunger: nutrition.foodLeft ? 'Eat something now (Z).' : 'Find food: the lockers, the pump room.',
   thirst: (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink now (Q).' : 'Drink at a standpipe (E): the painted junction or the pump room.',
@@ -676,7 +693,7 @@ const faintFixes = () => ({
 const faintEl = document.createElement('div'); faintEl.id = 'l01-faint';   // #322 the edges closing in
 faintEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;z-index:4'; document.body.append(faintEl);
 const fear = new Fear({ scene, player, flashlight, camera, safeZone: null,
-  getThreats: () => (creature.watching ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
+  getThreats: () => (creature.watching && !threatOwnsFear() ? [{ id: 'tunnel-creature', x: creature.mesh.position.x, z: creature.mesh.position.z, state: creature.state }] : []) });
 
 // #224 Reduced shake from the same settings (see #223's block above): no fear sway on screen, and the
 // hits' camera jolt cut to a fifth. The photo camera rests at the chosen field of view. (#267: the
@@ -1118,6 +1135,7 @@ function openCamp(freeRetry) {
 }
 // Blackout causes (#169): the end screen names what did it.
 const BLACKOUT = {   // #322 you faint (the level ends): the screen names the cause
+  charged: { career: 'fainted when it charged', log: 'charged (it connected above the faint threshold)', head: 'YOU FAINTED: it charged you while you were terrified', line: 'It hit you at a dead run while your heart was already hammering. The tunnel tipped over and went black.' },   // #331
   terror: { career: 'fainted from terror', log: 'terror (fear held at its peak)', line: 'Your heart hammered, the edges went black, and your legs folded under you.' },
   cold: { career: 'hypothermia', log: 'cold (body temperature critical)', line: 'The cold took everything you had. You sank down against the wall and the dark closed in.' },
   hunger: { career: 'starvation', log: 'hunger (no food left in you)', line: 'You ran out of food. Your legs gave out in the dark.' },
@@ -1134,7 +1152,7 @@ function die(cause = 'cold') {
   log('death', { cause: B.log, tutorialRetry: r?.tutorialRetry });
   document.exitPointerLock?.();
   endScreen.classList.remove('l01-desk');   // #307 the desk is only for the results
-  endScreen.innerHTML = `<div><b class="t">YOU FAINTED</b><br><i>${B.line}</i><br>Cause: ${BLACKOUT[cause] ? cause : 'cold'}.<br><br>` +
+  endScreen.innerHTML = `<div><b class="t">${B.head ?? 'YOU FAINTED'}</b><br><i>${B.line}</i><br>Cause: ${BLACKOUT[cause] ? cause : 'cold'}.<br><br>` +
     (r?.tutorialRetry ? `This is the tutorial: you'll start again at the tunnel entry with the same kit.<br>No extra trip fee. Cash: ${formatCAD(career.ledger.cash)}.` : `The attempt is over. Cash: ${formatCAD(career.ledger.cash)}.`) +
     `<br><br><b id="l01-retry" style="cursor:pointer">Click to go back down</b></div>`;
   endScreen.classList.remove('hidden');
@@ -1383,7 +1401,9 @@ function simulate(dt) {
   nerves = nervesFor(nutrition.energy, hydration.value);   // #321 hungry or thirsty: every rise is bigger
   fear.riseMul = nerves.mul;
   fear.update(dt);
-  if (creature.watching) {   // #189 the stare, on top of the light rule
+  // #331 Your beam held on it while you look at it (and its rear-up and charge) is the light-hold threat's business:
+  // the stare doesn't also climb then, so a first charge taken at low fear is the +50 and not a faint.
+  if (creature.watching && !threatOwnsFear()) {   // #189 the stare, on top of the light rule
     fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.stareFear * nerves.mul * dt);
     if (!fear.reasons.includes('it watches you')) fear.reasons.push('it watches you');
   }
@@ -1391,22 +1411,16 @@ function simulate(dt) {
     fear.value = Math.min(100, fear.value + TUNNEL_MONSTER.closeFear * nerves.mul * dt);
     if (!fear.reasons.includes('it is right there')) fear.reasons.push('it is right there');
   }
-  // #323 Standing your ground while it rears up: fear climbs steadily the whole warning (at least warnFear a second,
-  // faster with your beam on it) and tops out just under the edge when it charges; the hit is what takes you over.
-  if ((creature.ai.state === 'warn' || creature.ai.state === 'charge') && warnRamp) {   // (through the rush too: the hit is the jump)
-    const cap = Math.max(BLUFF.warnFearCap, warnRamp.from), rate = Math.max(BLUFF.warnFear * (flashlight.on ? BLUFF.warnBeamMul : 1), warnRamp.rate);
-    const base = warnRamp.last ?? fear0;   // the climb owns fear for the warning: nothing else moves it meanwhile
-    fear.value = base >= cap ? base : Math.min(cap, base + rate * dt);
-    warnRamp.last = fear.value;
-    fear.lastReason = 'it rears up at you';
-  } else warnRamp = null;
+  // #331 (#323's steady fear climb during the rear-up is gone: the charge connecting is the +50.)
   if (hitHold && (hitHold.left -= dt) > 0) fear.value = Math.min(fear.value, hitHold.value); else hitHold = null;   // #323 held on the brink
   if (nerves.reason && fear.value > fear0 && !fear.reasons.includes(nerves.reason)) fear.reasons.push(nerves.reason);   // #321 named while it's pushing fear up
   // #322 Fainting: fear held at 100, or hunger, thirst or body heat at the bottom (after a warning that names the fix).
   faintState = faint.update(dt, { fear: fear.value, easing: fear.value < fear0 - 1e-6, hunger: nutrition.energy, thirst: hydration.value, cold: thermo.core <= EXPOSURE.atCore, fixes: faintFixes() });
   { const c = faintState.warning?.cause ?? null;
     if (c !== faintWarned) { if (c) log('faint-warning', { cause: c, fear: Math.round(fear.value), hunger: Math.round(nutrition.energy), thirst: Math.round(hydration.value), core: +thermo.core.toFixed(2) }); else if (faintWarned) log('faint-averted', { cause: faintWarned }); faintWarned = c; }
-    if (c === 'terror') fearAudio.startle();   // the heart pounds for the whole countdown
+    if (c === 'terror' && faintWarned === c && !terrorStarted) { terrorStarted = true; fearAudio.startle(); }   // #331 the heart jumps once...
+    if (c !== 'terror') terrorStarted = false;
+    fearAudio.terror = c === 'terror' ? faintState.progress : 0;   // ...then speeds up over the whole 8 s
   }
   if (faintState.fainted) { die(faintState.fainted); return; }
   if (creature.watching !== wasWatched) { wasWatched = creature.watching; log(wasWatched ? 'creature-watching' : 'creature-watch-ended', { distance: +creature.ai.playerDistance.toFixed(1), inView: creature.inView }); }
@@ -1643,6 +1657,6 @@ function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); retu
 // Test / gym hooks.
 window.__l01 = { L01_PACE, makeInteractionSounds, batteries, foundBatteries, get tipNotes() { return tipNotes; }, renderNotes, get collapseEase() { return collapseEase; }, faint, get faintState() { return faintState; }, get nerves() { return nerves; }, fearAudio, revealStaging, get profiler() { return profiler; }, workMeter, beatLights, builds, dripSources, routeDetail, presence, captions, kick, gust, titleBed, warmup: warm, airDust, puddles, perf, fauna, livedIn, fx, areaSounds, DEBRIS_ITEMS, teacher, roomFor, TEACH126, packState, packLitres: () => packLitres(packState()), foundPlaces, LAMP_POOLS, lampRow, highlight, foodProps, settings, clueTrail, tension, TENSION, footsteps, FOOTSTEP_CUES, voice, sound, ambience, audio, atmosphere, placeLookCamera: (n) => placeLookCamera(n, { camera, player }), TUNNEL_LOOK_CAMERAS, collapseNow: () => { if (!collapsed) { collapsed = true; map.collapse(); } }, scares, look, sewerAmbient, sewerKey, sewerLightsR2, exitTrail, hydration, water, THREE, scene, camera, renderer, player, input, flashlight, thermo, nutrition, map, layout, layoutAudit, career, creature, photo, trace, sim, pack, seed,
   deprivation, get health() { return health; }, set health(v) { health = v; }, get simTime() { return simTime; }, get collapsed() { return collapsed; }, get ended() { return ended; },
-  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get warnRamp() { return warnRamp; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
+  beatLights, fear, get LIGHT_POOLS() { return LIGHT_POOLS; }, get inPool() { return inPool; }, TUNNEL_MONSTER, toast, RULE_TOAST, CREATURE_GYM, get target() { return target; }, exposed, interact, escape, blackout: (cause = 'cold') => die(cause), exportTrace, resetGym, entry, kitFromHome, openCamp, get campScreen() { return campScreen; }, get campRoom() { return campRoom; }, get debrief() { return debrief; }, get warnRamp() { return warnRamp; }, get lastHit() { return lastHit; }, get overlayStage() { return overlayStage; }, get premiseCard() { return premiseCard; }, checkpoint, get restored() { return restored; }, get resumedAt() { return resumedAt; }, get crashed() { return crashed; }, BLUFF, dropped, get torchKnock() { return torchKnock; }, audio };
 window.__l01.headBob = headBob;   // #239
 

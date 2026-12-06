@@ -1,0 +1,239 @@
+{
+ "results": [
+  {
+   "name": "A: beam held from ~10 m: after ~2.5 s it stops, faces you and rears up",
+   "ok": true,
+   "s": {
+    "setup": {
+     "vantage": "gym-spot",
+     "dist": 10
+    },
+    "ftrace": [
+     [
+      14,
+      "lamplight"
+     ],
+     [
+      12,
+      "lamplight"
+     ],
+     [
+      11,
+      "lamplight"
+     ],
+     [
+      10,
+      "lamplight"
+     ],
+     [
+      8,
+      "lamplight"
+     ]
+    ],
+    "t": 2.52,
+    "state": "warn",
+    "held": {
+     "t": 3.05,
+     "type": "light-held",
+     "seconds": 2.5,
+     "distance": 10,
+     "was": "flinch"
+    },
+    "warn": {
+     "t": 3.05,
+     "type": "bluff-warning",
+     "trigger": "your light",
+     "distance": 10,
+     "seconds": 2,
+     "ignoredBefore": 0
+    },
+    "dist": 10,
+    "toast": "Your beam is full in its face. It rears up, breathing hard, eyes blazing. It hates a beam held on it. Kill your flashlight or back off. Stand your ground and it charges. For the photo, lure it into a lamp you control."
+   }
+  },
+  {
+   "name": "A: about 2 s of rear-up, then it charges",
+   "ok": true,
+   "s": {
+    "rearUp": 2.02,
+    "state": "charge",
+    "ftrace": [
+     [
+      14,
+      "lamplight"
+     ],
+     [
+      12,
+      "lamplight"
+     ],
+     [
+      11,
+      "lamplight"
+     ],
+     [
+      10,
+      "lamplight"
+     ],
+     [
+      8,
+      "lamplight"
+     ],
+     [
+      7,
+      "lamplight"
+     ],
+     [
+      6,
+      "lamplight"
+     ],
+     [
+      4,
+      "lamplight"
+     ],
+     [
+      3,
+      "lamplight"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "B: at low fear the charge connects: the bar jumps by 50, no faint",
+   "ok": true,
+   "s": {
+    "hit": {
+     "why": "it charged you",
+     "before": 0,
+     "after": 50,
+     "fainted": false,
+     "at": 6.9
+    },
+    "fear": 50,
+    "ended": false
+   }
+  },
+  {
+   "name": "C: back off during the rear-up: it breaks off, no charge",
+   "ok": true,
+   "s": {
+    "state": "warn",
+    "charges": 1,
+    "moved": true,
+    "broken": {
+     "t": 9.63,
+     "type": "bluff-broken",
+     "why": "you backed away",
+     "distance": 12.5,
+     "heeded": 1,
+     "after": 0
+    },
+    "newCharges": 0
+   }
+  },
+  {
+   "name": "D: flashlight off during the rear-up: it breaks off, no charge",
+   "ok": true,
+   "s": {
+    "st": "warn",
+    "broken": {
+     "t": 14.72,
+     "type": "bluff-broken",
+     "why": "light off",
+     "distance": 10,
+     "heeded": 2,
+     "after": 0.5
+    },
+    "newCharges": 0
+   }
+  },
+  {
+   "name": "E: beam held on it while it slinks off: it stops, turns and rears up",
+   "ok": true,
+   "s": {
+    "t": 2.52,
+    "state": "warn",
+    "held": {
+     "t": 18.25,
+     "type": "light-held",
+     "seconds": 2.5,
+     "distance": 11.5,
+     "was": "withdraw"
+    },
+    "dist": 11.5
+   }
+  },
+  {
+   "name": "F: past ~15 m a held beam does not set it off",
+   "ok": true,
+   "s": {
+    "setup": {
+     "dist": 18
+    },
+    "state": "startled",
+    "newWarnings": 0,
+    "warn": {
+     "t": 18.25,
+     "type": "bluff-warning",
+     "trigger": "your light",
+     "distance": 11.5,
+     "seconds": 2,
+     "ignoredBefore": 1
+    },
+    "dist": 20.8,
+    "held": 0
+   }
+  },
+  {
+   "name": "G: a second charge while fear is above 60: you faint (\"it charged you while you were terrified\")",
+   "ok": true,
+   "s": {
+    "hit": {
+     "why": "it charged you",
+     "before": 69,
+     "after": 100,
+     "fainted": true,
+     "at": 28.6
+    },
+    "end": "YOU FAINTED: it charged you while you were terrifiedIt hit you at a dead run while your heart was already hammering. The tunnel tipped over and went black.Cause: charged.This is the tutorial: you'll s"
+   }
+  },
+  {
+   "name": "H: at fear 100 in the dark the terror countdown lasts 8 s, edges closing and the heart speeding up all the way",
+   "ok": true,
+   "s": {
+    "secs": 8,
+    "marks": [
+     {
+      "t": 0,
+      "left": 8,
+      "bpm": 152,
+      "edge": "0.00"
+     },
+     {
+      "t": 2,
+      "left": 6,
+      "bpm": 163,
+      "edge": "0.25"
+     },
+     {
+      "t": 4,
+      "left": 4,
+      "bpm": 174,
+      "edge": "0.50"
+     },
+     {
+      "t": 6,
+      "left": 2,
+      "bpm": 184,
+      "edge": "0.75"
+     }
+    ]
+   }
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "s": []
+  }
+ ]
+}
