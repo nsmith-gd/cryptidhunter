@@ -174,6 +174,7 @@ const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId ===
 const input = new Input(renderer.domElement);
 const player = new Player(camera, input, colliders);
 player.speedAt = map.speedAt ?? null;
+player.slopeHeightAt = map.slopeEffort ? map.heightAt : null;   // #338 hills cost stamina going up (SLOPE in player.js)
 if (map.playerStart) { player.position.set(map.playerStart.x, 0, map.playerStart.z); player.yaw = map.playerStart.yaw ?? 0; }
 // The night's hunt: briefing -> track -> photograph Bigfoot -> back to the van and leave (before dawn for a bonus).
 // The extraction van parks at the map's exit spot (or 7 m behind the start). Built before the
