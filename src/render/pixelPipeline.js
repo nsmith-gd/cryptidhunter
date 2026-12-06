@@ -1,7 +1,7 @@
 // Pixel render pipeline (art #35): the 3D pixel-art look and what keeps it stable in motion.
 //
 // 1. Low-res target. The WebGL canvas's drawing buffer IS the low-res render target: about
-//    TARGET_ROWS rows tall (640x360 at 1080p, per docs/art-style-guide.md), with no antialiasing.
+//    TARGET_ROWS rows tall (960x540 at 1080p: look bible v1, #329), with no antialiasing.
 //    Post passes (night vision, later colour grading) run at this resolution too.
 // 2. Point-filtered upscale by an exact integer. The canvas is displayed at `scale` device pixels
 //    per render pixel (CSS size = buffer * scale / devicePixelRatio, `image-rendering: pixelated`),
@@ -17,7 +17,9 @@
 //
 // URL overrides for testing: ?rows=N (target rows), ?scale=N (force the integer scale), ?nosnap.
 
-export const TARGET_ROWS = 360;
+import { LOOK } from '../art/look.js';
+
+export const TARGET_ROWS = LOOK.render.rows;   // #329 540 everywhere (was 360 in the forest game and the creature gym)
 
 export class PixelPipeline {
   constructor({ renderer, camera, rows = TARGET_ROWS, snap = true, scale = null }) {
