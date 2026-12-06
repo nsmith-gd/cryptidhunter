@@ -48,6 +48,8 @@ import { PROFILES } from './cryptids/profiles.js';
 import { AIDebug } from './cryptids/aiDebug.js';
 import { Rocks } from './cryptids/rocks.js';
 import { WoodKnocks } from './cryptids/woodKnock.js';
+import { DisplayAudio } from './cryptids/displayAudio.js';   // #345 the personal-space huff and stamp
+import { NoisePip } from './hunt/noisePip.js';               // #345 QUIET / HEARD / STARTLED
 import { ClueSystem } from './clues/clueSystem.js';
 import { ClueTrails } from './clues/clueTrail.js';
 import { FieldKit } from './gear/fieldKit.js';
@@ -280,6 +282,7 @@ showBountyPanel(camp.bounties);   // #45: offers for specific photos, paid once 
 hunt.album = (outcome) => renderAlbum(photo.log, { filmTotal: photo.filmTotal, lost: outcome === 'caught' || outcome === 'dawn', target: huntTarget });
 hunt.screen.style.overflowY = 'auto';
 showMapPicker({ current: mapId, ctx: unlockContext(camp), onPick: (id) => {
+  if (hunt.stage !== 'briefing') return;          // #342 never mid-hunt: a click meant to resume must not leave the trip
   camp.state.map = id; camp.save();
   leaveGuard.allow();
   location.href = location.pathname;            // reload into the chosen map (drops any ?map=)
@@ -379,6 +382,7 @@ const rocks = new Rocks(scene);
 if (escalation) { mothman.level = escalation; chupacabra.level = escalation; }
 // What cryptids do that the player should feel: captions, sound and fear.
 const cryptidEvents = [];   // recent events, for the debug hook / checks
+const displayAudio = new DisplayAudio();
 function cryptidEvent(type, e) {
   cryptidEvents.push({ type, name: e.name, distance: e.distance, why: e.why, bluff: e.bluff, t: performance.now() });
   if (cryptidEvents.length > 50) cryptidEvents.shift();
@@ -401,6 +405,12 @@ function cryptidEvent(type, e) {
   if (type === 'swoop-pass') fear.scare(25, 'swoop');
   if (type === 'vanish') photo.toast(e.why === 'photographed' ? 'The flash catches it, and it is gone into the dark.' : 'It unfolds and is gone over the trees.');
   if (type === 'fed') photo.toast('Something is feeding on your bait…');
+  // #345 You stepped inside its personal space: side-on, a huff and a stamp, then gone along the slope. Not an attack.
+  if (type === 'huff') {
+    const dx = e.cryptid.agent.x - player.position.x, dz = e.cryptid.agent.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    displayAudio.play({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d });
+    photo?.toast(`${e.name} swings side-on, ${Math.round(d)} m away: a sharp huff, a stamp. You're too close.`);
+  }
 }
 const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPlayerPosition: () => player.position,
   lures: { lures: () => bait.lures(), consume: (b) => bait.consume(b), eatTime: BAIT.eatTime },
@@ -417,6 +427,7 @@ if (map.daylight) cryptids.context = () => ({ dusk: Math.min(1, hunt.elapsed / (
   depth: Math.min(1, Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250) });
 // Bigfoot knocks on trees now and then; K knocks back with your stick and can draw it closer.
 const knocks = new WoodKnocks({ cryptids, player, camera, fear, input });
+const noisePip = new NoisePip();   // #345
 // State-machine debug overlay. #341 F4 opens it; it starts closed (?debugai starts it open). While it's closed nothing
 // gives the creature away: no floating state/name label, no state line in the HUD and no F3 debug path.
 const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
@@ -881,10 +892,17 @@ overlay.addEventListener('click', () => {
   if (gymRun && expedition && !expedition.committed) expedition.commit();   // a gym just starts (in-memory career)
   if (expedition && !expedition.committed) expedition.nudge(); else input.requestLock();
 });
+// #342 Mid-hunt the pause screen is the expedition panel only. The camp's briefing panels (hunt cards, shop, supplier,
+// equipment, loadout, sponsor) used to stay on it: they swallow clicks (stopPropagation), so clicking them to get back
+// in did nothing (the game looked frozen), and a hunt card navigated away (the page 'reloaded' to the menu).
+document.head.append(Object.assign(document.createElement('style'), { textContent:
+  '#overlay.mid-hunt :is(#map-picker, #shop-panel, #supplier-panel, #equipment-panel, #loadout-picker, #sponsor-panel) { display: none !important; }' }));
+const syncPauseScreen = () => overlay.classList.toggle('mid-hunt', hunt.stage === 'search' || hunt.stage === 'extract');
 function setInGame(on) {
   overlay.classList.toggle('hidden', on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
+  syncPauseScreen();
 }
 document.addEventListener('pointerlockchange', () => {
   if (input.locked && document.pointerLockElement && gamepad.engaged) { gamepad.engaged = false; gamepad.lookArmed = false; }   // #272 the mouse took over
@@ -1020,6 +1038,7 @@ function present(dt) {
     (aiDebug.visible ? cryptids.cryptids : []).map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
       (c.perception ? `  hear ${c.perception.hearLevel.toFixed(2)} see ${Math.max(c.perception.sightLevel, c.perception.beamLevel).toFixed(2)} aware ${c.perception.awareness.toFixed(2)}${c.perception.detected ? ' DETECTED' : ''}` : '')).join('') +
     (clueTrails.debug ? `\nDEBUG PATH ON (F3)  clues: ${clues.clues.length}` : '');
+  noisePip.update(cryptids.cryptids);   // #345
   syncDebugPath();
   // #341 on a daylight trip the greybox awareness meter over the creature is a debug aid too: only with F4 open.
   if (map.daylight && !aiDebug.visible) for (const c of cryptids.cryptids) if (c.awarenessBar) c.awarenessBar.visible = false;
@@ -1090,7 +1109,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
