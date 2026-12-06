@@ -16,7 +16,7 @@ import { demoCareer, useTargets, pickTarget, StationScreens } from '../apartment
 // Five stations as plain blockouts, each with a floating label: 1 case board (wall), 2 desk + computer,
 // 3 storage shelf + packing table, 4 gear bench, 5 front door (departure).
 // Panel: lighting (#311: presets night / late night / dawn, warm-cold balance, each light's intensity and colour),
-// window night/dusk, exposure, pixel rows, fog, camera presets 1-8 (#318: 5-8 the hall, living room, kitchenette).
+// window night/dusk, exposure, pixel rows, fog, camera presets 1-9 (#318: 5-8 the hall, living room, kitchenette; #326 9 the bed).
 // ?clean hides the HUD (labels stay: they are the greybox), ?nolabels hides the labels, ?cam=N picks a camera,
 // ?preset=night|late-night|dawn picks a lighting preset (night is the default, as on the home screen).
 // Click to look, WASD to walk (Shift: faster); the room's walls stop you.
@@ -40,7 +40,7 @@ scene.fog = new THREE.FogExp2(APARTMENT.fog.color, APARTMENT.fog.density);
 scene.background = new THREE.Color(APARTMENT.fog.color);
 
 // #306 The room and its five stations are built once in src/apartment/spareRoom.js (shared with the home screen).
-const { room, stations, S5, local, colliders, bounds } = buildSpareRoom();   // #318 bounds: the whole apartment
+const { room, stations, S5, local, colliders, bounds, apt } = buildSpareRoom();   // #318 bounds: the whole apartment
 scene.add(room);
 const presetQ = (q.get('preset') || 'night').replace(/-/g, ' ');
 const lighting = setupRoomLighting(room, { hemi: rig.hemi, preset: ROOM_PRESETS[presetQ] ? presetQ : 'night' });
@@ -53,6 +53,13 @@ if (q.has('colliders')) colliderView.visible = true;
 // The gym plays a demo career (stationUse.js demoCareer): $250, one Pine Hollow trip behind you, Bigfoot documented.
 const career = demoCareer();
 const useAt = useTargets(stations, local);
+// #326 The bathroom door doesn't open: E says so.
+useAt.push({ key: 'bathroom', label: 'E · Bathroom', box: apt.parts.bathUse });
+const lineEl = Object.assign(document.createElement('div'), { id: 'ap-line' });
+lineEl.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:5;pointer-events:none;font:20px monospace;color:#e0dcd0;background:#0c0b1ecc;border:2px solid #8a6010;padding:6px 16px;display:none';
+document.body.append(lineEl);
+let lineT = null;
+function sayLine(text, secs = 2.2) { lineEl.textContent = text; lineEl.style.display = 'block'; clearTimeout(lineT); lineT = setTimeout(() => { lineEl.style.display = 'none'; }, secs * 1000); }
 const screens = new StationScreens({ career, onClose: () => { keys.clear(); } });
 let aimed = null;
 
@@ -109,9 +116,10 @@ const CAMS = {
   4: { name: '4 · Spare room from the desk: the doorway', at: [-0.75, -0.35], look: [1.25, 0.9, -2.7] },
   // #318 the rest of the apartment
   5: { name: '5 · Hall: to the front door', at: [3.6, -4.6], look: [-1.8, 1.1, -4.85] },
-  6: { name: '6 · Living room: bench, TV, window', at: [5.6, -3.0], look: [2.6, 1.0, 0.3] },
-  7: { name: '7 · Kitchenette + couch', at: [2.6, 0.2], look: [6.4, 1.0, -2.6] },
-  8: { name: '8 · Hall from the front door', at: [-1.2, -4.6], look: [6.4, 1.2, -4.4] },
+  6: { name: '6 · Living room: bench, TV, window', at: [6.4, -3.0], look: [2.6, 1.0, 0.3] },   // #326 from the longer room's far side
+  7: { name: '7 · Between the couch and the kitchenette', at: [6.1, 0.55], look: [6.0, 0.9, -3.4] },   // #326 the walkable gap
+  8: { name: '8 · Hall from the front door: the bathroom door', at: [-1.2, -4.6], look: [7.6, 1.0, -4.6] },   // #326
+  9: { name: '9 · Workroom: the bed by the desk', at: [0.9, -2.6], look: [-1.3, 0.6, -0.2] },   // #326
 };
 let yaw = 0, pitch = 0;
 const pos = new THREE.Vector3();
@@ -168,7 +176,7 @@ ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">3
 ${slider('ap-fog', 'Fog', 0, 0.1, 0.005)}<button id="ap-capture">Capture PNG</button> <a id="ap-dl" style="color:#5aa0ff"></a>`;
 const readEl = document.createElement('div'); readEl.id = 'ap-read';
 const help = document.createElement('div'); help.id = 'ap-help';
-help.textContent = 'E use the station you look at (computer, case board, door; Esc closes) · 1-8 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
+help.textContent = 'E use the station you look at (computer, case board, door, the bathroom door; Esc closes) · 1-9 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
 if (!clean) {
   document.body.append(panel, readEl, help, backToMenuLink({ href: '../' }));
   addBuildStamp({ corner: { left: '8px', bottom: '22px' } });
@@ -212,8 +220,8 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
   const k = e.code;
   if (screens.key(k)) { e.preventDefault(); return; }   // #315 a station's screen is open: Esc closes it, the room waits
-  if (k === 'KeyE' && aimed) { use(aimed.key); return; }
-  if (/^Digit[1-8]$/.test(k)) { setCam(Number(k.slice(-1))); return; }
+  if (k === 'KeyE' && aimed) { if (aimed.key === 'bathroom') sayLine('Bathroom'); else use(aimed.key); return; }   // #326
+  if (/^Digit[1-9]$/.test(k)) { setCam(Number(k.slice(-1))); return; }
   if (k === 'KeyN') lighting.state.window = lighting.state.window === 'night' ? 'dusk' : 'night';
   else if (k === 'KeyP') state.pixel = !state.pixel;
   else if (k === 'KeyL') labels.visible = !labels.visible;
@@ -264,5 +272,5 @@ function frame() {
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__apt = { THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView, career, screens, useAt, use, get aimed() { return aimed?.key ?? null; },
+window.__apt = { apt, sayLine, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView, career, screens, useAt, use, get aimed() { return aimed?.key ?? null; },
   get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get info() { return { ...renderer.info.render }; }, ready: true };
