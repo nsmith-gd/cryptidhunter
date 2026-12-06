@@ -49,6 +49,8 @@ export function reasonsFor(q) {
   if ((steady != null && steady < 0.75) || (steady == null && light != null && clamp01(q.C) < light * 0.6)) out.push('blurry');
   if (clamp01(q.K) < 0.6) out.push('subject out of frame or hidden');
   if (clamp01(q.I) < 0.4 && !out.includes('too dark')) out.push('too small or far to make out');
+  if (q.range != null && q.range < 0.5) out.push(`too far away (~${Math.round(q.distance ?? 0)} m)`);   // #332
+  if (q.shake != null && q.shake < 0.75) out.push('shaky: you were frightened');                       // #332
   if (clamp01(q.P) < 0.5) out.push('no time and place on record');
   if ((q.integrity ?? 1) < 0.8) out.push('damaged');
   return out.length ? out : ['clear and complete'];

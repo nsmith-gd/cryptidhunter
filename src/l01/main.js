@@ -72,7 +72,7 @@ import { continueGate } from '../save/careerSummary.js';
 import { lightPools, poolAt } from './lightPools.js';
 import { Deprivation } from './deprivation.js';
 import { gradeOf } from '../evidence/quality.js';
-import { lightAt, clueQuality, photoRecord, PHOTO_EVIDENCE } from '../evidence/photoEvidence.js';   // #289 clue photos
+import { lightAt, clueQuality, photoRecord, PHOTO_EVIDENCE, HELD_BACK } from '../evidence/photoEvidence.js';   // #289 clue photos
 import { clueView } from '../evidence/evidence.js';
 import { TutorialCareer, freshL01, L01 } from './tutorialCareer.js';
 import { backToMenuLink } from '../menu.js';   // #111
@@ -505,7 +505,7 @@ function beamOnCreature(point = null) {
 // The camera (F01 still camera, 12 shots): hold right mouse to raise it, left-click to shoot. Each
 // shot is graded from the light really on the subject, the steadiness and the framing (GDD 4.5).
 const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creature.subjects(), canvas: renderer.domElement, film: 12, liveCheck: true,   // #287 the live line
-  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01', beamOn: (r) => beamOnCreature(r.subjectPoint) }),   // #292 the photo rule
+  evidenceContext: () => ({ ambient: 0.03, time: simTime, attemptId: entry.attemptId ?? 'L01', beamOn: (r) => beamOnCreature(r.subjectPoint), rangeRule: true, fear: fear.value }),   // #292 the photo rule; #332 distance and fear shake count
   onPhoto: (r) => {
     log('photo', { subject: r.subject, distance: r.subject ? +r.distance.toFixed(1) : null, score: r.score });
     if (!r.subject) clueShot();   // #289 a photo of one of the signs on the main route
@@ -518,19 +518,21 @@ const photo = new PhotoCamera({ camera, scene, input, getSubjects: () => creatur
     }
     // #287 A shot that clears the level: grade 2+ with its head and eyes readable (the debrief's own rule).
     const rec = r.subject && photo.records.filter((x) => x.kind === 'creature').at(-1), g = rec && gradeOf(rec.quality.Q);
-    if (g && g.grade >= 2 && !levelPhotoDone) {
-      if (rec.quality.diagnostic) {
-        levelPhotoDone = true;
-        toast(`That's the shot. Grade: ${g.name}, its head and eyes are clear. This photo clears the level: now find the way out.`, 7, 4);
-        log('level-photo', { grade: g.grade, gradeName: g.name, Q: rec.quality.Q });
-      } else {
-        const q = rec.quality, missing = !q.problems.length ? 'its head and eyes aren\'t clear enough to say what it is'
-          : q.problems.some((x) => /^Too dark/.test(x)) ? 'its head is too dark to make out: get light on it'
-          : q.problems.some((x) => /^Too small/.test(x)) ? 'it\'s too small in the frame to make out its head: get closer'
-          : 'its head isn\'t in the shot';
-        toast(`Grade: ${g.name}, but ${missing}. This one doesn't clear the level: get its head and eyes clear.`, 6, 3);
-      }
+    if (g && g.grade >= 2 && rec.quality.diagnostic) {
+      const first = !levelPhotoDone; levelPhotoDone = true;
+      toast(`Grade: ${g.name}, its head and eyes are clear. That's the shot that clears the level.${first ? ' Now find the way out.' : ''}${g.grade < 4 ? clearedHint(rec.quality) : ''}`, 7, 4);
+      if (first) log('level-photo', { grade: g.grade, gradeName: g.name, Q: rec.quality.Q, distance: rec.quality.distance, fear: rec.quality.fear });
+    } else if (g && g.grade >= 2) {
+      const q = rec.quality, missing = !q.problems.length ? 'its head and eyes aren\'t clear enough to say what it is'
+        : q.problems.some((x) => /^Too dark/.test(x)) ? 'its head is too dark to make out: get light on it'
+        : q.problems.some((x) => /^Too small/.test(x)) ? 'it\'s too small in the frame to make out its head: get closer'
+        : 'its head isn\'t in the shot';
+      toast(`Grade: ${g.name}, but ${missing}. This one doesn't clear the level: get its head and eyes clear.`, 6, 3);
+    } else if (g) {   // #332 grade 0-1: say what held it back most
+      const why = heldBackLine(rec.quality);
+      toast(`Grade: ${g.name}.${why ? ` Held back by: ${why}.` : ''} It takes Suggestive or better, head and eyes clear, to clear the level.`, 6, 3);
     }
+    if (rec) log('photo-grade', { grade: g.grade, Q: rec.quality.Q, base: rec.quality.base, distance: rec.quality.distance, range: rec.quality.range, fear: rec.quality.fear, shake: rec.quality.shake, heldBack: rec.quality.heldBack?.[0]?.factor ?? null });
     checkpoint('photo');   // #194: the frame and its evidence record go into the open attempt
   } });
 // #220 Hand gear, painted to the look: the photo camera in the left hand, the torch in the right (its lens
@@ -557,6 +559,12 @@ Object.assign(photoHintEl.style, { position: 'fixed', left: '50%', top: '64%', t
 document.body.append(photoHintEl);
 let photoHintLeft = 0;
 let levelPhotoDone = false;   // #287 a photo that clears the level is on the roll
+/** #332 The factor that cost a creature photo most grade points, in plain words (or null). */
+function clearedHint(q) {   // #332 a shot that clears the level but could grade higher: what would raise it
+  const h = q?.heldBack?.[0]; if (!h || h.points < 5) return '';
+  return h.factor === 'far' ? ` (Closer would grade higher: it was ~${Math.round(q.distance)} m off.)` : ` (Held back by: ${heldBackLine(q)}.)`;
+}
+function heldBackLine(q) { const h = q?.heldBack?.[0]; if (!h) return null; const t = HELD_BACK[h.factor]; return typeof t === 'function' ? t(q.distance ?? 0) : t ?? null; }
 function photoHint(secs) { photoHintLeft = secs; photoHintEl.style.opacity = secs > 0 ? '1' : '0'; }
 
 // ---- #200 the bluff charge: warning, charge, swipe ---------------------------------------------------

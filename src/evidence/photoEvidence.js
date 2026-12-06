@@ -33,6 +33,43 @@ export const PHOTO_EVIDENCE = {
   clueReach: 7,              // metres: beyond this a clue photo can't show the print
 };
 
+// #332 Range and nerve (Level 1, opt-in with rangeRule): the grade also scales with how close you are and how
+// frightened (shaky) you were. Best within `near` m and with no fear; the distance factor then falls off along
+// `knots` (u = metres beyond near / falloff), the fear factor from 1 at calmBelow down to at100 at fear 100.
+// Tuned (with a well-lit, well-framed shot): ~1.5 m grade 4 · ~3 m grade 3-4 · a lured lamp showing at 4-8 m
+// grade 2-3 · 10-25 m grade 1. Fear: calm keeps it, terrified knocks a close shot down to grade 1-2.
+export const PHOTO_RANGE = {
+  near: 1.5,                 // m (5 ft): the best distance
+  falloff: 6.5,              // m: the knots' scale (the gym's slider)
+  knots: [[0, 1], [0.23, 0.88], [0.615, 0.66], [1, 0.55], [1.31, 0.4], [1.92, 0.34], [3.6, 0.3], [5.9, 0.25]],
+  farBelow: 0.5,             // distance factor under this: "too far" (about 9 m with the default falloff)
+  fear: { calmBelow: 20, at100: 0.35, shakyBelow: 0.75 },   // shaky under 0.75: fear above about 50
+};
+/** #332 Distance factor 0.25..1 for a creature photo at d metres. */
+export function rangeFactor(d, R = PHOTO_RANGE) {
+  const u = Math.max(0, (d - R.near) / Math.max(0.5, R.falloff)), k = R.knots;
+  for (let i = 1; i < k.length; i++) if (u <= k[i][0]) { const [u0, f0] = k[i - 1], [u1, f1] = k[i]; return f0 + (f1 - f0) * (u - u0) / (u1 - u0); }
+  return k.at(-1)[1];
+}
+/** #332 Steadiness from fear (0..100): 1 when calm, down to PHOTO_RANGE.fear.at100 at 100. */
+export function fearSteadiness(fear, R = PHOTO_RANGE) {
+  const F = R.fear; return Math.max(F.at100, Math.min(1, 1 - (1 - F.at100) * Math.max(0, (fear ?? 0) - F.calmBelow) / (100 - F.calmBelow)));
+}
+/** #332 The distance (m) beyond which the distance factor drops under PHOTO_RANGE.farBelow. */
+export function farFrom(R = PHOTO_RANGE) { let d = R.near; while (d < 60 && rangeFactor(d, R) >= R.farBelow) d += 0.1; return +d.toFixed(1); }
+
+/** #332 What held a shot back most, by the grade points each factor cost. Plain words for the player. */
+export const HELD_BACK = {
+  beam: 'your flashlight was on it',
+  dark: 'too dark: it needed more light on it',
+  far: (d) => `too far (~${Math.round(d)} m): lure it closer`,
+  shaky: 'too shaky: you were frightened, calm down first',
+  blur: 'blurred: hold still while you shoot',
+  cover: 'part of it was hidden',
+  head: 'its head was hidden',
+  small: 'too small in the frame',
+};
+
 export const PHOTO_TYPES = {
   creature: { id: 'EV03', name: 'Creature photograph' },
   footprint: { id: 'EV01', name: 'Footprint photograph' },
@@ -82,7 +119,7 @@ export function qualityScore({ C, I, K, P }, integrity = 1) {
 export const BEAM_PROBLEM = 'Your light is on it: eyes flared, turned away';
 export const BEAM_CAP_Q = 39;   // #292 the top of grade 1 (Weak): a beam-lit creature is a bad photo
 
-export function creatureQuality({ shot, light, steadiness, committed = true, beamOn = false }) {
+export function creatureQuality({ shot, light, steadiness, committed = true, beamOn = false, rangeRule = false, fear = 0, R = PHOTO_RANGE }) {
   const range = clamp01(1 - (shot.distance - PHOTO_EVIDENCE.sharpWithin) / 45);
   const C = clamp01(light * steadiness * (0.4 + 0.6 * range));
   // Features must be readable to identify anything: near-black frames show a shape at best.
@@ -100,6 +137,28 @@ export function creatureQuality({ shot, light, steadiness, committed = true, bea
   else if (!shot.headVisible) problems.push('Head not in the shot: features are hard to make out');
   // Diagnostic (#162): a feature that identifies it is actually readable (the head in the shot and lit).
   const diagnostic = !!shot.headVisible && readable >= 0.5 && (shot.screenSize ?? 0) >= PHOTO_EVIDENCE.smallBelow;
+  if (rangeRule) {   // #332 distance and fear shake scale the grade
+    const D = rangeFactor(shot.distance, R), S = fearSteadiness(fear, R), base = qualityScore(comp);
+    const Q = Math.round(base * D * S);
+    if (D < R.farBelow) problems.unshift(`Too far (~${Math.round(shot.distance)} m): lure it closer`);
+    if (S < R.fear.shakyBelow) problems.unshift('Too shaky: calm down first');
+    // What each factor cost, in grade points, so the player hears the biggest one.
+    const redo = (o) => qualityScore(creatureQuality({ shot: { ...shot, ...o.shot }, light: o.light ?? light, steadiness: o.steadiness ?? steadiness, committed }));
+    const cost = {
+      far: base * (1 - D) * S, shaky: base * D * (1 - S),
+      dark: light < PHOTO_EVIDENCE.darkBelow ? (redo({ light: 1 }) - base) * D * S : 0,
+      blur: steadiness < PHOTO_EVIDENCE.blurBelow ? (redo({ steadiness: 1 }) - base) * D * S : 0,
+      cover: shot.visible / Math.max(1, shot.samples) < PHOTO_EVIDENCE.coverBelow ? (redo({ shot: { visible: shot.samples } }) - base) * D * S : 0,
+      head: !shot.headVisible ? (redo({ shot: { headVisible: true } }) - base) * D * S : 0,
+    };
+    const ranked = Object.entries(cost).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ factor: k, points: Math.round(v) }));
+    const extra = { distance: +shot.distance.toFixed(1), range: +D.toFixed(3), shake: +S.toFixed(3), fear: Math.round(fear), base, heldBack: beamOn ? [{ factor: 'beam', points: 99 }, ...ranked] : ranked };
+    if (beamOn) {
+      problems.unshift(BEAM_PROBLEM);
+      return { ...comp, ...extra, integrity: 1, Q: Math.min(Q, BEAM_CAP_Q), light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), problems, diagnostic: false, beamOn: true };
+    }
+    return { ...comp, ...extra, integrity: 1, Q, light: +light.toFixed(3), steadiness: +steadiness.toFixed(3), problems, diagnostic };
+  }
   // #292 The photo rule: your torch beam on it and it squints and turns away, eyes flared. Whatever else the
   // frame has, it's at most grade 1 and shows nothing that identifies it; grade 2+ needs it lit by the scene.
   if (beamOn) {
