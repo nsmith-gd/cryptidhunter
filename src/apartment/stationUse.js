@@ -38,15 +38,19 @@ const USE = {
   computer: { label: 'E · Use computer', box: [[-0.42, 0.74, 0.04], [0.22, 1.2, 0.62]] },
   board: { label: 'E · Read board', box: [[-0.64, 1.08, -0.01], [0.64, 2.02, 0.07]] },
   door: { label: 'E · Leave for the hunt', box: [[-0.46, 0.0, -0.03], [0.46, 2.06, 0.1]] },
+  // #324 the packing table lives in the shelf station's group (table centre x 0.55, top 0.74, the open pack on it)
+  pack: { station: 'shelf', label: 'E · Pack for the trip', box: [[0.05, 0.6, 0.05], [1.05, 1.3, 0.6]] },
+  bench: { label: 'E · Check gear', box: [[-0.75, 0.85, 0.0], [0.75, 1.8, 0.6]] },
 };
 export const USE_LABELS = Object.freeze(Object.fromEntries(Object.entries(USE).map(([k, v]) => [k, v.label])));
 
-/** The three usable stations as world boxes. stations: spareRoom's list; local(group, x, y, z) -> world point. */
+/** The usable stations (computer, board, door, pack, bench) as world boxes. stations: spareRoom's list; local(group, x, y, z) -> world point. */
 export function useTargets(stations, local) {
-  return stations.filter((s) => USE[s.key]).map((s) => {
-    const [a, b] = USE[s.key].box, box = new THREE.Box3();
+  return Object.entries(USE).flatMap(([key, u]) => {
+    const s = stations.find((st) => st.key === (u.station ?? key)); if (!s) return [];
+    const [a, b] = u.box, box = new THREE.Box3();
     for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) for (const z of [a[2], b[2]]) box.expandByPoint(local(s.group, x, y, z));
-    return { key: s.key, label: USE[s.key].label, box };
+    return [{ key, label: u.label, box }];
   });
 }
 
@@ -194,6 +198,7 @@ export class StationScreens {
     if (k === 'computer') this.el.innerHTML = this.desktop();
     else if (k === 'board') this.el.innerHTML = this.board();
     else if (k === 'door') { this.el.innerHTML = this.door(); this.mountPrep(); }
+    else this.el.innerHTML = `<div class="door"><h2>${esc(k.toUpperCase())}</h2></div>`;
     this.el.insertAdjacentHTML('beforeend', `<div class="esc">ESC · back to the room</div>`);
   }
 
