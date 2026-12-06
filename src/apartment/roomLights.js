@@ -66,11 +66,11 @@ export const ROOM_PRESETS = Object.freeze({
       crt: { i: 1.2, c: P.coldFill.hex },
       street: { i: 4, c: P.sodiumDark.hex },        // the sodium is going out
       hall: { i: 1.2, c: P.sodiumMid.hex },
-      window: { i: 1.2, c: P.lavenderAppliance.hex },
+      window: { i: 2.4, c: P.lavenderAppliance.hex },   // #325 1.2 -> 2.4: the dawn sky models the props from one side
       rim: { i: 3, c: P.duskEmber.hex },            // first light catches the board from the window
-      ambient: { i: 0.85, c: '#8a6aa0' },
+      ambient: { i: 0.95, c: '#8a6aa0' },           // #325 0.85 -> 0.95
       hallCeil: { i: 0.35, c: P.sodiumMid.hex },
-      tv: { i: 0, c: P.coldFill.hex },               // finally switched off
+      tv: { i: 1.0, c: P.coldFill.hex },             // #325 left on low all night: the screen still glows (was off: a blank box)
       floorLamp: { i: 2.5, c: P.sodiumMid.hex },    // #327 left on all night
       strip: { i: 0, c: P.practicalWarm.hex },
     },
