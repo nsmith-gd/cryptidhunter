@@ -1,0 +1,127 @@
+[
+ {
+  "t": 0,
+  "health": 100,
+  "z": 47,
+  "slope": 0.16,
+  "toasts": []
+ },
+ {
+  "t": 0.25,
+  "health": 100,
+  "z": 47.2,
+  "slope": 0.16,
+  "toasts": []
+ },
+ {
+  "t": 0.5,
+  "health": 100,
+  "z": 47.5,
+  "slope": 0.16,
+  "toasts": []
+ },
+ {
+  "t": 0.75,
+  "health": 100,
+  "z": 47.8,
+  "slope": 0.16,
+  "toasts": []
+ },
+ {
+  "t": 1,
+  "health": 100,
+  "z": 48.1,
+  "slope": 0.16,
+  "toasts": []
+ },
+ {
+  "t": 1.25,
+  "health": 100,
+  "z": 48.5,
+  "slope": 0.16,
+  "toasts": []
+ },
+ {
+  "t": 1.5,
+  "health": 100,
+  "z": 48.8,
+  "slope": 0.17,
+  "toasts": []
+ },
+ {
+  "t": 1.75,
+  "health": 100,
+  "z": 49.1,
+  "slope": 0.17,
+  "toasts": []
+ },
+ {
+  "t": 2,
+  "health": 100,
+  "z": 49.4,
+  "slope": 0.23,
+  "toasts": []
+ },
+ {
+  "t": 2.25,
+  "health": 100,
+  "z": 49.7,
+  "slope": 0.31,
+  "toasts": []
+ },
+ {
+  "t": 2.5,
+  "health": 100,
+  "z": 50,
+  "slope": 0.39,
+  "toasts": [
+   "Steep ground: rushing here could turn an ankle"
+  ]
+ },
+ {
+  "t": 2.75,
+  "health": 100,
+  "z": 51.5,
+  "slope": 0.63,
+  "toasts": [
+   "Steep ground: rushing here could turn an ankle"
+  ]
+ },
+ {
+  "t": 3,
+  "health": 100,
+  "z": 51.7,
+  "slope": 0.63,
+  "toasts": [
+   "Steep ground: rushing here could turn an ankle"
+  ]
+ },
+ {
+  "t": 3.25,
+  "health": 100,
+  "z": 52,
+  "slope": 0.63,
+  "toasts": [
+   "Steep ground: rushing here could turn an ankle"
+  ]
+ },
+ {
+  "t": 3.5,
+  "health": 100,
+  "z": 52.2,
+  "slope": 0.63,
+  "toasts": [
+   "Steep ground: rushing here could turn an ankle"
+  ]
+ },
+ {
+  "t": 3.75,
+  "health": 94,
+  "z": 52.4,
+  "slope": 0.62,
+  "toasts": [
+   "Steep ground: rushing here could turn an ankle",
+   "You turned your ankle (−6 health). Slow down on steep ground."
+  ]
+ }
+]

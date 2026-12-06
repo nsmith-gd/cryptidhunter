@@ -51,6 +51,10 @@ export const SWATCHES = Object.freeze([
   { key: 'metal', name: 'Painted metal shelf', note: 'grey enamel upright with slot holes; chips to rust at the feet', density: 64 },
 ]);
 
+// #329 Texel density: each painted tile up-resolved k times (pixelTex detailUpres) so it lands near 1 texel per
+// screen pixel at 540 rows from 2.5 m (walls and floor at 32 texels/m painted -> 128; props at 64 -> 128), no mipmaps.
+export const UPRES = (k) => ({ detail: k, mips: false });
+
 export function apartmentTextures() {
   const R = RAMPS;
   return {
@@ -59,19 +63,47 @@ export function apartmentTextures() {
       for (let i = 0; i < 18; i++) { g.fillStyle = r() < 0.6 ? c[4] : '#a48a76'; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2 + Math.floor(r() * 3), 1); }   // roller stipple, quiet
       g.fillStyle = '#bea084'; g.fillRect(15, 0, 1, h);                              // the tape seam, a shade off
       px(8, 9, c[2]); px(9, 9, '#a48a76');                                          // focal: a nail pop
-    }, { seed: 3031 }),
+    }, { seed: 3031, ...UPRES(4) }),
+    // #327 Painted plaster for the walls: 64 x 96 texels = 2 x 3 m at 32 texels/m, so one tile covers a wall's
+    // full height (v 0 is the floor) and the grime sits low, once. Eggshell paint over plaster: soft blocky
+    // value patches in three close bands (Bayer-dithered where they meet), a sparse trowel speckle, scuffs and a
+    // darker band in the bottom 30 cm, and two quiet focal details (a filled nail hole, a hairline crack).
+    plaster: pixelTexture('apt-plaster', 64, 96, (g, px, r, w, h) => {
+      const bands = ['#aa8f7a', '#b0947c', '#b5987f'], B4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+      const cell = 8, cw = w / cell, ch = h / cell, n = [];
+      for (let j = 0; j < ch; j++) { n[j] = []; for (let i = 0; i < cw; i++) n[j][i] = r(); }
+      const at = (x, y) => {   // smooth value noise over 8-texel cells, wrapping so the tile repeats along a wall
+        const fx = x / cell, fy = y / cell, i0 = Math.floor(fx), j0 = Math.floor(fy), tx = fx - i0, ty = fy - j0;
+        const s = (t) => t * t * (3 - 2 * t), v = (i, j) => n[((j % ch) + ch) % ch][((i % cw) + cw) % cw];
+        const a = v(i0, j0) + (v(i0 + 1, j0) - v(i0, j0)) * s(tx), b = v(i0, j0 + 1) + (v(i0 + 1, j0 + 1) - v(i0, j0 + 1)) * s(tx);
+        return a + (b - a) * s(ty);
+      };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const k = Math.min(2, Math.max(0, Math.floor(at(x, y) * 3 + (B4[y & 3][x & 3] / 16 - 0.5) * 0.5)));
+        px(x, y, bands[k]);
+      }
+      for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * (h - 12)), r() < 0.5 ? '#c4a486' : '#9e8672');   // trowel speckle
+      // Low on the wall (canvas bottom = the floor): a 2-texel darker band and blocky scuffs, about 20% cover.
+      g.fillStyle = '#9a8270'; g.fillRect(0, h - 2, w, 2);
+      for (let i = 0; i < 22; i++) {
+        const sw = 2 + Math.floor(r() * 5), sh = 1 + Math.floor(r() * 2), y = h - 3 - Math.floor(Math.pow(r(), 1.8) * 9);
+        g.fillStyle = r() < 0.65 ? '#94806e' : '#8a7068'; g.fillRect(Math.floor(r() * w), y, sw, sh);
+      }
+      px(41, 38, '#8a7068'); px(42, 38, '#c4a486'); px(41, 39, '#c4a486');                    // focal: a filled nail hole
+      for (const [x, y] of [[12, 20], [13, 21], [13, 22], [14, 23], [15, 23], [15, 24], [16, 25]]) px(x, y, '#8a7068');   // a hairline crack
+    }, { seed: 3270, ...UPRES(4) }),   // #329's density: up-resolved 4x, no mipmaps, like the drywall
     laminate: pixelTexture('apt-laminate', 32, 32, (g, px, r, w, h) => {
       const c = R.laminate; g.fillStyle = c[3]; g.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y++) { let x = 0; while (x < w) { const n = 4 + Math.floor(r() * 12); g.fillStyle = r() < 0.4 ? c[2] : r() < 0.7 ? c[3] : c[4]; g.fillRect(x, y, n, 1); x += n; } }   // long flat grain
       for (const y of [7, 15, 23, 31]) { g.fillStyle = c[1]; g.fillRect(0, y, w, 1); }   // the printed plank joints
       for (let a = 0; a < 18; a++) { const t = a / 18 * Math.PI * 2; px(Math.round(20 + Math.cos(t) * 4), Math.round(11 + Math.sin(t) * 4), c[2]); }   // focal: a mug ring
-    }, { seed: 3032 }),
+    }, { seed: 3032, ...UPRES(4) }),
     cork: pixelTexture('apt-cork', 32, 32, (g, px, r, w, h) => {
       const c = R.cork; g.fillStyle = c[2]; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 300; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.35 ? c[1] : r() < 0.7 ? c[3] : c[4]);   // granules
       for (let i = 0; i < 9; i++) px(Math.floor(r() * w), Math.floor(r() * h), c[0]);     // old pin holes
       g.fillStyle = c[4]; for (let x = 0; x < w; x += 2) g.fillRect(x, 0, 1, 1);           // sun-faded top edge
-    }, { seed: 3033 }),
+    }, { seed: 3033, ...UPRES(2) }),
     cardboard: pixelTexture('apt-cardboard', 32, 32, (g, px, r, w, h) => {
       const c = R.cardboard; g.fillStyle = c[2]; g.fillRect(0, 0, w, h);
       for (let x = 0; x < w; x += 3) { g.fillStyle = c[3]; g.fillRect(x, 0, 1, h); }      // flutes showing through the liner
@@ -80,14 +112,14 @@ export function apartmentTextures() {
       g.fillStyle = '#2e2440'; for (const [x, y, n] of [[3, 20, 5], [4, 22, 3], [22, 21, 6], [23, 23, 4]]) g.fillRect(x, y, n, 1);   // marker scrawl
       g.fillStyle = c[0]; g.fillRect(0, 28, 4, 4); g.fillStyle = c[1]; g.fillRect(4, 29, 2, 3);   // a crushed corner
       g.fillStyle = c[0]; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h);                  // painted outline on the fold
-    }, { seed: 3034 }),
+    }, { seed: 3034, ...UPRES(2) }),
     metal: pixelTexture('apt-metal', 32, 32, (g, px, r, w, h) => {
       const c = R.metal; g.fillStyle = c[2]; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 16; i++) { g.fillStyle = c[3]; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 3, 1); }
       for (let y = 2; y < h; y += 5) for (const x of [3, 27]) { g.fillStyle = c[0]; g.fillRect(x, y, 2, 3); px(x, y, c[4]); }   // the upright's slot holes, lit lip
       g.fillStyle = c[4]; g.fillRect(0, 0, w, 1);                                          // 1-texel highlight on the folded edge
       for (const [x, y] of [[9, 29], [17, 30], [20, 27], [12, 25]]) { g.fillStyle = '#6a2a1a'; g.fillRect(x, y, 2 + (x % 3), 2); }   // chips gone to rust at the feet
-    }, { seed: 3035 }),
+    }, { seed: 3035, ...UPRES(2) }),
   };
 }
 
@@ -103,11 +135,12 @@ const tex = (t, rx, ry) => { const c = t.clone(); c.repeat.set(rx, ry); c.needsU
 export function buildSpareRoomCorner() {
   const T = apartmentTextures(), g = new THREE.Group(); g.name = 'spare-room-corner'; g.userData.ownSet = true;
   const W = APARTMENT.room.width, H = APARTMENT.room.height, ZW = 1.1, DX = APARTMENT.layout.deskX;   // back wall plane at local +Z: the turntable's half turn puts it at the far side
-  const wallMat = (rx, ry) => lookMaterial({ color: '#ffffff', map: tex(T.drywall, rx, ry) });
+  // #327 the plaster: one tile is 2 x 3 m; y0 lines the paint up from the floor (the grime stays low).
+  const wallMat = (rx, ry, y0 = 0) => { const t = tex(T.plaster, rx / 2, ry / 3); t.offset.y = y0 / 3; return lookMaterial({ color: '#ffffff', map: t }); };
   // Back wall around the window opening (#309: x 0.55..1.45, sill 0.9, head 2.0).
   const [wx0, wx1] = APARTMENT.layout.window, sill = 0.9, head = 2.0;
   const parts = [[-W / 2, wx0, 0, H], [wx1, W / 2, 0, H], [wx0, wx1, 0, sill], [wx0, wx1, head, H]];
-  for (const [x0, x1, y0, y1] of parts) { const m = chunky(x1 - x0, y1 - y0, 0.12, wallMat(x1 - x0, y1 - y0), 0.004); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, ZW); g.add(m); }
+  for (const [x0, x1, y0, y1] of parts) { const m = chunky(x1 - x0, y1 - y0, 0.12, wallMat(x1 - x0, y1 - y0, y0), 0.004); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, ZW); g.add(m); }
   // The rest of the room (3.6 x 4.8 m, 2.6 m ceiling): side walls, floor, ceiling, a skirting board that carries the
   // scuffs, so the camera stands inside it and only the room's own lights reach in.
   const D = APARTMENT.room.depth, zc = ZW - D / 2;

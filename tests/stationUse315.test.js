@@ -15,8 +15,8 @@ const targets = useTargets(stations, local);
 const look = (from, at) => { const eye = new THREE.Vector3(...from), dir = new THREE.Vector3(...at).sub(eye).normalize(); return pickTarget(targets, eye, dir, eye)?.key ?? null; };
 const centre = (key) => targets.find((t) => t.key === key).box.getCenter(new THREE.Vector3());
 
-test('three usable stations with their prompts', () => {
-  assert.deepEqual(targets.map((t) => t.key).sort(), ['board', 'computer', 'door']);
+test('five usable stations with their prompts', () => {
+  assert.deepEqual(targets.map((t) => t.key).sort(), ['bench', 'board', 'computer', 'door', 'pack']);
   assert.equal(USE_LABELS.computer, 'E · Use computer');
   assert.equal(USE_LABELS.board, 'E · Read board');
   assert.equal(USE_LABELS.door, 'E · Leave for the hunt');

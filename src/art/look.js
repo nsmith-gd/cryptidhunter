@@ -63,7 +63,11 @@ export const LOOK = Object.freeze({
     litSurfaceMax: 0.85,
   }),
   render: Object.freeze({
-    rows: 540, aspect: 16 / 9, letterbox: '#0c0b1e', quantBits: 5, ditherLevel: 0.5,
+    rows: 540, aspect: 16 / 9, letterbox: '#0c0b1e',
+    // #329 Lighter post: the textures now sit near 1 texel per screen pixel and carry the pixel look themselves, so
+    // the final quantise steps 6 bits per channel (64 levels, was 5) with a gentler Bayer dither (+-0.35 level, was
+    // 0.5). Light pools, cones and the sky still band, in finer steps; flat painted texels no longer crawl with dither.
+    quantBits: 6, ditherLevel: 0.35,
     exposure: 3.2,                 // pre-tone-map exposure: night frames land in the bible's value bands
     saturation: 1.15,              // night grade saturation (bible: 1.0-1.15; the wallpapers are saturated)
     fov: 70, near: 0.1, eye: 1.65, eyeCrouch: 1.0,
@@ -221,14 +225,14 @@ export class LookPost {
         uBloom: { value: new THREE.Vector3(R.bloom.threshold, R.bloom.radius, R.bloom.intensity) },
         uVig: { value: new THREE.Vector2(R.vignette.start, R.vignette.corner) },
         uVigTint: { value: new THREE.Color(LOOK.palette.nightFloor.hex) },
-        uStep: { value: (1 << (8 - R.quantBits)) / 255 }, uDither: { value: R.ditherLevel }, uExposure: { value: exposure }, uSat: { value: R.saturation },
+        uStep: { value: (1 << (8 - R.quantBits)) / 255 }, uMax: { value: (((1 << R.quantBits) - 1) << (8 - R.quantBits)) / 255 }, uDither: { value: R.ditherLevel }, uExposure: { value: exposure }, uSat: { value: R.saturation },
         uFloor: { value: new THREE.Vector3(...f) }, uQuant: { value: 1 },
         uShadow: { value: new THREE.Vector4(0, 0, 0, 0) },   // #244 shadow tint: rgb, strength (0 = off); darks lean to rgb
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tScene; uniform sampler2D tBloom; uniform vec2 uRes; uniform vec3 uBloom; uniform vec2 uVig; uniform vec3 uVigTint;
-        uniform float uStep; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; uniform float uQuant; uniform vec4 uShadow; varying vec2 vUv;
+        uniform float uStep; uniform float uMax; uniform float uDither; uniform float uExposure; uniform float uSat; uniform vec3 uFloor; uniform float uQuant; uniform vec4 uShadow; varying vec2 vUv;
         vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
         float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -263,7 +267,7 @@ export class LookPost {
           // (uQuant 0: comparison only, e.g. the tunnel look gym #205 - full 8-bit, no dither, same floor.)
           if (uQuant > 0.5) {
             c = floor(c / uStep + 0.5 + bayer(gl_FragCoord.xy) * 2.0 * uDither) * uStep;
-            c = clamp(c, uFloor, vec3(31.0 * uStep));
+            c = clamp(c, uFloor, vec3(uMax));
           } else c = max(c, uFloor);
           gl_FragColor = vec4(c, 1.0);
         }`,
@@ -282,6 +286,9 @@ export class LookPost {
   /** Palette quantise + dither on (the look) or off (8-bit, for before/after comparisons only). */
   get quantise() { return this.material.uniforms.uQuant.value > 0.5; }
   set quantise(on) { this.material.uniforms.uQuant.value = on ? 1 : 0; }
+  /** #329 Colour quantise depth (bits per channel) and Bayer dither strength (in quantise levels), for tuning. */
+  set quantBits(b) { const u = this.material.uniforms; u.uStep.value = (1 << (8 - b)) / 255; u.uMax.value = (((1 << b) - 1) << (8 - b)) / 255; }
+  set ditherLevel(d) { this.material.uniforms.uDither.value = d; }
 
   /** Size the post chain to an externally managed render size (managed: false). */
   setSize(w, h) {

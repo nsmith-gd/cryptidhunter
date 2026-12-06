@@ -14,7 +14,9 @@ import { APARTMENT, buildSpareRoomCorner } from './apartmentLook.js';
 import { buildCaseBoard, buildComputerDesk, buildShelfAndPack, buildBench, buildDoor } from './stations.js';
 import { buildWallProps } from './wallProps.js';
 import { footprintOf, footprint } from './roomColliders.js';   // #313 solid furniture
-import { buildApartmentRooms, APT_LAYOUT } from './apartmentRooms.js';   // #318 the hall, the living room, the kitchenette
+import { buildApartmentRooms, APT_LAYOUT } from './apartmentRooms.js';
+import { buildFixtures } from './fixtures327.js';
+import { buildDressing } from './dressing327.js';   // #327 prints, a bookshelf, a plant, kitchen clutter   // #327 a visible fixture for every light   // #318 the hall, the living room, the kitchenette
 
 const P = LOOK.palette;
 
@@ -48,7 +50,9 @@ export function buildSpareRoom() {
   station(4, 'Gear bench', 'charge, swap and load gear', 'bench', local(S5.bench, 0, 2.0, 0.3));
   station(5, 'Front door', 'head out: departure', 'door', local(S5.door, 0, 2.35, 0.15));
   // The hall's light through the open doorway (roomLights.js turns it into a warm wedge on the spare room's floor).
-  const hallLight = new THREE.PointLight(P.sodiumDark.hex, 1.0, 2.4, 2); hallLight.name = 'door:hall'; hallLight.position.set(A.doorX, 0.1, B.z0 - 0.25); room.add(hallLight);
+  // #327 it comes from a plug-in night-light on the hall side of the front wall (fixtures327.js names it 'door:hall').
+  const fixtures = buildFixtures(room, { layout: APT_LAYOUT, height: APARTMENT.room.height, deskX: A.deskX });
+  const dressing = buildDressing(room, { layout: APT_LAYOUT });
   // #313 What you can't walk through: the floor footprint of each standing station and large prop (the case board
   // hangs over the desk and the door is flush with its wall, so they need none).
   const ZB = B.z1 - WALL, RX = B.x1 - WALL, [wx0, wx1] = parts.window ? [parts.window.x0, parts.window.x1] : [0.55, 1.45];
@@ -58,9 +62,10 @@ export function buildSpareRoom() {
     footprintOf(S5.bench, 'gear bench'),
     footprint('radiator', RX - 0.16, RX, 0.2, 0.9, 0.75),                         // wallProps.js: 9 columns on the bench wall
     footprint('boxes under the window', wx0 - 0.15, wx1 - 0.05, ZB - 0.52, ZB, 0.72),  // apartmentLook.js: the taped boxes
-    ...apt.furniture, ...apt.walls,                                                  // #318 the other rooms and the walls between
+    ...apt.furniture, ...apt.walls, ...dressing.colliders,   // #327 the bookshelf and the plant                                                  // #318 the other rooms and the walls between
   ];
   room.userData.colliders = colliders;
   room.userData.apartment = apt.bounds;
-  return { room, stations, S5, local, colliders, bounds: apt.bounds, apt };
+  room.userData.apartmentParts = apt.parts;   // #327 the living room's window, for its streetlight (roomLights.js)
+  return { room, stations, S5, local, colliders, bounds: apt.bounds, apt, fixtures };
 }

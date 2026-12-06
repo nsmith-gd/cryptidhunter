@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { LOOK } from '../art/look.js';
 import { APARTMENT } from './apartmentLook.js';
+import { hazeVolume } from '../art/bandedLights.js';
 
 const P = LOOK.palette;
 
@@ -35,6 +36,8 @@ export const ROOM_PRESETS = Object.freeze({
       hallCeil: { i: 0.55, c: P.practicalWarm.hex }, // #318 the hall's ceiling dome (close walls: keep it low)
       fridge: { i: 1.6, c: P.coldFill.hex },        // #318 the fridge door left ajar
       tv: { i: 2.2, c: P.coldFill.hex },            // #318 the TV, flickering (tick)
+      floorLamp: { i: 4.5, c: P.practicalWarm.hex },  // #327 the living room's floor lamp by the window: its warm pool
+      strip: { i: 3, c: P.practicalWarm.hex },      // #327 under the kitchen's wall cabinets: a pool on the counter
     },
   },
   'late night': {
@@ -52,6 +55,8 @@ export const ROOM_PRESETS = Object.freeze({
       hallCeil: { i: 0, c: P.practicalWarm.hex },   // off: the TV and the fridge are all that's awake
       fridge: { i: 1.4, c: P.coldFill.hex },
       tv: { i: 3.0, c: P.coldFill.hex },
+      floorLamp: { i: 0, c: P.practicalWarm.hex },  // #327 off: gone to bed
+      strip: { i: 1.5, c: P.sodiumMid.hex },        // #327 left on over the counter
     },
   },
   dawn: {
@@ -69,6 +74,8 @@ export const ROOM_PRESETS = Object.freeze({
       hallCeil: { i: 0.35, c: P.sodiumMid.hex },
       fridge: { i: 0.8, c: P.coldFill.hex },
       tv: { i: 0, c: P.coldFill.hex },               // finally switched off
+      floorLamp: { i: 2.5, c: P.sodiumMid.hex },    // #327 left on all night
+      strip: { i: 0, c: P.practicalWarm.hex },
     },
   },
 });
@@ -78,8 +85,11 @@ const LABELS = {
   street: ['Streetlight', 'warm'], hall: ['Hall (under door)', 'warm'], window: ['Window fill', 'cold'], rim: ['Board kicker', 'cold'],
   ambient: ['Ambient', 'cold'],
   hallCeil: ['Hall ceiling', 'warm'], fridge: ['Fridge glow', 'cold'], tv: ['TV flicker', 'cold'],   // #318
+  floorLamp: ['Living floor lamp', 'warm'], strip: ['Kitchen strip', 'warm'],   // #327
 };
 
+// #327 The glowing parts of each fixture (fixtures327.js), shown only while their light is on.
+const GLOWS = { floorLamp: ['fixture:floor-lamp-shade', 'fixture:floor-lamp-diffuser', 'fixture:floor-lamp-cone'], strip: ['fixture:under-cabinet'], hall: ['fixture:night-light'], rim: ['fixture:kicker-lens'] };
 const byName = (room, name) => { let o = null; room.traverse((c) => { if (!o && c.name === name) o = c; }); return o; };
 const spot = (color, distance, angleDeg, penumbra) => new THREE.SpotLight(color, 1, distance, THREE.MathUtils.degToRad(angleDeg), penumbra, 2);
 
@@ -107,9 +117,9 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   const hallPt = byName(room, 'door:hall');
   const hallSpot = spot(P.sodiumMid.hex, 1.3, 50, 0.2); hallSpot.name = 'door:hall-spot';
   if (hallPt) {
-    hallPt.distance = 0.5;   // keeps the sliver's own glow, very short
-    hallSpot.position.set(hallPt.position.x, 0.04, B.z0 - 0.02);
-    hallSpot.target.position.set(hallPt.position.x, 0, B.z0 + 0.9);
+    hallPt.distance = 0.55;   // #327 the night-light's own small glow on the wall round it
+    hallSpot.position.set(APARTMENT.layout.doorX, 0.04, B.z0 - 0.02);   // #327 the night-light's spill, through the doorway
+    hallSpot.target.position.set(APARTMENT.layout.doorX, 0, B.z0 + 0.9);
     room.add(hallSpot, hallSpot.target);
   }
   // ---- cold window fill: one even directional wash from the glass towards the door (no falloff, so no rings) ------
@@ -122,16 +132,42 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   rim.position.set(APARTMENT.layout.deskX, APARTMENT.room.height - 0.06, w.z - 0.32);
   rim.target.position.set(APARTMENT.layout.deskX, 1.35, w.z - 0.02);
   room.add(rim, rim.target);
+  // ---- #327 the living room gets the office's treatment: the same sodium streetlight through its window (a spot from
+  // the pole and its hard-edged shaft in the room's air), the same cold sky fill on the window wall, and its warm
+  // practicals (the floor lamp, the kitchen strip) reshaped into tight pools against that cold --------------------------
+  const lw = room.userData.apartmentParts?.window;
+  let livingStreet = null, livingSky = null;
+  if (lw) {
+    const S = APARTMENT.street, cx = (lw.x0 + lw.x1) / 2;
+    livingStreet = new THREE.SpotLight(S.color, 1, S.distance, THREE.MathUtils.degToRad(S.angleDeg), 0.1, 2); livingStreet.name = 'living:street';
+    livingStreet.position.set(cx + 0.05, 6.2, lw.z + 2.2); livingStreet.target.position.set(cx - 0.05, 0, lw.z - 1.0);
+    livingStreet.castShadow = true; livingStreet.shadow.mapSize.set(1024, 1024); livingStreet.shadow.camera.near = 0.5; livingStreet.shadow.camera.far = 10;
+    room.add(livingStreet, livingStreet.target);
+    const dir = new THREE.Vector3().subVectors(livingStreet.target.position, livingStreet.position).normalize();
+    const shaft = hazeVolume({ color: P.sodiumMid.hex, alpha: 0.14, length: 1.7, radiusTop: 0.5, radiusBottom: 0.56, sides: 4, exposure: LOOK.render.exposure }, 4);
+    shaft.position.set(cx, (lw.sill + lw.head) / 2, lw.z - 0.02); shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); shaft.rotateY(Math.PI / 4);
+    shaft.name = 'living:street-shaft'; room.add(shaft);
+    livingSky = new THREE.PointLight(APARTMENT.skyFill.color, 1, APARTMENT.skyFill.distance, 2); livingSky.name = 'living:sky';
+    livingSky.position.set(cx, 1.5, lw.z - 0.35); room.add(livingSky);
+  }
+  const floorLamp = byName(room, 'living:floor-lamp'), floorGlow = byName(room, 'living:floor-lamp-glow');
+  if (floorLamp) { floorLamp.angle = THREE.MathUtils.degToRad(40); floorLamp.penumbra = 0.12; floorLamp.distance = 2.4; }   // a pool by the couch, not a room wash
+  if (floorGlow) floorGlow.distance = 0.9;                                                                                     // the shade's halo on the corner walls only
+  const strip = byName(room, 'kitchen:under-cabinet');
+  if (strip) { strip.penumbra = 0.1; strip.distance = 1.1; }
 
   const lights = {};
   const def = (key, objects) => { const [label, kind] = LABELS[key]; lights[key] = { label, kind, objects: objects.filter(Boolean) }; };
   def('lamp', [lamp, spill]); def('bench', [bench]); def('lantern', [lantern]); def('crt', [crtSpot, glow]);
-  def('street', [L.street]); def('hall', [hallSpot, hallPt]); def('window', [fill, L.sky]); def('rim', [rim]); def('ambient', [hemi]);
+  def('street', [L.street, livingStreet]); def('hall', [hallSpot, hallPt]); def('window', [fill, L.sky, livingSky]); def('rim', [rim]); def('ambient', [hemi]);
   def('hallCeil', [byName(room, 'hall:ceiling')]); def('fridge', [byName(room, 'kitchen:fridge')]); def('tv', [byName(room, 'living:tv')]);   // #318
+  def('floorLamp', [byName(room, 'living:floor-lamp'), byName(room, 'living:floor-lamp-glow')]); def('strip', [byName(room, 'kitchen:under-cabinet'), byName(room, 'kitchen:under-cabinet-fill')]);   // #327
   const tvScreen = byName(room, 'living:tv-screen'), tvScreenOn = tvScreen?.material.color.clone();
   // Secondary lights follow their family's slider at a fixed share.
-  const share = new Map([[spill, 0.06], [glow, 0.35], [hallPt, 0.3], [L.sky, 0.4], [hemi, 1]]);
+  const share = new Map([[spill, 0.06], [glow, 0.35], [hallPt, 0.12], [L.sky, 0.4], [hemi, 1],
+    [byName(room, 'living:floor-lamp-glow'), 0.12], [livingSky, 0.4], [byName(room, 'kitchen:under-cabinet-fill'), 0.15]]);   // #327
 
+  const glows = new Map(Object.values(GLOWS).flat().map((n) => [n, byName(room, n)]));   // #327
   const state = { preset, balance: 0, window: 'night', lights: {} };
   const ctl = {
     lights, state, presets: ROOM_PRESETS,
@@ -153,6 +189,7 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
         }
       }
       if (room.userData.parts.cone) room.userData.parts.cone.visible = state.lights.lamp?.i > 0.05;
+      for (const [k, names] of Object.entries(GLOWS)) for (const n of names) { const m = glows.get(n); if (m) m.visible = (state.lights[k]?.i ?? 0) > 0.05; }   // #327 a fixture is lit only while its light is
       return ctl;
     },
     /** #318 The TV's flicker: a cold light and its screen stepping between brightnesses a few times a second. */

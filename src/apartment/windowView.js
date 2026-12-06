@@ -105,9 +105,6 @@ function skyTexture(mode) {
     // Zenith down to the horizon. At night the city's glow warms the last band; at dusk the sky is lavender over ember.
     bands(g, night ? [P.nightSkyLow.hex, '#122050', '#172a6c', P.nightSkyHorizon.hex, '#2a2a78', '#3a2a5a']
       : [P.violetAmbient.hex, '#3a2a7a', '#4a3a8a', '#6a4a90', '#8a6aa0', P.duskEmber.hex], 0, 60, w);
-    const stars = night ? 70 : 14;
-    for (let i = 0; i < stars; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 30); px(x, y, r() < 0.8 ? P.starBlue.hex : P.fluorescentWhite.hex); }
-    if (night) for (const [x, y] of [[20, 8], [77, 14], [109, 5]]) { px(x, y, P.fluorescentWhite.hex); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + dx, y + dy, P.starBlue.hex); }
     // The far downtown skyline low on the horizon, lit floors sprinkled.
     let x = 0;
     while (x < w) {
@@ -115,7 +112,12 @@ function skyTexture(mode) {
       for (let k = 0; k < bw * bh / 8; k++) px(x + Math.floor(r() * bw), h - 4 - Math.floor(r() * bh), r() < 0.75 ? P.sodiumMid.hex : P.coldFill.hex);
       x += bw + Math.floor(r() * 2);
     }
-  }, { seed: mode === 'dusk' ? 3172 : 3171 });
+  }, { seed: mode === 'dusk' ? 3172 : 3171, detail: 4, mips: false, after: (g, px, r, w, h) => {
+    // #329 Stars on the up-resolved sky, so each is 1 fine texel (about 1 screen pixel) with the odd 3 px cross.
+    const stars = night ? 70 : 14, k = w / 128;
+    for (let i = 0; i < stars; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 30 * k); px(x, y, r() < 0.8 ? P.starBlue.hex : P.fluorescentWhite.hex); }
+    if (night) for (const [x, y] of [[20, 8], [77, 14], [109, 5]]) { px(x * k, y * k, P.fluorescentWhite.hex); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x * k + dx, y * k + dy, P.starBlue.hex); }
+  } });
 }
 
 function towerTexture() {
@@ -129,7 +131,7 @@ function towerTexture() {
     g.fillStyle = dark; g.fillRect(6, 36, 4, 3); g.fillRect(7, 4, 2, 32);
     px(7, 2, P.signalRed.hex); px(8, 2, P.duskEmber.hex); px(7, 3, P.signalRed.hex); px(8, 3, P.signalRed.hex);
     for (let y = 70; y < 118; y += 8) px(9, y, P.signalRed.hex);
-  }, { seed: 3102, alpha: true });
+  }, { seed: 3102, alpha: true, mips: false });
 }
 
 function shingleTexture() {
@@ -139,7 +141,7 @@ function shingleTexture() {
     for (let y = 0; y < h; y += 4) { g.fillStyle = '#161230'; g.fillRect(0, y + 3, w, 1); for (let x = ((y >> 2) & 1) * 4; x < w; x += 8) px(x, y, '#161230'), px(x, y + 1, '#161230'), px(x, y + 2, '#161230'); }
     for (let i = 0; i < 30; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 8) * 4 + 2; px(x, y, r() < 0.6 ? P.umberShadow.hex : P.sodiumDark.hex); }
     for (let i = 0; i < 10; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#3a3a7a');   // sky glints in the wet
-  }, { seed: 3173 });
+  }, { seed: 3173, detail: 4, mips: false });   // #329 up-resolved: near 1:1 seen from the window
 }
 
 function asphaltTexture() {
@@ -154,7 +156,7 @@ function asphaltTexture() {
         if (d < 1 - BAYER[y & 3][x & 3] / 40) px(x, y, d < 0.4 ? '#1f2a68' : '#182258');
       }
     }
-  }, { seed: 3174 });
+  }, { seed: 3174, detail: 3, mips: false });
 }
 
 function walkTexture() {
@@ -163,7 +165,7 @@ function walkTexture() {
     g.fillStyle = '#1c2050'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#222658');
     g.fillStyle = '#121640'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h); g.fillRect(16, 0, 1, h);
-  }, { seed: 3175 });
+  }, { seed: 3175, detail: 3, mips: false });
 }
 
 // 3 x 5 letters for the store sign.
@@ -233,7 +235,7 @@ function signTexture() {
       const bits = FONT[ch], x0 = 2 + i * 4;
       for (let k = 0; k < 15; k++) if (bits[k] === '1') px(x0 + (k % 3), 2 + Math.floor(k / 3), P.duskEmber.hex);
     });
-  }, { seed: 3176 });
+  }, { seed: 3176, detail: 2, mips: false });
 }
 
 /**
@@ -263,10 +265,10 @@ function skylineTexture(layer) {
 
 function hazeTexture() {
   // A low band of haze: dithered alpha, thickest at the bottom.
-  return pixelTexture('apt-street-haze', 64, 16, (g, px, r, w, h) => {
+  return pixelTexture('apt-street-haze', 256, 64, (g, px, r, w, h) => {   // #329 painted at 4x: a fine dither, near 1:1
     g.clearRect(0, 0, w, h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((y / h) * 16 > BAYER[y & 3][x & 3] + 2) px(x, y, '#2a2a70');
-  }, { seed: 3177, alpha: true });
+  }, { seed: 3177, alpha: true, mips: false });
 }
 
 // ---- parts ------------------------------------------------------------------------------------------------------------
