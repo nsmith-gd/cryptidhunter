@@ -71,3 +71,18 @@ test('packing with too little cash is disabled and says why', () => {
   assert.equal(k.state.packedTrip, undefined);
   assert.equal(commitPacked(k, null), null);         // nothing packed: the door has nothing to commit
 });
+
+const { benchModel, conditionWord } = await import('../src/apartment/stationUse.js');
+test('the bench lists owned gear with its condition, and copes with none', () => {
+  const k = demoCareer();
+  const rows = benchModel(k);
+  assert.ok(rows.find((r) => r.key === 'camera' && r.word === 'Good'));
+  assert.equal(rows.find((r) => r.key === 'bait').count, 3);
+  k.state.gearCondition = { flashlight: 0.4 };
+  assert.equal(benchModel(k).find((r) => r.key === 'flashlight').word, 'Damaged');
+  k.state.camp.owned = ['boots'];
+  assert.equal(benchModel(k).find((r) => r.key === 'boots').name, 'Hiking boots');
+  k.state.gear = {}; k.state.camp.owned = [];
+  assert.deepEqual(benchModel(k), []);
+  assert.equal(conditionWord(0.6), 'Worn');
+});

@@ -12,7 +12,7 @@ import { freshCamp, buy, renderShopRows, packForTrip, CAMP_CSS } from '../l01/ba
 import { MAP_CHOICES, TARGET_BY_MAP, renderHuntCards, HUNT_CARDS_CSS } from '../hunt/mapSelect.js';
 import { unlockStatus } from '../research/dossier.js';
 import { Expedition, EXPEDITION } from '../hunt/expedition.js';
-import { CAMP, huntSummary } from '../hunt/camp.js';
+import { CAMP, GEAR_NAMES, huntSummary } from '../hunt/camp.js';
 import { installPixelType } from '../ui/pixelType.js';
 import { BOARD_ITEMS } from './propArt314.js';
 
@@ -70,6 +70,21 @@ export function commitPacked(career, expedition) {
   const r = expedition.commit();
   if (r.ok && !r.duplicate) { p.attemptId = r.attemptId; career.save(); }
   return r;
+}
+
+// ---- #324 the gear bench: what you own and what shape it's in ------------------------------------------------------
+const SHOP_GEAR_NAMES = { dryClothes: 'Spare dry clothing bundle', boots: 'Hiking boots' };
+/** Condition 0..1 as a word. */
+export const conditionWord = (c) => (c >= 0.85 ? 'Good' : c >= 0.5 ? 'Worn' : c > 0 ? 'Damaged' : 'Broken');
+/**
+ * The bench list: the kit in state.gear (count > 0) and the gear bought at the shop (camp.owned), each with a condition.
+ * Condition comes from state.gearCondition[key] (0..1) when the game tracks it; the starter kit has no wear yet, so it reads Good.
+ */
+export function benchModel(career) {
+  const s = career.state, cond = s.gearCondition ?? {};
+  const rows = Object.entries(s.gear ?? {}).filter(([, n]) => n > 0).map(([key, n]) => ({ key, name: GEAR_NAMES[key] ?? key, count: n, condition: cond[key] ?? 1 }));
+  for (const key of s.camp?.owned ?? []) if (!rows.some((r) => r.key === key)) rows.push({ key, name: SHOP_GEAR_NAMES[key] ?? GEAR_NAMES[key] ?? key, count: 1, condition: cond[key] ?? 1 });
+  return rows.map((r) => ({ ...r, word: conditionWord(r.condition) }));
 }
 
 // Usable parts of each station, in the station's own frame (origin on the floor at the wall, +z into the room).
@@ -187,6 +202,12 @@ export const STATION_CSS = `
 #st-use .pack .go { margin-top: calc(var(--pt-u) * 5); background: #f0b040; color: #3a2814; border: 0; padding: var(--pt-u) calc(var(--pt-u) * 4); box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
 #st-use .pack .go:disabled { background: #4a4660; color: #c8c4e8; box-shadow: none; cursor: not-allowed; }
 #st-use .pack .note { color: #f0d898; }
+#st-use .bench .gear { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow-y: auto; }
+#st-use .bench .gear li { display: flex; justify-content: space-between; gap: calc(var(--pt-u) * 4); padding: calc(var(--pt-u) * 1.5) 0; border-bottom: var(--pt-u) solid #3a3660; }
+#st-use .bench .gear small { color: #c8c4e8; }
+#st-use .bench .gear b { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #8ad890; }
+#st-use .bench .g-worn b { color: #f0d898; } #st-use .bench .g-damaged b, #st-use .bench .g-broken b { color: #ff8a70; }
+#st-use .bench .empty { color: #f0d898; }
 #st-use .door h2 { margin: 0 0 calc(var(--pt-u) * 4); color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
 #st-use .door .gone { margin-top: calc(var(--pt-u) * 4); color: #f0d898; }
 #st-prompt { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 4; pointer-events: none; padding: var(--pt-u) calc(var(--pt-u) * 4);
@@ -244,7 +265,7 @@ export class StationScreens {
     else if (k === 'board') this.el.innerHTML = this.board();
     else if (k === 'door') { this.el.innerHTML = this.door(); this.mountPrep(); }
     else if (k === 'pack') this.el.innerHTML = this.packScreen();
-    else this.el.innerHTML = `<div class="door"><h2>${esc(k.toUpperCase())}</h2></div>`;
+    else if (k === 'bench') this.el.innerHTML = this.bench();
     this.el.insertAdjacentHTML('beforeend', `<div class="esc">ESC · back to the room</div>`);
   }
 
@@ -299,6 +320,15 @@ export class StationScreens {
       `<div class="note" id="st-why">${esc(m.why)}</div></div>`;
   }
 
+  // #324 The gear bench: what you own, its condition, and a way to the shop.
+  bench() {
+    const rows = benchModel(this.career);
+    const list = rows.length
+      ? `<ul class="gear">${rows.map((r) => `<li class="g-${r.word.toLowerCase()}"><span>${esc(r.name)}${r.count > 1 ? ` <small>×${r.count}</small>` : ''}</span><b>${r.word.toUpperCase()}</b></li>`).join('')}</ul>`
+      : `<p class="empty" id="st-empty">The bench is bare: you don't own any gear yet. The shop on the computer sells the basics.</p>`;
+    return `<div class="pack bench"><h2>GEAR BENCH</h2>${list}<button class="go" data-act="to-shop" id="st-to-shop">OPEN THE SHOP ON THE COMPUTER</button></div>`;
+  }
+
   door() {
     return `<div class="door"><h2>LEAVE FOR THE HUNT</h2><div id="st-prep"></div>${this.left ? `<div class="gone" id="st-gone">${esc(this.left)}</div>` : ''}</div>`;
   }
@@ -326,6 +356,7 @@ export class StationScreens {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.app) { this.openApp(b.dataset.app); return; }
     if (b.dataset.act === 'close-app') { this.app = null; this.render(); return; }
+    if (b.dataset.act === 'to-shop') { this.close(); this.show('computer'); this.openApp('shop'); return; }
     if (b.dataset.act === 'pack') { if (!b.disabled && recordPack(this.career).ok) this.close(); return; }
     if (b.dataset.buy) {
       const r = buy(this.career.ledger, this.career.state, b.dataset.buy);

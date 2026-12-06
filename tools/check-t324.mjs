@@ -57,6 +57,13 @@ if (has324) {
   await page.screenshot({ path: `${out}/${label}-pack-broke.png` });
   await page.evaluate(() => { __apt.career.ledger.cash = 25000; });
 }
+if (await page.evaluate(() => typeof __apt.screens.bench === 'function')) {
+  const b = await page.evaluate(() => { const s = __apt.screens; s.close(); s.show('bench'); const n = document.querySelectorAll('#st-use .gear li').length;
+    document.querySelector('#st-to-shop').click(); const toShop = s.open === 'computer' && s.app === 'shop' && !!document.querySelector('#st-use .camp-shop');
+    const keep = __apt.career.state.gear; __apt.career.state.gear = {}; s.close(); s.show('bench'); const empty = !!document.querySelector('#st-empty'); __apt.career.state.gear = keep; return { n, toShop, empty }; });
+  check('bench lists gear, opens the shop, handles no gear', b.n > 5 && b.toShop && b.empty, b);
+  await page.screenshot({ path: `${out}/${label}-bench-empty.png` });
+}
 await shot('door');
 check('no page errors', errors.length === 0, errors);
 await browser.close(); server.kill();
