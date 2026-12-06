@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
+import { planLeadRoute, layLead } from '../clues/leadSigns.js';
 
 // Level flow (L1): at the start of a hunt, pick where the cryptid beds down and where its fresh
 // trail starts from the map's spawn zones, then let it actually walk that route (fast-forwarded)
@@ -21,6 +22,7 @@ export class LevelFlow {
     this.cryptidZone = null;
     this.clueZone = null;
     this.preroll = null;     // { from, to, metres, seconds, clues }
+    this.leadPlan = null;    // #343 { leads: [{ x, z, s, kind, clue }], via }
     this.debugGroup = null;
   }
 
@@ -50,52 +52,91 @@ export class LevelFlow {
     const grid = cryptids.gridFor(profile);
     this.cryptidZone = this.pick(zones);
     const bed = this.pointIn(this.cryptidZone, grid);
+    // #343 Lead signs: its route starts off the hiking trail and crosses it at 3 seeded spots on the way to its bed.
+    if (this.map.leadSigns?.cryptid === profile.id) {
+      this.leadPlan = planLeadRoute(this.map.leadSigns.trail, this.rand, (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z });
+      const start = this.leadPlan.via[0];
+      const c = cryptids.spawn(profile, start.x, start.z);
+      return this.walkRoute(c, [...this.leadPlan.via.slice(1), bed], { clueTrails, clues, profile });
+    }
     const clueZones = this.zones.clues ?? [];
     if (!clueZones.length) return cryptids.spawn(profile, bed.x, bed.z);
 
     this.clueZone = this.pick(clueZones);
     const start = this.pointIn(this.clueZone, grid);
     const c = cryptids.spawn(profile, start.x, start.z);
-    if (!c.agent.setDestination(bed.x, bed.z)) {
-      // No route (shouldn't happen on a connected map): just put it to bed, no head start.
-      c.agent.x = bed.x; c.agent.z = bed.z; c.agent.stop();
-      c.home = { x: bed.x, z: bed.z };
-      return c;
-    }
-    // Fast-forward its walk: clue trail records and drops clues, clues age as they would have.
+    return this.walkRoute(c, [bed], { clueTrails, clues, profile });
+  }
+
+  /**
+   * Fast-forward its walk through the waypoints (the last is its bed): the clue trail records and drops clues, and the
+   * clues age as they would have. A waypoint with `lead` gets its lead sign as it crosses; one with `graze` makes it
+   * stand and graze a few seconds (flattened grass).
+   */
+  walkRoute(c, waypoints, { clueTrails, clues, profile }) {
+    const bed = waypoints[waypoints.length - 1];
     const before = clues.clues.length;
     c.agent.speed = FLOW.prerollSpeed;
-    let t = 0, metres = 0, last = { x: c.agent.x, z: c.agent.z };
-    clueTrails.update();
-    let check = { x: c.agent.x, z: c.agent.z, t: 0 }, stuck = 0;
-    while (c.agent.hasPath && t < FLOW.prerollMax) {
-      c.agent.update(FLOW.prerollStep);
-      c.syncMesh();
-      metres += Math.hypot(c.agent.x - last.x, c.agent.z - last.z);
-      last = { x: c.agent.x, z: c.agent.z };
-      clueTrails.update();
-      clues.update(FLOW.prerollStep);
-      t += FLOW.prerollStep;
-      // Wedged on a corner (it happens in tight gaps)? Re-plan; if that doesn't free it, hop to
-      // the next point on its own route. This all happens before the player arrives, unseen.
-      if (t - check.t >= 2) {
-        if (Math.hypot(c.agent.x - check.x, c.agent.z - check.z) < 1) {
-          stuck++;
-          if (stuck % 2 === 1) c.agent.setDestination(bed.x, bed.z);
-          else {
-            const next = c.agent.path?.[Math.min(c.agent.index + 1, c.agent.path.length - 1)];
-            if (next) { c.agent.x = next.x; c.agent.z = next.z; clueTrails.update(); c.agent.setDestination(bed.x, bed.z); }
-          }
-        }
-        check = { x: c.agent.x, z: c.agent.z, t };
+    let t = 0, metres = 0, last = { x: c.agent.x, z: c.agent.z }, stuck = 0;
+    const step = () => { clueTrails.update(FLOW.prerollStep); clues.update(FLOW.prerollStep); t += FLOW.prerollStep; };
+    clueTrails.update(FLOW.prerollStep);
+    const trail = clueTrails.trailFor?.(c);
+    for (const wp of waypoints) {
+      if (!c.agent.setDestination(wp.x, wp.z)) {
+        if (wp !== bed) continue;
+        // No route (shouldn't happen on a connected map): just put it to bed.
+        c.agent.x = bed.x; c.agent.z = bed.z; c.agent.stop();
+        break;
       }
+      let check = { x: c.agent.x, z: c.agent.z, t };
+      while (c.agent.hasPath && t < FLOW.prerollMax) {
+        c.agent.update(FLOW.prerollStep);
+        c.syncMesh();
+        metres += Math.hypot(c.agent.x - last.x, c.agent.z - last.z);
+        last = { x: c.agent.x, z: c.agent.z };
+        step();
+        // Wedged on a corner (it happens in tight gaps)? Re-plan; if that doesn't free it, hop to
+        // the next point on its own route. This all happens before the player arrives, unseen.
+        if (t - check.t >= 2) {
+          if (Math.hypot(c.agent.x - check.x, c.agent.z - check.z) < 1) {
+            stuck++;
+            if (stuck % 2 === 1) c.agent.setDestination(wp.x, wp.z);
+            else {
+              const next = c.agent.path?.[Math.min(c.agent.index + 1, c.agent.path.length - 1)];
+              if (next) { c.agent.x = next.x; c.agent.z = next.z; clueTrails.update(FLOW.prerollStep); c.agent.setDestination(wp.x, wp.z); }
+            }
+          }
+          check = { x: c.agent.x, z: c.agent.z, t };
+        }
+      }
+      if (wp.lead != null && trail) {
+        const l = this.leadPlan.leads[wp.lead];
+        l.clue = layLead(trail, l, c.agent.heading);
+        l.at = Math.round(t);
+      }
+      if (wp.graze) { c.agent.stop(); for (let g = 0; g < wp.graze; g += FLOW.prerollStep) step(); }
     }
     c.agent.stop();
     c.agent.speed = profile.roamSpeed;
     c.home = { x: c.agent.x, z: c.agent.z };
     c.enterRoam?.('bedded down');
-    this.preroll = { from: start, to: { x: c.agent.x, z: c.agent.z }, metres: Math.round(metres), seconds: Math.round(t), clues: clues.clues.length - before, unstuck: stuck };
+    this.preroll = { from: waypoints[0], to: { x: c.agent.x, z: c.agent.z }, metres: Math.round(metres), seconds: Math.round(t), clues: clues.clues.length - before, unstuck: stuck };
     return c;
+  }
+
+  /** #343 (gym) A new set of lead spots: clear its sign, take it back to a new start and walk the route again. */
+  rerollLeads({ cryptid, cryptids, clueTrails, clues, rand }) {
+    if (!this.map.leadSigns || !cryptid) return null;
+    if (rand) this.rand = rand;
+    for (const c of [...clues.clues]) if (c.cryptidId === cryptid.profile.id) clues.remove(c);
+    const trail = clueTrails.trailFor(cryptid);
+    const grid = cryptids.gridFor(cryptid.profile);
+    const bed = this.pointIn(this.cryptidZone ?? this.zones[cryptid.profile.id][0], grid);
+    this.leadPlan = planLeadRoute(this.map.leadSigns.trail, this.rand, (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z });
+    const start = this.leadPlan.via[0];
+    cryptid.agent.x = start.x; cryptid.agent.z = start.z; cryptid.agent.stop();
+    if (trail) { trail.path = [{ x: start.x, z: start.z }]; trail.last = { x: start.x, z: start.z }; trail.dropped = 0; trail.lastGraze = null; if (trail.line) trail.refreshLine(); }
+    return this.walkRoute(cryptid, [...this.leadPlan.via.slice(1), bed], { clueTrails, clues, profile: cryptid.profile });
   }
 
   /** F3 debug: rings for cryptid zones (red), clue zones (amber) and the exit (green). */
@@ -113,6 +154,7 @@ export class LevelFlow {
         g.add(disc, rim);
       };
       for (const z of this.zones?.bigfoot ?? []) ring(z, 0xff4a3a, z === this.cryptidZone);
+      for (const l of this.leadPlan?.leads ?? []) ring({ x: l.x, z: l.z, r: 1.5 }, 0x3ab4ff, true);   // #343 lead signs
       for (const z of this.zones?.clues ?? []) ring(z, 0xffb43a, z === this.clueZone);
       if (this.map.exit) ring({ ...this.map.exit, r: 4 }, 0x3cff7a, true);
       this.scene.add(g);
