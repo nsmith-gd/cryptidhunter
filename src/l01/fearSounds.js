@@ -13,7 +13,8 @@ export const FEAR_SOUND = {
   bands: { uneasy: 35, terrified: 70 },   // as the HUD's bands (FEAR.swayStart, 70)
   hyst: 4,                 // fear units past a band edge before it counts as a change (no flapping)
   stingGap: 4,             // s: at most one band cue this often
-  heart: { from: 31, full: 100, bpm: [62, 124], gain: [0.010, 0.08], jolt: { bpm: 28, gain: 0.04, secs: 6 }, frayed: { bpm: 16, gain: 0.008 } },   // #321 hungry and thirsty: faster   // ~-40 dB at uneasy to ~-29 dB terrified (loudest 50 ms)
+  heart: { from: 31, full: 100, bpm: [62, 124], gain: [0.010, 0.08], jolt: { bpm: 28, gain: 0.04, secs: 6 }, terror: { bpm: 80, gain: 0.03 },   // #331 the terror countdown: faster and harder over its whole length
+           frayed: { bpm: 16, gain: 0.008 } },   // #321 hungry and thirsty: faster   // ~-40 dB at uneasy to ~-29 dB terrified (loudest 50 ms)
   breath: { rate: [12, 32], depth: [1, 0.4], gain: [0.035, 0.11], inLight: 0.3, rise: 0.5, settle: 0.35 },
   sting: { gain: 0.05 }, exhale: { gain: 0.09 },   // ~-29 dB and ~-31 dB: under its cues and the one-shot ceiling (tools/check-t301.mjs)
   duck: { to: 0.4, secs: 1.6 },   // under a creature cue: down to 40% for this long
@@ -33,11 +34,12 @@ export function fearBandOf(v, prev = 'calm', T = FEAR_SOUND) {
 }
 
 /** Heartbeat for a fear value (+ a jolt 0..1): { bpm, gain } (gain 0 below the uneasy band). Pure. */
-export function heartFor(fear, jolt = 0, T = FEAR_SOUND, frayed = 0) {
+export function heartFor(fear, jolt = 0, T = FEAR_SOUND, frayed = 0, terror = 0) {
   const H = T.heart, k = clamp((fear - H.from) / (H.full - H.from));
   const on = clamp((fear - H.from) / 4);   // fades in across the band edge
   const fr = H.frayed ?? { bpm: 0, gain: 0 };   // #321 frayed nerves (hungry/thirsty): a faster, slightly harder beat
-  return { bpm: lerp(H.bpm[0], H.bpm[1], k) + H.jolt.bpm * jolt + fr.bpm * frayed, gain: on * (lerp(H.gain[0], H.gain[1], k) + fr.gain * frayed) + H.jolt.gain * jolt };
+  const tr = H.terror ?? { bpm: 0, gain: 0 }, tp = clamp(terror);
+  return { bpm: lerp(H.bpm[0], H.bpm[1], k) + H.jolt.bpm * jolt + fr.bpm * frayed + tr.bpm * tp, gain: on * (lerp(H.gain[0], H.gain[1], k) + fr.gain * frayed) + H.jolt.gain * jolt + tr.gain * tp };
 }
 
 /** Breathing for a level 0..1 (how frightened your breath is): { rate /min, depth 0..1, gain }. Pure. */
@@ -48,12 +50,13 @@ export function breathFor(level, T = FEAR_SOUND) {
 
 /** The state over time: band changes (and their cues), the jolt, your breath level. Pure (no audio). */
 export class FearModel {
-  constructor(T = FEAR_SOUND) { this.T = T; this.band = 'calm'; this.breath = 0; this.jolt = 0; this.sinceCue = 99; this.fear = 0; this.inLight = false; this.frayed = 0; }
+  constructor(T = FEAR_SOUND) { this.T = T; this.band = 'calm'; this.breath = 0; this.jolt = 0; this.sinceCue = 99; this.fear = 0; this.inLight = false; this.frayed = 0; this.terror = 0; }
   /** The warning hiss: the heart jumps. */
   startle() { this.jolt = 1; }
   /** dt s; fear 0..100; inLight: standing in a lamp or bulb. Returns the cues to play now: 'sting:uneasy' | 'sting:terrified' | 'exhale'. */
-  update(dt, { fear = 0, inLight = false, frayed = 0 } = {}) {
+  update(dt, { fear = 0, inLight = false, frayed = 0, terror = 0 } = {}) {
     const T = this.T, cues = [];
+    this.terror = terror;   // #331 0..1 through the terror countdown
     this.fear = fear; this.inLight = inLight; this.sinceCue += dt;
     this.frayed += clamp(frayed - this.frayed, -dt / 3, dt / 3);   // #321 eases in and out over ~3 s
     this.jolt = Math.max(0, this.jolt - dt / T.heart.jolt.secs);
@@ -67,7 +70,7 @@ export class FearModel {
     }
     return cues;
   }
-  get heart() { return heartFor(this.fear, this.jolt, this.T, this.frayed); }
+  get heart() { return heartFor(this.fear, this.jolt, this.T, this.frayed, this.terror); }
   get breathing() { return breathFor(this.breath, this.T); }
   line() { const h = this.heart, b = this.breathing; return `fear band ${this.band} · heart ${Math.round(h.bpm)} bpm ×${h.gain.toFixed(2)}${this.jolt > 0 ? ' (jolt)' : ''}${this.frayed > 0.05 ? ' (frayed)' : ''} · breath ${b.rate.toFixed(0)}/min depth ${b.depth.toFixed(2)} ×${b.gain.toFixed(2)}${this.inLight ? ' (in light)' : ''}`; }
 }
@@ -159,7 +162,7 @@ export class FearAudio {
   /** One of the creature's sounds is playing: sit under it for a moment. */
   duck(secs = FEAR_SOUND.duck.secs) { this.duckLeft = Math.max(this.duckLeft, secs); }
   update(dt, s) {
-    const cues = this.model.update(dt, s);
+    const cues = this.model.update(dt, { ...s, terror: this.terror ?? 0 });
     this.duckLeft = Math.max(0, this.duckLeft - dt);
     const ctx = this.bus(); if (!ctx) return cues;
     const now = ctx.currentTime, T = FEAR_SOUND;
