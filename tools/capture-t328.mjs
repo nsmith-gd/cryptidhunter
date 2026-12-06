@@ -27,6 +27,9 @@ await look([3.6, 1.6, 0.4], [14, 0.6, 6]); await shot('grazing-living-left');
 await look([5.7, 1.6, 0.4], [-6, 0.6, 6]); await shot('grazing-living-right');
 await look([1.0, 1.6, -1.5], [1.0, 1.4, 5]); await shot('spare-straight-out');
 await look([4.6, 1.6, -1.5], [4.6, 1.4, 5]); await shot('living-straight-out');
+await look([1.0, 1.6, 0.75], [1.0, -0.5, 12]); await shot('spare-at-glass');
+await look([4.6, 1.6, 0.75], [9, -0.5, 12]); await shot('living-at-glass');
+await look([4.0, 1.6, 0.75], [30, 0, 16]); await shot('living-at-glass-left');
 // With the overlay.
 const lines = await page.evaluate(() => { window.__apt.toggleCoverage(true); return window.__apt.coverage.lines; });
 console.log(lines.join('\n'));

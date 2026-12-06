@@ -31,6 +31,7 @@ const D = { porchEnd: 1.9, yard: 2.0, walk: 4.2, curb: 6.0, road: 6.2, roadFar: 
 // #328 How far the street runs each way from between the two windows. The coverage trace (windowCoverage.js) finds
 // sight lines grazing the wall out to about 84 degrees either side; the room's fog (0.02) is 95% thick by 87 m, so the
 // street, its two rows and the rooftops behind run well past that and their ends are never seen. The sky is a dome.
+const SIDE = { x0: 24.0, x1: 32.4 };   // #328 the side street at the corner store (x off the spare room's window)
 const RUN = 130, SKY_R = 200, PORCH_RUN = 9.2 * 7;   // the porch roofs: ours and three neighbours' each way
 
 /** Unlit, painted: the texel colours are what you see. */
@@ -299,6 +300,71 @@ function streak(bucket, x, z0, z1, y, width, colors) {
   }
 }
 
+/**
+ * #328 The street's furniture and edges: gutters and lit curb edges, sidewalk patches and covers, the side street at
+ * the corner store with its stop sign and street-name blades, a hydrant, bins out for the morning, post-and-ring
+ * bike stands, hedges and low iron fences along the front yards opposite, and hedges under our porch.
+ */
+function streetscape(b, { cx, ox, Z, W }) {
+  const r = rng(3281);
+  // Gutters (a dark wet band against each curb) and the curbs' top edges catching the light.
+  for (const [dz, dir] of [[D.curb, 1], [D.roadFar, -1]]) {
+    b.ground.add(quadFlat(W, 0.35), '#0a0c2c', at(ox, G + 0.003, Z(dz + dir * 0.28)));
+    b.ground.add(quadFlat(W, 0.05), '#3a3a70', at(ox, G + 0.152, Z(dz - dir * 0.08)));
+  }
+  // Sidewalk patches, cracks and utility covers, both sides, out to where the fog closes in.
+  for (const [z0, z1] of [[D.walk, D.curb], [D.roadFar, D.walkFar]]) {
+    for (let x = -70; x < 70; x += 2 + r() * 5) {
+      const k = r();
+      if (k < 0.35) b.ground.add(quadFlat(1.2 + r(), z1 - z0 - 0.2), r() < 0.5 ? '#22264e' : '#1a1e48', at(cx + x, G + 0.004, Z((z0 + z1) / 2)));
+      else if (k < 0.5) b.ground.add(new THREE.CircleGeometry(0.3, 8).rotateX(-Math.PI / 2), '#141640', at(cx + x, G + 0.005, Z(z0 + 0.3 + r() * (z1 - z0 - 0.6))));
+      else if (k < 0.65) b.ground.add(quadFlat(0.04, z1 - z0), '#10123a', at(cx + x, G + 0.005, Z((z0 + z1) / 2), r() - 0.5));
+    }
+  }
+  // The side street, running away from the main road between the store and the next row.
+  const sx = cx + (SIDE.x0 + SIDE.x1) / 2, sw = SIDE.x1 - SIDE.x0, sz0 = D.walkFar, sz1 = D.far + 4, sl = sz1 - sz0;
+  b.ground.add(quadFlat(sw - 3.2, sl), '#10143a', at(sx, G + 0.006, Z(sz0 + sl / 2)));                                // its asphalt
+  for (const e of [-1, 1]) {
+    b.ground.add(quadFlat(1.4, sl), '#20244e', at(sx + e * (sw / 2 - 0.7), G + 0.007, Z(sz0 + sl / 2)));             // its sidewalks
+    b.ground.add(box(0.18, 0.15, sl), { front: '#2a2c60', top: '#22265a', side: '#22265a' }, at(sx + e * (sw / 2 - 1.5), G + 0.075, Z(sz0 + sl / 2)));
+  }
+  for (let i = 0; i < 6; i++) b.ground.add(quadFlat(0.4, 2.4), '#4a4870', at(sx - 2 + i * 0.8, G + 0.008, Z(D.roadFar - 1.4)));   // a crosswalk at its mouth
+  // The stop sign and the street-name blades on one pole at the corner (by the store).
+  const corner = at(cx + SIDE.x0 + 0.5, G, Z(D.walkFar - 0.5));
+  b.near.add(new THREE.CylinderGeometry(0.04, 0.04, 3.0, 6).translate(0, 1.5, 0), '#3a3858', corner);
+  b.near.add(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8).translate(0, 2.3, -0.04), { front: P.signalRed.hex, back: '#2a2240', side: '#2a2240', top: '#2a2240' }, corner);
+  b.near.add(box(0.5, 0.06, 0.02).translate(0, 2.33, -0.065), '#c8c0d0', corner);                                     // the word's white band
+  b.near.add(box(1.0, 0.18, 0.03).translate(0.35, 2.9, 0), { front: '#1c2a64', side: '#141a40', back: '#1c2a64' }, corner);          // the blades
+  b.near.add(box(0.03, 0.18, 1.0).translate(0, 2.7, 0.35), { front: '#1c2a64', side: '#1c2a64', back: '#1c2a64' }, corner);
+  b.near.add(box(0.9, 0.06, 0.035).translate(0.35, 2.9, 0), '#8a88a8', corner);
+  // A hydrant on this side, bins out on both curbs, a few post-and-ring bike stands.
+  const hyd = at(cx + 6.2, G, Z(D.curb - 0.45));
+  b.near.add(new THREE.CylinderGeometry(0.13, 0.15, 0.6, 8).translate(0, 0.3, 0), { front: '#6a2a1a', side: '#4a1a14', top: '#8a6010' }, hyd);
+  b.near.add(new THREE.SphereGeometry(0.13, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.6, 0), { front: '#8a6010', side: '#6a2a1a', top: '#c89a20' }, hyd);
+  b.near.add(box(0.42, 0.08, 0.08).translate(0, 0.42, 0), '#4a1a14', hyd);
+  for (const [x, dz] of [[-6.5, D.curb - 0.5], [-5.8, D.curb - 0.5], [9.0, D.curb - 0.5], [-14, D.roadFar + 0.5], [-13.3, D.roadFar + 0.5], [7.5, D.roadFar + 0.5], [19, D.roadFar + 0.5]]) {
+    const blue = r() < 0.5, m = at(cx + x, G, Z(dz), (r() - 0.5) * 0.4);
+    b.near.add(box(0.6, 0.95, 0.7).translate(0, 0.475, 0), blue ? { front: '#1c2a64', side: '#141e4c', top: '#2a3a7a' } : { front: '#1a1e2e', side: '#121626', top: '#22263a' }, m);
+    b.near.add(box(0.64, 0.06, 0.74).translate(0, 0.98, 0), blue ? '#2a3a7a' : '#2a2e44', m);
+  }
+  for (const [x, dz] of [[-10.5, D.curb - 0.3], [13, D.curb - 0.3], [15.5, D.roadFar + 0.3], [-4, D.roadFar + 0.3]]) {
+    const m = at(cx + x, G, Z(dz));
+    b.near.add(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 5).translate(0, 0.47, 0), '#2a2c50', m);
+    b.near.add(new THREE.TorusGeometry(0.22, 0.02, 4, 10).translate(0, 0.7, 0), '#3a3c68', m);
+  }
+  // The yards opposite: a hedge or a low iron fence along each, gates where the walks come in; hedges under our porch.
+  for (let hx = -RUN + 1; hx < RUN - 1; hx += 5) {
+    if (Math.abs(hx) > 75 || (hx + 2.5 > SIDE.x0 - 4 && hx - 2.5 < SIDE.x1)) continue;   // past the fog; the store and the side street
+    const m = at(cx + hx, G, Z(D.walkFar + 0.25));
+    if (r() < 0.5) b.trees.add(box(3.0, 0.8 + r() * 0.3, 0.6).translate(-1.0, 0.45, 0), { front: '#16263a', side: '#101c30', top: '#22343a' }, m);
+    else {
+      b.trim.add(box(3.4, 0.05, 0.05).translate(-0.8, 0.75, 0), '#1a1838', m);
+      for (let px = -2.4; px <= 0.9; px += 0.16) b.trim.add(box(0.025, 0.8, 0.025).translate(px, 0.4, 0), '#1a1838', m);
+    }
+  }
+  for (let hx = -30; hx <= 34; hx += 4.6) b.trees.add(box(3.2, 0.9, 0.7).translate(0, 0.45, 0), { front: '#16263a', side: '#101c30', top: '#22343a' }, at(cx + 1.8 + hx, G, Z(D.yard + 0.6)));
+}
+
 export function buildWindowView({ x0, x1, sill, head, z }) {
   const g = new THREE.Group(); g.name = 'window-view';
   const cx = (x0 + x1) / 2, Z = (d) => z + d;
@@ -357,7 +423,8 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   // #328 The row carries on both ways past the eight you see straight out (the corner store breaks it on the left).
   const lr = rng(3280), far = (i) => (lr() < 0.22 ? [['warm', null, null, null], [null, 'warm', null, null], [null, null, 'warm', null], ['tv', null, null, null]][i % 4] : []);
   for (let hx = -26, i = 0; hx > -RUN; hx -= 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3200 + i, far(i));
-  for (let hx = 26.2, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i));
+  // A side street opens right past the store (it really is the corner store), then the row picks up again.
+  for (let hx = SIDE.x1 + 2.5, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i));
   // The corner store at the right end: a flat-roofed brick block, a lit shop window and the neon VARIETY sign.
   const st = at(cx + 20.2, G, Z(D.houses - 0.5));
   b.walls.add(box(7, 7.2, 10).translate(0, 3.6, 5), { front: '#2e2244', side: '#1a1430', top: '#1c1a46' }, st);
@@ -385,23 +452,25 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   for (const dz of [D.curb, D.roadFar]) b.ground.add(box(W, 0.15, 0.2), { front: '#2a2c60', top: '#22265a', side: '#22265a' }, at(ox, G + 0.075, Z(dz)));   // curbs
   b.ground.add(quadFlat(W, 0.12), '#5a5470', at(ox, G + 0.004, Z((D.curb + D.roadFar) / 2)));                    // a faded centre line
   for (let i = -20; i <= 20; i++) b.ground.add(quadFlat(0.25, 0.3), '#0a0c28', at(cx + i * 6.5, G + 0.005, Z(D.curb + 0.35)));   // drains and patches
+  streetscape(b, { cx, ox, Z, W });
 
   // ---- streetlights: this side's cobra head (the one lighting the room), and two along the far side ------------------
-  const lamps = [
-    { x: cx - 1.6, dz: D.walk + 0.9, armTo: D.curb + 1.2, h: 6.0, main: true },
-    { x: cx - 25, dz: D.walk + 0.9, armTo: D.curb + 1.2, h: 6.0 },
-    { x: cx + 12.5, dz: D.walkFar - 0.6, armTo: D.roadFar - 1.4, h: 6.0 },
-    { x: cx - 13, dz: D.walkFar - 0.6, armTo: D.roadFar - 1.4, h: 6.0 },
-  ];
-  const lampHotMat = lookMaterial({ kind: 'emitter', color: P.warmHot.hex });
+  // #328 Down the whole run: a pole every 31 m on this side (from the one lighting the room) and on the far side,
+  // staggered. Every head glows and pools; only the near ones get a visible cone (each cone is its own draw).
+  const lamps = [], SPACING = 31;
+  for (let k = -4; k <= 4; k++) lamps.push({ x: cx - 1.6 + k * SPACING, dz: D.walk + 0.9, armTo: D.curb + 1.2, h: 6.0, main: k === 0, side: 0 });
+  for (let k = -4; k <= 4; k++) lamps.push({ x: cx + 12.5 + (k - 0.5) * SPACING + SPACING / 2, dz: D.walkFar - 0.6, armTo: D.roadFar - 1.4, h: 6.0, side: 1 });
+  b.hot = new Bucket();
   for (const L of lamps) {
     const top = G + L.h + 2.2;
     b.near.add(new THREE.CylinderGeometry(0.12, 0.16, L.h + 2.4, 7).translate(0, (L.h + 2.4) / 2, 0), { front: '#1e1830', side: '#141026', top: '#1e1830' }, at(L.x, G, Z(L.dz)));   // the hydro pole
-    b.near.add(box(2.0, 0.12, 0.12), '#141026', at(L.x, top - 0.2, Z(L.dz)));   // the crossarm
+    b.near.add(box(0.12, 0.12, 2.0), '#141026', at(L.x, top - 0.2, Z(L.dz)));   // the crossarm (#328 across the street, under the lines)
     const len = Math.abs(L.armTo - L.dz), dir = Math.sign(L.armTo - L.dz);
     b.near.add(box(0.08, 0.08, len), '#141026', at(L.x, G + L.h + 0.18, Z(L.dz + dir * len / 2)));
     b.near.add(box(0.36, 0.14, 0.7), { front: '#2a2240', side: '#1a1430', top: '#3a3050' }, at(L.x, G + L.h + 0.1, Z(L.armTo)));
-    const hot = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.46), lampHotMat); hot.rotation.x = Math.PI / 2; hot.position.set(L.x, G + L.h + 0.02, Z(L.armTo)); g.add(hot);
+    b.hot.add(new THREE.PlaneGeometry(0.24, 0.46).rotateX(Math.PI / 2), P.warmHot.hex, at(L.x, G + L.h + 0.02, Z(L.armTo)));
+    b.near.add(box(0.5, 0.4, 0.3), { front: '#3a3050', side: '#2a2240', top: '#4a3a5a' }, at(L.x, top - 1.1, Z(L.dz) + (L.side ? 0.25 : -0.25)));   // a transformer can / meter box
+    if (Math.abs(L.x - ox) > 45) { pool(b.refl, L.x, Z(L.armTo), G + 0.012, 3.4, 2.4, [[P.umberShadow.hex, 1], [P.sodiumDark.hex, 0.6], [P.sodiumMid.hex, 0.25]]); continue; }
     const cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, opacity: L.main ? 0.1 : 0.07, length: L.h - 0.2, radiusTop: 0.15, radiusBottom: 2.6, sides: 10 }, 4);
     cone.position.set(L.x, G + L.h, Z(L.armTo)); g.add(cone);
     // The pool on the ground (sidewalk and road read as one wet plane from up here) and its reflection.
@@ -416,18 +485,25 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   const signReflMesh = signRefl.mesh('view:sign-reflection'); g.add(signReflMesh);
 
   // ---- hydro wires: along this side from pole to pole, across the street, and the drop to this house -----------------
+  // #328 Three lines pole to pole down each side for the whole run (the crossarm's ends and middle), a pair across
+  // the street at every far pole, a drop to this house, and a service drop to every house opposite from its pole.
   const poleTop = (L) => new THREE.Vector3(L.x, G + L.h + 2.0, Z(L.dz));
-  const [main, west, eastFar, westFar] = lamps;
-  for (const dy of [0, 0.3, -0.4]) {
-    const off = new THREE.Vector3(0, dy, 0);
-    wire(b.wires, poleTop(west).add(off), poleTop(main).add(off), 0.6);
-    wire(b.wires, poleTop(main).add(off), new THREE.Vector3(cx + 30, poleTop(main).y + dy, Z(main.dz)), 0.7);
-    wire(b.wires, poleTop(westFar).add(off), poleTop(eastFar).add(off), 0.7);
-    wire(b.wires, poleTop(eastFar).add(off), new THREE.Vector3(cx + 40, poleTop(eastFar).y + dy, Z(eastFar.dz)), 0.6);
+  const main = lamps.find((L) => L.main);
+  for (const side of [0, 1]) {
+    const row = lamps.filter((L) => L.side === side).sort((a, c) => a.x - c.x);
+    for (let i = 0; i + 1 < row.length; i++) for (const [dx, dy] of [[-0.85, 0], [0.85, 0], [0, 0.35]]) {
+      const off = new THREE.Vector3(0, dy, dx);   // the crossarm runs across the street (z): its two ends and its peak
+      wire(b.wires, poleTop(row[i]).add(off), poleTop(row[i + 1]).add(off), 0.65 + (i % 3) * 0.08);
+    }
   }
-  wire(b.wires, poleTop(main), poleTop(eastFar), 0.9);                                       // across the street
+  const farPoles = lamps.filter((L) => L.side === 1);
+  for (const L of farPoles) if (Math.abs(L.x - ox) < 70) wire(b.wires, poleTop(L).add(new THREE.Vector3(0, -0.4, 0)), poleTop(lamps.filter((M) => M.side === 0).reduce((a, c) => (Math.abs(c.x - L.x) < Math.abs(a.x - L.x) ? c : a))).add(new THREE.Vector3(0, -0.4, 0)), 0.9);
   wire(b.wires, poleTop(main), new THREE.Vector3(cx + 1.8, head + 0.7, Z(0.2)), 0.5);       // the drop to this house
-  for (const hx of [-11, 4]) wire(b.wires, poleTop(eastFar).add(new THREE.Vector3(0, -0.3, 0)), new THREE.Vector3(cx + hx + 2.3, G + 6.0, Z(D.houses - 0.1)), 0.4);
+  for (let hx = -RUN + 4; hx < RUN - 4; hx += 5) {
+    if (Math.abs(hx) > 70) continue;
+    const L = farPoles.reduce((a, c) => (Math.abs(c.x - (cx + hx)) < Math.abs(a.x - (cx + hx)) ? c : a));
+    wire(b.wires, poleTop(L).add(new THREE.Vector3(0, -0.6, 0.85)), new THREE.Vector3(cx + hx + 1.6, G + 6.0, Z(D.houses - 0.1)), 0.35);
+  }
 
   // ---- parked cars, both curbs ----------------------------------------------------------------------------------------
   for (const [x, side, paint] of [[-9, 0, '#2a1e44'], [-3.2, 0, '#4a1a20'], [6.5, 0, '#1c2a64'], [-17, 1, '#3a2a1a'], [-6, 1, '#20244e'], [2.8, 1, '#3a3050'], [10.5, 1, '#2a1e44']]) {
@@ -455,7 +531,7 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   b.near.add(box(PORCH_RUN + 2, 3.2, 0.1), { front: '#2a2040', side: '#1a1430' }, at(cx + 1.8, (G + PORCH_TOP) / 2, Z(0.0), 0, 1, (PORCH_TOP - G) / 3.2, 1));
 
   // ---- merge -------------------------------------------------------------------------------------------------------
-  for (const [k, name, fog] of [['far', 'view:far', true], ['walls', 'view:rowhouses', true], ['roofs', 'view:roofs', true], ['trim', 'view:trim', true], ['sash', 'view:sash', true], ['glass', 'view:windows', false], ['ground', 'view:ground', true], ['refl', 'view:reflections', false], ['cars', 'view:cars', true], ['carGlass', 'view:car-glass', true], ['trees', 'view:trees', true], ['wires', 'view:wires', true], ['near', 'view:near', true]]) {
+  for (const [k, name, fog] of [['far', 'view:far', true], ['walls', 'view:rowhouses', true], ['roofs', 'view:roofs', true], ['trim', 'view:trim', true], ['sash', 'view:sash', true], ['glass', 'view:windows', false], ['ground', 'view:ground', true], ['refl', 'view:reflections', false], ['hot', 'view:lamp-heads', false], ['cars', 'view:cars', true], ['carGlass', 'view:car-glass', true], ['trees', 'view:trees', true], ['wires', 'view:wires', true], ['near', 'view:near', true]]) {
     if (b[k].geos.length) g.add(b[k].mesh(name, { fog }));
   }
   const tvMesh = b.tv.mesh('view:tv', { fog: false }); g.add(tvMesh);
