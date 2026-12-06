@@ -1,0 +1,10 @@
+PASS A torch off, camera slot selected, AI panel closed {"url":"?map=oromedonte&dev","torch":false,"slot":-1,"slotHud":"0 Camera","aiPanel":false,"panelShown":"none","clock":"2:30 PM  ·  dusk in 19:59"}
+PASS C 10 in-game minutes on the trail, torch off: fear and dread stay low {"steps":2323,"gameMinutes":10,"maxFear":0,"maxDread":0.82,"labelShown":0,"barShown":0,"hudLeak":0,"pathShown":0,"samples":[{"min":0,"fear":0,"dread":0,"torch":false},{"min":2.6,"fear":0,"dread":0.19,"torch":false},{"min":5.2,"fear":0,"dread":0.42,"torch":false},{"min":7.8,"fear":0,"dread":0.66,"torch":false},{"min":10,"fear":0,"dread":0,"torch":false}],"fearBar":"FEAR"}
+PASS B nothing over or about the Gouger while F4 is closed (label, meter, HUD line, path) {"steps":2323,"gameMinutes":10,"maxFear":0,"maxDread":0.82,"labelShown":0,"barShown":0,"hudLeak":0,"pathShown":0,"samples":[{"min":0,"fear":0,"dread":0,"torch":false},{"min":2.6,"fear":0,"dread":0.19,"torch":false},{"min":5.2,"fear":0,"dread":0.42,"torch":false},{"min":7.8,"fear":0,"dread":0.66,"torch":false},{"min":10,"fear":0,"dread":0,"torch":false}],"fearBar":"FEAR"}
+PASS D no cricket chorus in daylight; bird calls at irregular gaps {"audio":true,"daylight":true,"crickets":0,"birdCalls":16,"gaps":[7.75,6.24,8.52,5.34,5.85,5.9,8.07,11.15,9.62,13.09,13.09,7.13,8.65,15.31,9]}
+PASS E left click with the camera selected takes no bait {"before":{"bait":3,"lures":0},"after":{"bait":3,"lures":0,"last":{"item":"camera","ok":false,"via":"use"},"msg":"Camera in hand: hold right mouse to raise it"}}
+PASS E with bait selected a click sets bait (unchanged rule) {"bait":2,"lures":1,"active":"bait"}
+PASS E C crouches, Ctrl does not; the hint says C crouch {"cDown":true,"cUp":false,"ctrl":false,"hint":"      WASD move · Mouse look · Shift sprint · C crouch"}
+PASS B F4 brings the panel, the label and the HUD line back {"panel":true,"labels":1,"hud":true}
+PASS F 'Leave the hunt?' asks while the hunt runs {"asked":true,"stage":"search","reloadDialog":"beforeunload"}
+PASS no page errors []

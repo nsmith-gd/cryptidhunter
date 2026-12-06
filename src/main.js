@@ -84,6 +84,7 @@ import { AudioLures, synthWhoop } from './gear/audioLure.js';
 import { NightVision } from './gear/nightVision.js';
 import { Fear } from './hunt/fear.js';
 import { Dread, buildDreadAudio } from './hunt/dread.js';
+import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
 import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
@@ -268,6 +269,9 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
     for (const c of cryptids.cryptids) { c.leavingAtDawn = true; c.enterFlee?.(player.position, 'dawn: leaving'); }
     setTimeout(() => { for (const c of cryptids.cryptids) c.mesh.visible = false; cryptids.clear(); }, 20000);
   } });
+// #341 'Leave the hunt?' while it's running (closing the tab, reloading); the game's own reloads call allow() first.
+const leaveGuard = installLeaveGuard({ running: () => hunt.stage === 'search' || hunt.stage === 'extract' });
+{ const restart = hunt.onRestart; hunt.onRestart = (...a) => { leaveGuard.allow(); return restart(...a); }; }
 showCampPanel(camp, undefined, evidenceArchive);
 showBountyPanel(camp.bounties);   // #45: offers for specific photos, paid once when you sell a match
 // End-of-hunt photo album: every frame shot this hunt (lost if you were caught).
@@ -275,10 +279,12 @@ hunt.album = (outcome) => renderAlbum(photo.log, { filmTotal: photo.filmTotal, l
 hunt.screen.style.overflowY = 'auto';
 showMapPicker({ current: mapId, ctx: unlockContext(camp), onPick: (id) => {
   camp.state.map = id; camp.save();
+  leaveGuard.allow();
   location.href = location.pathname;            // reload into the chosen map (drops any ?map=)
 } });
 scene.add(camera); // camera carries the flashlight
 const flashlight = new Flashlight(camera, input);
+if (map.daylight) { flashlight.on = false; flashlight.setLit(false); }   // #341 a daylight trip starts with the torch off (F turns it on)
 const torchBadge = torchIndicator(flashlight, { style: 'left:auto;bottom:auto;right:10px;top:8px;' });   // always on screen: on/off/dead and the key (#113)
 // Outdoor maps can opt into the night lighting baseline (moon, haze, ambient, sky).
 // ?time=dusk|night|dawn picks a palette grade for the sky, fog and light (outdoor maps).
@@ -304,6 +310,7 @@ const audioLures = new AudioLures({ scene, player, input, notify: (m) => photo?.
 // Fear: rises in the dark, near cryptids and on scares; light and the van calm you; high fear sways your aim.
 const fear = new Fear({
   scene, player, flashlight, camera, safeZone: HUNT.exit, safeZones: map.safeZones ?? [],
+  daylit: () => !!map.daylight && hunt.clockMinutes < hunt.clockCfg.endMin,   // #341 before dusk no torch isn't darkness
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
   getThreats: () => [
     // Only threatening cryptids frighten you (#52): a harmless one can wander right past.
@@ -406,18 +413,22 @@ const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPla
 // Level context for the AI (#130): on a daylight trip, how close dusk is and how deep you are.
 if (map.daylight) cryptids.context = () => ({ dusk: Math.min(1, hunt.elapsed / (map.clock?.seconds ?? 1)),
   depth: Math.min(1, Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250) });
-// State-machine debug overlay (F4 toggles; ?nodebugai starts it hidden).
 // Bigfoot knocks on trees now and then; K knocks back with your stick and can draw it closer.
 const knocks = new WoodKnocks({ cryptids, player, camera, fear, input });
-const aiDebug = new AIDebug(scene, cryptids, { visible: !new URLSearchParams(location.search).has('nodebugai'),
+// State-machine debug overlay. #341 F4 opens it; it starts closed (?debugai starts it open). While it's closed nothing
+// gives the creature away: no floating state/name label, no state line in the HUD and no F3 debug path.
+const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
   others: () => [...(sandbox ? [mothman, chupacabra] : []), ...(jerseyDevil ? [{ name: 'Jersey Devil', state: jerseyDevil.state, level: 9, pathText: `aware ${jerseyDevil.awareness.toFixed(2)} · sees you ${jerseyDevil.visible > 0 ? 'YES' : 'no'}${jerseyDevil.tagWindow ? ' · TAG WINDOW' : ''}` }] : [])] });
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
 const clues = new ClueSystem(scene);
 const clueTrails = new ClueTrails(scene, cryptids, clues, colliders);
-clueTrails.setDebug(new URLSearchParams(location.search).has('debug'));
-addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); clueTrails.setDebug(!clueTrails.debug); levelFlow?.setDebug(clueTrails.debug); } });
+// #341 F3 asks for the path; it's drawn only while the F4 panel is open too (syncDebugPath, each frame).
+let debugPathWanted = new URLSearchParams(location.search).has('debug');
+const syncDebugPath = () => { const on = debugPathWanted && aiDebug.visible; if (on !== clueTrails.debug) { clueTrails.setDebug(on); levelFlow?.setDebug(on); } };
+clueTrails.setDebug(debugPathWanted && aiDebug.visible);
+addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); debugPathWanted = !debugPathWanted; syncDebugPath(); } });
 
 // Field journal: aim at a clue within reach and press E to log it; J opens the journal.
 const journal = new Journal();
@@ -462,14 +473,15 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
     return false;
   },
   notify: (m) => m && photo.toast(m),
-  vr: () => !!renderer.xr?.isPresenting });
+  vr: () => !!renderer.xr?.isPresenting,
+  daylight: map.daylight ? { clock: () => hunt.clockMinutes, dusk: hunt.clockCfg.endMin } : null });   // #341
 { const scare = fear.scare.bind(fear); fear.scare = (amount, why) => { dread.onScare(amount); return scare(amount, why); }; }
 { const record = journal.record.bind(journal);
   journal.record = (clue) => { const e = record(clue); if (e && !['deerTrack', 'foxTrack', 'owlFeather'].includes(clue.type)) dread.onClue(); return e; }; }
 let dreadAudio = null, dreadAudioAt = 0;
 addEventListener('pointerdown', () => {      // browsers only start sound after a click
   if (dreadAudio || new URLSearchParams(location.search).has('mute')) return;
-  try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac); dreadAudio.set(dread.level); } catch { /* no audio */ }
+  try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac, ac.destination, { daylight: !!map.daylight }); dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } catch { /* no audio */ }
 });
 dread.audio = () => dreadAudio;   // checks: the breathing/heartbeat the player hears matches the label (#131)
 
@@ -636,7 +648,7 @@ const tags = { carried: 0, log: [],
     this.carried = Math.max(0, this.carried - 1);
     return true;
   } };
-const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood,
+const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: mapId === 'oromedonte',   // #341
   pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? 2,
   gear: { bait, trailCams, audioLures, nightVision, knocks, flashlight, fieldKit, tags, equipment, repairKit: { uses: 0 }, notify: (m) => photo.toast(m) } });
 if (jerseyDevil && !loadout.slots.includes('tagLauncher')) loadout.setSlots([...loadout.slots.slice(0, 3), 'tagLauncher']);   // the loaned launcher rides in slot 4
@@ -750,7 +762,7 @@ const supplierPanel = showSupplierPanel(supplier, {
   onChange: ({ act, ok }) => {
     if (!ok) return;
     // Taking gear back out of the kit: reload the camp so its effects are gone too (nothing is lost, all saved).
-    if (act === 'undo' || act === 'sell' || act === 'cancel') { camp.save(); location.reload(); return; }
+    if (act === 'undo' || act === 'sell' || act === 'cancel') { camp.save(); leaveGuard.allow(); location.reload(); return; }
     applyGear();
     loadout.setSlots(loadout.slots);
     picker?.refresh?.();
@@ -786,7 +798,7 @@ expedition.mount(undefined, {
   onCommit: () => { refreshMoney(); input.requestLock(); },
   onEmergency: () => { if (hunt.stage === 'search' || hunt.stage === 'extract') { overlay.classList.add('hidden'); hunt.end('emergency'); } },
 });
-sponsorSurvey.mount(undefined, { onAccept: () => { location.href = location.pathname + location.search; } });   // reload with the loaner kit
+sponsorSurvey.mount(undefined, { onAccept: () => { leaveGuard.allow(); location.href = location.pathname + location.search; } });   // reload with the loaner kit
 
 // First-person hands and gear: torch in the right hand, camera in the left, goggles and trail cam on use.
 const viewmodel = new Viewmodel({ camera, player, flashlight, photo, nightVision, trailCams });
@@ -803,6 +815,7 @@ const huntFailure = new HuntFailure({
   ],
 });
 survival.onDeath = (cause) => huntFailure.caught(cause);
+{ const restart = huntFailure.onRestart; huntFailure.onRestart = (...a) => { leaveGuard.allow(); return restart(...a); }; }   // #341 the game's own reload
 chupacabra.onHit = () => {
   huntFailure.touched('The Chupacabra', CHUPA.catchHits);
   chupacabra.flash.style.display = 'none'; // the hunt's own hit flash / Caught screen replaces it
@@ -988,9 +1001,12 @@ function present(dt) {
   const wading = map.surfaceAt?.(player.position.x, player.position.z, player.position.y);
   const gait = player.crouching ? 'CROUCH' : player.sprinting ? 'SPRINT' : 'WALK';
   hud.textContent = `${gait}${wading === 'shallow' ? ' (WADING)' : wading === 'deep' ? ' (DEEP WATER)' : ''}  ${v.toFixed(1)} m/s   LIGHT ${flashlight.on ? 'ON' : 'OFF'}${nightVision.on ? '  NVG ON' : ''}   BAIT ${bait.carried} (G)  TRAIL CAM ${trailCams.carried} (T)  LURE ${audioLures.carried} (L)` +
-    cryptids.cryptids.map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
+    (aiDebug.visible ? cryptids.cryptids : []).map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
       (c.perception ? `  hear ${c.perception.hearLevel.toFixed(2)} see ${Math.max(c.perception.sightLevel, c.perception.beamLevel).toFixed(2)} aware ${c.perception.awareness.toFixed(2)}${c.perception.detected ? ' DETECTED' : ''}` : '')).join('') +
     (clueTrails.debug ? `\nDEBUG PATH ON (F3)  clues: ${clues.clues.length}` : '');
+  syncDebugPath();
+  // #341 on a daylight trip the greybox awareness meter over the creature is a debug aid too: only with F4 open.
+  if (map.daylight && !aiDebug.visible) for (const c of cryptids.cryptids) if (c.awarenessBar) c.awarenessBar.visible = false;
   bars.showNoise = noiseRing.enabled;   // the noise readout is a debug aid (N)
   bars.update();
   torchBadge.update();
@@ -998,7 +1014,7 @@ function present(dt) {
   clueFinder.update();
   journalUI.update(dt);
   dread.render();
-  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.set(dread.level); } }
+  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } }
   aiDebug.update(camera);
   night?.update(player.position, dt);
   water?.update(dt);

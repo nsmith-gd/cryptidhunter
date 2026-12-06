@@ -37,6 +37,10 @@ export const DREAD = {
   ],
   fogFarMin: 0.45,             // at full dread the fog's far distance shrinks to this share
   fearMul: 1.8,                // fear's rise rates at full dread
+  // #341 a daylight trip (map.daylight): the afternoon isn't the night. Until dusk being in the dark and having the
+  // torch off add nothing; before 6:30 PM dread only creeps up from time out and distance from the car, at a quarter
+  // of the night's rate (about 5 after the first in-game hour around the car and trail), and signs and scares wait.
+  daylight: { calmUntil: 18 * 60 + 30, slow: 0.25 },
 };
 
 export class Dread {
@@ -45,8 +49,10 @@ export class Dread {
    * isSafe(): the kind of safe place you're in ('vehicle' | 'shelter' | 'fire' | 'light') or false.
    * fear: Fear. flashlight. scene (fog).
    */
-  constructor({ player, fear, flashlight, scene, getHome, half = 150, getThreats = () => [], isSafe = () => false, notify = () => {}, vr = () => false }) {
-    Object.assign(this, { player, fear, flashlight, scene, getHome, half, getThreats, isSafe, notify, vr });
+  constructor({ player, fear, flashlight, scene, getHome, half = 150, getThreats = () => [], isSafe = () => false, notify = () => {}, vr = () => false,
+    daylight = null }) {
+    // daylight (#341): { clock(): in-world minutes since midnight, dusk: minutes } on a daylight trip, else null.
+    Object.assign(this, { player, fear, flashlight, scene, getHome, half, getThreats, isSafe, notify, vr, daylight });
     this.value = 0; this.peak = 0; this.stage = 0; this.time = 0; this.outside = 0;
     this.log = [];                 // { t, stage, value } each stage change; samples for checks
     this.samples = [];
@@ -82,14 +88,17 @@ export class Dread {
     // This tick's effects come from the value at the START of the tick (before anything below).
     this.effects = dreadEffects(this.value);
     if (!active) return;
-    this.value = Math.min(100, this.value + this.pending); this.pending = 0;
+    const mins = this.daylight ? this.daylight.clock() : null;
+    const afternoon = mins != null && mins < DREAD.daylight.calmUntil, daylit = mins != null && mins < this.daylight.dusk;
+    if (!afternoon) this.value = Math.min(100, this.value + this.pending);
+    this.pending = 0;
     const safe = this.isSafe();
     this.safeKind = safe || null;
     if (safe) this.value -= (DREAD.safeFall[safe] ?? DREAD.safeFall.light) * dt;
     else {
       this.outside += dt;
-      const dark = !(this.flashlight.on && (this.flashlight.battery ?? 1) > 0) && (this.fear?.lampLight?.() ?? 0) < 0.2;
-      this.value += (DREAD.timeRate + DREAD.depthRate * this.depth() + (dark ? DREAD.darkRate : 0)) * dt;
+      const dark = !daylit && !(this.flashlight.on && (this.flashlight.battery ?? 1) > 0) && (this.fear?.lampLight?.() ?? 0) < 0.2;
+      this.value += (DREAD.timeRate + DREAD.depthRate * this.depth() + (dark ? DREAD.darkRate : 0)) * (afternoon ? DREAD.daylight.slow : 1) * dt;
     }
     this.value = Math.max(0, Math.min(100, this.value));
     this.peak = Math.max(this.peak, this.value);
@@ -213,11 +222,15 @@ export function dreadFeedback(value) {
  * The night's soundscape (WebAudio): a chorus of crickets that thins and dies as dread rises,
  * a low wind, and a heartbeat that comes up under it and quickens. Works on an AudioContext or an
  * OfflineAudioContext (for recording clips). set(k) moves everything to dread level k (0..1).
+ * #341 daylight (a daylight trip): no night chorus. The day bed is the wind through the trees, rising and falling in
+ * gusts at random intervals, and a bird call now and then (random gaps, pitches and phrases), nothing on a short loop.
+ * The crickets fade in only after 7:00 PM (setTime(minutes since midnight), over half an hour) and the birds go quiet.
  */
-export function buildDreadAudio(ctx, dest = ctx.destination) {
+export const DAY_SOUND = { cricketsFrom: 19 * 60, cricketsFull: 19 * 60 + 30, birdsUntil: 19 * 60 + 15, birdGap: [5, 16], gustGap: [3, 11] };
+export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false, random = Math.random } = {}) {
   const master = ctx.createGain(); master.gain.value = 0.6; master.connect(dest);
-  // Crickets: pulsed high band-passed noise.
-  const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  // Crickets: pulsed high band-passed noise. (A long noise buffer, so the wind under it never repeats audibly.)
+  const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * (daylight ? 9 : 2), ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); let seed = 7;
   for (let i = 0; i < d.length; i++) { seed = (seed * 16807) % 2147483647; d[i] = (seed / 2147483647) * 2 - 1; }
   const noise = () => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s; };
@@ -225,7 +238,7 @@ export function buildDreadAudio(ctx, dest = ctx.destination) {
   const crPulse = ctx.createGain(); crPulse.gain.value = 0;
   const lfo = ctx.createOscillator(); lfo.frequency.value = 7; const lfoAmt = ctx.createGain(); lfoAmt.gain.value = 0.5;
   lfo.connect(lfoAmt).connect(crPulse.gain);
-  const crVol = ctx.createGain(); crVol.gain.value = 0.5;
+  const crVol = ctx.createGain(); crVol.gain.value = daylight ? 0 : 0.5;
   cr.connect(crBp).connect(crPulse).connect(crVol).connect(master);
   // Wind: low-passed noise.
   const wind = noise(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
@@ -241,6 +254,21 @@ export function buildDreadAudio(ctx, dest = ctx.destination) {
   breathSrc.connect(breathBp).connect(breathEnv).connect(breathVol).connect(master);
   breathSrc.start();
   cr.start(); wind.start(); lfo.start();
+  // #341 the day bed: wind gusts (the wind's level eased up and down at random times) and bird calls.
+  const gust = ctx.createGain(); gust.gain.value = 1; windVol.disconnect(); windVol.connect(gust).connect(master);
+  const birdVol = ctx.createGain(); birdVol.gain.value = daylight ? 0.22 : 0; birdVol.connect(master);
+  const chirp = (t) => {   // one call: 1-4 quick notes, each a falling or rising whistle
+    const base = 2200 + random() * 2600, notes = 1 + Math.floor(random() * 4), up = random() < 0.4;
+    for (let i = 0; i < notes; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), at = t + i * (0.11 + random() * 0.09), len = 0.06 + random() * 0.08;
+      o.type = 'sine'; o.frequency.setValueAtTime(base * (up ? 0.8 : 1.15), at); o.frequency.exponentialRampToValueAtTime(base * (up ? 1.2 : 0.75), at + len);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.5 + random() * 0.5, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g).connect(birdVol); o.start(at); o.stop(at + len + 0.02);
+    }
+  };
+  const gap = ([a, b]) => a + random() * (b - a);
+  let minutes = null, birds = [], nextBird = ctx.currentTime + gap(DAY_SOUND.birdGap) * 0.5, nextGust = ctx.currentTime + gap(DAY_SOUND.gustGap);
+  const cricketShare = () => (!daylight ? 1 : minutes == null ? 0 : Math.max(0, Math.min(1, (minutes - DAY_SOUND.cricketsFrom) / (DAY_SOUND.cricketsFull - DAY_SOUND.cricketsFrom))));
   let k = 0, fb = dreadFeedback(0), next = ctx.currentTime + 0.2, nextBreath = ctx.currentTime + 0.3;
   const breath = (t, len) => {   // in (rising hiss), a pause, out (longer, softer)
     const g = breathEnv.gain;
@@ -264,17 +292,32 @@ export function buildDreadAudio(ctx, dest = ctx.destination) {
       if (fb.breath > 0) breath(nextBreath, len);
       nextBreath += len;
     }
+    if (!daylight) return;
+    while (nextBird < until) {
+      if (minutes == null || minutes < DAY_SOUND.birdsUntil) { chirp(nextBird); birds.push(+nextBird.toFixed(2)); if (birds.length > 40) birds.shift(); }
+      nextBird += gap(DAY_SOUND.birdGap);
+    }
+    while (nextGust < until) {
+      const len = 2 + random() * 4, peak = 1.3 + random() * 1.2;
+      gust.gain.setTargetAtTime(peak, nextGust, len * 0.3); gust.gain.setTargetAtTime(0.7 + random() * 0.3, nextGust + len * 0.5, len * 0.35);
+      nextGust += len + gap(DAY_SOUND.gustGap);
+    }
   };
   return {
     set(level, at = ctx.currentTime) {
       k = Math.max(0, Math.min(1, level));
       fb = dreadFeedback(k * 100);
-      crVol.gain.setTargetAtTime(0.5 * Math.max(0, 1 - k * 1.6), at, 1.2);    // the chorus is gone by ~60% dread
+      crVol.gain.setTargetAtTime(this.crickets = 0.5 * cricketShare() * Math.max(0, 1 - k * 1.6), at, 1.2);    // the chorus is gone by ~60% dread
       windVol.gain.setTargetAtTime(0.25 + 0.15 * k, at, 1.5);
       heartVol.gain.setTargetAtTime(fb.heart * 0.9, at, 1.0);
       breathVol.gain.setTargetAtTime(fb.breath * 0.55, at, 0.8);
     },
     tick(ahead = 0.5) { schedule(ctx.currentTime + ahead); },
+    /** #341 the time of day (minutes since midnight) on a daylight trip: the crickets come in after 7:00 PM. */
+    setTime(m) { minutes = m; },
+    crickets: daylight ? 0 : 0.5,           // the chorus's target level (checks: 0 on a daylight afternoon)
+    daylight,
+    get birdCalls() { return birds.slice(); },   // when the recent bird calls were scheduled (checks: irregular gaps)
     get feedback() { return fb; },          // what the sound is doing now (checks: the label matches it)
     scheduleUntil: schedule,
     master,
