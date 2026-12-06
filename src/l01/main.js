@@ -218,6 +218,9 @@ const clueTrail = buildClueTrail(scene);   // #125 the evidence-teaching trail, 
 // #289 The fur tuft now sits on a floor grate on the main route by the heron junction (a clue on the trail).
 map.props.fur = clueTrail.clues.find((c) => c.id === 'fur')?.takenObj ?? map.props.fur;
 const _fwd289 = new THREE.Vector3();
+/** #333 Field notes for what you learn about it (beside the clues). */
+const LEARNED = { drains: 'It uses the drains. Near a grate, be ready with the camera.' };
+const GRATE_POP_FEAR = 12;   // #333 the burst's jolt (a scare, not a hit)
 /** #289 Which pack slot a takeable clue fills. */
 const TAKEN = { track: 'trackSketch', hair: 'hairSample', fur: 'furSample' };
 scene.background = new THREE.Color(map.environment.background);
@@ -310,7 +313,7 @@ const foundFood = new Set();
 // edge of hypothermia. Health shows only once it starts to fall (GDD 13 HUD).
 const EXPOSURE = { atCore: THERMO.floor + 0.15, drain: 1.6, recover: 4 };
 let health = 100;
-const pack = { lunch: false, furSample: null, trackSketch: null, hairSample: null, clues: [], taught: {}, dryClothes: true, dryChanges: kitFromHome?.dryChanges ?? 1, waterL: null };   // dryChanges: sets of dry clothes (a spare bought at home: 2); waterL: litres in the sealed bottle (null = not picked up yet)
+const pack = { learned: [], lunch: false, furSample: null, trackSketch: null, hairSample: null, clues: [], taught: {}, dryClothes: true, dryChanges: kitFromHome?.dryChanges ?? 1, waterL: null };   // dryChanges: sets of dry clothes (a spare bought at home: 2); waterL: litres in the sealed bottle (null = not picked up yet)
 // Thirst (#167): the shared S07 hydration reserve. It drains as you go (faster when you sprint or
 // are warm); Q drinks from the bottle, E at the pump-room standpipe drinks as much as you like.
 const hydration = new Hydration({ player, bottles: { get: () => pack.waterL ?? 0, set: (n) => { pack.waterL = n; } }, lethal: false, start: 70,
@@ -409,7 +412,7 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   threat: q.get('threat'),                // #200 ?threat=fast
   darkFear: () => ({ fear: fear.value, lit: !!inPool || flashlight.on }),   // #200 the dark trigger
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'idle', 'exit', 'grate-open', 'left'].includes(type)) return;   // #293 idle; #297 exit, grate-open; #294 left
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'grate-pop', 'grate-duck', 'grate-hold', 'idle', 'exit', 'grate-open', 'left'].includes(type)) return;   // #293 idle; #297 exit, grate-open; #294 left
     const { cryptid, name, ...data } = d; void cryptid; void name;
     voice.event(type);   // #213 flinch / startled / reveal / gone: the creature's own sounds at its mesh
     if (!['idle', 'showing', 'left', 'lure-hold', 'lured', 'emerging', 'bluff-warning'].includes(type)) fearAudio.duck();   // #301 your heart and breath sit under its sounds
@@ -432,6 +435,13 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
     if (type === 'startled') { toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch' && data.during !== 'reveal') toast('Eyes flare in your flashlight beam. It rears back. Quick.', 2);
     if (type === 'drain') toast('It drops through a drain grating in the floor, and it\'s gone.', 2.5);   // #227
+    // #333 The drain-grate pop-out: the burst (a hiss and a jolt), the duck (the lid slams), then the hold you can shoot.
+    if (type === 'grate-pop') { audio.hiss(); shake = Math.max(shake, 0.35); fear.scare(GRATE_POP_FEAR, 'it burst out of a drain'); toast('The grate bangs open and it bursts up out of the drain, hissing!', 2.5); }
+    if (type === 'grate-duck') fx.play('grate-slam', { gain: Math.max(0.15, 1 - (d.distance ?? 10) / 30) });
+    if (type === 'grate-hold') {
+      toast('It\'s back up out of the drain, half out, holding still in the glow. Flashlight off: camera up (hold right mouse).', 4);
+      if (!pack.learned.includes('drains')) { pack.learned.push('drains'); setTimeout(() => toast('Field note: It uses the drains. Near a grate, be ready with the camera.  (Tab: field notes)', 5), 4200); }
+    }
     if (type === 'gone') toast('Whatever it was, it has gone deep. You won\'t see it again tonight.', 5);
     if (type === 'reveal') { tension.silence('reveal-hold'); revealStaging.reveal({ at: { x: creature.ai.agent.x, z: creature.ai.agent.z }, pos: player.position, yaw: player.yaw }); }   // #290 the held note and its breath
     if (type === 'reveal-gone') revealStaging.gone(new THREE.Vector3(creature.ai.agent.x, 0.4, creature.ai.agent.z));   // #290 let go, then the scuttle
@@ -817,6 +827,7 @@ const sightNotes = [];   // #294 why it left each time you saw it
 function renderNotes() {
   const places = [...found];
   const clueNotes = clueTrail.clues.filter((c) => pack.clues.includes(c.id)).map((c) => `· ${c.note}`);   // #125
+  for (const k of pack.learned ?? []) if (LEARNED[k]) clueNotes.push(`· ${LEARNED[k]}`);   // #333 what you've learned about it
   notesEl.innerHTML = `<b>FIELD NOTES</b><br>Places I've found: ${places.length ? '<br>' + foundPlaces().map((p) => { const dx = p.x - player.position.x, dz = p.z - player.position.z; return `&nbsp;· ${p.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>') : 'none yet'}<br>` +
     (clueNotes.length ? `Clues:<br>${clueNotes.join('<br>')}<br>` : '') +
     ((livedIn?.madeLights() ?? []).length ? `Light you made:<br>${livedIn.madeLights().map((l) => { const dx = l.x - player.position.x, dz = l.z - player.position.z; return `&nbsp;· a bulb over ${l.name}: ${Math.round(Math.hypot(dx, dz))} m ${compassWord(bearingDeg(dx, dz))}`; }).join('<br>')}<br>` : '') +   // #300
@@ -1151,7 +1162,7 @@ function restoreCheckpoint() {
   if (pack.lunch) map.props.lunch.visible = false;
   if (pack.waterL != null && water.bottle) water.bottle.visible = false;
   if (pack.bottle2 && water.bottle2) water.bottle2.visible = false;
-  pack.clues ??= []; pack.taught ??= {};
+  pack.clues ??= []; pack.taught ??= {}; pack.learned ??= [];
   for (const c of clueTrail.clues) if (TAKEN[c.kind] && pack[TAKEN[c.kind]] && c.takenObj) c.takenObj.visible = false;
   if (cp.photo) {
     photo.film = cp.photo.film;

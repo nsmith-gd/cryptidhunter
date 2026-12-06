@@ -133,6 +133,31 @@ export const TUNNEL_MONSTER = {
 };
 
 // #163: the guaranteed beats.
+/**
+ * #333 The drain-grate pop-out, a pattern you can learn. After the reveal, walk near a drain grate it hasn't
+ * used yet and it bursts up out of it (lid clank, hiss), ducks back down, and 5-10 s later comes up again
+ * from the same grate (or the nearest other one, if you're standing on it) and holds half-out, still, for
+ * about 4 s in the glow from the drain: a photograph you can take, and one of the guaranteed windows.
+ * At least twice per run, each on a different grate. Your torch on it during the hold is the light-hold
+ * rule (it climbs out and rears at you), never the end of your windows.
+ */
+export const GRATE_POP = {
+  near: [2.5, 7.5],   // m from a grate (with a clear line to it) that sets it off
+  gap: 25,            // s at least between pop-outs
+  max: 3,             // pop-outs per run (the check wants at least 2)
+  burst: 0.3,         // s bursting up, lid flung open
+  up: 0.8,            // s up, facing you
+  duck: 0.35,         // s back down, lid slams
+  wait: [5, 10],      // s hidden before it comes back up
+  rise: 1.0,          // s easing up to half-out
+  hold: 4,            // s holding half-out, still
+  down: 0.5,          // s back down after the hold
+  burstOut: 0.82,     // how much of it is out of the hole at the burst (of its height)
+  holdOut: 0.6,       // ...and during the hold
+  avoid: 2.5,         // m: standing this close to the grate, it comes back up from the nearest other one
+  glow: 2.4,          // the drain glow's strength during a pop (a warm work light down in the drain)
+};
+
 export const GUARANTEE = {
   revealRadius: 10,       // m: entering the pump room this close triggers the reveal (once per attempt)...
   revealFrom: 7,          // m: ...while you're still at least this far from the wheel (it never appears in your face)
@@ -293,6 +318,8 @@ export function tunnelMonsterBrain(c) {
   const T = TUNNEL_MONSTER, pc = () => c.perception, P = () => c.p;
   const log = (type, data = {}) => { (c.events ??= []).push({ t: +c.clock.toFixed(2), type, ...data }); c.emit(type, data); };
   c.scares ??= 0;
+  const POP = () => GRATE_POP;   // #333
+const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
   const goTo = (pt, speed, state, why) => { c.setState(state, why); c.agent.speed = speed; c.goal = pt; c.agent.setDestination(pt.x, pt.z); };
   const nearestDen = (from) => [...c.tunnel.dens].sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0];
   const G = GUARANTEE;
@@ -648,6 +675,93 @@ export function tunnelMonsterBrain(c) {
         const then = c.afterRise; c.afterRise = null; then?.();
         return RUN;
       })),
+    // #333 The drain-grate pop-out: burst up, duck, then come back up and hold half-out for your photo.
+    seq('Grate pop', when('you walk up to a drain grate after the reveal', () => {
+      // From anywhere off-stage you can't see it (in its den, on its way home, following you in the dark).
+      const P2 = POP(); if (!c.revealed || c.revealEndAt == null || !POP_FROM.has(c.state) || (c.mesh.visible && seen()) || c.lightLure) return false;
+      if ((c.pops ?? 0) >= P2.max || c.clock - (c.lastPopAt ?? -Infinity) < P2.gap) return false;
+      const used = c.poppedGrates ??= [];
+      c.popGrate = (c.tunnel.grates?.list ?? []).filter((g) => !used.includes(g.id)).find((g) => {
+        const d = Math.hypot(g.x - P().x, g.z - P().z); return d >= P2.near[0] && d <= P2.near[1] && pc().clearLine(g.x, g.z, P());
+      }) ?? null;
+      return !!c.popGrate;
+    }), act('burst up out of the grate', () => {
+      const g = c.popGrate, P2 = POP();
+      c.poppedGrates.push(g.id); c.pops = (c.pops ?? 0) + 1; c.lastPopAt = c.clock;
+      if (c.state === 'stalk') c.stalkEndAt = c.clock;
+      c.pop = { g, phase: 'burst', t: 0, first: c.pops === 1 };
+      c.agent.x = g.x; c.agent.z = g.z; c.agent.path = null; c.agent.stop?.();
+      c.mesh.visible = true; c.popSink = TUNNEL_PROFILE.height; c.shown = false;
+      c.vantage = { key: `drain:${g.id}`, light: 'drain', den: nearestDen(g), x: g.x, z: g.z };
+      c.setState('pop', 'burst up out of a drain grate');
+      log('grate-pop', { grate: g.id, n: c.pops, distance: +Math.hypot(g.x - P().x, g.z - P().z).toFixed(1) });
+      log('grate-open', { grate: g.id, distance: +Math.hypot(g.x - P().x, g.z - P().z).toFixed(1), pop: true });
+      return RUN;
+    })),
+    seq('Popping', when('popping out of a drain', () => c.state === 'pop'),
+      act('the pop-out pattern', () => {
+        const pp = c.pop, P2 = POP(), H = TUNNEL_PROFILE.height;
+        if (!pp) { c.setState('den', 'no pop'); c.mesh.visible = false; c.popSink = 0; return RUN; }
+        const g = pp.g, dist = Math.hypot(g.x - P().x, g.z - P().z);
+        pp.t += c.dt;
+        const k = (dur) => Math.min(1, pp.t / dur), next = (phase) => { pp.phase = phase; pp.t = 0; };
+        c.agent.x = g.x; c.agent.z = g.z;
+        if (pp.phase !== 'wait') c.faceToward(P().x, P().z, c.dt, 10);
+        if (pp.phase === 'burst') {
+          g.lid = Math.min(1, k(P2.burst) * 2); c.popSink = H * (1 - P2.burstOut * k(P2.burst));
+          if (pp.t >= P2.burst) next('up');
+        } else if (pp.phase === 'up') {
+          if (pp.t >= P2.up) next('duck');
+        } else if (pp.phase === 'duck') {
+          c.popSink = H * (1 - P2.burstOut * (1 - k(P2.duck)));
+          if (pp.t >= P2.duck) {
+            g.lid = 0; c.mesh.visible = false; c.popSink = H;
+            log('grate-duck', { grate: g.id, distance: +dist.toFixed(1) });
+            pp.wait = P2.wait[0] + c.rand() * (P2.wait[1] - P2.wait[0]);
+            next('wait');
+          }
+        } else if (pp.phase === 'wait') {
+          if (pp.t >= pp.wait) {
+            // The same grate, or the nearest other one if you're standing on it (always one you can see).
+            let to = g;
+            if (dist < P2.avoid) {
+              to = [...(c.tunnel.grates?.list ?? [])].filter((x) => x !== g && pc().clearLine(x.x, x.z, P()))
+                .sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z))[0] ?? g;
+            }
+            pp.g = to; c.agent.x = to.x; c.agent.z = to.z;
+            c.vantage = { key: `drain:${to.id}`, light: 'drain', den: nearestDen(to), x: to.x, z: to.z };
+            c.mesh.visible = true; c.popSink = H; c.shown = false;
+            log('grate-open', { grate: to.id, distance: +Math.hypot(to.x - P().x, to.z - P().z).toFixed(1), pop: true, back: true });
+            next('rise');
+          }
+        } else if (pp.phase === 'rise') {
+          g.lid = Math.min(1, k(P2.rise) * 3); c.popSink = H * (1 - P2.holdOut * k(P2.rise));
+          if (pp.t >= P2.rise) {
+            next('hold');
+            log('grate-hold', { grate: g.id, first: pp.first, distance: +dist.toFixed(1) });
+            if (!c.shown && c.revealed && inView()) showWindow('half out of a drain grate');
+          }
+        } else if (pp.phase === 'hold') {
+          // Your torch on it: the light-hold rule. It climbs out and rears at you (the flinch, then its warning).
+          if ((pc().beamLevel ?? 0) > 0) {
+            g.lid = 0; c.popSink = 0; c.pop = null;
+            c.setState('flinch', 'your light on it at the drain'); c.flinchLeft = flinchTime(); c.lingerLeft = T.linger; c.lingerTime = 0;
+            log('flinch', { distance: +dist.toFixed(1), during: 'grate hold' });
+            return RUN;
+          }
+          if (pp.t >= P2.hold) next('down');
+        } else if (pp.phase === 'down') {
+          c.popSink = H * (1 - P2.holdOut * (1 - k(P2.down)));
+          if (pp.t >= P2.down) {
+            g.lid = 0; c.mesh.visible = false; c.popSink = 0; c.pop = null;
+            log('grate-duck', { grate: g.id, distance: +dist.toFixed(1), after: 'hold' });
+            c.setState('den', 'back down the drain');
+            const den = nearestDen(c.agent); c.agent.x = den.x; c.agent.z = den.z;
+            c.restLeft = 4 + c.rand() * 4;
+          }
+        }
+        return RUN;
+      })),
     // #294 Backing off, facing you, then away.
     seq('Backing away', when('backing away', () => c.state === 'backaway'),
       act('back off facing you', () => {
@@ -986,7 +1100,7 @@ const segDist = (p, a, b) => {
   return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z);
 };
 const IDLE_SECS = 1.6;   // #293 how long one idle action takes
-const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe', 'rise', 'backaway']);
+const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe', 'rise', 'backaway', 'pop']);
 // #227 On its way out of sight: it stays visible until a wall or the fog hides it (TunnelMonster.update).
 const LEAVING_STATES = new Set(['startled', 'withdraw', 'duck', 'backaway']);
 const SPOOK_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'backoff']);
@@ -1033,6 +1147,8 @@ export class TunnelMonster {
     this.trail = []; this.darkTime = 0;
     // #297 the drain grates it can leave by (one beside its nest).
     this.grates = new DrainGrates({ scene, grid: this.grid, cellToWorld });
+    // #333 A warm work light down in the drain, up through the open lid while it pops out (one light, moved to the grate).
+    this.drainGlow = new THREE.PointLight(0xf0b040, 0, 4.5, 2); this.drainGlow.name = 'drain-glow'; scene?.add?.(this.drainGlow);
     this.ai.tunnel = { grates: this.grates, dens: this.dens, vantages: this.vantages, reveal, lureSpot: (pool, from, travel) => this.lureSpot(pool, from, travel), darkSpot: (r) => this.darkSpot(r),
       trail: this.trail, darkTime: () => this.darkTime, entrance: cellToWorld(PLACES.entrance),
       seenNow: () => { const m = this.ai.mesh.position; return this.lookingAt(m) && this.ai.perception.clearLine(m.x, m.z, this.senses.player.position); },
@@ -1223,6 +1339,11 @@ export class TunnelMonster {
     // #294 Climbing up out of a grate is the same squeeze, reversed (the brain runs ai.squeeze 1 -> 0).
     const sq = ai.state === 'drain' || ai.state === 'rise' ? (ai.squeeze ?? 0) : 0, base = (ai.mesh.userData.baseScale ??= ai.mesh.scale.clone());
     ai.mesh.scale.set(base.x * (1 - 0.35 * sq), base.y * (1 - 0.9 * sq), base.z * (1 - 0.35 * sq));
+    // #333 Popping out of a drain: down in the hole (the floor hides what's below it), with the drain's warm glow up on it.
+    if (ai.state === 'pop') ai.mesh.position.y = -(ai.popSink ?? 0);
+    const popG = ai.state === 'pop' && ai.mesh.visible ? ai.pop?.g : null;
+    if (popG) this.drainGlow.position.set(popG.x, 0.35, popG.z);
+    this.drainGlow.intensity = popG ? GRATE_POP.glow : 0;
     this.grates.apply();
     // #189 The stare: it's out, close, can see you, and you are not looking at it (or your beam is on it).
     const m = ai.mesh.position, out = ai.mesh.visible && OUT_STATES.has(ai.state);
