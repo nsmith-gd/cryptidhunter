@@ -15,7 +15,7 @@ const pg = await b.newPage({ viewport: { width: 1280, height: 720 } });
 const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
 let fail = 0;
 try {
-  await pg.goto('http://localhost:4211/tunnel.html?play&audio=debug&seed=101&cleared', { waitUntil: 'load' });
+  await pg.goto('http://localhost:4211/tunnel.html?play&audio=debug&seed=101&cleared&skipdebrief', { waitUntil: 'load' });
   await pg.waitForFunction(() => window.__l01?.footsteps, null, { timeout: 60000 }); console.log('loaded page');
   await pg.evaluate(async () => {
     const L = window.__l01;
