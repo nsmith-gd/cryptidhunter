@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TEACH126, SurvivalTeacher, packLitres, fits, bearingDeg, compassWord, compassStrip, nearestPlace } from '../src/l01/survivalTeach.js';
+import { TEACH126, SurvivalTeacher, packLitres, fits, bearingDeg, compassWord, compassStrip, nearestPlace, BATTERY_WARNING } from '../src/l01/survivalTeach.js';
 
 test('compass: north is -z, east is +x', () => {
   assert.equal(compassWord(bearingDeg(0, -1)), 'N');
@@ -39,4 +39,18 @@ test('teacher: lost only after a while away from every place you have found', ()
   const h = t.step(60, { ...base, newPlace: false, nearestFound: far });
   assert.equal(h.id, 'lost');
   assert.match(h.text, /the junction is 30 m N/);
+});
+
+test('#330 battery warning: after about 20 s of light, again at 50% and at 25%, each once', () => {
+  const t = new SurvivalTeacher();
+  const base = { energy: 80, food: 1, core: 37, wetness: 0, battery: 1, spares: 1, packRatio: 0.4, newPlace: true, nearestFound: null, torchOn: true };
+  assert.equal(t.step(1, { ...base, torchOnFor: 10 }), null);
+  const first = t.step(1, { ...base, torchOnFor: 20 });
+  assert.equal(first.id, 'torchFirst'); assert.match(first.text, /switch it off \(F\) in lit areas/);
+  assert.equal(t.step(1, { ...base, torchOnFor: 30 }), null);
+  assert.match(t.step(1, { ...base, battery: 0.5 }).text, /50%.*switch it off \(F\)/);
+  assert.equal(t.step(1, { ...base, battery: 0.4 }), null);
+  assert.match(t.step(1, { ...base, battery: 0.25 }).text, /25%.*switch it off \(F\)/);
+  assert.equal(t.step(1, { ...base, battery: 0.1 }).id, 'torchLow');
+  assert.ok(!/torch/i.test(BATTERY_WARNING));
 });

@@ -213,7 +213,8 @@ export function dressSewers(root, { walls, floors, rand, cell = 4, ceiling = 3.2
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-(bz - az), bx - ax));
     pipes.push(m4.compose(v.set(mx, 2.55, mz), q, s).clone());
     brackets.push(m4.compose(v.set(ax + n[0] * 0.07 + (bx - ax) * 0.05, 2.55, az + n[2] * 0.07 + (bz - az) * 0.05), q, s).clone());
-    if (rand() < 0.18) boxes.push(m4.compose(v.set(mx + n[0] * 0.05, 1.7, mz + n[2] * 0.05), q, s).clone());
+    // #330 a small coupling box on the pipe itself, not a panel at hand height (that read as a breaker you could throw)
+    if (rand() < 0.18) boxes.push(m4.compose(v.set(mx, 2.55, mz), q, s).clone());
   }
   const inst = (geo, mat, list, name) => {
     if (!list.length) return;
@@ -239,7 +240,7 @@ export function dressSewers(root, { walls, floors, rand, cell = 4, ceiling = 3.2
   }
   inst(chamferGeo, lookMaterial({ color: P.concreteCold.hex }), low, 'sewer:chamfer-floor');
   // (#220: the vault-side strip is replaced by round 3's 0.6 m brick haunch, sewerDressR3.js.)
-  inst(new THREE.BoxGeometry(0.34, 0.42, 0.14), lookMaterial({ color: P.concreteCold.hex }), boxes, 'sewer:junction-box');
+  inst(new THREE.BoxGeometry(0.2, 0.2, 0.2), lookMaterial({ kind: 'metal', color: '#6a6880' }), boxes, 'sewer:junction-box');
   // Puddles on dry floor cells, and litter washed down from the street.
   const puddles = [], papers = [], tins = [], rags = [];
   for (const f of floors) {

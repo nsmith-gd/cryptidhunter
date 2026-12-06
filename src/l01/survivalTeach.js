@@ -18,7 +18,9 @@ export const TEACH126 = {
     hunger: 60,                       // energy at or below: first hunger hint
     cold: 36.3,                       // core °C at or below: first cold hint
     wet: 30,                          // wetness % at or above: first wet hint
-    torchHalf: 0.5,                   // battery at or below: the trade-off hint
+    torchFirst: 20,                   // #330 seconds the flashlight has been on: the first battery warning
+    torchHalf: 0.5,                   // battery at or below: the trade-off hint (repeats the warning)
+    torchQuarter: 0.25,               // #330 battery at or below: the warning again
     torchLow: 0.15,                   // battery at or below: swap hint
     lostAfter: 75,                    // seconds since you last reached a new place or saw a landmark
     lostFrom: 14,                     // ...and at least this far (m) from the nearest place you've found
@@ -64,9 +66,12 @@ export function nearestPlace(places, x, z) {
 
 /**
  * Once-only contextual hints: step(dt, s) returns the hint to show this frame (or null) and remembers
- * it. s: { energy, food (count), core, wetness, nearHeat, battery, spares, torchOn, packRatio,
+ * it. s: { energy, food (count), core, wetness, nearHeat, battery, spares, torchOn, torchOnFor (s the flashlight has been on), packRatio,
  * newPlace (true the frame you reach one), nearestFound ({dist, word, name} or null), atExit }.
  */
+/** #330 The battery warning, shown three times (about 20 s of light, then at 50% and 25%). */
+export const BATTERY_WARNING = 'Watch your flashlight battery: switch it off (F) in lit areas.';
+
 export class SurvivalTeacher {
   constructor(cfg = TEACH126.hints) { this.cfg = cfg; this.shown = {}; this.sincePlace = 0; }
   once(id, text) { if (this.shown[id]) return null; this.shown[id] = true; return { id, text }; }
@@ -76,7 +81,9 @@ export class SurvivalTeacher {
     if (s.energy <= c.hunger && !this.shown.hunger) return this.once('hunger', s.food > 0 ? 'Your stomach growls. Eat something from your pack (Z): HUNGER refills over a few seconds.' : 'Your stomach growls and your pack has no food. Look for food on the way: the junction locker, the pump room.');
     if (s.wetness >= c.wet && !this.shown.wet) return this.once('wet', 'Soaked through. Wet clothes steal your warmth: get out of the water and change into dry clothes (X).');
     if (s.core <= c.cold && !this.shown.cold) return this.once('cold', 'You\'re getting cold. Warm up by the steam main in the warm alcove, and stay out of the water.');
-    if (s.battery <= c.torchHalf && !this.shown.torchHalf) return this.once('torchHalf', 'Flashlight battery half spent. It only drains while on: under the wall lamps you can see without it (F off), but the dark beyond them is where it watches you.');
+    if (s.torchOn && (s.torchOnFor ?? 0) >= c.torchFirst && !this.shown.torchFirst) return this.once('torchFirst', `${BATTERY_WARNING} It only drains while on.`);
+    if (s.battery <= c.torchHalf && s.battery > c.torchQuarter && !this.shown.torchHalf) return this.once('torchHalf', `Flashlight battery at 50%. ${BATTERY_WARNING}`);
+    if (s.battery <= c.torchQuarter && s.battery > c.torchLow && !this.shown.torchQuarter) return this.once('torchQuarter', `Flashlight battery at 25%. ${BATTERY_WARNING}`);
     if (s.battery <= c.torchLow && !this.shown.torchLow) return this.once('torchLow', s.spares > 0 ? 'Your flashlight is dimming. Swap in your spare battery (R).' : 'Your flashlight is dimming and you have no spare. Save it: walk the lamp-lit stretches with it off (F).');
     if (s.packRatio >= TEACH126.pack.nearlyFull && !this.shown.pack) return this.once('pack', 'Your pack is nearly full. Eating and drinking free up space; there is no room for much more.');
     const n = s.nearestFound;
