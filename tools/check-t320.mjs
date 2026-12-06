@@ -110,7 +110,8 @@ try {
     const firstMin = Math.min(run.first.hungry?.min ?? 99, run.first.thirsty?.min ?? 99);
     check('no Hungry/Thirsty warning in the first 2 minutes; the first comes around the middle (3.5-6.5 min)', firstMin > 3.5 && firstMin < 6.5, run.first);
     check('both warn before the 10 minutes are up', run.first.hungry && run.first.thirsty && run.first.hungry.min < 10 && run.first.thirsty.min < 10, run.first);
-    check('low by minute 10: thirst in the bottom band (25 or under), hunger close to it (32 or under)', run.end.hunger <= 32 && run.end.thirst <= 25, run.end);
+    check('director, cycle 4: hunger drains slower than thirst (water is felt first); thirst low by minute 10 (25 or under)', run.end.thirst <= 25 && run.end.hunger > run.end.thirst && run.first.thirsty.min < run.first.hungry.min, { end: run.end, first: run.first });
+    check('the pace is the director\'s starting point: hunger x1.1, thirst x1.2', run.pace?.hunger === 1.1 && run.pace?.thirst === 1.2, run.pace);
     check('but not yet empty at 10 minutes (no health loss on a normal run)', run.end.hunger > 0 && run.end.thirst > 0, run.end);
     await page.close();
   }
