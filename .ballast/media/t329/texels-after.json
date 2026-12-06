@@ -258,7 +258,7 @@
    "group": "room",
    "mesh": "apartment-rooms",
    "texture": "st312-rug",
-   "tex": "192x128",
+   "tex": "240x160",
    "repeat": [
     1,
     1
@@ -268,41 +268,13 @@
     1
    ],
    "world": [
-    5.6,
+    6.6,
     0,
     0.7
    ],
-   "density": 79.2,
+   "density": 91.2,
    "viewDist": 2.5,
-   "texelsPerPx": 0.51,
-   "densityFlag": "",
-   "filterFlags": [],
-   "count": 1,
-   "meshes": [
-    "apartment-rooms"
-   ]
-  },
-  {
-   "group": "room",
-   "mesh": "apartment-rooms",
-   "texture": "st312-rug",
-   "tex": "192x128",
-   "repeat": [
-    1,
-    1
-   ],
-   "uvSpan": [
-    1,
-    1
-   ],
-   "world": [
-    1.48,
-    0,
-    2.05
-   ],
-   "density": 93.7,
-   "viewDist": 2.5,
-   "texelsPerPx": 0.61,
+   "texelsPerPx": 0.59,
    "densityFlag": "",
    "filterFlags": [],
    "count": 1,
@@ -564,6 +536,34 @@
   },
   {
    "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "st312-rug",
+   "tex": "240x160",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.48,
+    0,
+    2.05
+   ],
+   "density": 117.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.76,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
    "mesh": "living:couch",
    "texture": "st312-redCanvas",
    "tex": "64x64",
@@ -620,6 +620,90 @@
   },
   {
    "group": "room",
+   "mesh": "spare:side-table",
+   "texture": "st312-steel",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.12,
+    1.05
+   ],
+   "world": [
+    0.18,
+    0.25,
+    0.28
+   ],
+   "density": 120,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.78,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:side-table"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "hall:bathroom-door",
+   "texture": "st312-steel",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.1,
+    1.04
+   ],
+   "world": [
+    0.04,
+    0.12,
+    0.1
+   ],
+   "density": 121.5,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.79,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "hall:bathroom-door"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:side-table",
+   "texture": "st312-redCanvas",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.12,
+    1.06
+   ],
+   "world": [
+    0.07,
+    0.12,
+    0.07
+   ],
+   "density": 122.3,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.79,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:side-table"
+   ]
+  },
+  {
+   "group": "room",
    "mesh": "living:coffee-table",
    "texture": "st312-redCanvas",
    "tex": "64x64",
@@ -672,6 +756,62 @@
    "count": 1,
    "meshes": [
     "kitchen:fridge-body"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:bed",
+   "texture": "st312-beige",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.66,
+    1.06
+   ],
+   "world": [
+    0.66,
+    0.16,
+    0.34
+   ],
+   "density": 123,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.8,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:bed"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:side-table",
+   "texture": "st312-walnut",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.36,
+    1.18
+   ],
+   "world": [
+    0.35,
+    0.36,
+    0.38
+   ],
+   "density": 123.7,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.8,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:side-table"
    ]
   },
   {
@@ -841,6 +981,62 @@
    "count": 1,
    "meshes": [
     "kitchen:counter"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "hall:bathroom-door",
+   "texture": "st312-trim",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    2.09,
+    2.07
+   ],
+   "world": [
+    0.05,
+    2.13,
+    0.92
+   ],
+   "density": 124.4,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.81,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "hall:bathroom-door"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:bed",
+   "texture": "st312-navy",
+   "tex": "32x32",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    0.93,
+    1.02
+   ],
+   "world": [
+    0.93,
+    0.04,
+    0.22
+   ],
+   "density": 125.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.81,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:bed"
    ]
   },
   {
@@ -1125,6 +1321,146 @@
   },
   {
    "group": "room",
+   "mesh": "spare:bed",
+   "texture": "st312-walnut",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.9,
+    1.9
+   ],
+   "world": [
+    0.9,
+    0.81,
+    1.91
+   ],
+   "density": 127,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.82,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:bed"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:bed",
+   "texture": "st312-beige",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.86,
+    1.84
+   ],
+   "world": [
+    0.86,
+    0.16,
+    1.84
+   ],
+   "density": 127.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.82,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:bed"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:bed",
+   "texture": "st312-navy",
+   "tex": "32x32",
+   "repeat": [
+    4,
+    4
+   ],
+   "uvSpan": [
+    0.92,
+    1.29
+   ],
+   "world": [
+    0.92,
+    0.06,
+    1.29
+   ],
+   "density": 127.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.82,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:bed"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:bed",
+   "texture": "st312-redCanvas",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.34,
+    1.01
+   ],
+   "world": [
+    0.41,
+    0.03,
+    0.36
+   ],
+   "density": 126.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.82,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:bed"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "spare:side-table",
+   "texture": "st312-oak",
+   "tex": "64x64",
+   "repeat": [
+    2,
+    2
+   ],
+   "uvSpan": [
+    0.38,
+    1.08
+   ],
+   "world": [
+    0.38,
+    0.22,
+    0.4
+   ],
+   "density": 127,
+   "viewDist": 2.5,
+   "texelsPerPx": 0.82,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "spare:side-table"
+   ]
+  },
+  {
+   "group": "room",
    "mesh": "spare-room-corner",
    "texture": "apt-laminate",
    "tex": "128x128",
@@ -1378,30 +1714,30 @@
   },
   {
    "group": "room",
-   "mesh": "wall-props",
-   "texture": "st312-rug",
-   "tex": "192x128",
+   "mesh": "hall:bathroom-door",
+   "texture": "st312-door",
+   "tex": "104x256",
    "repeat": [
-    1,
-    1
+    1.316,
+    0.493
    ],
    "uvSpan": [
-    1,
-    1
+    2.03,
+    2.01
    ],
    "world": [
-    1.55,
-    0,
-    1.07
+    0.04,
+    2.03,
+    0.76
    ],
-   "density": 128,
+   "density": 130.4,
    "viewDist": 2.5,
-   "texelsPerPx": 0.83,
+   "texelsPerPx": 0.85,
    "densityFlag": "",
    "filterFlags": [],
    "count": 1,
    "meshes": [
-    "wall-props"
+    "hall:bathroom-door"
    ]
   },
   {
@@ -1430,6 +1766,34 @@
    "count": 1,
    "meshes": [
     "spare-room-corner"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "wall-props",
+   "texture": "st312-rug",
+   "tex": "240x160",
+   "repeat": [
+    1,
+    1
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    1.55,
+    0,
+    1.07
+   ],
+   "density": 160,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.04,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "wall-props"
    ]
   },
   {
@@ -1802,34 +2166,6 @@
    "texture": "apt-drywall",
    "tex": "128x128",
    "repeat": [
-    1.4,
-    2.6
-   ],
-   "uvSpan": [
-    1,
-    1
-   ],
-   "world": [
-    1.4,
-    2.6,
-    0.12
-   ],
-   "density": 208.8,
-   "viewDist": 2.5,
-   "texelsPerPx": 1.35,
-   "densityFlag": "",
-   "filterFlags": [],
-   "count": 1,
-   "meshes": [
-    "apartment-rooms"
-   ]
-  },
-  {
-   "group": "room",
-   "mesh": "apartment-rooms",
-   "texture": "apt-drywall",
-   "tex": "128x128",
-   "repeat": [
     1.8,
     2.6
    ],
@@ -1931,7 +2267,63 @@
    "texelsPerPx": 1.37,
    "densityFlag": "",
    "filterFlags": [],
-   "count": 2,
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "128x128",
+   "repeat": [
+    2.4,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    2.4,
+    2.6,
+    0.12
+   ],
+   "density": 212.1,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.37,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
+   "meshes": [
+    "apartment-rooms"
+   ]
+  },
+  {
+   "group": "room",
+   "mesh": "apartment-rooms",
+   "texture": "apt-drywall",
+   "tex": "128x128",
+   "repeat": [
+    3.2,
+    2.6
+   ],
+   "uvSpan": [
+    1,
+    1
+   ],
+   "world": [
+    3.2,
+    2.6,
+    0.12
+   ],
+   "density": 213.2,
+   "viewDist": 2.5,
+   "texelsPerPx": 1.38,
+   "densityFlag": "",
+   "filterFlags": [],
+   "count": 1,
    "meshes": [
     "apartment-rooms"
    ]
@@ -2054,7 +2446,7 @@
    "texture": "apt-drywall",
    "tex": "128x128",
    "repeat": [
-    8.4,
+    9.4,
     2.6
    ],
    "uvSpan": [
@@ -2062,11 +2454,11 @@
     1
    ],
    "world": [
-    8.4,
+    9.4,
     2.6,
     0.12
    ],
-   "density": 215.5,
+   "density": 215.6,
    "viewDist": 2.5,
    "texelsPerPx": 1.4,
    "densityFlag": "",

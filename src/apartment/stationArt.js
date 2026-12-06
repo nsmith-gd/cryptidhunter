@@ -274,7 +274,7 @@ const DENSITY = { oak: 64, walnut: 64, beige: 64, steel: 64, canvas: 64, redCanv
 
 // #329 How many times each painted texture is up-resolved (pixelTex detailUpres): features keep their size, band
 // edges dither one fine texel wide, and the texture lands near 1 texel per screen pixel at 540 rows from 2.5 m.
-const UPRES = { trim: 4, rug: 4, door: 4, pegboard: 4, oak: 2, walnut: 2, beige: 2, steel: 2, canvas: 2, redCanvas: 2, navy: 2, peg: 2, rubber: 2, iron: 2, cable: 2, brass: 2 };
+const UPRES = { trim: 4, rug: 5, door: 4, pegboard: 4, oak: 2, walnut: 2, beige: 2, steel: 2, canvas: 2, redCanvas: 2, navy: 2, peg: 2, rubber: 2, iron: 2, cable: 2, brass: 2 };
 
 const cache = new Map();
 function texture(key) {
