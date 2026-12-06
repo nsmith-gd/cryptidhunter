@@ -111,12 +111,15 @@ export function buyersFor({ level, credibility }) {
  * target's Documented milestone, plus being able to afford the trip.
  * choice: { id, level, after: { map, species } , tripCents }. state: { research, hunts, moneyCents }.
  */
-export function unlockStatus(choice, { research, extractedFrom = [], moneyCents = 0 }) {
+export function unlockStatus(choice, { research, extractedFrom = [], moneyCents = 0, l01Cleared = false }) {
   if (!choice.after) return { open: true, reasons: [] };
-  const sp = research?.species?.[choice.after.species];
   const reasons = [];
-  if (!extractedFrom.includes(choice.after.map)) reasons.push(`a successful extraction from ${choice.after.mapName}`);
-  if (!sp?.milestones?.documented) reasons.push(`${choice.after.speciesName} Documented`);
+  if (choice.after.l01) { if (!l01Cleared) reasons.push('Level 1 cleared (the Cabbagetown tunnels)'); }   // #339
+  else {
+    const sp = research?.species?.[choice.after.species];
+    if (!extractedFrom.includes(choice.after.map)) reasons.push(`a successful extraction from ${choice.after.mapName}`);
+    if (!sp?.milestones?.documented) reasons.push(`${choice.after.speciesName} Documented`);
+  }
   if (moneyCents < (choice.tripCents ?? 0)) reasons.push(`$${((choice.tripCents ?? 0) / 100).toFixed(0)} for the trip`);
   return { open: reasons.length === 0, reasons };
 }

@@ -17,7 +17,7 @@ export const L01_DEBRIEF = Object.freeze({
   paper: 'The Cabbagetown Crier',
   editor: 'Dee Marchetti',              // placeholder editor of the neighbourhood newsletter
   minGrade: 2,                          // grade ≥ 2 (Suggestive) is an accepted photo
-  lead: { id: 'L02', place: 'Oro-Medonte, ON', name: 'Sidehill Gouger' },
+  lead: { id: 'L02', place: 'Oro-Medonte, ON', name: 'Sidehill Gouger', map: 'oromedonte', drive: 'Oro-Medonte', tripCents: 7500 },   // #339 the drive out
 });
 
 /**
@@ -82,7 +82,8 @@ export function renderDebrief(m, { via = 'the ladder', time = '' } = {}) {
       <div class="l01-deb-verdict"><b>${D.editor}</b>, editor, holds it up to the window.<br>“${m.verdict}”
       ${p ? `<div class="l01-deb-grade">VERIFIED · grade ${p.grade} of 4 · ${p.gradeName}${p.accepted ? ' · Documented: the proof' : p.reason ? ` · ${p.reason}` : ''}</div>` : ''}</div></div>
     <table class="l01-deb-pay">${rows.join('')}</table>
-    ${m.lead ? `<div class="l01-deb-lead"><b>THE LEAD</b> · “${m.lead.text}”<br>Next trip unlocked: <b>${m.lead.name}</b> (${m.lead.place}).</div>`
+    ${m.lead ? `<div class="l01-deb-lead"><b>THE LEAD</b> · “${m.lead.text}”<br>Next trip unlocked: <b>${m.lead.name}</b> (${m.lead.place}).` +
+      `<br><button class="l01-drive" id="l01-drive" data-map="${m.lead.map}">Drive to ${m.lead.drive} · ${formatCAD(m.lead.tripCents)}</button></div>`
       : `<div class="l01-deb-retry"><b>NOT ACCEPTED</b> · “${m.retry.text}”<br>${m.retry.free === true ? 'Your next trip down the tunnels is free.' : m.retry.free === false ? 'The next trip down costs the usual fee.' : 'Head back down when you\'re ready.'} No new lead until she has a photo she can print.</div>`}
   </div>`;
 }
@@ -174,6 +175,9 @@ export const DEBRIEF_CSS = `
 .l01-desk .l01-deb-lead b, .l01-desk .l01-deb-retry b { color: #0c0b1e; }
 .l01-desk .l01-deb-lead b:first-child { font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #6a4a28; }
 .l01-desk .l01-deb-retry { border: var(--pt-u) solid #7a2018; }
+.l01-deb-lead .l01-drive { margin-top: 8px; padding: 4px 12px; cursor: pointer; font: bold 14px monospace; background: #f0b040; color: #3a2814; border: 1px solid #8a6010; }
+.l01-desk .l01-deb-lead .l01-drive { margin-top: calc(var(--pt-u) * 3); padding: calc(var(--pt-u) * 2) calc(var(--pt-u) * 5); font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; border: var(--pt-u) solid #8a6010; box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
+.l01-desk .l01-deb-lead .l01-drive:hover, .l01-desk .l01-deb-lead .l01-drive:focus { outline: var(--pt-u) solid #3a2814; }
 .l01-desk .l01-deb-retry b:first-child { font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; color: #7a2018; }
 .l01-desk .l01-desk-actions { display: inline-block; margin-top: calc(var(--pt-u) * 6); padding: calc(var(--pt-u) * 4) calc(var(--pt-u) * 6); background: #0c0b1e; color: #e0dcd0; box-shadow: calc(var(--pt-u) * 2) calc(var(--pt-u) * 2) 0 #0c0b1e; }
 .l01-desk .l01-desk-actions > br:first-child { display: none; }

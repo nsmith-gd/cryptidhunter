@@ -85,7 +85,7 @@ import { NightVision } from './gear/nightVision.js';
 import { Fear } from './hunt/fear.js';
 import { Dread, buildDreadAudio } from './hunt/dread.js';
 import { Survival } from './survival/survival.js';
-import { EvidenceKit } from './evidence/evidence.js';
+import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
 import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
 import { StatusModel } from './ui/statusModel.js';
 import { StatusScreen } from './ui/statusScreen.js';
@@ -201,7 +201,7 @@ const leftBehindNow = () => [
 const evidenceArchive = new EvidenceArchive(camp.saveService);
 const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: huntTarget,
   // Level 2 (#129): a daylight trip from the parked car, back before dusk.
-  clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van',
+  clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van', ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
   objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before dusk`,
     'Leave the trail to search. Drink (I) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
   onStart: () => { expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)

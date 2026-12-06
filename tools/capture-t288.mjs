@@ -19,7 +19,7 @@ const notes = {};
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`http://localhost:${PORT}/tunnel.html?play&cleared&seed=101`);
+  await page.goto(`http://localhost:${PORT}/tunnel.html?play&cleared&skipdebrief&seed=101`);
   await page.waitForFunction(() => window.__l01, null, { timeout: 120000 });
   notes.grate = await page.evaluate(() => {
     const L = window.__l01, P = L.player, ai = L.creature.ai;
