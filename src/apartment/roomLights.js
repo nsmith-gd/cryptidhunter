@@ -34,7 +34,6 @@ export const ROOM_PRESETS = Object.freeze({
       rim: { i: 2, c: P.coldFill.hex },             // cold kicker grazing the case board from the window side
       ambient: { i: 1.0, c: LOOK.light.hemisphere.sky },
       hallCeil: { i: 0.55, c: P.practicalWarm.hex }, // #318 the hall's ceiling dome (close walls: keep it low)
-      fridge: { i: 1.6, c: P.coldFill.hex },        // #318 the fridge door left ajar
       tv: { i: 2.2, c: P.coldFill.hex },            // #318 the TV, flickering (tick)
       floorLamp: { i: 4.5, c: P.practicalWarm.hex },  // #327 the living room's floor lamp by the window: its warm pool
       strip: { i: 3, c: P.practicalWarm.hex },      // #327 under the kitchen's wall cabinets: a pool on the counter
@@ -53,7 +52,6 @@ export const ROOM_PRESETS = Object.freeze({
       rim: { i: 2.5, c: P.moonShaft.hex },
       ambient: { i: 1.0, c: LOOK.light.hemisphere.sky },
       hallCeil: { i: 0, c: P.practicalWarm.hex },   // off: the TV and the fridge are all that's awake
-      fridge: { i: 1.4, c: P.coldFill.hex },
       tv: { i: 3.0, c: P.coldFill.hex },
       floorLamp: { i: 0, c: P.practicalWarm.hex },  // #327 off: gone to bed
       strip: { i: 1.5, c: P.sodiumMid.hex },        // #327 left on over the counter
@@ -72,7 +70,6 @@ export const ROOM_PRESETS = Object.freeze({
       rim: { i: 3, c: P.duskEmber.hex },            // first light catches the board from the window
       ambient: { i: 0.85, c: '#8a6aa0' },
       hallCeil: { i: 0.35, c: P.sodiumMid.hex },
-      fridge: { i: 0.8, c: P.coldFill.hex },
       tv: { i: 0, c: P.coldFill.hex },               // finally switched off
       floorLamp: { i: 2.5, c: P.sodiumMid.hex },    // #327 left on all night
       strip: { i: 0, c: P.practicalWarm.hex },
@@ -84,7 +81,7 @@ const LABELS = {
   lamp: ['Desk lamp', 'warm'], bench: ['Pegboard lamp', 'warm'], lantern: ['Pack lantern', 'warm'], crt: ['CRT glow', 'cold'],
   street: ['Streetlight', 'warm'], hall: ['Hall (under door)', 'warm'], window: ['Window fill', 'cold'], rim: ['Board kicker', 'cold'],
   ambient: ['Ambient', 'cold'],
-  hallCeil: ['Hall ceiling', 'warm'], fridge: ['Fridge glow', 'cold'], tv: ['TV flicker', 'cold'],   // #318
+  hallCeil: ['Hall ceiling', 'warm'], tv: ['TV flicker', 'cold'],   // #325 the fridge is shut: no glow   // #318
   floorLamp: ['Living floor lamp', 'warm'], strip: ['Kitchen strip', 'warm'],   // #327
 };
 
@@ -160,7 +157,7 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   const def = (key, objects) => { const [label, kind] = LABELS[key]; lights[key] = { label, kind, objects: objects.filter(Boolean) }; };
   def('lamp', [lamp, spill]); def('bench', [bench]); def('lantern', [lantern]); def('crt', [crtSpot, glow]);
   def('street', [L.street, livingStreet]); def('hall', [hallSpot, hallPt]); def('window', [fill, L.sky, livingSky]); def('rim', [rim]); def('ambient', [hemi]);
-  def('hallCeil', [byName(room, 'hall:ceiling')]); def('fridge', [byName(room, 'kitchen:fridge')]); def('tv', [byName(room, 'living:tv')]);   // #318
+  def('hallCeil', [byName(room, 'hall:ceiling')]); def('tv', [byName(room, 'living:tv')]);   // #318
   def('floorLamp', [byName(room, 'living:floor-lamp'), byName(room, 'living:floor-lamp-glow')]); def('strip', [byName(room, 'kitchen:under-cabinet'), byName(room, 'kitchen:under-cabinet-fill')]);   // #327
   const tvScreen = byName(room, 'living:tv-screen'), tvScreenOn = tvScreen?.material.color.clone();
   // Secondary lights follow their family's slider at a fixed share.

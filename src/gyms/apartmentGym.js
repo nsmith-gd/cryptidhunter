@@ -160,7 +160,7 @@ css.textContent = `
 #ap-help { position: fixed; left: 10px; bottom: 40px; color: #8a88a8; font: 11px monospace; pointer-events: none; z-index: 3; }`;
 document.head.append(css);
 const panel = document.createElement('div'); panel.id = 'ap-panel';
-const LIGHT_MAX = { lamp: 30, bench: 20, lantern: 4, crt: 8, street: 40, hall: 8, window: 3, rim: 15, ambient: 2.5, hallCeil: 12, fridge: 5, tv: 8, floorLamp: 20, strip: 10 };
+const LIGHT_MAX = { lamp: 30, bench: 20, lantern: 4, crt: 8, street: 40, hall: 8, window: 3, rim: 15, ambient: 2.5, hallCeil: 12, tv: 8, floorLamp: 20, strip: 10 };
 const slider = (id, label, min, max, step) => `${label} <input id="${id}" type="range" min="${min}" max="${max}" step="${step}"> <span id="${id}-v"></span><br>`;
 panel.innerHTML = `<b>SPARE ROOM GYM</b> (#304 greybox, #305 stations)<br>
 Camera ${Object.keys(CAMS).map((n) => `<button data-cam="${n}">${n}</button>`).join('')}<br>

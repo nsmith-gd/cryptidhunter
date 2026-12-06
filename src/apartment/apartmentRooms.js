@@ -19,7 +19,7 @@
 //             west end (still the departure station); a ceiling light.
 //   LIVING    couch, coffee table and a CRT TV against the shared wall (it flickers cold), the gear bench in the
 //             corner by the window, a second window on the same 3D street, the kitchenette on the east wall:
-//             fridge (its door ajar, a cold glow), base and wall cabinets, a sink and a two-ring hob.
+//             fridge (shut), base and wall cabinets, a sink cut into the counter and a two-ring hob.
 //
 //   buildApartmentRooms(room) -> { bounds, walls (collider boxes), furniture (collider boxes), parts, put }
 //   APT_LAYOUT                   the numbers above, for the gym's cameras and the stations' placement
@@ -173,18 +173,17 @@ export function buildApartmentRooms(room) {
     for (let x = x0 + 0.26; x < x1; x += 0.52) box(0.008, 0.55, 0.01, M.walnut, x, 1.88, 0.345, { b: 0.002 });
     box(len, 0.6, 0.012, M.lav, cx, 1.22, 0.008, { b: 0.002 });      // the backsplash
   });
-  // The fridge: an old almond two-door, its door ajar on a cold strip of light.
+  // The fridge: an old almond two-door, both doors shut (#325: static, no open state, no glow).
   const fridge = piece('kitchen:fridge-body', kx, L.kitchenZ, -Math.PI / 2, (box) => {
-    box(0.74, 1.72, 0.66, M.beige, -1.06, 0.86, 0.34, { b: 0.03 });
-    box(0.72, 0.012, 0.02, M.walnut, -1.06, 1.3, 0.675, { b: 0.002 });   // between freezer and fridge
-    box(0.72, 1.24, 0.05, M.beige, -1.04, 0.66, 0.72, { b: 0.02, ry: -0.16 });   // the fridge door, ajar
-    box(0.03, 0.4, 0.04, M.steel, -0.72, 0.95, 0.77, { b: 0.006, ry: -0.16 });   // its handle
-    box(0.1, 0.1, 0.004, M.red, -1.2, 1.5, 0.676, { b: 0.001 });   // a magnet
+    box(0.74, 1.72, 0.64, M.beige, -1.06, 0.86, 0.33, { b: 0.03 });                 // the cabinet
+    box(0.72, 0.4, 0.05, M.beige, -1.06, 1.5, 0.67, { b: 0.015 });                  // the freezer door, shut
+    box(0.72, 1.18, 0.05, M.beige, -1.06, 0.68, 0.67, { b: 0.015 });                // the fridge door, shut
+    box(0.7, 0.014, 0.02, M.walnut, -1.06, 1.295, 0.69, { b: 0.002 });              // the gap between them
+    box(0.03, 0.22, 0.035, M.steel, -0.75, 1.48, 0.712, { b: 0.006 });              // the freezer handle
+    box(0.03, 0.4, 0.035, M.steel, -0.75, 1.0, 0.712, { b: 0.006 });                // the fridge handle
+    box(0.1, 0.1, 0.006, M.red, -1.2, 1.5, 0.698, { b: 0.001 });                    // a magnet
   });
-  const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 1.2), lookMaterial({ kind: 'emitter', color: P.lavenderAppliance.hex }));
-  crack.position.copy(new THREE.Vector3(-1.42, 0.66, 0.7).applyMatrix4(fridge.matrixWorld)); crack.rotation.y = -Math.PI / 2; crack.name = 'kitchen:fridge-crack'; g.add(crack);
-  const fridgeLight = new THREE.PointLight(P.coldFill.hex, 1.2, 2.0, 2); fridgeLight.name = 'kitchen:fridge';
-  fridgeLight.position.copy(new THREE.Vector3(-1.3, 0.8, 0.95).applyMatrix4(fridge.matrixWorld)); g.add(fridgeLight);
+  const crack = null;   // #325 the fridge is shut: no light strip, no cold glow
   // The hall's ceiling light: a frosted dome over the runner, warm.
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), lookMaterial({ kind: 'emitter', color: P.practicalWarm.hex }));
   dome.rotation.x = Math.PI; dome.position.set(2.2, H - 0.005, -4.6); dome.name = 'hall:dome'; g.add(dome);
