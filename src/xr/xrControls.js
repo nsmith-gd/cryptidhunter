@@ -209,7 +209,7 @@ export class XRControls {
     const sprintToggle = this.sprintOn && (Math.hypot(x, y) > dz);
     if (!sprintToggle) this.sprintOn = false;
     this.holdKey('ShiftLeft', !!this.sprintOn);
-    this.holdKey('ControlLeft', this.crouchOn && !this.s.seated);
+    this.holdKey('KeyC', this.crouchOn && !this.s.seated);   // #341 crouch is C (Ctrl is gone)
   }
 
   /** Right stick: x turns (snap or smooth), push up and hold to aim a teleport, pull down to crouch. */
