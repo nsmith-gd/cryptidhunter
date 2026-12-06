@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Clue kinds a cryptid can leave. Lifetimes are seconds until the clue has fully faded;
 // it starts fading at (1 - fadeFraction) of its life.
@@ -10,6 +11,8 @@ export const CLUE_TYPES = Object.freeze({
   // #84 (GDD 4.2): disturbance and biological traces, and an ordinary-animal false lead.
   branch: { label: 'Snapped branch', lifetime: 600, fadeFraction: 0.2 },    // EV04 environmental disturbance
   scat: { label: 'Droppings', lifetime: 900, fadeFraction: 0.2 },           // EV06 biological sample
+  // #343 The Sidehill Gouger grazes as it walks: a patch of grass pressed flat and cropped short.
+  grazed: { label: 'Flattened grass', lifetime: 1200, fadeFraction: 0.3 },
   // Ordinary-animal sign (GDD 4.4/4.5, #99): real false leads. Labelled by what you see, never by
   // what made them; the true source is a hidden tag that only HQ verification reads.
   deerTrack: { label: 'Hoof prints', lifetime: 1e9, fadeFraction: 0, falseLead: true },
@@ -33,8 +36,9 @@ function mat(color, extra = {}) {
   });
 }
 
-/** Flat oval print on the ground. data: { length, width } */
+/** Flat oval print on the ground. data: { length, width } (data.pair: the Gouger's lopsided pair, #343) */
 export function buildFootprint(data) {
+  if (data.pair) return buildPrintPair(data);
   const g = new THREE.Group();
   const sole = new THREE.Mesh(unitDisc, mat(0x1e140c));
   sole.rotation.x = -Math.PI / 2;
@@ -54,17 +58,71 @@ export function buildFootprint(data) {
   return g;
 }
 
-/** Small clump of strands lying on the ground. data: { color } */
+// #343 The Gouger's sign is tutorial-sized and reads in daylight: each print is a dark cloven print in a pale rim of
+// pushed-up soil, so it shows on grass and on the dirt trail alike. One mesh per pair (vertex colours), so a long trail
+// stays cheap to draw.
+const PRINT_COLOURS = { rim: 0xcbbb8e, sole: 0x1a1008, oldRim: 0xb8ab88, oldSole: 0x4a3c2a };
+function oval(rx, rz, x, z, y, color) {
+  const geo = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
+  geo.scale(rx, 1, rz); geo.translate(x, y, z);
+  const c = new THREE.Color(color), n = geo.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.deleteAttribute('uv');
+  return geo.index ? geo.toNonIndexed() : geo;
+}
+/**
+ * A lopsided pair of cloven prints side by side (#343): the print on the uphill side (local +x when data.up > 0) is
+ * shorter by data.uneven. Toes point along local -z. data: { length, width, uneven, up, old }
+ */
+export function buildPrintPair(data) {
+  const L = data.length, W = data.width, rim = data.old ? PRINT_COLOURS.oldRim : PRINT_COLOURS.rim, sole = data.old ? PRINT_COLOURS.oldSole : PRINT_COLOURS.sole;
+  const parts = [];
+  for (const side of [-1, 1]) {
+    const len = side === Math.sign(data.up || 1) ? L * (data.uneven ?? 1) : L, x = side * W * 0.95, zf = side * W * 0.25;   // a half step apart
+    parts.push(oval(W * 0.75, len * 0.62, x, zf, 0.03, rim));   // lifted clear of the flat-shaded ground's facets
+    for (const t of [-1, 1]) parts.push(oval(W * 0.22, len * 0.44, x + t * W * 0.13, zf - len * 0.04, 0.04, sole));   // the two halves of the hoof
+    parts.push(oval(W * 0.16, W * 0.12, x, zf + len * 0.4, 0.04, sole));   // dew-claw dimple behind
+  }
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  mesh.name = 'print-pair';
+  const g = new THREE.Group(); g.add(mesh);
+  return g;
+}
+
+/** Grass pressed flat and cropped short where the Gouger grazed (#343): a pale oval with stubble and laid-over blades. */
+export function buildGrazed(data, rand = stream('clueArt')) {
+  const g = new THREE.Group();
+  const r = data.radius ?? 0.7;
+  const parts = [oval(r, r * 0.7, 0, 0, 0.03, 0xbdb873)];
+  for (let i = 0; i < 14; i++) {
+    const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * r * 0.8;
+    parts.push(oval(0.03, 0.16, Math.cos(a) * d, Math.sin(a) * d * 0.7, 0.04, i % 3 ? 0x8e8a48 : 0x5d6a2e));   // blades laid one way
+  }
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  mesh.rotation.y = rand() * 0.5;
+  g.add(mesh);
+  return g;
+}
+
+/** Small clump of strands lying on the ground. data: { color, size, bush } (bush: snagged on a low bush, #343) */
 export function buildHair(data, rand = stream('clueArt')) {
   const g = new THREE.Group();
   const m = mat(data.color ?? 0x5a3a22, { emissive: 0x120a05 });
+  const tuft = new THREE.Group(); tuft.scale.setScalar(data.size ?? 1); g.add(tuft);
+  if (data.bush) {   // the group sits at the tuft; the bush stands under it on the ground
+    const leaf = new THREE.MeshStandardMaterial({ color: 0x3c5628, roughness: 1, flatShading: true });
+    for (const [x, y, z, s] of [[0, -0.28, 0, 0.32], [0.18, -0.36, 0.08, 0.24], [-0.16, -0.38, -0.06, 0.22]]) {
+      const b = new THREE.Mesh(lump, leaf); b.scale.setScalar(s * 2); b.position.set(x, y, z); b.userData.noFade = true; g.add(b);
+    }
+  }
   for (let i = 0; i < 9; i++) {
     const s = new THREE.Mesh(strand, m);
     s.scale.z = 0.1 + rand() * 0.12;
     s.rotation.y = rand() * Math.PI;
     s.rotation.x = (rand() - 0.5) * 0.4;
     s.position.set((rand() - 0.5) * 0.08, 0.02 + rand() * 0.03, (rand() - 0.5) * 0.08);
-    g.add(s);
+    tuft.add(s);
   }
   return g;
 }
@@ -127,9 +185,10 @@ export function buildScat(data, rand = stream('clueArt')) {
   return g;
 }
 
-/** A deer's split-hoof print: two small teardrops, pointing the way it walked. */
-export function buildDeerTrack() {
+/** A deer's split-hoof print: two small teardrops, pointing the way it walked. data.scale: bigger near the hiking trail (#343). */
+export function buildDeerTrack(data = {}) {
   const g = new THREE.Group();
+  if (data.scale) g.scale.setScalar(data.scale);
   const m = mat(0x120c06);
   for (const side of [-1, 1]) {
     const h = new THREE.Mesh(unitDisc, m);
@@ -210,4 +269,4 @@ export function buildShoreTrace(data, rand = stream('clueArt')) {
 }
 const twigGeo = new THREE.BoxGeometry(0.03, 0.03, 1);
 
-export const BUILDERS = { shoreTrace: buildShoreTrace, wingDust: buildWingDust, footprint: buildFootprint, hair: buildHair, scratch: buildScratch, branch: buildBranch, scat: buildScat, deerTrack: buildDeerTrack, foxTrack: buildFoxTrack, owlFeather: buildOwlFeather };
+export const BUILDERS = { grazed: buildGrazed, shoreTrace: buildShoreTrace, wingDust: buildWingDust, footprint: buildFootprint, hair: buildHair, scratch: buildScratch, branch: buildBranch, scat: buildScat, deerTrack: buildDeerTrack, foxTrack: buildFoxTrack, owlFeather: buildOwlFeather };

@@ -14,17 +14,18 @@ export const DEER = {
  * Lay deer trails on the map. blocked(x, z) -> true inside trees/rocks; bounds: half map size.
  * avoid: [{ x, z, r }] places to keep clear (spawn, van). Returns the trails' print positions.
  */
-export function spawnDeerTracks({ clues, bounds, blocked = () => false, avoid = [], rand = stream('deer') }) {
+export function spawnDeerTracks({ clues, bounds, blocked = () => false, avoid = [], rand = stream('deer'), starts = null, count = DEER.trails, length = DEER.length, data = {} }) {
+  // #343 starts: [{ x, z }] where each trail begins (deer that crossed the hiking trail), instead of random spots.
   const trails = [];
-  for (let t = 0; t < DEER.trails; t++) {
-    let x = 0, z = 0, ok = false;
+  for (let t = 0; t < (starts ? starts.length : count); t++) {
+    let x = starts?.[t].x ?? 0, z = starts?.[t].z ?? 0, ok = !!starts;
     for (let tries = 0; tries < 40 && !ok; tries++) {
       x = (rand() * 2 - 1) * (bounds - 12); z = (rand() * 2 - 1) * (bounds - 12);
       ok = !blocked(x, z) && avoid.every((a) => Math.hypot(x - a.x, z - a.z) > a.r);
     }
     if (!ok) continue;
     let h = rand() * Math.PI * 2, left = true;
-    const len = DEER.length[0] + rand() * (DEER.length[1] - DEER.length[0]);
+    const len = length[0] + rand() * (length[1] - length[0]);
     const prints = [];
     for (let d = 0; d < len; d += DEER.stride) {
       h += (rand() - 0.5) * 2 * DEER.turn;
@@ -36,7 +37,7 @@ export function spawnDeerTracks({ clues, bounds, blocked = () => false, avoid = 
       x = nx; z = nz;
       const side = (left ? -1 : 1) * 0.08; left = !left;
       const px = x + Math.cos(h) * side, pz = z + Math.sin(h) * side;
-      clues.spawn('deerTrack', { cryptidId: 'deer', position: { x: px, y: 0, z: pz }, rotationY: -h, origin: { x, z }, data: {} });
+      clues.spawn('deerTrack', { cryptidId: 'deer', position: { x: px, y: 0, z: pz }, rotationY: -h, origin: { x, z }, data });
       prints.push({ x: px, z: pz });
     }
     trails.push(prints);

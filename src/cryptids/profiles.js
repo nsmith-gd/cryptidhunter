@@ -24,6 +24,9 @@ export const DEFAULT_PROFILE = Object.freeze({
   turnRate: 7,             // radians / second
   lureRange: 45,           // smells bait this far away (metres)
   catchHits: 1,            // touches before you're caught (Danger & Hunt Failure)
+  // #345 Personal space (metres): step inside it and the cryptid stops, turns side-on and makes its display
+  // (behavior.displayTime seconds: a huff and a stamp for the Gouger), then flees. 0 = none. Shared: any species can set it.
+  personalSpace: 0,
   // Does it frighten you (Fear meter)? Only cryptids that can hurt or catch you do; shy,
   // harmless ones don't raise fear however close they get.
   threatening: false,
@@ -44,6 +47,7 @@ export const DEFAULT_PROFILE = Object.freeze({
     // A cryptid that normally flees can still turn on you:
     turnWithin: 0,           // ...if it only notices you this close (metres, cornered / surprised); 0 = never
     turnAfterFlees: 0,       // ...or once you've chased it off this many times this hunt; 0 = never
+    displayTime: 1.4,        // #345 seconds of side-on display inside personalSpace before it flees
   }),
 });
 
@@ -124,16 +128,27 @@ export const GOUGER = makeProfile({
   fleeStyle: 'contour',                    // bolts along the slope: easy going for it, hard for you
   // Stalks you while you're not looking (#130): from `far` metres, closing to `near` as dusk falls
   // and as you go deeper; frozen while watched; bolts if you come within `startle` or stare too long.
-  stalk: Object.freeze({ range: 110, far: 42, near: 15, startle: 11, holdStare: 4, minDepth: 0.3 }),
+  // #345 holdStareCrouched: watched by a crouching player (low, behind cover) it holds its freeze far longer, and the
+  // standing `startle` distance gives way to personalSpace.
+  stalk: Object.freeze({ range: 110, far: 42, near: 15, startle: 11, holdStare: 4, holdStareCrouched: 30, minDepth: 0.3 }),
+  personalSpace: 5,                        // #345 inside 5 m: side-on, huff, stamp, then off along the slope. Never attacks.
   fleeSafeDistance: 28, fleeSpeed: 6.8, fleeStep: 16, acceleration: 9, turnRate: 5,
   catchHits: 99, threatening: false,       // harmless
-  senses: Object.freeze({ hearing: 2.0, sightRange: 18, viewAngle: 70 }),   // acute sound
+  // #345 Acute hearing: walking carries ~20 m to it, sprinting ~50 m; crouch-walking only reaches 25% of the walking
+  // range (crouchHearing 0.75 on top of the quieter crouch gait). Crouched you're a low shape it barely sees (crouchFactor).
+  senses: Object.freeze({ hearing: 3.0, crouchHearing: 0.75, gain: 9, sightRange: 20, viewAngle: 70, crouchFactor: 0.3 }),   // gain: a quick listener
   traits: Object.freeze({ fear: 0.85, curiosity: 0.35, aggression: 0, territoriality: 0, alertness: 0.8, habituation: 0.3 }),
-  actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'flee', 'return']),
+  actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'display', 'flee', 'return']),
   behavior: { onDetect: 'flee', observeAt: 0.25, observeTime: 2.5, lookAround: 3, investigateSpeed: 0.9 },
+  // #343 Its sign is the level's main thread, so it is tutorial-sized and steady: a lopsided pair of cloven prints every
+  // stride (the uphill one 40% shorter), a tuft of pale hair every ~15 m, droppings every ~30 m and flattened grass
+  // wherever it stood to graze. It all lasts 20 minutes (life, s) before it has faded away.
   clues: Object.freeze({
-    footprint: Object.freeze({ length: 0.13, width: 0.09, stride: 0.75, uneven: 0.7 }),   // small cloven prints, the short-legged side 30% shorter
-    hair: Object.freeze({ every: [14, 24], color: 0x8a7a5e }),
+    footprint: Object.freeze({ length: 0.2, width: 0.13, stride: 1.0, uneven: 0.6, pair: true }),
+    hair: Object.freeze({ every: [13, 17], color: 0xcbb68c, size: 1.8 }),
+    scat: Object.freeze({ every: [27, 33], size: 1.15 }),
+    graze: Object.freeze({ still: 2.5, gap: 5, radius: 0.7 }),
+    life: 1200,
   }),
 });
 

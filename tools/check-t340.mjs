@@ -32,9 +32,9 @@ await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html`);
 await page.waitForFunction(() => window.__game?.gym340 && document.querySelector('#og-ro b'));
 await page.waitForTimeout(1500);
 const A = await page.evaluate(() => { const g = __game; return { url: location.search, stage: g.hunt.stage, committed: g.expedition.committed, map: g.mapId,
-  gouger: g.gym340.gouger ? Math.hypot(g.gym340.gouger.agent.x - g.map.landmarks.meadow.x, g.gym340.gouger.agent.z - g.map.landmarks.meadow.z) : null, panel: document.querySelector('#og-ro').innerText }; });
+  gouger: g.gym340.gouger ? Math.min(...['meadow', 'den'].map((k) => Math.hypot(g.gym340.gouger.agent.x - g.map.landmarks[k].x, g.gym340.gouger.agent.z - g.map.landmarks[k].z))) : null, /* #343 at its bed (meadow or den) */ panel: document.querySelector('#og-ro').innerText }; });
 const t0 = await page.evaluate(() => __game.hunt.elapsed); await page.waitForTimeout(1500); const t1 = await page.evaluate(() => __game.hunt.elapsed);
-check('A straight into play on Oro-Medonte, clock paused, Gouger at the meadow, panel live', A.map === 'oromedonte' && A.stage === 'search' && A.committed && A.gouger < 3 && t1 === t0 && /Grade/.test(A.panel) && /Gouger/.test(A.panel), { ...A, t0, t1 });
+check('A straight into play on Oro-Medonte, clock paused, Gouger at its bed, panel live', A.map === 'oromedonte' && A.stage === 'search' && A.committed && A.gouger < 16 && t1 === t0 && /Grade/.test(A.panel) && /Gouger/.test(A.panel), { ...A, t0, t1 });
 await page.click('#overlay');   // into the game (pointer lock)
 await page.waitForFunction(() => __game.input.locked);
 await page.screenshot({ path: `${out}/gym-start.png` });
