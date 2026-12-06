@@ -21,6 +21,7 @@
 //   APT_LAYOUT                   the numbers above, for the gym's cameras and the stations' placement
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LOOK, lookMaterial } from '../art/look.js';
 import { bevelBox } from '../l01/propArt.js';
 import { APARTMENT, apartmentTextures } from './apartmentLook.js';
@@ -49,14 +50,16 @@ export function buildApartmentRooms(room) {
   const L = APT_LAYOUT, g = new THREE.Group(); g.name = 'apartment-rooms';
   const tx = apartmentTextures();
   const rep = (t, rx, ry) => { const c = t.clone(); c.repeat.set(rx, ry); c.needsUpdate = true; return c; };
-  const wallMat = (rx, ry) => lookMaterial({ color: '#ffffff', map: rep(tx.drywall, rx, ry) });
-  const walls = [];
+  // #327 painted plaster (2 x 3 m a tile; y0 lines the paint up from the floor so the grime stays low)
+  const wallMat = (rx, ry, y0 = 0) => { const t = rep(tx.plaster, rx / 2, ry / 3); t.offset.y = y0 / 3; return lookMaterial({ color: '#ffffff', map: t }); };
+  const walls = [], runs = [];   // runs: #327 the floor-level wall slabs, for the skirting
   // A wall slab from (a, b) along one axis at a fixed other coordinate, y0..y1. Full-height ones are solid.
   const wall = (axis, at, a, b, y0 = 0, y1 = H, { solid = y0 < 0.5 } = {}) => {
     const len = b - a, h = y1 - y0;
-    const m = new THREE.Mesh(new RoundedBoxGeometry(axis === 'x' ? len : T, h, axis === 'x' ? T : len, 1, 0.004), wallMat(len, h));
+    const m = new THREE.Mesh(new RoundedBoxGeometry(axis === 'x' ? len : T, h, axis === 'x' ? T : len, 1, 0.004), wallMat(len, h, y0));
     m.position.set(axis === 'x' ? (a + b) / 2 : at, (y0 + y1) / 2, axis === 'x' ? at : (a + b) / 2);
     m.castShadow = true; m.receiveShadow = true; g.add(m);
+    if (y0 === 0) runs.push({ axis, at, a, b });
     if (solid) walls.push(axis === 'x' ? footprint('wall', a, b, at - T / 2, at + T / 2, y1) : footprint('wall', at - T / 2, at + T / 2, a, b, y1));
     return m;
   };
@@ -180,6 +183,8 @@ export function buildApartmentRooms(room) {
   dome.rotation.x = Math.PI; dome.position.set(2.2, H - 0.005, -4.6); dome.name = 'hall:dome'; g.add(dome);
   const hallCeil = new THREE.PointLight(P.practicalWarm.hex, 0.55, 4.5, 2); hallCeil.name = 'hall:ceiling'; hallCeil.position.set(2.2, H - 0.3, -4.6); g.add(hallCeil);
 
+  buildTrim(g, { runs, windows: [{ x0: w0, x1: w1, sill, head, z: zw }, { x0: APARTMENT.layout.window[0], x1: APARTMENT.layout.window[1], sill: 0.9, head: 2.0, z: L.spare.z1 }] });
+
   room.add(g);
   const furniture = [footprintOf(couch, 'couch'), footprintOf(table, 'coffee table'), footprintOf(tv, 'TV + stand'), footprintOf(kitchen, 'kitchenette'), footprintOf(fridge, 'fridge')];
   return { group: g, bounds: { ...L.bounds }, walls, furniture, parts: { glass, screen, crack, couch, tv, kitchen, fridge, window: { x0: w0, x1: w1, sill, head, z: zw } } };
@@ -192,4 +197,55 @@ function linoTexture() {
   x.fillStyle = '#5a5470'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 0, 1, 16); x.fillRect(8, 0, 1, 16); x.fillRect(0, 8, 16, 1);
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// ---- #327 trim: skirting boards, window architraves, light switches and outlets ------------------------------------
+// Painted softwood skirting (9 cm, 1.8 cm proud) along both faces of every floor-level wall run, a flat casing round
+// each window's room face with an apron under the sill, and small switch and outlet plates where a person would
+// put them: beside each opening at 1.2 m, low on the long walls, over the kitchen counter. Merged into three meshes.
+export const TRIM327 = {
+  skirting: { h: 0.09, d: 0.018 },
+  casing: { w: 0.075, d: 0.016 },
+  // [x, y, z, facing ('+x' | '-x' | '+z' | '-z'), kind]: the room face each plate sits on
+  plates: [
+    [2.85, 1.2, -3.7, '-z', 'switch'],     // hall side of the living-room opening
+    [4.55, 1.2, -3.7, '+z', 'switch'],     // living side of it
+    [1.55, 1.2, -3.7, '-z', 'switch'],     // hall side of the spare-room doorway
+    [-1.8, 1.2, -4.3, '+x', 'switch'],     // by the front door
+    [1.8, 0.3, -2.6, '+x', 'outlet'],      // living room, the shared wall (past the TV)
+    [6.6, 0.3, 0.35, '-x', 'outlet'],      // living room, the east wall by the window
+    [4.6, 0.3, -5.5, '+z', 'outlet'],      // the hall's south wall
+    [6.532, 1.1, -1.95, '-x', 'outlet'],    // kitchen: on the backsplash between the hob and the sink
+    [6.532, 1.1, -0.95, '-x', 'outlet'],    // kitchen: by the dish rack
+  ],
+};
+function buildTrim(g, { runs, windows }) {
+  const T = 0.12, S = TRIM327.skirting, C = TRIM327.casing;
+  const paint = [], plate = [], dark = [];
+  const put = (list, w, h, d, x, y, z, ry = 0, b = 0.006) => { const geo = bevelBox(w, h, d, b); geo.rotateY(ry); geo.translate(x, y, z); list.push(geo); };
+  for (const r of runs) for (const side of [-1, 1]) {
+    const len = r.b - r.a, off = side * (T / 2 + S.d / 2);
+    if (r.axis === 'x') put(paint, len, S.h, S.d, (r.a + r.b) / 2, S.h / 2, r.at + off);
+    else put(paint, S.d, S.h, len, r.at + off, S.h / 2, (r.a + r.b) / 2);
+  }
+  for (const w of windows) {   // the room side of the back wall is -z
+    const z = w.z - T / 2 - C.d / 2, cx = (w.x0 + w.x1) / 2, W = w.x1 - w.x0;
+    put(paint, C.w, w.head - w.sill + C.w, C.d, w.x0 - C.w / 2, (w.sill + w.head) / 2, z);
+    put(paint, C.w, w.head - w.sill + C.w, C.d, w.x1 + C.w / 2, (w.sill + w.head) / 2, z);
+    put(paint, W + 2 * C.w, C.w, C.d, cx, w.head + C.w / 2, z);
+    put(paint, W + 0.1, 0.06, C.d, cx, w.sill - 0.075, z);   // the apron under the sill
+  }
+  const face = { '+x': [1, 0, Math.PI / 2], '-x': [-1, 0, -Math.PI / 2], '+z': [0, 1, 0], '-z': [0, -1, Math.PI] };
+  for (const [x, y, z, f, kind] of TRIM327.plates) {
+    const [nx, nz, ry] = face[f], wallOff = /x/.test(f) ? (x > 6.5 && x < 6.6 ? 0 : T / 2) : T / 2;
+    const px = x + nx * (wallOff + 0.006), pz = z + nz * (wallOff + 0.006);
+    put(plate, 0.075, 0.12, 0.012, px, y, pz, ry, 0.003);
+    const fx = px + nx * 0.008, fz = pz + nz * 0.008;
+    if (kind === 'switch') put(plate, 0.016, 0.03, 0.014, fx, y, fz, ry, 0.003);   // the rocker
+    else for (const dy of [-0.025, 0.025]) for (const dx of [-0.009, 0.009]) put(dark, 0.004, 0.014, 0.004, fx + (nz ? dx : 0), y + dy, fz + (nx ? dx : 0), ry, 0.001);   // the slots
+  }
+  const mesh = (list, mat, name) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list.map((x) => x.toNonIndexed ? (x.index ? x.toNonIndexed() : x) : x)), mat); m.name = name; m.castShadow = true; m.receiveShadow = true; g.add(m); };
+  mesh(paint, tiled('trim', '#c8bcb0'), 'trim:skirting-casing');
+  mesh(plate, lookMaterial({ color: '#c8c0b4' }), 'trim:switch-outlet-plates');
+  mesh(dark, lookMaterial({ color: P.nightFloor.hex }), 'trim:outlet-slots');
 }

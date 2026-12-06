@@ -1,0 +1,2 @@
+# #327 progress (step by step; the final report is .ballast/reports/t327.md)
+- Step 1, walls and trim: the walls are now painted plaster (32 texels per metre, one tile covers the full wall height, so the scuffs sit low once and there's no brick-like seam every metre). Added skirting boards along every wall in the hall and living room, a casing round both windows with an apron under the sill, light switches beside each opening and the front door, and outlets low on the walls and over the kitchen counter. Stills: step1-*.png (before-*.png for comparison).
