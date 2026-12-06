@@ -104,6 +104,8 @@ export class HuntLoop {
     if (this.reviewEl) this.reviewEl.style.display = 'none';
   }
 
+  /** #341 the in-world time of day in minutes since midnight (afternoon trips: 870 = 2:30 PM), held at the end time after it. */
+  get clockMinutes() { const C = this.clockCfg; return C.startMin + Math.min(1, this.elapsed / C.seconds) * (C.endMin - C.startMin); }
   get timeLeft() { return Math.max(0, this.clockCfg.seconds - this.elapsed); }
 
   canGiveUp() { return this.stage === 'search' && this.inZone && (this.elapsed >= HUNT.giveUpAfter || this.dawned); }

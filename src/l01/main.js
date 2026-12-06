@@ -1266,7 +1266,7 @@ const briefingHtml = entry.ok ? `<div><b class="t">01 · CABBAGETOWN TUNNELS</b>
   `${kitFromHome && packedLine(kitFromHome) ? `<span id="l01-from-home" style="color:#bfe3a0">${packedLine(kitFromHome)}</span><br>` : ''}<br>` +
   `<b>Something lives down here, and it knows you're here.</b> It watches from the dark and follows you when your light is off. Crowd it or linger unlit and it gets bolder: it rears up and grunts, then charges if you don't back off. It can hurt you.<br>` +
   `A clear photo is worth money: stand still in a pool of light, flashlight off, and it may step out to the edge of it.<br><br>` +
-  `WASD move · mouse look · Shift hurry · Ctrl/C crouch · F flashlight · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><span id="l01-start">${startLine()}</span>` +
+  `WASD move · mouse look · Shift hurry · C crouch · F flashlight · hold right mouse: camera, left-click: photo · E use / pick up · Z eat · Q drink · X change into dry clothes · Tab field notes<br><br><span id="l01-start">${startLine()}</span>` +
   `${GYM ? `<br><small>G01 gym · seed ${seed} · F9 reset · F7 export trace</small>` : ''}` +
   `${PLAY ? `<br><small>PLAY TEST · seed ${seed} · F9 or Shift+Backspace: restart the level from scratch</small>` : ''}</div>`
   : `<div><b class="t">01 · CABBAGETOWN TUNNELS</b><br><br>${entry.reason}</div>`;
