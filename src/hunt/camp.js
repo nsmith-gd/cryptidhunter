@@ -17,7 +17,7 @@ export const CAMP = {
   starter: { camera: 1, flashlight: 1, bait: 3, spareBatteries: 1, trailCamera: 2, audioLure: 1, nightVision: 1, knockStick: 1, dryClothes: 1, whistle: 1, canteen: 1 },
 };
 
-const GEAR_NAMES = { camera: 'camera', flashlight: 'flashlight', bait: 'bait', spareBatteries: 'spare battery',
+export const GEAR_NAMES = { camera: 'camera', flashlight: 'flashlight', bait: 'bait', spareBatteries: 'spare battery',
   trailCamera: 'trail camera', audioLure: 'audio lure', nightVision: 'night-vision goggles', knockStick: 'knock stick',
   binoculars: 'binoculars', whistle: 'signal whistle', fieldRecorder: 'field recorder', bivy: 'emergency bivy',
   dryClothes: 'dry clothes bundle', fireKit: 'fire kit', tent: 'tent', canteen: 'canteen', purTablets: 'purification tablets' };
