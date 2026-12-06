@@ -278,6 +278,7 @@ showBountyPanel(camp.bounties);   // #45: offers for specific photos, paid once 
 hunt.album = (outcome) => renderAlbum(photo.log, { filmTotal: photo.filmTotal, lost: outcome === 'caught' || outcome === 'dawn', target: huntTarget });
 hunt.screen.style.overflowY = 'auto';
 showMapPicker({ current: mapId, ctx: unlockContext(camp), onPick: (id) => {
+  if (hunt.stage !== 'briefing') return;          // #342 never mid-hunt: a click meant to resume must not leave the trip
   camp.state.map = id; camp.save();
   leaveGuard.allow();
   location.href = location.pathname;            // reload into the chosen map (drops any ?map=)
@@ -865,10 +866,17 @@ overlay.addEventListener('click', () => {
   if (gymRun && expedition && !expedition.committed) expedition.commit();   // a gym just starts (in-memory career)
   if (expedition && !expedition.committed) expedition.nudge(); else input.requestLock();
 });
+// #342 Mid-hunt the pause screen is the expedition panel only. The camp's briefing panels (hunt cards, shop, supplier,
+// equipment, loadout, sponsor) used to stay on it: they swallow clicks (stopPropagation), so clicking them to get back
+// in did nothing (the game looked frozen), and a hunt card navigated away (the page 'reloaded' to the menu).
+document.head.append(Object.assign(document.createElement('style'), { textContent:
+  '#overlay.mid-hunt :is(#map-picker, #shop-panel, #supplier-panel, #equipment-panel, #loadout-picker, #sponsor-panel) { display: none !important; }' }));
+const syncPauseScreen = () => overlay.classList.toggle('mid-hunt', hunt.stage === 'search' || hunt.stage === 'extract');
 function setInGame(on) {
   overlay.classList.toggle('hidden', on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
+  syncPauseScreen();
 }
 document.addEventListener('pointerlockchange', () => {
   if (input.locked && document.pointerLockElement && gamepad.engaged) { gamepad.engaged = false; gamepad.lookArmed = false; }   // #272 the mouse took over
