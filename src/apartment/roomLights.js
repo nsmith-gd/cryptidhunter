@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { LOOK } from '../art/look.js';
 import { APARTMENT } from './apartmentLook.js';
+import { hazeVolume } from '../art/bandedLights.js';
 
 const P = LOOK.palette;
 
@@ -131,17 +132,40 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   rim.position.set(APARTMENT.layout.deskX, APARTMENT.room.height - 0.06, w.z - 0.32);
   rim.target.position.set(APARTMENT.layout.deskX, 1.35, w.z - 0.02);
   room.add(rim, rim.target);
+  // ---- #327 the living room gets the office's treatment: the same sodium streetlight through its window (a spot from
+  // the pole and its hard-edged shaft in the room's air), the same cold sky fill on the window wall, and its warm
+  // practicals (the floor lamp, the kitchen strip) reshaped into tight pools against that cold --------------------------
+  const lw = room.userData.apartmentParts?.window;
+  let livingStreet = null, livingSky = null;
+  if (lw) {
+    const S = APARTMENT.street, cx = (lw.x0 + lw.x1) / 2;
+    livingStreet = new THREE.SpotLight(S.color, 1, S.distance, THREE.MathUtils.degToRad(S.angleDeg), 0.1, 2); livingStreet.name = 'living:street';
+    livingStreet.position.set(cx + 0.05, 6.2, lw.z + 2.2); livingStreet.target.position.set(cx - 0.05, 0, lw.z - 1.0);
+    livingStreet.castShadow = true; livingStreet.shadow.mapSize.set(1024, 1024); livingStreet.shadow.camera.near = 0.5; livingStreet.shadow.camera.far = 10;
+    room.add(livingStreet, livingStreet.target);
+    const dir = new THREE.Vector3().subVectors(livingStreet.target.position, livingStreet.position).normalize();
+    const shaft = hazeVolume({ color: P.sodiumMid.hex, alpha: 0.14, length: 1.7, radiusTop: 0.5, radiusBottom: 0.56, sides: 4, exposure: LOOK.render.exposure }, 4);
+    shaft.position.set(cx, (lw.sill + lw.head) / 2, lw.z - 0.02); shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); shaft.rotateY(Math.PI / 4);
+    shaft.name = 'living:street-shaft'; room.add(shaft);
+    livingSky = new THREE.PointLight(APARTMENT.skyFill.color, 1, APARTMENT.skyFill.distance, 2); livingSky.name = 'living:sky';
+    livingSky.position.set(cx, 1.5, lw.z - 0.35); room.add(livingSky);
+  }
+  const floorLamp = byName(room, 'living:floor-lamp'), floorGlow = byName(room, 'living:floor-lamp-glow');
+  if (floorLamp) { floorLamp.angle = THREE.MathUtils.degToRad(40); floorLamp.penumbra = 0.12; floorLamp.distance = 2.4; }   // a pool by the couch, not a room wash
+  if (floorGlow) floorGlow.distance = 0.9;                                                                                     // the shade's halo on the corner walls only
+  const strip = byName(room, 'kitchen:under-cabinet');
+  if (strip) { strip.penumbra = 0.1; strip.distance = 1.1; }
 
   const lights = {};
   const def = (key, objects) => { const [label, kind] = LABELS[key]; lights[key] = { label, kind, objects: objects.filter(Boolean) }; };
   def('lamp', [lamp, spill]); def('bench', [bench]); def('lantern', [lantern]); def('crt', [crtSpot, glow]);
-  def('street', [L.street]); def('hall', [hallSpot, hallPt]); def('window', [fill, L.sky]); def('rim', [rim]); def('ambient', [hemi]);
+  def('street', [L.street, livingStreet]); def('hall', [hallSpot, hallPt]); def('window', [fill, L.sky, livingSky]); def('rim', [rim]); def('ambient', [hemi]);
   def('hallCeil', [byName(room, 'hall:ceiling')]); def('fridge', [byName(room, 'kitchen:fridge')]); def('tv', [byName(room, 'living:tv')]);   // #318
   def('floorLamp', [byName(room, 'living:floor-lamp'), byName(room, 'living:floor-lamp-glow')]); def('strip', [byName(room, 'kitchen:under-cabinet'), byName(room, 'kitchen:under-cabinet-fill')]);   // #327
   const tvScreen = byName(room, 'living:tv-screen'), tvScreenOn = tvScreen?.material.color.clone();
   // Secondary lights follow their family's slider at a fixed share.
   const share = new Map([[spill, 0.06], [glow, 0.35], [hallPt, 0.3], [L.sky, 0.4], [hemi, 1],
-    [byName(room, 'living:floor-lamp-glow'), 0.12], [byName(room, 'kitchen:under-cabinet-fill'), 0.15]]);   // #327
+    [byName(room, 'living:floor-lamp-glow'), 0.12], [livingSky, 0.4], [byName(room, 'kitchen:under-cabinet-fill'), 0.15]]);   // #327
 
   const glows = new Map(Object.values(GLOWS).flat().map((n) => [n, byName(room, n)]));   // #327
   const state = { preset, balance: 0, window: 'night', lights: {} };

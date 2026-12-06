@@ -64,5 +64,6 @@ export function buildSpareRoom() {
   ];
   room.userData.colliders = colliders;
   room.userData.apartment = apt.bounds;
+  room.userData.apartmentParts = apt.parts;   // #327 the living room's window, for its streetlight (roomLights.js)
   return { room, stations, S5, local, colliders, bounds: apt.bounds, apt, fixtures };
 }
