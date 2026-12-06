@@ -77,7 +77,11 @@ const SLIDERS = [
   ['Thirst sprint multiplier', HYDRATION, 'sprintMul', 1, 8, 0.1],
   ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
   ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
-  ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5]] : []),
+  ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5],
+    // #345 stealth: crouch hearing (x the walking range on top of the quieter crouch gait), the crouched freeze, personal space
+    ['Gouger crouch hearing multiplier', gouger.perception.cfg, 'crouchHearing', 0, 2, 0.05],
+    ['Gouger freeze time, crouched (s)', gouger.profile.stalk, 'holdStareCrouched', 0, 30, 0.5],
+    ['Gouger personal space (m)', gouger.profile, 'personalSpace', 0, 15, 0.5]] : []),
 ];
 // #343 sign density: what the Gouger drops as it walks (new sign only; F9 or 'Reroll leads' to re-lay its trail).
 const C343 = gouger?.profile.clues;
@@ -92,7 +96,7 @@ const SIGN_SLIDERS = C343 ? [
   ['Sign lasts (min)', life, 'v', 1, 40, 0.5],
 ] : [];
 SLIDERS.push(...SIGN_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 · F9 reset</span>
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #345 · F9 reset · C crouch</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
@@ -145,6 +149,7 @@ const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round
 export function gougerState(g) {
   if (!g) return '-';
   if (g.state === 'flee') return 'flee';
+  if (g.state === 'display') return 'huff + stamp (personal space)';   // #345
   if (g.state === 'stalk') return g.perception?.observed ? 'watched-freeze' : 'stalk (shadowing)';
   if (g.state === 'roam' || g.state === 'feed') return 'graze/contour';
   return g.state;
@@ -164,6 +169,7 @@ function readouts() {
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
+    ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
     ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],

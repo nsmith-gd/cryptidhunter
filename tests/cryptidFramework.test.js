@@ -45,7 +45,9 @@ test('awareness stages climb and fall: unaware -> suspicious/investigating -> id
   const { player, m, run } = world();
   // The shared ladder, on a Gouger that doesn't stalk (this 60 m field keeps you inside its stalking range).
   const base = getSpecies('gouger');
-  const g = m.spawn(makeProfile({ ...base, id: 'gougerNoStalk', stalk: null, actions: base.actions.filter((a) => a !== 'stalk') }), 0, -10);
+  // #345 pinned to the pre-#345 senses (hearing 2, default gain): this is the shared ladder, not the Gouger's stealth tuning,
+  // and its quicker #345 hearing would jump straight from a faint cue to identified.
+  const g = m.spawn(makeProfile({ ...base, id: 'gougerNoStalk', stalk: null, senses: { ...base.senses, hearing: 2.0, gain: 3 }, actions: base.actions.filter((a) => a !== 'stalk') }), 0, -10);
   player.position.set(25, 0, 25);
   run(g, 1);
   assert.equal(g.stage, 'unaware');

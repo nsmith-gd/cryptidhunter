@@ -19,6 +19,7 @@ import { RoutineMemory } from './routine.js';
 // (updateStage, called after the brain has acted, since 'investigating'/'engaged' are what it's doing).
 export const DEFAULT_SENSES = Object.freeze({
   hearing: 1.0,            // multiplies how far the player's noise carries to this cryptid
+  crouchHearing: 1.0,      // #345 extra multiplier on that range while the player crouches (the gait is already quieter)
   hearThreshold: 0.05,     // quieter than this is ignored
   sightRange: 30,          // metres it can see a fully visible player
   viewAngle: 60,           // half-angle of the view cone, degrees
@@ -42,7 +43,7 @@ export const MEMORY = Object.freeze({
   lostFor: 3,                     // seconds without the player before 'lost' (after identified/engaged)
   resetFor: 2,                    // seconds spent in 'reset' before 'unaware'
 });
-const ENGAGED_STATES = new Set(['aggress', 'warn', 'flee', 'shadow', 'stalk']);
+const ENGAGED_STATES = new Set(['aggress', 'warn', 'flee', 'shadow', 'stalk', 'display']);   // #345 display: its personal-space huff
 
 const _ray = new THREE.Ray();
 const _hit = new THREE.Vector3();
@@ -170,7 +171,7 @@ export class Perception {
     const dist = Math.hypot(dx, dz);
 
     // Hearing: the player's noise at this spot, scaled by how keen its ears are.
-    const noise = this.player.noise ?? 0, radius = (this.player.noiseRadius ?? 0) * c.hearing;
+    const noise = this.player.noise ?? 0, radius = (this.player.noiseRadius ?? 0) * c.hearing * (this.player.crouching ? c.crouchHearing : 1);
     this.hearLevel = radius > 0 ? Math.max(0, noise * (1 - dist / radius)) : 0;
     this.heard = this.hearLevel > c.hearThreshold;
     if (this.heard) {
@@ -198,7 +199,9 @@ export class Perception {
       this.camera.getWorldDirection(_v);
       const to = new THREE.Vector3(x - cam.x, groundAt(x, z) + this.eyeHeight * 0.6 - cam.y, z - cam.z);
       if (_v.angleTo(to) < THREE.MathUtils.degToRad(22) && this.clearLine(x, z, p)) {
-        this.beamLevel = c.beamNotice * (1 - dist / 30);
+        // #345 a torch beam is lost in daylight: full strength up to dusk light (0.3), gone by a day map's 0.55.
+        const dayFade = Math.min(1, Math.max(0, (0.55 - this.lightLevel) / 0.25));
+        this.beamLevel = c.beamNotice * (1 - dist / 30) * dayFade;
       }
     }
     // Watched (#130): the player is looking at it, near the middle of their view, with a clear line.
