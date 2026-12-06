@@ -33,7 +33,9 @@ export function traitsFor(profile) {
   return { ...DEFAULT_TRAITS, ...derived, ...(profile.traits ?? {}) };
 }
 
-const DEFAULT_ACTIONS = ['roam', 'feed', 'investigate', 'observe', 'flee', 'pursue', 'return'];
+const DEFAULT_ACTIONS = ['roam', 'feed', 'investigate', 'observe', 'display', 'flee', 'pursue', 'return'];
+/** #345 Is the player inside this cryptid's personal space (profile.personalSpace, 0 = none)? */
+export const inPersonalSpace = (c) => (c.profile.personalSpace ?? 0) > 0 && c.playerDistance < c.profile.personalSpace;
 
 export function utilityBrain(c) {
   const T = traitsFor(c.profile);
@@ -115,6 +117,20 @@ export function utilityBrain(c) {
         c.tickFlee(c.dt, c.p); return RUN;
       },
     },
+    // Display (#345, shared): you stepped inside its personal space. It stops, turns side-on to you (showing its size),
+    // huffs and stamps for behavior.displayTime, then flees (along the slope for contour fleers). Never an attack.
+    display: {
+      eligible: () => inPersonalSpace(c) && c.state !== 'flee',
+      score: () => 3,
+      start: () => { c.releaseLure(); c.agent.stop(); c.setState('display', 'you came too close'); c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z }); },
+      tick: () => {
+        // Side-on: face a point 90 degrees round from you (whichever way it's already nearer to).
+        const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z, side = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
+        c.faceToward(c.agent.x - dz * side, c.agent.z + dx * side, c.dt, 6);
+        if (c.stateTime < (B().displayTime ?? 1.4)) return RUN;
+        c.flees++; c.enterFlee(c.p, 'too close: huffed and bolted'); return OK;
+      },
+    },
     warn: {
       eligible: () => pc().detected && T.territoriality > 0 && awayFromHome() < c.profile.roamRadius && c.clock - (c.lastWarn ?? -99) > 20,
       score: () => T.territoriality * 0.8 + T.aggression * 0.2,
@@ -154,7 +170,9 @@ export function utilityBrain(c) {
           c.faceToward(c.p.x, c.p.z, c.dt, 2);
           c.watchedFor += c.dt;
           if (!c.seenStalking) { c.seenStalking = true; c.emit('stalk-seen', { distance: c.playerDistance }); }
-          if (c.playerDistance < S.startle || c.watchedFor > S.holdStare) { c.flees++; c.enterFlee(c.p, 'you saw it'); return OK; }
+          const low = !!c.perception.player?.crouching;   // #345 crouched (behind cover): it holds still far longer
+          const hold = low ? (S.holdStareCrouched ?? S.holdStare) : S.holdStare, startle = low && c.profile.personalSpace ? 0 : S.startle;
+          if (c.playerDistance < startle || c.watchedFor > hold) { c.flees++; c.enterFlee(c.p, 'you saw it'); return OK; }
           return RUN;
         }
         c.watchedFor = Math.max(0, c.watchedFor - c.dt * 0.5);
@@ -207,10 +225,11 @@ export function utilityBrain(c) {
       }
       const curS = current != null ? scores[current] : undefined;
       // Urgent safety interrupt: detected and close, and it's the fearful kind.
-      const urgent = pc().detected && c.playerDistance < UTILITY.urgentDistance && T.fear > T.aggression && enabled.has('flee') && current !== 'flee';
+      const crowded = enabled.has('display') && inPersonalSpace(c) && current !== 'display' && current !== 'flee';   // #345
+      const urgent = crowded || (pc().detected && c.playerDistance < UTILITY.urgentDistance && T.fear > T.aggression && enabled.has('flee') && current !== 'flee');
       const voluntary = curS === undefined || since >= UTILITY.minCommit;
       if (best && best !== current && (urgent || curS === undefined || (voluntary && bestS > curS + UTILITY.hysteresis))) {
-        if (urgent) best = 'flee';
+        if (urgent) best = crowded ? 'display' : 'flee';
         current = best; since = 0;
         A[current].start();
       }

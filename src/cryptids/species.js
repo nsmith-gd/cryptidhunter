@@ -84,11 +84,19 @@ export function buildQuadruped(profile) {
   if (leg.left != null || leg.right != null) group.userData.roll = Math.atan2((leg.left ?? legH) - (leg.right ?? legH), w * 0.76);
   let t = 0;
   group.userData.body = body;
-  group.userData.animate = (dt, speed = 0) => {
+  let st = 0;
+  group.userData.animate = (dt, speed = 0, state = 'roam') => {
     t += dt * (2 + speed * 2.2);
     const swing = Math.min(0.7, speed * 0.25);
     for (const p of legs) p.rotation.x = Math.sin(t + p.userData.phase) * swing;
     head.rotation.x = Math.sin(t * 0.5) * 0.05;
+    // #345 display: the front legs stamp in turn and the head dips with each huff.
+    st = state === 'display' ? st + dt : 0;
+    if (st > 0) {
+      legs[0].rotation.x = -Math.max(0, Math.sin(st * 9)) * 0.9;
+      legs[1].rotation.x = -Math.max(0, Math.sin(st * 9 + Math.PI)) * 0.9;
+      head.rotation.x = 0.25 + Math.max(0, Math.sin(st * 4.5)) * 0.3;
+    }
     if (group.userData.roll) group.rotation.z = group.userData.roll;
   };
   return group;
