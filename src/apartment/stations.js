@@ -132,7 +132,7 @@ export function buildComputerDesk({ lights = true, lamp = true } = {}) {
 
 /** Steel shelf unit of hand-me-down gear and boxes, and a folding packing table with an open pack and kit. */
 export function buildShelfAndPack({ lights = true } = {}) {
-  const S = STATION_SIZES.shelf, P = STATION_SIZES.packTable, g = group('shelf', 'Shelf · Pack', [S.w + 0.2 + P.w, S.h, 0.6], [0.55, EYE, 1.9]);
+  const S = STATION_SIZES.shelf, P = STATION_SIZES.packTable, g = group('shelf', 'Shelf · Pack', [S.w + 0.2 + P.w, S.h, 0.6], [0.1, EYE, 1.85]);   // #324 square on to the shelf and table, inside E's reach
   const sx = -0.5, sz = S.d / 2 + 0.02;
   for (const x of [-S.w / 2, S.w / 2]) for (const z of [-S.d / 2, S.d / 2]) g.add(box(0.035, S.h, 0.035, M.steel, sx + x, S.h / 2, sz + z, { b: 0.006 }));
   const boards = [0.12, 0.58, 1.04, 1.5];

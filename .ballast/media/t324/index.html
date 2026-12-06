@@ -1,0 +1,81 @@
+<title>Station Screens Pass</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Tiny5&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a before/after review for the director
+   IDEA the game's own night panel and pixel type, a station picker like the room's five stations
+   PICTURE the screenshots themselves, before beside after, at true pixels
+   COLOUR night floor #0c0b1e ground, paper #e0dcd0 ink, amber #f0b040 accent, lilac #b0a8e0 labels
+   TYPE Silkscreen headings + Tiny5 body (the faces on the station screens)
+   LAYOUT tabs for the five stations, then before and after side by side; stacked on a phone */
+:root{color-scheme:dark;--bg:#0c0b1e;--panel:#141a40;--ink:#e0dcd0;--dim:#b0a8e0;--amber:#f0b040;--edge:#3a2814}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 'Tiny5',monospace;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1640px;margin:0 auto}
+h1{font:700 clamp(28px,4vw,44px)/1.1 'Silkscreen',monospace;color:var(--amber);margin:0 0 8px}
+h2{font:700 22px/1.2 'Silkscreen',monospace;color:var(--amber);margin:28px 0 12px}
+p{margin:0 0 10px;max-width:72ch}
+.lede{font-size:20px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin:14px 0 0}
+.num{background:var(--panel);padding:12px 14px;border-left:3px solid var(--amber)}
+.num b{display:block;font:700 18px 'Silkscreen',monospace;color:var(--amber)}
+.num span{color:var(--dim)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 16px}
+.tabs button{font:16px 'Silkscreen',monospace;background:var(--panel);color:var(--ink);border:2px solid #5a5ab0;padding:8px 14px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{background:var(--amber);color:#3a2814;border-color:#8a6010}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+figure{margin:0;background:var(--panel);border:2px solid var(--edge);padding:8px}
+figcaption{font:14px 'Silkscreen',monospace;color:var(--dim);margin-bottom:6px}
+figcaption b{color:var(--amber);font-weight:700}
+figure a{display:block}
+figure img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.none{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;background:#0c0b1e;color:var(--dim);text-align:center;padding:16px}
+ul{margin:0;padding-left:1.2em;max-width:80ch}
+li{margin-bottom:6px}
+@media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="band">
+  <h1>Station screens pass</h1>
+  <p class="lede">Task #324: E now works at all five stations. The packing table and the gear bench have screens of their own, and every station screen uses bigger, higher-contrast pixel type. Click any shot to see it full size.</p>
+  <div class="nums">
+    <div class="num"><b>5 of 5 stations</b><span>was 3: the packing table and gear bench did nothing</span></div>
+    <div class="num"><b>Body 40 px at 1080p</b><span>was 32 px. 32 px at 720p, was 24.</span></div>
+    <div class="num"><b>Charged once</b><span>pack, then COMMIT at the door: $250 → $225, and a second visit charges nothing</span></div>
+    <div class="num"><b>Same text at 360 rows</b><span>the screens sit over the world, so its pixel rows never touch them</span></div>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="view"></div>
+
+  <h2>Still short of the targets</h2>
+  <ul>
+    <li>The screens are flat panels over a dimmed room. In the targets, text and signs belong to the lit world.</li>
+    <li>Hunts on the computer shows about one card per screen at this size, so you scroll through the list.</li>
+    <li>Gear condition is demo data on the gym's career. The game doesn't wear gear down trip by trip yet.</li>
+  </ul>
+</div>
+
+<script>
+{
+  const stations = [
+    { id: 'computer', name: 'Computer', pairs: [['before-02-desktop.png', '02-computer-screen.png', 'Desktop'], ['before-03-app-hunts.png', '03-computer-hunts.png', 'Hunts'], ['before-04-app-shop.png', '04-computer-shop.png', 'Shop'], ['before-06-app-ledger.png', '05-computer-ledger.png', 'Ledger']] },
+    { id: 'board', name: 'Case board', pairs: [['before-08-board-read.png', '07-board-screen.png', 'Read board']] },
+    { id: 'shelf', name: 'Packing table', pairs: [[null, '08-shelf-prompt.png', 'Prompt'], [null, '09-shelf-screen.png', 'Pack screen'], [null, '15-pack-after-commit.png', 'After paying at the door']] },
+    { id: 'bench', name: 'Gear bench', pairs: [[null, '10-bench-prompt.png', 'Prompt'], [null, '11-bench-screen.png', 'Bench screen'], [null, '16-bench-screen-world-at-360-rows.png', 'World at 360 rows: same text']] },
+    { id: 'door', name: 'Front door', pairs: [['before-10-door-prep.png', '13-door-screen.png', 'Prep panel'], [null, '14-pack-at-the-door.png', 'Arriving from the packing table']] },
+  ];
+  const tabs = document.getElementById('tabs'), view = document.getElementById('view');
+  const fig = (when, src, what) => src
+    ? `<figure><figcaption><b>${when}</b> · ${what}</figcaption><a href="${src}"><img src="${src}" alt="${when}: ${what}" loading="lazy"></a></figure>`
+    : `<figure><figcaption><b>${when}</b> · ${what}</figcaption><div class="none">No screen: E did nothing here.</div></figure>`;
+  const show = (id) => {
+    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.id === id));
+    view.innerHTML = stations.find((s) => s.id === id).pairs.map(([b, a, w]) => `<div class="pair">${fig('before', b, w)}${fig('after', a, w)}</div>`).join('');
+  };
+  tabs.innerHTML = stations.map((s) => `<button role="tab" data-id="${s.id}">${s.name}</button>`).join('');
+  tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.id); });
+  show('computer');
+}
+</script>

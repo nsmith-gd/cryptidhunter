@@ -7,7 +7,7 @@
 //                                              #324 the packing table (stock, trip cost, cash after, 'Pack & go to door')
 //                                              and the gear bench (owned gear and its condition, a link to the shop)
 // #324 The screens are page text over the room, never part of the 3D render, so the world's pixel rows (360/540/720)
-// don't touch them; their type is one pixel unit bigger than the hub's (32 px body at 1080p, 24 at 720p).
+// don't touch them; their type is one pixel unit bigger than the hub's (40 px body at 1080p, 32 at 720p).
 // The shop is the basecamp.js shop and buy flow (a ledger purchase from base-camp cash); the hunts are mapSelect.js's
 // list with its unlock rule; the door mounts hunt/expedition.js's prep panel. Pixel type from src/ui/pixelType.js.
 import * as THREE from 'three';
@@ -123,9 +123,9 @@ export const STATION_CSS = `
   background: #1f3590; box-shadow: 0 0 0 calc(var(--pt-u) * 3) #141a40, inset 0 0 calc(var(--pt-u) * 12) #141a40;
   background-image: repeating-linear-gradient(#1f359000 0 calc(var(--pt-u) * 2), #19307a calc(var(--pt-u) * 2) calc(var(--pt-u) * 3)); }
 #st-use .bar { display: flex; justify-content: space-between; padding: var(--pt-u) calc(var(--pt-u) * 4); background: #e0dcd0; color: #141a40; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
-#st-use .icons { display: flex; flex-direction: column; gap: calc(var(--pt-u) * 6); padding: calc(var(--pt-u) * 8) calc(var(--pt-u) * 6); width: calc(var(--pt-u) * 44); }
+#st-use .icons { display: flex; flex-direction: column; gap: calc(var(--pt-u) * 2); padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 6); width: calc(var(--pt-u) * 44); }
 #st-use .icon { display: flex; flex-direction: column; align-items: center; gap: calc(var(--pt-u) * 2); background: none; border: 0; color: #e0dcd0; padding: calc(var(--pt-u) * 2); }
-#st-use .icon img { width: calc(var(--pt-u) * 32); height: calc(var(--pt-u) * 32); image-rendering: pixelated; }
+#st-use .icon img { width: calc(var(--pt-u) * 20); height: calc(var(--pt-u) * 20); image-rendering: pixelated; }
 #st-use .icon:hover span, #st-use .icon:focus span { background: #f0b040; color: #3a2814; }
 #st-use .icon span { padding: 0 var(--pt-u); }
 #st-use .win { position: absolute; left: calc(var(--pt-u) * 58); right: calc(var(--pt-u) * 8); top: calc(var(--pt-u) * 18); bottom: calc(var(--pt-u) * 8);
@@ -161,11 +161,19 @@ export const STATION_CSS = `
 #st-use .card.lead b { color: #1e4a28; } #st-use .card.lead.locked b { color: #141a40; }
 #st-use .door { width: min(calc(var(--pt-u) * 380), 94vw); }
 #st-use .door h2 { margin: 0 0 calc(var(--pt-u) * 4); color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
+/* #324 The door's prep panel in the station type: the pixel body font, night panel, high-contrast text. */
+#st-use #prep-panel { font: var(--pt-body) / var(--pt-lh) 'CH Tiny5', monospace !important; background: #141a40 !important; color: #e0dcd0 !important;
+  border: var(--pt-u) solid #f0b040 !important; padding: calc(var(--pt-u) * 3) calc(var(--pt-u) * 5) !important; }
+#st-use #prep-panel * { font: inherit !important; color: inherit !important; }
+#st-use #prep-panel > div:first-child { color: #f0b040 !important; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace !important; }
+#st-use #prep-panel span[style*="width"] { width: 11em !important; color: #b0a8e0 !important; }
+#st-use #prep-panel button { font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace !important; color: #3a2814 !important; background: #f0b040 !important; border: 0 !important; padding: var(--pt-u) calc(var(--pt-u) * 4) !important; }
 #st-use .door .gone { margin-top: calc(var(--pt-u) * 4); color: #f0d898; }
 /* #324 The packing table and the gear bench: a paper sheet on a dark clipboard. */
 #st-use .sheet { width: min(calc(var(--pt-u) * 330), 94vw); max-height: 86vh; overflow-y: auto; box-sizing: border-box; padding: calc(var(--pt-u) * 6);
   background: #e0dcd0; color: #141a40; border: calc(var(--pt-u) * 4) solid #3a2814; box-shadow: calc(var(--pt-u) * 2) calc(var(--pt-u) * 2) 0 #0c0b1e; }
 #st-use .sheet h2 { margin: 0 0 calc(var(--pt-u) * 4); padding: var(--pt-u) calc(var(--pt-u) * 4); background: #3a2814; color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
+#st-use .sheet.pack .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 calc(var(--pt-u) * 10); }
 #st-use .sheet h3 { margin: calc(var(--pt-u) * 4) 0 calc(var(--pt-u) * 2); color: #2a1a6a; font: 700 var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 #st-use .sheet ul { margin: 0; padding: 0; list-style: none; }
 #st-use .sheet li { display: flex; justify-content: space-between; gap: calc(var(--pt-u) * 4); padding: var(--pt-u) 0; border-bottom: var(--pt-u) solid #b0a8e0; }
@@ -289,9 +297,9 @@ export class StationScreens {
     const items = packList(this.career.state).map((i) => `<li><span>${esc(i.name)}${i.home ? ' <small>(from home)</small>' : ''}</span><b>×${i.n}</b></li>`).join('');
     const gear = ownedGear(this.career.state).map((g) => esc(g.name)).join(', ');
     return `<div class="sheet pack"><h2>PACKING TABLE</h2><div>Next trip: <b>${esc(choice.name)}</b> · target ${esc(TARGET_BY_MAP[choice.id] ?? choice.target)}</div>` +
-      `<h3>IN THE PACK</h3><ul>${items}</ul><h3>GEAR YOU CARRY</h3><div>${gear}</div>` +
+      `<div class="cols"><div><h3>IN THE PACK</h3><ul>${items}</ul></div><div><h3>GEAR YOU CARRY</h3><div>${gear}</div>` +
       `<div class="sums"><span>Trip cost</span><b id="st-trip">${formatCAD(tripCents)}</b><span>Cash now</span><b>${formatCAD(cash)}</b>` +
-      `<span>Cash after paying</span><b id="st-after">${formatCAD(after)}</b></div>` +
+      `<span>Cash after paying</span><b id="st-after">${formatCAD(after)}</b></div></div></div>` +
       (committed ? `<button class="go" disabled>TRIP ALREADY PAID</button><div class="hint">You've committed to this trip. The door takes you out.</div>`
         : `<button class="go" data-act="pack">PACK &amp; GO TO DOOR</button><div class="hint">Packs your supplies; you pay for the trip at the door, once.</div>`) + `</div>`;
   }
