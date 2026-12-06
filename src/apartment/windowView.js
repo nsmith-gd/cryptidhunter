@@ -224,43 +224,78 @@ function car(bucket, glass, x, z, ry, paint) {
 }
 const shadeDown = (hex) => { const c = new THREE.Color(hex).multiplyScalar(0.6); return `#${c.getHexString()}`; };
 
-/** One bay-and-gable rowhouse, its front at z = 0 (the street side), centred on x = 0, into buckets. */
-function rowhouse(b, x, z, seed, lit) {
+/**
+ * One brick rowhouse, its front at z = 0 (the street side), centred on x = 0, into buckets. #328 two kinds down the row
+ * (bay-and-gable, and every fifth a flat-fronted one with a bracketed cornice and parapet), each with stone string
+ * courses, lintels and sills, sash bars, a cornice frieze, a porch with turned posts, a railing and steps, and on some
+ * a striped awning. With detail off (far down the run, in the fog) the brackets, spindles and sash bars are left out.
+ */
+function rowhouse(b, x, z, seed, lit, { detail = true } = {}) {
   const r = rng(seed);
-  const brick = ['#2a1830', '#221a38', '#2e1c32', '#261a36'][seed % 4];   // red and buff brick, in the night
+  const brick = ['#2a1830', '#221a38', '#2e1c32', '#261a36', '#2a1a2c'][seed % 5];   // red and buff brick, in the night
+  const stone = '#3e3456', stoneTop = '#4a3e60', paint = ['#3a3050', '#2e2a4a', '#3a2a40'][seed % 3];
+  const flat = seed % 5 === 3;
   const m = at(x, G, z);
-  const w = 5.0, wallH = 6.4, peak = 9.4, depth = 9;
-  // Main block: a pentagon (the front gable) extruded back from the street.
-  const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w / 2, wallH), new THREE.Vector2(0, peak), new THREE.Vector2(-w / 2, wallH)]);
-  const body = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
-  b.walls.add(body, { front: brick, side: '#140f2a', top: '#161438', back: '#140f2a' }, m);
-  // The roof's slopes: two thin slabs over the gable, overhanging, catching a little moonlight.
-  const slope = Math.atan2(peak - wallH, w / 2), len = Math.hypot(w / 2, peak - wallH) + 0.3;
-  for (const sx of [-1, 1]) {
-    const g = box(len, 0.14, depth + 0.5).translate(0, 0.07, (depth) / 2 - 0.25);
-    const mm = new THREE.Matrix4().compose(new THREE.Vector3(sx * w / 4, (wallH + peak) / 2, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -sx * slope)), S1);
-    b.roofs.add(g, { top: '#1c1a4a', front: '#121034', side: '#121034' }, m.clone().multiply(mm));
+  const w = 5.0, wallH = flat ? 7.4 : 6.4, peak = 9.4, depth = 9;
+  const put = (bucket, geo, shade) => bucket.add(geo, shade, m);
+  if (flat) {
+    put(b.walls, box(w, wallH, depth).translate(0, wallH / 2, depth / 2), { front: brick, side: '#140f2a', top: '#161438', back: '#140f2a' });
+    put(b.walls, box(w, 0.6, 0.25).translate(0, wallH + 0.3, 0.12), { front: brick, side: '#140f2a', top: '#1c1a46' });                  // the parapet
+    put(b.trim, box(w + 0.1, 0.32, 0.55).translate(0, wallH - 0.2, -0.2), { front: paint, side: shadeDown(paint), top: stoneTop });      // the cornice
+    put(b.trim, box(w, 0.4, 0.06).translate(0, wallH - 0.55, -0.03), { front: shadeDown(paint), side: shadeDown(paint) });              // its frieze
+    if (detail) for (let bx = -2.25; bx <= 2.25; bx += 0.5) put(b.trim, box(0.12, 0.34, 0.36).translate(bx, wallH - 0.52, -0.18), { front: paint, side: shadeDown(paint), top: paint });   // brackets
+  } else {
+    // Main block: a pentagon (the front gable) extruded back from the street.
+    const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w / 2, wallH), new THREE.Vector2(0, peak), new THREE.Vector2(-w / 2, wallH)]);
+    put(b.walls, new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }), { front: brick, side: '#140f2a', top: '#161438', back: '#140f2a' });
+    // The roof's slopes: two thin slabs over the gable, overhanging, catching a little moonlight.
+    const slope = Math.atan2(peak - wallH, w / 2), len = Math.hypot(w / 2, peak - wallH) + 0.3;
+    for (const sx of [-1, 1]) {
+      const g = box(len, 0.14, depth + 0.5).translate(0, 0.07, (depth) / 2 - 0.25);
+      const mm = new THREE.Matrix4().compose(new THREE.Vector3(sx * w / 4, (wallH + peak) / 2, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -sx * slope)), S1);
+      b.roofs.add(g, { top: '#1c1a4a', front: '#121034', side: '#121034' }, m.clone().multiply(mm));
+      // The bargeboard: pale trim up the gable edges (the street catches it).
+      const mb = new THREE.Matrix4().compose(new THREE.Vector3(sx * w / 4, (wallH + peak) / 2 - 0.12, -0.12), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -sx * slope)), S1);
+      b.trim.add(box(len - 0.1, 0.16, 0.08), '#4a3a5a', m.clone().multiply(mb));
+    }
+    put(b.trim, box(w + 0.2, 0.22, 0.24).translate(0, wallH - 0.05, -0.1), { front: paint, side: shadeDown(paint), top: stoneTop });       // the eave's frieze across the gable foot
+    if (detail) for (const bx of [-2.4, 2.4]) put(b.trim, box(0.16, 0.5, 0.4).translate(bx, wallH - 0.35, -0.18), { front: paint, side: shadeDown(paint) });   // its end brackets
   }
-  // The bargeboard: pale trim up the gable edges (the street catches it).
-  for (const sx of [-1, 1]) {
-    const mm = new THREE.Matrix4().compose(new THREE.Vector3(sx * w / 4, (wallH + peak) / 2 - 0.12, -0.12), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -sx * slope)), S1);
-    b.trim.add(box(len - 0.1, 0.16, 0.08), '#4a3a5a', m.clone().multiply(mm));
-  }
-  // The two-storey bay: a trapezoid in plan, pushed out of the front on the left, with its own little roof.
+  // Stone string courses at the floor lines.
+  for (const y of [3.05, 0.55]) put(b.trim, box(w, 0.12, 0.08).translate(0, y, -0.04), { front: stone, top: stoneTop, side: stone });
+  // The two-storey bay: a trapezoid in plan, pushed out of the front on the left, with its own cornice and roof.
   const bayX = -0.9, bay = new THREE.Shape([new THREE.Vector2(-1.3, 0), new THREE.Vector2(1.3, 0), new THREE.Vector2(0.9, 0.85), new THREE.Vector2(-0.9, 0.85)]);
   const bayGeo = new THREE.ExtrudeGeometry(bay, { depth: 5.2, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(bayX, 0.4, 0);
   // rotateX(-PI/2) stands it up (the extrusion runs up +Y) with the trapezoid's narrow side out towards the street.
-  b.walls.add(bayGeo, { front: brick, side: shadeDown(brick), top: '#1c1a46' }, m);
-  b.roofs.add(box(2.7, 0.18, 1.1).translate(bayX, 5.7, -0.42), { top: '#1c1a4a', front: '#121034', side: '#121034' }, m);
-  // The porch: a flat roof on two posts, right of the bay, and the front door under it.
-  b.roofs.add(box(2.2, 0.16, 1.7).translate(1.35, 2.9, -0.85), { top: '#1c1a4a', front: '#2a2040', side: '#1a1430' }, m);
-  for (const px of [0.4, 2.3]) b.trim.add(box(0.12, 2.8, 0.12).translate(px, 1.4, -1.6), '#3a3050', m);
-  b.walls.add(box(2.4, 0.5, 1.8).translate(1.35, 0.25, -0.9), { front: '#241c3a', top: '#2a2244', side: '#1a1430' }, m);   // porch deck and steps
+  put(b.walls, bayGeo, { front: brick, side: shadeDown(brick), top: '#1c1a46' });
+  put(b.roofs, box(2.7, 0.18, 1.1).translate(bayX, 5.78, -0.42), { top: '#1c1a4a', front: '#121034', side: '#121034' });
+  put(b.trim, box(2.8, 0.26, 1.16).translate(bayX, 5.56, -0.44), { front: paint, side: shadeDown(paint), top: stoneTop });              // the bay's cornice
+  put(b.trim, box(2.0, 0.1, 0.96).translate(bayX, 3.05, -0.46), { front: stone, side: stone, top: stoneTop });                          // its string course
+  if (detail) for (const bx of [-0.75, 0, 0.75]) put(b.trim, box(0.1, 0.22, 0.2).translate(bayX + bx, 5.32, -0.88), paint);           // its brackets
+  // The porch: a flat roof on two turned posts, right of the bay, a railing, steps down to the walk, the front door.
+  put(b.roofs, box(2.2, 0.16, 1.7).translate(1.35, 2.9, -0.85), { top: '#1c1a4a', front: '#2a2040', side: '#1a1430' });
+  put(b.trim, box(2.3, 0.22, 0.05).translate(1.35, 2.8, -1.72), { front: paint, side: paint });                                          // its fascia
+  for (const px of [0.4, 2.3]) {
+    if (detail) put(b.trim, new THREE.CylinderGeometry(0.06, 0.08, 2.4, 6).translate(px, 1.7, -1.6), paint), put(b.trim, box(0.18, 0.4, 0.18).translate(px, 0.7, -1.6), paint);
+    else put(b.trim, box(0.12, 2.8, 0.12).translate(px, 1.4, -1.6), '#3a3050');
+  }
+  put(b.walls, box(2.4, 0.5, 1.8).translate(1.35, 0.25, -0.9), { front: '#241c3a', top: '#2a2244', side: '#1a1430' });                 // the porch deck
+  for (let st = 0; st < 3; st++) put(b.walls, box(1.0, 0.5 - st * 0.16, 0.3).translate(1.8, (0.5 - st * 0.16) / 2, -1.95 - st * 0.3), { front: '#2a2244', top: '#3a3050', side: '#1a1430' });   // steps
+  put(b.trim, box(1.2, 0.06, 0.06).translate(0.95, 0.95, -1.6), paint);                                                                 // the railing's top rail
+  if (detail) for (let sx = 0.45; sx < 1.5; sx += 0.13) put(b.trim, box(0.03, 0.45, 0.03).translate(sx, 0.72, -1.6), paint);           // its spindles
   // Windows: the bay's three faces on two floors, the upper window right, the attic window in the gable.
-  const win = (wx, wy, wz, ww, wh, ry, state) => {
+  const win = (wx, wy, wz, ww, wh, ry, state, trimmed = true) => {
     const mm = m.clone().multiply(at(wx, wy, wz, ry));
     b.sash.add(quadIn(ww + 0.16, wh + 0.16), '#2a2238', mm);
     const g = mm.clone().multiply(at(0, 0, -0.01));
+    if (trimmed) {   // a stone lintel and sill
+      b.trim.add(box(ww + 0.3, 0.16, 0.1).translate(0, wh / 2 + 0.16, -0.03), { front: stone, top: stoneTop, side: stone }, mm);
+      b.trim.add(box(ww + 0.24, 0.07, 0.16).translate(0, -wh / 2 - 0.1, -0.06), { front: stone, top: stoneTop, side: stone }, mm);
+    }
+    if (detail) {   // sash bars: the meeting rail and a centre bar, standing just proud of the glass
+      b.sash.add(box(ww, 0.05, 0.03).translate(0, wh * 0.08, -0.03), '#2a2238', mm);
+      b.sash.add(box(0.04, wh, 0.03).translate(0, 0, -0.03), '#2a2238', mm);
+    }
     if (state === 'tv') { b.tv.add(quadIn(ww, wh), P.coldFill.hex, g); return; }
     if (state === 'warm') {
       b.glass.add(quadIn(ww, wh * 0.62).translate(0, wh * 0.19, 0), P.practicalWarm.hex, g);
@@ -276,12 +311,26 @@ function rowhouse(b, x, z, seed, lit) {
   win(bayX, 1.7, -0.86, 1.2, 1.6, 0, L(0));
   win(bayX, 4.3, -0.86, 1.2, 1.4, 0, L(1));
   win(1.35, 4.3, -0.01, 1.1, 1.4, 0, L(2));
-  win(0, 7.4, -0.01, 0.7, 0.9, 0, L(3));
-  for (const sx of [-1, 1]) { win(bayX + sx * 1.12, 1.7, -0.44, 0.5, 1.6, -sx * 1.13, L(0) === 'warm' ? 'dim' : 'dark'); win(bayX + sx * 1.12, 4.3, -0.44, 0.5, 1.4, -sx * 1.13, L(1) === 'warm' ? 'dim' : 'dark'); }
+  if (flat) win(1.35, 6.4, -0.01, 1.0, 1.0, 0, L(3) === 'warm' ? 'warm' : 'dark');
+  else win(0, 7.4, -0.01, 0.7, 0.9, 0, L(3));
+  for (const sx of [-1, 1]) { win(bayX + sx * 1.12, 1.7, -0.44, 0.5, 1.6, -sx * 1.13, L(0) === 'warm' ? 'dim' : 'dark', false); win(bayX + sx * 1.12, 4.3, -0.44, 0.5, 1.4, -sx * 1.13, L(1) === 'warm' ? 'dim' : 'dark', false); }
   b.glass.add(quadIn(0.9, 2.0).translate(1.35, 1.5, -0.02), lit[4] === 'door' ? '#3a2a1a' : '#14102c', m);   // the door (a glow behind its glass)
+  put(b.trim, box(1.15, 0.12, 0.08).translate(1.35, 2.58, -0.03), paint);                                                          // its head casing
+  b.glass.add(quadIn(0.9, 0.28).translate(1.35, 2.36, -0.025), lit[4] === 'door' ? P.sodiumDark.hex : '#1a1640', m);               // the transom
   if (lit[4] === 'door') { b.glass.add(quadIn(0.16, 0.2).translate(2.0, 2.3, -0.03), P.warmHot.hex, m); b.lit.push(new THREE.Vector3(x + 2.0, G + 2.3, z)); }   // the porch light
+  // An awning on some: striped canvas over the upper right window, or an aluminium one over the porch.
+  const aw = r();
+  if (aw < 0.3) {
+    const cols = [['#4a2a3a', '#6a5a7a'], ['#1c3a4a', '#5a6a8a'], ['#5a3a1a', '#7a6a5a']][seed % 3], n = 7, ww = 1.4;
+    const ma = m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(1.35, 5.2, -0.3), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0, 0)), S1));
+    for (let k = 0; k < n; k++) b.trim.add(box(ww / n, 0.03, 0.7), { top: cols[k % 2], front: cols[k % 2], side: shadeDown(cols[k % 2]) }, ma.clone().multiply(at(-ww / 2 + ww / n * (k + 0.5), 0, 0)));
+    b.trim.add(box(ww, 0.16, 0.02).translate(0, -0.12, -0.36), cols[0], ma);   // the valance
+  } else if (aw < 0.45) {
+    put(b.trim, box(2.3, 0.05, 0.6).translate(1.35, 3.25, -1.2), { top: '#4a4a6a', front: '#3a3a5a', side: '#2a2a4a' });   // a flat aluminium porch awning
+    if (detail) for (let k = 0; k < 9; k++) put(b.trim, box(0.2, 0.12, 0.02).translate(1.35 - 1.0 + k * 0.25, 3.17, -1.5), '#3a3a5a');   // its scallops
+  }
   // A chimney on the party wall.
-  b.walls.add(box(0.6, 1.6, 0.8).translate(w / 2 - 0.3, wallH + 1.2, 3.5), { front: shadeDown(brick), side: '#1a1430', top: '#0c0b1e' }, m);
+  put(b.walls, box(0.6, 1.6, 0.8).translate(w / 2 - 0.3, (flat ? wallH + 0.6 : wallH) + 1.2, 3.5), { front: shadeDown(brick), side: '#1a1430', top: '#0c0b1e' });
   return r;
 }
 
@@ -422,9 +471,9 @@ export function buildWindowView({ x0, x1, sill, head, z }) {
   HX.forEach((hx, i) => rowhouse(b, cx + hx, Z(D.houses), 3180 + i, LIT[i]));
   // #328 The row carries on both ways past the eight you see straight out (the corner store breaks it on the left).
   const lr = rng(3280), far = (i) => (lr() < 0.22 ? [['warm', null, null, null], [null, 'warm', null, null], [null, null, 'warm', null], ['tv', null, null, null]][i % 4] : []);
-  for (let hx = -26, i = 0; hx > -RUN; hx -= 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3200 + i, far(i));
+  for (let hx = -26, i = 0; hx > -RUN; hx -= 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3200 + i, far(i), { detail: hx > -60 });
   // A side street opens right past the store (it really is the corner store), then the row picks up again.
-  for (let hx = SIDE.x1 + 2.5, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i));
+  for (let hx = SIDE.x1 + 2.5, i = 0; hx < RUN; hx += 5, i++) rowhouse(b, cx + hx, Z(D.houses), 3240 + i, far(i), { detail: hx < 60 });
   // The corner store at the right end: a flat-roofed brick block, a lit shop window and the neon VARIETY sign.
   const st = at(cx + 20.2, G, Z(D.houses - 0.5));
   b.walls.add(box(7, 7.2, 10).translate(0, 3.6, 5), { front: '#2e2244', side: '#1a1430', top: '#1c1a46' }, st);
