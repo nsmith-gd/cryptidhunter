@@ -8,6 +8,9 @@ import { timeOfDayConfig } from './atmosphere.js';
 //   progress 0 -> 0.7   afternoon, the sun slowly lowering and warming
 //   0.7 -> 1.0          dusk (warm low sun, violet shadow)
 //   1.0 -> 1.0 + after  night falls
+/** #342 how far (radians) the sun moves before its shadow is re-aimed. */
+export const DAYLIGHT_SHADOW_STEP = 0.008;
+
 export class DaylightCycle {
   constructor({ night, hemi, scene, day, after = 180 }) {
     this.night = night; this.hemi = hemi; this.scene = scene; this.after = after;
@@ -47,6 +50,8 @@ export class DaylightCycle {
     if (u) { u.horizon.value.copy(col(A.skyHorizon, B.skyHorizon)); u.zenith.value.copy(col(A.skyZenith, B.skyZenith)); u.glow.value.copy(col(A.moonGlow, B.moonGlow)); }
     const stars = n.sky.children[1];
     if (stars) stars.material.opacity = 0.7 * Math.max(0, (this.progress - 0.95) * 4);
-    n.shadowAge = 99;   // re-aim the sun's shadow at the next update
+    // #342 Re-aim the sun's shadow only once the sun has really moved (about half a degree): forcing it every frame
+    // re-rendered the whole forest's shadow map every frame, a full extra scene pass on the daylight map.
+    if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) { (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99; }
   }
 }
