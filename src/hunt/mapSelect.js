@@ -18,8 +18,9 @@ export const MAP_CHOICES = [
   { id: 'forest', name: 'Pine Hollow Forest', target: 'Bigfoot', level: 1,
     blurb: 'Dense night pines, a creek and a ridge. Bigfoot beds down past the ridge.' },
   // Level 2 (#129, GDD 6.2): a daylight trip into the Oro-Medonte hills, $75 operating cost.
+  // #339 it opens once Level 1 (the Cabbagetown tunnels) is cleared: the editor's lead on the accepted debrief
   { id: 'oromedonte', name: 'Oro-Medonte Woods', target: 'Sidehill Gouger', level: 2, tripCents: 7500,
-    after: { map: 'forest', mapName: 'Pine Hollow', species: 'bigfoot', speciesName: 'Bigfoot' },
+    after: { l01: true, mapName: 'Level 1' },
     blurb: 'Rolling hills, a lake and one trail from the car. Back before dusk, or find your way in the dark.' },
   // Trip cost $40 is a placeholder until the economy defines L02's operating cost (assumption).
   { id: 'swamp', name: 'Blackwater Swamp', target: 'Mothman', level: 2, tripCents: 4000,
@@ -31,7 +32,7 @@ export const TARGET_BY_MAP = { test: 'Bigfoot', forest: 'Bigfoot', swamp: 'Mothm
 
 /** What the unlock rule reads from base camp. */
 export function unlockContext(camp) {
-  return { research: camp.state.research, extractedFrom: camp.state.extractedFrom ?? [], moneyCents: Math.round((camp.state.money ?? 0) * 100) };
+  return { research: camp.state.research, extractedFrom: camp.state.extractedFrom ?? [], moneyCents: Math.round((camp.state.money ?? 0) * 100), l01Cleared: !!camp.state.l01?.cleared };
 }
 export function isUnlocked(choice, ctx) { return unlockStatus(choice, ctx).open; }
 
@@ -62,6 +63,7 @@ export function topPayoutCents(target) {
 /** One short reason a hunt is locked: the first thing that opens it. */
 export function shortLock(choice, st) {
   const r = st.reasons[0]; if (!r) return '';
+  if (/Level 1/.test(r)) return 'Clear Level 1';
   if (/extraction/.test(r)) return `Finish ${choice.after?.mapName ?? 'the last hunt'}`;
   if (/Documented/.test(r)) return `Document ${choice.after?.speciesName ?? 'the target'}`;
   const m = r.match(/\$[\d,]+/); return m ? `Need ${m[0]}` : r;

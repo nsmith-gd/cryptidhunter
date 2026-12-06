@@ -15,10 +15,11 @@ export const HUNT = {
 };
 
 export class HuntLoop {
-  constructor({ scene, player, journal, colliders = [], target = 'Bigfoot', onRestart = () => location.reload(), onEnd = null, onDawn = null, onStart = null, manifest = null, clock = null, vehicle = 'van', objective = null }) {
+  constructor({ scene, player, journal, colliders = [], target = 'Bigfoot', onRestart = () => location.reload(), onEnd = null, onDawn = null, onStart = null, manifest = null, clock = null, vehicle = 'van', objective = null, ceilingT = null }) {
     // In-world clock (#129): night 11:00 PM -> dawn 5:30 AM by default; a map can run its own, e.g. a
     // daylight trip that ends at dusk. { startMin, endMin, seconds, label: 'dawn' | 'dusk' }
     this.clockCfg = { startMin: 23 * 60, endMin: 29 * 60 + 30, seconds: HUNT.dawnSeconds, label: 'dawn', ...(clock ?? {}) };
+    this.ceilingT = ceilingT;     // #339 this level's payout cap T in dollars (L01 $250, L02 $600), shown on the debrief
     this.vehicle = vehicle;       // what's parked at the exit: 'van' (Pine Hollow) or 'car' (Oro-Medonte)
     this.objectiveLines = objective; // optional per-map objective (first lines while searching)
     this.onStart = onStart;       // () => void: commit the expedition (#98) as the hunt begins
@@ -359,6 +360,7 @@ export class HuntLoop {
       lines.push(pad('Gross revenue', $(d.gross)));
       lines.push(pad('Bonus', $(d.bonus)));
       lines.push(pad('Expenses (trip)', $(-d.expense)));
+      const T = r.ceiling?.T ?? this.ceilingT; if (T != null) lines.push(pad('Payout cap', `$${T} this trip`));   // #339
       if (d.charges || d.waived) lines.push(pad('Emergency charges', `${$(-d.charges)}${d.waived ? ` (${$(d.waived)} waived)` : ''}`));
       lines.push(pad('Losses', d.losses.length ? d.losses.join(', ') : 'none'));
       // Between-trip recovery (#89, GDD 9.3): coming home hurt costs a visible share of the trip.

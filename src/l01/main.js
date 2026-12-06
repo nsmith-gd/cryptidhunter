@@ -126,7 +126,8 @@ import { TensionBuilds } from './tensionBuilds.js';   // #268 slow builds that e
 //      ?threat=fast (#200 test option: the bluff charge without the long waits; walking straight at it counts as cornering it)
 //      ?continue (#178: the main menu's Continue: the saved career, straight to the briefing)
 //      ?crash=N (#192 test only: throws inside the frame loop N seconds into the hunt; the crash panel shows)
-//      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open)
+//      ?seed=N (layout seed), ?cleared (gym fixture: tutorial already cleared, entrance stays open; with ?play it first
+//             opens on the accepted debrief with the Drive to Oro-Medonte button, once per tab: #339; &skipdebrief skips that)
 
 const q = new URLSearchParams(location.search);
 // #189 gyms/tunnel-creature.html: the same tunnels, the creature already revealed, live tuning sliders.
@@ -164,6 +165,17 @@ const saveCareer = () => {
 
 // #195: a debrief you haven't dismissed yet comes back on any load (same lines, same cash): no new
 // attempt, no trip fee, no second payment until you've read it.
+// #339 tunnel.html?play&cleared: the play test opens straight onto the accepted debrief (the editor's lead and the Drive
+// to Oro-Medonte button), once per tab, so the Level 2 trip can be tried without replaying Level 1. Dismiss it (or F9)
+// and you play on with Level 1 cleared. &skipdebrief keeps the old behaviour (straight into the tunnels, stair open).
+if (PLAY && q.has('cleared') && !q.has('skipdebrief') && !career.s.pendingDebrief && !sessionStorage.getItem('l01-cleared-debrief-seen')) {
+  try { sessionStorage.setItem('l01-cleared-debrief-seen', '1'); } catch { /* private mode */ }
+  const g = gradeOf(68), cents = Math.round(250 * 0.01 * 35 * g.M) * 100;
+  career.s.cleared = true;
+  career.s.pendingDebrief = { attemptId: 'PLAY-CLEARED', via: 'the ladder', time: '41:20', expense: L01.tripCents, cash: career.ledger.cash, freeRetry: false, backHome: { lunch: 0, snack: 0 },
+    debrief: debriefModel({ best: { quality: { Q: 68, diagnostic: true, reasons: [] }, thumb: null }, paid: [{ kind: 'photo', label: `Creature photo (${g.name}, quality 68)`, cents }], total: cents, accepted: true }) };
+  saveCareer();
+}
 const PENDING_DEBRIEF = career.s.pendingDebrief ?? null;
 const entry = PENDING_DEBRIEF ? { ok: false, pendingDebrief: true, attemptId: PENDING_DEBRIEF.attemptId, reason: 'Your debrief is waiting.' } : career.enter();
 // One seed per attempt (a retry after a tutorial death replays the same tunnels).
@@ -1088,6 +1100,9 @@ function showDebrief(view) {
     `<div class="l01-desk-actions">${retryLine}${homeLine}<br>` +
     `<small class="l01-desk-foot">${GYM ? 'G01 gym · F9 reset · F7 export the event trace' : PLAY ? (view.freeRetry ? 'Play test: F9 or Shift+Backspace starts a brand-new run instead' : '<b>Click, F9 or Shift+Backspace: play Level 1 again from scratch</b> · <a href="./" class="l01-dismiss" onclick="event.stopPropagation()" style="color:#9cf">main menu</a>') : '<a href="./" class="l01-dismiss" style="color:#9cf">Main menu</a>'}</small></div></div>`;
   endScreen.querySelector('#l01-to-camp').onclick = (e) => { e.stopPropagation(); dismissDebrief('home'); openCamp(view.freeRetry); };
+  // #339 the lead's Drive button: the outdoor game at Oro-Medonte; its trip ($75) is charged once when that hunt starts.
+  const drive = endScreen.querySelector('#l01-drive');
+  if (drive) drive.onclick = (e) => { e.stopPropagation(); dismissDebrief('drive'); if (camp) { camp.state.map = drive.dataset.map; camp.save(); } location.href = `./index.html?map=${drive.dataset.map}`; };
   endScreen.querySelectorAll('a.l01-dismiss').forEach((a) => a.addEventListener('click', () => dismissDebrief('main menu')));
   endScreen.classList.remove('hidden');
   if (view.freeRetry) endScreen.onclick = () => { dismissDebrief('back down'); location.reload(); };   // the same attempt, resumed free (#162, tutorialCareer.enter)

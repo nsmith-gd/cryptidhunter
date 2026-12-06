@@ -60,3 +60,25 @@ test('the set-up card shows the newsletter, the sighting and the editor\'s offer
   assert.match(html, /pay real money for a clear photograph/);
   assert.match(html, /<img/);
 });
+
+// #339 The accepted debrief offers the drive to Oro-Medonte; Oro-Medonte opens once Level 1 is cleared.
+test('the accepted lead carries a Drive to Oro-Medonte · $75 button; a refused photo does not', async () => {
+  const { debriefModel, renderDebrief } = await import('../src/l01/debrief.js');
+  const ok = debriefModel({ best: { quality: { Q: 68, reasons: [] } }, accepted: true });
+  assert.match(renderDebrief(ok), /<button class="l01-drive" id="l01-drive" data-map="oromedonte">Drive to Oro-Medonte · \$75<\/button>/);
+  const no = debriefModel({ best: { quality: { Q: 10, reasons: [] } }, accepted: false });
+  assert.doesNotMatch(renderDebrief(no), /l01-drive/);
+});
+
+test('Oro-Medonte unlocks after Level 1 is cleared (not after Pine Hollow)', async () => {
+  const { MAP_CHOICES, unlockContext, shortLock } = await import('../src/hunt/mapSelect.js');
+  const { unlockStatus } = await import('../src/research/dossier.js');
+  const oro = MAP_CHOICES.find((c) => c.id === 'oromedonte');
+  const camp = (l01, money = 100) => ({ state: { research: { species: {} }, extractedFrom: [], money, l01 } });
+  const shut = unlockStatus(oro, unlockContext(camp({ cleared: false })));
+  assert.equal(shut.open, false);
+  assert.equal(shortLock(oro, shut), 'Clear Level 1');
+  assert.equal(unlockStatus(oro, unlockContext(camp({ cleared: true }))).open, true);
+  assert.equal(unlockStatus(oro, unlockContext(camp({ cleared: true }, 50))).open, false, 'still needs the $75');
+  assert.equal(unlockStatus(oro, unlockContext(camp(undefined))).open, false);
+});
