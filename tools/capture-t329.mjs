@@ -11,6 +11,7 @@ let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/li
 const prefix = process.argv[2] ?? 'after', out = process.argv[3] ?? '.ballast/media/t329';
 const ROWS = (process.argv[4] ?? '540').split(',').map(Number), SHOTS = (process.argv[5] ?? 'room,desk,wall').split(',');
 const PIX = (process.argv[6] ?? 'on').split(',');
+const POST = process.argv[7] ? process.argv[7].split('/').map(Number) : null;   // bits/dither override, e.g. 5/0.5 (comparisons)
 mkdirSync(out, { recursive: true });
 const PORT = 4839;
 const server = await createServer({ server: { port: PORT }, logLevel: 'error' }); await server.listen();
@@ -28,7 +29,7 @@ const SHOT = {
   floor: (a) => { a.setCam(1); a.pitch = -0.75; },
 };
 for (const rows of ROWS) for (const pix of PIX) for (const s of SHOTS) {
-  await page.evaluate(({ rows, pix, s }) => { const a = window.__apt; a.state.rows = rows; a.state.pixel = pix === 'on'; a.apply(); (0, eval)(`(${s})`)(a); }, { rows, pix, s: SHOT[s].toString() });
+  await page.evaluate(({ rows, pix, s, post }) => { const a = window.__apt; a.state.rows = rows; a.state.pixel = pix === 'on'; a.apply(); if (post && a.look) { a.look.quantBits = post[0]; a.look.ditherLevel = post[1]; } (0, eval)(`(${s})`)(a); }, { rows, pix, s: SHOT[s].toString(), post: POST });
   await page.waitForTimeout(700);
   const box = await page.evaluate(() => { const r = window.__apt.renderer.domElement.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
   await page.screenshot({ path: `${out}/${prefix}-${s}-${rows}${pix === 'on' ? '' : '-nopixel'}.png`, clip: box });
