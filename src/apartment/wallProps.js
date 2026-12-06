@@ -48,7 +48,8 @@ export function buildWallProps(B, { window: win = { x0: 0.45, x1: 1.35, head: 2.
   // Sticky notes: round the door's light switch and on the case board's frame (reminders for the next trip).
   for (const [x, y, rz] of [[1.48 + ddx, 1.38, 0.08], [1.52 + ddx, 1.31, -0.1]]) box(0.07, 0.07, 0.003, fitted('sticky', 0.07, 0.07), x, y, front + 0.004, 0, rz, 0.001);
   for (const [x, y, rz] of [[0.1 + dx, 1.06, -0.06], [-1.18 + dx, 1.2, 0.1]]) box(0.07, 0.07, 0.003, fitted('sticky', 0.07, 0.07), x, y, back - 0.03, Math.PI, rz, 0.001);
-  // A braided rug in the middle of the floor, under where you stand at the stations.
-  const rug = add(new THREE.PlaneGeometry(1.5, 1.0), picture('rug'), 0.0, 0.004, -1.3, 0, 0, { cast: false }); rug.rotation.set(-Math.PI / 2, 0, 0.05);
+  // A braided rug under where you stand at the stations. #325 enlarged (1.5 x 1.0 -> 2.7 x 1.8 m, the picture's 3:2
+  // so its texels stay square) to fill the desk/bed zone: its west end tucks under the bed, its north edge under the chair.
+  const rug = add(new THREE.PlaneGeometry(2.7, 1.8), picture('rug'), -0.4, 0.004, -0.75, 0, 0, { cast: false }); rug.rotation.set(-Math.PI / 2, 0, 0.04);
   return mergeStatic(g);
 }

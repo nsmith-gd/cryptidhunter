@@ -27,7 +27,7 @@ export const APARTMENT = Object.freeze({
   skyFill: { color: P.moonShaft.hex, intensity: 0.8, distance: 2.6 },      // night sky through the glass: cold on the window wall and the floor in front of it
   sky: { glass: P.nightSkyHorizon.hex, dusk: P.duskEmber.hex },
   ambient: { sky: P.violetAmbient.hex, ground: P.ultramarineShadow.hex },
-  fog: { color: P.ultramarineShadow.hex, density: 0.02 },
+  fog: { color: P.ultramarineShadow.hex, density: 0.03 },   // #325 0.02 -> 0.03: a touch more air between the rooms
   // #309 Where things sit in the 3.6 x 4.8 m room (x across, 0 at the centre; z from the back wall at 1.1 to the
   // front wall at -3.7): desk + case board centre, the window's sides, the shelf and bench along their walls, the door.
   layout: { deskX: -0.75, window: [0.55, 1.45], shelfZ: -0.85, benchZ: -1.35, doorX: 0.95 },   // half the tunnel haze: a room has air, not mist
