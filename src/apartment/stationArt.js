@@ -274,7 +274,7 @@ const DENSITY = { oak: 64, walnut: 64, beige: 64, steel: 64, canvas: 64, redCanv
 
 // #329 How many times each painted texture is up-resolved (pixelTex detailUpres): features keep their size, band
 // edges dither one fine texel wide, and the texture lands near 1 texel per screen pixel at 540 rows from 2.5 m.
-const UPRES = { trim: 4, rug: 4 };
+const UPRES = { trim: 4, rug: 4, door: 4, pegboard: 4, oak: 2, walnut: 2, beige: 2, steel: 2, canvas: 2, redCanvas: 2, navy: 2, peg: 2, rubber: 2, iron: 2, cable: 2, brass: 2 };
 
 const cache = new Map();
 function texture(key) {
@@ -310,6 +310,28 @@ export function picture(key) { return material(key); }
 
 export const STATION_ART = new Proxy({}, { get: (_, k) => tiled(k) });
 
+/**
+ * #329 Rescale a non-indexed geometry's UVs so one UV unit is one metre along each texture axis (bevelBox's
+ * convention, which tiled() sizes its repeat for). Each triangle's UV axes are measured in world space and its
+ * UVs scaled about the origin, so the faces of a box or the side of a cylinder stay continuous.
+ */
+export function metreUVs(geo) {
+  const p = geo.attributes.position, uv = geo.attributes.uv; if (!uv) return geo;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), du = new THREE.Vector3(), dv = new THREE.Vector3();
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    e1.subVectors(b, a); e2.subVectors(c, a);
+    const u1 = uv.getX(i + 1) - uv.getX(i), v1 = uv.getY(i + 1) - uv.getY(i), u2 = uv.getX(i + 2) - uv.getX(i), v2 = uv.getY(i + 2) - uv.getY(i);
+    const det = u1 * v2 - u2 * v1; if (Math.abs(det) < 1e-12) continue;
+    du.copy(e1).multiplyScalar(v2).addScaledVector(e2, -v1).divideScalar(det);   // dP/du
+    dv.copy(e2).multiplyScalar(u1).addScaledVector(e1, -u2).divideScalar(det);   // dP/dv
+    const su = du.length(), sv = dv.length();
+    for (let k = i; k < i + 3; k++) uv.setXY(k, uv.getX(k) * su, uv.getY(k) * sv);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
 // ---- merge static meshes by material (keeps the draw calls where the greybox had them) ---------------------------
 /**
  * Merge the plain meshes under `group` into one mesh per material. Named meshes, lights and anything under a
@@ -326,6 +348,8 @@ export function mergeStatic(group, { keep = [] } = {}) {
     for (const a of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(a)) geo.deleteAttribute(a);
     if (!geo.attributes.uv) return;
     geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const map = o.material.map;   // #329 a tiled material on a 0..1-UV primitive (box, cylinder): UVs to metres, as bevelBox's
+    if (map && o.geometry.type !== 'ExtrudeGeometry' && (map.repeat.x !== 1 || map.repeat.y !== 1) && !map.offset.x && !map.offset.y) metreUVs(geo);
     const k = o.material.uuid;
     if (!byMat.has(k)) byMat.set(k, { mat: o.material, geos: [], cast: false, receive: false });
     const e = byMat.get(k); e.geos.push(geo); e.cast ||= o.castShadow; e.receive ||= o.receiveShadow;
