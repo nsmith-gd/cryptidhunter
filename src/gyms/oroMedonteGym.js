@@ -46,6 +46,11 @@ const SPOTS = {
   shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
   meadow: { name: 'Meadow', x: L.meadow.x, z: L.meadow.z + 26, look: [L.meadow.x, L.meadow.z] },
   den: { name: 'Den', x: L.den.x, z: L.den.z + 9, look: [L.den.x, L.den.z] },
+  // #346 the cliffs: the trail's gap in the middle ridge (standing south of it, facing through), the fork, the den gap
+  ridgeGap: { name: 'Middle ridge gap', x: -50, z: 100, look: [-45, 60] },
+  fork: { name: 'Trail fork', x: L.forkJunction.x + 2, z: L.forkJunction.z + 8, look: [L.forkJunction.x, L.forkJunction.z - 30] },
+  denGap: { name: 'Den gap (north cliffs)', x: -93, z: -196, look: [-93, -240] },
+  upperCamp: { name: 'Upper campsite', x: L.upperCamp.x + 4, z: L.upperCamp.z + 6, look: [L.upperCamp.x, L.upperCamp.z - 30] },
 };
 function teleport(id) {
   const s = SPOTS[id];

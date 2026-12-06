@@ -9,8 +9,12 @@ import { distToPolyline } from './forest.js';
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
 // hills that are easy to get turned around in:
 //   south   the parked car at the trailhead (start and extraction: walk up to it, E or H)
-//   middle  rolling hills and two ridges; one trail only, car -> lower campsite; everything else
-//           is off-trail. A stream runs down from the north-east into the lake.
+//   middle  rolling hills and two ridges; the hiking trail runs car -> lower campsite -> through a gap in the
+//           middle ridge's cliffs -> upper campsite, with one fork east to the lake shore. A stream runs down from the
+//           north-east into the lake.
+// #346 Twice the walk (ORO.half 180 -> 360, every place twice as far out): about 470 m from the car to the meadow.
+// Greybox cliff bands (ORO_CLIFFS) line the ridges and can't be climbed: they block the straight line, so the trail
+// and the Gouger's contour routes both run along them and through their gaps.
 //   east    the lake shore (shore point: water to drink and refill, and a wide view across)
 //   north   the upper campsite, the Gouger's den under the north ridge, and the feeding meadow
 //           on the south-facing slope (with a camera post overlooking it)
@@ -19,28 +23,37 @@ import { distToPolyline } from './forest.js';
 // Map, compass, the one trail and the ridges are how you find your way back before dusk.
 
 export const ORO = {
-  half: 180,
-  hillHeight: 16,
-  lake: { x: 120, z: -10, r: 46, level: -1.2 },
+  half: 360,               // #346 180 -> 360
+  hillHeight: 20,          // #346 16 -> 20 (the ridges are twice as wide, so their slopes stay walkable)
+  lake: { x: 240, z: -20, r: 60, level: -1.2 },
   flatAround: [],          // filled below: spots kept level for props
   dusk: { startMin: 14 * 60 + 30, endMin: 19 * 60 + 40, seconds: 20 * 60, label: 'dusk' },   // 2:30 PM -> 7:40 PM
 };
 
-const L = {
-  car: { x: -10, z: 150 },
-  lowerCamp: { x: -60, z: 70 },
-  upperCamp: { x: 40, z: -105 },
-  den: { x: -45, z: -140 },
-  meadow: { x: -10, z: -85 },
-  cameraPost: { x: 14, z: -70 },
-  shore: { x: 76, z: 10 },
-  westRidge: { x: -120, z: 0 },
+const L = {   // #346 every place twice as far from the middle as before
+  car: { x: -20, z: 300 },
+  lowerCamp: { x: -120, z: 140 },
+  upperCamp: { x: 80, z: -210 },
+  den: { x: -90, z: -280 },
+  meadow: { x: -20, z: -170 },
+  cameraPost: { x: 28, z: -140 },
+  shore: { x: 190, z: 14 },
+  westRidge: { x: -240, z: 0 },
+  forkJunction: { x: -20, z: 0 },   // where the shore branch leaves the trail
 };
 export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
-const TRAIL = [L.car, { x: -14, z: 128 }, { x: -30, z: 104 }, { x: -52, z: 86 }, L.lowerCamp];
+// #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite; one fork
+// at the junction north of the ridge runs east to the lake shore.
+const TRAIL = [L.car, { x: -28, z: 256 }, { x: -60, z: 208 }, { x: -104, z: 172 }, L.lowerCamp,
+  { x: -88, z: 128 }, { x: -66, z: 100 }, { x: -45, z: 77 }, { x: -34, z: 40 }, L.forkJunction,
+  { x: 8, z: -50 }, { x: 40, z: -110 }, { x: 62, z: -170 }, L.upperCamp];
+const FORK = [L.forkJunction, { x: 40, z: 6 }, { x: 100, z: 16 }, { x: 150, z: 18 }, L.shore];
+export const ORO_TRAILS = [TRAIL, FORK];
+const TRAILS = ORO_TRAILS;
+const onTrail = (x, z, w) => TRAILS.some((t) => distToPolyline(x, z, t) < w);
 // #337 The rocky bank: the first off-trail climb north of the lower campsite, a 5.5 m step of bare rock (slope 0.5, over
 // the injury threshold) up to a little shelf, so there is one known place to rush down and turn an ankle.
-export const ORO_BANK = { x: -60, foot: 61, top: 50, shelf: 44, back: 30, rise: 5.5, half: 10, edge: 6 };
+export const ORO_BANK = { x: -120, foot: 131, top: 120, shelf: 114, back: 100, rise: 5.5, half: 10, edge: 6 };   // #346 moved with the camp
 function bankHeight(x, z) {
   const B = ORO_BANK, dx = Math.abs(x - B.x);
   const sx = dx <= B.half ? 1 : Math.max(0, 1 - (dx - B.half) / B.edge);
@@ -49,7 +62,74 @@ function bankHeight(x, z) {
   return B.rise * sx * p;
 }
 const onBank = (x, z) => Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 2 && z < ORO_BANK.foot + 2 && z > ORO_BANK.back - 2;
-const STREAM = [{ x: 100, z: -170 }, { x: 92, z: -120 }, { x: 78, z: -80 }, { x: 82, z: -45 }, { x: 96, z: -22 }];
+const STREAM = [{ x: 200, z: -340 }, { x: 184, z: -240 }, { x: 156, z: -160 }, { x: 164, z: -90 }, { x: 192, z: -44 }];
+
+// #346 Cliff bands: greybox rock faces 6-10 m high along the ridges, unclimbable (solid colliders), with gaps the trail
+// and the Gouger's routes go through. Each: a polyline (x, z) and its gaps as [x0, x1] (or [z0, z1] for a north-south
+// band). The middle ridge's south face (trail gap + a second gap east), the north ridge's south face west of the meadow
+// (a gap between the meadow and the den), the face behind the upper campsite (the north ridge is open between the two
+// north bands: the second way through), and the west ridge's east face.
+const midCrest = (x) => 40 - 24 * Math.sin(x / 58);
+const along = (x0, x1, step, f) => { const pts = []; for (let x = x0; x <= x1 + 1e-6; x += step) pts.push({ x, z: f(x) }); return pts; };
+export const ORO_CLIFFS = [
+  { name: 'middle ridge cliffs', pts: along(-170, 70, 4, (x) => midCrest(x) + 20), gaps: [[-53, -37], [24, 38]], axis: 'x' },
+  { name: 'north ridge cliffs (west)', pts: along(-190, -30, 4, (x) => -220 + 4 * Math.sin(x / 21)), gaps: [[-100, -86]], axis: 'x' },   // the gap under the den
+  { name: 'cliffs behind the upper campsite', pts: along(30, 150, 4, (x) => -238 + 3 * Math.sin(x / 17)), gaps: [], axis: 'x' },
+  { name: 'west ridge cliffs', pts: along(-80, 90, 4, (z) => -205 + 5 * Math.sin(z / 23)).map((p) => ({ x: p.z, z: p.x })), gaps: [], axis: 'z' },
+];
+/** Cliff segments [{ a, b, cliff }] (gaps left out). */
+export function cliffSegments() {
+  const out = [];
+  for (const c of ORO_CLIFFS) for (let i = 1; i < c.pts.length; i++) {
+    const a = c.pts[i - 1], b = c.pts[i], m = c.axis === 'x' ? (a.x + b.x) / 2 : (a.z + b.z) / 2;
+    if (c.gaps.some(([g0, g1]) => m > g0 && m < g1)) continue;
+    out.push({ a, b, cliff: c });
+  }
+  return out;
+}
+const SEGS = cliffSegments();
+/** #346 Each cliff block: its box (centre, length along the band, height from foot, thickness, angle), an optional
+ *  ledge height (fraction of h), and its solid colliders (two per block, so a slanted block's AABBs stay thin). */
+export function cliffBlocks(heightAt = oroHeight) {
+  const rnd = mulberry32(346), out = [];
+  for (const { a, b } of SEGS) {
+    const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, len = Math.hypot(b.x - a.x, b.z - a.z) + 0.6, ang = Math.atan2(b.z - a.z, b.x - a.x);
+    const foot = Math.min(heightAt(a.x, a.z), heightAt(b.x, b.z), heightAt(x, z)) - 1.5;
+    const top = Math.max(heightAt(a.x, a.z), heightAt(b.x, b.z)) + 6 + rnd() * 4, h = top - foot, thick = 3 + rnd() * 1.5;
+    const alt = rnd() < 0.5, ledge = rnd() < 0.3 ? 0.45 + rnd() * 0.2 : 0;
+    const boxes = [0.25, 0.75].map((t) => {
+      const cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t;
+      const hx = Math.abs(Math.cos(ang)) * len / 4 + Math.abs(Math.sin(ang)) * thick / 2, hz = Math.abs(Math.sin(ang)) * len / 4 + Math.abs(Math.cos(ang)) * thick / 2;
+      return new THREE.Box3(new THREE.Vector3(cx - hx, Math.min(0, foot) - 1, cz - hz), new THREE.Vector3(cx + hx, top, cz + hz));
+    });
+    out.push({ x, z, len, ang, foot, h, thick, alt, ledge, boxes });
+  }
+  return out;
+}
+const BANDS = ORO_CLIFFS.map((c) => ({ c, x0: Math.min(...c.pts.map((p) => p.x)), x1: Math.max(...c.pts.map((p) => p.x)), z0: Math.min(...c.pts.map((p) => p.z)), z1: Math.max(...c.pts.map((p) => p.z)), segs: SEGS.filter((s) => s.cliff === c) }));
+/** Distance to the nearest cliff face (Infinity beyond `r` - a quick bounding-box reject keeps heightAt cheap). */
+function cliffDist(x, z, r = 12) {
+  let d = Infinity;
+  for (const B of BANDS) {
+    if (x < B.x0 - r || x > B.x1 + r || z < B.z0 - r || z > B.z1 + r) continue;
+    for (const { a, b } of B.segs) {
+      if (Math.abs(x - a.x) > r + 5 && Math.abs(x - b.x) > r + 5 && B.c.axis === 'x') continue;
+      if (Math.abs(z - a.z) > r + 5 && Math.abs(z - b.z) > r + 5 && B.c.axis === 'z') continue;
+      d = Math.min(d, distToPolyline(x, z, [a, b]));
+    }
+  }
+  return d;
+}
+const nearCliff = (x, z, r) => cliffDist(x, z, r) < r;
+// heightAt reads the cliff distance a lot (the knoll easing): a 2 m table of it, clamped at 30 m, built on first use.
+let CALM = null;
+const CALM_STEP = 2, CALM_N = Math.ceil((ORO.half * 2) / CALM_STEP) + 1;
+function cliffDistSmooth(x, z) {
+  if (!CALM) { CALM = new Float32Array(CALM_N * CALM_N); for (let j = 0; j < CALM_N; j++) for (let i = 0; i < CALM_N; i++) CALM[j * CALM_N + i] = Math.min(30, cliffDist(-ORO.half + i * CALM_STEP, -ORO.half + j * CALM_STEP, 30)); }
+  const fx = Math.max(0, Math.min(CALM_N - 1.001, (x + ORO.half) / CALM_STEP)), fz = Math.max(0, Math.min(CALM_N - 1.001, (z + ORO.half) / CALM_STEP));
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * CALM_N + i;
+  return (CALM[k] * (1 - u) + CALM[k + 1] * u) * (1 - v) + (CALM[k + CALM_N] * (1 - u) + CALM[k + CALM_N + 1] * u) * v;
+}
 
 // Each spot kept level (radius, flat to ground height there): car park at 0.
 const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5]];
@@ -58,20 +138,27 @@ const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L
 function rawHeight(x, z) {
   const H = ORO.hillHeight;
   let h = 0;
-  h += H * 0.8 * Math.exp(-(((z + 125) / 32) ** 2)) * (0.75 + 0.25 * Math.sin(x / 37));       // north ridge
-  h += H * 0.55 * Math.exp(-(((z - 20 + 12 * Math.sin(x / 29)) / 26) ** 2));                  // middle ridge
-  h += H * 0.45 * Math.exp(-((((x + 120) / 30) ** 2) + ((z / 70) ** 2)));                     // west ridge
-  h += 2.2 * Math.sin(x / 23 + 1.3) * Math.cos(z / 19 - 0.4) + 1.4 * Math.sin((x + z) / 13);    // knolls
+  h += H * 0.8 * Math.exp(-(((z + 250) / 64) ** 2)) * (0.75 + 0.25 * Math.sin(x / 74));       // north ridge
+  h += H * 0.55 * Math.exp(-(((z - midCrest(x)) / 52) ** 2));                                 // middle ridge
+  h += H * 0.45 * Math.exp(-((((x + 240) / 60) ** 2) + ((z / 140) ** 2)));                    // west ridge
+  // #346 the knolls are damped near the cliffs, so a cliff's foot is a plain walkable slope (never sprain-steep)
+  const calm = 1 - 0.7 * Math.max(0, Math.min(1, 1 - (cliffDistSmooth(x, z) - 3) / 26));   // eased over 26 m so the easing adds no slope of its own
+  h += calm * (2.2 * Math.sin(x / 23 + 1.3) * Math.cos(z / 19 - 0.4) + 1.4 * Math.sin((x + z) / 13));    // knolls
+  h += calm * 3 * Math.sin(x / 47 + 0.6) * Math.cos(z / 41 + 1.1);                                        // #346 broad swells
   const lk = ORO.lake, d = Math.hypot(x - lk.x, z - lk.z);
-  const toLake = Math.max(0, Math.min(1, (d - lk.r) / 40));                                      // shore slope
+  const toLake = Math.max(0, Math.min(1, (d - lk.r) / 60));                                      // shore slope
   return h * toLake + (1 - toLake) * lk.level;
 }
 
+let FLAT_H = null;
 export function oroHeight(x, z) {
   let h = rawHeight(x, z);
-  for (const [p, r, level] of FLAT) {
-    const d = Math.hypot(x - p.x, z - p.z), k = Math.max(0, Math.min(1, (d - r) / (r * 0.8)));
-    const target = level ?? rawHeight(p.x, p.z);
+  FLAT_H ??= FLAT.map(([p, , level]) => level ?? rawHeight(p.x, p.z));   // (each spot's level, worked out once)
+  for (let f = 0; f < FLAT.length; f++) {
+    const [p, r] = FLAT[f], d = Math.hypot(x - p.x, z - p.z);
+    if (d >= r * 1.8) continue;
+    const k = Math.max(0, Math.min(1, (d - r) / (r * 0.8)));
+    const target = FLAT_H[f];
     h = target + (h - target) * k;
   }
   return h + bankHeight(x, z);   // #337
@@ -87,7 +174,7 @@ export function buildOroMedonteMap(scene) {
   const solid = (x0, z0, x1, z1, top) => colliders.push(new THREE.Box3(new THREE.Vector3(x0, Math.min(0, heightAt((x0 + x1) / 2, (z0 + z1) / 2)) - 1, z0), new THREE.Vector3(x1, top, z1)));
 
   // --- Ground: one low-poly sheet, flat-shaded, coloured by height and slope from the palette ---
-  const seg = 180;
+  const seg = 300;   // #346 a 720 m sheet: ~2.4 m cells
   const geo = new THREE.PlaneGeometry(H * 2, H * 2, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5);
@@ -96,9 +183,10 @@ export function buildOroMedonteMap(scene) {
     pos.setY(i, y);
     const slope = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
     const lk = Math.hypot(x - ORO.lake.x, z - ORO.lake.z) - ORO.lake.r;
-    const onTrail = distToPolyline(x, z, TRAIL) < 2.2;
+    const tread = onTrail(x, z, 2.2);
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
-    c.set(lk < 4 ? sand : onTrail ? dirt : slope > 0.45 || bankFace ? rock : grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3]);
+    const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
+    c.set(lk < 4 ? sand : tread ? dirt : slope > 0.45 || bankFace || scree ? rock : grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3]);
     col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -127,14 +215,14 @@ export function buildOroMedonteMap(scene) {
   }
 
   // --- Trees: mixed pine and bare hardwood, dense off-trail; young pines fill the understory ----
-  const clear = (x, z) => distToPolyline(x, z, TRAIL) < 3.5 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2)
+  const clear = (x, z) => onTrail(x, z, 3.5) || nearCliff(x, z, 3.5) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2)
     || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 3 || distToPolyline(x, z, STREAM) < 3
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22 || onBank(x, z);   // #337 the bank stays bare rock
   const kit = new ForestKit(2002);
   const pineKeys = kit.variants('pine'), youngKeys = kit.variants('youngPine');
   const rnd = (a, b) => a + rng() * (b - a);
   let trees = 0;
-  const SP = 5.6;
+  const SP = 7;   // #346 a bigger map: a little sparser (still dense off-trail), so the tree and collider counts stay sane
   for (let gx = -H + 4; gx < H - 4; gx += SP) for (let gz = -H + 4; gz < H - 4; gz += SP) {
     const x = gx + (rng() - 0.5) * SP * 0.85, z = gz + (rng() - 0.5) * SP * 0.85;
     if (clear(x, z)) continue;
@@ -149,23 +237,23 @@ export function buildOroMedonteMap(scene) {
     solid(x - r, z - r, x + r, z + r, y + h);
     trees++;
   }
-  for (let i = 0, n = 0; i < 4000 && n < 700; i++) {
+  for (let i = 0, n = 0; i < 12000 && n < 1800; i++) {
     const x = rnd(-H + 4, H - 4), z = rnd(-H + 4, H - 4);
     if (clear(x, z)) continue;
     const y = heightAt(x, z);
     kit.add(youngKeys[Math.floor(rng() * youngKeys.length)], x, y, z, rng() * 6.28, rnd(2.4, 5.5));
     n++;
   }
-  for (let i = 0, n = 0; i < 9000 && n < 2200; i++) {
+  for (let i = 0, n = 0; i < 24000 && n < 6000; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
-    if (distToPolyline(x, z, TRAIL) < 1.6 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r) continue;
+    if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r) continue;
     const inMeadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22;
     const key = inMeadow ? (rng() < 0.7 ? 'grass:1' : 'grass:0') : rng() < 0.5 ? 'fern:0' : rng() < 0.5 ? 'bush:0' : 'grass:0';
     kit.add(key, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.5));
     n++;
   }
   // Boulders on the steep ridges (the den is a rock overhang under the north ridge).
-  for (let i = 0, n = 0; i < 3000 && n < 90; i++) {
+  for (let i = 0, n = 0; i < 8000 && n < 160; i++) {
     const x = rnd(-H + 6, H - 6), z = rnd(-H + 6, H - 6);
     if (clear(x, z)) continue;
     const slope = Math.abs(heightAt(x + 1, z) - heightAt(x - 1, z)) + Math.abs(heightAt(x, z + 1) - heightAt(x, z - 1));
@@ -176,6 +264,23 @@ export function buildOroMedonteMap(scene) {
     n++;
   }
   kit.build(scene);
+
+  // --- #346 Cliff bands: blocky rock faces on the ridges, a ledge now and then, solid from foot to top ----------------
+  {
+    const rockMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true });
+    const rockA = rockMat(ramp('rock', 2)), rockB = rockMat(ramp('rock', 3));
+    const group = new THREE.Group(); group.name = 'oro-cliffs';
+    for (const c of cliffBlocks()) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(c.len, c.h, c.thick), c.alt ? rockB : rockA);
+      m.position.set(c.x, c.foot + c.h / 2, c.z); m.rotation.y = -c.ang; m.castShadow = m.receiveShadow = true; group.add(m);
+      if (c.ledge) {   // a ledge part way up (out of reach)
+        const l = new THREE.Mesh(new THREE.BoxGeometry(c.len * 0.8, 0.6, c.thick + 1.6), rockB);
+        l.position.set(c.x, c.foot + c.h * c.ledge, c.z); l.rotation.y = -c.ang; l.castShadow = l.receiveShadow = true; group.add(l);
+      }
+      colliders.push(...c.boxes);
+    }
+    scene.add(group);
+  }
 
   // --- Landmarks -------------------------------------------------------------------------------
   const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true });
@@ -205,7 +310,7 @@ export function buildOroMedonteMap(scene) {
   at(new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 0.6, 8), mat(ramp('rock', 4))), L.shore.x, L.shore.z, 0.2).name = 'shore-slab';
 
   const places = Object.entries(ORO_PLACES).map(([id, name]) => ({ id, name, ...L[id] }));
-  const signs = buildTrailSigns(scene, colliders, { trails: [TRAIL], places: places.filter((p) => p.id === 'car' || p.id === 'lowerCamp'), home: 'car', heightAt });
+  const signs = buildTrailSigns(scene, colliders, { trails: TRAILS, places: places.filter((p) => ['car', 'lowerCamp', 'upperCamp', 'shore'].includes(p.id)), home: 'car', heightAt });
 
   const lk = ORO.lake;
   const surfaceAt = (x, z, y = heightAt(x, z)) => {
@@ -220,7 +325,7 @@ export function buildOroMedonteMap(scene) {
   const slopeAt = (x, z) => Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) / 1.6;
 
   return {
-    colliders, bounds: H, signs, places, trails: [TRAIL], creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
+    colliders, bounds: H, signs, places, trails: TRAILS, cliffs: ORO_CLIFFS, creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, slopeAt, heightAt, trees, slopeEffort: true,
     keepClear: (x, z) => clear(x, z),
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
@@ -232,7 +337,7 @@ export function buildOroMedonteMap(scene) {
     campsites: [{ ...L.lowerCamp, r: 4, name: 'campfire (lower campsite)' }, { ...L.upperCamp, r: 4, name: 'campfire (upper campsite)' }],
     spawnZones: {
       gouger: [{ name: 'the rock den', x: L.den.x, z: L.den.z + 5, r: 6 }, { name: 'the feeding meadow', x: L.meadow.x, z: L.meadow.z, r: 12 }],
-      clues: [{ name: 'the middle ridge', x: -30, z: 25, r: 10 }, { name: 'above the lower campsite', x: -60, z: 40, r: 8 }],
+      clues: [{ name: 'the middle ridge', x: -60, z: 50, r: 10 }, { name: 'above the lower campsite', x: -120, z: 80, r: 8 }],
     },
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
