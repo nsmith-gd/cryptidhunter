@@ -29,6 +29,14 @@ const WALLS = [
   { name: 'living-doorway-trim', at: [3.7, -2.4], look: [3.7, 1.2, -3.7] },
   { name: 'living-shared-wall', at: [3.4, 0.0], look: [1.8, 0.8, 0.0] },
   { name: 'kitchen-wall', at: [4.9, -2.9], look: [6.6, 1.1, -3.4] },
+  // the step 2 fixtures and step 4 dressing, close up
+  { name: 'kitchen-counter', at: [5.0, -1.7], look: [6.3, 0.95, -1.7] },
+  { name: 'bookshelf', at: [5.15, -1.9], look: [5.15, 0.95, -3.6] },
+  { name: 'floor-lamp-and-poster', at: [4.6, -0.4], look: [6.4, 1.3, 0.2] },
+  { name: 'lake-print-over-tv', at: [3.9, -1.3], look: [1.8, 1.4, -1.3] },
+  { name: 'plant-and-snapshot', at: [4.6, -0.6], look: [3.9, 0.9, 1.1] },
+  { name: 'hall-night-light', at: [0.3, -4.9], look: [0.3, 0.35, -3.7] },
+  { name: 'board-kicker-can', at: [-0.75, -1.6], look: [-0.75, 2.3, 0.75] },
 ];
 for (const w of WALLS) {
   await page.evaluate((w) => { const a = window.__apt; a.CAMS[99] = { name: w.name, at: w.at, look: w.look }; a.setCam(99); delete a.CAMS[99]; }, w);

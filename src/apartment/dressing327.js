@@ -157,8 +157,8 @@ export function buildDressing(room, { layout: L }) {
     mug(-0.05, 0.42, mugs[0], 0.8);
     // The cutting board between the hob and the sink: end-grain pine, a loaf on it, a knife.
     { const [x, z] = at(0.3, 0.35); box(0.36, 0.022, 0.26, tiled('oak'), x, top + 0.011, z, { ry: Math.PI / 2 + 0.08, b: 0.006 });
-      box(0.11, 0.09, 0.2, mat(P.furTip.hex), x + 0.03, top + 0.067, z - 0.04, { ry: 0.1, b: 0.03 });   // the loaf
-      box(0.1, 0.07, 0.03, mat('#d0b098'), x + 0.03, top + 0.057, z + 0.075, { ry: 0.1, b: 0.012 });  // a cut slice
+      box(0.11, 0.09, 0.2, mat('#6a4428'), x + 0.03, top + 0.067, z - 0.04, { ry: 0.1, b: 0.03 });   // the loaf
+      box(0.1, 0.07, 0.03, mat('#a08868'), x + 0.03, top + 0.057, z + 0.075, { ry: 0.1, b: 0.012 });  // a cut slice
       box(0.2, 0.006, 0.025, steel, x - 0.06, top + 0.026, z + 0.1, { ry: -0.5, b: 0.002 }); box(0.09, 0.016, 0.02, mat(P.nightFloor.hex), x - 0.16, top + 0.03, z + 0.15, { ry: -0.5, b: 0.004 }); }
     // The dish rack by the window end: a wire basket, three plates on edge, two mugs upside down on the drip tray.
     { const [x, z] = at(1.2, 0.3), wire = mat(P.lavenderAppliance.hex);

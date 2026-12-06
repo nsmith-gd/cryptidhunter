@@ -117,7 +117,7 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   const hallPt = byName(room, 'door:hall');
   const hallSpot = spot(P.sodiumMid.hex, 1.3, 50, 0.2); hallSpot.name = 'door:hall-spot';
   if (hallPt) {
-    hallPt.distance = 0.9;   // #327 the night-light's own glow on the wall round it
+    hallPt.distance = 0.55;   // #327 the night-light's own small glow on the wall round it
     hallSpot.position.set(APARTMENT.layout.doorX, 0.04, B.z0 - 0.02);   // #327 the night-light's spill, through the doorway
     hallSpot.target.position.set(APARTMENT.layout.doorX, 0, B.z0 + 0.9);
     room.add(hallSpot, hallSpot.target);
@@ -164,7 +164,7 @@ export function setupRoomLighting(room, { hemi = null, preset = 'night' } = {}) 
   def('floorLamp', [byName(room, 'living:floor-lamp'), byName(room, 'living:floor-lamp-glow')]); def('strip', [byName(room, 'kitchen:under-cabinet'), byName(room, 'kitchen:under-cabinet-fill')]);   // #327
   const tvScreen = byName(room, 'living:tv-screen'), tvScreenOn = tvScreen?.material.color.clone();
   // Secondary lights follow their family's slider at a fixed share.
-  const share = new Map([[spill, 0.06], [glow, 0.35], [hallPt, 0.3], [L.sky, 0.4], [hemi, 1],
+  const share = new Map([[spill, 0.06], [glow, 0.35], [hallPt, 0.12], [L.sky, 0.4], [hemi, 1],
     [byName(room, 'living:floor-lamp-glow'), 0.12], [livingSky, 0.4], [byName(room, 'kitchen:under-cabinet-fill'), 0.15]]);   // #327
 
   const glows = new Map(Object.values(GLOWS).flat().map((n) => [n, byName(room, n)]));   // #327
