@@ -66,6 +66,7 @@ import { Journal } from './journal/journal.js';
 import { ClueFinder } from './journal/clueFinder.js';
 import { JournalUI } from './journal/journalUI.js';
 import { TrailReader } from './clues/trailReader.js';
+import { TrackReader } from './clues/trackReading.js';
 import { Mothman, MOTHMAN } from './cryptids/mothman.js';
 import { Chupacabra, CHUPA } from './cryptids/chupacabra.js';
 import { BatteryPickups } from './pickups.js';
@@ -436,6 +437,13 @@ const journal = new Journal();
 const clueFinder = new ClueFinder(camera, clues, journal, input);
 // Examining a clue also says how fresh it is and which way the cryptid went (compass at top).
 const trailReader = new TrailReader({ clues, clueTrails, journal, player });
+// #344 Predictive track reading (Oro-Medonte): each sign you examine is read against the last one you found; a faint
+// line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
+const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt }) : null;
+if (trackReader) {
+  trailReader.reading = (clue) => trackReader.read(clue).hint;
+  trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
+}
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
 const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
@@ -1029,6 +1037,7 @@ function present(dt) {
   atmosphere?.update(dt);
   cine?.update(dt);
   trailReader.update(dt);
+  trackReader?.update(dt);
   drawFrame();
 }
 const sim = new FixedStepLoop({ simulate, present,
@@ -1081,7 +1090,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, input, scene, camera, renderer, overlay };
+window.__game = { tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

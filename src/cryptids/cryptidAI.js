@@ -328,6 +328,9 @@ export class CryptidAI {
 
   tickRoam(dt) {
     if (this.agent.hasPath) return;
+    // #344 A contour walker goes on in short legs (so it really follows the level line round the knolls) and only stops
+    // to graze every few legs.
+    if (this.profile.roamStyle === 'contour' && this.profile.contourLegsPerPause && this.pauseLeft <= 0 && (this.legs = (this.legs ?? 0) + 1) % this.profile.contourLegsPerPause) { this.pickRoamPoint(); return; }
     if (this.pauseLeft > 0) { this.pauseLeft -= dt; if (this.pauseLeft <= 0) this.pickRoamPoint(); return; }
     const [lo, hi] = this.profile.roamPause;
     this.pauseLeft = lo + this.rand() * (hi - lo);
@@ -537,7 +540,7 @@ export class CryptidAI {
   pickRoamPoint() {
     // roamStyle 'directional': keeps travelling the same general way (a route, a contour line)
     // instead of milling about its home; it turns back only when the way ahead is blocked.
-    if (this.profile.roamStyle === 'contour' && this.contourStep(this.profile.roamRadius * 0.5)) return;
+    if (this.profile.roamStyle === 'contour' && this.contourStep(this.profile.contourLeg ?? this.profile.roamRadius * 0.5)) return;
     if (this.profile.roamStyle === 'directional') {
       const step = this.profile.roamRadius * 0.6;
       for (let i = 0; i < 8; i++) {

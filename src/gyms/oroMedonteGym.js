@@ -3,6 +3,7 @@
 // the Gouger put at the meadow. A side panel shows the live numbers and drives the tunables:
 //   slope (SLOPE in player.js), thirst (HYDRATION), injury (TERRAIN_INJURY), the Gouger (its profile, copied so it can be
 //   tuned live) and the dusk clock (paused, 1x, 10x, 60x). Teleports to the named places; 'Startle Gouger'; F9 reloads.
+// #344 Track reading: 'Cone vs true route' (the real route beside your cone, and the share of it the cone holds), cone sliders.
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
@@ -12,6 +13,8 @@ import { TERRAIN_INJURY } from '../survival/terrainInjury.js';
 import { ORO_BANK } from '../maps/oroMedonte.js';
 import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
+import { READING, coneContains } from '../clues/trackReading.js';
+import { nearestIndex } from '../clues/trailHint.js';
 
 const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
 const L = map.landmarks, H = map.heightAt;
@@ -29,7 +32,7 @@ if (gouger) {
   const cl = gouger.profile.clues;   // #343 the sign specs too, so the density sliders write them live
   gouger.profile = { ...gouger.profile, stalk: { ...gouger.profile.stalk },
     clues: { ...cl, footprint: { ...cl.footprint }, hair: { ...cl.hair, every: [...cl.hair.every] }, scat: { ...cl.scat, every: [...cl.scat.every] }, graze: { ...cl.graze } } };
-  const at = (x, z) => { gouger.agent.x = x; gouger.agent.z = z; gouger.agent.stop(); gouger.home = { x, z }; gouger.contourY = groundAt(x, z); gouger.perception?.reset?.(); gouger.enterRoam?.('gym: at the meadow'); };
+  const at = (x, z) => { gouger.agent.x = x; gouger.agent.z = z; gouger.agent.stop(); gouger.home = { x, z }; gouger.home0 = { x, z }; gouger.contourY = groundAt(x, z); gouger.perception?.reset?.(); gouger.enterRoam?.('gym: at the meadow'); };
   // #343 With lead signs its route (and its sign trail) runs from the hiking trail to its bed: leave it there.
   if (!G.levelFlow?.leadPlan) at(L.meadow.x, L.meadow.z);
   G.gymGouger = { at };
@@ -92,12 +95,22 @@ const SIGN_SLIDERS = C343 ? [
   ['Sign lasts (min)', life, 'v', 1, 40, 0.5],
 ] : [];
 SLIDERS.push(...SIGN_SLIDERS);
+// #344 the predictive cone (applies to the next sign you read).
+const CONE_SLIDERS = [
+  ['Cone length (m)', READING, 'coneLength', 8, 50, 1],
+  ['Cone far width (m)', READING, 'endWidth', 2, 25, 0.5],
+  ['Cone bend (rad/m)', READING, 'bend', 0, 0.8, 0.01],
+  ['Full bend at slope', READING, 'fullBendSlope', 0.03, 0.5, 0.01],
+];
+SLIDERS.push(...CONE_SLIDERS);
 panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 · F9 reset</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked.</div>
+<h3>TRACK READING (#344)</h3><button id="og-fit">Cone vs true route</button>
+<div class="hint">E on two signs in a row: a line back to the last one and a cone ahead, read from the signs alone. This shows the real route beside it and how much of its next stretch the cone holds.</div>
 <h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
 <h3>TUNING</h3>${SLIDERS.map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
@@ -117,10 +130,11 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
   if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); teleport('car'); }
   if (b.id === 'og-lead') goToLead();
+  if (b.id === 'og-fit') { signs.fit = !signs.fit; if (G.trackReader) { G.trackReader.overlay = signs.fit; for (const r of G.trackReader.readings) r.mesh.traverse((m) => { if (m.material) { m.material.depthTest = !signs.fit; m.renderOrder = signs.fit ? 12 : 0; } }); } b.classList.toggle('on', signs.fit); signs.route = signs.fit || signs.route; panel.querySelector('#og-route').classList.toggle('on', signs.route); showRoute(); }
   b.blur();
 });
 // ---- #343 the sign trail ---------------------------------------------------------------------------------------
-const signs = { route: false, rerolls: 0, found: 0, next: 0 };
+const signs = { route: false, rerolls: 0, found: 0, next: 0, fit: false };
 G.journal.on((ev, entry) => { if (ev === 'record' && G.clues.clues.find((c) => c.id === entry.clueId)?.cryptidId === 'gouger') signs.found++; });
 const gTrail = () => gouger && G.clueTrails.trailFor(gouger);
 function refreshRings() {   // levelFlow's debug rings include the leads: rebuild them for the new spots
@@ -136,6 +150,21 @@ function goToLead() {   // stand on the trail 4 m short of the next lead, lookin
   player.pitch = -Math.atan2(H(x, z) + 1.6 - (c.y ?? H(c.x, c.z)), Math.hypot(c.x - x, c.z - z));   // looking at the sign itself
 }
 G.gym343 = { signs, showRoute, goToLead, SIGN_SLIDERS };
+/** #344 (gym only) How well the newest reading's cone holds the real route over its length: share of the route inside. */
+export function coneFit(reading, path, cfg = READING) {
+  if (!reading?.centre || !path?.length) return null;
+  const i = nearestIndex(path, reading.at.x, reading.at.z), p = path[i];
+  if (Math.hypot(p.x - reading.at.x, p.z - reading.at.z) > 3) return { onRoute: false };
+  const j = Math.min(path.length - 1, i + 8), k = Math.max(0, i - 8);
+  const fwd = (path[j].x - path[k].x) * reading.dir.x + (path[j].z - path[k].z) * reading.dir.z >= 0 ? 1 : -1;
+  let inside = 0, n = 0, metres = 0;
+  for (let q = i; q + fwd >= 0 && q + fwd < path.length && metres < cfg.coneLength; q += fwd) {
+    const a = path[q], b = path[q + fwd]; metres += Math.hypot(b.x - a.x, b.z - a.z);
+    n++; if (coneContains(reading, b.x, b.z, cfg)) inside++;
+  }
+  return { onRoute: true, inside: n ? inside / n : 0, metres: Math.round(metres), toward: fwd > 0 ? 'newer' : 'older' };
+}
+G.gym344 = { coneFit, CONE_SLIDERS };
 addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); location.reload(); } });
 
 // ---- readouts --------------------------------------------------------------------------------------------------
@@ -166,6 +195,8 @@ function readouts() {
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
     ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
+    ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
+      return `${r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, READING.lostAfter - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
   ];

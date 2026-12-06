@@ -119,6 +119,7 @@ export class LevelFlow {
     c.agent.stop();
     c.agent.speed = profile.roamSpeed;
     c.home = { x: c.agent.x, z: c.agent.z };
+    c.home0 = { ...c.home };   // #344 its range is round its bed, not where its walk began (else it heads straight back)
     c.enterRoam?.('bedded down');
     this.preroll = { from: waypoints[0], to: { x: c.agent.x, z: c.agent.z }, metres: Math.round(metres), seconds: Math.round(t), clues: clues.clues.length - before, unstuck: stuck };
     return c;
