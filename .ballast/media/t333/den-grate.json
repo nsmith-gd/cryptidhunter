@@ -1,0 +1,104 @@
+{
+  "spot": {
+    "x": -46.6,
+    "z": 11.1
+  },
+  "phases": [
+    {
+      "phase": "burst",
+      "t": 0.02,
+      "grate": "nest",
+      "sink": 1.25
+    },
+    {
+      "phase": "up",
+      "t": 0.32,
+      "grate": "nest",
+      "sink": 0.23
+    },
+    {
+      "phase": "duck",
+      "t": 1.12,
+      "grate": "nest",
+      "sink": 0.23
+    },
+    {
+      "phase": "wait",
+      "t": 1.47,
+      "grate": "nest",
+      "sink": 1.25
+    },
+    {
+      "phase": "rise",
+      "t": 10.65,
+      "grate": "nest",
+      "sink": 1.25
+    },
+    {
+      "phase": "hold",
+      "t": 11.65,
+      "grate": "nest",
+      "sink": 0.5
+    },
+    {
+      "phase": "down",
+      "t": 15.67,
+      "grate": "nest",
+      "sink": 0.5
+    }
+  ],
+  "hold": {
+    "grate": "nest",
+    "sink": 0.5,
+    "y": -0.5,
+    "visible": true,
+    "glow": 2.4
+  },
+  "photo": {
+    "result": "HIT",
+    "reason": "in frame",
+    "Q": 81,
+    "diagnostic": true,
+    "light": 1,
+    "problems": []
+  },
+  "ev": [
+    {
+      "type": "creature-grate-pop",
+      "grate": "nest"
+    },
+    {
+      "type": "creature-grate-open",
+      "grate": "nest"
+    },
+    {
+      "type": "creature-grate-duck",
+      "grate": "nest"
+    },
+    {
+      "type": "creature-grate-open",
+      "grate": "nest"
+    },
+    {
+      "type": "creature-grate-hold",
+      "grate": "nest"
+    },
+    {
+      "type": "creature-showing",
+      "how": "half out of a drain grate",
+      "window": 1,
+      "guaranteed": true,
+      "sinceReveal": 20.2
+    },
+    {
+      "type": "creature-cue"
+    },
+    {
+      "type": "creature-grate-duck",
+      "grate": "nest"
+    }
+  ],
+  "state": "den",
+  "windows": 1,
+  "notes": "FIELD NOTES\nPlaces I've found:\n · the pump room: 25 m W\nClues:\n· It uses the drains. Near a grate, be ready with the camera.\nCash: $225 · trip cost $25 (attempt G01-A1)\nKit: Everyday jacket, Walking shoes, Dry clothes, 12 L pack, Packed lunch, Flashlight, Camera, Sketchbook, Sample pouch\nThe stair I came down is still open behind me."
+}

@@ -1,0 +1,94 @@
+{
+  "spot": {
+    "x": 50.8,
+    "z": -27.1
+  },
+  "phases": [
+    {
+      "phase": "burst",
+      "t": 0.02,
+      "grate": "east-den",
+      "sink": 1.25
+    },
+    {
+      "phase": "up",
+      "t": 0.32,
+      "grate": "east-den",
+      "sink": 0.23
+    },
+    {
+      "phase": "duck",
+      "t": 1.12,
+      "grate": "east-den",
+      "sink": 0.23
+    },
+    {
+      "phase": "wait",
+      "t": 1.47,
+      "grate": "east-den",
+      "sink": 1.25
+    },
+    {
+      "phase": "rise",
+      "t": 6.83,
+      "grate": "east-den",
+      "sink": 1.25
+    },
+    {
+      "phase": "hold",
+      "t": 7.83,
+      "grate": "east-den",
+      "sink": 0.5
+    }
+  ],
+  "hold": {
+    "grate": "east-den",
+    "sink": 0.5,
+    "y": -0.5,
+    "visible": true,
+    "glow": 2.4
+  },
+  "photo": null,
+  "ev": [
+    {
+      "type": "creature-grate-pop",
+      "grate": "east-den"
+    },
+    {
+      "type": "creature-grate-open",
+      "grate": "east-den"
+    },
+    {
+      "type": "creature-grate-duck",
+      "grate": "east-den"
+    },
+    {
+      "type": "creature-grate-open",
+      "grate": "east-den"
+    },
+    {
+      "type": "creature-grate-hold",
+      "grate": "east-den"
+    },
+    {
+      "type": "creature-showing",
+      "how": "half out of a drain grate",
+      "window": 2,
+      "guaranteed": true,
+      "sinceReveal": 59.1
+    },
+    {
+      "type": "creature-cue"
+    },
+    {
+      "type": "creature-flinch",
+      "during": "grate hold"
+    },
+    {
+      "type": "creature-watching"
+    }
+  ],
+  "state": "flinch",
+  "windows": 2,
+  "notes": "FIELD NOTES\nPlaces I've found:\n · the pump room: 124 m W\nClues:\n· It uses the drains. Near a grate, be ready with the camera.\nCash: $225 · trip cost $25 (attempt G01-A1)\nKit: Everyday jacket, Walking shoes, Dry clothes, 12 L pack, Packed lunch, Flashlight, Camera, Sketchbook, Sample pouch\nThe stair I came down is still open behind me."
+}
