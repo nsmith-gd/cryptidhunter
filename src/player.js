@@ -65,7 +65,7 @@ export function slopeSpeed(grade) {
   return Math.max(SLOPE.minSpeed, 1 - loss);
 }
 
-// First-person controller: WASD, mouse look, sprint (Shift), crouch (Ctrl/C).
+// First-person controller: WASD, mouse look, sprint (Shift), crouch (C).
 // Body is an axis-aligned box (feet at position.y) resolved per-axis against AABB colliders.
 export class Player {
   constructor(camera, input, colliders) {
@@ -115,8 +115,9 @@ export class Player {
     this.yaw -= dx * sens;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens * (this.invertY ? -1 : 1), -PLAYER.maxPitch, PLAYER.maxPitch);
 
-    // Crouch: held. Standing up is blocked if something is overhead.
-    const wantCrouch = inp.down('ControlLeft', 'ControlRight', 'KeyC');
+    // Crouch: C, held. Standing up is blocked if something is overhead. #341 not Ctrl: Ctrl+W (crouch-walking forward)
+    // closes the browser tab and loses the hunt.
+    const wantCrouch = inp.down('KeyC');
     if (wantCrouch) {
       this.crouching = true;
     } else if (this.crouching && this.canStand()) {

@@ -30,7 +30,8 @@ export class Fear {
    * (cabin, tent). screenSway: share of the shake shown on screen (0 for VR).
    * scene: scanned for lamps (PointLights).
    */
-  constructor({ scene, player, flashlight, camera, getThreats, safeZone, safeZones = [], screenSway = FEAR.screenSway }) {
+  constructor({ scene, player, flashlight, camera, getThreats, safeZone, safeZones = [], screenSway = FEAR.screenSway, daylit = () => false }) {
+    this.daylit = daylit;         // #341 a daylight trip before dusk: no torch is no darkness
     this.safeZones = safeZones;
     this.screenSway = screenSway;
     this.scene = scene;
@@ -110,7 +111,7 @@ export class Fear {
     }
 
     const lamp = this.lampLight(), torch = this.torchOn(), safe = this.inSafeZone();
-    const dark = !torch && lamp < 0.3 && !safe; // inside a tent/cabin/van the dark isn't frightening
+    const dark = !torch && lamp < 0.3 && !safe && !this.daylit(); // inside a tent/cabin/van the dark isn't frightening
     // Dread (#114) makes fear build faster as the night wears on (dreadMul 1 .. 1.8).
     const dm = this.dreadMul ?? 1;
     if (dark) { rate += FEAR.darkRise * dm; reasons.push('dark'); }

@@ -235,6 +235,8 @@ export function buildOroMedonteMap(scene) {
       clues: [{ name: 'the middle ridge', x: -30, z: 25, r: 10 }, { name: 'above the lower campsite', x: -60, z: 40, r: 8 }],
     },
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
+    // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
+    leadSigns: { cryptid: 'gouger', trail: TRAIL },
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade() },

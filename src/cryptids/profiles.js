@@ -140,9 +140,15 @@ export const GOUGER = makeProfile({
   traits: Object.freeze({ fear: 0.85, curiosity: 0.35, aggression: 0, territoriality: 0, alertness: 0.8, habituation: 0.3 }),
   actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'display', 'flee', 'return']),
   behavior: { onDetect: 'flee', observeAt: 0.25, observeTime: 2.5, lookAround: 3, investigateSpeed: 0.9 },
+  // #343 Its sign is the level's main thread, so it is tutorial-sized and steady: a lopsided pair of cloven prints every
+  // stride (the uphill one 40% shorter), a tuft of pale hair every ~15 m, droppings every ~30 m and flattened grass
+  // wherever it stood to graze. It all lasts 20 minutes (life, s) before it has faded away.
   clues: Object.freeze({
-    footprint: Object.freeze({ length: 0.13, width: 0.09, stride: 0.75, uneven: 0.7 }),   // small cloven prints, the short-legged side 30% shorter
-    hair: Object.freeze({ every: [14, 24], color: 0x8a7a5e }),
+    footprint: Object.freeze({ length: 0.2, width: 0.13, stride: 1.0, uneven: 0.6, pair: true }),
+    hair: Object.freeze({ every: [13, 17], color: 0xcbb68c, size: 1.8 }),
+    scat: Object.freeze({ every: [27, 33], size: 1.15 }),
+    graze: Object.freeze({ still: 2.5, gap: 5, radius: 0.7 }),
+    life: 1200,
   }),
 });
 

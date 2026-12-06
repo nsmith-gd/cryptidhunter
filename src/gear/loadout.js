@@ -95,7 +95,10 @@ export class Loadout {
   /**
    * owned: { itemId: count } from base camp. slots: itemIds (up to 4). gear: live systems.
    */
-  constructor({ owned, slots, pack = [], water = 2, gear, input, player = null, scene = null, getFood = () => ({}) }) {
+  constructor({ owned, slots, pack = [], water = 2, gear, input, player = null, scene = null, getFood = () => ({}), cameraSlot = false }) {
+    // #341 cameraSlot (Level 2): the camera has its own quick slot (0, before 1-4) and the trip starts with it selected,
+    // so a left-click with the camera lowered takes nothing out of the pack; bait comes out only with bait selected.
+    this.cameraSlot = cameraSlot;
     this.owned = owned;
     this.gear = gear;
     this.input = input;
@@ -106,7 +109,7 @@ export class Loadout {
     this.slots = [];
     this.pack = [];
     this.water = water;
-    this.active = 0;
+    this.active = cameraSlot ? -1 : 0;   // -1: the camera (cameraSlot only)
     this.dig = null;               // { id, t } while rummaging in the pack
     this.caches = [];              // stacks left on the ground: { id, n, mesh }
     this.buildHud();
@@ -115,7 +118,7 @@ export class Loadout {
     // Capture phase: runs before each item's own hotkey listener, so unslotted items are blocked.
     addEventListener('keydown', (e) => {
       if (!input.locked || e.repeat) return;
-      const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
+      const n = { ...(this.cameraSlot ? { Digit0: -1, Backquote: -1 } : {}), Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
       if (n !== undefined) { this.select(n); return; }
       if (e.code === 'KeyQ') { this.use(); return; }
       if (e.code === 'KeyU') { this.lighten(); return; }
@@ -129,7 +132,8 @@ export class Loadout {
     }, true);
     addEventListener('wheel', (e) => {
       if (!input.locked || !e.deltaY) return;
-      this.select((this.active + (e.deltaY > 0 ? 1 : -1) + this.slots.length) % this.slots.length);
+      const lo = this.cameraSlot ? -1 : 0, n = this.slots.length - lo;   // the wheel runs through the camera too
+      this.select(((this.active - lo + (e.deltaY > 0 ? 1 : -1) + n) % n) + lo);
     }, { passive: true });
   }
 
@@ -137,7 +141,7 @@ export class Loadout {
   setSlots(slots, pack = this.pack) {
     this.slots = Loadout.sanitize(slots, this.owned);
     this.pack = Loadout.sanitizePack(pack, this.owned, this.slots);
-    this.active = Math.min(this.active ?? 0, Math.max(0, this.slots.length - 1));
+    this.active = this.cameraSlot && this.active === -1 ? -1 : Math.min(this.active ?? 0, Math.max(0, this.slots.length - 1));
     const carried = [...this.slots, ...this.pack];
     for (const [id, item] of Object.entries(ITEMS)) item.carry(this.gear, carried.includes(id) ? (this.owned[id] ?? 0) : 0);
     this.render();
@@ -160,6 +164,7 @@ export class Loadout {
   get activeItem() { return this.slots[this.active] ?? null; }
 
   select(i) {
+    if (i === -1 && this.cameraSlot) { this.active = -1; this.render(); return; }
     if (i < 0 || i >= this.slots.length) return;
     this.active = i;
     this.render();
@@ -168,6 +173,7 @@ export class Loadout {
   /** Use the active slot's item. Returns true if it did something. */
   use() {
     const id = this.activeItem;
+    if (this.cameraSlot && this.active === -1) { this.log.push({ item: 'camera', ok: false, via: 'use' }); this.flash('Camera in hand: hold right mouse to raise it'); return false; }
     if (!id) return false;
     const item = ITEMS[id];
     const left = item.count(this.gear);
@@ -209,7 +215,7 @@ export class Loadout {
 
   /** Swap a packed item into the active slot (the slot's item goes into the pack). */
   finishDig(id) {
-    const i = this.slots.length < SLOTS ? this.slots.length : this.active;
+    const i = this.slots.length < SLOTS ? this.slots.length : Math.max(0, this.active);
     const out = this.slots[i];
     const pack = this.pack.filter((x) => x !== id);
     if (out) {
@@ -307,6 +313,7 @@ export class Loadout {
 
   render() {
     const cells = [];
+    if (this.cameraSlot) cells.push(`<div class="slot${this.active === -1 ? ' active' : ''}"><span class="k">0</span> Camera</div>`);
     for (let i = 0; i < SLOTS; i++) {
       const id = this.slots[i];
       if (!id) { cells.push(`<div class="slot empty"><span class="k">${i + 1}</span> —</div>`); continue; }

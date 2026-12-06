@@ -3,12 +3,15 @@
 // the Gouger put at the meadow. A side panel shows the live numbers and drives the tunables:
 //   slope (SLOPE in player.js), thirst (HYDRATION), injury (TERRAIN_INJURY), the Gouger (its profile, copied so it can be
 //   tuned live) and the dusk clock (paused, 1x, 10x, 60x). Teleports to the named places; 'Startle Gouger'; F9 reloads.
+// #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
+//   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
 import { SLOPE } from '../player.js';
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY } from '../survival/terrainInjury.js';
 import { ORO_BANK } from '../maps/oroMedonte.js';
 import { groundAt } from '../maps/ground.js';
+import { makeRng } from '../core/rng.js';
 
 const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
 const L = map.landmarks, H = map.heightAt;
@@ -23,9 +26,12 @@ hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage =
 // The Gouger at the meadow, grazing, with a profile of its own the sliders can change.
 const gouger = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
 if (gouger) {
-  gouger.profile = { ...gouger.profile, stalk: { ...gouger.profile.stalk } };
+  const cl = gouger.profile.clues;   // #343 the sign specs too, so the density sliders write them live
+  gouger.profile = { ...gouger.profile, stalk: { ...gouger.profile.stalk },
+    clues: { ...cl, footprint: { ...cl.footprint }, hair: { ...cl.hair, every: [...cl.hair.every] }, scat: { ...cl.scat, every: [...cl.scat.every] }, graze: { ...cl.graze } } };
   const at = (x, z) => { gouger.agent.x = x; gouger.agent.z = z; gouger.agent.stop(); gouger.home = { x, z }; gouger.contourY = groundAt(x, z); gouger.perception?.reset?.(); gouger.enterRoam?.('gym: at the meadow'); };
-  at(L.meadow.x, L.meadow.z);
+  // #343 With lead signs its route (and its sign trail) runs from the hiking trail to its bed: leave it there.
+  if (!G.levelFlow?.leadPlan) at(L.meadow.x, L.meadow.z);
   G.gymGouger = { at };
 }
 
@@ -77,10 +83,25 @@ const SLIDERS = [
     ['Gouger freeze time, crouched (s)', gouger.profile.stalk, 'holdStareCrouched', 0, 30, 0.5],
     ['Gouger personal space (m)', gouger.profile, 'personalSpace', 0, 15, 0.5]] : []),
 ];
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #345 · F9 reset · C crouch</span>
+// #343 sign density: what the Gouger drops as it walks (new sign only; F9 or 'Reroll leads' to re-lay its trail).
+const C343 = gouger?.profile.clues;
+const every = (spec) => ({ get v() { return (spec.every[0] + spec.every[1]) / 2; }, set v(x) { spec.every = [x * 0.87, x * 1.13]; } });
+const life = { get v() { return C343.life / 60; }, set v(x) { C343.life = x * 60; } };
+const SIGN_SLIDERS = C343 ? [
+  ['Print pair every (m)', C343.footprint, 'stride', 0.4, 4, 0.05],
+  ['Uphill print length (×)', C343.footprint, 'uneven', 0.3, 1, 0.01],
+  ['Hair tuft every (m)', every(C343.hair), 'v', 4, 60, 1],
+  ['Droppings every (m)', every(C343.scat), 'v', 8, 120, 1],
+  ['Grazes after standing (s)', C343.graze, 'still', 0.5, 10, 0.1],
+  ['Sign lasts (min)', life, 'v', 1, 40, 0.5],
+] : [];
+SLIDERS.push(...SIGN_SLIDERS);
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #345 · F9 reset · C crouch</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
+<h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button>
+<div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked.</div>
 <h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
 <h3>TUNING</h3>${SLIDERS.map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
@@ -97,8 +118,28 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); markClock(); }
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
+  if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
+  if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); teleport('car'); }
+  if (b.id === 'og-lead') goToLead();
   b.blur();
 });
+// ---- #343 the sign trail ---------------------------------------------------------------------------------------
+const signs = { route: false, rerolls: 0, found: 0, next: 0 };
+G.journal.on((ev, entry) => { if (ev === 'record' && G.clues.clues.find((c) => c.id === entry.clueId)?.cryptidId === 'gouger') signs.found++; });
+const gTrail = () => gouger && G.clueTrails.trailFor(gouger);
+function refreshRings() {   // levelFlow's debug rings include the leads: rebuild them for the new spots
+  const lf = G.levelFlow; if (lf.debugGroup) { lf.debugGroup.removeFromParent(); lf.debugGroup = null; }
+  showRoute();
+}
+function showRoute() { gTrail()?.showPath(G.scene, signs.route); G.levelFlow.setDebug(signs.route || G.clueTrails.debug); }
+function goToLead() {   // stand on the trail 4 m short of the next lead, looking at it
+  const leads = G.levelFlow.leadPlan?.leads; if (!leads?.length) return;
+  const l = leads[signs.next++ % leads.length];
+  const x = l.x - l.dx * 4, z = l.z - l.dz * 4, c = l.clue ?? l;
+  player.position.set(x, H(x, z), z); player.velocity.set(0, 0, 0); player.yaw = face(x, z, c.x, c.z);
+  player.pitch = -Math.atan2(H(x, z) + 1.6 - (c.y ?? H(c.x, c.z)), Math.hypot(c.x - x, c.z - z));   // looking at the sign itself
+}
+G.gym343 = { signs, showRoute, goToLead, SIGN_SLIDERS };
 addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); location.reload(); } });
 
 // ---- readouts --------------------------------------------------------------------------------------------------
@@ -129,6 +170,8 @@ function readouts() {
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
     ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
+    ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
+    ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
   ];
