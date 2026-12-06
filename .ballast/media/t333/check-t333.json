@@ -1,0 +1,245 @@
+{
+  "results": [
+    {
+      "name": "the reveal happened and it went back to its den",
+      "pass": true,
+      "detail": {
+        "revealed": true,
+        "state": "den",
+        "grates": [
+          {
+            "id": "nest",
+            "x": -44.9,
+            "z": 17.4
+          },
+          {
+            "id": "east-den",
+            "x": 50.8,
+            "z": -33.6
+          },
+          {
+            "id": "grate-den",
+            "x": 121.4,
+            "z": -13.2
+          },
+          {
+            "id": "south-den",
+            "x": 10.8,
+            "z": 33.6
+          }
+        ]
+      }
+    },
+    {
+      "name": "walking up to the den grate after the reveal: it bursts up out of it (lid clank, hiss)",
+      "pass": true,
+      "detail": [
+        "creature-grate-pop",
+        "creature-grate-open",
+        "creature-grate-duck",
+        "creature-grate-open",
+        "creature-grate-hold",
+        "creature-showing",
+        "creature-cue",
+        "creature-grate-duck"
+      ]
+    },
+    {
+      "name": "then it ducks, and comes back up and holds half-out",
+      "pass": true,
+      "detail": [
+        {
+          "phase": "burst",
+          "t": 0.02,
+          "grate": "nest",
+          "sink": 1.25
+        },
+        {
+          "phase": "up",
+          "t": 0.32,
+          "grate": "nest",
+          "sink": 0.23
+        },
+        {
+          "phase": "duck",
+          "t": 1.12,
+          "grate": "nest",
+          "sink": 0.23
+        },
+        {
+          "phase": "wait",
+          "t": 1.47,
+          "grate": "nest",
+          "sink": 1.25
+        },
+        {
+          "phase": "rise",
+          "t": 10.65,
+          "grate": "nest",
+          "sink": 1.25
+        },
+        {
+          "phase": "hold",
+          "t": 11.65,
+          "grate": "nest",
+          "sink": 0.5
+        },
+        {
+          "phase": "down",
+          "t": 15.67,
+          "grate": "nest",
+          "sink": 0.5
+        }
+      ]
+    },
+    {
+      "name": "it comes back within 5-10 s of ducking",
+      "pass": true,
+      "detail": {
+        "wait": 1.47,
+        "rise": 10.65
+      }
+    },
+    {
+      "name": "the hold lasts about 4 s, half out (down in the hole, the rest hidden by the floor)",
+      "pass": true,
+      "detail": {
+        "hold": {
+          "grate": "nest",
+          "sink": 0.5,
+          "y": -0.5,
+          "visible": true,
+          "glow": 2.4
+        },
+        "length": 4.02
+      }
+    },
+    {
+      "name": "the hold counts as a guaranteed window",
+      "pass": true,
+      "detail": [
+        {
+          "type": "creature-showing",
+          "how": "half out of a drain grate",
+          "window": 1,
+          "guaranteed": true,
+          "sinceReveal": 20.2
+        }
+      ]
+    },
+    {
+      "name": "a photo in the hold, torch off: lit by the drain glow, it can show its head (diagnostic)",
+      "pass": true,
+      "detail": {
+        "result": "HIT",
+        "reason": "in frame",
+        "Q": 81,
+        "diagnostic": true,
+        "light": 1,
+        "problems": [],
+        "grade": "Exceptional"
+      }
+    },
+    {
+      "name": "the first time, the field notes add: \"It uses the drains. Near a grate, be ready with the camera.\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Tab shows the note on screen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a second grate later repeats the pattern",
+      "pass": true,
+      "detail": {
+        "grate": "east-den",
+        "phases": [
+          {
+            "phase": "burst",
+            "t": 0.02,
+            "grate": "east-den",
+            "sink": 1.25
+          },
+          {
+            "phase": "up",
+            "t": 0.32,
+            "grate": "east-den",
+            "sink": 0.23
+          },
+          {
+            "phase": "duck",
+            "t": 1.12,
+            "grate": "east-den",
+            "sink": 0.23
+          },
+          {
+            "phase": "wait",
+            "t": 1.47,
+            "grate": "east-den",
+            "sink": 1.25
+          },
+          {
+            "phase": "rise",
+            "t": 6.83,
+            "grate": "east-den",
+            "sink": 1.25
+          },
+          {
+            "phase": "hold",
+            "t": 7.83,
+            "grate": "east-den",
+            "sink": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "your torch on it during the hold is the light-hold rule: it climbs out and rears (flinch), never gone deep",
+      "pass": true,
+      "detail": [
+        "creature-grate-pop",
+        "creature-grate-open",
+        "creature-grate-duck",
+        "creature-grate-open",
+        "creature-grate-hold",
+        "creature-showing",
+        "creature-cue",
+        "creature-flinch",
+        "creature-watching"
+      ]
+    },
+    {
+      "name": "no page errors",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "setup": {
+    "revealed": true,
+    "state": "den",
+    "grates": [
+      {
+        "id": "nest",
+        "x": -44.9,
+        "z": 17.4
+      },
+      {
+        "id": "east-den",
+        "x": 50.8,
+        "z": -33.6
+      },
+      {
+        "id": "grate-den",
+        "x": 121.4,
+        "z": -13.2
+      },
+      {
+        "id": "south-den",
+        "x": 10.8,
+        "z": 33.6
+      }
+    ]
+  }
+}
