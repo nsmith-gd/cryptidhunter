@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
+import { groundAt } from '../maps/ground.js';
 
 const PATH_STEP = 0.25;   // metres between recorded debug-path points
 const PATH_MAX = 4000;    // points kept per cryptid
@@ -14,7 +15,6 @@ export class ClueTrail {
     this.clues = clueSystem;
     this.colliders = colliders;
     this.rand = rand;
-    this.spec = cryptid.profile.clues ?? {};
     const p = cryptid.position;
     this.last = { x: p.x, z: p.z };
     this.sinceStep = 0;
@@ -23,10 +23,20 @@ export class ClueTrail {
     this.scratchIn = this.nextGap(this.spec.scratch);
     this.branchIn = this.nextGap(this.spec.branch);
     this.scatIn = this.nextGap(this.spec.scat);
+    this.still = 0;                 // #343 seconds stood in one spot (grazing)
+    this.lastGraze = null;
+    this.dropped = 0;               // #343 every sign this trail has laid
     this.path = [{ x: p.x, z: p.z }];
     this.sincePathPoint = 0;
     this.line = null;
   }
+
+  /** What it leaves, read live from its profile (the gym's density sliders change it). */
+  get spec() { return this.cryptid.profile.clues ?? {}; }
+  /** #343 seconds its signs last (the species' own, or each kind's default). */
+  get life() { return this.spec.life; }
+
+  spawn(type, o) { this.dropped++; return this.clues.spawn(type, { cryptidId: this.cryptid.profile.id, lifetime: this.life, ...o }); }
 
   nextGap(spec) {
     if (!spec?.every) return Infinity;
@@ -34,11 +44,12 @@ export class ClueTrail {
     return lo + this.rand() * (hi - lo);
   }
 
-  update() {
+  update(dt = 1 / 60) {
     const p = this.cryptid.position;
     const dx = p.x - this.last.x, dz = p.z - this.last.z;
     const moved = Math.hypot(dx, dz);
-    if (moved < 1e-4) return;
+    if (moved < 1e-4) { this.grazing(p, dt); return; }
+    this.still = 0;
     this.last = { x: p.x, z: p.z };
     const heading = this.cryptid.agent.heading;
 
@@ -77,31 +88,47 @@ export class ClueTrail {
     }
   }
 
+  /** #343 Standing a while to graze presses the grass flat: one patch per spot. */
+  grazing(p, dt) {
+    const g = this.spec.graze;
+    if (!g) return;
+    this.still += dt;
+    if (this.still < g.still) return;
+    if (this.lastGraze && Math.hypot(p.x - this.lastGraze.x, p.z - this.lastGraze.z) < g.gap) return;
+    this.lastGraze = { x: p.x, z: p.z };
+    this.spawn('grazed', { position: { x: p.x, y: 0, z: p.z }, rotationY: this.rand() * Math.PI, origin: { x: p.x, z: p.z }, data: g });
+  }
+
   dropFootprint(p, heading, fp) {
+    // #343 The Gouger leaves a lopsided pair every stride: the print on the uphill side is the short one, so a run of
+    // them says which way the slope falls and that it walks across it. Local +x of the print is (cos h, -sin h).
+    if (fp.pair) {
+      const e = 0.6, rx = Math.cos(heading), rz = -Math.sin(heading);
+      const up = groundAt(p.x + rx * e, p.z + rz * e) >= groundAt(p.x - rx * e, p.z - rz * e) ? 1 : -1;
+      this.spawn('footprint', { position: { x: p.x, y: 0, z: p.z }, rotationY: heading, origin: { x: p.x, z: p.z }, data: { ...fp, up } });
+      return;
+    }
     // Feet sit either side of the walking line: right vector of heading is (cos h, -sin h).
     const side = (this.leftFoot ? -1 : 1) * fp.width * 0.9;
     // Lopsided gait (#130, the Sidehill Gouger): its short-legged side leaves shorter prints, so a
     // trail of them reads as something walking across a slope, always with the same side uphill.
     if (fp.uneven && this.leftFoot) fp = { ...fp, length: fp.length * fp.uneven, short: true };
     this.leftFoot = !this.leftFoot;
-    this.clues.spawn('footprint', {
-      cryptidId: this.cryptid.profile.id,
+    this.spawn('footprint', {
       position: { x: p.x + Math.cos(heading) * side, y: 0, z: p.z - Math.sin(heading) * side },
       rotationY: heading, origin: { x: p.x, z: p.z }, data: fp,
     });
   }
 
   dropHair(p) {
-    this.clues.spawn('hair', {
-      cryptidId: this.cryptid.profile.id,
+    this.spawn('hair', {
       position: { x: p.x + (this.rand() - 0.5) * 0.4, y: 0, z: p.z + (this.rand() - 0.5) * 0.4 },
       origin: { x: p.x, z: p.z }, data: this.spec.hair,
     });
   }
 
   dropScat(p) {
-    this.clues.spawn('scat', {
-      cryptidId: this.cryptid.profile.id,
+    this.spawn('scat', {
       position: { x: p.x + (this.rand() - 0.5) * 0.6, y: 0, z: p.z + (this.rand() - 0.5) * 0.6 },
       rotationY: this.rand() * Math.PI * 2, origin: { x: p.x, z: p.z }, data: this.spec.scat,
     });
@@ -125,8 +152,7 @@ export class ClueTrail {
     // Face normal points from the surface toward the cryptid (axis-aligned box faces).
     const nx = p.x - best.cx, nz = p.z - best.cz;
     const normalAngle = Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? Math.PI / 2 : -Math.PI / 2) : (nz > 0 ? 0 : Math.PI);
-    this.clues.spawn(type, {
-      cryptidId: this.cryptid.profile.id,
+    this.spawn(type, {
       position: { x: best.cx, y: hLo + this.rand() * (hHi - hLo), z: best.cz },
       rotationY: normalAngle, origin: { x: p.x, z: p.z }, data: spec,
     });
@@ -146,8 +172,10 @@ export class ClueTrail {
   }
 
   refreshLine() {
-    const pts = this.path.map((q) => new THREE.Vector3(q.x, 0.05, q.z));
-    this.line.geometry.setFromPoints(pts);
+    // #343 on the terrain (hills), and a fresh geometry each time: three won't refit an attribute to a shorter route.
+    const pts = this.path.map((q) => new THREE.Vector3(q.x, groundAt(q.x, q.z) + 0.15, q.z));
+    this.line.geometry.dispose();
+    this.line.geometry = new THREE.BufferGeometry().setFromPoints(pts);
   }
 
   /** Distance from a point to the recorded route (for verification). */
@@ -184,7 +212,7 @@ export class ClueTrails {
     for (const t of this.trails.values()) t.showPath(this.scene, on);
   }
 
-  update() {
+  update(dt) {
     const live = new Set(this.manager.cryptids);
     for (const [c, t] of this.trails) if (!live.has(c)) { t.dispose(); this.trails.delete(c); }
     for (const c of live) {
@@ -194,7 +222,7 @@ export class ClueTrails {
         this.trails.set(c, t);
         if (this.debug) t.showPath(this.scene, true);
       }
-      t.update();
+      t.update(dt);
     }
   }
 

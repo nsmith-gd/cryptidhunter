@@ -87,6 +87,7 @@ import { Dread, buildDreadAudio } from './hunt/dread.js';
 import { Survival } from './survival/survival.js';
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
 import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
+import { polylineLength, pointAtArc } from './clues/leadSigns.js';
 import { StatusModel } from './ui/statusModel.js';
 import { StatusScreen } from './ui/statusScreen.js';
 import { XRControls } from './xr/xrControls.js';
@@ -512,6 +513,13 @@ if (mapId === 'forest' || mapId === 'oromedonte') {
     blocked: (x, z) => colliders.some((c) => c.max.y > 0.4 && x > c.min.x - 0.3 && x < c.max.x + 0.3 && z > c.min.z - 0.3 && z < c.max.z + 0.3),
     avoid: [{ x: player.position.x, z: player.position.z, r: 25 }, { x: HUNT.exit.x, z: HUNT.exit.z, r: 15 }] };
   spawnDeerTracks(wild); spawnFoxTracks(wild); spawnOwlFeathers(wild);
+  // #343 Ordinary deer prints by the hiking trail (Oro-Medonte), a little bigger than the deep woods' ones: something to
+  // tell apart from the Gouger's lopsided pairs right where the tracking starts.
+  if (map.leadSigns) {
+    const r = stream('deer:trail'), T = map.leadSigns.trail, len = polylineLength(T);
+    const starts = [0, 1, 2].map(() => { const p = pointAtArc(T, 8 + r() * (len - 16)), sd = r() < 0.5 ? 1 : -1, d = 3 + r() * 5; return { x: p.x - p.dz * d * sd, z: p.z + p.dx * d * sd }; });
+    spawnDeerTracks({ ...wild, rand: r, starts, length: [18, 30], data: { scale: 1.5 } });
+  }
 }
 // Sponsor survey (#105): flagged stakes with fresh sign at the two survey points.
 sponsorSurvey.setUp({ scene, clues });
@@ -943,7 +951,7 @@ function simulateOnce(dt, extra = false) {
       ...(fieldKit?.fires ?? []).map((f) => heardAt(zone, { x: f.x, z: f.z, level: 0.35, radius: 6 }))), igopogoCtx);   // crackle and glow
   }
   knocks.update(dt);
-  clueTrails.update();
+  clueTrails.update(dt);
   clues.update(dt);
   evidence.update(dt);
   journal.update(dt);
