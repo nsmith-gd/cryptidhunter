@@ -1123,7 +1123,6 @@ const segDist = (p, a, b) => {
 const IDLE_SECS = 1.6;   // #293 how long one idle action takes
 // #331 states the light-hold rule can catch it in (out in view; not the reveal, a rear-up, a charge or a stalk)
 const HOLD_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'startled', 'withdraw', 'backaway', 'backoff', 'duck']);
-const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe', 'rise', 'backaway']);
 const OUT_STATES = new Set(['creep', 'linger', 'flinch', 'lure', 'reveal', 'lunge', 'backoff', 'warn', 'charge', 'swipe', 'rise', 'backaway', 'pop']);
 // #227 On its way out of sight: it stays visible until a wall or the fog hides it (TunnelMonster.update).
 const LEAVING_STATES = new Set(['startled', 'withdraw', 'duck', 'backaway']);
