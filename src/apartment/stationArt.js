@@ -272,13 +272,18 @@ const KIND = { steel: 'metal', brass: 'metal', screen: 'emitter' };
 // Texels per metre (look bible: world surfaces 32, hero props 64).
 const DENSITY = { oak: 64, walnut: 64, beige: 64, steel: 64, canvas: 64, redCanvas: 64, navy: 64, peg: 64, rubber: 64, brass: 128, iron: 64, trim: 32, cable: 64, cork: 64, cardboard: 64 };
 
+// #329 How many times each painted texture is up-resolved (pixelTex detailUpres): features keep their size, band
+// edges dither one fine texel wide, and the texture lands near 1 texel per screen pixel at 540 rows from 2.5 m.
+const UPRES = { trim: 4, rug: 4 };
+
 const cache = new Map();
 function texture(key) {
   if (!HAS_CANVAS) return null;
   if (key === 'cork' || key === 'cardboard') return apartmentTextures()[key];
   const p = PAINT[key] ?? FITTED[key]; if (!p) return null;
-  if (PAINT[key]) { const [n, seed, draw] = p; return pixelTexture(`st312-${key}`, n, n, draw, { seed }); }
-  const [w, h, seed, draw, alpha] = p; return pixelTexture(`st312-${key}`, w, h, draw, { seed, alpha: !!alpha });
+  const up = { detail: UPRES[key] ?? 1, mips: false };   // #329 near 1 texel per screen pixel at 540 rows, no mipmaps
+  if (PAINT[key]) { const [n, seed, draw] = p; return pixelTexture(`st312-${key}`, n, n, draw, { seed, ...up }); }
+  const [w, h, seed, draw, alpha] = p; return pixelTexture(`st312-${key}`, w, h, draw, { seed, alpha: !!alpha, ...up });
 }
 function material(key, { repeat = null, offset = null, tint = '#ffffff' } = {}) {
   const id = `${key}|${repeat?.join(',') ?? ''}|${offset?.join(',') ?? ''}|${tint}`;

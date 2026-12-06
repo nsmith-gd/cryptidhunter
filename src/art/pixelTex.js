@@ -18,24 +18,71 @@ export function rng(seed) {
   };
 }
 
-/** Paint a w x h canvas with draw(g, px, r) and wrap it as a crisp, tiling texture. */
-export function pixelTexture(name, w, h, draw, { seed = 1, alpha = false } = {}) {
+/**
+ * Paint a w x h canvas with draw(g, px, r) and wrap it as a crisp, tiling texture.
+ * #329 detail: k > 1 paints at w x h, then up-resolves the picture to kw x kh texels with an ordered-dither
+ * upscale (detailUpres): every feature keeps its size on the surface, but band edges break into a 4x4 Bayer
+ * pattern one fine texel wide, so the texture lands near 1 texel per screen pixel at 540 rows instead of each
+ * texel covering 3-5 pixels. mips: false turns mipmaps off (Nearest/Nearest, no anisotropy).
+ */
+export function pixelTexture(name, w, h, draw, { seed = 1, alpha = false, detail = 1, mips = true } = {}) {
   if (cache.has(name)) return cache.get(name);
-  const c = document.createElement('canvas');
+  let c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
   const r = rng(seed);
   const px = (x, y, col) => { g.fillStyle = col; g.fillRect(((x % w) + w) % w, ((y % h) + h) % h, 1, 1); };
   draw(g, px, r, w, h);
+  if (detail > 1) c = detailUpres(c, detail);
   const t = new THREE.CanvasTexture(c);
   t.name = name;   // #329 the texel audit names each texture
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestMipmapNearestFilter;
+  crispTexture(t, mips);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.userData.alpha = alpha;
+  t.userData.detail = detail;
   cache.set(name, t);
   return t;
+}
+
+/** #329 Nearest filtering; mips: false also drops mipmaps and anisotropy (the apartment's 1:1 textures). */
+export function crispTexture(t, mips = false) {
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = mips ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
+  t.generateMipmaps = !!mips;
+  t.anisotropy = 1;
+  t.needsUpdate = true;
+  return t;
+}
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+/**
+ * #329 Up-resolve a painted canvas k times with an ordered-dither upscale. Each fine texel samples the painted
+ * texel under it, nudged by a screen-locked-style 4x4 Bayer offset, so where two bands meet the edge breaks into a
+ * Bayer pattern about one fine texel wide. One-texel features (outlines, highlights, pin holes) never erode and
+ * never spread: a nudge only crosses between runs at least two painted texels wide. Tiles wrap. No new colours.
+ */
+export function detailUpres(src, k) {
+  const w = src.width, h = src.height, W = w * k, H = h * k;
+  const s = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const og = out.getContext('2d'), img = og.createImageData(W, H), d = img.data;
+  const at = (x, y) => (((y % h) + h) % h) * w + (((x % w) + w) % w);
+  const same = (i, j) => s[i * 4] === s[j * 4] && s[i * 4 + 1] === s[j * 4 + 1] && s[i * 4 + 2] === s[j * 4 + 2] && s[i * 4 + 3] === s[j * 4 + 3];
+  const wideX = (x, y) => same(at(x, y), at(x - 1, y)) || same(at(x, y), at(x + 1, y));
+  const wideY = (x, y) => same(at(x, y), at(x, y - 1)) || same(at(x, y), at(x, y + 1));
+  const spread = 3 / k;
+  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+    const bx = (BAYER4[(X & 3) + (Y & 3) * 4] + 0.5) / 16 - 0.5, by = (BAYER4[(Y & 3) + ((X + 2) & 3) * 4] + 0.5) / 16 - 0.5;
+    const x0 = Math.floor((X + 0.5) / k), y0 = Math.floor((Y + 0.5) / k);
+    let x = Math.floor((X + 0.5) / k + bx * spread), y = Math.floor((Y + 0.5) / k + by * spread);
+    if (x !== x0 && !(wideX(x0, y0) && wideX(x, y0))) x = x0;
+    if (y !== y0 && !(wideY(x, y0) && wideY(x, y))) y = y0;
+    const i = at(x, y) * 4, o = (Y * W + X) * 4;
+    d[o] = s[i]; d[o + 1] = s[i + 1]; d[o + 2] = s[i + 2]; d[o + 3] = s[i + 3];
+  }
+  og.putImageData(img, 0, 0);
+  return out;
 }
 
 const pick = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];

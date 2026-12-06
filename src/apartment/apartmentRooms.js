@@ -20,6 +20,7 @@
 //   buildApartmentRooms(room) -> { bounds, walls (collider boxes), furniture (collider boxes), parts, put }
 //   APT_LAYOUT                   the numbers above, for the gym's cameras and the stations' placement
 import * as THREE from 'three';
+import { pixelTexture } from '../art/pixelTex.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { LOOK, lookMaterial } from '../art/look.js';
 import { bevelBox } from '../l01/propArt.js';
@@ -185,11 +186,9 @@ export function buildApartmentRooms(room) {
   return { group: g, bounds: { ...L.bounds }, walls, furniture, parts: { glass, screen, crack, couch, tv, kitchen, fridge, window: { x0: w0, x1: w1, sill, head, z: zw } } };
 }
 
-function linoTexture() {
-  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
-  const x = c.getContext('2d');
-  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { x.fillStyle = (i + j) % 2 ? '#8a88a8' : '#b0a8c0'; x.fillRect(i * 8, j * 8, 8, 8); }
-  x.fillStyle = '#5a5470'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 0, 1, 16); x.fillRect(8, 0, 1, 16); x.fillRect(0, 8, 16, 1);
-  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+function linoTexture() {   // #329 painted 16 px, up-resolved 4x (1:1 at 540 rows), no mipmaps
+  return pixelTexture('apt-lino', 16, 16, (x) => {
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { x.fillStyle = (i + j) % 2 ? '#8a88a8' : '#b0a8c0'; x.fillRect(i * 8, j * 8, 8, 8); }
+    x.fillStyle = '#5a5470'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 0, 1, 16); x.fillRect(8, 0, 1, 16); x.fillRect(0, 8, 16, 1);
+  }, { detail: 4, mips: false });
 }
