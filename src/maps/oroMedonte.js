@@ -202,17 +202,14 @@ export function buildOroMedonteMap(scene) {
     if (d < lk.r + 3 || distToPolyline(x, z, STREAM) < 1.6) return 'shallow';
     return 'dry';
   };
-  // Slopes slow you (and make you work harder: the player's terrain factor reads this).
-  const speedAt = (x, z, y) => {
-    if (surfaceAt(x, z, y) === 'shallow') return 0.65;
-    const g = Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) / 1.6;
-    return Math.max(0.55, 1 - g * 0.9);
-  };
+  // Shallow water slows you (0.65) and costs more. Slopes are the player's job now (#338: player.slopeHeightAt, SLOPE in
+  // player.js): uphill slows you and drains stamina, downhill doesn't, so the cost depends on which way you're going.
+  const speedAt = (x, z, y) => (surfaceAt(x, z, y) === 'shallow' ? 0.65 : 1);
   const slopeAt = (x, z) => Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) / 1.6;
 
   return {
     colliders, bounds: H, signs, places, trails: [TRAIL], creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
-    surfaceAt, speedAt, slopeAt, heightAt, trees,
+    surfaceAt, speedAt, slopeAt, heightAt, trees, slopeEffort: true,
     keepClear: (x, z) => clear(x, z),
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
     clock: ORO.dusk,              // daylight to dusk: be back at the car by 7:40 PM

@@ -38,6 +38,33 @@ export const PLAYER = {
   maxPitch: Math.PI / 2 - 0.1,
 };
 
+// #338 Hills cost effort, by direction. A map opts in by giving the player its heightAt (player.slopeHeightAt); the grade
+// is measured along the way you're moving (rise / run over ±probe m), so the same slope is work going up and easy coming down.
+//   Walking uphill steeper than minGrade drains stamina at uphillDrain × grade × loadFactor per second (no refill meanwhile);
+//   flat ground and downhill refill as usual. Sprinting uphill drains sprintUphillMul × the flat sprint rate.
+//   Speed: uphill slows you to max(minSpeed, 1 - grade × slowPerGrade); downhill by downhillSlow of that. Water (the map's
+//   speedAt, e.g. shallows 0.65) stacks on top and keeps its own extra cost; slopes don't stop you sprinting, water does.
+export const SLOPE = {
+  minGrade: 0.15,        // grades below this are flat for stamina
+  uphillDrain: 0.12,     // stamina per second per unit of grade while walking uphill (grade 0.4: a full bar in ~21 s)
+  sprintUphillMul: 2,    // sprinting uphill costs this many times the flat sprint rate
+  slowPerGrade: 0.9,     // speed lost per unit of grade going up
+  minSpeed: 0.55,        // the slowest a slope makes you
+  downhillSlow: 0.4,     // fraction of the uphill slowdown that applies going down
+  probe: 0.8,            // metres either side of the feet the grade is read over
+};
+
+/** Signed grade along a horizontal direction (dx, dz normalised): + uphill, - downhill. */
+export function gradeAlong(heightAt, x, z, dx, dz, probe = SLOPE.probe) {
+  return (heightAt(x + dx * probe, z + dz * probe) - heightAt(x - dx * probe, z - dz * probe)) / (2 * probe);
+}
+
+/** Speed factor for a signed grade (1 on the flat). */
+export function slopeSpeed(grade) {
+  const loss = Math.abs(grade) * SLOPE.slowPerGrade * (grade < 0 ? SLOPE.downhillSlow : 1);
+  return Math.max(SLOPE.minSpeed, 1 - loss);
+}
+
 // First-person controller: WASD, mouse look, sprint (Shift), crouch (Ctrl/C).
 // Body is an axis-aligned box (feet at position.y) resolved per-axis against AABB colliders.
 export class Player {
@@ -57,6 +84,9 @@ export class Player {
     this.grounded = true;
     // Optional map hook: (x, z, feetY) => speed multiplier (e.g. wading in water slows you).
     this.speedAt = null;
+    this.slopeHeightAt = null;   // #338 (x, z) => ground height: hills cost effort by direction (see SLOPE)
+    this.grade = 0;              // signed grade along your movement (+ uphill), 0 when standing still or on flat maps
+    this.slopeFactor = 1;
     this.speedFactor = 1;
     this.stamina = 1;
     this.recoveryScale = 1;    // stamina recovery multiplier, set by the survival systems (GDD 2.8)
@@ -104,6 +134,9 @@ export class Player {
     this.speedFactor = this.speedAt ? this.speedAt(this.position.x, this.position.z, this.position.y) : 1;
     // exertion_cost = action * load * terrain (GDD 2.8): wading is hard work.
     this.terrainFactor = this.speedFactor >= 1 ? 1 : 1 + (1 - this.speedFactor) * 1.5;
+    // #338 the slope along the way you're going: uphill slows you and costs stamina, downhill is easy.
+    this.grade = this.slopeHeightAt && wish.lengthSq() > 0 ? gradeAlong(this.slopeHeightAt, this.position.x, this.position.z, wish.x, wish.z) : 0;
+    this.slopeFactor = this.slopeHeightAt ? slopeSpeed(this.grade) : 1;
     // Sprint only while moving forward, not crouched and not slowed.
     // Stamina gates sprinting; emptying it locks sprint until it partly refills.
     // sprintFloor: the speed factor of ordinary dry ground on this map (L01's tunnel floor is slower than 1, #167).
@@ -112,7 +145,7 @@ export class Player {
     // Carried load (#69, GDD 2.8): movement_speed = action_speed * max(0.45, 1 - load_penalty).
     // GDD 2.8: movement_speed = speed * max(0.45, 1 - load - injury - thermal) (one combined floor).
     this.capability = Math.max(0.45, this.loadSpeed - this.injuryPenalty - this.thermalPenalty);
-    const speed = this.speedFactor * this.capability * (this.readingMap ? 0.5 : 1) *   // reading the map: slow walk (#70)
+    const speed = this.speedFactor * this.slopeFactor * this.capability * (this.readingMap ? 0.5 : 1) *   // reading the map: slow walk (#70)
       (this.crouching ? PLAYER.crouchSpeed : this.sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed);
 
     const k = 1 - Math.exp(-PLAYER.accel * dt);
@@ -173,10 +206,18 @@ export class Player {
 
   updateStamina(dt, moving) {
     if (this.stamina > this.staminaCap) this.stamina = this.staminaCap;
+    // #338 only when you're really making ground (pushing against a tree on a slope isn't climbing)
+    const uphill = moving && this.grade > SLOPE.minGrade && Math.hypot(this.velocity.x, this.velocity.z) > 0.3;
     if (this.sprinting) {
       this.sinceSprint = 0;
-      this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * this.loadFactor * this.terrainFactor * dt);   // exertion_cost = cost * load * terrain
+      const hill = uphill ? SLOPE.sprintUphillMul : 1;   // #338 sprinting uphill: twice the flat rate
+      this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * this.loadFactor * this.terrainFactor * hill * dt);   // exertion_cost = cost * load * terrain
       if (this.stamina === 0) { this.exhausted = true; this.sprinting = false; }
+    } else if (uphill) {
+      // #338 walking uphill: a slow drain scaled by the grade and your load; no refill until the ground levels out.
+      this.sinceSprint += dt;
+      this.stamina = Math.max(0, this.stamina - SLOPE.uphillDrain * this.grade * this.loadFactor * this.terrainFactor * dt);
+      if (this.exhausted && this.stamina >= PLAYER.staminaRecover) this.exhausted = false;
     } else {
       this.sinceSprint += dt;
       if (this.sinceSprint >= PLAYER.staminaRegenDelay) {
