@@ -9,6 +9,7 @@ import { CREATURE_BEHAVIOUR as B } from '../l01/creatureBehaviourTuning.js';
 import { BehaviourDriver } from './creatureBehaviourDriver.js';
 import { SPOOK, lingerRate } from '../l01/creatureSpook.js';
 import { GUARANTEE, BLUFF, BLUFF_FAST } from '../l01/tunnelMonster.js';
+import { RETREAT } from '../l01/tunnelMonsterRetreat.js';
 import { FAINT } from '../l01/faint.js';
 import { PHOTO_RANGE, farFrom, HELD_BACK } from '../evidence/photoEvidence.js';
 
@@ -67,6 +68,10 @@ const GAITS302 = [   // [key, label, state it plays, speed m/s]
   ['creep', 'Creep 1.1', 'creep', 1.1], ['stalk', 'Stalk 1.9', 'stalk', 1.9], ['bolt', 'Bolt 5.5', 'startled', 5.5],
   ['duck', 'Duck away 5.5', 'duck', 5.5], ['charge', 'Charge 8', 'charge', 8],
 ];
+const RETREATS = [   // [key, label]: an angle off straight away from you (deg, + to its left), or a goal
+  ['180', 'Straight away'], ['135', 'Away-left'], ['-135', 'Away-right'], ['90', 'Hard left'], ['-90', 'Hard right'], ['corner', 'Bolt round a corner'], ['drain', 'Bolt for the nearest drain'], ['slink', 'Slink off (walk)'],
+];
+const RETREAT_SLIDERS = [['lean', 'Lean into turns', 0, 1.6, 0.05], ['launch', 'Speed-up time (s)', 0.1, 1.2, 0.05], ['tailLag', 'Tail lag (s)', 0, 0.8, 0.02]];
 // #331 [key, label, min, max, step] (written into BLUFF, ?threat=fast's copy and the faint table)
 const H331 = [
   ['holdTime', 'Beam hold before it rears (s)', 0.5, 6, 0.1],
@@ -117,6 +122,11 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<div class="hint" style="margin-top:8px"><b>GAIT (#302)</b> (it paces across the tunnel ahead of you at that speed; watch its feet stay put on the floor)</div>` +
   GAITS302.map(([k, l]) => `<button data-gait="${k}">${l}</button>`).join('') +
   `<label><input type="checkbox" id="tc-slow"> slow motion (quarter speed)</label>` +
+  // #334 the weighted retreat: from 7 m ahead, facing you, it gathers, pushes off and bolts at an angle (on its real nav agent).
+  `<div class="hint" style="margin-top:8px"><b>RETREAT (#334)</b> (it appears 7 m ahead facing you, then crouches, pushes off and bolts that way, banking into the turn, slowing before bends and where it stops)</div>` +
+  RETREATS.map(([k, l]) => `<button data-retreat="${k}">${l}</button>`).join('') +
+  RETREAT_SLIDERS.map(([k, l, min, max, step]) => `<label>${l}: <span id="tc-v-r-${k}">${RETREAT[k]}</span><input type="range" id="tc-r-${k}" min="${min}" max="${max}" step="${step}" value="${RETREAT[k]}"></label>`).join('') +
+  `<div class="hint" id="tc-retreat-ro">-</div>` +
   `<div class="hint"><b>SOUNDS</b></div>` +
   [['hiss', 'Hiss'], ['roar', 'Roar'], ['steps', 'Footsteps behind you'], ['debris', 'Debris clatter'], ['buzz', 'Lamp buzz']].map(([k, l]) => `<button data-cue="${k}">${l}</button>`).join('') +
   // #288 the guaranteed windows after the reveal: range, deadline, and the grate's streetlight.
@@ -260,6 +270,68 @@ for (const b of panel.querySelectorAll('[data-gait]')) b.onclick = () => {
   creature.previewPose(state, 30, { a: line.a, b: line.b, speed, back: false });
   L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-gait', gait: b.dataset.gait, speed, length: +Math.hypot(line.b.x - line.a.x, line.b.z - line.a.z).toFixed(1) });
 };
+// #334 Retreats: put it 7 m ahead facing you, then send it off at that angle from its own facing.
+function putAhead(d0 = 7) {
+  const p = player.position, f = camera.getWorldDirection(new L.THREE.Vector3()); f.y = 0; f.normalize();
+  for (const a of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5]) for (const d of [d0, d0 - 0.5, d0 + 0.5, d0 - 1, d0 + 1]) {
+    const x = p.x + (f.x * Math.cos(a) - f.z * Math.sin(a)) * d, z = p.z + (f.x * Math.sin(a) + f.z * Math.cos(a)) * d;
+    if (creature.grid.isWalkable(x, z) && ai.perception.clearLine(x, z, p)) return { x, z };
+  }
+  return null;
+}
+function retreatGoal(at, key) {
+  if (key === 'drain') {   // the nearest drain grate by the way it runs, within 16 m (none: try somewhere else)
+    const len = (g) => { const path = creature.grid.findPath(at.x, at.z, g.x, g.z); if (!path) return Infinity; let d = 0, q = at; for (const pt of path) { d += Math.hypot(pt.x - q.x, pt.z - q.z); q = pt; } return d; };
+    const p = player.position, best = creature.grates.list.filter((g) => Math.hypot(g.x - p.x, g.z - p.z) > Math.hypot(at.x - p.x, at.z - p.z) + 2).map((g) => ({ g, d: len(g) })).sort((a, b) => a.d - b.d)[0];   // one away from you
+    return best && best.d <= 16 && best.d >= 4 ? { x: best.g.x, z: best.g.z } : null;
+  }
+  if (key === 'corner') {   // open floor 7-14 m off that it can only reach round a bend of 60 degrees or more
+    const g = creature.grid, bendOf = (path) => { const pts = [at, ...path]; let best = 0, run = 0; for (let i = 1; i < pts.length - 1 && run < 9; i++) { run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); const h1 = Math.atan2(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z), h2 = Math.atan2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z); best = Math.max(best, Math.abs(((h2 - h1 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI)); } return best; };
+    const p = player.position;
+    for (const r of [9, 11, 13, 7]) for (let k = 0; k < 32; k++) {
+      const h = (k / 32) * Math.PI * 2, x = at.x + Math.sin(h) * r, z = at.z + Math.cos(h) * r;
+      if (!g.isWalkable(x, z) || g.lineClear(at.x, at.z, x, z) || Math.hypot(x - p.x, z - p.z) < r) continue;
+      const path = g.findPath(at.x, at.z, x, z); if (path && bendOf(path) > 1.05 && path.length <= 5) return { x, z };
+    }
+    return null;
+  }
+  const p = player.position, away = Math.atan2(at.x - p.x, at.z - p.z), deg = key === 'slink' ? 180 : Number(key);
+  // Its facing is toward you; 180 is straight away. Look along that way (widening) for the farthest open floor.
+  let best = null;
+  for (const spread of [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6]) {
+    const h = away + (deg - 180) * Math.PI / 180 + spread, ux = Math.sin(h), uz = Math.cos(h);
+    let r = 0; while (r < 14 && creature.grid.isWalkable(at.x + ux * (r + 0.5), at.z + uz * (r + 0.5))) r += 0.5;
+    if (r >= 3 && (!best || r > best.r)) best = { r, x: at.x + ux * r, z: at.z + uz * r };
+    if (best && best.r >= 8) break;
+  }
+  // No open floor that way: the open floor nearest that bearing, 6-12 m off (round a corner if need be).
+  if (!best) for (let k = 0; k < 36 && !best; k++) for (const r of [8, 10, 6, 12]) { const h = away + (deg - 180) * Math.PI / 180 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.17, x = at.x + Math.sin(h) * r, z = at.z + Math.cos(h) * r; if (creature.grid.isWalkable(x, z)) { best = { x, z }; break; } }
+  return best;
+}
+for (const b of panel.querySelectorAll('[data-retreat]')) b.onclick = () => {
+  const key = b.dataset.retreat, at = putAhead();
+  if (!at) { L.toast('No clear floor 7 m ahead: face down a tunnel and try again.', 3); return; }
+  creature.respawnAtVantage({ creep: false });
+  const p = player.position;
+  ai.agent.x = at.x; ai.agent.z = at.z; ai.agent.path = null; ai.agent.heading = Math.atan2(-(p.x - at.x), -(p.z - at.z));
+  ai.syncMesh(); ai.mesh.visible = true;
+  if (flashlight.on) flashlight.toggle();
+  creature.previewPose('idle', 0.6);   // a beat facing you first
+  const goal = retreatGoal(at, key);
+  setTimeout(() => {
+    const ok = goal && creature.previewRetreat(goal, key === 'slink' ? 'withdraw' : 'startled', key === 'slink' ? 1.9 : undefined);
+    if (!ok) L.toast('Nowhere to run that way from here: try another angle or spot.', 3);
+    L.trace.push({ t: +L.simTime.toFixed(2), type: 'gym-retreat', retreat: key, ok: !!ok });
+  }, 600);
+};
+for (const [k] of RETREAT_SLIDERS) {
+  const inp = panel.querySelector(`#tc-r-${k}`);
+  inp.addEventListener('input', () => { RETREAT[k] = Number(inp.value); panel.querySelector(`#tc-v-r-${k}`).textContent = inp.value; });
+}
+setInterval(() => {
+  const r = ai.mesh.userData.retreat?.state, a = ai.agent; if (!r) return;
+  panel.querySelector('#tc-retreat-ro').textContent = `speed ${a.currentSpeed.toFixed(1)} m/s · crouch ${r.gather.toFixed(2)} · lean ${(r.roll * 57.3).toFixed(0)}° · head lag ${(r.headLag * 57.3).toFixed(0)}° · tail lag ${(r.tailLag * 57.3).toFixed(0)}°${r.lift ? ` · floor lift ${(r.lift * 100).toFixed(0)} cm` : ''}`;
+}, 100);
 for (const b of panel.querySelectorAll('[data-cue]')) b.onclick = () => {
   const cues = L.audio.cues;
   if (b.dataset.cue === 'steps') { for (let i = 0; i < 6; i++) setTimeout(() => cues.play('step', { pan: i % 2 ? 0.3 : -0.3, muffled: true, gain: 0.7 }), i * 450); return; }
@@ -351,5 +423,5 @@ function render() {
 }
 setInterval(render, 150);
 render();
-window.__tcGym = { placePlayer, render, SLIDERS, drv, B };
+window.__tcGym = { placePlayer, render, SLIDERS, drv, B, putAhead, retreatGoal, RETREAT };
 void camera;

@@ -1,0 +1,25 @@
+{
+  "measure": {
+    "pushToFull": 0.33,
+    "launch": 0.25,
+    "toFull": 0.43,
+    "gatherMax": 1,
+    "crouch": 0.219,
+    "turningFrames": 0,
+    "leanIntoTurn": null,
+    "leanPeakDeg": 0,
+    "slipP90": 0.19,
+    "slipMean": 0.117,
+    "slipMax": 5.5,
+    "underMaxCm": 0.18,
+    "cruise": 5.5,
+    "bendMinV": null,
+    "stopping": null,
+    "headPeakDeg": 30.1,
+    "tailPeakDeg": 58.2
+  },
+  "states": [
+    "reveal",
+    "withdraw"
+  ]
+}

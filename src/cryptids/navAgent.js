@@ -27,6 +27,57 @@ export class NavAgent {
 
   stop() { this.path = null; }
 
+  /** #334 A body with weight (opt in: agent.weighted = { gather, launch, brake, cornerLook, cornerMin, launchFrom }):
+   *  from (near) a standstill into a fast move it gathers in a crouch for `gather` s, then speeds up over `launch` s
+   *  (eased, not a linear shove); it slows to `brake` m/s² ahead of its stop (a drain, a den) and ahead of every
+   *  bend in its path, to the speed that bend allows (cornerMin at a right angle or sharper). */
+  weightedSpeed(dt, remaining) {
+    const W = this.weighted;
+    if (this.currentSpeed < 0.6 && this.speed >= W.launchFrom && this.launchT == null) this.launchT = 0;
+    let cap = this.speed;
+    if (this.launchT != null) {
+      this.launchT += dt;
+      const k = clamp((this.launchT - W.gather) / W.launch, 0, 1);
+      cap = this.speed * k * k * (3 - 2 * k);
+      if (k >= 1 || this.speed < W.launchFrom) this.launchT = null;
+    }
+    // Ahead of a bend: the speed it can carry round it, plus what braking at `brake` sheds on the way there.
+    const bend = this.bendAhead(W.cornerLook);
+    if (bend) {
+      const cs = Math.max(0, Math.cos(Math.min(Math.PI / 2, bend.angle))), vc = W.cornerMin + (Math.max(this.speed, W.cornerMin) - W.cornerMin) * cs * cs;
+      cap = Math.min(cap, Math.sqrt(vc * vc + 2 * W.brake * Math.max(0, bend.at - 0.3)));
+    }
+    cap = Math.min(cap, Math.sqrt(2 * W.brake * Math.max(0, remaining - this.stoppingDistance)));
+    const up = (this.launchT != null ? 60 : this.acceleration) * dt, down = Math.max(W.brake, this.acceleration) * dt;
+    this.currentSpeed += clamp(cap - this.currentSpeed, -down, up);
+  }
+
+  /** #334 The sharpest bend in the path within `look` m: how far ahead it is and how much it turns (rad). */
+  bendAhead(look) {
+    if (!this.hasPath) return null;
+    const pts = [{ x: this.x, z: this.z }, ...this.path.slice(this.index)];
+    // Resample the path every 0.5 m, then compare the heading over the metre before and after each point.
+    const s = [pts[0]]; let acc = 0;
+    for (let i = 1; i < pts.length && acc < look + 1.5; i++) {
+      const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let d = 0.5 - (acc % 0.5 || 0); d <= L; d += 0.5) s.push({ x: a.x + (b.x - a.x) * d / L, z: a.z + (b.z - a.z) * d / L });
+      acc += L;
+    }
+    let best = null;
+    for (let i = 2; i < s.length - 2 && (i * 0.5) <= look; i++) {
+      const h1 = Math.atan2(s[i].x - s[i - 2].x, s[i].z - s[i - 2].z), h2 = Math.atan2(s[i + 2].x - s[i].x, s[i + 2].z - s[i].z);
+      const angle = Math.abs(((h2 - h1 + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
+      if (angle > 0.35 && (!best || angle > best.angle)) best = { at: i * 0.5, angle };
+    }
+    return best;
+  }
+
+  /** #334 0 standing .. 1 gathered in the crouch before a launch, easing out as it gets going (for the body). */
+  get gather() {
+    const W = this.weighted; if (!W || this.launchT == null) return 0;
+    const t = this.launchT; return t < W.gather ? Math.min(1, t / (W.gather * 0.6)) : Math.max(0, 1 - (t - W.gather) / (W.launch * 0.7));
+  }
+
   get hasPath() { return !!this.path && this.index < this.path.length; }
 
   get destination() { return this.path ? this.path[this.path.length - 1] : null; }
@@ -58,10 +109,14 @@ export class NavAgent {
 
     // Brake into the final point, otherwise accelerate to cruise speed.
     const remaining = this.remainingDistance;
-    const brakeSpeed = Math.sqrt(2 * this.acceleration * Math.max(0, remaining - this.stoppingDistance));
-    const target = Math.min(this.speed, brakeSpeed);
-    const k = this.acceleration * dt;
-    this.currentSpeed += clamp(target - this.currentSpeed, -k, k);
+    const W = this.weighted;
+    if (W) this.weightedSpeed(dt, remaining);
+    else {
+      const brakeSpeed = Math.sqrt(2 * this.acceleration * Math.max(0, remaining - this.stoppingDistance));
+      const target = Math.min(this.speed, brakeSpeed);
+      const k = this.acceleration * dt;
+      this.currentSpeed += clamp(target - this.currentSpeed, -k, k);
+    }
 
     // Turn toward the waypoint; move along the facing so turns read as turns.
     const want = Math.atan2(-dx, -dz);
