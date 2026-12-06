@@ -164,24 +164,24 @@
  },
  "eat": {
   "eat": {
-   "peak": 0.327,
+   "peak": 0.204,
    "secs": 0.24,
-   "rms": 0.0223
+   "rms": 0.0234
   },
   "drink": {
-   "peak": 0.263,
+   "peak": 0.257,
    "secs": 0.97,
-   "rms": 0.0295
+   "rms": 0.0293
   }
  },
  "drain": {
   "pace": {
-   "hunger": 1.32,
-   "thirst": 1.38
+   "hunger": 1.1,
+   "thirst": 1.2
   },
-  "hungerMul": 33,
-  "thirstMul": 34.5,
-  "hungerDrop": 36.85,
-  "thirstDrop": 46.23
+  "hungerMul": 27.500000000000004,
+  "thirstMul": 30,
+  "hungerDrop": 30.71,
+  "thirstDrop": 40.2
  }
 }

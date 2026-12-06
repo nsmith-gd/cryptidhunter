@@ -8,7 +8,7 @@ PASS battery 1 (stair passage crate): glints in the beam from a few metres, E pr
 PASS battery 2 (west gallery ledge): glints in the beam, E prompt, E takes it {"glint":true,"dist":10.8,"target":"battery:gallery","prompt":"E · take the spare battery","spares0":2,"spares":3,"hidden":true,"found":true}
 PASS both are on the main route before the pump room [{"id":"stair","before":true,"toPump":105},{"id":"gallery","before":true,"toPump":66}]
 PASS wall junction boxes are small and up on the conduit (2.2 m+), not hand-height panels {"sewer":[2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55],"detail":{"minY":2.23,"maxY":2.37},"breakers":12,"sewerSize":[0.2,0.2,0.2]}
-PASS eat (Z): a short wrapper-and-bite (under 0.6 s), peak level with the drink {"eat":{"peak":0.327,"secs":0.24,"rms":0.0223},"drink":{"peak":0.263,"secs":0.97,"rms":0.0295}}
+PASS eat (Z): a short wrapper-and-bite (under 0.6 s), peak level with the drink {"eat":{"peak":0.204,"secs":0.24,"rms":0.0234},"drink":{"peak":0.257,"secs":0.97,"rms":0.0293}}
 PASS pressing Z eats once and plays the eat cue {"cues":["eat"],"ate":1}
-PASS ?survival=fast: hunger drains 10% faster, thirst 20% faster than the last build {"pace":{"hunger":1.32,"thirst":1.38},"hungerMul":33,"thirstMul":34.5,"hungerDrop":36.85,"thirstDrop":46.23,"lastBuild":{"hungerDrop":33.5,"thirstDrop":38.52}}
+PASS ?survival=fast: hunger drains 10% faster, thirst 20% faster than the shared pace {"pace":{"hunger":1.1,"thirst":1.2},"hungerMul":27.500000000000004,"thirstMul":30,"hungerDrop":30.71,"thirstDrop":40.2,"sharedPace":{"hungerDrop":27.92,"thirstDrop":33.5}}
 PASS no page errors []
