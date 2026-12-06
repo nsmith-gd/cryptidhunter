@@ -147,8 +147,8 @@ try {
     return { pace: L.L01_PACE, hungerMul: L.nutrition.drainMul, thirstMul: L.hydration.drainMul, hungerDrop: +(e0 - L.nutrition.energy).toFixed(2), thirstDrop: +(h0 - L.hydration.value).toFixed(2) };
   });
   await fast.screenshot({ path: `${out}/t330-06-survival-fast-20s.png` });
-  const was = { hunger: 1.2, thirst: 1.15 };
-  check('?survival=fast: hunger drains 10% faster, thirst 20% faster than the last build', Math.abs(drain.pace.hunger / was.hunger - 1.1) < 1e-6 && Math.abs(drain.pace.thirst / was.thirst - 1.2) < 1e-6 && drain.hungerDrop > 0 && drain.thirstDrop > 0, { ...drain, lastBuild: { hungerDrop: +(drain.hungerDrop / 1.1).toFixed(2), thirstDrop: +(drain.thirstDrop / 1.2).toFixed(2) } });
+  const was = { hunger: 1, thirst: 1 };   // the shared pace (the director set L1 to x1.1 / x1.2 on main, 5a1610e)
+  check('?survival=fast: hunger drains 10% faster, thirst 20% faster than the shared pace', Math.abs(drain.pace.hunger / was.hunger - 1.1) < 1e-6 && Math.abs(drain.pace.thirst / was.thirst - 1.2) < 1e-6 && drain.hungerDrop > 0 && drain.thirstDrop > 0, { ...drain, sharedPace: { hungerDrop: +(drain.hungerDrop / 1.1).toFixed(2), thirstDrop: +(drain.thirstDrop / 1.2).toFixed(2) } });
   writeFileSync(`${out}/t330-data.json`, JSON.stringify({ first, later, collapse, b1, b2, boxes, eat, drain }, null, 1));
   await fast.close();
 } catch (e) { errors.push(String(e?.stack ?? e)); }

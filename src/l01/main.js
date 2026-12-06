@@ -297,10 +297,10 @@ const thermo = new Thermoregulation({ player, airTemp: map.environment.airTemp, 
 thermo.waterResist = kitFromHome?.waterResist ?? 0;   // hiking boots bought at home (#88)
 // Running out hurts (#169): no tutorial floor on hunger here. Empty reserves drain health (deprivation.js).
 const deprivation = new Deprivation({ fast: q.get('survival') === 'fast' });
-// #320 Level 1 runs about 10 minutes: hunger and thirst drain a smidge (hunger 20%, thirst 15%) faster than the shared pace, so
-// someone who never eats or drinks is warned around minute 5 and near empty around minute 10.
-// #330 more survival pressure: hunger another 10% faster, thirst another 20% (food and water restore the same).
-const L01_PACE = { hunger: 1.2 * 1.1, thirst: 1.15 * 1.2 };
+// #320 Level 1 runs about 10 minutes: hunger drains 10% and thirst 20% faster than the shared pace (the director's starting point,
+// cycle 4): hunger stays slower than thirst, so water is the one you feel first. Tune after playtests.
+// (#330 asked for the same: hunger 10% and thirst 20% faster; food and water restore the same amounts.)
+const L01_PACE = { hunger: 1.1, thirst: 1.2 };
 const nutrition = new Nutrition({ player, food: { packedLunch: kitFromHome?.food.packedLunch ?? 0, trailSnack: kitFromHome?.food.trailSnack ?? 0, chocolateBar: 0 }, getCold: () => thermo.coldDeficit, start: 72, floor: 0, drainMul: deprivation.reserveMul * L01_PACE.hunger });
 deprivation.add({ id: 'hunger', cause: 'hunger', label: 'Starving', value: () => nutrition.energy,
   fix: () => (nutrition.foodLeft ? 'Eat something (Z)' : pack.lunch ? 'Find something to eat (lockers, the pump room)' : 'Find your dropped lunch near the stair') });
