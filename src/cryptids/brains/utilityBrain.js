@@ -225,7 +225,7 @@ export function utilityBrain(c) {
       }
       const curS = current != null ? scores[current] : undefined;
       // Urgent safety interrupt: detected and close, and it's the fearful kind.
-      const crowded = enabled.has('display') && inPersonalSpace(c) && current !== 'display' && current !== 'flee';   // #345
+      const crowded = enabled.has('display') && inPersonalSpace(c) && current !== 'display' && current !== 'flee' && c.state !== 'flee';   // #345
       const urgent = crowded || (pc().detected && c.playerDistance < UTILITY.urgentDistance && T.fear > T.aggression && enabled.has('flee') && current !== 'flee');
       const voluntary = curS === undefined || since >= UTILITY.minCommit;
       if (best && best !== current && (urgent || curS === undefined || (voluntary && bestS > curS + UTILITY.hysteresis))) {

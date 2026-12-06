@@ -199,7 +199,9 @@ export class Perception {
       this.camera.getWorldDirection(_v);
       const to = new THREE.Vector3(x - cam.x, groundAt(x, z) + this.eyeHeight * 0.6 - cam.y, z - cam.z);
       if (_v.angleTo(to) < THREE.MathUtils.degToRad(22) && this.clearLine(x, z, p)) {
-        this.beamLevel = c.beamNotice * (1 - dist / 30);
+        // #345 a torch beam is lost in daylight: full strength up to dusk light (0.3), gone by a day map's 0.55.
+        const dayFade = Math.min(1, Math.max(0, (0.55 - this.lightLevel) / 0.25));
+        this.beamLevel = c.beamNotice * (1 - dist / 30) * dayFade;
       }
     }
     // Watched (#130): the player is looking at it, near the middle of their view, with a clear line.

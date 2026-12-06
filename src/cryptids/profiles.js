@@ -130,13 +130,13 @@ export const GOUGER = makeProfile({
   // and as you go deeper; frozen while watched; bolts if you come within `startle` or stare too long.
   // #345 holdStareCrouched: watched by a crouching player (low, behind cover) it holds its freeze far longer, and the
   // standing `startle` distance gives way to personalSpace.
-  stalk: Object.freeze({ range: 110, far: 42, near: 15, startle: 11, holdStare: 4, holdStareCrouched: 10, minDepth: 0.3 }),
+  stalk: Object.freeze({ range: 110, far: 42, near: 15, startle: 11, holdStare: 4, holdStareCrouched: 30, minDepth: 0.3 }),
   personalSpace: 5,                        // #345 inside 5 m: side-on, huff, stamp, then off along the slope. Never attacks.
   fleeSafeDistance: 28, fleeSpeed: 6.8, fleeStep: 16, acceleration: 9, turnRate: 5,
   catchHits: 99, threatening: false,       // harmless
   // #345 Acute hearing: walking carries ~20 m to it, sprinting ~50 m; crouch-walking only reaches 25% of the walking
   // range (crouchHearing 0.75 on top of the quieter crouch gait). Crouched you're a low shape it barely sees (crouchFactor).
-  senses: Object.freeze({ hearing: 2.6, crouchHearing: 0.75, sightRange: 20, viewAngle: 70, crouchFactor: 0.3 }),
+  senses: Object.freeze({ hearing: 3.0, crouchHearing: 0.75, gain: 9, sightRange: 20, viewAngle: 70, crouchFactor: 0.3 }),   // gain: a quick listener
   traits: Object.freeze({ fear: 0.85, curiosity: 0.35, aggression: 0, territoriality: 0, alertness: 0.8, habituation: 0.3 }),
   actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'display', 'flee', 'return']),
   behavior: { onDetect: 'flee', observeAt: 0.25, observeTime: 2.5, lookAround: 3, investigateSpeed: 0.9 },
