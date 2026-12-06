@@ -159,13 +159,38 @@ export function buildApartmentRooms(room) {
   const kx = L.bounds.x1 - T / 2;
   const kitchen = piece('kitchen:counter', kx, L.kitchenZ, -Math.PI / 2, (box) => {
     const x0 = -0.66, x1 = 1.45, cx = (x0 + x1) / 2, len = x1 - x0;
-    box(len, 0.84, 0.58, M.beige, cx, 0.44, 0.31, { b: 0.01 });
+    // #325 The sink is a real basin cut into the counter: the top and the cabinet body are built round the hole
+    // (S: x along the run, z out from the wall), the basin's walls and floor hang below it.
+    const S = { x0: 0.52, x1: 0.98, z0: 0.14, z1: 0.5, floor: 0.7 }, sw = S.x1 - S.x0, sd = S.z1 - S.z0, sxc = (S.x0 + S.x1) / 2, szc = (S.z0 + S.z1) / 2;
+    const cz0 = 0.005, cz1 = 0.635, tx0 = x0 - 0.02, tx1 = x1 + 0.02;
+    // The cabinet body: full height either side, low under the basin, with the front panel carried up across it.
+    box(S.x0 - 0.02 - x0, 0.84, 0.58, M.beige, (x0 + S.x0 - 0.02) / 2, 0.44, 0.31, { b: 0.01 });
+    box(x1 - S.x1 - 0.02, 0.84, 0.58, M.beige, (S.x1 + 0.02 + x1) / 2, 0.44, 0.31, { b: 0.01 });
+    box(sw + 0.04, 0.6, 0.58, M.beige, sxc, 0.32, 0.31, { b: 0.006 });                  // under the basin
+    box(sw + 0.04, 0.24, 0.06, M.beige, sxc, 0.74, 0.57, { b: 0.006 });                 // the front panel in front of it
     box(len, 0.08, 0.5, M.rubber, cx, 0.04, 0.27, { b: 0.004 });   // the toe kick
-    box(len + 0.04, 0.04, 0.63, M.trimM, cx, 0.88, 0.32, { b: 0.008 });   // the counter top
+    // The counter top in four pieces round the hole.
+    box(S.x0 - tx0, 0.04, cz1 - cz0, M.trimM, (tx0 + S.x0) / 2, 0.88, (cz0 + cz1) / 2, { b: 0.006 });
+    box(tx1 - S.x1, 0.04, cz1 - cz0, M.trimM, (S.x1 + tx1) / 2, 0.88, (cz0 + cz1) / 2, { b: 0.006 });
+    box(sw, 0.04, S.z0 - cz0, M.trimM, sxc, 0.88, (cz0 + S.z0) / 2, { b: 0.004 });
+    box(sw, 0.04, cz1 - S.z1, M.trimM, sxc, 0.88, (S.z1 + cz1) / 2, { b: 0.004 });
+    // The basin: four steel walls and a floor, a drain, and a thin steel lip on the counter round the hole.
+    const bh = 0.9 - S.floor, wt = 0.012;
+    box(sw, bh, wt, M.steel, sxc, S.floor + bh / 2, S.z0 + wt / 2, { b: 0.002 });
+    box(sw, bh, wt, M.steel, sxc, S.floor + bh / 2, S.z1 - wt / 2, { b: 0.002 });
+    box(wt, bh, sd, M.steel, S.x0 + wt / 2, S.floor + bh / 2, szc, { b: 0.002 });
+    box(wt, bh, sd, M.steel, S.x1 - wt / 2, S.floor + bh / 2, szc, { b: 0.002 });
+    box(sw - 2 * wt, 0.012, sd - 2 * wt, M.steel, sxc, S.floor + 0.006, szc, { b: 0.002 });
+    box(0.06, 0.008, 0.06, M.rubber, sxc, S.floor + 0.016, szc + 0.04, { b: 0.002 });   // the drain
+    for (const [w, d, x, z] of [[sw + 0.04, 0.02, sxc, S.z0 - 0.01], [sw + 0.04, 0.02, sxc, S.z1 + 0.01], [0.02, sd, S.x0 - 0.01, szc], [0.02, sd, S.x1 + 0.01, szc]]) box(w, 0.006, d, M.steel, x, 0.903, z, { b: 0.002 });
+    // The tap: a riser on the back strip, a gooseneck spout reaching over the basin, two cross-head valves.
+    box(0.05, 0.02, 0.05, M.steel, sxc, 0.91, 0.075, { b: 0.006 });
+    box(0.028, 0.26, 0.028, M.steel, sxc, 1.03, 0.075, { b: 0.006 });
+    box(0.028, 0.028, 0.2, M.steel, sxc, 1.16, 0.16, { b: 0.006 });
+    box(0.024, 0.06, 0.024, M.steel, sxc, 1.13, 0.255, { b: 0.006 });                  // the spout's nose, pointing down
+    for (const sx of [-0.12, 0.12]) { box(0.03, 0.05, 0.03, M.steel, sxc + sx, 0.925, 0.075, { b: 0.006 }); box(0.07, 0.012, 0.012, M.steel, sxc + sx, 0.955, 0.075, { b: 0.003 }); box(0.012, 0.012, 0.07, M.steel, sxc + sx, 0.955, 0.075, { b: 0.003 }); }
     for (let x = x0 + 0.26; x < x1; x += 0.52) box(0.008, 0.7, 0.01, M.walnut, x, 0.45, 0.605, { b: 0.002 });   // door seams
     for (let x = x0 + 0.13; x < x1; x += 0.52) box(0.1, 0.02, 0.025, M.steel, x, 0.74, 0.615, { b: 0.004 });   // handles
-    box(0.5, 0.02, 0.38, M.steel, 0.75, 0.905, 0.3, { b: 0.006 });   // the sink
-    box(0.03, 0.26, 0.03, M.steel, 0.75, 1.03, 0.08, { b: 0.006 }); box(0.03, 0.03, 0.16, M.steel, 0.75, 1.15, 0.15, { b: 0.006 });   // the tap
     box(0.56, 0.03, 0.46, M.rubber, -0.25, 0.915, 0.3, { b: 0.006 });   // the two-ring hob
     for (const sx of [-0.13, 0.13]) box(0.18, 0.012, 0.18, M.steel, -0.25 + sx, 0.935, 0.3, { b: 0.004 });
     // (#327: the kettle and the dish rack are dressing327.js's now, with mugs, a cutting board and plates)
