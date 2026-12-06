@@ -8,7 +8,7 @@
 // list with its unlock rule; the door mounts hunt/expedition.js's prep panel. Pixel type from src/ui/pixelType.js.
 import * as THREE from 'three';
 import { Ledger, formatCAD } from '../economy/ledger.js';
-import { freshCamp, buy, renderShopRows, CAMP_CSS } from '../l01/basecamp.js';
+import { freshCamp, buy, renderShopRows, packForTrip, CAMP_CSS } from '../l01/basecamp.js';
 import { MAP_CHOICES, TARGET_BY_MAP, renderHuntCards, HUNT_CARDS_CSS } from '../hunt/mapSelect.js';
 import { unlockStatus } from '../research/dossier.js';
 import { Expedition, EXPEDITION } from '../hunt/expedition.js';
@@ -32,6 +32,45 @@ export function demoCareer() {
 
 /** The last trip's result line ("Made it out: +$84."), or a first-night line. */
 export function resultLine(career) { return career.lastHunt ? huntSummary(career.lastHunt).split('\n')[0] : 'No trips yet.'; }
+
+// ---- #324 the packing table: pack once, the door commits that pack once ------------------------------------------
+const tripOf = (state) => MAP_CHOICES.find((m) => m.id === state.map) ?? MAP_CHOICES.find((m) => m.id === 'forest');
+
+/** What the Pack screen shows: owned stock, the trip cost, cash after paying, and whether you can pack (and why not). */
+export function packModel(career) {
+  const s = career.state, packed = s.packedTrip ?? null, c = tripOf(s);
+  const tripCents = packed?.tripCents ?? c.tripCents ?? EXPEDITION.tripCents, cash = career.ledger.cash;
+  const affordable = cash >= tripCents;
+  return {
+    map: packed?.map ?? c.id, mapName: packed?.mapName ?? c.name, tripCents, cash, after: cash - tripCents, affordable,
+    stock: { lunch: s.camp?.stock?.lunch ?? 0, snack: s.camp?.stock?.snack ?? 0 },
+    packed, committed: !!packed?.attemptId,
+    canPack: affordable && !packed,
+    why: packed ? (packed.attemptId ? 'Already on the road: this trip is paid.' : 'Packed. The door is next.')
+      : affordable ? '' : `Not enough cash: the trip costs ${formatCAD(tripCents)} and you have ${formatCAD(cash)}.`,
+  };
+}
+
+/** Pack & go: records the pack once (nothing is charged here). A second press, or packing while broke, does nothing. */
+export function recordPack(career) {
+  const m = packModel(career), s = career.state;
+  if (m.packed) return { ok: true, duplicate: true, packed: m.packed };
+  if (!m.affordable) return { ok: false, reason: m.why };
+  const kit = s.camp ? packForTrip(s, `pack#${s.attemptSeq ?? 0}`).packed : null;
+  s.packedTrip = { map: m.map, mapName: m.mapName, tripCents: m.tripCents, kit, attemptId: null };
+  career.save();
+  return { ok: true, packed: s.packedTrip };
+}
+
+/** The door's half: commit a recorded pack exactly once through the Expedition prep path. null if nothing is packed. */
+export function commitPacked(career, expedition) {
+  const p = career.state.packedTrip;
+  if (!p) return null;
+  if (p.attemptId) return { ok: true, duplicate: true, attemptId: p.attemptId, charged: 0 };
+  const r = expedition.commit();
+  if (r.ok && !r.duplicate) { p.attemptId = r.attemptId; career.save(); }
+  return r;
+}
 
 // Usable parts of each station, in the station's own frame (origin on the floor at the wall, +z into the room).
 const USE = {
@@ -141,6 +180,13 @@ export const STATION_CSS = `
 #st-use .card b { display: block; color: #7a2018; font: var(--pt-label) / var(--pt-lh) 'CH Silkscreen', monospace; }
 #st-use .card.lead b { color: #1e4a28; } #st-use .card.lead.locked b { color: #141a40; }
 #st-use .door { width: min(calc(var(--pt-u) * 380), 94vw); }
+#st-use .pack { width: min(calc(var(--pt-u) * 360), 94vw); box-sizing: border-box; padding: calc(var(--pt-u) * 6); background: #1a1838; box-shadow: 0 0 0 var(--pt-u) #f0b040; }
+#st-use .pack h2 { margin: 0 0 calc(var(--pt-u) * 4); color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
+#st-use .pack .big dt { color: #c8c4e8; }
+#st-use .pack .short { color: #ff8a70; }
+#st-use .pack .go { margin-top: calc(var(--pt-u) * 5); background: #f0b040; color: #3a2814; border: 0; padding: var(--pt-u) calc(var(--pt-u) * 4); box-shadow: var(--pt-u) var(--pt-u) 0 #8a6010; }
+#st-use .pack .go:disabled { background: #4a4660; color: #c8c4e8; box-shadow: none; cursor: not-allowed; }
+#st-use .pack .note { color: #f0d898; }
 #st-use .door h2 { margin: 0 0 calc(var(--pt-u) * 4); color: #f0b040; font: 700 var(--pt-head) / 1.5 'CH Silkscreen', monospace; }
 #st-use .door .gone { margin-top: calc(var(--pt-u) * 4); color: #f0d898; }
 #st-prompt { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 4; pointer-events: none; padding: var(--pt-u) calc(var(--pt-u) * 4);
@@ -173,9 +219,9 @@ export class StationScreens {
     this.prompt.classList.toggle('hidden', !label);
   }
 
-  /** Open a station's screen: 'computer' | 'board' | 'door'. */
+  /** Open a station's screen: 'computer' | 'board' | 'door' | 'pack' | 'bench'. */
   show(key) {
-    this.open = key; this.app = null; this.left = null;
+    this.open = key; this.app = null; if (key !== 'door') this.left = null;
     this.render();
     this.el.classList.remove('hidden'); this.showPrompt(null);
   }
@@ -184,7 +230,6 @@ export class StationScreens {
     if (!this.open) return;
     this.open = null; this.app = null;
     this.el.classList.add('hidden'); this.el.innerHTML = '';
-    this.expedition = null;
     this.onClose();
   }
 
@@ -198,6 +243,7 @@ export class StationScreens {
     if (k === 'computer') this.el.innerHTML = this.desktop();
     else if (k === 'board') this.el.innerHTML = this.board();
     else if (k === 'door') { this.el.innerHTML = this.door(); this.mountPrep(); }
+    else if (k === 'pack') this.el.innerHTML = this.packScreen();
     else this.el.innerHTML = `<div class="door"><h2>${esc(k.toUpperCase())}</h2></div>`;
     this.el.insertAdjacentHTML('beforeend', `<div class="esc">ESC · back to the room</div>`);
   }
@@ -238,16 +284,37 @@ export class StationScreens {
       `<h3>LEADS</h3><div class="cards">${leads}</div><h3>PINNED UP</h3><div class="cards">${pics.map((p) => `<div class="card sticky">${esc(p)}</div>`).join('')}</div></div>`;
   }
 
+  // #324 The packing table: what's in stock, what the trip costs, what's left after paying. Pack once, then the door.
+  packScreen() {
+    const m = packModel(this.career), st = m.stock;
+    const stock = [st.lunch ? `${st.lunch} packed lunch${st.lunch > 1 ? 'es' : ''}` : '', st.snack ? `${st.snack} trail snack${st.snack > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') || 'nothing extra (the starter kit always comes)';
+    const kit = m.packed?.kit ? [m.packed.kit.lunch ? `${m.packed.kit.lunch} lunch` : '', m.packed.kit.snack ? `${m.packed.kit.snack} snack` : ''].filter(Boolean).join(', ') || 'the starter kit' : '';
+    return `<div class="pack"><h2>PACK FOR THE TRIP</h2><dl class="big">` +
+      `<dt>TRIP</dt><dd>${esc(m.mapName)}</dd>` +
+      `<dt>STOCK</dt><dd id="st-stock">${esc(m.packed ? `In the pack: ${kit}` : stock)}</dd>` +
+      `<dt>TRIP COST</dt><dd class="num" id="st-trip">${formatCAD(m.tripCents)}</dd>` +
+      `<dt>CASH NOW</dt><dd class="num">${formatCAD(m.cash)}</dd>` +
+      `<dt>AFTER PAYING</dt><dd class="num${m.affordable ? '' : ' short'}" id="st-after">${formatCAD(m.after)}</dd></dl>` +
+      `<button class="go" data-act="pack" id="st-pack"${m.canPack ? '' : ' disabled'}>PACK &amp; GO TO DOOR</button>` +
+      `<div class="note" id="st-why">${esc(m.why)}</div></div>`;
+  }
+
   door() {
     return `<div class="door"><h2>LEAVE FOR THE HUNT</h2><div id="st-prep"></div>${this.left ? `<div class="gone" id="st-gone">${esc(this.left)}</div>` : ''}</div>`;
   }
 
   /** The door: the existing expedition prep and commit panel (hunt/expedition.js) for the next trip. */
   mountPrep() {
-    const s = this.career.state, c = MAP_CHOICES.find((m) => m.id === s.map) ?? MAP_CHOICES.find((m) => m.id === 'forest');
+    const s = this.career.state, p = s.packedTrip, c = MAP_CHOICES.find((m) => m.id === (p?.map ?? s.map)) ?? MAP_CHOICES.find((m) => m.id === 'forest');
     const root = this.el.querySelector('#st-prep');
-    this.expedition = new Expedition({ camp: this.career, loadout: null, mapName: c.name, target: TARGET_BY_MAP[c.id] ?? c.target, tripCents: c.tripCents ?? EXPEDITION.tripCents });
+    // #324 One Expedition per trip, kept across door visits, so walking back to the door can't charge it again.
+    if (!this.expedition || this.expedition.mapName !== c.name) this.expedition = new Expedition({ camp: this.career, loadout: null, mapName: c.name, target: TARGET_BY_MAP[c.id] ?? c.target, tripCents: p?.tripCents ?? c.tripCents ?? EXPEDITION.tripCents });
+    const packed = commitPacked(this.career, this.expedition);
+    if (packed?.ok && !packed.duplicate) this.left = `Committed (${packed.attemptId}): ${formatCAD(packed.charged ?? 0)} paid for the packed trip. In the game this drives you out to ${c.name}; the gym stays here.`;
+    if (packed?.ok && !packed.duplicate) this.onLeave?.(packed);
+    if (this.left && !this.el.querySelector('#st-gone')) this.el.querySelector('.door')?.insertAdjacentHTML('beforeend', `<div class="gone" id="st-gone">${esc(this.left)}</div>`);
     this.expedition.mount(root, { onCommit: (r) => {
+      if (s.packedTrip && !s.packedTrip.attemptId && r.attemptId) s.packedTrip.attemptId = r.attemptId;
       if (r.resumed) { this.close(); return; }   // 'Back to the field' after committing: the gym has no field, back to the room
       this.left = `Committed (${r.attemptId}): ${formatCAD(r.charged ?? 0)} paid. In the game this drives you out to ${c.name}; the gym stays here.`;
       this.onLeave?.(r);
@@ -259,6 +326,7 @@ export class StationScreens {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.app) { this.openApp(b.dataset.app); return; }
     if (b.dataset.act === 'close-app') { this.app = null; this.render(); return; }
+    if (b.dataset.act === 'pack') { if (!b.disabled && recordPack(this.career).ok) this.close(); return; }
     if (b.dataset.buy) {
       const r = buy(this.career.ledger, this.career.state, b.dataset.buy);
       this.note = r.ok ? `Bought: ${r.item.name}. Cash now ${formatCAD(r.cash)}.` : `Can't buy: ${r.reason}.`;

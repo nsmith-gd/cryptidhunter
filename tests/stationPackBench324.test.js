@@ -29,3 +29,45 @@ test('pickTarget finds the packing table and the bench from 1.5 m, not from furt
     for (const d of [1.6, 2.2]) assert.equal(lookFrom(key, groupOf(st), face, d), null, `${key} from ${d} m`);
   }
 });
+
+const { demoCareer, packModel, recordPack, commitPacked } = await import('../src/apartment/stationUse.js');
+const { Expedition } = await import('../src/hunt/expedition.js');
+const door = (k) => new Expedition({ camp: k, loadout: null, mapName: 'Pine Hollow Forest', target: 'Bigfoot', tripCents: k.state.packedTrip.tripCents });
+
+test('the Pack screen numbers: stock, trip cost, cash after paying', () => {
+  const k = demoCareer(), m = packModel(k);
+  assert.equal(m.stock.lunch, 1);
+  assert.equal(m.cash, 25000);
+  assert.equal(m.after, 25000 - m.tripCents);
+  assert.ok(m.canPack);
+  assert.equal(m.why, '');
+});
+
+test('pack then door charges exactly once, however often you press or walk back', () => {
+  const k = demoCareer();
+  assert.ok(recordPack(k).ok);
+  assert.ok(recordPack(k).duplicate);               // a second press records nothing new
+  assert.equal(k.ledger.cash, 25000);               // packing itself charges nothing
+  assert.equal(k.state.camp.stock.lunch, 0);        // the lunch went into the pack
+  const ex = door(k), cost = k.state.packedTrip.tripCents;
+  const r = commitPacked(k, ex);
+  assert.ok(r.ok && !r.duplicate);
+  assert.equal(k.ledger.cash, 25000 - cost);
+  assert.ok(commitPacked(k, ex).duplicate);
+  assert.ok(commitPacked(k, door(k)).duplicate);    // even a fresh door panel won't charge the packed trip again
+  assert.equal(ex.commit().duplicate, true);        // nor the door's own COMMIT button afterwards
+  assert.equal(k.ledger.cash, 25000 - cost);
+  assert.equal(packModel(k).committed, true);
+});
+
+test('packing with too little cash is disabled and says why', () => {
+  const k = demoCareer();
+  k.ledger.cash = 500;
+  const m = packModel(k);
+  assert.equal(m.canPack, false);
+  assert.match(m.why, /Not enough cash: the trip costs \$\d+.*you have \$5/);
+  const r = recordPack(k);
+  assert.equal(r.ok, false);
+  assert.equal(k.state.packedTrip, undefined);
+  assert.equal(commitPacked(k, null), null);         // nothing packed: the door has nothing to commit
+});
