@@ -384,6 +384,17 @@ export function buildTunnelMonsterKnuckler() {
     for (let t = 0; t < 3; t++) an.add(mesh(cone(0.012, 0.05), M.claw, { p: [(t - 1) * 0.026, -0.03, -0.19], r: [-1.5, 0, 0] }));
   }
 
+  // ---- #334 a short, thin rat's tail off the back of the pelvis, drooping (four joints, so it can trail and swing) ----
+  { let seed3 = 3343; const rnd3 = () => ((seed3 = (seed3 * 16807) % 2147483647) / 2147483647);   // its own stream: the rest of the build is unchanged
+    let parent = hips; const SEG = 0.13, R0 = [0.04, 0.032, 0.024, 0.016, 0.008];
+    for (let i = 0; i < 4; i++) {
+      const tj = joint(parent, i ? [0, -SEG, 0] : [0, 0.02, 0.11], `tail${i}`);
+      tj.rotation.x = i ? 0.22 : -1.15;                        // out behind and down, curling lower to the tip
+      const seg = mesh(lathe([[0, R0[i]], [1, R0[i + 1]]], SEG, 6), i < 2 ? M.furLimb : M.hide); tj.add(seg);
+      if (i < 2) { furred.push(seg); coats.push(...coat(seg, M.shellLimb, { step: 0.01 })); sprout(seg, M.clump, rnd3, { n: 4, len: [0.04, 0.07], flow: [0, -1, 0.3] }); }
+      parent = tj;
+    } }
+
   // ---- torso: a starved, narrow-waisted body hunched forward ------------------------------------
   const chest = joint(hips, [0, 0.08, 0], 'chest');
   chest.rotation.x = -0.5;

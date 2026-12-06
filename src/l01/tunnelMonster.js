@@ -9,6 +9,7 @@ import { furTexture } from '../art/pixelTex.js';
 import { cellToWorld, PLACES } from './tunnelLayout.js';
 import { DrainGrates, GRATE, grateTimes } from './drainGrates.js';
 import { SPOOK, spookStep, carefulTarget, lingerRate, CAREFUL } from './creatureSpook.js';
+import { RETREAT, retreatLayer } from './tunnelMonsterRetreat.js';
 
 // The Cabbagetown Tunnel Monster (task #123; GDD 1.5 L01, 5.1, 5.4, 12.2), on the shared cryptid
 // framework: CryptidAI + Perception (it really sees your light and hears your steps) + a behaviour
@@ -1160,6 +1161,7 @@ export class TunnelMonster {
     this.look = CANDIDATES[look] ? look : 'proxy';
     this.ai.mesh.visible = false;
     this.closest = Infinity;
+    this.ai.agent.weighted = RETREAT;   // #334 it gathers and pushes off, and slows before bends and before it stops
   }
 
   /** Replace the proxy body with a design candidate: same place, same AI, its own idle/flee poses. */
@@ -1185,8 +1187,11 @@ export class TunnelMonster {
     const add = (o, ax, v) => { if (o && v) { o.rotation[ax] += v; added.push([o, ax, v]); } };
     // #292 Your beam on it (userData.beamed, set by the page each frame): it squints (brow down, eyes flared) and
     // turns its head away and down for as long as the light is on it, eased in and out, on top of its own pose.
+    // #334 the weighted retreat (gather, lean, head and tail lag, never under the floor), over everything else.
+    const retreat = retreatLayer(m);
+    m.userData.retreat = retreat;
     m.userData.animate = (dt, speed, state) => {
-      undo();
+      undo(); retreat.undo();
       animate(dt, speed, state === 'withdraw' && speed > 0.5 ? 'flee' : state);
       const u = m.userData, beamed = !!u.beamed && state !== 'withdraw';
       const idle = state === 'linger' || state === 'lure' ? m.userData.idle : null;
@@ -1203,6 +1208,7 @@ export class TunnelMonster {
       u.squint = (u.squint ?? 0) + ((beamed ? 1 : 0) - (u.squint ?? 0)) * Math.min(1, dt * 10);
       if (beamed !== !!u.squinting) { u.squinting = beamed; u.motion?.express(beamed ? 'snarl' : null); }   // brow knitted down, eyes narrowed, ears flat
       if (u.squint > 0.001) { add(jHead, 'y', 0.95 * u.squint); add(jHead, 'x', 0.35 * u.squint); }
+      retreat.apply(dt, state, u.groundSpeed ?? speed, this.preview && !this.preview.retreat ? 0 : this.ai.agent.gather);
     };
     old.removeFromParent();
     scene.add(m);
@@ -1276,7 +1282,25 @@ export class TunnelMonster {
     this.ai.mesh.userData.setPose?.('idle');   // restart its motion
   }
 
+  /** #334 Gym: a real retreat from a standstill to `to`, on its own nav agent (gather, launch, lean, bends, stop). */
+  previewRetreat(to, state = 'startled', speed = TUNNEL_PROFILE.fleeSpeed) {
+    const a = this.ai.agent;
+    a.path = null; a.currentSpeed = 0; a.launchT = null; a.speed = speed;
+    if (!a.setDestination(to.x, to.z)) return false;
+    this.preview = { state, left: 15, retreat: true, still: 0 }; this.ai.mesh.visible = true;
+    return true;
+  }
+
   update(dt) {
+    if (this.preview?.retreat) {   // #334 the gym's retreat: the agent drives, the body follows as in the game
+      const m = this.ai.mesh, a = this.ai.agent, pv = this.preview;
+      a.update(dt);
+      this.ai.syncMesh();
+      m.userData.animate?.(dt, a.currentSpeed, pv.state);
+      pv.still = !a.hasPath && a.currentSpeed < 0.05 ? pv.still + dt : 0;
+      if ((pv.left -= dt) <= 0 || pv.still > 1) this.preview = null;
+      return;
+    }
     if (this.preview) {   // #201 the gym's pose preview: the AI waits, the body plays the pose
       const m = this.ai.mesh, p = this.senses.player.position, w = this.preview.walk;
       if (w) {   // #302 the gym's gait check: it really travels, so its feet have ground to plant on
