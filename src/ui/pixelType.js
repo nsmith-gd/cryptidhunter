@@ -25,7 +25,9 @@ export function pixelUnit(deviceHeight) { return Math.max(3, Math.round(deviceHe
 export function pixelTypeVars(innerHeight, dpr = 1) {
   const u = pixelUnit(innerHeight * dpr), px = (n) => `${+(n / dpr).toFixed(4)}px`;
   return { '--pt-u': px(u), '--pt-body': px(8 * u), '--pt-label': px(8 * u), '--pt-num': px(8 * u), '--pt-head': px(8 * (u + 1)), '--pt-big': px(8 * (u + 2)),
-    '--pt-lh': px(12 * u), '--pt-lh-tight': px(10 * u) };
+    '--pt-lh': px(12 * u), '--pt-lh-tight': px(10 * u),
+    // #324 one size up, for full-screen station views read from the chair: still whole 8-px glyph multiples
+    '--pt-up1': px(8 * (u + 1)), '--pt-up2': px(8 * (u + 2)), '--pt-up3': px(8 * (u + 3)), '--pt-lh-up': px(12 * (u + 1)) };
 }
 
 function fontFaces() {
