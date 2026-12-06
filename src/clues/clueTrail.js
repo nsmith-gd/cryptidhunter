@@ -50,6 +50,8 @@ export class ClueTrail {
     const moved = Math.hypot(dx, dz);
     if (moved < 1e-4) { this.grazing(p, dt); return; }
     this.still = 0;
+    // #344 A jump (put somewhere by the gym, a reroll) isn't walking: no catch-up of prints in one spot.
+    if (moved > 5) { this.last = { x: p.x, z: p.z }; this.sinceStep = 0; this.path.push({ x: p.x, z: p.z }); return; }
     this.last = { x: p.x, z: p.z };
     const heading = this.cryptid.agent.heading;
 

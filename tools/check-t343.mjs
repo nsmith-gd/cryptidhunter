@@ -121,7 +121,7 @@ try {
   await page.waitForTimeout(500);
   const after = await leadsOf(page);
   const ro = await page.evaluate(() => document.querySelector('#og-ro').innerText);
-  const sl = await page.evaluate(() => { const S = __game.gym343.SIGN_SLIDERS; const el = [...document.querySelectorAll('#oro-gym input[type=range]')].slice(-S.length); el[2].value = 30; el[2].dispatchEvent(new Event('input', { bubbles: true })); const go = __game.cryptids.cryptids.find((c) => c.profile.id === 'gouger'); return { hairEvery: go.profile.clues.hair.every.map(Math.round), names: S.map((s) => s[0]) }; });
+  const sl = await page.evaluate(() => { const S = __game.gym343.SIGN_SLIDERS; const el = [...document.querySelectorAll('#oro-gym label')].find((l) => /Hair tuft every/.test(l.textContent)).querySelector('input'); el.value = 30; el.dispatchEvent(new Event('input', { bubbles: true })); const go = __game.cryptids.cryptids.find((c) => c.profile.id === 'gouger'); return { hairEvery: go.profile.clues.hair.every.map(Math.round), names: S.map((s) => s[0]) }; });
   check('F gym: the true route and lead rings show, Reroll lays new lead signs, sliders write the sign specs, found / dropped reads out',
     F1.line && F1.rings && JSON.stringify(before) !== JSON.stringify(after) && after.every((l) => l.placed) && /Signs found \/ dropped\s*\d+ \/ \d+/.test(ro) && sl.hairEvery[0] === 26, { F1, before, after, ro: ro.match(/Signs found[^\n]*\n?[^\n]*/)?.[0], sl, errors: errors.slice(0, 3) });
 

@@ -20,6 +20,7 @@ export class TrailReader {
     this.clueTrails = clueTrails;
     this.player = player;
     this.anchors = new Map(); // clue id -> { trail, point } route point when it was dropped
+    this.reading = null;      // #344 (clue) -> the predictive reading's hint, or null (TrackReader)
 
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -40,7 +41,7 @@ export class TrailReader {
       if (ev !== 'record') return;
       const clue = clues.clues.find((c) => c.id === entry.clueId);
       if (!clue) return;
-      entry.hint = this.hintFor(clue);
+      entry.hint = this.reading?.(clue) ?? this.hintFor(clue);   // #344 the track reading's words, where there is one
       this.show(entry.hint);
     });
   }

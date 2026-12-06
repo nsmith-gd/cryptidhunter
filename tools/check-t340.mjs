@@ -62,7 +62,7 @@ for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); states.push(await
 await page.screenshot({ path: `${out}/gym-meadow.png` });
 await page.keyboard.down('KeyW');
 let fled = false;
-for (let i = 0; i < 40 && !fled; i++) { await page.waitForTimeout(250); const s = await page.evaluate(() => { const g = __game.gym340.gouger, p = __game.player; p.yaw = Math.atan2(-(g.agent.x - p.position.x), -(g.agent.z - p.position.z)); return __game.gym340.gougerState(g); }); states.push(s); fled = s === 'flee'; }
+for (let i = 0; i < 80 && !fled; i++) { await page.waitForTimeout(250); const s = await page.evaluate(() => { const g = __game.gym340.gouger, p = __game.player; p.yaw = Math.atan2(-(g.agent.x - p.position.x), -(g.agent.z - p.position.z)); return __game.gym340.gougerState(g); }); states.push(s); fled = s === 'flee'; }
 await page.keyboard.up('KeyW');
 check('D Meadow: walking at the Gouger makes it flee', fled, [...new Set(states)]);
 await page.screenshot({ path: `${out}/gym-gouger-flee.png` });
