@@ -1,0 +1,128 @@
+{
+ "results": [
+  "PASS 1. far showing (~18 m, calm, flashlight off, streetlight on it): grade 1 {\"live\":{\"key\":\"far\",\"text\":\"Too far, ~18 m: lure it closer\"},\"result\":\"HIT\",\"Q\":24,\"base\":82,\"distance\":18,\"range\":0.325,\"shake\":0.896,\"fear\":33,\"problems\":[\"Too far (~18 m): lure it closer\",\"Too small in the frame: get closer or zoom in\"],\"heldBack\":[{\"factor\":\"far\",\"points\":50},{\"factor\":\"shaky\",\"points\":3}],\"diagnostic\":false,\"light\":1,\"toast\":\"Grade: Weak. Held back by: too far (~18 m): lure it closer. It takes Suggestive or better, head and eyes clear, to clear the level.\",\"grade\":1}",
+  "PASS 1. the viewfinder says too far with metres before the shot {\"key\":\"far\",\"text\":\"Too far, ~18 m: lure it closer\"}",
+  "PASS 1. after the shot: held back by distance (\"too far (~18 m)\") {\"toast\":\"Grade: Weak. Held back by: too far (~18 m): lure it closer. It takes Suggestive or better, head and eyes clear, to clear the level.\",\"heldBack\":[{\"factor\":\"far\",\"points\":50},{\"factor\":\"shaky\",\"points\":3}]}",
+  "PASS 2. lured to the edge of a lamp's light (4-8 m) {\"t\":7.1,\"state\":\"lure\",\"arrived\":true,\"dist\":6.5,\"pool\":\"work-lamp:east-gallery\"}",
+  "PASS 2. flashlight off, calm: grade 2+, head clear, \"That's the shot that clears the level.\" {\"live\":{\"key\":\"closer\",\"text\":\"Good frame, ~6 m: closer is better\"},\"result\":\"HIT\",\"Q\":46,\"base\":74,\"distance\":6.4,\"range\":0.622,\"shake\":1,\"fear\":17,\"problems\":[],\"heldBack\":[{\"factor\":\"far\",\"points\":28}],\"diagnostic\":true,\"light\":0.515,\"toast\":\"Grade: Suggestive, its head and eyes are clear. That's the shot that clears the level. Now find the way out. (Closer would grade higher: it was ~6 m off.)\",\"grade\":2}",
+  "PASS 3. close and calm (~2.5 m): grade 3-4 {\"live\":{\"key\":\"good\",\"text\":\"Good frame: shoot\"},\"result\":\"HIT\",\"Q\":90,\"base\":100,\"distance\":2.8,\"range\":0.898,\"shake\":1,\"fear\":15,\"problems\":[],\"heldBack\":[{\"factor\":\"far\",\"points\":10}],\"diagnostic\":true,\"light\":1,\"toast\":\"Grade: Exceptional, its head and eyes are clear. That's the shot that clears the level.\",\"grade\":4}",
+  "PASS 3. same shot terrified: marked down for shake (\"Too shaky: calm down first\"), held back by shake {\"live\":{\"key\":\"shaky\",\"text\":\"Too shaky: calm down first\"},\"result\":\"HIT\",\"Q\":35,\"base\":100,\"distance\":2.8,\"range\":0.898,\"shake\":0.391,\"fear\":95,\"problems\":[\"Too shaky: calm down first\"],\"heldBack\":[{\"factor\":\"shaky\",\"points\":55},{\"factor\":\"far\",\"points\":4}],\"diagnostic\":true,\"light\":1,\"toast\":\"Grade: Weak. Held back by: too shaky: you were frightened, calm down first. It takes Suggestive or better, head and eyes clear, to clear the level.\",\"grade\":1}",
+  "PASS no page errors []"
+ ],
+ "far": {
+  "live": {
+   "key": "far",
+   "text": "Too far, ~18 m: lure it closer"
+  },
+  "result": "HIT",
+  "Q": 24,
+  "base": 82,
+  "distance": 18,
+  "range": 0.325,
+  "shake": 0.896,
+  "fear": 33,
+  "problems": [
+   "Too far (~18 m): lure it closer",
+   "Too small in the frame: get closer or zoom in"
+  ],
+  "heldBack": [
+   {
+    "factor": "far",
+    "points": 50
+   },
+   {
+    "factor": "shaky",
+    "points": 3
+   }
+  ],
+  "diagnostic": false,
+  "light": 1,
+  "toast": "Grade: Weak. Held back by: too far (~18 m): lure it closer. It takes Suggestive or better, head and eyes clear, to clear the level.",
+  "grade": 1
+ },
+ "lure": {
+  "t": 7.1,
+  "state": "lure",
+  "arrived": true,
+  "dist": 6.5,
+  "pool": "work-lamp:east-gallery"
+ },
+ "lured": {
+  "live": {
+   "key": "closer",
+   "text": "Good frame, ~6 m: closer is better"
+  },
+  "result": "HIT",
+  "Q": 46,
+  "base": 74,
+  "distance": 6.4,
+  "range": 0.622,
+  "shake": 1,
+  "fear": 17,
+  "problems": [],
+  "heldBack": [
+   {
+    "factor": "far",
+    "points": 28
+   }
+  ],
+  "diagnostic": true,
+  "light": 0.515,
+  "toast": "Grade: Suggestive, its head and eyes are clear. That's the shot that clears the level. Now find the way out. (Closer would grade higher: it was ~6 m off.)",
+  "grade": 2
+ },
+ "calm": {
+  "live": {
+   "key": "good",
+   "text": "Good frame: shoot"
+  },
+  "result": "HIT",
+  "Q": 90,
+  "base": 100,
+  "distance": 2.8,
+  "range": 0.898,
+  "shake": 1,
+  "fear": 15,
+  "problems": [],
+  "heldBack": [
+   {
+    "factor": "far",
+    "points": 10
+   }
+  ],
+  "diagnostic": true,
+  "light": 1,
+  "toast": "Grade: Exceptional, its head and eyes are clear. That's the shot that clears the level.",
+  "grade": 4
+ },
+ "scared": {
+  "live": {
+   "key": "shaky",
+   "text": "Too shaky: calm down first"
+  },
+  "result": "HIT",
+  "Q": 35,
+  "base": 100,
+  "distance": 2.8,
+  "range": 0.898,
+  "shake": 0.391,
+  "fear": 95,
+  "problems": [
+   "Too shaky: calm down first"
+  ],
+  "heldBack": [
+   {
+    "factor": "shaky",
+    "points": 55
+   },
+   {
+    "factor": "far",
+    "points": 4
+   }
+  ],
+  "diagnostic": true,
+  "light": 1,
+  "toast": "Grade: Weak. Held back by: too shaky: you were frightened, calm down first. It takes Suggestive or better, head and eyes clear, to clear the level.",
+  "grade": 1
+ }
+}

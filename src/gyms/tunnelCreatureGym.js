@@ -10,6 +10,7 @@ import { BehaviourDriver } from './creatureBehaviourDriver.js';
 import { SPOOK, lingerRate } from '../l01/creatureSpook.js';
 import { GUARANTEE, BLUFF, BLUFF_FAST } from '../l01/tunnelMonster.js';
 import { FAINT } from '../l01/faint.js';
+import { PHOTO_RANGE, farFrom, HELD_BACK } from '../evidence/photoEvidence.js';
 
 const L = window.__l01;
 const { creature, player, camera, fear, photo, TUNNEL_MONSTER: T, flashlight } = L;
@@ -125,6 +126,10 @@ panel.innerHTML = `<b>TUNNEL CREATURE GYM</b><div class="hint">Esc frees the mou
   `<label>Grate streetlight strength: <span id="tc-v-gl">${GUARANTEE.grateLight}</span><input type="range" id="tc-gl" min="20" max="300" step="5" value="${GUARANTEE.grateLight}"></label>` +
   `<button id="tc-owed">Start the clock: as if just revealed</button>` +
   // #331 the light-hold threat: hold time, the hit's fear, the faint threshold (and the terror countdown)
+  `<div class="sec">PHOTO GRADE: DISTANCE AND SHAKE (#332)</div>` +
+  `<label>Distance falloff (m): <span id="tc-v-pr-falloff">${PHOTO_RANGE.falloff}</span><input type="range" id="tc-pr-falloff" min="2" max="20" step="0.5" value="${PHOTO_RANGE.falloff}"></label>` +
+  `<label>Steadiness at fear 100: <span id="tc-v-pr-at100">${PHOTO_RANGE.fear.at100}</span><input type="range" id="tc-pr-at100" min="0.1" max="1" step="0.05" value="${PHOTO_RANGE.fear.at100}"></label>` +
+  `<div class="hint">The top of the panel grades the shot you'd take right now (point the camera at it; no need to raise it). Best within ${PHOTO_RANGE.near} m and calm.</div>` +
   `<div class="sec">LIGHT-HOLD THREAT (#331)</div>` +
   H331.map(([k, label, min, max, step]) => `<label>${label}: <span id="tc-v-h-${k}">${k === 'terror' ? FAINT.terror.secs : BLUFF[k]}</span><input type="range" id="tc-h-${k}" min="${min}" max="${max}" step="${step}" value="${k === 'terror' ? FAINT.terror.secs : BLUFF[k]}"></label>`).join('') +
   `<button id="tc-hold10">You 10 m from it, charges open</button><button id="tc-fear20">Fear 20</button><button id="tc-fear70">Fear 70</button><button id="tc-fear100">Fear 100</button>` +
@@ -153,6 +158,9 @@ for (const [k] of H331) {
   inp.addEventListener('input', () => { const v = Number(inp.value);
     if (k === 'terror') FAINT.terror.secs = v; else { BLUFF[k] = v; BLUFF_FAST[k] = v; if (ai.bluff) ai.bluff[k] = v; if (k === 'warn') { BLUFF.warnFirst = v; BLUFF_FAST.warnFirst = v; if (ai.bluff) ai.bluff.warnFirst = v; } }
     panel.querySelector(`#tc-v-h-${k}`).textContent = inp.value; });
+}
+for (const [id, set] of [['falloff', (v) => { PHOTO_RANGE.falloff = v; }], ['at100', (v) => { PHOTO_RANGE.fear.at100 = v; }]]) {
+  const inp = panel.querySelector(`#tc-pr-${id}`); inp.addEventListener('input', () => { set(Number(inp.value)); panel.querySelector(`#tc-v-pr-${id}`).textContent = inp.value; });
 }
 for (const [id, v] of [['fear20', 20], ['fear70', 70], ['fear100', 100]]) panel.querySelector(`#tc-${id}`).onclick = () => { fear.value = v; };
 // #331 Charges open (as if the reveal was long ago); it out at a vantage, lingering; you 10 m off with a clear line, facing it.
@@ -291,11 +299,24 @@ const warnLine = () => {
   const after = ev.slice(w + 1).find((e) => e.type === 'bluff-charge' || e.type === 'bluff-broken');
   return `${gate} · last: ${ev[w].trigger ?? '?'} at ${ev[w].t.toFixed(1)} s -> ${after ? (after.type === 'bluff-charge' ? `charged after ${after.warned ?? '?'} s` : `${after.why} after ${after.after ?? '?'} s`) : 'still rearing'}`;
 };
+// #332 the shot you'd take right now, graded live (photo.liveCheck: the same numbers the shutter uses)
+const pct = (v) => (v == null ? '-' : String(Math.round(v * 100)).padStart(3));
+function gradeNow() {
+  let r = null; try { r = photo.liveCheck(); } catch { r = null; }
+  if (!r) return `<span class="yes">PHOTO GRADE (#332)</span>\n  (point the camera at it: not in frame)\n`;
+  const q = r.quality, g = gradeOf(q.Q), h = q.heldBack?.[0], hb = h ? (typeof HELD_BACK[h.factor] === 'function' ? HELD_BACK[h.factor](q.distance) : HELD_BACK[h.factor]) : 'nothing';
+  return `<span class="yes">PHOTO GRADE (#332)</span>\n` +
+    `  distance      ${r.distance} m · factor ${pct(q.range)}% (too far past ${farFrom()} m)\n` +
+    `  fear          ${Math.round(fear.value)} · steadiness ${pct(q.shake)}% · hands ${pct(r.steadiness)}%\n` +
+    `  light ${pct(r.light)}%  C ${pct(q.C)} I ${pct(q.I)} K ${pct(q.K)} P ${pct(q.P)} -> base ${q.base}\n` +
+    `  grade         ${q.base} x ${(q.range ?? 1).toFixed(2)} x ${(q.shake ?? 1).toFixed(2)} = <b>${q.Q} ${g.name}</b>${q.diagnostic ? ' · head clear' : ' · head NOT clear'}${g.grade >= 2 && q.diagnostic ? ' · clears the level' : ''}\n` +
+    `  viewfinder    ${r.text}\n  held back by  ${hb}\n`;
+}
 const holdBar = () => '[' + '#'.repeat(Math.round(Math.min(1, (ai.beamHeld ?? 0) / (ai.bluff ?? BLUFF).holdTime) * 10)).padEnd(10, '.') + ']';
 const spookBar = (v) => '[' + '#'.repeat(Math.round(v * 10)).padEnd(10, '.') + ']';
 function render() {
   const d = ai.playerDistance;
-  h331.innerHTML = `distance        ${Number.isFinite(d) ? d.toFixed(1) + ' m' : '-'} · fear ${Math.round(fear.value)}\n` +
+  h331.innerHTML = gradeNow() + `distance        ${Number.isFinite(d) ? d.toFixed(1) + ' m' : '-'} · fear ${Math.round(fear.value)}\n` +
     `<span class="yes">LIGHT HOLD (#331)</span>\n` +
     `  beam hold     ${holdBar()} ${(ai.beamHeld ?? 0).toFixed(1)} / ${(ai.bluff ?? BLUFF).holdTime} s${(ai.perception.beamLevel ?? 0) > 0 ? ' · beam ON it' : ''}${Number.isFinite(d) && d > (ai.bluff ?? BLUFF).holdDist ? ` · too far (> ${(ai.bluff ?? BLUFF).holdDist} m)` : ''}\n` +
     `  threat        ${ai.state === 'warn' ? `REARING ${Math.max(0, ai.warnLeft).toFixed(1)} s` : ai.state === 'charge' ? 'CHARGING' : ai.state === 'swipe' ? 'SWIPING' : ai.clock - (ai.bluffEndAt ?? -1e9) < (ai.bluff ?? BLUFF).holdCooldown ? `cooling off ${((ai.bluff ?? BLUFF).holdCooldown - (ai.clock - ai.bluffEndAt)).toFixed(1)} s` : 'calm'}\n` +
