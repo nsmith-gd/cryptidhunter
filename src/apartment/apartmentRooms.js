@@ -133,7 +133,7 @@ export function buildApartmentRooms(room) {
     box(2.0, 0.5, 0.22, M.fabric, 0, 0.6, -0.32, { b: 0.05 });
     for (const sx of [-1, 1]) box(0.2, 0.6, 0.86, M.fabric, sx * 0.99, 0.32, 0, { b: 0.05 });
     box(0.42, 0.34, 0.12, M.red, -0.6, 0.64, -0.16, { b: 0.05, rz: 0.15 });   // a cushion
-    box(0.7, 0.04, 0.5, M.lav, 0.45, 0.555, 0.0, { b: 0.02, ry: 0.2 });       // a folded blanket
+    // (#325 the flat lavender slab that read as a stray object on the seat is gone)
   });
   const table = piece('living:coffee-table', 3.6, L.tvZ, -Math.PI / 2, (box) => {
     box(1.0, 0.05, 0.5, M.oak, 0, 0.42, 0);
