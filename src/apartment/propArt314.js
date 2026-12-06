@@ -142,7 +142,7 @@ function boardAtlas() {
       if (it.kind === 'photo') { g.fillStyle = PAPER; g.fillRect(x, y, w, h); PHOTOS[it.key](g, px, r, x + 1, y + 1); g.fillStyle = '#c8c0b0'; g.fillRect(x, y + h - 1, w, 1); }
       else PAINTERS[it.kind](g, px, r, x, y, w, h, it);
     }
-  }, { seed: 3140 });
+  }, { seed: 3140, mips: false });   // #329 already about 1 texel per pixel: no up-res, no mipmaps
   return atlas;
 }
 let boardMat = null;
@@ -230,7 +230,7 @@ export function posterMaterial(key, w, h) {
   const id = `${key}|${w}|${h}`;
   if (posterTex.has(id)) return posterTex.get(id);
   let map = null;
-  if (HAS_CANVAS) { const [tw, th, seed, draw] = POSTERS[key]; map = pixelTexture(`poster314-${key}`, tw, th, draw, { seed }).clone(); map.repeat.set(1 / w, 1 / h); map.offset.set(0.5, 0.5); map.needsUpdate = true; }
+  if (HAS_CANVAS) { const [tw, th, seed, draw] = POSTERS[key]; map = pixelTexture(`poster314-${key}`, tw, th, draw, { seed, mips: false }).clone(); map.repeat.set(1 / w, 1 / h); map.offset.set(0.5, 0.5); map.needsUpdate = true; }
   const m = lookMaterial({ color: map ? '#ffffff' : '#7a2018', map }); m.name = `st314:poster-${key}`;
   posterTex.set(id, m);
   return m;
