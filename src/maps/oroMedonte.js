@@ -61,6 +61,8 @@ function bankHeight(x, z) {
   const p = z > B.top ? (B.foot - z) / (B.foot - B.top) : z > B.shelf ? 1 : (z - B.back) / (B.shelf - B.back);
   return B.rise * sx * p;
 }
+/** #347 Ground steeper than this is bare rock (painted grey, and it takes no prints). */
+export const ORO_ROCK_SLOPE = 0.45;
 const onBank = (x, z) => Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 2 && z < ORO_BANK.foot + 2 && z > ORO_BANK.back - 2;
 const STREAM = [{ x: 200, z: -340 }, { x: 184, z: -240 }, { x: 156, z: -160 }, { x: 164, z: -90 }, { x: 192, z: -44 }];
 
@@ -186,7 +188,7 @@ export function buildOroMedonteMap(scene) {
     const tread = onTrail(x, z, 2.2);
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
-    c.set(lk < 4 ? sand : tread ? dirt : slope > 0.45 || bankFace || scree ? rock : grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3]);
+    c.set(lk < 4 ? sand : tread ? dirt : slope > ORO_ROCK_SLOPE || bankFace || scree ? rock : grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3]);
     col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -253,6 +255,7 @@ export function buildOroMedonteMap(scene) {
     n++;
   }
   // Boulders on the steep ridges (the den is a rock overhang under the north ridge).
+  const rockProps = [];   // #347 { x, z, r }: boulders and slabs count as bare rock for the sign trail
   for (let i = 0, n = 0; i < 8000 && n < 160; i++) {
     const x = rnd(-H + 6, H - 6), z = rnd(-H + 6, H - 6);
     if (clear(x, z)) continue;
@@ -261,6 +264,7 @@ export function buildOroMedonteMap(scene) {
     const s = rnd(0.8, 2.2), y = heightAt(x, z);
     kit.add(`rock:${Math.floor(rng() * 4)}`, x, y, z, rng() * 6.28, s);
     solid(x - s * 0.8, z - s * 0.8, x + s * 0.8, z + s * 0.8, y + s * 1.3);
+    rockProps.push({ x, z, r: s * 1.1 });
     n++;
   }
   kit.build(scene);
@@ -323,10 +327,20 @@ export function buildOroMedonteMap(scene) {
   // player.js): uphill slows you and drains stamina, downhill doesn't, so the cost depends on which way you're going.
   const speedAt = (x, z, y) => (surfaceAt(x, z, y) === 'shallow' ? 0.65 : 1);
   const slopeAt = (x, z) => Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) / 1.6;
+  // #347 What the ground is underfoot, the same rule that paints it: 'rock' (bare slopes over 0.45, the rocky bank's
+  // face, the scree at the cliff feet, boulders, the den rock and the shore slab) or 'soil' (leaf litter and grass, the
+  // dirt trail and campsites, mud, stream banks and the lake's sandy edge). Soft ground takes prints; rock doesn't.
+  rockProps.push({ x: L.shore.x, z: L.shore.z, r: 3.4 }, { x: L.den.x, z: L.den.z - 3.5, r: 3.8 });
+  const groundKind = (x, z) => {
+    if (rockProps.some((r) => Math.abs(x - r.x) < r.r && Math.abs(z - r.z) < r.r && Math.hypot(x - r.x, z - r.z) < r.r)) return 'rock';
+    if (Math.hypot(x - lk.x, z - lk.z) - lk.r < 4 || onTrail(x, z, 2.2)) return 'soil';
+    const slope = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
+    return slope > ORO_ROCK_SLOPE || (onBank(x, z) && slope > 0.3) || nearCliff(x, z, 4) ? 'rock' : 'soil';
+  };
 
   return {
     colliders, bounds: H, signs, places, trails: TRAILS, cliffs: ORO_CLIFFS, creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
-    surfaceAt, speedAt, slopeAt, heightAt, trees, slopeEffort: true,
+    surfaceAt, speedAt, slopeAt, heightAt, trees, slopeEffort: true, groundKind,
     keepClear: (x, z) => clear(x, z),
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
     clock: ORO.dusk,              // daylight to dusk: be back at the car by 7:40 PM

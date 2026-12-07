@@ -26,6 +26,10 @@ export class ClueTrail {
     this.still = 0;                 // #343 seconds stood in one spot (grazing)
     this.lastGraze = null;
     this.dropped = 0;               // #343 every sign this trail has laid
+    this.groundKind = null;         // #347 (x, z) => 'rock' | 'soil' (the map's), or null: prints everywhere
+    this.rockRun = 0;               // #347 metres walked on rock since it last left soil
+    this.rockSigns = 0;             // ...and the signs dropped on that stretch
+    this.skippedOnRock = 0;         // #347 prints it would have left on rock (checks)
     this.path = [{ x: p.x, z: p.z }];
     this.sincePathPoint = 0;
     this.line = null;
@@ -63,12 +67,22 @@ export class ClueTrail {
       if (this.line) this.refreshLine();
     }
 
+    // #347 Rock takes no prints: the trail breaks where it crosses bare rock and picks up again on soil. One small
+    // sign (a scuffed patch of moss or a kicked pebble, or hair snagged on an edge) on each rock stretch, so a gap
+    // isn't a dead end; on a long stretch another every rockSign.every metres.
+    const rock = this.groundKind?.(p.x, p.z) === 'rock';
+    if (rock) {
+      this.rockRun += moved;
+      const rs = this.spec.rockSign;
+      if (rs && this.rockRun >= rs.after + this.rockSigns * rs.every) { this.dropRockSign(p, heading); this.rockSigns++; }
+    } else { this.rockRun = 0; this.rockSigns = 0; }
     const fp = this.spec.footprint;
     if (fp) {
       this.sinceStep += moved;
       if (this.sinceStep >= fp.stride) {
         this.sinceStep -= fp.stride;
-        this.dropFootprint(p, heading, fp);
+        if (rock && fp.soilOnly && !fp.onRock) this.skippedOnRock++;
+        else this.dropFootprint(p, heading, fp);
       }
     }
     if (this.spec.hair) {
@@ -127,6 +141,15 @@ export class ClueTrail {
       position: { x: p.x + (this.rand() - 0.5) * 0.4, y: 0, z: p.z + (this.rand() - 0.5) * 0.4 },
       origin: { x: p.x, z: p.z }, data: this.spec.hair,
     });
+  }
+
+  /** #347 The one sign on a rock stretch: a scuffed patch (alternating) or hair snagged on an edge. */
+  dropRockSign(p, heading) {
+    const hair = (this.rockSignsLaid = (this.rockSignsLaid ?? 0) + 1) % 2 === 0;
+    const off = (this.rand() - 0.5) * 0.5;
+    const at = { x: p.x + Math.cos(heading) * off, y: 0, z: p.z - Math.sin(heading) * off };
+    if (hair && this.spec.hair) this.spawn('hair', { position: at, origin: { x: p.x, z: p.z }, data: { ...this.spec.hair, snag: true } });
+    else this.spawn('scuff', { position: at, rotationY: heading, origin: { x: p.x, z: p.z }, data: { pebble: this.rand() < 0.5 } });
   }
 
   dropScat(p) {
@@ -207,6 +230,7 @@ export class ClueTrails {
     this.colliders = colliders;
     this.trails = new Map();
     this.debug = false;
+    this.groundKind = null;   // #347 set from the map: (x, z) => 'rock' | 'soil'
   }
 
   setDebug(on) {
@@ -221,6 +245,7 @@ export class ClueTrails {
       let t = this.trails.get(c);
       if (!t) {
         t = new ClueTrail(c, this.clues, this.colliders);
+        t.groundKind = this.groundKind ?? null;   // #347 the map's ground: rock takes no prints
         this.trails.set(c, t);
         if (this.debug) t.showPath(this.scene, true);
       }
