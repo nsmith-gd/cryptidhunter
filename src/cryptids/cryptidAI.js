@@ -410,7 +410,8 @@ export class CryptidAI {
     const l = this.lure;
     if (l.gone) { this.releaseLure(); this.enterRoam('bait gone'); return; }
     const d = Math.hypot(l.x - this.agent.x, l.z - this.agent.z);
-    if (d > this.profile.radius + 1.2) {
+    // #356 It eats from the nearest spot it can stand on: bait dropped on a rock or a root sits just off its walkable ground.
+    if (d > this.profile.radius + 1.2 && (this.agent.hasPath || d > this.profile.radius + 2.6)) {
       if (!this.agent.hasPath) {
         const spot = this.agent.grid.sample(l.x, l.z, 2);
         if (!spot || !this.agent.setDestination(spot.x, spot.z)) { this.unreachable.add(l); this.releaseLure(); this.enterRoam('can\'t reach bait'); }
@@ -425,6 +426,7 @@ export class CryptidAI {
       this.lureSource.consume(l);
       this.releaseLure();
       this.enterRoam('ate the bait');
+      this.emit('bait-taken', { x: l.x, z: l.z, heading: this.agent.heading });   // #356 a crunch you can hear; the spot becomes a sign
     }
   }
 

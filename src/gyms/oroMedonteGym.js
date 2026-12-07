@@ -28,6 +28,7 @@ import { ramp } from '../art/palette.js';
 import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
 import { READING, coneContains } from '../clues/trackReading.js';
+import { WEDGE, wedgeContains } from '../clues/signWedge.js';
 import { nearestIndex } from '../clues/trailHint.js';
 import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
@@ -247,8 +248,10 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
-<h3>TRACK READING (#344)</h3><button id="og-fit">Cone vs true route</button>
-<div class="hint">E on two signs in a row: a line back to the last one and a cone ahead, read from the signs alone. This shows the real route beside it and how much of its next stretch the cone holds.</div>
+<h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
+<div class="hint">E on a sign: a wide faint wedge fans out roughly the way it really went (narrower when your last fresh signs agree, wider and dimmer on old signs). This shows the real route beside it and how much of its next stretch the wedge holds.</div>
+<h3>BAIT (#356)</h3><button id="og-baitg">Gouger 50 m behind me</button>
+<div class="hint">G drops bait. Walk ~20 m off and wait: out of sight you hear it taken, and the spot becomes a torn-up sign with fresh prints leading off.</div>
 <h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
 <div class="ro" id="og-fall"></div>
 <div class="hint">Space jump (sprint for distance), C mid-jump cancels it. Walk off a ledge's yellow edge. The grey boxes are beside the car park.</div>
@@ -277,6 +280,11 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
+  if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
+    const bx = player.position.x + Math.sin(player.yaw) * 50, bz = player.position.z + Math.cos(player.yaw) * 50;
+    const s = gouger.agent.grid.sample?.(bx, bz, 12) ?? { x: bx, z: bz };
+    G.gymGouger.at(s.x, s.z);
+  }
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
   if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); teleport('car'); }
   if (b.id === 'og-lead') goToLead();
@@ -321,6 +329,16 @@ function goToLead() {   // stand on the trail 4 m short of the next lead, lookin
 G.gym343 = { signs, showRoute, goToLead, SIGN_SLIDERS };
 /** #344 (gym only) How well the newest reading's cone holds the real route over its length: share of the route inside. */
 export function coneFit(reading, path, cfg = READING) {
+  if (reading?.wedge && path?.length) {   // #356 the share of the route's next WEDGE.length metres inside the wedge
+    const w = reading.wedge, i = nearestIndex(path, w.at.x, w.at.z), p = path[i];
+    if (Math.hypot(p.x - w.at.x, p.z - w.at.z) > 3) return { onRoute: false };
+    let inside = 0, n = 0, metres = 0;
+    for (let q = i; q + 1 < path.length && metres < WEDGE.length; q++) {
+      metres += Math.hypot(path[q + 1].x - path[q].x, path[q + 1].z - path[q].z);
+      n++; if (wedgeContains(w, path[q + 1].x, path[q + 1].z)) inside++;
+    }
+    return { onRoute: true, inside: n ? inside / n : 0, metres: Math.round(metres), toward: `${Math.round(w.angle * 180 / Math.PI)}°` };
+  }
   if (!reading?.centre || !path?.length) return null;
   const i = nearestIndex(path, reading.at.x, reading.at.z), p = path[i];
   if (Math.hypot(p.x - reading.at.x, p.z - reading.at.z) > 3) return { onRoute: false };
@@ -370,7 +388,7 @@ function readouts() {
     ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
-      return `${r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, READING.lostAfter - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],
+      return `${r.wedge ? `wedge ${Math.round(r.wedge.angle * 180 / Math.PI)}°${r.wedge.agree ? ` (${r.wedge.agree} agree)` : ''}` : r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, (tr.aheadOf ? WEDGE.lostAfter : READING.lostAfter) - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],
     ['Climbable here', (() => { const sc = G.scramble; if (!sc) return 'no scramble on this map'; if (sc.active) return 'climbing…'; if (sc.falling) return 'slipping!'; const pr = sc.probe;
       return pr ? (pr.climb ? `yes · ${pr.height.toFixed(1)} m` : `no · ${pr.height.toFixed(1)} m (${pr.why.toLowerCase()})`) : 'no'; })()],
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],

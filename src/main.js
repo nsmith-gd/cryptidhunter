@@ -72,6 +72,7 @@ import { ClueFinder } from './journal/clueFinder.js';
 import { JournalUI } from './journal/journalUI.js';
 import { TrailReader } from './clues/trailReader.js';
 import { TrackReader } from './clues/trackReading.js';
+import { WEDGE } from './clues/signWedge.js';   // #356
 import { Mothman, MOTHMAN } from './cryptids/mothman.js';
 import { Chupacabra, CHUPA } from './cryptids/chupacabra.js';
 import { BatteryPickups } from './pickups.js';
@@ -430,6 +431,17 @@ function cryptidEvent(type, e) {
   if (type === 'swoop-pass') fear.scare(25, 'swoop');
   if (type === 'vanish') photo.toast(e.why === 'photographed' ? 'The flash catches it, and it is gone into the dark.' : 'It unfolds and is gone over the trees.');
   if (type === 'fed') photo.toast('Something is feeding on your bait…');
+  // #356 It took your bait. Out of sight you hear it (a scrabble and a crunch, panned toward the spot); either way the
+  // spot is left torn up, a new sign to read, and its prints lead off from there as it walks away.
+  if (type === 'bait-taken') {
+    const dx = e.x - player.position.x, dz = e.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    const fwd = { x: -Math.sin(player.yaw), z: -Math.cos(player.yaw) };
+    const inView = (dx * fwd.x + dz * fwd.z) / d > Math.cos(THREE.MathUtils.degToRad(45));
+    const seen = d < 45 && inView && (e.cryptid.perception?.clearLine?.(e.x, e.z, player.position) ?? true);
+    if (d < 90) displayAudio.rustle({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d });
+    if (!seen && d < 90) photo.toast(`A scrabble and a crunch, ${Math.round(d)} m away${d < 40 ? ', where you left the bait' : ''}. Something has taken it.`);
+    clueTrails.trailFor(e.cryptid)?.spawn('baitTaken', { position: { x: e.x, y: 0, z: e.z }, rotationY: e.heading ?? 0, origin: { x: e.x, z: e.z } });
+  }
   // #345 You stepped inside its personal space: side-on, a huff and a stamp, then gone along the slope. Not an attack.
   if (type === 'huff') {
     const dx = e.cryptid.agent.x - player.position.x, dz = e.cryptid.agent.z - player.position.z, d = Math.hypot(dx, dz) || 1;
@@ -477,7 +489,9 @@ const clueFinder = new ClueFinder(camera, clues, journal, input);
 const trailReader = new TrailReader({ clues, clueTrails, journal, player });
 // #344 Predictive track reading (Oro-Medonte): each sign you examine is read against the last one you found; a faint
 // line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
-const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt }) : null;
+// #356 Now a wide, faint wedge from each sign roughly toward where it really went (20 m on along its walked route).
+const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt,
+  aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead) }) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
   trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
