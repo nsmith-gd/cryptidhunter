@@ -252,7 +252,9 @@ export class Perception {
     const dir = to.clone().sub(from);
     const len = dir.length();
     _ray.set(from.clone(), dir.normalize());
-    for (const b of this.colliders) {
+    // #350 a big map's colliders carry a spatial grid: test only the boxes near the line of sight
+    const g = this.colliders.grid, list = g ? (g.sync(), g.near((from.x + to.x) / 2, (from.z + to.z) / 2, len / 2 + 1, this._near ??= [])) : this.colliders;
+    for (const b of list) {
       if (b.containsPoint(from)) continue;      // standing against it
       if (_ray.intersectBox(b, _hit) && _hit.distanceTo(from) < len - 0.3) return false;
     }

@@ -23,6 +23,7 @@ import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
 import { READING, coneContains } from '../clues/trackReading.js';
 import { nearestIndex } from '../clues/trailHint.js';
+import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
 
 const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
@@ -64,7 +65,7 @@ const SPOTS = {
   denGap: { name: 'Den gap (north cliffs)', x: -93, z: -196, look: [-93, -240] },
   // #351 the test face (built below) and the map's scramble spots
   wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
-  overlook: { name: 'Lake overlook rock', x: 170, z: 46, look: [176, 46] },
+  overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
   upperCamp: { name: 'Upper campsite', x: L.upperCamp.x + 4, z: L.upperCamp.z + 6, look: [L.upperCamp.x, L.upperCamp.z - 30] },
 };
 // #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
@@ -77,13 +78,38 @@ if (map.climbables) {
   const box = new THREE.Box3().setFromObject(cliff); box.userData = { cliff: true };
   map.colliders.push(box); map.unclimbable.push(box);
 }
+// #350 the steepest run of rock steps on the trail (standing on the trail below it, facing up it), and the lake overlook
+{
+  const steps = map.rocks?.steps ?? [];
+  let best = null;
+  for (const st of steps) {   // a run: the steps within 12 m along the same trail; score = the climb they make
+    const run = steps.filter((o) => o.trail === st.trail && o.s >= st.s && o.s < st.s + 12);
+    const climb = Math.abs(run[run.length - 1].top - st.top);
+    if (!best || climb > best.climb) best = { st, climb };
+  }
+  if (best) {
+    const tr = map.trails[best.st.trail], up = best.st.grade > 0 ? 1 : -1;
+    const at = pointAtArc(tr, best.st.s - up * 7), to = pointAtArc(tr, best.st.s + up * 12);
+    SPOTS.climb = { name: 'Rocky trail climb', x: at.x, z: at.z, look: [to.x, to.z] };
+  }
+  if (map.overlook) SPOTS.overlook = { name: 'Lake overlook', x: map.overlook.x, z: map.overlook.z, look: [map.overlook.look.x, map.overlook.look.z] };
+}
+// #350 Every teleport lands on open ground: if a rock or a tree stands on the spot, step out to the nearest clear one.
+function openGround(x, z) {
+  const solidAt = (px, pz) => map.colliders.some((b) => !b.step && b.max.y > H(px, pz) + 0.4 && px > b.min.x - 0.45 && px < b.max.x + 0.45 && pz > b.min.z - 0.45 && pz < b.max.z + 0.45);
+  if (!solidAt(x, z)) return { x, z };
+  for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (!solidAt(px, pz)) return { x: px, z: pz }; }
+  return { x, z };
+}
 function teleport(id) {
-  const s = SPOTS[id];
-  player.position.set(s.x, H(s.x, s.z), s.z); player.velocity.set(0, 0, 0);
+  const s0 = SPOTS[id], s = { ...s0, ...openGround(s0.x, s0.z) };
+  const lip = map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
+  player.position.set(s.x, lip, s.z); player.velocity.set(0, 0, 0);
   player.yaw = face(s.x, s.z, ...s.look); player.pitch = id === 'bank' ? -0.25 : 0;
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
 }
 G.gymTeleport = teleport;
+G.gym350 = { SPOTS, openGround };
 
 // ---- panel -----------------------------------------------------------------------------------------------------
 const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 30; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
