@@ -46,7 +46,7 @@ check('A JUMP & FALLS section', A.sliders && A.drops.join() === '2,4,8' && A.hop
 
 // Drive the real sim: hold keys in the game's input, step frames.
 const drive = (fn) => page.evaluate(fn);
-await drive(() => { window.__step = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.frame(1 / 60); each?.(i); } }; });
+await drive(() => { window.__step = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.step(); each?.(i); } g.sim.frame(0); };   // simulate only, draw once (software GL can't draw every step) });
 const B = {};
 console.log('stepping');
 for (const h of [2, 4, 8]) {
