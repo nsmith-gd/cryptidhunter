@@ -216,20 +216,20 @@ export function buildCreekMesh() {
   const P = C.pts, n = P.length, pos = [], uv = [], riff = [], idx = [];
   for (let i = 0; i < n; i++) {
     const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / L, dz = (b.z - a.z) / L;
-    const surf = C.bed[i] + WATER.creekDepth, hw = creekHalfBed(P[i].s) + 0.12 / WATER.creekBank + 0.35;   // to where the bank meets the water line
+    const surf = C.bed[i] + WATER.creekDepth, hw = creekWaterHalf(P[i].s);
     const drop = (C.bed[Math.max(0, i - 2)] - C.bed[Math.min(n - 1, i + 2)]) / 8;   // grade along the bed
     for (const sd of [-1, 0, 1]) { pos.push(P[i].x - dz * hw * sd, surf + 0.01, P[i].z + dx * hw * sd); uv.push(P[i].s, sd * hw); riff.push(riffleAt(P[i].s, drop)); }
-    if (i < n - 1) { const k = i * 3; idx.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5); }
+    if (i < n - 1) { const k = i * 3; idx.push(k, k + 1, k + 3, k + 1, k + 4, k + 3, k + 1, k + 2, k + 4, k + 2, k + 5, k + 4); }   // facing up
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('flow', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('riffle', new THREE.Float32BufferAttribute(riff, 1));
   geo.setIndex(idx); geo.computeVertexNormals();
   const mat = waterMaterial('creek', {
     uniforms: { uDeep: { value: col('#2c4a4b') }, uMid: { value: col('#4a6a66') }, uFoam: { value: col('#e0dcd0') }, uShal: { value: col('#7f8670') } },
-    vHead: 'attribute float riffle; varying float vRiff; varying vec2 vFlow;',
-    vBody: 'vRiff = riffle; vFlow = uv;',
+    vHead: 'attribute float riffle; attribute vec2 flow; varying float vRiff; varying vec2 vFlow;',
+    vBody: 'vRiff = riffle; vFlow = flow;',
     fHead: 'uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uFoam; uniform vec3 uShal; varying float vRiff; varying vec2 vFlow;',
     fColor: `
       // flow: streaks carried downstream (along s), faster through the riffles; texel-snapped at 4 texels per metre
@@ -238,9 +238,9 @@ export function buildCreekMesh() {
       float streak = step(0.72, fract(s * 0.45 + 0.37 * sin(q.y * 2.3 + floor(s * 0.45) * 1.7)));
       float edge = abs(vFlow.y) / 2.0;
       vec3 c = mix(uDeep, uShal, step(0.62, edge));
-      c = mix(c, uMid, streak * 0.8);
+      c = mix(c, uMid, streak * 0.6);
       // riffles: broken white water where the bed drops
-      float foam = step(0.55, fract(sin(dot(floor(vec2(s * 1.5, q.y * 2.0)), vec2(12.9, 78.2))) * 437.5)) * step(0.15, vRiff);
+      float foam = step(0.78 - 0.18 * vRiff, fract(sin(dot(floor(vec2(s * 1.5, q.y * 2.0)), vec2(12.9, 78.2))) * 437.5)) * step(0.15, vRiff);
       c = mix(c, uFoam, foam * 0.85);
       diffuseColor.rgb = c;`,
     fNormal: `
@@ -252,6 +252,9 @@ export function buildCreekMesh() {
   m.name = 'stream'; m.receiveShadow = true;
   return m;
 }
+
+/** Half-width of the creek's water strip at s (out to where the bank meets the water line, a little under the bank). */
+export function creekWaterHalf(s) { return creekHalfBed(s) + (WATER.creekDepth - 0.12) / WATER.creekBank + 0.35; }
 
 /** 0..1: how broken the water is here (the listed riffles, and anywhere the bed drops). */
 export function riffleAt(s, drop = 0) {

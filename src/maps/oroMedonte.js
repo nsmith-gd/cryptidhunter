@@ -7,7 +7,7 @@ import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
 import { scrambleRock, markClimbFace } from './scrambleRocks.js';
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { WATER, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
+import { WATER, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -437,9 +437,9 @@ export function buildOroMedonteMap(scene) {
     const g = heightAt(x, z);
     if (y > g + 0.3) return 'dry';
     const dep = WATER.lakeLevel - g;
-    if (dep > 0.02 && lakeSD(x, z) < 8) return dep > WATER.wadeDepth ? 'deep' : 'shallow';
+    if (dep > 0.02 && lakeSD(x, z) < 3.5) return dep > WATER.wadeDepth ? 'deep' : 'shallow';   // (the lake sheet reaches 4 m past the shoreline)
     const ck = creekAt(x, z);
-    if (ck && g < ck.surface - 0.02) return 'shallow';
+    if (ck && ck.d < creekWaterHalf(ck.s) - 0.3 && g < ck.surface - 0.02) return 'shallow';   // inside the drawn strip
     if (MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r)) return 'shallow';
     return 'dry';
   };

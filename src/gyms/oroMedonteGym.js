@@ -160,8 +160,8 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
     const at = (s) => ci.pts[Math.max(0, Math.min(ci.pts.length - 1, ci.pts.findIndex((p) => p.s >= s)))];
     const r = WATER.riffles[2], a = at(r - 9), b = at(r + 6), dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
     SPOTS.stream = { name: 'Stream', x: a.x + (-dz / L) * 3.2, z: a.z + (dx / L) * 3.2, look: [b.x, b.z], pitch: -0.28 };
-    const m = at(ci.mouthS - 30), mt = at(ci.mouthS + 4);
-    SPOTS.delta = { name: 'Creek delta', x: m.x + 4, z: m.z - 2, look: [mt.x, mt.z], pitch: -0.25 };
+    const m0 = at(ci.mouthS - 24), m1 = at(ci.mouthS - 20), mt = at(ci.mouthS + 6), ux = m1.x - m0.x, uz = m1.z - m0.z, ul = Math.hypot(ux, uz) || 1;
+    SPOTS.delta = { name: 'Creek delta', x: m0.x + (-uz / ul) * 6.5, z: m0.z + (ux / ul) * 6.5, look: [mt.x, mt.z], pitch: -0.22 };
   }
   SPOTS.shore = { ...SPOTS.shore, pitch: -0.18 };
   const look = new URLSearchParams(location.search).get('look');
