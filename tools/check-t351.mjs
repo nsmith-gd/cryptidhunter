@@ -72,20 +72,20 @@ const idx = await page.evaluate(() => { const g = __game, n = g.map.climbables.l
 
 // A
 for (const [name, i] of idx.wall) {
-  const r = await climb({ i, side: '-z' }, { shot: `A-${name.split('-').pop()}` });
+  const r = await climb({ i, side: '+z' }, { shot: `A-${name.split('-').pop()}` });
   check(`A climb ${name}`, r.on && r.before.probe?.climb, { st: r.st, before: r.before, after: r.after });
 }
 // B
 {
   await page.evaluate(() => __game.survival.toasts && (__game.survival.toasts.length = 0));
-  const r = await climb({ i: idx.cliff, side: '-z' }, { shot: 'B-cliff' });
+  const r = await climb({ i: idx.cliff, side: '+z' }, { shot: 'B-cliff' });
   check('B 6 m cliff refuses', r.before.probe && !r.before.probe.climb && /Too high/.test(r.before.prompt) && r.after.y < r.st.top - 3, { st: r.st, before: r.before, after: r.after });
 }
 // C
 {
   const i3 = idx.wall.find(([n]) => n.endsWith('3m'))[1];
   const res = [];
-  for (let k = 0; k < 10; k++) { const r = await climb({ i: i3, side: '-z' }, { stamina: 0.1, shot: k < 4 ? `C-tired-${k}` : null }); res.push({ on: r.on, slips: r.after.slips, fall: r.after.lastFall, stamina: r.before.stamina }); }
+  for (let k = 0; k < 10; k++) { const r = await climb({ i: i3, side: '+z' }, { stamina: 0.1, shot: k < 4 ? `C-tired-${k}` : null }); res.push({ on: r.on, slips: r.after.slips, fall: r.after.lastFall, stamina: r.before.stamina }); }
   const slips = res.at(-1).slips;
   check('C tired climbs slip now and then', slips >= 1 && res.some((r) => r.on), { slips, res });
 }
@@ -104,6 +104,7 @@ for (const [name, i] of idx.wall) {
   check('D >= 6 scramble spots on the map, each climbable', groups.length >= 6 && res.every((r) => r.on), res);
 }
 await page.evaluate(() => __game.gymTeleport('wall'));
+await page.evaluate(() => { __game.player.pitch = 0.05; });
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/wall.png` });
 check('no page errors', errors.length === 0, errors);

@@ -60,16 +60,16 @@ const SPOTS = {
   fork: { name: 'Trail fork', x: L.forkJunction.x + 2, z: L.forkJunction.z + 8, look: [L.forkJunction.x, L.forkJunction.z - 30] },
   denGap: { name: 'Den gap (north cliffs)', x: -93, z: -196, look: [-93, -240] },
   // #351 the test face (built below) and the map's scramble spots
-  wall: { name: 'Scramble wall', x: -22, z: 305, look: [-22, 320] },
+  wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
   overlook: { name: 'Lake overlook rock', x: 170, z: 46, look: [176, 46] },
   upperCamp: { name: 'Upper campsite', x: L.upperCamp.x + 4, z: L.upperCamp.z + 6, look: [L.upperCamp.x, L.upperCamp.z - 30] },
 };
-// #351 The scramble wall, south of the car park (flat ground): marked rocks 1.2, 2 and 3 m tall, climbed from the north
-// side, and a plain 6 m cliff block that refuses.
-const WALL = { z: 310, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
+// #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
+// and a plain 6 m cliff block that refuses.
+const WALL = { z: 312, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
 if (map.climbables) {
-  for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '-z', name: `scramble:wall-${h}m` });
-  const y0 = H(WALL.cliff, WALL.z - 3), cliff = new THREE.Mesh(new THREE.BoxGeometry(6, 6.6, 4), new THREE.MeshStandardMaterial({ color: ramp('rock', 2), roughness: 0.95, flatShading: true }));
+  for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '+z', name: `scramble:wall-${h}m` });
+  const y0 = H(WALL.cliff, WALL.z + 3), cliff = new THREE.Mesh(new THREE.BoxGeometry(6, 6.6, 4), new THREE.MeshStandardMaterial({ color: ramp('rock', 2), roughness: 0.95, flatShading: true }));
   cliff.position.set(WALL.cliff, y0 + 3 - 0.3, WALL.z); G.scene.add(cliff);
   const box = new THREE.Box3().setFromObject(cliff); box.userData = { cliff: true };
   map.colliders.push(box); map.unclimbable.push(box);
