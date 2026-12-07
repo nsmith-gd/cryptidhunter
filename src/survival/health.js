@@ -19,7 +19,7 @@ export const HEALTH = {
 export class Health {
   constructor({ firstAid = HEALTH.firstAidUses, onDeath = () => {} } = {}) {
     this.value = HEALTH.max;
-    this.conditions = [];          // { id, kind: 'bruise'|'bleeding'|'dressed', severity, cause, at }
+    this.conditions = [];          // { id, kind: 'bruise'|'bleeding'|'dressed'|'sprain'|'strapped', severity, cause, at }
     this.firstAid = firstAid;
     this.onDeath = onDeath;
     this.time = 0;
@@ -28,7 +28,14 @@ export class Health {
     this.bandaging = null;         // { left } while a dressing is being applied
     this.nextId = 1;
     this.dead = false;
+    this.listeners = [];           // #354 onInjure(fn): told about every applied injury (the flash, the jolt)
   }
+
+  /** #354 Call fn(ev) for every injury that lands (not those absorbed by the grace window). */
+  onInjure(fn) { this.listeners.push(fn); return fn; }
+
+  /** #354 Sprained ankles not yet strapped: you limp until one is strapped with a first-aid kit. */
+  get sprains() { return this.conditions.filter((c) => c.kind === 'sprain'); }
 
   get bleeding() { return this.conditions.filter((c) => c.kind === 'bleeding'); }
 
@@ -44,6 +51,7 @@ export class Health {
     this.conditions.push({ id: this.nextId++, kind: wound, severity, cause, at: this.time });
     const ev = { t: +this.time.toFixed(3), cause, damage, wound, severity, healthAfter: +this.value.toFixed(2) };
     this.log.push(ev);
+    for (const fn of this.listeners) fn(ev);
     if (this.value <= 0) this.die(cause);
     return ev;
   }
@@ -61,11 +69,14 @@ export class Health {
     if (this.value <= 0) this.die(cause);
   }
 
-  /** Start bandaging the worst bleeding wound (uses one first-aid kit). Returns false if not possible. */
+  /**
+   * Start bandaging the worst bleeding wound (uses one first-aid kit). #354 With no bleeding, a sprained ankle is
+   * strapped instead (one kit; the limp stops when it's done). Returns false if not possible.
+   */
   bandage() {
-    if (this.dead || this.bandaging || this.firstAid <= 0 || !this.bleeding.length) return false;
+    if (this.dead || this.bandaging || this.firstAid <= 0 || !(this.bleeding.length || this.sprains.length)) return false;
     this.firstAid--;
-    this.bandaging = { left: HEALTH.bandageTime };
+    this.bandaging = { left: HEALTH.bandageTime, sprain: !this.bleeding.length };
     return true;
   }
 
@@ -74,7 +85,9 @@ export class Health {
     if (this.dead) return;
     for (const c of this.bleeding) this.value -= HEALTH.bleedRate[c.severity] * dt;
     if (this.bandaging && (this.bandaging.left -= dt) <= 0) {
+      const strap = this.bandaging.sprain;
       this.bandaging = null;
+      if (strap) { for (const c of this.sprains) c.kind = 'strapped'; return; }   // #354 ankle strapped: no more limp
       const worst = this.bleeding.sort((a, b) => HEALTH.bleedRate[b.severity] - HEALTH.bleedRate[a.severity])[0];
       if (worst) { worst.kind = 'dressed'; this.value = Math.min(HEALTH.max, this.value + HEALTH.bandageHeal); }
     }
@@ -105,7 +118,8 @@ export class Health {
       const heavy = b.some((c) => c.severity === 'heavy');
       w.push({ id: 'bleeding', level: 2, text: `${heavy ? 'Heavy bleeding' : 'Bleeding wound'} (${b[0].cause}): losing health. ${this.firstAid ? 'Bandage it (B)' : 'No first-aid left: get back to the van'}` });
     }
-    if (this.bandaging) w.push({ id: 'bandaging', level: 0, text: 'Bandaging the wound…' });
+    if (this.sprains.length && !this.bandaging) w.push({ id: 'sprain', level: 1, text: `Sprained ankle: you're limping. ${this.firstAid ? 'Strap it with first aid (B)' : 'No first-aid left: get back to the van'}` });
+    if (this.bandaging) w.push({ id: 'bandaging', level: 0, text: this.bandaging.sprain ? 'Strapping your ankle…' : 'Bandaging the wound…' });
     if (this.value <= 15 && !this.dead) w.push({ id: 'critical', level: 2, text: 'Critically hurt: one more hit could end the hunt' });
     return w;
   }
