@@ -315,6 +315,79 @@ export function coneFit(reading, path, cfg = READING) {
 G.gym344 = { coneFit, CONE_SLIDERS };
 addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); location.reload(); } });
 
+// ---- #361 look spots: fixed cinematic stills for look development -------------------------------------------------
+// ?look=<id> (or the 'Look spots' list) stands you at eye height at one of eight framed views, holds you there, hides the
+// HUD and the panel (H shows/hides the panel) and holds the clock at 3:30 PM, or 7:00 PM with &dusk. A move key lets go.
+const clockAt = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return (h * 60 + m - C0.startMin) / (C0.endMin - C0.startMin) * C0.seconds; };
+const C0 = hunt.clockCfg;
+const trailLook = (() => { const tr = map.trails[0], a = pointAtArc(tr, 150), b = pointAtArc(tr, 175); return { x: a.x, z: a.z, look: [b.x, b.z] }; })();
+// a spot near (x, z) facing (tx, tz) with no trunk or rock within 4 m in front of the lens
+function clearView(x, z, tx, tz) {
+  const blocked = (px, pz) => { const a = face(px, pz, tx, tz), fx = -Math.sin(a), fz = -Math.cos(a);
+    return map.colliders.some((b) => { if (b.max.y < H(px, pz) + 1.2) return false; for (let d = 0.6; d < 5; d += 0.5) { const qx = px + fx * d, qz = pz + fz * d; if (qx > b.min.x - 0.6 && qx < b.max.x + 0.6 && qz > b.min.z - 0.6 && qz < b.max.z + 0.6) return true; } return false; }); };
+  for (let r = 0; r < 10; r += 1) for (let k = 0; k < (r ? 12 : 1); k++) { const px = x + Math.cos(k / 12 * 6.283) * r, pz = z + Math.sin(k / 12 * 6.283) * r; if (!blocked(px, pz)) return { x: px, z: pz, look: [tx, tz] }; }
+  return { x, z, look: [tx, tz] };
+}
+// #361 near the spot (within probe m), the stand whose view toward the look point runs furthest before it meets anything
+// (a tree's foliage has no collider, so this casts against the rendered scene)
+function clearestView(s0) {
+  const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(); ray.far = 60;
+  const solids = []; G.scene.traverse((m) => { if (m.isMesh && m.visible && !m.isSkinnedMesh && !G.camera.children.includes(m)) solids.push(m); });
+  let best = { x: s0.x, z: s0.z, far: -1 };
+  for (let r = 0; r <= s0.probe; r += 1.75) for (let k = 0; k < (r ? 10 : 1); k++) {
+    const x = s0.x + Math.cos(k / 10 * 6.283) * r, z = s0.z + Math.sin(k / 10 * 6.283) * r;
+    o.set(x, H(x, z) + 1.6, z); d.set(s0.look[0] - x, 0, s0.look[1] - z).normalize();
+    ray.set(o, d); const hit = ray.intersectObjects(solids, false).find((h) => h.distance > 0.3);
+    const far = hit ? hit.distance : 60; if (far > best.far) best = { x, z, far };
+  }
+  return { x: best.x, z: best.z };
+}
+export const LOOK_SPOTS = {
+  car: { name: 'Car park / trailhead', ...SPOTS.car, pitch: -0.04 },
+  trail: { name: 'Trail through the woods', ...trailLook, pitch: -0.06 },
+  ridgeGap: { name: 'Middle ridge gap (cliffs)', ...SPOTS.ridgeGap, pitch: 0.04 },
+  meadow: { name: 'Meadow from the camera post', x: L.cameraPost.x, z: L.cameraPost.z, look: [L.meadow.x, L.meadow.z], pitch: -0.05, probe: 7 },
+  overlook: { name: 'Lake overlook', ...(SPOTS.overlook ?? SPOTS.shore), pitch: -0.1 },
+  shore: { name: 'Lake shore', ...SPOTS.shore, pitch: -0.03 },
+  stream: { name: 'Stream', ...SPOTS.stream, pitch: -0.12 },
+  den: { name: 'Den', ...clearView(L.den.x, L.den.z + 14, L.den.x, L.den.z), pitch: -0.05 },
+};
+const look = { id: null, dusk: false, hold: null };
+const lookStyle = Object.assign(document.createElement('style'), { textContent: 'body.look-still > :not(canvas):not(#oro-gym.look-open) { display: none !important; }' });
+document.head.append(lookStyle);
+// the first-person hands and gear leave the frame (moved off the camera's render layer, put back on release)
+function hands(on) { for (const ch of G.camera.children) if (!ch.isLight) ch.traverse((o) => { if (on) o.layers.enable(0); else o.layers.disable(0); }); }
+function lookAt(id, dusk = look.dusk) {
+  const s0 = LOOK_SPOTS[id]; if (!s0) return;
+  if (s0.probe && !s0.probed) Object.assign(s0, clearestView(s0), { probed: true });
+  SPOTS['look:' + id] = s0; teleport('look:' + id); delete SPOTS['look:' + id];
+  player.pitch = s0.pitch ?? 0;
+  look.id = id; look.dusk = dusk;
+  look.hold = { x: player.position.x, y: player.position.y, z: player.position.z, yaw: player.yaw, pitch: player.pitch };
+  clock.scale = 0; markClock(); hunt.elapsed = clockAt(dusk ? '19:00' : '15:30');
+  document.body.classList.add('look-still'); panel.classList.remove('look-open');
+  hands(false);
+  const sel = panel.querySelector('#og-look'); if (sel) sel.value = id;
+}
+function lookRelease() { hands(true); look.hold = null; look.id = null; document.body.classList.remove('look-still'); panel.classList.remove('look-open'); }
+(function holdLook() {   // after the game's own update: keep the still framed
+  if (look.hold) { const h = look.hold; player.position.set(h.x, h.y, h.z); player.velocity.set(0, 0, 0); player.yaw = h.yaw; player.pitch = h.pitch; }
+  requestAnimationFrame(holdLook);
+})();
+addEventListener('keydown', (e) => {
+  if (!look.id) return;
+  if (e.code === 'KeyH') { e.stopImmediatePropagation(); panel.classList.toggle('look-open'); return; }
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) lookRelease();
+}, true);
+panel.insertAdjacentHTML('afterbegin', `<h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">-</option>${Object.entries(LOOK_SPOTS).map(([id, s]) => `<option value="${id}">${s.name}</option>`).join('')}</select> <label><input type="checkbox" id="og-dusk"> 7:00 PM dusk</label><div class="hint">H shows/hides this panel · a move key lets go</div>`);
+panel.querySelector('#og-look').addEventListener('change', (e) => { if (e.target.value) lookAt(e.target.value, panel.querySelector('#og-dusk').checked); else lookRelease(); });
+panel.querySelector('#og-dusk').addEventListener('change', (e) => { if (look.id) lookAt(look.id, e.target.checked); else look.dusk = e.target.checked; });
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('look')) { look.dusk = q.has('dusk'); panel.querySelector('#og-dusk').checked = look.dusk; setTimeout(() => lookAt(q.get('look')), 0); }
+}
+G.gym361 = { LOOK_SPOTS, lookAt, lookRelease, look, clockAt };
+
 // ---- readouts --------------------------------------------------------------------------------------------------
 const C = hunt.clockCfg;
 const fmtTime = () => { const m = C.startMin + Math.min(1, hunt.elapsed / C.seconds) * (C.endMin - C.startMin) + Math.max(0, hunt.elapsed - C.seconds) * (C.endMin - C.startMin) / C.seconds; const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
