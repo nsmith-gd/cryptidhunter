@@ -191,7 +191,7 @@ function rawHeight(x, z) {
   if (sd < 0) return lakeBed(sd);
   const toLake = Math.max(0, Math.min(1, sd / 60));                                              // shore slope
   const blend = h * toLake + (1 - toLake) * (WX.lakeLevel + WX.beach);
-  return sd > 40 ? blend : Math.max(blend, WX.lakeLevel + WX.beach + 0.05 * sd - 0.001 * sd * sd);   // #365 the bank always rises out of the water
+  return Math.max(blend, WX.lakeLevel + WX.beach + Math.min(0.6, 0.05 * sd));   // #365 dry land always rises out of the water (no low hollows under the lake line)
 }
 // #358 Water. The lake's surface is level; Bass Creek runs in its carved bed (#365 oroWater.js). Depth decides
 // everything: wading below SWIM (slow, tiring), swimming above it.

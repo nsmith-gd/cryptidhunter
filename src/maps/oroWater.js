@@ -115,6 +115,13 @@ export function carveCreek(x, z, h) {
   if (!c) return h;
   const hb = c.halfBed, prof = c.d < hb ? 0.12 * (c.d / hb) ** 2 : 0.12 + (c.d - hb) * WATER.creekBank;
   let g = Math.min(h, c.bed + prof);
+  // the banks always rise out of the creek: where the valley floor beside it lies under its water line, lift it to just
+  // above, sloping up gently, faded out 6-12 m past the water's edge (the delta stays open to the lake)
+  const wh = creekWaterHalf(c.s);
+  if (c.d > wh && lakeSD(x, z) > 4) {
+    const target = c.surface + 0.15 + (c.d - wh) * 0.12, w = Math.max(0, Math.min(1, 1 - (c.d - wh - 6) / 6));
+    if (target > g) g += (target - g) * w;
+  }
   if (c.s > C.mouthS - 16 && c.s < C.mouthS + 4) for (const [back, side, len, wid] of BARS) {
     const q = ((c.s - (C.mouthS - back)) / len) ** 2 + ((c.d * c.side - side) / wid) ** 2;
     if (q < 1) g = Math.max(g, c.surface + 0.1 - 0.35 * q);

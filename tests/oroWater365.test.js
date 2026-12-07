@@ -44,3 +44,24 @@ test('Bass Creek runs downhill in a carved bed and its water sits in the channel
   }
   assert.ok(n > 20 && under / n > 0.9, `channel centre under the water surface ${under}/${n}`);
 });
+
+test('no dry hollows below the water line: beside the creek and round the lake, ground under the water is drawn as water', async () => {
+  const { oroWaterAt } = await import('../src/maps/oroMedonte.js');
+  const C = creekInfo(), holes = [];
+  for (let i = 2; i < C.pts.length - 2; i += 2) {
+    const p = C.pts[i], a = C.pts[i - 2], b = C.pts[i + 2], L = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
+    for (const o of [-12, -9, -6, -4.5, -3, 3, 4.5, 6, 9, 12]) {
+      const x = p.x + nx * o, z = p.z + nz * o, ck = creekAt(x, z);
+      if (!ck || lakeSD(x, z) < 4 || oroWaterAt(x, z)) continue;
+      if (oroHeight(x, z) < ck.surface - 0.02) holes.push([+x.toFixed(0), +z.toFixed(0)]);
+    }
+  }
+  for (let i = 0; i < 180; i++) {
+    const a = (i / 180) * Math.PI * 2;
+    for (let o = 4; o <= 40; o += 4) {
+      const x = LAKE.x + Math.cos(a) * (shoreR(a) + o), z = LAKE.z + Math.sin(a) * (shoreR(a) + o);
+      if (!oroWaterAt(x, z) && !creekAt(x, z) && oroHeight(x, z) < WATER.lakeLevel) holes.push([+x.toFixed(0), +z.toFixed(0)]);
+    }
+  }
+  assert.equal(holes.length, 0, `dry ground under the water line at ${JSON.stringify(holes.slice(0, 6))}`);
+});
