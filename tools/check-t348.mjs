@@ -49,7 +49,7 @@ const drive = (fn) => page.evaluate(fn);
 await drive(() => { window.__sim = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.step(); each?.(i); } }; window.__step = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.step(); each?.(i); } g.sim.frame(0); };   /* simulate only, draw once (software GL can't draw every step) */ });
 const B = {};
 console.log('stepping');
-for (const h of [2, 4, 8]) {
+for (const h of process.env.ONLY_HOP ? [] : [2, 4, 8]) {
   await page.click(`[data-drop="${h}"]`);
   if (h === 8) { await drive(() => { __step(1); }); await page.screenshot({ path: `${out}/01-ledge-8m.png` }); }
   B[h] = await drive((h) => {
@@ -63,9 +63,11 @@ for (const h of [2, 4, 8]) {
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${out}/0${[2, 4, 8].indexOf(h) + 2}-after-${h}m.png` });
 }
+if (!process.env.ONLY_HOP) {
 check('B 2 m: nothing', Math.abs(B[2].fall - 2) < 0.3 && B[2].result === 'none' && B[2].health === 0, B[2]);
 check('B 4 m: stumble, no health cost', B[4].fall > 2.5 && B[4].fall < 4.05 && B[4].result === 'stumble' && B[4].health === 0, B[4]);
 check('B 8 m: bad fall, health cost, limp', Math.abs(B[8].fall - 8) < 0.3 && B[8].result === 'bad fall' && B[8].health >= 18 && B[8].limp > 0, B[8]);
+}
 
 // C Rock hop: sprint at the 1 m step, jump; then sprint across the first rock and jump the 2 m gap.
 await page.click('#og-hop');
@@ -78,10 +80,11 @@ const C = await drive(() => {
   tapJump(); n = 0; while ((P.airborne || !P.grounded) && n++ < 120) __sim(1);
   const onStep = +(P.position.y - r1.top).toFixed(2);
   n = 0; while (P.position.z > r1.z - r1.d / 2 + 0.5 && n++ < 200) __sim(1);
-  tapJump(); n = 0; while ((P.airborne || !P.grounded) && n++ < 120) __sim(1);
+  const take2 = { z: +P.position.z.toFixed(2), y: +(P.position.y - r1.top).toFixed(2), sprint: P.sprinting, stamina: +P.stamina.toFixed(2), vz: +P.velocity.z.toFixed(2), grounded: P.grounded, limp: P.limpFor, stumble: P.stumbleFor };
+  tapJump(); take2.vzAfter = +P.velocity.z.toFixed(2); take2.vy = +P.velocity.y.toFixed(2); n = 0; let peak = -9; while ((P.airborne || !P.grounded) && n++ < 120) { __sim(1); peak = Math.max(peak, P.position.y - r1.top); } take2.peak = +peak.toFixed(2);
   K.delete('KeyW'); K.delete('ShiftLeft'); __sim(2);
   __sim(0); __game.sim.frame(0);
-  return { onStep, onRock2: +(P.position.y - r2.top).toFixed(2), z: +P.position.z.toFixed(1), r2: [r2.z - r2.d / 2, r2.z + r2.d / 2] };
+  return { take2, onStep, onRock2: +(P.position.y - r2.top).toFixed(2), z: +P.position.z.toFixed(1), r2: [r2.z - r2.d / 2, r2.z + r2.d / 2] };
 });
 await page.screenshot({ path: `${out}/05-rock-hop.png` });
 check('C clears the 1 m step and the 2 m gap', Math.abs(C.onStep) < 0.05 && Math.abs(C.onRock2) < 0.05, C);
