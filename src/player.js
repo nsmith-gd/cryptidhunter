@@ -147,6 +147,15 @@ export class Player {
     }
     this.height = this.crouching ? PLAYER.crouchHeight : PLAYER.standHeight;
 
+    // #351 Something else is moving the body this tick (a scramble up a rock, a stumble): it sets the position itself;
+    // look and the camera still run.
+    if (this.motionOverride?.(dt)) {
+      this.velocity.set(0, 0, 0); this.sprinting = false; this.grounded = true;
+      this.updateNoise(dt, 1);
+      this.updateCamera(dt);
+      return;
+    }
+
     // Move direction on the ground plane.
     const f = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
     const r = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -177,7 +186,7 @@ export class Player {
     const jumpKey = inp.down('Space'), jumpPressed = jumpKey && !this.jumpHeld;
     this.jumpHeld = jumpKey;
     this.jumpDenied = Math.max(0, this.jumpDenied - dt);
-    if (jumpPressed && this.canJump !== false && this.grounded && !this.crouching && this.eyeOverride == null && !this.readingMap) this.jump(wish);
+    if (jumpPressed && (typeof this.canJump === 'function' ? this.canJump() : this.canJump !== false) && this.grounded && !this.crouching && this.eyeOverride == null && !this.readingMap) this.jump(wish);
     if (this.airborne && this.jumped && wantCrouch && this.velocity.y > 0) { this.velocity.y = 0; this.velocity.x *= 0.3; this.velocity.z *= 0.3; this.jumped = false; }
 
     const k = 1 - Math.exp(-PLAYER.accel * dt);
@@ -202,8 +211,10 @@ export class Player {
     }
     this.trackFall();
     this.updateNoise(dt, speed);
+    this.updateCamera(dt);
+  }
 
-    // Camera.
+  updateCamera(dt) {
     const targetEye = this.eyeOverride ?? (this.height - PLAYER.eyeOffset);   // eyeOverride: swimming / sitting in a boat (#139)
     this.eyeHeight += (targetEye - this.eyeHeight) * (1 - Math.exp(-PLAYER.crouchLerp * dt));
     this.stepLag *= Math.exp(-PLAYER.stepEase * dt);

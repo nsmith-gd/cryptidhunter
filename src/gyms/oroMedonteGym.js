@@ -4,6 +4,8 @@
 //   slope (SLOPE in player.js), thirst (HYDRATION), injury (TERRAIN_INJURY), the Gouger (its profile, copied so it can be
 //   tuned live) and the dusk clock (paused, 1x, 10x, 60x). Teleports to the named places; 'Startle Gouger'; F9 reloads.
 // #344 Track reading: 'Cone vs true route' (the real route beside your cone, and the share of it the cone holds), cone sliders.
+// #351 CLIMB: climb time / stamina cost / slip threshold / max height sliders, a 'Climbable here' readout, and the
+//   'Scramble wall' teleport: 1.2, 2 and 3 m marked rocks beside a 6 m cliff that refuses, south of the car park.
 // #347 'Print visibility' slider (dim → bright, recolours prints already down) and 'Prints on rock' (off: the trail breaks
 //   on bare rock; on: prints everywhere, new prints only). The line under them says what's underfoot.
 // #348 JUMP & FALLS: sliders for jump height / distance / stamina and the stumble, sprain and bad-fall heights; 'Last fall:
@@ -16,10 +18,14 @@ import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
 import { ORO_BANK } from '../maps/oroMedonte.js';
+import { SCRAMBLE } from '../scramble.js';
+import { scrambleRock } from '../maps/scrambleRocks.js';
+import { ramp } from '../art/palette.js';
 import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
 import { READING, coneContains } from '../clues/trackReading.js';
 import { nearestIndex } from '../clues/trailHint.js';
+import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
 
 const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
@@ -59,15 +65,53 @@ const SPOTS = {
   ridgeGap: { name: 'Middle ridge gap', x: -50, z: 100, look: [-45, 60] },
   fork: { name: 'Trail fork', x: L.forkJunction.x + 2, z: L.forkJunction.z + 8, look: [L.forkJunction.x, L.forkJunction.z - 30] },
   denGap: { name: 'Den gap (north cliffs)', x: -93, z: -196, look: [-93, -240] },
+  // #351 the test face (built below) and the map's scramble spots
+  wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
+  overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
   upperCamp: { name: 'Upper campsite', x: L.upperCamp.x + 4, z: L.upperCamp.z + 6, look: [L.upperCamp.x, L.upperCamp.z - 30] },
 };
+// #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
+// and a plain 6 m cliff block that refuses.
+const WALL = { z: 312, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
+if (map.climbables) {
+  for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '+z', name: `scramble:wall-${h}m` });
+  const y0 = H(WALL.cliff, WALL.z + 3), cliff = new THREE.Mesh(new THREE.BoxGeometry(6, 6.6, 4), new THREE.MeshStandardMaterial({ color: ramp('rock', 2), roughness: 0.95, flatShading: true }));
+  cliff.position.set(WALL.cliff, y0 + 3 - 0.3, WALL.z); G.scene.add(cliff);
+  const box = new THREE.Box3().setFromObject(cliff); box.userData = { cliff: true };
+  map.colliders.push(box); map.unclimbable.push(box);
+}
+// #350 the steepest run of rock steps on the trail (standing on the trail below it, facing up it), and the lake overlook
+{
+  const steps = map.rocks?.steps ?? [];
+  let best = null;
+  for (const st of steps) {   // a run: the steps within 12 m along the same trail; score = the climb they make
+    const run = steps.filter((o) => o.trail === st.trail && o.s >= st.s && o.s < st.s + 12);
+    const climb = Math.abs(run[run.length - 1].top - st.top);
+    if (!best || climb > best.climb) best = { st, climb };
+  }
+  if (best) {
+    const tr = map.trails[best.st.trail], up = best.st.grade > 0 ? 1 : -1;
+    const at = pointAtArc(tr, best.st.s - up * 7), to = pointAtArc(tr, best.st.s + up * 12);
+    SPOTS.climb = { name: 'Rocky trail climb', x: at.x, z: at.z, look: [to.x, to.z] };
+  }
+  if (map.overlook) SPOTS.overlook = { name: 'Lake overlook', x: map.overlook.x, z: map.overlook.z, look: [map.overlook.look.x, map.overlook.look.z] };
+}
+// #350 Every teleport lands on open ground: if a rock or a tree stands on the spot, step out to the nearest clear one.
+function openGround(x, z) {
+  const solidAt = (px, pz) => map.colliders.some((b) => !b.step && b.max.y > H(px, pz) + 0.4 && px > b.min.x - 0.45 && px < b.max.x + 0.45 && pz > b.min.z - 0.45 && pz < b.max.z + 0.45);
+  if (!solidAt(x, z)) return { x, z };
+  for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (!solidAt(px, pz)) return { x: px, z: pz }; }
+  return { x, z };
+}
 function teleport(id) {
-  const s = SPOTS[id];
-  player.position.set(s.x, H(s.x, s.z), s.z); player.velocity.set(0, 0, 0);
+  const s0 = SPOTS[id], s = { ...s0, ...openGround(s0.x, s0.z) };
+  const lip = map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
+  player.position.set(s.x, lip, s.z); player.velocity.set(0, 0, 0);
   player.yaw = face(s.x, s.z, ...s.look); player.pitch = id === 'bank' ? -0.25 : 0;
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
 }
 G.gymTeleport = teleport;
+G.gym350 = { SPOTS, openGround };
 
 // ---- #348 jump & falls greybox: three ledges side by side (2, 4 and 8 m drops off their north edge) and a rock hop
 // (a 1 m step, then two 1 m rocks 2 m apart). Grey boxes beside the car park, solid to the player.
@@ -163,7 +207,16 @@ const JUMP_SLIDERS = [
   ['Fall: bad fall above (m)', FALLS, 'bad', 2, 25, 0.1],
 ];
 SLIDERS.push(...JUMP_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 · F9 reset · C crouch · Space jump</span>
+// #351 scrambling
+const CLIMB_SLIDERS = [
+  ['Climb time, 3 m (s)', SCRAMBLE, 'climbTime', 0.5, 3, 0.05],
+  ['Climb stamina cost, 3 m', SCRAMBLE, 'staminaCost', 0, 1, 0.01],
+  ['Slip below stamina', SCRAMBLE, 'slipBelow', 0, 1, 0.01],
+  ['Max climb height (m)', SCRAMBLE, 'maxHeight', 1, 6, 0.1],
+];
+const CLIMB0 = SLIDERS.length;
+SLIDERS.push(...CLIMB_SLIDERS);
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 · F9 reset · C crouch · Space jump / climb</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
@@ -174,8 +227,11 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
 <div class="ro" id="og-fall"></div>
 <div class="hint">Space jump (sprint for distance), C mid-jump cancels it. Walk off a ledge's yellow edge. The grey boxes are beside the car park.</div>
+<h3>CLIMB (#351)</h3><button data-tp="wall">Scramble wall</button><button id="og-tired">Tire me out</button>
+<div class="hint">Face a marked rock (light stone, dark notches) holding W and press Space or E. Under the slip threshold you can come off part way. Tire me out: stamina to 10%.</div>
+${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><span id="og-v${CLIMB0 + j}"></span><input type="range" min="${SLIDERS[CLIMB0 + j][3]}" max="${SLIDERS[CLIMB0 + j][4]}" step="${SLIDERS[CLIMB0 + j][5]}" value="${SLIDERS[CLIMB0 + j][1][SLIDERS[CLIMB0 + j][2]]}" data-i="${CLIMB0 + j}"></label>`).join('')}
 <h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
-<h3>TUNING</h3>${SLIDERS.map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
+<h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
 document.body.append(panel);
 const showVals = () => SLIDERS.forEach(([, o, k, , , st], i) => { panel.querySelector(`#og-v${i}`).textContent = (+o[k]).toFixed(st < 0.01 ? 3 : 2); });
@@ -194,6 +250,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-hop') rockHop();
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); markClock(); }
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
+  if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
   if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); teleport('car'); }
@@ -269,6 +326,9 @@ function readouts() {
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
       return `${r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, READING.lostAfter - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],
+    ['Climbable here', (() => { const sc = G.scramble; if (!sc) return 'no scramble on this map'; if (sc.active) return 'climbing…'; if (sc.falling) return 'slipping!'; const pr = sc.probe;
+      return pr ? (pr.climb ? `yes · ${pr.height.toFixed(1)} m` : `no · ${pr.height.toFixed(1)} m (${pr.why.toLowerCase()})`) : 'no'; })()],
+    ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
   ];
@@ -283,4 +343,5 @@ function fallReadout() {
 }
 setInterval(() => { readouts(); fallReadout(); }, 100);
 readouts(); fallReadout();
+G.gym351 = { WALL, CLIMB_SLIDERS };
 G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
