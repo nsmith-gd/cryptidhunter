@@ -38,9 +38,8 @@ export function cliffFaceTexture(v = 0) {
       }
     };
     crack(4 + Math.floor(r() * 24), 0, 30 + Math.floor(r() * 34), 0, 1);
-    crack(36 + Math.floor(r() * 24), Math.floor(r() * 10), 24 + Math.floor(r() * 30), 0, 1);
-    if (v !== 2) crack(Math.floor(r() * w), Math.floor(r() * 20), 18 + Math.floor(r() * 20), 0, 1);
-    for (let c = 0; c < 3; c++) crack(Math.floor(r() * 40), 10 + Math.floor(r() * 44), 14 + Math.floor(r() * 22), 1, 0);
+    
+    crack(Math.floor(r() * 40), 10 + Math.floor(r() * 44), 10 + Math.floor(r() * 14), 1, 0);
     // Lichen: pale grey-green rosettes and a rust-orange one (the focal detail).
     for (let l = 0; l < (v === 2 ? 1 : 2); l++) {
       const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rad = 2 + Math.floor(r() * 2), orange = l === 0 && v !== 2;
@@ -181,7 +180,7 @@ export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}
     const yMin = Math.min(...cols.map((k) => k.foot)), yMax = Math.max(...cols.map((k) => k.top));
     const K = []; for (let k = Math.floor(yMin / 3.1) - 1; k <= Math.ceil(yMax / 3.1) + 1; k++) K.push(k);
     const crest = (x, z) => 1.0 * (0.55 * Math.sin(x / 4.1 + z / 6.7) + 0.45 * Math.sin(z / 2.9 - x / 5.3));
-    const wob = (x, y, z, sgn) => 0.16 * Math.sin(x / 1.7 + y / 2.3 + sgn) + 0.1 * Math.sin(z / 1.3 - y / 1.9 + 2 * sgn);
+    const wob = (x, y, z, sgn) => 0.26 * Math.sin(x / 1.7 + y / 2.3 + sgn) + 0.18 * Math.sin(z / 1.3 - y / 1.9 + 2 * sgn) + 0.14 * Math.sin((x + z) / 0.9 + y * 1.3);
     // Per side, per column: the rows [y, inset].
     const side = (sgn) => cols.map((k) => {
       const ground = heightAt ? heightAt(k.x + k.nx * sgn * (k.half + 0.6), k.z + k.nz * sgn * (k.half + 0.6)) : k.foot + 1.5;
@@ -197,11 +196,19 @@ export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}
         if (on) { inset += 0.25 + 0.22 * (1 + Math.sin(k.s / 9 + 1.7 * kk + sgn)) + 0.1 * Math.sin(k.s / 2.3 + kk); active++; }
         rows.push([y, inset]);
       }
-      if (active && Math.sin(k.s / 13 + sgn * 2) > 0.55) rows[rows.length - 1][1] = rows[rows.length - 2][1] = inset - 0.45 - 0.35 * (1 + Math.sin(k.s / 5));   // overhanging top tier
-      rows.push([k.top, rows[rows.length - 1][1]]);
+      // an overhanging top tier (only where it is tall enough to read as a block, not a lip): it leans out past the face below
+      const lastY = rows[rows.length - 1][0];
+      const over = active && k.top - lastY > 2.2 && Math.sin(k.s / 13 + sgn * 2) > 0.55 ? 0.3 + 0.2 * (1 + Math.sin(k.s / 5)) : 0;
+      rows.push([lastY + 0.5, inset - over * 0.6], [k.top - 0.4, inset - over], [k.top, inset - over + 0.25]);
+      // subdivide every span into 4 (the same count in every column, so the grid stays regular; flat spans collapse)
+      // so the faces break into facets that the wobble shapes
+      for (let i = rows.length - 1; i > 0; i--) {
+        const [y0, i0] = rows[i - 1], [y1, i1] = rows[i], n = 3;
+        for (let m = n; m >= 1; m--) rows.splice(i, 0, [y0 + ((y1 - y0) * m) / (n + 1), i0 + ((i1 - i0) * m) / (n + 1)]);
+      }
       return rows.map(([y, ins], ri2) => {
         const inn = Math.min(ins, k.half * 0.7);
-        const w = y > free ? wob(k.x, y, k.z, sgn) : 0;
+        const w = y > free ? wob(k.x, y, k.z, sgn) * Math.min(1, (y - free) / 1.2) : 0;
         const d = (k.half - inn - w) * sgn;
         const last = ri2 === rows.length - 1;
         return new THREE.Vector3(k.x + k.nx * d, last ? y + crest(k.x, k.z) : y, k.z + k.nz * d);
