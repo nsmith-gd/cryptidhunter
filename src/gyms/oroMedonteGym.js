@@ -10,6 +10,8 @@
 //   on bare rock; on: prints everywhere, new prints only). The line under them says what's underfoot.
 // #348 JUMP & FALLS: sliders for jump height / distance / stamina and the stumble, sprain and bad-fall heights; 'Last fall:
 //   X m → result'; 'Drop test ledge' teleports onto greybox ledges (2, 4, 8 m drops side by side) and a 'Rock hop'.
+// #352 Game paths: 'Show true route' also draws its game paths and their boulder steps; 'Game path junction' teleport;
+//   a 'Game path' readout (which path it's on, which way round, how it fled).
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
@@ -68,6 +70,8 @@ const SPOTS = {
   // #351 the test face (built below) and the map's scramble spots
   wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
+  // #352 where the fork path crosses the hiking trail north of the ridge (a lead spot), facing along the game path
+  ...(map.gamePaths ? (() => { const c = map.gamePaths.crossings(map.trails[0])[1], a = map.gamePaths.at(c.s - 1.5), b = map.gamePaths.at(c.s + 14); return { junction: { name: 'Game path junction', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.32 } }; })() : {}),
   upperCamp: { name: 'Upper campsite', x: L.upperCamp.x + 4, z: L.upperCamp.z + 6, look: [L.upperCamp.x, L.upperCamp.z - 30] },
 };
 // #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
@@ -107,7 +111,7 @@ function teleport(id) {
   const s0 = SPOTS[id], s = { ...s0, ...openGround(s0.x, s0.z) };
   const lip = map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
   player.position.set(s.x, lip, s.z); player.velocity.set(0, 0, 0);
-  player.yaw = face(s.x, s.z, ...s.look); player.pitch = id === 'bank' ? -0.25 : 0;
+  player.yaw = face(s.x, s.z, ...s.look); player.pitch = s.pitch ?? (id === 'bank' ? -0.25 : 0);
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
 }
 G.gymTeleport = teleport;
@@ -221,7 +225,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
-<div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked.</div>
+<div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
 <h3>TRACK READING (#344)</h3><button id="og-fit">Cone vs true route</button>
 <div class="hint">E on two signs in a row: a line back to the last one and a cone ahead, read from the signs alone. This shows the real route beside it and how much of its next stretch the cone holds.</div>
 <h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
@@ -267,7 +271,25 @@ function refreshRings() {   // levelFlow's debug rings include the leads: rebuil
   const lf = G.levelFlow; if (lf.debugGroup) { lf.debugGroup.removeFromParent(); lf.debugGroup = null; }
   showRoute();
 }
-function showRoute() { gTrail()?.showPath(G.scene, signs.route); G.levelFlow.setDebug(signs.route || G.clueTrails.debug); }
+// #352 the game paths drawn over everything (a bright line a metre up, the boulder steps as posts) with the route
+let pathLines = null;
+function showGamePaths(on) {
+  if (!map.gamePaths) return;
+  if (!pathLines) {
+    pathLines = new THREE.Group(); pathLines.name = 'gym-game-paths';
+    const gp = map.gamePaths, pts = [];
+    for (let s = 0; s <= gp.length; s += 2) { const p = gp.at(s); pts.push(new THREE.Vector3(p.x, H(p.x, p.z) + 1.0, p.z)); }
+    const mat = new THREE.LineBasicMaterial({ color: 0xff9a3a, depthTest: false, transparent: true });
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat); line.renderOrder = 11; pathLines.add(line);
+    for (const st of map.pathSteps ?? []) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6), new THREE.MeshBasicMaterial({ color: st.climb ? 0x7ad0ff : 0xffe070, depthTest: false, transparent: true }));
+      post.position.set(st.x, H(st.x, st.z) + 2, st.z); post.renderOrder = 11; pathLines.add(post);
+    }
+    G.scene.add(pathLines);
+  }
+  pathLines.visible = on;
+}
+function showRoute() { gTrail()?.showPath(G.scene, signs.route); G.levelFlow.setDebug(signs.route || G.clueTrails.debug); showGamePaths(signs.route); }
 function goToLead() {   // stand on the trail 4 m short of the next lead, looking at it
   const leads = G.levelFlow.leadPlan?.leads; if (!leads?.length) return;
   const l = leads[signs.next++ % leads.length];
@@ -320,6 +342,7 @@ function readouts() {
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
+    ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],
     ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
     ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
     ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347

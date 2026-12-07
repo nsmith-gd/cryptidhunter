@@ -6,6 +6,7 @@ import { ribbonGeometry } from './terrainPainter.js';
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
 import { scrambleRock, markClimbFace } from './scrambleRocks.js';
+import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -87,6 +88,27 @@ export const ORO_CLIFFS = [
   { name: 'cliffs behind the upper campsite', pts: along(30, 150, 4, (x) => -238 + 3 * Math.sin(x / 17)), gaps: [], steps: [[100, 108]], axis: 'x' },
   { name: 'west ridge cliffs', pts: along(-80, 90, 4, (z) => -205 + 5 * Math.sin(z / 23)).map((p) => ({ x: p.z, z: p.x })), gaps: [], axis: 'z' },
 ];
+// #352 The Gouger's game paths: four narrow worn lines joined into one loop round the west half of the map, up and down
+// the ridges and through three of the cliff gaps (the middle ridge's east gap, the den gap, round the west end of the
+// north cliffs). The loop crosses the hiking trail three times (south of the trail gap, north of it, and below the
+// upper campsite: the trail's end is inside the loop); the lead signs (#343) sit at those crossings.
+const mz = (x, d) => ({ x, z: midCrest(x) + 20 + d });   // d m south (+) / north (-) of the middle ridge's cliff line
+export const ORO_GAME_PATHS = [
+  { name: 'middle ridge path', pts: [{ x: -160, z: 79 }, mz(-130, 9), mz(-100, 12), { x: -86, z: 102 }, { x: -70, z: 118 }, { x: -56, z: 104 },
+    mz(-40, 15), mz(-25, 12), mz(-10, 12), mz(10, 12), mz(30, 12)] },
+  { name: 'fork path', pts: [mz(30, 12), mz(31, 0), mz(30, -12), { x: 20, z: 25 }, { x: 0, z: 22 }, { x: -15, z: 20 }, { x: -35, z: 14 }, { x: -32, z: -20 },
+    { x: -26, z: -60 }, { x: -28, z: -100 }, { x: -24, z: -140 }, { x: -20, z: -168 }] },
+  { name: 'north ridge path', pts: [{ x: -20, z: -168 }, { x: 5, z: -152 }, { x: 30, z: -132 }, { x: 62, z: -138 }, { x: 82, z: -165 }, { x: 96, z: -195 },
+    { x: 90, z: -222 }, { x: 55, z: -226 }, { x: 20, z: -222 }, { x: -10, z: -212 }, { x: -45, z: -207 }, { x: -70, z: -208 }, { x: -88, z: -210 },
+    { x: -93, z: -226 }, { x: -97, z: -244 }, { x: -125, z: -242 }, { x: -160, z: -240 }, { x: -188, z: -234 }] },
+  { name: 'west ridge path', pts: [{ x: -188, z: -234 }, { x: -207, z: -212 }, { x: -200, z: -180 }, { x: -192, z: -130 }, { x: -188, z: -90 },
+    { x: -190, z: -40 }, { x: -188, z: 10 }, { x: -186, z: 55 }, { x: -176, z: 80 }] },
+];
+export const ORO_GAME = new GamePaths(ORO_GAME_PATHS);
+// #352 Boulder steps on the paths (loop arc, height): a low rock across the line you hop (Space) or, the taller ones,
+// scramble (#351). The Gouger hops them (left out of its nav grid).
+export const ORO_PATH_STEPS = [[60, 0.8], [215, 1.4], [470, 0.8], [700, 1.4], [905, 0.8], [1150, 0.9]];
+
 /** Cliff segments [{ a, b, cliff }] (gaps left out). */
 export function cliffSegments() {
   const out = [];
@@ -201,7 +223,8 @@ export function buildOroMedonteMap(scene) {
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 + pad || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < lkR + 6 + pad
     || distToPolyline(x, z, STREAM) < 5 + pad || nearCliff(x, z, 4 + pad) || onBank(x, z) || (Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 6 + pad && z < ORO_BANK.foot + 8 + pad && z > ORO_BANK.back - 6)
     || Math.hypot(x - L.den.x, z - L.den.z) < 12 + pad || Math.hypot(x - L.cameraPost.x, z - L.cameraPost.z) < 6 + pad
-    || Math.hypot(x - ORO_OVERLOOK.x, z - ORO_OVERLOOK.z) < 9 + pad || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 4 + pad);
+    || Math.hypot(x - ORO_OVERLOOK.x, z - ORO_OVERLOOK.z) < 9 + pad || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 4 + pad)
+    || ORO_GAME.near(x, z, 2.5 + pad);   // #352 the game paths stay open
   const extraTrees = [];
   const rocks = layOroRocks({ kit, heightAt, trails: TRAILS, keepOut, addTree: (x, z) => extraTrees.push({ x, z }), overlook: ORO_OVERLOOK, rand: mulberry32(350), half: H });
   colliders.push(...rocks.colliders);
@@ -232,6 +255,8 @@ export function buildOroMedonteMap(scene) {
   ground.receiveShadow = true;
   ground.name = 'oro-terrain';
   scene.add(ground);
+  // #352 The game paths: a faint brown worn line over the ground (no slabs), and their boulder steps.
+  scene.add(pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg), { color: ramp('dirt', 5) }));   // worn, paler than the litter
 
   // --- Lake and stream -------------------------------------------------------------------------
   const lake = new THREE.Mesh(new THREE.CircleGeometry(ORO.lake.r + 4, 48).rotateX(-Math.PI / 2),
@@ -262,7 +287,7 @@ export function buildOroMedonteMap(scene) {
     || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 3 || distToPolyline(x, z, STREAM) < 3
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22 || onBank(x, z)   // #337 the bank stays bare rock
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
-    || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2);
+    || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2);   // #352
   const pineKeys = kit.variants('pine'), youngKeys = kit.variants('youngPine');
   const rnd = (a, b) => a + rng() * (b - a);
   let trees = 0;
@@ -345,6 +370,25 @@ export function buildOroMedonteMap(scene) {
   // #351 Two lone scramble rocks: a step up the rocky bank's face (off the trail, a shortcut onto its shelf), and a
   // flat-topped outcrop just behind the lake overlook's shelf (#350), climbed from the fork side for the high view.
   scrambleRock(scene, colliders, climbables, heightAt, { x: ORO_BANK.x, z: ORO_BANK.top + 1, w: 4, d: 6, h: 2.6, face: '+z', name: 'scramble:bank' });
+  const pathSteps = ORO_PATH_STEPS.map(([s, h], i) => {
+    const p = ORO_GAME.at(s), ang = Math.atan2(p.dx, p.dz);
+    if (h > 1.2) {   // scramble: a marked rock, faced from the lower side
+      const up = heightAt(p.x + p.dx * 2, p.z + p.dz * 2) >= heightAt(p.x - p.dx * 2, p.z - p.dz * 2) ? 1 : -1;
+      const face = Math.abs(p.dx) > Math.abs(p.dz) ? (p.dx * up > 0 ? '-x' : '+x') : (p.dz * up > 0 ? '-z' : '+z');
+      const b = scrambleRock(scene, colliders, climbables, heightAt, { x: p.x, z: p.z, w: 2.6, d: 2.6, h, face, name: `scramble:game-path-${i}` });
+      b.userData.navSkip = true;
+      return { s, h, x: p.x, z: p.z, box: b, climb: true };
+    }
+    const y0 = Math.min(heightAt(p.x - 1.3, p.z - 1.3), heightAt(p.x + 1.3, p.z + 1.3), heightAt(p.x - 1.3, p.z + 1.3), heightAt(p.x + 1.3, p.z - 1.3)) - 0.3;
+    const top = Math.max(heightAt(p.x - p.dx * 0.8, p.z - p.dz * 0.8), heightAt(p.x + p.dx * 0.8, p.z + p.dz * 0.8)) + h;
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: ramp('rock', 3), roughness: 0.95, flatShading: true }));
+    m.scale.set(1.3, (top - y0) / 2, 0.75); m.rotation.y = ang; m.position.set(p.x, (top + y0) / 2, p.z); m.castShadow = m.receiveShadow = true;
+    m.name = `game-path-step-${i}`; scene.add(m);
+    const b = new THREE.Box3(new THREE.Vector3(p.x - 1.1, y0, p.z - 1.1), new THREE.Vector3(p.x + 1.1, top, p.z + 1.1));
+    b.userData = { navSkip: true, name: m.name };
+    colliders.push(b);
+    return { s, h, x: p.x, z: p.z, box: b, climb: false };
+  });
   scrambleRock(scene, colliders, climbables, heightAt, { x: 134, z: 31, w: 5, d: 5, h: 2.8, face: '-x', name: 'scramble:lake-overlook' });
 
   // --- Landmarks -------------------------------------------------------------------------------
@@ -465,7 +509,8 @@ export function buildOroMedonteMap(scene) {
     },
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
-    leadSigns: { cryptid: 'gouger', trail: TRAIL, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
+    gamePaths: ORO_GAME, pathSteps,   // #352
+    leadSigns: { cryptid: 'gouger', trail: TRAIL, gamePaths: ORO_GAME, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade() },

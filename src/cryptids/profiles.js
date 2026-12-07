@@ -127,6 +127,7 @@ export const GOUGER = makeProfile({
   roamStyle: 'contour',                    // grazes along one height round the hill, one way (#130)
   contourLeg: 8, contourLegsPerPause: 4,   // #344 in 8 m legs that hug the level line; a grazing stop every ~4 legs
   fleeStyle: 'contour',                    // bolts along the slope: easy going for it, hard for you
+  gamePaths: true,                         // #352 where the map has game paths it grazes round them one way and flees along them
   // Stalks you while you're not looking (#130): from `far` metres, closing to `near` as dusk falls
   // and as you go deeper; frozen while watched; bolts if you come within `startle` or stare too long.
   // #345 holdStareCrouched: watched by a crouching player (low, behind cover) it holds its freeze far longer, and the

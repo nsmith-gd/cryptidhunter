@@ -427,6 +427,7 @@ function cryptidEvent(type, e) {
   }
 }
 const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPlayerPosition: () => player.position,
+  gamePaths: map.gamePaths ?? null,   // #352
   lures: { lures: () => bait.lures(), consume: (b) => bait.consume(b), eatTime: BAIT.eatTime },
   calls: audioLures,
   // Escalation: each hunting ground is a level (?tier=1..3 overrides it for testing).

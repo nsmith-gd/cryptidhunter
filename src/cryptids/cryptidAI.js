@@ -32,7 +32,8 @@ export class CryptidAI {
    *   senses: { player, flashlight, camera, colliders, lightLevel } (optional: enables hearing + sight),
    *   calls: audio lures playing a call (optional; only calls for this cryptid's species count) }
    */
-  constructor({ scene, grid, profile = DEFAULT_PROFILE, x = 0, z = 0, getPlayerPosition, rand = stream(`cryptid:${profile.id}`), lures = null, senses = null, calls = null, level = null, rocks = null, onEvent = null }) {
+  constructor({ scene, grid, profile = DEFAULT_PROFILE, x = 0, z = 0, getPlayerPosition, rand = stream(`cryptid:${profile.id}`), lures = null, senses = null, calls = null, level = null, rocks = null, onEvent = null, gamePaths = null }) {
+    this.gamePaths = profile.gamePaths ? gamePaths : null;   // #352 the map's game paths, for a creature that keeps to them
     this.level = level ?? profile.homeLevel ?? 1;   // escalation level (1 forgiving .. 3 relentless)
     this.rocks = rocks;
     this.onEvent = onEvent;      // (type, data) for the game: 'whoop', 'rock', 'rock-hit', 'roar', 'charge'
@@ -537,7 +538,41 @@ export class CryptidAI {
     return false;
   }
 
+  // --- #352 Game paths: graze along the worn lines one way round the loop; flee along them, downhill if it can. ---
+  /** Walk on `dist` m along the game path (joining it first if it has strayed off). */
+  pathStep(dist) {
+    const gp = this.gamePaths, a = this.agent, n = gp.nearest(a.x, a.z);
+    this.pathDir ??= 1;   // one way round (the way its sign route came)
+    const tries = n.d > 6 ? [[n.s + this.pathDir * 3, this.pathDir]] : [[n.s + this.pathDir * dist, this.pathDir], [n.s + this.pathDir * dist * 2, this.pathDir], [n.s - this.pathDir * dist, -this.pathDir]];
+    for (const [s, dir] of tries) {
+      const t = gp.at(s), p = a.grid.sample(t.x, t.z, 2);
+      if (p && Math.hypot(p.x - a.x, p.z - a.z) > 1 && a.setDestination(p.x, p.z)) { this.pathDir = dir; this.onPath = n.d <= 6; return true; }
+    }
+    return false;
+  }
+
+  /** Flee along the path (whichever way gains most distance from you, downhill preferred), else straight downslope. */
+  pathFlee(player) {
+    const gp = this.gamePaths, a = this.agent, n = gp.nearest(a.x, a.z), step = this.profile.fleeStep, here = Math.hypot(a.x - player.x, a.z - player.z);
+    const opts = [];
+    if (n.d < 15) for (const dir of [1, -1]) {
+      const t = gp.at(n.s + dir * step), gain = Math.hypot(t.x - player.x, t.z - player.z) - here, drop = groundAt(a.x, a.z) - groundAt(t.x, t.z);
+      if (gain > 1) opts.push({ t, score: gain + 1.5 * drop, how: 'path' });
+    }
+    // Downslope, away from you.
+    const sl = this.slopeHere(), ax = (a.x - player.x) / (here || 1), az = (a.z - player.z) / (here || 1);
+    let dx = ax - sl.ux * 1.2, dz = az - sl.uz * 1.2; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const dt = { x: a.x + dx * step, z: a.z + dz * step }, dgain = Math.hypot(dt.x - player.x, dt.z - player.z) - here;
+    if (dgain > 1) opts.push({ t: dt, score: dgain + 1.5 * (groundAt(a.x, a.z) - groundAt(dt.x, dt.z)) - 6, how: 'downslope' });   // the path first
+    for (const o of opts.sort((p, q) => q.score - p.score)) {
+      const p = a.grid.sample(o.t.x, o.t.z, 3);
+      if (p && a.setDestination(p.x, p.z)) { this.fleeHow = o.how; return true; }
+    }
+    return false;
+  }
+
   pickRoamPoint() {
+    if (this.gamePaths && this.pathStep(this.profile.contourLeg ?? 8)) return;
     // roamStyle 'directional': keeps travelling the same general way (a route, a contour line)
     // instead of milling about its home; it turns back only when the way ahead is blocked.
     if (this.profile.roamStyle === 'contour' && this.contourStep(this.profile.contourLeg ?? this.profile.roamRadius * 0.5)) return;
@@ -558,6 +593,7 @@ export class CryptidAI {
 
   pickFleePoint(player) {
     this.replanTimer = 1.0;
+    if (this.gamePaths && this.pathFlee(player)) return;
     // fleeStyle 'contour' (#130): bolt along the slope (traversable for it, hard going for you),
     // whichever way along the contour takes it away from you.
     if (this.profile.fleeStyle === 'contour') {
