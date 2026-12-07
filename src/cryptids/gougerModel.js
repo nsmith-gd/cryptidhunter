@@ -96,12 +96,12 @@ function sculpt(J) {
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? 1 : -1, j = (n) => J[`${n}${side}`];
     // Shoulder blade and triceps, haunch and gaskin: big masses that take a lit top and a shadowed underside.
-    E('chest', add(J.chest, [s * 0.17, 0.0, 0.02]), [0.07, 0.16, 0.13], 0.05);                     // shoulder blade
-    E(`upperArm${side}`, add(j('upperArm'), [0, -0.06, 0.02]), [0.12, 0.19, 0.15], 0.06);           // the arm mass
-    E(`upperArm${side}`, add(j('upperArm'), [0, -0.1, -0.07]), [0.09, 0.11, 0.08], 0.05);           // triceps
-    O(`upperArm${side}`, j('upperArm'), j('forearm'), 0.11, 0.085, 0.05);
-    E(`forearm${side}`, j('forearm'), [0.075, 0.07, 0.075], 0.03);                                     // thick knee
-    O(`forearm${side}`, j('forearm'), j('hand'), 0.085, 0.06, 0.03);                                    // 8-sided forearm
+    E('chest', add(J.chest, [s * 0.17, 0.0, 0.02]), [0.09, 0.2, 0.16], 0.05);                     // shoulder blade
+    E(`upperArm${side}`, add(j('upperArm'), [0, -0.06, 0.02]), [0.155, 0.22, 0.19], 0.06);           // the arm mass
+    E(`upperArm${side}`, add(j('upperArm'), [0, -0.1, -0.07]), [0.115, 0.14, 0.1], 0.05);           // triceps
+    O(`upperArm${side}`, j('upperArm'), j('forearm'), 0.14, 0.11, 0.05);
+    E(`forearm${side}`, j('forearm'), [0.098, 0.09, 0.098], 0.03);                                     // thick knee
+    O(`forearm${side}`, j('forearm'), j('hand'), 0.11, 0.075, 0.03);                                    // 8-sided forearm
     E(`thigh${side}`, add(j('thigh'), [0, -0.08, -0.01]), [0.13, 0.2, 0.16], 0.06);                  // haunch
     O(`thigh${side}`, j('thigh'), j('shin'), 0.12, 0.09, 0.05);                                         // gaskin
     O(`shin${side}`, j('shin'), j('ankle'), 0.09, 0.06, 0.03);
@@ -111,8 +111,8 @@ function sculpt(J) {
     for (const [bone, tip] of [[`hand${side}`, j('hand')], [`foot${side}`, j('foot')]]) {
       C(bone, tip, add(tip, [0, -0.045, 0.02]), 0.06, 0.062, 0.03);
       for (const t of [-1, 1]) {
-        const c = add(tip, [t * 0.038, -SOLE + 0.03, 0.045]);
-        E(bone, c, [0.036, 0.03, 0.064], 0.012);
+        const c = add(tip, [t * 0.056, -SOLE + 0.032, 0.055]);   // #368 bigger, splayed: 20 cm across
+        E(bone, c, [0.048, 0.032, 0.078], 0.012);
         hooves.push(c);
       }
       E(bone, add(tip, [0, -0.03, -0.05]), [0.022, 0.02, 0.026], 0.012);
@@ -221,34 +221,57 @@ const FUR = { root: '#3a2814', crease: '#5a3a2a', mid: '#6a4a28', tip: '#a07a48'
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 const dith = (x, y, t) => BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] < t * 16;
 
-/** Strand clumps (bible): 2-3 texels wide, 6-12 long, roots dark, body mid, tips light, a 1-texel dark parting
- *  between clumps, and a 1-2 texel Bayer step only where a band changes. Strands run down the texture (v), so on
- *  the flanks they hang down and on the back they lie along the spine. A clean tile, no speckle. */
+/** Strand clumps (bible, #368 flowing): rows of tapered clumps, 3 texels at the root narrowing to 1 at the tip,
+ *  8-12 long, swaying a texel along their length, each overlapping the roots of the row below like shingles, with
+ *  every column's rows offset so no edges line up (no brick or checkerboard). Root, body and tip bands with one
+ *  Bayer texel at each change; strands run down v (the body's UVs hang them from the spine down the flanks). */
 function strandTexture(name, ramp, seed, focal = null) {
   return pixelTexture(name, 32, 32, (g, px, r, w, h) => {
     g.fillStyle = ramp[0]; g.fillRect(0, 0, w, h);
-    // Clumps laid down in random order and place (overlapping like shingles), so no rows or partings line up.
-    for (let n = 0; n < 150; n++) {
-      const x0 = Math.floor(r() * w), cw = 2 + (r() < 0.5 ? 1 : 0), len = 6 + Math.floor(r() * 7), y0 = Math.floor(r() * h), lean = r() < 0.3 ? (r() < 0.5 ? -1 : 1) : 0;
-      for (let k = 0; k < len; k++) {
-        const t = k / (len - 1), xs = x0 + (lean && k > len / 2 ? lean : 0);
-        for (let i = 0; i < cw; i++) {
-          // bands along the clump: root (first 2), body, tip (last 2-3), Bayer-mixed for one texel at each change
-          let c = t < 0.2 ? 1 : t < 0.72 ? 2 : 3;
-          if (t >= 0.62 && t < 0.72 && dith(xs + i, y0 + k, 0.5)) c = 3;
-          if (t >= 0.12 && t < 0.2 && dith(xs + i, y0 + k, 0.5)) c = 2;
-          if (i === 0 && c > 1) c -= 1;                                            // the clump's shadowed edge
-          px(xs + i, y0 + k, ramp[c]);
+    for (let x0 = 0, col = 0; x0 < w; col++) {
+      const step = 2 + (r() < 0.5 ? 1 : 0), phase = Math.floor(r() * 8), sway = r() < 0.5 ? -1 : 1;
+      for (let row = -1; row < 5; row++) {
+        const y0 = row * 7 + phase + Math.floor(r() * 2), len = 8 + Math.floor(r() * 5);
+        for (let k = 0; k < len; k++) {
+          const t = k / (len - 1), wdt = t < 0.45 ? 3 : t < 0.8 ? 2 : 1, xs = x0 + (t > 0.5 ? sway : 0);
+          for (let i = 0; i < wdt; i++) {
+            let c = t < 0.18 ? 1 : t < 0.7 ? 2 : 3;
+            if (t >= 0.6 && t < 0.7 && dith(xs + i, y0 + k, 0.5)) c = 3;
+            if (t >= 0.1 && t < 0.18 && dith(xs + i, y0 + k, 0.5)) c = 2;
+            if (i === wdt - 1 && wdt > 1 && c > 1) c -= 1;                       // the clump's shadowed edge
+            px(xs + i, y0 + k, ramp[c]);
+          }
         }
-        px(xs + cw, y0 + k, ramp[0]);                                            // 1-texel parting in the root colour
       }
+      x0 += step;
     }
     focal?.(px, r, w, h);
   }, { seed });
 }
-const hideTexture = () => strandTexture('gougerHide2', [FUR.root, FUR.crease, FUR.mid, FUR.tip], 3671,
+
+/** #368 The hide's UVs wrap round the body's long axis, so strands hang continuously from the spine down both
+ *  flanks (a parting along the spine) instead of switching direction from facet to facet (that made the brick look).
+ *  u runs along the body (or across, on faces that look forward or back), v is the arc from the belly up. */
+function cylinderUV(geo, mats, yc = 0.62, R = 0.3, ppm = 2) {
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  const nm = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const gr of geo.groups) {
+    if (!mats.includes(gr.materialIndex)) continue;
+    for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+      a.fromBufferAttribute(p, t); b.fromBufferAttribute(p, t + 1); c.fromBufferAttribute(p, t + 2);
+      nm.subVectors(b, a).cross(c.clone().sub(a)).normalize();
+      const front = Math.abs(nm.z) > 0.8;
+      for (let k = 0; k < 3; k++) {
+        const q = [a, b, c][k], ang = Math.atan2(q.x, q.y - yc);
+        uv.setXY(t + k, (front ? q.x : q.z) * ppm, (Math.PI - Math.abs(ang)) * R * ppm);
+      }
+    }
+  }
+  uv.needsUpdate = true;
+}
+const hideTexture = () => strandTexture('gougerHide3', [FUR.root, FUR.root, FUR.mid, FUR.tip], 3671,
   (px, r) => { const x = 6 + Math.floor(r() * 18), y = 4 + Math.floor(r() * 20); for (let k = 0; k < 4; k++) { px(x + k, y + k, FUR.floor); px(x + k + 1, y + k, FUR.crease); } });   // one burr-matted clump (the focal detail)
-const paleTexture = () => strandTexture('gougerPale2', [FUR.crease, FUR.mid, FUR.tip, FUR.reed], 3672);
+const paleTexture = () => strandTexture('gougerPale3', [FUR.root, FUR.crease, FUR.mid, FUR.tip], 3672);
 /** The head's short hair: shorter clumps (3-6 texels at 128/m) so the brow and cheeks stay readable. */
 function headTexture() {
   return pixelTexture('gougerHead2', 64, 64, (g, px, r, w, h) => {
@@ -313,6 +336,21 @@ function bristleTexture() {
   }, { seed: 3678 });
 }
 
+/** #368 Fur cards: hanging strands (alpha-cut at 0.5), full at the top, ragged lengths at the bottom. */
+function fringeTexture() {
+  return pixelTexture('gougerFringe', 32, 32, (g, px, r, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let x0 = 0; x0 < w; x0 += 2) {
+      const len = 14 + Math.floor(r() * 18), sway = r() < 0.5 ? -1 : 1;
+      for (let k = 0; k < Math.min(len, h); k++) {
+        const t = k / len, xs = x0 + (t > 0.6 ? sway : 0);
+        px(xs, k, t < 0.15 ? FUR.root : t < 0.7 ? FUR.mid : FUR.tip);
+        if (t < 0.7) px(xs + 1, k, t < 0.3 ? FUR.root : FUR.crease);
+      }
+    }
+  }, { seed: 3683, alpha: true });
+}
+
 const GEO = new Map();   // one sculpt per leg ratio
 function buildGeometry(k) {
   if (GEO.has(k)) return GEO.get(k);
@@ -336,7 +374,7 @@ function buildGeometry(k) {
   const nostrils = [-1, 1].map((s) => add(H, [s * 0.028, -0.036, 0.326]));
   // Materials: 0 hide, 1 pale belly and throat, 2 head hair, 3 snout plate, 4 hooves, 5 crease (sockets, nostrils, mouth).
   const geo = facetUV(raw, 2, (c, nm) => {
-    if (c.y < 0.4 && hooves.some((q) => d3(c, q) < 0.075)) return 4;
+    if (c.y < 0.4 && hooves.some((q) => d3(c, q) < 0.092)) return 4;
     const hx = c.x - H[0], hy = c.y - H[1], hz = c.z - H[2];
     if (hz > -0.15) {
       if (eyes.some((q) => d3(c, q) < 0.036) && hy < 0.058) return 5;
@@ -349,6 +387,7 @@ function buildGeometry(k) {
     if ((nm.y < -0.4 && c.y > 0.4 && c.y < 0.75) || (c.z > J.chest[2] && c.y < J.chest[1] - 0.12 && nm.z > 0.1)) return 1;
     return 0;
   });
+  cylinderUV(geo, [0, 1]);
   shade(geo, sdf);
   skin(geo, parts, RIG.map(([name]) => name));
   const out = { geo, J, RIG, sdf, lips };
@@ -468,8 +507,10 @@ export function buildGougerModel(profile = {}) {
   const mats = [
     pixelMaterial(hideTexture(), { roughness: 0.92, ...vc }),
     pixelMaterial(paleTexture(), { roughness: 0.92, ...vc }),
-    pixelMaterial(headTexture(), { roughness: 0.9, ...vc }),
-    pixelMaterial(snoutTexture(), { roughness: 0.55, ...vc }),   // bare damp leather: a small hard highlight
+    pixelMaterial(headTexture(), { roughness: 0.95, color: '#ffe4c8', ...vc }),
+    // #368 the bare snout reads warm #d0b098 under cold moonlight too: a warm albedo tint, a faint self-warmth through
+    // its own texture (so creases stay #5a3a2a) and no glossy highlight (that was the yellow glare on the brow).
+    pixelMaterial(snoutTexture(), { roughness: 0.9, color: '#ffd8b0', emissive: '#d0b098', emissiveMap: snoutTexture(), emissiveIntensity: 0.13, ...vc }),
     pixelMaterial(hoofTexture(), { roughness: 0.5, ...vc }),
     pixelMaterial(creaseTexture(), { roughness: 0.95, ...vc }),
   ];
@@ -534,26 +575,33 @@ export function buildGougerModel(profile = {}) {
       bones[bone].add(m);
     }
   }
-  // Fur cards (bible: shells or cards on the shoulders and forearms): a throat ruff, shoulder shag, feathered forearms.
-  const furMat = pixelMaterial(paleTexture(), { roughness: 0.95, flatShading: true });
-  const hideMat = pixelMaterial(hideTexture(), { roughness: 0.95, flatShading: true });
-  const shag = (bone, p, len, rx, rz, mat = furMat, r = 0.03) => { const m = new THREE.Mesh(bentCone(len, r, -0.25, 4, 2), mat); m.position.set(...at(bone, p)); m.rotation.set(rx, 0, rz); bones[bone].add(m); };
-  const sideHit = (s, y, z, from = 0.4) => { let x = s * from; while (Math.abs(x) > 0.02 && sdf(x, y, z) > 0) x -= s * 0.006; return x; };
-  for (let i = 0; i < 12; i++) {   // the throat ruff, hanging
-    const z = J.neck[2] - 0.08 + rr() * 0.2, x = (rr() - 0.5) * 0.16;
-    let y = J.neck[1] - 0.25; while (y < J.neck[1] && sdf(x, y, z) > 0) y += 0.006;
-    shag('neck', [x, y + 0.01, z], 0.1 + rr() * 0.06, Math.PI + 0.25, (rr() - 0.5) * 0.4);
-  }
+  // Fur cards (bible: 3-6 alpha-cut layers on the shoulders and neck, #368): hanging fringes of strands with ragged
+  // ends over each shoulder, down the forearm and along the neck, and a throat ruff, so the outline is shaggy.
+  const cardMat = pixelMaterial(fringeTexture(), { roughness: 0.95, side: THREE.DoubleSide });
+  const card = (bone, p, w, h, ry, rx, rz = 0) => {
+    const g = new THREE.PlaneGeometry(w, h); g.translate(0, -h / 2, 0);
+    const m = new THREE.Mesh(g, cardMat); m.position.set(...at(bone, p)); m.rotation.set(rx, ry, rz, 'YXZ'); bones[bone].add(m);
+  };
+  const sideHit = (s, y, z, from = 0.45) => { let x = s * from; while (Math.abs(x) > 0.02 && sdf(x, y, z) > 0) x -= s * 0.006; return x; };
   for (const s of [-1, 1]) {
     const side = s > 0 ? 'L' : 'R', a = J[`upperArm${side}`], f = J[`forearm${side}`];
-    for (let i = 0; i < 6; i++) {   // shoulder shag
-      const y = a[1] + 0.08 - rr() * 0.12, z = a[2] - 0.04 + rr() * 0.12;
-      shag(`upperArm${side}`, [sideHit(s, y, z) + s * 0.01, y, z], 0.1 + rr() * 0.05, Math.PI + 0.15, s * (0.45 + rr() * 0.3), hideMat);
+    for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 4; i++) {   // shoulder: three staggered layers of fringe
+      const y = a[1] + 0.16 - layer * 0.09, z = a[2] - 0.1 + i * 0.075 + layer * 0.02;
+      card(`upperArm${side}`, [sideHit(s, y, z) + s * 0.012, y, z], 0.1, 0.13 + rr() * 0.04, s * Math.PI / 2, -0.25 - rr() * 0.15);
     }
-    for (let i = 0; i < 4; i++) {   // feathering down the back of the forearm
-      const y = f[1] - 0.02 - rr() * 0.08, z = f[2] - 0.05;
-      shag(`forearm${side}`, [f[0] + s * (0.02 + rr() * 0.03), y, z], 0.08 + rr() * 0.04, Math.PI - 0.5, s * 0.2, hideMat, 0.025);
+    for (let i = 0; i < 3; i++) {   // feathering down the back of the forearm
+      const y = f[1] + 0.02 - i * 0.07, z = f[2] - 0.08;
+      card(`forearm${side}`, [f[0] + s * 0.015, y, z], 0.08, 0.1, Math.PI, 0.35);
     }
+    for (let i = 0; i < 5; i++) {   // along the side of the neck, under the mane
+      const t = i / 4, z = J.chest[2] + 0.05 + t * (J.neck[2] - J.chest[2] + 0.12), y = J.chest[1] + 0.1 - t * 0.05;
+      card(i < 2 ? 'chest' : 'neck', [sideHit(s, y, z) + s * 0.012, y, z], 0.11, 0.15, s * Math.PI / 2, -0.2);
+    }
+  }
+  for (let i = 0; i < 5; i++) {   // the throat ruff, hanging forward of the chest
+    const z = J.neck[2] - 0.06 + i * 0.05, x = 0;
+    let y = J.neck[1] - 0.3; while (y < J.neck[1] && sdf(x, y, z) > 0) y += 0.006;
+    card('neck', [x, y + 0.01, z], 0.14, 0.14, 0, 0.2);
   }
   const tip = add(J.tail3, [0, -0.12, 0]);
   for (let i = 0; i < 18; i++) {   // the heavy tail tuft: a club of long bristles

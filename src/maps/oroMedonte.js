@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addYardLight } from './oroYardLight.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, pickSpecies } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks } from './oroRocks.js';
@@ -661,8 +662,11 @@ export function buildOroMedonteMap(scene) {
     return slope > ORO_ROCK_SLOPE || (onBank(x, z) && slope > 0.3) || nearCliff(x, z, 4) ? 'rock' : 'soil';
   };
 
+  // #368 the farm yard light over the meadow's south slope: the warm practical a night sighting happens in
+  const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
+
   return {
-    colliders, climbables, unclimbable, bounds: H, signs, flora,   // #364 flora: the meadow and ground cover (trample, coverAt)
+    yardLight, colliders, climbables, unclimbable, bounds: H, signs, flora,   // #364 flora: the meadow and ground cover (trample, coverAt)
     places, trails: TRAILS, cliffs: ORO_CLIFFS, creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
     looseRocks: loose,   // #366
@@ -686,17 +690,38 @@ export function buildOroMedonteMap(scene) {
     leadSigns: { cryptid: 'gouger', trail: TRAIL, gamePaths: ORO_GAME, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
-    environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade() },
+    environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), colorGrade: true } },
   };
 }
 
-/** Afternoon grade for the daylight start (palette colours); the hunt eases it toward dusk and night. */
+// #368 Oro-Medonte's grades in the look bible's colours (critic: the in-game frame itself must carry them).
+// Day (toward ex5): a warm low sun that turns the meadow to straw and moss, a violet sky fill, and shadows that fall
+// violet-brown toward the #2a2030 floor instead of green-black; a warm haze and a pale gold-to-blue sky.
+// Night: sky #0d1a4a at the zenith to #1f3590 on the horizon with 1-2 px #5aa0ff stars, shadows #141a40, ambient
+// #2a1a6a, a cold #5a5ab0 moon. The yard light (oroYardLight.js) is the warm practical against it.
+/** Afternoon grade for the daylight start; the hunt eases it toward dusk and night. */
 export function dayGrade() {
   return {
-    moonColor: ramp('warm', 5), moonIntensity: 2.0, moonDir: [0.55, 0.75, 0.35],
-    ambientSky: ramp('water', 6), ambientGround: ramp('moss', 2), ambientIntensity: 1.25,
-    fogColor: ramp('water', 5), fogDensity: 0.011, skyHorizon: ramp('lichen', 3), skyZenith: ramp('water', 5), moonGlow: ramp('warm', 5),
-    flashlightBoost: 1,
+    moonColor: 0xffd898, moonIntensity: 5.2, moonDir: [0.55, 0.62, 0.35],
+    ambientSky: 0x9a90c8, ambientGround: 0x2a2030, ambientIntensity: 1.5,
+    fogColor: 0xc0b098, fogDensity: 0.009, skyHorizon: 0xe0d0a8, skyZenith: 0x7090c8, moonGlow: 0xf0d8a0,
+    flashlightBoost: 1, starColor: 0x5aa0ff, starSize: 2, starOpacity: 0.9,
+  };
+}
+/** Dusk: the sun low and amber, the sky going violet over a sodium-orange horizon. */
+export function duskGrade() {
+  return {
+    moonColor: 0xf0a860, moonIntensity: 1.5, moonDir: [-0.85, 0.2, -0.4],
+    ambientSky: 0x5a4a98, ambientGround: 0x2a2030, ambientIntensity: 0.8,
+    fogColor: 0x5a4070, fogDensity: 0.014, skyHorizon: 0xd08a50, skyZenith: 0x2a2a70, moonGlow: 0xc89a60,
+  };
+}
+/** Night, in bible hex (the sky dome shows these exactly). */
+export function nightGrade() {
+  return {
+    moonColor: 0x5a5ab0, moonIntensity: 1.1, moonDir: [-0.4, 0.55, -0.8],
+    ambientSky: 0x2a1a6a, ambientGround: 0x141a40, ambientIntensity: 1.1,
+    fogColor: 0x141a40, fogDensity: 0.022, skyHorizon: 0x1f3590, skyZenith: 0x0d1a4a, moonGlow: 0x2a4aa0,
   };
 }
 
