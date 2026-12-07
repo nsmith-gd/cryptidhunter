@@ -3,11 +3,11 @@ import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, pickSpecies } from '../art/oroTr
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks } from './oroRocks.js';
 import { buildTrailSigns } from './trailSigns.js';
-import { ribbonGeometry } from './terrainPainter.js';
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
 import { scrambleRock, markClimbFace } from './scrambleRocks.js';
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
+import { WATER as WX, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -187,45 +187,19 @@ function rawHeight(x, z) {
   const calm = 1 - 0.7 * Math.max(0, Math.min(1, 1 - (cliffDistSmooth(x, z) - 3) / 26));   // eased over 26 m so the easing adds no slope of its own
   h += calm * (2.2 * Math.sin(x / 23 + 1.3) * Math.cos(z / 19 - 0.4) + 1.4 * Math.sin((x + z) / 13));    // knolls
   h += calm * 3 * Math.sin(x / 47 + 0.6) * Math.cos(z / 41 + 1.1);                                        // #346 broad swells
-  const lk = ORO.lake, d = Math.hypot(x - lk.x, z - lk.z);
-  const toLake = Math.max(0, Math.min(1, (d - lk.r) / 60));                                      // shore slope
-  // #358 Inside the shoreline the bed shelves away: ankle-deep at the edge, over your head about 7 m out, 3.4 m
-  // under the surface past 18 m. You can wade in and swim (no invisible wall).
-  const shelf = d < lk.r ? WATER.lakeDrop * smooth01((lk.r - d) / WATER.lakeShelf) : 0;
-  return h * toLake + (1 - toLake) * lk.level - shelf;
+  // #365 an irregular shoreline cut into the hills: a beach at the water line, then a shelf dropping to deep water
+  const sd = lakeSD(x, z);
+  if (sd < 0) return lakeBed(sd);
+  const toLake = Math.max(0, Math.min(1, sd / 60));                                              // shore slope
+  const blend = h * toLake + (1 - toLake) * (WX.lakeLevel + WX.beach);
+  return Math.max(blend, WX.lakeLevel + WX.beach + Math.min(0.6, 0.05 * sd));   // #365 dry land always rises out of the water (no low hollows under the lake line)
 }
-const smooth01 = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
-
-// #358 Water. The lake's surface is level; the stream runs in a channel cut into the hill (a flat bed 3 m wide, banks
-// up to the hillside 4 m out, a low lip on the downhill side), its surface 0.45 m above the bed and 0.55 m under the
-// bank tops. Depth decides everything: wading below SWIM (slow, tiring), swimming above it.
+// #358 Water. The lake's surface is level; Bass Creek runs in its carved bed (#365 oroWater.js). Depth decides
+// everything: wading below SWIM (slow, tiring), swimming above it.
 export const WATER = {
-  lakeY: ORO.lake.level + 0.55,   // the lake's surface (where the old sheet sat)
-  lakeDrop: 2.8, lakeShelf: 18,   // how far the bed falls inside the shoreline, and over how many metres
-  bed: 1.6, bank: 4.0, blend: 7.0, cut: 1.0, depth: 0.45, lip: 0.15,   // the stream channel (metres)
+  lakeY: WX.lakeLevel,            // the lake's surface
+  depth: WX.creekDepth,           // the creek's depth over its bed
   swim: 1.3,                      // deeper than this you float and swim (your eyes would be 0.3 m above the water)
-};
-/** Nearest point on the stream's line: distance, the point, and the hill's height there before the cut. */
-function streamNear(x, z) {
-  let best = Infinity, bx = 0, bz = 0;
-  for (let i = 0; i < STREAM.length - 1; i++) {
-    const a = STREAM[i], b = STREAM[i + 1], dx = b.x - a.x, dz = b.z - a.z;
-    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
-    const px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz);
-    if (d < best) { best = d; bx = px; bz = pz; }
-  }
-  return { d: best, x: bx, z: bz };
-}
-/** The stream's channel cut into height h at (x, z), plus the stream's surface there (null away from it). */
-function streamCut(x, z, h) {
-  const n = streamNear(x, z);
-  if (n.d >= WATER.blend) return { h, surface: null };
-  const lk = ORO.lake, inLake = Math.max(0, Math.min(1, (Math.hypot(x - lk.x, z - lk.z) - lk.r) / 10));   // fades out where it meets the lake
-  if (inLake <= 0) return { h, surface: null };
-  const c = rawHeight(n.x, n.z), bed = c - WATER.cut, top = Math.max(h, c + WATER.lip);
-  const cut = n.d <= WATER.bed ? bed : n.d <= WATER.bank ? bed + (top - bed) * smooth01((n.d - WATER.bed) / (WATER.bank - WATER.bed))
-    : top + (h - top) * smooth01((n.d - WATER.bank) / (WATER.blend - WATER.bank));
-  return { h: h + (cut - h) * inLake, surface: n.d < WATER.bank ? bed + WATER.depth : null };
 }
 
 let FLAT_H = null;
@@ -239,20 +213,23 @@ export function oroHeight(x, z) {
     const target = FLAT_H[f];
     h = target + (h - target) * k;
   }
-  return streamCut(x, z, h).h + bankHeight(x, z);   // #337 the bank; #358 the stream's channel
+  return carveCreek(x, z, h) + bankHeight(x, z);   // #337; #365 the creek's channel
 }
 
 /**
  * #358 The water at (x, z): { surface, depth, kind } where depth is surface minus the ground, or null on dry land.
- * kind: 'lake' | 'stream'.
+ * kind: 'lake' | 'stream'. #365 Only where the water is drawn: the lake sheet runs out 4 m past the shoreline, the
+ * creek's surface strip a little past its bed.
  */
 export function oroWaterAt(x, z) {
-  const g = oroHeight(x, z), lk = ORO.lake, dl = Math.hypot(x - lk.x, z - lk.z);
-  if (dl < lk.r + 4 && WATER.lakeY - g > 0.03) return { surface: WATER.lakeY, depth: WATER.lakeY - g, kind: 'lake' };
-  const st = streamCut(x, z, 0).surface;   // (only the surface: the cut of a zero height is unused)
-  if (st !== null && st - g > 0.03) return { surface: st, depth: st - g, kind: 'stream' };
+  const g = oroHeight(x, z);
+  if (lakeSD(x, z) < 3.5 && WATER.lakeY - g > 0.03) return { surface: WATER.lakeY, depth: WATER.lakeY - g, kind: 'lake' };
+  const ck = creekAt(x, z);
+  if (ck && ck.d < creekWaterHalf(ck.s) - 0.3 && ck.surface - g > 0.03) return { surface: ck.surface, depth: ck.surface - g, kind: 'stream' };
   return null;
 }
+// #365 Bass Creek's bed: always downhill, cut into the ground, reaching the lake in a little delta.
+setupCreek(STREAM, rawHeight);
 
 export function buildOroMedonteMap(scene) {
   const H = ORO.half;
@@ -269,7 +246,7 @@ export function buildOroMedonteMap(scene) {
   const lkR = ORO.lake.r;
   const keepOut = (x, z, pad = 0) => Math.abs(x) > H - 6 || Math.abs(z) > H - 6
     || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 4 + pad)
-    || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 + pad || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < lkR + 6 + pad
+    || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 + pad || lakeSD(x, z) < 6 + pad
     || distToPolyline(x, z, STREAM) < 5 + pad || nearCliff(x, z, 4 + pad) || onBank(x, z) || (Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 6 + pad && z < ORO_BANK.foot + 8 + pad && z > ORO_BANK.back - 6)
     || Math.hypot(x - L.den.x, z - L.den.z) < 12 + pad || Math.hypot(x - L.cameraPost.x, z - L.cameraPost.z) < 6 + pad
     || Math.hypot(x - ORO_OVERLOOK.x, z - ORO_OVERLOOK.z) < 9 + pad || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 4 + pad)
@@ -283,18 +260,21 @@ export function buildOroMedonteMap(scene) {
   const seg = 300;   // #346 a 720 m sheet: ~2.4 m cells
   const geo = new THREE.PlaneGeometry(H * 2, H * 2, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4);   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5);
   const litter = [ramp('litter', 2), ramp('litter', 3), ramp('dirt', 3), ramp('moss', 2)];   // #350 red-brown leaf litter, soil and moss under the woods
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
     pos.setY(i, y);
     const slope = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
-    const lk = Math.hypot(x - ORO.lake.x, z - ORO.lake.z) - ORO.lake.r;
+    // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
+    const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
+    const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
     const tread = onTrail(x, z, 2.2);
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
-    c.set(lk < 4 ? sand : tread ? dirt : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? rock
+    c.set(wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? dirt : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? rock
       : meadow ? grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3] : litter[(Math.floor(x / 5) * 3 + Math.floor(z / 7) + i) % 4]);
     col.set([c.r, c.g, c.b], i * 3);
   }
@@ -308,23 +288,14 @@ export function buildOroMedonteMap(scene) {
   scene.add(pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg), { color: ramp('dirt', 5) }));   // worn, paler than the litter
 
   // --- Lake and stream -------------------------------------------------------------------------
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(ORO.lake.r + 4, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: ramp('water', 4), roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.88 }));
-  lake.position.set(ORO.lake.x, ORO.lake.level + 0.55, ORO.lake.z);
-  lake.name = 'lake';
+  // #365 Bass Lake and Bass Creek sit in the land: depth-coloured, rippling lake water in its carved basin; the creek
+  // flowing down its cut bed with riffles and stones, into a little delta. Both animate off the frame clock.
+  const lake = buildLakeMesh(heightAt);
+  lake.onBeforeRender = () => tickWater(performance.now() / 1000);
   scene.add(lake);
-  // #358 resampled every 1.5 m so the surface follows its channel down the hill (5 points 100 m apart cut through it)
-  const streamPts = [];
-  for (let i = 0; i < STREAM.length - 1; i++) {
-    const a = STREAM[i], b = STREAM[i + 1], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 1.5);
-    for (let k = 0; k < n; k++) streamPts.push({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
-  }
-  streamPts.push({ ...STREAM[STREAM.length - 1] });
-  const stream = new THREE.Mesh(ribbonGeometry(streamPts, 3, 0, 4), new THREE.MeshStandardMaterial({ color: ramp('water', 4), roughness: 0.15, transparent: true, opacity: 0.85, depthWrite: false }));
-  // #358 The surface sits in its channel, 0.55 m under the bank tops (it used to be draped on the hills, a sheet on top).
-  { const p = stream.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, streamCut(x, z, 0).surface ?? heightAt(x, z) + 0.06); } p.needsUpdate = true; }
-  stream.name = 'stream';
+  const stream = buildCreekMesh();
   scene.add(stream);
+  scene.add(buildCreekStones(heightAt, mulberry32(365)));
   // #358 No wall round the deep water: you can wade in and swim.
 
   // #350 The overlook's view: no trees in a cone from it to the lake, so the water shows through a gap in the woods.
@@ -340,7 +311,7 @@ export function buildOroMedonteMap(scene) {
   //   hills  everywhere else: the hardwood hills, sugar maple, red oak and beech
   // A few dead snags stay (SNAG_SHARE). Each tree keeps its collider (a column the trunk's size, as before).
   const clear = (x, z) => onTrail(x, z, 3.5) || nearCliff(x, z, 3.5) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2)
-    || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 3 || distToPolyline(x, z, STREAM) < 3
+    || lakeSD(x, z) < 3 || distToPolyline(x, z, STREAM) < 4.5
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22 || onBank(x, z)   // #337 the bank stays bare rock
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2);   // #352
@@ -428,7 +399,7 @@ export function buildOroMedonteMap(scene) {
   ORO.treeZones = zoneCount;
   for (let i = 0, n = 0; i < 24000 && n < 6000; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
-    if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r || mask.at(x, z)) continue;
+    if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || lakeSD(x, z) < 0 || mask.at(x, z)) continue;
     if (Math.hypot(x - L.meadow.x, z - L.meadow.z) < 26) continue;   // #364 the meadow's own field (OroFlora below)
     const key = rng() < 0.5 ? 'fern:0' : rng() < 0.5 ? 'bush:0' : 'grass:0';
     kit.add(key, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.5));
@@ -444,7 +415,8 @@ export function buildOroMedonteMap(scene) {
       for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + rng(), d = m.r + rnd(0.2, 1.4); const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; kit.add(`reeds:${k % 2}`, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.3)); }
     }
     for (let k = 0; k < 70; k++) {   // reeds along the lake's north-west rim, below the overlook
-      const a = rnd(1.9, 2.9), d = ORO.lake.r + rnd(0, 6), x = ORO.lake.x + Math.cos(a) * d, z = ORO.lake.z + Math.sin(a) * d;
+      const a = rnd(1.9, 2.9), d = shoreR(a) + rnd(-1.5, 5),   // #365 on the real shoreline, a few standing in the shallows
+            x = ORO.lake.x + Math.cos(a) * d, z = ORO.lake.z + Math.sin(a) * d;
       kit.add(`reeds:${k % 2}`, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.4));
     }
   }
@@ -482,7 +454,7 @@ export function buildOroMedonteMap(scene) {
     // The woods: bracken beds, and shrubs along the trail edges (2.8-7 m off the tread).
     for (let i = 0, n = 0; i < 9000 && n < 1600; i++) {
       const x = u(-H + 6, H - 6), z = u(-H + 6, H - 6);
-      if (tread(x, z) || onTrail(x, z, 3) || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 2 || Math.hypot(x - M.x, z - M.z) < 24) continue;
+      if (tread(x, z) || onTrail(x, z, 3) || lakeSD(x, z) < 2 || Math.hypot(x - M.x, z - M.z) < 24) continue;
       at(`bracken:${n % 2}`, x, z, u(0.8, 1.3)); n++;
     }
     for (const t of TRAILS) {
@@ -490,7 +462,7 @@ export function buildOroMedonteMap(scene) {
         const a = t[s], b = t[s + 1], len = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len;
         for (let q = 0; q < len; q += u(9, 16), k++) {
           const side = fr() < 0.5 ? -1 : 1, off = u(2.8, 7), x = a.x + (b.x - a.x) * (q / len) + nx * off * side, z = a.z + (b.z - a.z) * (q / len) + nz * off * side;
-          if (tread(x, z) || onTrail(x, z, 2.8) || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 1) continue;
+          if (tread(x, z) || onTrail(x, z, 2.8) || lakeSD(x, z) < 1) continue;
           at(fr() < 0.6 ? 'dogwood:0' : 'sumac:0', x, z, u(0.7, 1.15));
         }
       }
@@ -500,9 +472,9 @@ export function buildOroMedonteMap(scene) {
       const pick = fr();
       let x, z;
       if (pick < 0.5) { const s = STREAM[Math.floor(fr() * (STREAM.length - 1))], s2 = STREAM[STREAM.indexOf(s) + 1], t = fr(); x = s.x + (s2.x - s.x) * t + u(-6, 6); z = s.z + (s2.z - s.z) * t + u(-6, 6); if (distToPolyline(x, z, STREAM) < 2) continue; }
-      else if (pick < 0.85) { const a = fr() * 6.283, d = ORO.lake.r + u(0.5, 7); x = ORO.lake.x + Math.cos(a) * d; z = ORO.lake.z + Math.sin(a) * d; }
+      else if (pick < 0.85) { const a = fr() * 6.283, d = shoreR(a) + u(0.5, 7); x = ORO.lake.x + Math.cos(a) * d; z = ORO.lake.z + Math.sin(a) * d; }
       else { const m = MARSH[Math.floor(fr() * MARSH.length)], a = fr() * 6.283, d = m.r + u(0, 3); x = m.x + Math.cos(a) * d; z = m.z + Math.sin(a) * d; }
-      if (tread(x, z)) continue;
+      if (tread(x, z) || lakeSD(x, z) < 0.3) continue;
       at(fr() < 0.93 ? 'sedge:0' : 'dogwood:0', x, z, u(0.8, 1.3)); n++;
     }
     fl.build(scene);
@@ -600,8 +572,8 @@ export function buildOroMedonteMap(scene) {
   const groundTypeAt = (x, z, feetY = null) => {
     const y = heightAt(x, z), m = mask.at(x, z);
     if (feetY !== null && feetY > y + 0.12 && m) return 'rock';
-    const d = Math.hypot(x - lk.x, z - lk.z);
-    if (d < lk.r + 6 || distToPolyline(x, z, STREAM) < 3 || MARSH.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 1.5)) return 'mud';
+    const ck = creekAt(x, z);
+    if (lakeSD(x, z) < 6 || (ck && ck.d < ck.halfBed + 1.6) || MARSH.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 1.5)) return 'mud';
     if (m || (outcrops.length && onOutcrop(x, z))) return 'rock';   // #347 the outcrops across the Gouger's route too
     if (nearCliff(x, z, 4) || (onBank(x, z) && slopeAt(x, z) > 0.3) || slopeAt(x, z) > 0.45) return 'rock';
     if (onTrail(x, z, 2.2) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24) return 'soil';
@@ -625,7 +597,7 @@ export function buildOroMedonteMap(scene) {
   const outcrops = [], outcropGroup = new THREE.Group(); outcropGroup.name = 'outcrops'; scene.add(outcropGroup);
   const outcropMat = new THREE.MeshStandardMaterial({ color: ramp('rock', 3), roughness: 1, flatShading: true });
   const stoneMat = new THREE.MeshStandardMaterial({ color: ramp('rock', 2), roughness: 1, flatShading: true });
-  const canOutcrop = (x, z) => !onTrail(x, z, 3.5) && Math.hypot(x - lk.x, z - lk.z) - lk.r > 4 && !nearCliff(x, z, 2) && !FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2);
+  const canOutcrop = (x, z) => !onTrail(x, z, 3.5) && lakeSD(x, z) > 4 && !nearCliff(x, z, 2) && !FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2);
   function addOutcrop(pts, width = 4.5) {
     const across = [-1, -0.5, 0, 0.5, 1], pos = [], idx = [];
     pts.forEach((p, k) => {
@@ -655,7 +627,7 @@ export function buildOroMedonteMap(scene) {
     if (outcrops.length && onOutcrop(x, z)) return 'rock';
     if (mask.at(x, z) === 1) return 'rock';   // #350 boulder banks and rock fields
     if (rockProps.some((r) => Math.abs(x - r.x) < r.r && Math.abs(z - r.z) < r.r && Math.hypot(x - r.x, z - r.z) < r.r)) return 'rock';
-    if (Math.hypot(x - lk.x, z - lk.z) - lk.r < 4 || onTrail(x, z, 2.2)) return 'soil';
+    if (lakeSD(x, z) < 4 || onTrail(x, z, 2.2)) return 'soil';
     const slope = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
     return slope > ORO_ROCK_SLOPE || (onBank(x, z) && slope > 0.3) || nearCliff(x, z, 4) ? 'rock' : 'soil';
   };

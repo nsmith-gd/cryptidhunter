@@ -71,7 +71,7 @@ export function utilityBrain(c) {
     },
     feed: {
       eligible: () => !!lureNear() || !!c.lure,
-      score: () => 0.45 + 0.25 * (1 - T.fear) - (pc().detected ? 0.4 : 0),
+      score: () => 0.45 + 0.25 * (1 - T.fear) + (B().baitPull ?? 0) - (pc().detected ? 0.4 : 0),   // #356 baitPull: a grazer drops what it's doing for food
       start: () => { if (!c.lure) c.findLure(); },
       tick: () => { if (!c.lure) return OK; c.tickInvestigate(c.dt); return c.lure ? RUN : OK; },
     },

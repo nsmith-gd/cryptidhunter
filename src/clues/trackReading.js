@@ -8,7 +8,8 @@
 //   - Ordinary deer prints read as a straight line: the cone runs straight on, ignoring the slope.
 // The last 2 readings stay up; both clear when the trail is lost (no sign examined for 90 s, or you're 40 m away).
 import * as THREE from 'three';
-import { compassName } from './trailHint.js';
+import { compassName, freshness } from './trailHint.js';
+import { WEDGE, wedgeFor, buildWedgeMesh } from './signWedge.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
 
 export const READING = {
@@ -136,6 +137,7 @@ function noun(c) {
   if (c.type === 'scat') return 'Droppings';
   if (c.type === 'grazed') return 'Grass grazed flat';
   if (c.type === 'scuff') return 'Moss scuffed off the rock';
+  if (c.type === 'baitTaken') return 'Your bait spot, torn up';
   if (c.type === 'footprint') return 'A print';
   return 'A sign';
 }
@@ -182,8 +184,12 @@ export function buildReadingMesh(reading, heightAt, cfg = READING, color = 0xf4e
  * hint(clue) -> the reading's words for TrailReader (null: no reading for that sign).
  */
 export class TrackReader {
-  constructor({ scene, clues, journal, player, heightAt, cfg = READING }) {
+  constructor({ scene, clues, journal, player, heightAt, cfg = READING, aheadOf = null }) {
     this.scene = scene; this.clues = clues; this.player = player; this.heightAt = heightAt; this.cfg = cfg;
+    // #356 aheadOf(clue) -> where the cryptid really went from that sign ({x, z}, or null once it's gone). With it, a read
+    // lays a rough direction wedge (signWedge.js) instead of the line back to the last sign and the predicted cone.
+    this.aheadOf = aheadOf;
+    this.clock = 0;
     this.readings = [];    // newest last: { ...reading, mesh }
     this.last = null;      // the last sign found: { id, type, x, z, data, rotationY }
     this.since = 0;        // seconds since a sign was examined
@@ -198,6 +204,7 @@ export class TrackReader {
     const cur = { id: clue.id, type: clue.type, x: clue.x, z: clue.z, data: clue.data, rotationY: clue.rotationY ?? clue.object?.rotation.y ?? 0 };
     const r = readTrack(cur, this.last, this.heightAt, this.cfg);
     if (r.hint == null) return r;   // not a sign we read (fox, feather): leaves the line as it is
+    if (this.aheadOf) return this.readWedge(clue, cur, r);
     if (!r.from) this.clear();      // a new line starts here
     this.last = cur; this.since = 0;
     if (r.from || r.centre) {
@@ -211,6 +218,28 @@ export class TrackReader {
     return r;
   }
 
+  /** #356 The wedge toward where it really went, and plain words: what the sign is and roughly which way. */
+  readWedge(clue, cur, r) {
+    const ahead = this.aheadOf(clue), age = clue.age ?? 0;
+    this.last = cur; this.since = 0;
+    const w = ahead ? wedgeFor({ id: clue.id, at: cur, ahead, age, earlier: this.wedges, now: this.clock }) : null;
+    const what = isPair(cur) ? 'Lopsided pair, short side uphill' : clue.type === 'baitTaken' ? 'Your bait spot, torn up: crumbs scattered, the litter scraped' : noun(cur);
+    if (!w) { r.hint = ahead ? `${what}. It was here moments ago: it's close.` : `${freshness(age)}: ${what.toLowerCase()}. The trail has gone cold.`; return r; }
+    const way = compassName(Math.sin(w.heading), Math.cos(w.heading));
+    r.hint = `${freshness(age)}: ${what.charAt(0).toLowerCase()}${what.slice(1)}. It went off roughly ${way}${w.agree ? ', the way your last signs point' : ''}.`;
+    Object.assign(r, { wedge: w, centre: null, from: null });
+    r.mesh = buildWedgeMesh(w, this.heightAt);
+    if (this.overlay) { r.mesh.material.depthTest = false; r.mesh.renderOrder = 12; }
+    this.group.add(r.mesh);
+    this.readings.push(r);
+    while (this.readings.length > WEDGE.keep) this.drop(this.readings[0]);
+    this.readings.forEach((x, i) => { x.mesh.material.opacity = i === this.readings.length - 1 ? 1 : 0.5; });
+    return r;
+  }
+
+  /** The earlier wedges, for agreement (wedgeFor reads at, trueHeading, age, readAt). */
+  get wedges() { return this.readings.map((x) => x.wedge).filter(Boolean); }
+
   drop(r) {
     this.readings.splice(this.readings.indexOf(r), 1);
     r.mesh.removeFromParent();
@@ -221,10 +250,12 @@ export class TrackReader {
 
   /** Trail lost: no sign examined for a while, or wandered off. */
   update(dt) {
+    this.clock += dt;
     if (!this.last) return;
     this.since += dt;
-    const p = this.player.position, far = Math.hypot(p.x - this.last.x, p.z - this.last.z) > this.cfg.lostDist;
-    if (this.since > this.cfg.lostAfter || far) {
+    const lostDist = this.aheadOf ? WEDGE.lostDist : this.cfg.lostDist, lostAfter = this.aheadOf ? WEDGE.lostAfter : this.cfg.lostAfter;
+    const p = this.player.position, far = Math.hypot(p.x - this.last.x, p.z - this.last.z) > lostDist;
+    if (this.since > lostAfter || far) {
       const had = this.readings.length > 0;
       this.clear(); this.last = null;
       if (had) this.onLost?.(far ? 'far' : 'time');
