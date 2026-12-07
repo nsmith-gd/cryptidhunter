@@ -1,0 +1,60 @@
+PASS
+{
+ "inFieldPrints": 31,
+ "atLook": true,
+ "gouger": {
+  "x": -14,
+  "z": -170
+ },
+ "signs": 47,
+ "maxCoverAtSigns": 0.12,
+ "untrampledMax": 1.29,
+ "treadHits": 0,
+ "trampled": 10,
+ "flora": {
+  "draws": 16,
+  "count": 5288
+ },
+ "sample": [
+  {
+   "type": "footprint",
+   "x": -23,
+   "z": -147.1,
+   "cover": 0
+  },
+  {
+   "type": "footprint",
+   "x": -22.9,
+   "z": -148,
+   "cover": 0
+  },
+  {
+   "type": "footprint",
+   "x": -22.7,
+   "z": -149,
+   "cover": 0
+  },
+  {
+   "type": "footprint",
+   "x": -22.6,
+   "z": -150,
+   "cover": 0
+  },
+  {
+   "type": "footprint",
+   "x": -22.4,
+   "z": -151,
+   "cover": 0
+  },
+  {
+   "type": "footprint",
+   "x": -22.3,
+   "z": -151.9,
+   "cover": 0
+  }
+ ],
+ "footprint": {
+  "x": -22.013293572759178,
+  "z": -153.9064995926401
+ }
+}

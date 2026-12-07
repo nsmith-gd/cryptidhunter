@@ -1,0 +1,151 @@
+import { pixelTexture } from './pixelTex.js';
+
+// #364 Pixel textures for the Oro-Medonte meadow and ground cover: cutout cards (alpha, alphaTest only: no blending)
+// for tall grass, the five wildflowers, sedge and bracken, and leaf masses for the two shrubs. Look bible v1 palette:
+// greens from the moss ramp, dry stems toward the dry reed #c8a868, nothing brighter than the birch white #e0dcd0.
+// Cards are 32 x 32 (a 1 m card: 32 texels/m) unless noted; nearest sampled.
+
+const G = ['#1a2a1a', '#2f4a1f', '#4c6d2d', '#678838', '#8a8a40'];   // stem / leaf greens, dark to lit
+const DRY = ['#5a4a2a', '#8a7440', '#a89850', '#c8a868'];             // late-summer straw
+const flower = (px, x, y, c, lit) => { px(x, y, c); px(x + 1, y, c); px(x, y - 1, lit); px(x + 1, y - 1, c); };
+
+/** A stem from the card's bottom up to (x, top), wandering a texel, in greens (or straw). */
+function stem(px, r, x, top, h, pal = G) {
+  for (let y = h - 1; y >= top; y--) { px(x, y, pal[y < top + 4 ? 3 : 2]); if (r() < 0.15) x += r() < 0.5 ? -1 : 1; }
+  return x;
+}
+
+/** Tall meadow grass, v 0 green, 1 going to seed (straw tips), 2 mostly dry. */
+export function meadowGrassCard(v = 0) {
+  return pixelTexture(`oroMeadowGrass${v}`, 32, 32, (g, px, r, w, h) => {
+    for (let b = 0; b < 22; b++) {
+      let x = 1 + Math.floor(r() * 30); const top = 2 + Math.floor(r() * 14), lean = r() < 0.5 ? -1 : 1;
+      const dry = r() < [0.06, 0.35, 0.8][v];
+      for (let y = h - 1; y >= top; y--) {
+        const tip = y < top + 5;
+        px(x, y, dry ? (tip ? DRY[3] : y > h - 6 ? G[1] : DRY[1 + (y % 2)]) : (tip ? G[4] : y > h - 6 ? G[1] : G[2 + (y % 3 === 0 ? 1 : 0)]));
+        if (r() < 0.12) x += lean;
+      }
+      if (dry && r() < 0.6) for (let k = 0; k < 4; k++) px(x + (k % 2), top - k, DRY[2 + (k % 2)]);   // a seed head
+    }
+  }, { seed: 3640 + v, alpha: true });
+}
+
+/** Goldenrod: arching plumes of tiny yellow heads on leafy stems (about 1.1 m). */
+export function goldenrodCard() {
+  return pixelTexture('oroGoldenrod', 32, 32, (g, px, r, w, h) => {
+    const Y = ['#7a5a18', '#b08420', '#d0a428', '#e0bc40'];
+    for (let s = 0; s < 5; s++) {
+      const x0 = 4 + s * 6 + Math.floor(r() * 3), top = 3 + Math.floor(r() * 6);
+      const x = stem(px, r, x0, top + 4, h);
+      for (let k = 0; k < 6; k++) px(x0 + (r() < 0.5 ? -1 : 1), top + 8 + k * 3, G[3]);   // leaves
+      for (let k = 0; k < 14; k++) {   // the plume: arching one way, heads lit on top
+        const t = k / 13, px0 = x + Math.round(t * 5), py = top + Math.round(Math.sin(t * 2.4) * -2 + t * 6);
+        px(px0, py, Y[2]); px(px0, py - 1, Y[3]); if (r() < 0.5) px(px0 + 1, py + 1, Y[1]);
+      }
+    }
+  }, { seed: 3650, alpha: true });
+}
+
+/** New England aster: bushy stems with lilac-purple daisies, yellow eyes (about 0.8 m). */
+export function asterCard() {
+  return pixelTexture('oroAster', 32, 32, (g, px, r, w, h) => {
+    for (let s = 0; s < 6; s++) { const x = 3 + s * 5 + Math.floor(r() * 3); stem(px, r, x, 8 + Math.floor(r() * 8), h); }
+    for (let i = 0; i < 16; i++) {
+      const x = 2 + Math.floor(r() * 28), y = 4 + Math.floor(r() * 16);
+      px(x - 1, y, '#5a4a90'); px(x + 1, y, '#7a64b0'); px(x, y - 1, '#a08ad0'); px(x, y + 1, '#5a4a90'); px(x, y, '#c89a28');
+    }
+  }, { seed: 3651, alpha: true });
+}
+
+/** Black-eyed Susan: yellow-orange rays round a dark brown cone (about 0.6 m). */
+export function susanCard() {
+  return pixelTexture('oroSusan', 32, 32, (g, px, r, w, h) => {
+    for (let s = 0; s < 7; s++) {
+      const x0 = 2 + s * 4 + Math.floor(r() * 2), top = 8 + Math.floor(r() * 10), x = stem(px, r, x0, top + 2, h);
+      px(x - 2, top, '#b07018'); px(x - 1, top, '#d8a020'); px(x + 1, top, '#d8a020'); px(x + 2, top, '#b07018');
+      px(x, top - 1, '#f0c040'); px(x, top + 1, '#b07018'); px(x - 1, top + 1, '#d8a020'); px(x + 1, top - 1, '#f0c040');
+      px(x, top, '#3a2a1a');
+      if (r() < 0.5) { px(x - 1, top + 6, G[3]); px(x - 2, top + 7, G[3]); }
+    }
+  }, { seed: 3652, alpha: true });
+}
+
+/** Common milkweed: a stout stalk, broad paired oval leaves, dusky pink flower balls (about 1 m). */
+export function milkweedCard() {
+  return pixelTexture('oroMilkweed', 32, 32, (g, px, r, w, h) => {
+    for (let s = 0; s < 2; s++) {
+      const x = 9 + s * 13 + Math.floor(r() * 3), top = 3 + Math.floor(r() * 4);
+      for (let y = h - 1; y >= top + 4; y--) { px(x, y, G[2]); px(x + 1, y, G[1]); }
+      for (let k = 0; k < 4; k++) {   // paired broad leaves, a lit midrib
+        const y = top + 8 + k * 5;
+        for (let d = 1; d <= 4; d++) for (const sx of [-1, 1]) { px(x + sx * d + (sx > 0 ? 1 : 0), y - (d > 2 ? 1 : 0), d === 4 ? G[2] : G[3]); px(x + sx * d + (sx > 0 ? 1 : 0), y + 1, G[1]); }
+      }
+      for (let yy = -2; yy <= 2; yy++) for (let xx = -3; xx <= 3; xx++) if (xx * xx + yy * yy * 2 <= 9) px(x + xx, top + yy, yy < 0 ? '#c890a8' : (xx + yy) % 2 ? '#9a6080' : '#b07898');   // the umbel
+    }
+  }, { seed: 3653, alpha: true });
+}
+
+/** Queen Anne's lace: thin stems, flat off-white umbels (a dark floret in the middle), about 0.8 m. */
+export function laceCard() {
+  return pixelTexture('oroLace', 32, 32, (g, px, r, w, h) => {
+    for (let s = 0; s < 5; s++) {
+      const x0 = 3 + s * 6 + Math.floor(r() * 3), top = 5 + Math.floor(r() * 10), x = stem(px, r, x0, top + 1, h);
+      for (let k = -3; k <= 3; k++) { px(x + k, top, Math.abs(k) === 3 ? '#a8a49c' : '#d8d4c8'); if (Math.abs(k) < 3) px(x + k, top - 1, '#c8c4bc'); }
+      px(x, top, '#4a2a30');
+      for (let k = -2; k <= 2; k += 2) px(x + k, top + 1, '#a8a49c');
+    }
+  }, { seed: 3654, alpha: true });
+}
+
+/** Sedge: arching narrow blades from a tussock, olive green with dry tips (wet margins). */
+export function sedgeCard() {
+  return pixelTexture('oroSedge', 32, 32, (g, px, r, w, h) => {
+    for (let b = 0; b < 26; b++) {
+      const dir = r() < 0.5 ? -1 : 1, top = 6 + Math.floor(r() * 12); let x = 14 + Math.floor(r() * 5);
+      for (let y = h - 1; y >= top; y--) { px(x, y, y < top + 3 ? DRY[2] : y > h - 5 ? '#2a3a1a' : (y % 3 ? '#5a6a2a' : '#7a8a3a')); if ((h - y) > 6 && r() < 0.35) x += dir; }
+    }
+  }, { seed: 3655, alpha: true });
+}
+
+/** Bracken frond, 16 x 32: a central rachis, paired pinnae tapering to the tip (laid on an arching card). */
+export function brackenCard() {
+  return pixelTexture('oroBracken', 16, 32, (g, px, r, w, h) => {
+    for (let y = 1; y < h; y++) {
+      px(8, y, G[1]);
+      const half = Math.round(6 * Math.min(1, (y / h) * 1.6) * (1 - y / (h * 1.15)) + 1);
+      if (y % 2 === 0) for (let k = 1; k <= half; k++) { px(8 - k, y, k === half ? G[2] : G[3]); px(8 + k, y, k === half ? G[2] : G[4]); px(8 + k, y + 1, G[2]); }
+    }
+  }, { seed: 3656, alpha: true });
+}
+
+/** Shrub leaf masses, 32 x 32 (tiles): dogwood's opposite oval leaves, sumac's long leaflets turning at the tips. */
+export function shrubLeafTexture(kind) {
+  return pixelTexture(`oroShrub_${kind}`, 32, 32, (g, px, r, w, h) => {
+    const P = kind === 'sumac' ? ['#141e14', '#2a3e1c', '#40602a', '#5a7c30', '#8a5a2a'] : ['#121c16', '#24381e', '#385628', '#527030', '#6e8a3a'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[1]);
+    for (let i = 0; i < 60; i++) {
+      const cx = Math.floor(r() * w), cy = Math.floor(r() * h);
+      if (kind === 'sumac') { for (let k = 0; k < 4; k++) px(cx + k, cy - (k >> 1), k === 3 && r() < 0.3 ? P[4] : P[2 + (k % 2)]); }
+      else { px(cx, cy, P[2]); px(cx + 1, cy, P[3]); px(cx, cy - 1, P[3]); px(cx + 1, cy - 1, P[4]); px(cx + 2, cy, P[2]); }
+    }
+    for (let i = 0; i < 20; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[0]);
+  }, { seed: kind === 'sumac' ? 3657 : 3658 });
+}
+
+/** Red-osier dogwood stems / sumac's velvet branches, 16 x 16. */
+export function shrubStemTexture(kind) {
+  return pixelTexture(`oroShrubStem_${kind}`, 16, 16, (g, px, r, w, h) => {
+    const P = kind === 'sumac' ? ['#2a1a14', '#4a3424', '#6a4e36', '#86684a'] : ['#2a0e10', '#5a1a18', '#8a2a20', '#a84030'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[x < 4 ? 1 : x > 11 ? 1 : 2]);
+    for (let i = 0; i < 8; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[r() < 0.5 ? 0 : 3]);
+  }, { seed: kind === 'sumac' ? 3659 : 3660 });
+}
+
+/** Sumac's fruit cone, 8 x 8: dark crimson clusters. */
+export function sumacFruitTexture() {
+  return pixelTexture('oroSumacFruit', 8, 8, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, (x + y) % 2 ? '#6a1a1c' : '#8a2424');
+    for (let i = 0; i < 6; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#a83a30');
+  }, { seed: 3661 });
+}
