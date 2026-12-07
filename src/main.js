@@ -360,6 +360,10 @@ const terrainInjury = map.terrainInjury ? new TerrainInjury({ player, health: su
 // #351 Scrambling up marked rocks (maps that have them: map.climbables); the cliff bands refuse.
 const scramble = map.climbables?.length ? new Scramble({ player, input, climbables: map.climbables, refuse: map.unclimbable ?? [], colliders,
   notify: (m) => survival.toast(m), sprain: (why) => terrainInjury?.sprain?.(why), rand: stream('scramble') }) : null;
+// #348 Falls: stumble, sprain, bad fall. A slip off a scramble is judged by the scramble's own landing rule (#351), once.
+if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
+// #348 Space jumps, except when it's for climbing: facing a climbable edge holding W, or mid-climb / slip.
+if (scramble) player.canJump = () => !(scramble.active || scramble.falling || scramble.stumble > 0 || (scramble.probe?.climb && input.down('KeyW', 'ArrowUp')));
 const noiseRing = new NoiseRing(scene, player);
 // Scent traces (#107): food you open and blood from a bleeding wound leave real traces the wind
 // carries; cryptids smell only those (never your pack). Pine Hollow's night breeze blows west to

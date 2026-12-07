@@ -12,6 +12,19 @@ export const TERRAIN_INJURY = {
   firstAfter: 1.5,      // #337 the first one is scripted: after the warning, this many seconds more of hurrying on steep ground
 };
 
+// #348 Falls (metres from the top of the fall to where your feet land): under `stumble` nothing; then a hard-landing
+// stumble (brief slow-down, the view dips, the ankle warning); over `sprain` a sprain with the same health cost as a
+// rocky-bank sprain; over `bad` a bad fall (bigger cost, a sprain and a limp). A jump that lands on ground steeper than
+// `rushSlope` counts as rushing downhill: `rushChance` of turning an ankle (the first time: the warning, as on a slope).
+export const FALLS = {
+  stumble: 2.5, sprain: 4, bad: 7,
+  badDamage: 18,        // health a bad fall costs (a sprain is TERRAIN_INJURY.damage)
+  limp: 90,             // seconds a bad fall leaves you limping
+  stumbleTime: 0.8,
+  rushSlope: 0.5, rushChance: 0.35,
+};
+export const ANKLE_WARNING = 'Steep ground: rushing here could turn an ankle';
+
 export class TerrainInjury {
   constructor({ player, health, slopeAt, notify = () => {}, rand = Math.random }) {
     this.player = player; this.health = health; this.slopeAt = slopeAt; this.notify = notify; this.rand = rand;
@@ -33,7 +46,7 @@ export class TerrainInjury {
     if (this.scripted) {
       // #337 The first one is certain: the warning the first time you rush steep ground (or first walk onto it), then
       // a light sprain if you keep rushing for firstAfter seconds. Slowing to a walk cancels the countdown.
-      if (!this.warned) { this.warned = true; this.notify('Steep ground: rushing here could turn an ankle'); if (!hurrying) return null; }
+      if (!this.warned) { this.warned = true; this.notify(ANKLE_WARNING); if (!hurrying) return null; }
       if (!hurrying) { this.rushFor = 0; return null; }
       this.rushFor += dt;
       if (this.rushFor < TERRAIN_INJURY.firstAfter) return null;
@@ -45,10 +58,42 @@ export class TerrainInjury {
     return this.sprain('You turned your ankle on the slope');
   }
 
-  sprain(what) {
+  sprain(what, advice = 'Slow down on steep ground.') {
     this.cooldown = TERRAIN_INJURY.cooldown;
     const ev = this.health.injure({ cause: 'Rough ground', damage: TERRAIN_INJURY.damage, wound: 'sprain', severity: 'light' });
-    if (ev) { this.count++; this.notify(`${what} (−${TERRAIN_INJURY.damage} health). Slow down on steep ground.`); }
+    if (ev) { this.count++; this.scripted = false; this.notify(`${what} (−${TERRAIN_INJURY.damage} health). ${advice}`); }
     return ev;
+  }
+
+  /**
+   * #348 A landing (player.onLand): { fall, jumped, x, z }. Returns what it did: 'none' | 'stumble' | 'sprain' | 'bad
+   * fall' | 'rushed' (a jump onto steep ground that turned an ankle) | 'warned'. Falls hurt whatever the cooldown.
+   */
+  land({ fall: raw, jumped, x, z }) {
+    const p = this.player, F = FALLS, fall = Math.round(raw * 10) / 10;   // to the 10 cm: a 4.0 m ledge is a 4 m drop
+    let result = 'none';
+    if (fall > F.bad) {
+      this.cooldown = TERRAIN_INJURY.cooldown;
+      const ev = this.health.injure({ cause: 'Fall', damage: F.badDamage, wound: 'sprain', severity: 'heavy' });
+      if (ev) this.count++;
+      this.scripted = false;
+      p.stumble?.(F.stumbleTime * 2); if (p) p.limpFor = Math.max(p.limpFor ?? 0, F.limp);
+      this.notify(`Bad fall: ${fall.toFixed(1)} m (−${F.badDamage} health). Your ankle is sprained: you're limping.`);
+      result = 'bad fall';
+    } else if (fall > F.sprain) {
+      p.stumble?.(F.stumbleTime);
+      this.sprain(`You landed hard from ${fall.toFixed(1)} m and turned your ankle`, 'Climb down, don\'t jump.');
+      result = 'sprain';
+    } else if (fall > F.stumble) {
+      p.stumble?.(F.stumbleTime);
+      this.notify(ANKLE_WARNING);
+      result = 'stumble';
+    }
+    if (result === 'none' && jumped && this.slopeAt(x, z) > F.rushSlope) {   // jumping down onto steep ground: rushing it
+      if (!this.warned) { this.warned = true; this.notify(ANKLE_WARNING); result = 'warned'; }
+      else if (this.cooldown <= 0 && (this.scripted || this.rand() < F.rushChance)) { this.scripted = false; this.sprain('You landed a jump on the slope and turned your ankle'); result = 'rushed'; }
+    }
+    this.last = { fall: +fall.toFixed(1), result };
+    return result;
   }
 }
