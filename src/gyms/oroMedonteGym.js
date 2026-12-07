@@ -6,12 +6,15 @@
 // #344 Track reading: 'Cone vs true route' (the real route beside your cone, and the share of it the cone holds), cone sliders.
 // #347 'Print visibility' slider (dim → bright, recolours prints already down) and 'Prints on rock' (off: the trail breaks
 //   on bare rock; on: prints everywhere, new prints only). The line under them says what's underfoot.
+// #348 JUMP & FALLS: sliders for jump height / distance / stamina and the stumble, sprain and bad-fall heights; 'Last fall:
+//   X m → result'; 'Drop test ledge' teleports onto greybox ledges (2, 4, 8 m drops side by side) and a 'Rock hop'.
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
-import { SLOPE } from '../player.js';
+import { SLOPE, JUMP } from '../player.js';
 import { HYDRATION } from '../survival/hydration.js';
-import { TERRAIN_INJURY } from '../survival/terrainInjury.js';
+import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
+import * as THREE from 'three';
 import { ORO_BANK } from '../maps/oroMedonte.js';
 import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
@@ -66,6 +69,34 @@ function teleport(id) {
 }
 G.gymTeleport = teleport;
 
+// ---- #348 jump & falls greybox: three ledges side by side (2, 4 and 8 m drops off their north edge) and a rock hop
+// (a 1 m step, then two 1 m rocks 2 m apart). Grey boxes beside the car park, solid to the player.
+const GREY = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }), EDGE = new THREE.MeshStandardMaterial({ color: 0xf0b040, roughness: 1 });
+const greybox = new THREE.Group(); greybox.name = 'gym-jump-greybox'; G.scene.add(greybox);
+const site = { x: L.car.x + 16, z: L.car.z - 4 };
+function block(x, z, w, d, top, edge = false) {   // w × d footprint centred on x, z; top at world height `top`
+  const lo = Math.min(H(x - w / 2, z - d / 2), H(x + w / 2, z - d / 2), H(x - w / 2, z + d / 2), H(x + w / 2, z + d / 2)) - 0.5;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, top - lo, d), GREY); m.position.set(x, (top + lo) / 2, z); greybox.add(m);
+  if (edge) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.25), EDGE); e.position.set(x, top + 0.02, z - d / 2 + 0.125); greybox.add(e); }
+  player.colliders.push(new THREE.Box3(new THREE.Vector3(x - w / 2, lo, z - d / 2), new THREE.Vector3(x + w / 2, top, z + d / 2)));
+  return { x, z, w, d, top };
+}
+const LEDGES = {};
+[2, 4, 8].forEach((h, i) => {   // drop off the north edge: the top is h above the ground just past it
+  const x = site.x + i * 6, z = site.z;
+  LEDGES[h] = block(x, z, 3, 3, H(x, z - 2.5) + h, true);
+});
+const hopX = site.x + 18, hopZ = site.z;
+const HOP = [block(hopX, hopZ, 2.5, 2.5, H(hopX, hopZ + 3) + 1), block(hopX, hopZ - 4.5, 2.5, 2.5, H(hopX, hopZ + 3) + 1)];   // 1 m step, then a 2 m gap
+function dropTest(h) {   // on the ledge, 1 m back from its yellow edge, facing over it
+  const l = LEDGES[h];
+  player.position.set(l.x, l.top + 0.001, l.z - l.d / 2 + 1); player.velocity.set(0, 0, 0); player.yaw = 0; player.pitch = -0.35;
+}
+function rockHop() {   // 3 m short of the 1 m step, facing it
+  player.position.set(hopX, H(hopX, hopZ + 4.25), hopZ + 4.25); player.velocity.set(0, 0, 0); player.yaw = 0; player.pitch = -0.1;
+}
+G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
+
 // ---- panel -----------------------------------------------------------------------------------------------------
 const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 30; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
   background: #0c0b1ee8; color: #e0dcd0; font: 12px/1.45 monospace; border-left: 1px solid #f0b040; }
@@ -116,7 +147,18 @@ const CONE_SLIDERS = [
   ['Full bend at slope', READING, 'fullBendSlope', 0.03, 0.5, 0.01],
 ];
 SLIDERS.push(...CONE_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 · F9 reset · C crouch</span>
+// #348 jump & falls
+const JUMP_SLIDERS = [
+  ['Jump height (m)', JUMP, 'height', 0.3, 2.5, 0.05],
+  ['Jump distance, walking (m)', JUMP, 'distance', 0, 6, 0.1],
+  ['Jump distance, sprinting (m)', JUMP, 'sprintDistance', 0, 8, 0.1],
+  ['Jump stamina cost', JUMP, 'stamina', 0, 0.5, 0.01],
+  ['Fall: stumble above (m)', FALLS, 'stumble', 0.5, 10, 0.1],
+  ['Fall: sprain above (m)', FALLS, 'sprain', 1, 15, 0.1],
+  ['Fall: bad fall above (m)', FALLS, 'bad', 2, 25, 0.1],
+];
+SLIDERS.push(...JUMP_SLIDERS);
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 · F9 reset · C crouch · Space jump</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
@@ -124,6 +166,9 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked.</div>
 <h3>TRACK READING (#344)</h3><button id="og-fit">Cone vs true route</button>
 <div class="hint">E on two signs in a row: a line back to the last one and a cone ahead, read from the signs alone. This shows the real route beside it and how much of its next stretch the cone holds.</div>
+<h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
+<div class="ro" id="og-fall"></div>
+<div class="hint">Space jump (sprint for distance), C mid-jump cancels it. Walk off a ledge's yellow edge. The grey boxes are beside the car park.</div>
 <h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
 <h3>TUNING</h3>${SLIDERS.map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
@@ -140,6 +185,8 @@ panel.addEventListener('click', (e) => {
   e.stopPropagation();
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tp) teleport(b.dataset.tp);
+  if (b.dataset.drop) dropTest(Number(b.dataset.drop));
+  if (b.id === 'og-hop') rockHop();
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); markClock(); }
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
@@ -222,6 +269,13 @@ function readouts() {
   ];
   ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');
 }
-setInterval(readouts, 100);
-readouts();
+const fallRo = panel.querySelector('#og-fall');
+function fallReadout() {
+  const l = player.lastLanding, r = terrainInjury?.last;
+  const res = { none: 'nothing', stumble: 'stumble', sprain: 'sprain', 'bad fall': 'bad fall + limp', rushed: 'ankle (jump onto a slope)', warned: 'ankle warning' };
+  fallRo.innerHTML = `<span>Last fall</span><b${r && r.result !== 'none' ? ' class="warn"' : ''}>${l ? `${l.fall.toFixed(1)} m → ${res[r?.result] ?? 'nothing'}${l.jumped ? ' (jump)' : ''}` : '—'}</b>`
+    + `<span>Jump</span><b>${player.airborne ? (player.jumped ? 'in the air' : 'falling') : 'grounded'}${player.jumpDenied > 0 ? ' · too tired' : ''}${player.limpFor > 0 ? ` · limping ${player.limpFor.toFixed(0)} s` : ''}</b>`;
+}
+setInterval(() => { readouts(); fallReadout(); }, 100);
+readouts(); fallReadout();
 G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };

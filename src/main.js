@@ -350,6 +350,7 @@ const survival = new Survival({ player, input, lethalCold: true,   // past the t
   ] });
 // Minor terrain injuries (#129): sprinting over steep ground can turn an ankle (Level 2 hills).
 const terrainInjury = map.terrainInjury ? new TerrainInjury({ player, health: survival.health, slopeAt: map.slopeAt, notify: (m) => survival.toast(m), rand: stream('terrain-injury') }) : null;
+if (terrainInjury) player.onLand = (landing) => terrainInjury.land(landing);   // #348 falls: stumble, sprain, bad fall
 const noiseRing = new NoiseRing(scene, player);
 // Scent traces (#107): food you open and blood from a bleeding wound leave real traces the wind
 // carries; cryptids smell only those (never your pack). Pine Hollow's night breeze blows west to

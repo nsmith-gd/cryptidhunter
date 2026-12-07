@@ -44,6 +44,17 @@ export const PLAYER = {
 //   flat ground and downhill refill as usual. Sprinting uphill drains sprintUphillMul × the flat sprint rate.
 //   Speed: uphill slows you to max(minSpeed, 1 - grade × slowPerGrade); downhill by downhillSlow of that. Water (the map's
 //   speedAt, e.g. shallows 0.65) stacks on top and keeps its own extra cost; slopes don't stop you sprinting, water does.
+// #348 Jump (Space): about 1 m of clearance under the feet (clears a 1 m boulder step), about 2.5 m forward from a walk
+// and 3.5 m from a sprint (clears a 2 m gap), standing jump straight up. Costs stamina (× load); with too little you
+// can't jump and the stamina bar flashes. C (crouch) mid-jump cancels it: you drop straight down. No air control.
+export const JUMP = {
+  height: 1.1,           // metres the feet rise at the top of a jump (1.0 m clearance with a little to spare)
+  distance: 2.5,         // metres forward from a walk (flat ground)
+  sprintDistance: 3.5,   // ...from a sprint
+  stamina: 0.12,         // stamina per jump (× carried load)
+  flash: 0.6,            // seconds the stamina bar flashes when you try with too little
+};
+
 export const SLOPE = {
   minGrade: 0.15,        // grades below this are flat for stamina
   uphillDrain: 0.12,     // stamina per second per unit of grade while walking uphill (grade 0.4: a full bar in ~21 s)
@@ -101,6 +112,17 @@ export class Player {
     this.exhausted = false;   // hit 0 and hasn't recovered enough to sprint again
     this.sinceSprint = 99;
     this.noise = 0;           // 0 silent .. 1 sprinting
+    // #348 jump and falls
+    this.airborne = false;     // left the ground (jumped, or stepped off an edge)
+    this.jumped = false;       // ...by jumping
+    this.peakY = 0;            // highest the feet got since leaving the ground
+    this.jumpHeld = false;
+    this.jumpDenied = 0;       // seconds left of the stamina bar's 'too tired to jump' flash
+    this.lastLanding = null;   // { fall, jumped, x, z, t }
+    this.onLand = null;        // (landing) => void: the terrain-injury system reads falls
+    this.stumbleFor = 0;       // hard landing: brief slow-down and a camera dip
+    this.limpFor = 0;          // bad fall: a limp (slower, no sprint) for this many seconds
+    this.landDip = 0;
     this.noiseRadius = 0;     // metres the current noise carries
     camera.rotation.order = 'YXZ';
   }
@@ -141,17 +163,28 @@ export class Player {
     // Sprint only while moving forward, not crouched and not slowed.
     // Stamina gates sprinting; emptying it locks sprint until it partly refills.
     // sprintFloor: the speed factor of ordinary dry ground on this map (L01's tunnel floor is slower than 1, #167).
-    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= (this.sprintFloor ?? 1) && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted;
+    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= (this.sprintFloor ?? 1) && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted && !(this.limpFor > 0);
     this.updateStamina(dt, wish.lengthSq() > 0);
     // Carried load (#69, GDD 2.8): movement_speed = action_speed * max(0.45, 1 - load_penalty).
     // GDD 2.8: movement_speed = speed * max(0.45, 1 - load - injury - thermal) (one combined floor).
     this.capability = Math.max(0.45, this.loadSpeed - this.injuryPenalty - this.thermalPenalty);
-    const speed = this.speedFactor * this.slopeFactor * this.capability * (this.readingMap ? 0.5 : 1) *   // reading the map: slow walk (#70)
+    this.stumbleFor = Math.max(0, this.stumbleFor - dt); this.limpFor = Math.max(0, this.limpFor - dt);
+    const hurt = (this.stumbleFor > 0 ? 0.35 : 1) * (this.limpFor > 0 ? 0.7 : 1);   // #348 hard landing / limp
+    const speed = this.speedFactor * this.slopeFactor * this.capability * hurt * (this.readingMap ? 0.5 : 1) *   // reading the map: slow walk (#70)
       (this.crouching ? PLAYER.crouchSpeed : this.sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed);
 
+    // #348 Jump: Space pressed (not held) on the ground. C mid-jump cancels it.
+    const jumpKey = inp.down('Space'), jumpPressed = jumpKey && !this.jumpHeld;
+    this.jumpHeld = jumpKey;
+    this.jumpDenied = Math.max(0, this.jumpDenied - dt);
+    if (jumpPressed && this.canJump !== false && this.grounded && !this.crouching && this.eyeOverride == null && !this.readingMap) this.jump(wish);
+    if (this.airborne && this.jumped && wantCrouch && this.velocity.y > 0) { this.velocity.y = 0; this.velocity.x *= 0.3; this.velocity.z *= 0.3; this.jumped = false; }
+
     const k = 1 - Math.exp(-PLAYER.accel * dt);
-    this.velocity.x += (wish.x * speed - this.velocity.x) * k;
-    this.velocity.z += (wish.z * speed - this.velocity.z) * k;
+    if (!this.airborne) {   // no steering in the air: a jump goes where you aimed it
+      this.velocity.x += (wish.x * speed - this.velocity.x) * k;
+      this.velocity.z += (wish.z * speed - this.velocity.z) * k;
+    }
     this.velocity.y -= PLAYER.gravity * dt;
 
     this.moveAxis('x', this.velocity.x * dt);
@@ -167,6 +200,7 @@ export class Player {
     if (this.position.y <= floor || (wasOnTerrain && this.velocity.y <= 0 && this.position.y - floor < 0.25)) {
       this.position.y = floor; this.velocity.y = 0; this.grounded = true; this.onTerrain = true;
     }
+    this.trackFall();
     this.updateNoise(dt, speed);
 
     // Camera.
@@ -174,9 +208,44 @@ export class Player {
     this.eyeHeight += (targetEye - this.eyeHeight) * (1 - Math.exp(-PLAYER.crouchLerp * dt));
     this.stepLag *= Math.exp(-PLAYER.stepEase * dt);
     if (Math.abs(this.stepLag) < 1e-4) this.stepLag = 0;
-    this.camera.position.set(this.position.x, this.position.y + this.eyeHeight + this.stepLag, this.position.z);
+    this.landDip *= Math.exp(-5 * dt);
+    if (Math.abs(this.landDip) < 1e-3) this.landDip = 0;
+    this.camera.position.set(this.position.x, this.position.y + this.eyeHeight + this.stepLag + this.landDip, this.position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
   }
+
+  /** #348 Jump: straight up from standing, forward along `wish` when moving (sprint: further). False if too tired. */
+  jump(wish) {
+    const cost = JUMP.stamina * (this.loadFactor ?? 1);
+    if (this.exhausted || this.stamina < cost) { this.jumpDenied = JUMP.flash; return false; }
+    this.stamina -= cost; this.sinceSprint = 0;
+    const g = PLAYER.gravity, vy = Math.sqrt(2 * g * JUMP.height), air = 2 * vy / g;
+    const moving = wish.lengthSq() > 0;
+    const hs = moving ? (this.sprinting ? JUMP.sprintDistance : JUMP.distance) / air * (this.limpFor > 0 ? 0.7 : 1) : 0;
+    this.velocity.set(moving ? wish.x * hs : 0, vy, moving ? wish.z * hs : 0);
+    this.airborne = true; this.jumped = true; this.peakY = this.position.y; this.grounded = false; this.onTerrain = false;
+    this.noiseBurst = { left: 0.25, level: 0.5, radius: 10 };
+    return true;
+  }
+
+  /** #348 Leaving the ground starts a fall; landing reports how far you dropped (peak to feet) to onLand. */
+  trackFall() {
+    if (!this.grounded) {
+      if (!this.airborne) { this.airborne = true; this.jumped = false; this.peakY = this.position.y; }
+      this.peakY = Math.max(this.peakY, this.position.y);
+      return;
+    }
+    if (!this.airborne) return;
+    const fall = Math.max(0, this.peakY - this.position.y), jumped = this.jumped;
+    this.airborne = false; this.jumped = false;
+    if (fall < 0.4 && !jumped) return;   // a kerb, a stair, the snap down a slope
+    this.landDip = Math.min(this.landDip, -Math.min(0.35, 0.05 + fall * 0.05));
+    this.lastLanding = { fall: +fall.toFixed(2), jumped, x: this.position.x, z: this.position.z, t: performance.now() };
+    this.onLand?.(this.lastLanding);
+  }
+
+  /** #348 A hard landing: a brief slow-down and a dip of the view. */
+  stumble(seconds = 0.8) { this.stumbleFor = Math.max(this.stumbleFor, seconds); this.landDip = Math.min(this.landDip, -0.45); }
 
   // Gait sets the noise level, scaled by how fast you're actually going (walking into a wall is quiet).
   updateNoise(dt, gaitSpeed) {

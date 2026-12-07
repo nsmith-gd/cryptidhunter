@@ -40,10 +40,12 @@ export class Hud {
   update() {
     const p = this.player, f = this.flashlight;
     this.stamina.fill.style.width = `${(p.stamina * 100).toFixed(1)}%`;
-    this.stamina.fill.style.background = p.exhausted ? '#c0504d' : this.stamina.color;
-    this.stamina.note.textContent = p.exhausted ? 'winded' : p.staminaCap < 1 ? `max ${Math.round(p.staminaCap * 100)}% (hurt)` : '';
+    // #348 too tired to jump: the bar flashes red/white for a moment.
+    const flash = p.jumpDenied > 0 && Math.floor(p.jumpDenied * 10) % 2 === 0;
+    this.stamina.fill.style.background = flash ? '#ffffff' : p.exhausted || p.jumpDenied > 0 ? '#c0504d' : this.stamina.color;
+    this.stamina.note.textContent = p.jumpDenied > 0 ? 'too tired to jump' : p.exhausted ? 'winded' : p.limpFor > 0 ? 'limping' : p.staminaCap < 1 ? `max ${Math.round(p.staminaCap * 100)}% (hurt)` : '';
     // Contextual HUD (GDD 2.11): stamina shows while you exert or recover, then fades out.
-    const full = p.stamina >= (p.staminaCap ?? 1) - 1e-3 && !p.sprinting;
+    const full = p.stamina >= (p.staminaCap ?? 1) - 1e-3 && !p.sprinting && !(p.jumpDenied > 0);
     const now = performance.now();
     if (!full || this.staminaShownAt == null) this.staminaShownAt = full ? (this.staminaShownAt ?? -1e9) : now;
     this.staminaVisible = !full || now - this.staminaShownAt < 2000;
