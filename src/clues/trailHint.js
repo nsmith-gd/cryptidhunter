@@ -57,7 +57,7 @@ export function freshness(age) {
   return 'Old';
 }
 
-const NOUN = { grazed: 'flattened grass', footprint: 'footprint', hair: 'hair', scratch: 'scratch marks', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' };
+const NOUN = { grazed: 'flattened grass', scuff: 'scuffed moss', footprint: 'footprint', hair: 'hair', scratch: 'scratch marks', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' };
 
 /**
  * Hint for a clue: "Fresh footprint, heading north-east."

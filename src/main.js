@@ -437,6 +437,7 @@ const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].som
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
 const clues = new ClueSystem(scene);
 const clueTrails = new ClueTrails(scene, cryptids, clues, colliders);
+clueTrails.groundKind = map.groundKind ?? null;   // #347 prints only take on soft ground: the trail breaks on rock
 // #341 F3 asks for the path; it's drawn only while the F4 panel is open too (syncDebugPath, each frame).
 let debugPathWanted = new URLSearchParams(location.search).has('debug');
 const syncDebugPath = () => { const on = debugPathWanted && aiDebug.visible; if (on !== clueTrails.debug) { clueTrails.setDebug(on); levelFlow?.setDebug(on); } };

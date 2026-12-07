@@ -72,7 +72,7 @@ export class ClueSystem {
       c.age += dt;
       if (c.age >= c.lifetime) { this.remove(c); continue; }
       const o = ClueSystem.opacity(c);
-      c.object.traverse((m) => { if (m.material) m.material.opacity = o; });
+      c.object.traverse((m) => { if (m.material) m.material.opacity = o * (m.material.userData.baseOpacity ?? 1); });   // #347 base: a print's blend
     }
   }
 
