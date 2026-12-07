@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, pickSpecies } from '../art/oroTreeKit.js';
+import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks } from './oroRocks.js';
 import { buildTrailSigns } from './trailSigns.js';
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
 import { scrambleRock, markClimbFace } from './scrambleRocks.js';
+import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';   // #366
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { WATER as WX, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
+import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -254,6 +256,37 @@ export function buildOroMedonteMap(scene) {
   const rocks = layOroRocks({ kit, heightAt, trails: TRAILS, keepOut, addTree: (x, z) => extraTrees.push({ x, z }), overlook: ORO_OVERLOOK, rand: mulberry32(350), half: H });
   colliders.push(...rocks.colliders);
   const mask = rocks.mask;
+  // #366 Loose rocks, on their own seed so #350's rocks, openings and steps stay put: glacial erratics in the woods
+  // (solid, marked on the rock mask so trees and plants keep off them), flat slabs and cobbles on the forest floor,
+  // and smooth river stones along the creek's bed and banks (no colliders: you walk over those).
+  const loose = { erratics: 0, slabs: 0, cobbles: 0, riverStones: 0 };
+  {
+    const lr = mulberry32(366), rr = (a, b) => a + lr() * (b - a);
+    for (let i = 0, n = 0; i < 4000 && n < 26; i++) {
+      const v = lr() < 0.6 ? 0 : 1, rad = v ? 2.6 : 1.9, x = rr(-H + 20, H - 20), z = rr(-H + 20, H - 20);
+      if (keepOut(x, z, rad + 3) || onTrail(x, z, rad + 6) || nearCliff(x, z, rad + 6) || mask.at(x, z) || mask.at(x + rad, z) || mask.at(x - rad, z) || mask.at(x, z + rad) || mask.at(x, z - rad)) continue;
+      const y = Math.min(heightAt(x - rad, z), heightAt(x + rad, z), heightAt(x, z - rad), heightAt(x, z + rad)) - 0.15;
+      colliders.push(...kit.place(`erratic:${v}`, x, y, z, lr() * 6.28, rr(0.85, 1.1)));
+      mask.disc(x, z, rad + 0.6, 1);
+      n++; loose.erratics++;
+    }
+    for (let i = 0; i < 3000 && loose.slabs + loose.cobbles < 420; i++) {
+      const x = rr(-H + 8, H - 8), z = rr(-H + 8, H - 8);
+      if (keepOut(x, z, 0) || onTrail(x, z, 2.6) || nearCliff(x, z, 2) || mask.at(x, z) === 1 || ORO_GAME.near(x, z, 1.5)) continue;
+      if (lr() < 0.25) { kit.add(`slab:${Math.floor(lr() * 3)}`, x, heightAt(x, z) - 0.08, z, lr() * 6.28, rr(0.7, 1.2), { x: (lr() - 0.5) * 0.12, z: (lr() - 0.5) * 0.12 }); loose.slabs++; }
+      else {   // a little cluster of cobbles
+        for (let k = 0; k < 2 + Math.floor(lr() * 4); k++) { const cx = x + rr(-0.9, 0.9), cz = z + rr(-0.9, 0.9); kit.add(`cobble:${Math.floor(lr() * 3)}`, cx, heightAt(cx, cz) - 0.04, cz, lr() * 6.28, rr(0.8, 1.4)); loose.cobbles++; }
+      }
+    }
+    const C = creekInfo();
+    for (let i = 4; C && i < C.pts.length - 4; i++) {
+      if (lr() > 0.4) continue;
+      const p = C.pts[i], a = C.pts[i - 1], b = C.pts[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+      const o = (lr() < 0.5 ? -1 : 1) * rr(0.3, creekWaterHalf(p.s) + 0.8), x = p.x + nx * o, z = p.z + nz * o;
+      kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, x, heightAt(x, z) - 0.02, z, lr() * 6.28, rr(0.7, 1.5));
+      loose.riverStones++;
+    }
+  }
 
   // --- Ground: one low-poly sheet, flat-shaded, coloured by height and slope from the palette ---
   const seg = 300;   // #346 a 720 m sheet: ~2.4 m cells
@@ -399,8 +432,8 @@ export function buildOroMedonteMap(scene) {
   for (let i = 0, n = 0; i < 24000 && n < 6000; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
     if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || lakeSD(x, z) < 0 || mask.at(x, z)) continue;
-    const inMeadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22;
-    const key = inMeadow ? (rng() < 0.7 ? 'grass:1' : 'grass:0') : rng() < 0.5 ? 'fern:0' : rng() < 0.5 ? 'bush:0' : 'grass:0';
+    if (Math.hypot(x - L.meadow.x, z - L.meadow.z) < 26) continue;   // #364 the meadow's own field (OroFlora below)
+    const key = rng() < 0.5 ? 'fern:0' : rng() < 0.5 ? 'bush:0' : 'grass:0';
     kit.add(key, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.5));
     n++;
   }
@@ -419,25 +452,81 @@ export function buildOroMedonteMap(scene) {
       kit.add(`reeds:${k % 2}`, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.4));
     }
   }
+  // #366 scree and part-buried boulders at the cliff feet (visual only), kept off the trail, the gaps and the game paths
+  const CLIFF_BLOCKS = cliffBlocks();
+  loose.scree = layCliffScree(kit, CLIFF_BLOCKS, heightAt, { keepOut: (x, z) => onTrail(x, z, 2.5) || ORO_GAME.near(x, z, 2) || lakeSD(x, z) < 2 });
   kit.build(scene);
+  const flora = layFlora();
 
-  // --- #346 Cliff bands: blocky rock faces on the ridges, a ledge now and then, solid from foot to top ----------------
+  // --- #364 Meadow fields and ground cover ---------------------------------------------------------------------------
+  //   the meadow   tall grass to the edge of the woods, wildflowers in drifts (goldenrod, aster, black-eyed Susan,
+  //                milkweed, Queen Anne's lace); staghorn sumac and dogwood where the field meets the trees
+  //   the woods    bracken fern beds; dogwood and sumac along the trail edges (never on the tread)
+  //   wet margins  sedge tussocks along the stream banks, the lake rim and the marsh (the reeds are already there)
+  // The Gouger's game paths through the meadow keep only low cover (black-eyed Susan and short grass), so the beast
+  // and its signs stay findable; every sign it drops also tramples the cover round it (main.js -> flora.trample).
+  function layFlora() {
+    const fl = new OroFlora(364), fr = mulberry32(364), u = (a, b) => a + fr() * (b - a);
+    const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || mask.at(x, z) || ORO_GAME.near(x, z, 0.8);
+    const at = (key, x, z, s = u(0.8, 1.2)) => fl.add(key, x, heightAt(x, z), z, fr() * 6.283, s);
+    const drifts = [];
+    for (const [key, n, r] of [['goldenrod:0', 4, 6], ['aster:0', 3, 4.5], ['susan:0', 4, 4], ['milkweed:0', 2, 3.5], ['lace:0', 3, 5]]) {
+      for (let i = 0; i < n; i++) { const a = fr() * 6.283, d = Math.sqrt(fr()) * 19; drifts.push({ key, x: M.x + Math.cos(a) * d, z: M.z + Math.sin(a) * d, r, w: u(0.8, 1) }); }
+    }
+    // The field: a jittered 0.75 m grid out to 25 m, thinning to the tree line past 21 m.
+    for (let gx = -26; gx <= 26; gx += 0.75) for (let gz = -26; gz <= 26; gz += 0.75) {
+      const x = M.x + gx + u(-0.35, 0.35), z = M.z + gz + u(-0.35, 0.35), d = Math.hypot(x - M.x, z - M.z);
+      if (d > 25 || (d > 21 && fr() < (d - 21) / 4) || tread(x, z)) continue;
+      if (ORO_GAME.near(x, z, 2.5)) { if (fr() < 0.5) at(fr() < 0.3 ? 'susan:0' : `grass:${fr() < 0.5 ? 0 : 1}`, x, z, u(0.5, 0.65)); continue; }   // the game path: low cover
+      const [k, sc] = meadowPlant(x, z, drifts, fr()); at(k, x, z, sc);
+    }
+    // The field's edge: sumac and dogwood clumps where the meadow meets the woods.
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * 6.283 + u(-0.1, 0.1), d = u(22, 27), x = M.x + Math.cos(a) * d, z = M.z + Math.sin(a) * d;
+      if (tread(x, z) || ORO_GAME.near(x, z, 3)) continue;
+      at(fr() < 0.55 ? 'sumac:0' : 'dogwood:0', x, z, u(0.8, 1.2));
+    }
+    // The woods: bracken beds, and shrubs along the trail edges (2.8-7 m off the tread).
+    for (let i = 0, n = 0; i < 9000 && n < 1600; i++) {
+      const x = u(-H + 6, H - 6), z = u(-H + 6, H - 6);
+      if (tread(x, z) || onTrail(x, z, 3) || lakeSD(x, z) < 2 || Math.hypot(x - M.x, z - M.z) < 24) continue;
+      at(`bracken:${n % 2}`, x, z, u(0.8, 1.3)); n++;
+    }
+    for (const t of TRAILS) {
+      for (let s = 0, k = 0; s < t.length - 1; s++) {
+        const a = t[s], b = t[s + 1], len = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len;
+        for (let q = 0; q < len; q += u(9, 16), k++) {
+          const side = fr() < 0.5 ? -1 : 1, off = u(2.8, 7), x = a.x + (b.x - a.x) * (q / len) + nx * off * side, z = a.z + (b.z - a.z) * (q / len) + nz * off * side;
+          if (tread(x, z) || onTrail(x, z, 2.8) || lakeSD(x, z) < 1) continue;
+          at(fr() < 0.6 ? 'dogwood:0' : 'sumac:0', x, z, u(0.7, 1.15));
+        }
+      }
+    }
+    // Wet margins: sedge along the stream banks, the lake rim and round the marsh; dogwood by the water too.
+    for (let i = 0, n = 0; i < 6000 && n < 900; i++) {
+      const pick = fr();
+      let x, z;
+      if (pick < 0.5) { const s = STREAM[Math.floor(fr() * (STREAM.length - 1))], s2 = STREAM[STREAM.indexOf(s) + 1], t = fr(); x = s.x + (s2.x - s.x) * t + u(-6, 6); z = s.z + (s2.z - s.z) * t + u(-6, 6); if (distToPolyline(x, z, STREAM) < 2) continue; }
+      else if (pick < 0.85) { const a = fr() * 6.283, d = shoreR(a) + u(0.5, 7); x = ORO.lake.x + Math.cos(a) * d; z = ORO.lake.z + Math.sin(a) * d; }
+      else { const m = MARSH[Math.floor(fr() * MARSH.length)], a = fr() * 6.283, d = m.r + u(0, 3); x = m.x + Math.cos(a) * d; z = m.z + Math.sin(a) * d; }
+      if (tread(x, z) || lakeSD(x, z) < 0.3) continue;
+      at(fr() < 0.93 ? 'sedge:0' : 'dogwood:0', x, z, u(0.8, 1.3)); n++;
+    }
+    fl.build(scene);
+    return fl;
+  }
+
+  // --- #346 Cliff bands, #366 drawn as stepped granite (graniteFaceKit): tiers that step back into mossy ledges, an
+  // overhang now and then, cracked and lichened faces, scree at the feet. The colliders are the same blocks' boxes as
+  // ever (solid from foot to top); the climbable steps keep the lighter rock and their hand-hold marks.
   {
-    const rockMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true });
-    const rockA = rockMat(ramp('rock', 2)), rockB = rockMat(ramp('rock', 3)), rockStep = rockMat(ramp('rock', 5));
-    const group = new THREE.Group(); group.name = 'oro-cliffs';
-    for (const c of cliffBlocks()) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(c.len, c.h, c.thick), c.step ? rockStep : c.alt ? rockB : rockA);
+    const { group } = buildGraniteFaces(CLIFF_BLOCKS, { heightAt });
+    for (const c of CLIFF_BLOCKS) {
       if (c.step) {   // #351 marked: hand-hold notches and a root on both faces
         for (const sd of [1, -1]) markClimbFace(group, { cx: c.x + c.sides.nx * c.sides.o * sd, cz: c.z + c.sides.nz * c.sides.o * sd, nx: c.sides.nx * sd, nz: c.sides.nz * sd, width: c.len - 0.6,
           y0: sd === 1 ? Math.min(c.sides.lo, c.sides.hi) : Math.min(c.sides.lo, c.sides.hi), y1: c.foot + c.h, seed: Math.round(Math.abs(c.x * 13 + c.z * 7)) + (sd > 0 ? 1 : 2) });
         climbables.push(...c.boxes);
       } else unclimbable.push(...c.boxes);
-      m.position.set(c.x, c.foot + c.h / 2, c.z); m.rotation.y = -c.ang; m.castShadow = m.receiveShadow = true; group.add(m);
-      if (c.ledge) {   // a ledge part way up (out of reach)
-        const l = new THREE.Mesh(new THREE.BoxGeometry(c.len * 0.8, 0.6, c.thick + 1.6), rockB);
-        l.position.set(c.x, c.foot + c.h * c.ledge, c.z); l.rotation.y = -c.ang; l.castShadow = l.receiveShadow = true; group.add(l);
-      }
       colliders.push(...c.boxes);
     }
     scene.add(group);
@@ -573,8 +662,10 @@ export function buildOroMedonteMap(scene) {
   };
 
   return {
-    colliders, climbables, unclimbable, bounds: H, signs, places, trails: TRAILS, cliffs: ORO_CLIFFS, creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
+    colliders, climbables, unclimbable, bounds: H, signs, flora,   // #364 flora: the meadow and ground cover (trample, coverAt)
+    places, trails: TRAILS, cliffs: ORO_CLIFFS, creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
+    looseRocks: loose,   // #366
     groundTypeAt, groundTypes: ['soil', 'leaf', 'rock', 'mud'],   // #350
     rocks: { mask, openings: rocks.openings, steps: rocks.steps, stats: rocks.stats }, overlook: rocks.overlook,   // #350
     keepClear: (x, z) => clear(x, z),

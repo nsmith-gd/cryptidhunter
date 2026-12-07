@@ -157,7 +157,27 @@ function teleport(id) {
   player.yaw = face(s.x, s.z, ...s.look); player.pitch = s.pitch ?? (id === 'bank' ? -0.25 : 0);
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
 }
+// #364 The camera post's view over the meadow: the nearest spot to the post (within 10 m) with a clear 14 m line of
+// sight toward the meadow (no trunk or rock in the way at eye height).
+{
+  const P = L.cameraPost, M = L.meadow;
+  const blocked = (x, z) => map.colliders.some((b) => !b.step && b.max.y > H(x, z) + 1.2 && x > b.min.x - 0.5 && x < b.max.x + 0.5 && z > b.min.z - 0.5 && z < b.max.z + 0.5);
+  const clearView = (x, z) => { const d = Math.hypot(M.x - x, M.z - z); for (let t = 0; t <= 14; t += 0.5) if (blocked(x + (M.x - x) / d * t, z + (M.z - z) / d * t)) return false; return true; };
+  let at = { x: P.x, z: P.z };
+  search: for (let r = 0; r <= 10; r += 1) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 16 * 6.283) * r, z = P.z + Math.sin(a / 16 * 6.283) * r; if (clearView(x, z)) { at = { x, z }; break search; } }
+  SPOTS.cameraPost = { name: 'Camera post', ...at, look: [M.x, M.z], pitch: -0.05 };
+}
 G.gymTeleport = teleport;
+// #364 ?look=<spot> starts at a look spot (meadow, cameraPost / camera-post, trailhead, or any teleport id), and again
+// on the first click into the game, so the director lands there.
+{
+  const want = new URLSearchParams(location.search).get('look');
+  const id = want && ({ trailhead: 'car', camerapost: 'cameraPost', 'camera-post': 'cameraPost' }[want.toLowerCase()] ?? want);
+  if (id && SPOTS[id]) {
+    setTimeout(() => teleport(id), 0);
+    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(() => teleport(id), 50), { once: true });
+  }
+}
 G.gym350 = { SPOTS, openGround };
 
 // ---- #348 jump & falls greybox: three ledges side by side (2, 4 and 8 m drops off their north edge) and a rock hop
