@@ -66,12 +66,16 @@ export function buildFootprint(data) {
 // visibility (0 dim .. 1 bright, the gym's 'Print visibility') slides both tones down the litter ramp; old prints
 // (laid before you arrived) are paler. One mesh per pair (vertex colours), so a long trail stays cheap to draw.
 const LITTER = [0, 1, 2, 3, 4, 5, 6].map((i) => new THREE.Color(ramp('litter', i)));
+const GRASS = [0, 1, 2, 3, 4].map((i) => new THREE.Color(ramp('grass', i)));
+// Dim: muddy litter browns mixed toward the grass they're pressed into; bright: the litter ramp's own dark browns.
+const DENT = { dim: LITTER[3].clone().lerp(GRASS[3], 0.55), bright: LITTER[2] };
+const HOOF = { dim: LITTER[2].clone().lerp(GRASS[2], 0.45), bright: LITTER[0] };
 export const PRINT_VISIBILITY = 0.5;
 const LEAD_COLOURS = { rim: 0xb8ab88, sole: 0x4a3c2a };   // #343's old print in a pale rim
 /** The dent and hoof colours for a visibility (0..1); old: weathered, closer to the litter. */
 export function printColours(visibility = PRINT_VISIBILITY, old = false) {
   const v = Math.max(0, Math.min(1, visibility)) * (old ? 0.5 : 1);
-  return { dent: LITTER[4].clone().lerp(LITTER[2], v), sole: LITTER[3].clone().lerp(LITTER[0], v) };
+  return { dent: DENT.dim.clone().lerp(DENT.bright, v), sole: HOOF.dim.clone().lerp(HOOF.bright, v), opacity: 0.4 + 0.6 * v };
 }
 function oval(rx, rz, x, z, y, color) {
   const geo = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
@@ -100,6 +104,8 @@ export function buildPrintPair(data) {
     add(oval(W * 0.14, W * 0.1, x, zf + len * 0.38, 0.04, sole), 1);   // dew-claw dimple behind
   }
   const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  mesh.material.userData.baseOpacity = data.lead ? 1 : printColours(data.visibility, data.old).opacity;   // blends into the ground (ClueSystem fades on top)
+  mesh.material.opacity = mesh.material.userData.baseOpacity;
   mesh.name = 'print-pair';
   mesh.userData.roles = roles;
   mesh.userData.old = !!data.old;
@@ -111,9 +117,10 @@ export function buildPrintPair(data) {
 export function tintPrintPair(group, visibility) {
   const mesh = group.getObjectByName?.('print-pair');
   if (!mesh || mesh.userData.lead) return false;
-  const { dent, sole } = printColours(visibility, mesh.userData.old), col = mesh.geometry.attributes.color, roles = mesh.userData.roles;
+  const { dent, sole, opacity } = printColours(visibility, mesh.userData.old), col = mesh.geometry.attributes.color, roles = mesh.userData.roles;
   for (let i = 0; i < col.count; i++) { const c = roles[i] ? sole : dent; col.setXYZ(i, c.r, c.g, c.b); }
   col.needsUpdate = true;
+  mesh.material.userData.baseOpacity = opacity; mesh.material.opacity = opacity;
   return true;
 }
 

@@ -110,8 +110,8 @@ const brk = await page.evaluate(() => {
   const g = __game, H = g.map.heightAt, P = g.player, o = g.map.outcrops[0];
   if (!o) return null;
   const a = o.pts[0], b = o.pts[3], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz);
-  const x = a.x - dx / l * 9, z = a.z - dz / l * 9;   // 9 m back on the soil, looking along its line over the rock
-  P.position.set(x, H(x, z), z); P.velocity.set(0, 0, 0); P.yaw = Math.atan2(-dx, -dz); P.pitch = -0.35; g.sim.frame(1 / 60);
+  const x = a.x - dx / l * 6, z = a.z - dz / l * 6;   // 6 m back on the soil, looking along its line over the rock
+  P.position.set(x, H(x, z), z); P.velocity.set(0, 0, 0); P.yaw = Math.atan2(-dx, -dz); P.pitch = -0.5; g.sim.frame(1 / 60);
   return { x: Math.round(x), z: Math.round(z), overlay: getComputedStyle(document.getElementById('overlay')).display };
 });
 await page.waitForTimeout(400);
