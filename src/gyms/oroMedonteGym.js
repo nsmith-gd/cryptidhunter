@@ -59,7 +59,8 @@ const SPOTS = {
   car: { name: 'Car', x: map.exit.x + 2, z: map.exit.z - 4, look: [map.exit.x, map.exit.z - 40] },
   trailEnd: { name: 'Trail end (lower camp)', x: L.lowerCamp.x + 3, z: L.lowerCamp.z + 3, look: [ORO_BANK.x, ORO_BANK.top] },
   bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
-  stream: { name: 'Stream', x: map.creek[3].x, z: map.creek[3].z, look: [map.creek[2].x, map.creek[2].z] },
+  // #358 mid-stream, in its channel, facing up it
+  stream: { name: 'Stream', x: (map.creek[1].x + map.creek[2].x) / 2, z: (map.creek[1].z + map.creek[2].z) / 2, look: [map.creek[1].x, map.creek[1].z] },
   shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
   meadow: { name: 'Meadow', x: L.meadow.x, z: L.meadow.z + 26, look: [L.meadow.x, L.meadow.z] },
   den: { name: 'Den', x: L.den.x, z: L.den.z + 9, look: [L.den.x, L.den.z] },
@@ -341,6 +342,7 @@ function readouts() {
     ['Speed factor', `${(player.speedFactor * player.slopeFactor).toFixed(2)} (ground ${player.speedFactor.toFixed(2)} × slope ${player.slopeFactor.toFixed(2)})`],
     ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''}`],
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band}`],
+    ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
     ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],

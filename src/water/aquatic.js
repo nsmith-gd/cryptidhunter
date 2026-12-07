@@ -82,7 +82,7 @@ export class Aquatic {
     if (pl.stamina != null) {
       const before = Math.min(pl.stamina, this.lastStamina ?? pl.stamina);   // undo the controller's land regen
       let st = before;
-      if (this.mode !== 'under') st = this.spent && !moving ? st + AQUA.floatRecover * dt : st - (moving ? AQUA.strokeStamina : AQUA.treadStamina) * dt;
+      if (this.mode !== 'under') st = this.spent && !moving ? st + AQUA.floatRecover * dt : st - (moving ? this.stroke ?? AQUA.strokeStamina : this.tread ?? AQUA.treadStamina) * dt;   // #358 a map can make swimming harder
       pl.stamina = Math.max(0, Math.min(1, st));
       if (pl.stamina <= 0) this.spent = true;
     }
