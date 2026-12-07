@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SaguenayKit } from '../art/saguenayKit.js';
+import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, pickSpecies } from '../art/oroTreeKit.js';
 import { layOroRocks } from './oroRocks.js';
 import { buildTrailSigns } from './trailSigns.js';
 import { ribbonGeometry } from './terrainPainter.js';
@@ -216,7 +216,7 @@ export function buildOroMedonteMap(scene) {
 
   // --- #350 Rocks: the trail's stones and steps, walls with openings, boulder fields, the overlook ------------------------
   // (laid first: the ground colours, the trees and the ground types all read the rock mask)
-  const kit = new SaguenayKit(2002);   // #350 the Saguenay kit: the forest kit's pines plus the rock-and-woods pieces (#349)
+  const kit = new OroTreeKit(2002);   // #363 the tree set on the Saguenay kit (#349/#350: the forest kit's pieces plus the rock-and-woods ones)
   const lkR = ORO.lake.r;
   const keepOut = (x, z, pad = 0) => Math.abs(x) > H - 6 || Math.abs(z) > H - 6
     || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 4 + pad)
@@ -282,46 +282,99 @@ export function buildOroMedonteMap(scene) {
     if (d < 4 || d > Math.hypot(lx, lz)) return d < 4;
     return (dx * lx + dz * lz) / (d * Math.hypot(lx, lz)) > Math.cos(0.42);
   };
-  // --- Trees: mixed pine and bare hardwood, dense off-trail; young pines fill the understory ----
+  // --- Trees (#363): the Oro-Medonte species by zone, dense off-trail; saplings fill the understory ----------------
+  //   wet    along the stream and the lake, round the marsh: white cedar and trembling aspen
+  //   edge   the trail edges, the meadow rim and the clearings: white birch, aspen
+  //   ridge  the ridge crests and their cliff lines, and north-facing slopes: white pine and hemlock
+  //   hills  everywhere else: the hardwood hills, sugar maple, red oak and beech
+  // A few dead snags stay (SNAG_SHARE). Each tree keeps its collider (a column the trunk's size, as before).
   const clear = (x, z) => onTrail(x, z, 3.5) || nearCliff(x, z, 3.5) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2)
     || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 3 || distToPolyline(x, z, STREAM) < 3
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22 || onBank(x, z)   // #337 the bank stays bare rock
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2);   // #352
-  const pineKeys = kit.variants('pine'), youngKeys = kit.variants('youngPine');
+  const zoneAt = (x, z) => {
+    if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
+      || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
+    if (onTrail(x, z, 9) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 32 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 9)) return 'edge';
+    const y = heightAt(x, z), north = (heightAt(x, z + 3) - heightAt(x, z - 3)) / 6;   // north is -z: ground rising to the south faces north
+    if (y > 8 || nearCliff(x, z, 16) || north > 0.12) return 'ridge';
+    return 'hills';
+  };
+  ORO.zoneAt = zoneAt;
+  const rng2 = mulberry32(363);   // species, tints and the new logs and stumps (the old draws below keep the layout)
+  const rnd2 = (a, b) => a + rng2() * (b - a);
+  const zoneCount = { hills: 0, ridge: 0, wet: 0, edge: 0, snag: 0 };
+  const plant = (x, z, y, r) => {
+    const zone = zoneAt(x, z);
+    if (rng2() < SNAG_SHARE) {   // a dead one
+      const h = rnd2(9, 16);
+      kit.add(rng2() < 0.5 ? 'snag:0' : 'snag:1', x, y, z, rng2() * 6.28, [h * 0.9, h * 0.85, h * 0.9]);
+      zoneCount.snag++;
+      return h;
+    }
+    const sp = pickSpecies(zone, rng2()), [h0, h1] = GROWN[sp], h = rnd2(h0, h1);
+    const key = `${sp}:${Math.floor(rng2() * 3)}`, s = h / TREE_H[key];
+    const v = rnd2(0.82, 1.04), warm = rnd2(-0.04, 0.08);
+    kit.add(key, x, y, z, rng2() * 6.28, [s * rnd2(0.88, 1.12), s, s * rnd2(0.88, 1.12)], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
+      new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
+    zoneCount[zone]++;
+    return h;
+  };
   const rnd = (a, b) => a + rng() * (b - a);
+  const burn = (n) => { for (let i = 0; i < n; i++) rng(); };   // the draws the old pine and snag placement made: same layout as before
   let trees = 0;
   const SP = 7;   // #346 a bigger map: a little sparser (still dense off-trail), so the tree and collider counts stay sane
   for (let gx = -H + 4; gx < H - 4; gx += SP) for (let gz = -H + 4; gz < H - 4; gz += SP) {
     const x = gx + (rng() - 0.5) * SP * 0.85, z = gz + (rng() - 0.5) * SP * 0.85;
     if (clear(x, z)) continue;
-    const y = heightAt(x, z), h = rnd(9, 19), r = rnd(0.22, 0.5);
-    const snag = rng() < 0.18;             // bare hardwoods and dead snags between the pines
-    if (snag) kit.add(rng() < 0.5 ? 'snag:0' : 'snag:1', x, y, z, rng() * 6.28, [h * 0.9, h * 0.85, h * 0.9]);
-    else {
-      const v = rnd(0.7, 1), warm = rnd(-0.04, 0.1);
-      kit.add(pineKeys[Math.floor(rng() * pineKeys.length)], x, y, z, rng() * 6.28, [h * rnd(0.85, 1.1), h, h * rnd(0.85, 1.1)],
-        { x: rnd(-0.04, 0.04), z: rnd(-0.04, 0.04) }, new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
-    }
+    const y = heightAt(x, z); rnd(9, 19); const r = rnd(0.22, 0.5);
+    burn(rng() < 0.18 ? 2 : 8);
+    const h = plant(x, z, y, r);
     solid(x - r, z - r, x + r, z + r, y + h);
     trees++;
   }
   // #350 dense trees close behind the trail's rock walls
   for (const { x, z } of extraTrees) {
     if (clear(x, z)) continue;
-    const y = heightAt(x, z), h = rnd(10, 18), r = rnd(0.25, 0.45);
-    if (rng() < 0.35) kit.add(`birch:${rng() < 0.5 ? 0 : 1}`, x, y, z, rng() * 6.28, rnd(0.85, 1.25));
-    else kit.add(pineKeys[Math.floor(rng() * pineKeys.length)], x, y, z, rng() * 6.28, [h * rnd(0.85, 1.1), h, h * rnd(0.85, 1.1)]);
+    const y = heightAt(x, z); rnd(10, 18); const r = rnd(0.25, 0.45);
+    burn(rng() < 0.35 ? 2 : 4);
+    const h = plant(x, z, y, r);
     solid(x - r, z - r, x + r, z + r, y + h);
     trees++;
   }
+  // Saplings of the zone's species in the understory (where the young pines were).
   for (let i = 0, n = 0; i < 12000 && n < 1800; i++) {
     const x = rnd(-H + 4, H - 4), z = rnd(-H + 4, H - 4);
     if (clear(x, z)) continue;
     const y = heightAt(x, z);
-    kit.add(youngKeys[Math.floor(rng() * youngKeys.length)], x, y, z, rng() * 6.28, rnd(2.4, 5.5));
+    burn(3);
+    const sp = pickSpecies(zoneAt(x, z), rng2());
+    kit.add(`sapling:${sp}`, x, y, z, rng2() * 6.28, rnd2(0.6, 1.4));
     n++;
   }
+  // Fallen logs and stumps on the woods floor, off the trail and the game paths; each is solid (a log is low enough to hop).
+  const logClear = (x, z) => clear(x, z) || onTrail(x, z, 5) || ORO_GAME.near(x, z, 4);
+  for (let i = 0, n = 0; i < 4000 && n < 140; i++) {
+    const x = rnd2(-H + 10, H - 10), z = rnd2(-H + 10, H - 10), a = rng2() * 6.28, dx = Math.cos(a) * 3.5, dz = -Math.sin(a) * 3.5;
+    if (logClear(x, z) || logClear(x + dx, z + dz) || logClear(x - dx, z - dz)) continue;
+    const y0 = heightAt(x - dx, z - dz), y1 = heightAt(x + dx, z + dz);
+    kit.add(`fallenLog:${n % 2}`, x, (y0 + y1) / 2 - 0.08, z, a, 1, { x: 0, z: Math.atan2(y1 - y0, 7) });
+    for (let k = -2; k <= 2; k++) {   // five short boxes along it, 0.55 m tall
+      const px = x + dx * k * 0.4, pz = z + dz * k * 0.4, py = heightAt(px, pz);
+      colliders.push(new THREE.Box3(new THREE.Vector3(px - 0.45, py - 1, pz - 0.45), new THREE.Vector3(px + 0.45, py + 0.55, pz + 0.45)));
+    }
+    n++;
+  }
+  for (let i = 0, n = 0; i < 4000 && n < 220; i++) {
+    const x = rnd2(-H + 6, H - 6), z = rnd2(-H + 6, H - 6);
+    if (logClear(x, z)) continue;
+    const v = rng2() < 0.6 ? 0 : 1, y = heightAt(x, z), rs = v ? 0.4 : 0.34;
+    kit.add(`stump:${v}`, x, y, z, rng2() * 6.28, rnd2(0.85, 1.2));
+    solid(x - rs, z - rs, x + rs, z + rs, y + (v ? 1.4 : 0.45));
+    n++;
+  }
+  ORO.treeZones = zoneCount;
   for (let i = 0, n = 0; i < 24000 && n < 6000; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
     if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r || mask.at(x, z)) continue;

@@ -1,0 +1,37 @@
+{
+ "stats": {
+  "car": {
+   "calls": 368,
+   "triangles": 11698191
+  },
+  "climb": {
+   "calls": 928,
+   "triangles": 11734971
+  },
+  "ridgeGap": {
+   "calls": 734,
+   "triangles": 11718069
+  },
+  "denGap": {
+   "calls": 725,
+   "triangles": 11628522
+  },
+  "meadow": {
+   "calls": 744,
+   "triangles": 11722970
+  },
+  "stream": {
+   "calls": 652,
+   "triangles": 11713941
+  },
+  "shore": {
+   "calls": 118,
+   "triangles": 11629161
+  },
+  "overlook": {
+   "calls": 125,
+   "triangles": 11692610
+  }
+ },
+ "errors": []
+}

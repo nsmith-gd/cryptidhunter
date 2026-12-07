@@ -104,6 +104,7 @@ const SUBJECTS = {
   'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
   apartment: async () => (await import('../apartment/apartmentLook.js')).buildSpareRoomCorner(),   // #303 the spare room's swatches, lit
   'oro-kit': async () => (await import('./oroKitSet.js')).buildOroKitSet(),   // #349 the Saguenay rock-and-woods kit for Oro-Medonte
+  'oro-trees': async () => (await import('./oroTreeSet.js')).buildOroTreeSet(),   // #363 the Oro-Medonte tree set
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);
@@ -143,11 +144,14 @@ const PRESETS = {
   oro: { pos: [0, 3.2, 10.5], look: [0, 1.0, -3] },                  // #349 the Saguenay kit lineup
   'oro-boulder': { pos: [-20.5, 1.65, 1.6], look: [-24, 2.6, -4] }, // #349 the boulder with roots, at eye height
   'oro-stairs': { pos: [23.4, 1.65, 11], look: [24.4, 1.9, -2] },   // #349 the stone stairway from its foot
+  'oro-trees': { pos: [0, 7.5, 58], look: [0, 8, 0], far: 200 },                       // #363 the tree lineup, a hiker for scale
+  'oro-trees-sky': { pos: [-6, 1.65, 26], look: [-6, 11, 0], far: 200 },             // #363 the lineup's silhouettes against the sky
+  'oro-trees-variants': { pos: [0, 26, -26], look: [0, 6, -88], far: 220 },          // #363 every variant, a column per species
 };
 let camName = 'mid';
 function setCam(name) {
   const p = PRESETS[name]; if (!p) throw new Error(`unknown camera ${name}`);
-  camName = name; camera.fov = p.fov ?? LOOK.render.fov;
+  camName = name; camera.fov = p.fov ?? LOOK.render.fov; camera.far = p.far ?? 100;
   camera.position.set(...p.pos); camera.lookAt(...p.look); camera.updateProjectionMatrix();
   hud();
 }
