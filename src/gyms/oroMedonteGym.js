@@ -6,6 +6,8 @@
 // #344 Track reading: 'Cone vs true route' (the real route beside your cone, and the share of it the cone holds), cone sliders.
 // #351 CLIMB: climb time / stamina cost / slip threshold / max height sliders, a 'Climbable here' readout, and the
 //   'Scramble wall' teleport: 1.2, 2 and 3 m marked rocks beside a 6 m cliff that refuses, south of the car park.
+// #347 'Print visibility' slider (dim → bright, recolours prints already down) and 'Prints on rock' (off: the trail breaks
+//   on bare rock; on: prints everywhere, new prints only). The line under them says what's underfoot.
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
@@ -21,6 +23,7 @@ import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
 import { READING, coneContains } from '../clues/trackReading.js';
 import { nearestIndex } from '../clues/trailHint.js';
+import { tintPrintPair } from '../clues/clueTypes.js';
 
 const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
 const L = map.landmarks, H = map.heightAt;
@@ -115,6 +118,7 @@ const C343 = gouger?.profile.clues;
 const every = (spec) => ({ get v() { return (spec.every[0] + spec.every[1]) / 2; }, set v(x) { spec.every = [x * 0.87, x * 1.13]; } });
 const life = { get v() { return C343.life / 60; }, set v(x) { C343.life = x * 60; } };
 const SIGN_SLIDERS = C343 ? [
+  ['Print visibility (dim → bright)', C343.footprint, 'visibility', 0, 1, 0.05],   // #347 recolours the prints already down
   ['Print pair every (m)', C343.footprint, 'stride', 0.4, 4, 0.05],
   ['Uphill print length (×)', C343.footprint, 'uneven', 0.3, 1, 0.01],
   ['Hair tuft every (m)', every(C343.hair), 'v', 4, 60, 1],
@@ -144,7 +148,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
-<h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button>
+<h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked.</div>
 <h3>TRACK READING (#344)</h3><button id="og-fit">Cone vs true route</button>
 <div class="hint">E on two signs in a row: a line back to the last one and a cone ahead, read from the signs alone. This shows the real route beside it and how much of its next stretch the cone holds.</div>
@@ -157,7 +161,10 @@ ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><spa
 document.body.append(panel);
 const showVals = () => SLIDERS.forEach(([, o, k, , , st], i) => { panel.querySelector(`#og-v${i}`).textContent = (+o[k]).toFixed(st < 0.01 ? 3 : 2); });
 showVals();
-panel.addEventListener('input', (e) => { const i = e.target.dataset.i; if (i == null) return; const [, o, k] = SLIDERS[i]; o[k] = Number(e.target.value); showVals(); });
+panel.addEventListener('input', (e) => {
+  const i = e.target.dataset.i; if (i == null) return; const [, o, k] = SLIDERS[i]; o[k] = Number(e.target.value); showVals();
+  if (o === C343?.footprint && k === 'visibility') for (const c of G.clues.clues) if (c.type === 'footprint') tintPrintPair(c.object, o.visibility);   // #347 live
+});
 const markClock = () => panel.querySelectorAll('[data-clock]').forEach((b) => b.classList.toggle('on', Number(b.dataset.clock) === clock.scale));
 markClock();
 panel.addEventListener('click', (e) => {
@@ -171,6 +178,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
   if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); teleport('car'); }
   if (b.id === 'og-lead') goToLead();
+  if (b.id === 'og-onrock' && C343) { C343.footprint.onRock = !C343.footprint.onRock; b.classList.toggle('on', C343.footprint.onRock); }   // #347 new prints only
   if (b.id === 'og-fit') { signs.fit = !signs.fit; if (G.trackReader) { G.trackReader.overlay = signs.fit; for (const r of G.trackReader.readings) r.mesh.traverse((m) => { if (m.material) { m.material.depthTest = !signs.fit; m.renderOrder = signs.fit ? 12 : 0; } }); } b.classList.toggle('on', signs.fit); signs.route = signs.fit || signs.route; panel.querySelector('#og-route').classList.toggle('on', signs.route); showRoute(); }
   b.blur();
 });
@@ -237,6 +245,7 @@ function readouts() {
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
     ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
     ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
+    ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
       return `${r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, READING.lostAfter - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],

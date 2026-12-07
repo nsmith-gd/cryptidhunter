@@ -132,9 +132,10 @@ export function readTrack(cur, prev, heightAt, cfg = READING) {
   return { along, dir, ahead, contour, centre, from: linked ? { x: linked.x, z: linked.z } : null, at: { x: cur.x, z: cur.z }, hint, clueId: cur.id, type: cur.type };
 }
 function noun(c) {
-  if (c.type === 'hair') return c.data?.bush ? 'Hair snagged on a bush' : 'Pale hair';
+  if (c.type === 'hair') return c.data?.bush ? 'Hair snagged on a bush' : c.data?.snag ? 'Hair snagged on the rock' : 'Pale hair';
   if (c.type === 'scat') return 'Droppings';
   if (c.type === 'grazed') return 'Grass grazed flat';
+  if (c.type === 'scuff') return 'Moss scuffed off the rock';
   if (c.type === 'footprint') return 'A print';
   return 'A sign';
 }

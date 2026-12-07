@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
+import { ramp } from '../art/palette.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Clue kinds a cryptid can leave. Lifetimes are seconds until the clue has fully faded;
@@ -13,6 +14,8 @@ export const CLUE_TYPES = Object.freeze({
   scat: { label: 'Droppings', lifetime: 900, fadeFraction: 0.2 },           // EV06 biological sample
   // #343 The Sidehill Gouger grazes as it walks: a patch of grass pressed flat and cropped short.
   grazed: { label: 'Flattened grass', lifetime: 1200, fadeFraction: 0.3 },
+  // #347 Where its trail crosses bare rock: no print takes, but a scraped patch of moss or a kicked pebble shows it went over.
+  scuff: { label: 'Scuffed moss', lifetime: 1200, fadeFraction: 0.3 },
   // Ordinary-animal sign (GDD 4.4/4.5, #99): real false leads. Labelled by what you see, never by
   // what made them; the true source is a hidden tag that only HQ verification reads.
   deerTrack: { label: 'Hoof prints', lifetime: 1e9, fadeFraction: 0, falseLead: true },
@@ -58,10 +61,22 @@ export function buildFootprint(data) {
   return g;
 }
 
-// #343 The Gouger's sign is tutorial-sized and reads in daylight: each print is a dark cloven print in a pale rim of
-// pushed-up soil, so it shows on grass and on the dirt trail alike. One mesh per pair (vertex colours), so a long trail
-// stays cheap to draw.
-const PRINT_COLOURS = { rim: 0xcbbb8e, sole: 0x1a1008, oldRim: 0xb8ab88, oldSole: 0x4a3c2a };
+// #347 The Gouger's prints are dents in the leaf litter, not a bright target: a darker hollow in the same brown with the
+// two halves of the hoof darker still, and no pale rim. They take a moment to spot and read from ~6-8 m, not 20.
+// visibility (0 dim .. 1 bright, the gym's 'Print visibility') slides both tones down the litter ramp; old prints
+// (laid before you arrived) are paler. One mesh per pair (vertex colours), so a long trail stays cheap to draw.
+const LITTER = [0, 1, 2, 3, 4, 5, 6].map((i) => new THREE.Color(ramp('litter', i)));
+const GRASS = [0, 1, 2, 3, 4].map((i) => new THREE.Color(ramp('grass', i)));
+// Dim: muddy litter browns mixed toward the grass they're pressed into; bright: the litter ramp's own dark browns.
+const DENT = { dim: LITTER[3].clone().lerp(GRASS[3], 0.55), bright: LITTER[2] };
+const HOOF = { dim: LITTER[2].clone().lerp(GRASS[2], 0.45), bright: LITTER[0] };
+export const PRINT_VISIBILITY = 0.5;
+const LEAD_COLOURS = { rim: 0xb8ab88, sole: 0x4a3c2a };   // #343's old print in a pale rim
+/** The dent and hoof colours for a visibility (0..1); old: weathered, closer to the litter. */
+export function printColours(visibility = PRINT_VISIBILITY, old = false) {
+  const v = Math.max(0, Math.min(1, visibility)) * (old ? 0.5 : 1);
+  return { dent: DENT.dim.clone().lerp(DENT.bright, v), sole: HOOF.dim.clone().lerp(HOOF.bright, v), opacity: 0.4 + 0.6 * v };
+}
 function oval(rx, rz, x, z, y, color) {
   const geo = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
   geo.scale(rx, 1, rz); geo.translate(x, y, z);
@@ -73,20 +88,58 @@ function oval(rx, rz, x, z, y, color) {
 }
 /**
  * A lopsided pair of cloven prints side by side (#343): the print on the uphill side (local +x when data.up > 0) is
- * shorter by data.uneven. Toes point along local -z. data: { length, width, uneven, up, old }
+ * shorter by data.uneven. Toes point along local -z. data: { length, width, uneven, up, old, visibility }
  */
 export function buildPrintPair(data) {
-  const L = data.length, W = data.width, rim = data.old ? PRINT_COLOURS.oldRim : PRINT_COLOURS.rim, sole = data.old ? PRINT_COLOURS.oldSole : PRINT_COLOURS.sole;
-  const parts = [];
+  const L = data.length, W = data.width;
+  // The 3 lead signs on the hiking trail keep their #343 look (an old print in a pale rim): they are the level's way in.
+  const { dent, sole } = data.lead ? { dent: new THREE.Color(LEAD_COLOURS.rim), sole: new THREE.Color(LEAD_COLOURS.sole) } : printColours(data.visibility, data.old);
+  const rimScale = data.lead ? 1.25 : 1;
+  const parts = [], roles = [];
+  const add = (geo, role) => { parts.push(geo); for (let i = 0; i < geo.attributes.position.count; i++) roles.push(role); };
   for (const side of [-1, 1]) {
     const len = side === Math.sign(data.up || 1) ? L * (data.uneven ?? 1) : L, x = side * W * 0.95, zf = side * W * 0.25;   // a half step apart
-    parts.push(oval(W * 0.75, len * 0.62, x, zf, 0.03, rim));   // lifted clear of the flat-shaded ground's facets
-    for (const t of [-1, 1]) parts.push(oval(W * 0.22, len * 0.44, x + t * W * 0.13, zf - len * 0.04, 0.04, sole));   // the two halves of the hoof
-    parts.push(oval(W * 0.16, W * 0.12, x, zf + len * 0.4, 0.04, sole));   // dew-claw dimple behind
+    add(oval(W * 0.6 * rimScale, len * 0.56 * rimScale, x, zf, 0.03, dent), 0);   // the hollow, lifted clear of the flat-shaded ground's facets
+    for (const t of [-1, 1]) add(oval(W * 0.2, len * 0.42, x + t * W * 0.13, zf - len * 0.04, 0.04, sole), 1);   // the two halves of the hoof
+    add(oval(W * 0.14, W * 0.1, x, zf + len * 0.38, 0.04, sole), 1);   // dew-claw dimple behind
   }
   const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  mesh.material.userData.baseOpacity = data.lead ? 1 : printColours(data.visibility, data.old).opacity;   // blends into the ground (ClueSystem fades on top)
+  mesh.material.opacity = mesh.material.userData.baseOpacity;
   mesh.name = 'print-pair';
+  mesh.userData.roles = roles;
+  mesh.userData.old = !!data.old;
+  mesh.userData.lead = !!data.lead;
   const g = new THREE.Group(); g.add(mesh);
+  return g;
+}
+/** Recolour a print pair already on the ground for a new visibility (the gym slider). */
+export function tintPrintPair(group, visibility) {
+  const mesh = group.getObjectByName?.('print-pair');
+  if (!mesh || mesh.userData.lead) return false;
+  const { dent, sole, opacity } = printColours(visibility, mesh.userData.old), col = mesh.geometry.attributes.color, roles = mesh.userData.roles;
+  for (let i = 0; i < col.count; i++) { const c = roles[i] ? sole : dent; col.setXYZ(i, c.r, c.g, c.b); }
+  col.needsUpdate = true;
+  mesh.material.userData.baseOpacity = opacity; mesh.material.opacity = opacity;
+  return true;
+}
+
+/** #347 Sign on bare rock, where no print takes: a scraped patch of moss (raw stone showing through), or a pebble kicked
+ *  out of its hollow. Small and low-key: you find it by looking where the prints ran out. data: { pebble } */
+export function buildScuff(data = {}, rand = stream('clueArt')) {
+  const g = new THREE.Group();
+  const moss = ramp('moss', 3), raw = ramp('rock', 5), scar = ramp('litter', 2);
+  const parts = [oval(0.24, 0.16, 0, 0, 0.03, moss)];   // the moss mat it scraped
+  for (let i = 0; i < 3; i++) parts.push(oval(0.03, 0.15, (i - 1) * 0.06, 0.02 * i, 0.04, raw));   // raw stone scraped bare, along its line
+  if (data.pebble) parts.push(oval(0.07, 0.06, 0.22, -0.08, 0.04, scar));   // the damp hollow the pebble sat in
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  mesh.rotation.y = (rand() - 0.5) * 0.3;
+  g.add(mesh);
+  if (data.pebble) {
+    const p = new THREE.Mesh(lump, mat(ramp('rock', 4)));
+    p.scale.set(0.1, 0.07, 0.08); p.position.set(0.34, 0.035, 0.05);
+    g.add(p);
+  }
   return g;
 }
 
@@ -110,6 +163,11 @@ export function buildHair(data, rand = stream('clueArt')) {
   const g = new THREE.Group();
   const m = mat(data.color ?? 0x5a3a22, { emissive: 0x120a05 });
   const tuft = new THREE.Group(); tuft.scale.setScalar(data.size ?? 1); g.add(tuft);
+  if (data.snag) {   // #347 caught on a rock edge or a root, a hand's height up: a little lump of stone under it
+    const stone = new THREE.Mesh(lump, new THREE.MeshStandardMaterial({ color: ramp('rock', 3), roughness: 1, flatShading: true }));
+    stone.scale.set(0.36, 0.22, 0.28); stone.position.set(0, -0.06, 0); stone.userData.noFade = true; g.add(stone);
+    tuft.position.y = 0.06;
+  }
   if (data.bush) {   // the group sits at the tuft; the bush stands under it on the ground
     const leaf = new THREE.MeshStandardMaterial({ color: 0x3c5628, roughness: 1, flatShading: true });
     for (const [x, y, z, s] of [[0, -0.28, 0, 0.32], [0.18, -0.36, 0.08, 0.24], [-0.16, -0.38, -0.06, 0.22]]) {
@@ -269,4 +327,4 @@ export function buildShoreTrace(data, rand = stream('clueArt')) {
 }
 const twigGeo = new THREE.BoxGeometry(0.03, 0.03, 1);
 
-export const BUILDERS = { grazed: buildGrazed, shoreTrace: buildShoreTrace, wingDust: buildWingDust, footprint: buildFootprint, hair: buildHair, scratch: buildScratch, branch: buildBranch, scat: buildScat, deerTrack: buildDeerTrack, foxTrack: buildFoxTrack, owlFeather: buildOwlFeather };
+export const BUILDERS = { grazed: buildGrazed, scuff: buildScuff, shoreTrace: buildShoreTrace, wingDust: buildWingDust, footprint: buildFootprint, hair: buildHair, scratch: buildScratch, branch: buildBranch, scat: buildScat, deerTrack: buildDeerTrack, foxTrack: buildFoxTrack, owlFeather: buildOwlFeather };

@@ -103,23 +103,27 @@ const SUBJECTS = {
   'prop-sign': async () => { const T = await import('../l01/tunnelMaterials.js'); const s = T.signSize('SHAFT 4 ↓ LADDER'); const m = new (await import('three')).Mesh(new (await import('three')).PlaneGeometry(s.w, s.h), T.tunnelMaterials().sign('SHAFT 4 ↓ LADDER')); m.position.y = 1.2; m.rotation.y = Math.PI; return m; },
   'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
   apartment: async () => (await import('../apartment/apartmentLook.js')).buildSpareRoomCorner(),   // #303 the spare room's swatches, lit
+  'oro-kit': async () => (await import('./oroKitSet.js')).buildOroKitSet(),   // #349 the Saguenay rock-and-woods kit for Oro-Medonte
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);
-let subjectName = 'balls', subject = null;
+let subjectName = 'balls', subject = null, teardown = null;
 async function setSubject(name) {
   if (!SUBJECTS[name]) throw new Error(`unknown subject ${name}: ${Object.keys(SUBJECTS).join(', ')}`);
   if (subject) turntable.remove(subject);
+  teardown?.(); teardown = null;
   subject = await SUBJECTS[name]();
   subjectName = name;
   if (subject) {
-    subject.rotation.y += Math.PI;   // models face -Z; turn them to face the cameras at angle 0
+    // #349 a still set (a whole area laid out in world space) neither turns nor spins; it may bring its own lighting
+    if (subject.userData.still) { turntable.rotation.y = 0; spin = false; } else subject.rotation.y += Math.PI;   // models face -Z; turn them to face the cameras at angle 0
+    teardown = subject.userData.setup?.({ scene, rig, post }) ?? null;
     subject.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); turntable.add(subject);
   }
   // #303 A subject that brings its own lights (a room) hides the set's lamp, cone, moon shaft, wall and probes.
   const own = !!subject?.userData?.ownSet;
   for (const o of setPieces) o.visible = !own;
-  floor.visible = !own;
+  floor.visible = !own; chart.visible = !own;   // #349 an outdoor set hides the palette chart too
   rig.key.intensity = own ? 0 : LOOK.light.key.intensity;   // a room is lit by its own practicals and the sky's violet fill
   if (own) probes.visible = false; else probes.visible = !NIGHT;
   probes.position.x = subject ? 1.6 : 0;   // probes step aside when a subject is on the turntable
@@ -136,6 +140,9 @@ const PRESETS = {
   slurpee: { pos: [3.2, 0.9, 6.5], look: [-0.8, 1.4, -1] },   // low, wide, horizon on the lower third, lit pool off-centre
   zellers: { pos: [2.8, 1.65, 7.5], look: [-1.2, 1.6, -1.5] }, // lamp cone left, subject right of centre
   room: { pos: [0.3, 1.6, 2.1], look: [-0.1, 1.15, -1.0] },   // #303 inside a 3 x 4 m room: the doorway's view, eye 1.6 m
+  oro: { pos: [0, 3.2, 10.5], look: [0, 1.0, -3] },                  // #349 the Saguenay kit lineup
+  'oro-boulder': { pos: [-20.5, 1.65, 1.6], look: [-24, 2.6, -4] }, // #349 the boulder with roots, at eye height
+  'oro-stairs': { pos: [23.4, 1.65, 11], look: [24.4, 1.9, -2] },   // #349 the stone stairway from its foot
 };
 let camName = 'mid';
 function setCam(name) {
