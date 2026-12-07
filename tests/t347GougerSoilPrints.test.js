@@ -72,3 +72,27 @@ test('#347 scuff is a real sign: builds, has a label and a journal line', () => 
   assert.match(describeClue({ type: 'scuff', data: {} }), /scraped/);
   assert.ok(BUILDERS.hair({ snag: true, size: 1.8 }).children.length >= 2);
 });
+
+test('#347 levelFlow lays a rock outcrop across its route past a lead: prints lifted there, one rock sign, gap 15-21 m', async () => {
+  const { LevelFlow } = await import('../src/hunt/levelFlow.js');
+  const outcrops = [];
+  const seg = (x, z, pts) => Math.min(...pts.map((p) => Math.hypot(x - p.x, z - p.z)));
+  const map = {
+    leadSigns: { outcrops: { leads: [0], after: [8, 14], length: [15, 21], width: 4.5 } },
+    addOutcrop: (pts, width) => outcrops.push({ pts, width }), clearOutcrops: () => { outcrops.length = 0; },
+    canOutcrop: () => true, groundKind: (x, z) => (outcrops.some((o) => seg(x, z, o.pts) < o.width / 2) ? 'rock' : 'soil'),
+  };
+  const lf = new LevelFlow({ scene: new THREE.Scene(), map, rand: makeRng(9) });
+  const { clues, trail } = walk(null, 80);
+  lf.leadPlan = { leads: [{ x: 0, z: -5 }] };
+  const ct = { trailFor: () => trail };
+  const made = lf.layOutcrops(trail.cryptid, ct, { clues, remove: (c) => clues.splice(clues.indexOf(c), 1) });
+  assert.equal(made.length, 1);
+  const o = made[0];
+  assert.ok(o.s >= 13 && o.s <= 19 && o.length >= 15 && o.length <= 21, JSON.stringify(o));
+  const prints = clues.filter((c) => c.type === 'footprint').map((c) => -c.z).sort((a, b) => a - b);
+  assert.ok(prints.every((d) => map.groundKind(0, -d) === 'soil'), 'no prints left on the outcrop');
+  const before = prints.filter((d) => d < o.s + 1).at(-1), after = prints.find((d) => d > o.s + 1);
+  assert.ok(after - before >= 15 && after - before <= 24, `gap ${before} → ${after}`);
+  assert.equal(clues.filter((c) => (c.type === 'scuff' || c.data?.snag) && map.groundKind(c.x, c.z) === 'rock').length, 1, 'one rock sign on it');
+});

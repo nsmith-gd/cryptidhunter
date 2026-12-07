@@ -61,12 +61,14 @@ const B = await page.evaluate(() => {
   return { routeM: Math.round(total), rockShare: +(rockLen / total).toFixed(2), prints: prints.length, printsOnRock, skipped: trail.skippedOnRock,
     hair: mine.filter((c) => c.type === 'hair' && !c.data.lead && !c.data.snag).length, scat: mine.filter((c) => c.type === 'scat' && !c.data.lead).length,
     scuffs: mine.filter((c) => c.type === 'scuff').length, snags: mine.filter((c) => c.data?.snag).length,
-    firstLead: { kind: firstLead.kind, s: Math.round(firstLead.s) }, stretches };
+    firstLead: { kind: firstLead.kind, s: Math.round(firstLead.s) }, outcrops: g.levelFlow.outcrops, stretches };
 });
 const withSign = B.stretches.filter((s) => s.signs >= 1).length;
 check('B no prints on rock along the real route', B.printsOnRock === 0 && B.skipped > 0, { prints: B.prints, printsOnRock: B.printsOnRock, skipped: B.skipped });
 check('B every rock stretch (>=2.5 m) has a scuff or snagged tuft', withSign === B.stretches.length, { stretches: B.stretches.length, withSign });
 check('B tufts ~every 30 m, droppings ~every 60 m', Math.abs(B.routeM / Math.max(1, B.hair) - 30) < 10 && Math.abs(B.routeM / Math.max(1, B.scat) - 60) < 20, { routeM: B.routeM, hair: B.hair, scat: B.scat });
+const oc = B.outcrops.map((o) => ({ ...o, gap: B.stretches.find((st) => Math.abs(st.at - o.s) < 4)?.gap ?? null }));
+check('B an outcrop past each of the first two leads: prints stop, show again 15-25 m on', oc.length === 2 && oc.every((o) => o.gap >= 15 && o.gap <= 25), oc);
 console.log(JSON.stringify(B, null, 1).slice(0, 3000));
 writeFileSync(`${out}/route.json`, JSON.stringify(B, null, 1));
 
@@ -103,21 +105,20 @@ const D = await page.evaluate(() => {
 });
 check("D 'Prints on rock' toggles; 'Show true route' draws the route", D.on === true && D.off === false && D.route, D);
 const brk = await page.evaluate(() => {
-  const g = __game, gk = g.map.groundKind, H = g.map.heightAt, P = g.player, path = g.clueTrails.trailFor(g.gym340.gouger).path;
-  for (let i = 40; i < path.length - 40; i++) {
-    if (gk(path[i].x, path[i].z) === 'rock' && gk(path[i - 1].x, path[i - 1].z) !== 'rock') {
-      const a = path[Math.max(0, i - 32)];   // ~8 m back on soil, looking along to the rock
-      if (gk(a.x, a.z) === 'rock') continue;
-      P.position.set(a.x, H(a.x, a.z), a.z); P.yaw = Math.atan2(-(path[i + 8].x - a.x), -(path[i + 8].z - a.z)); P.pitch = -0.32; g.sim.frame(1 / 60);
-      return { at: i };
-    }
-  }
-  return null;
+  const g = __game, H = g.map.heightAt, P = g.player, o = g.map.outcrops[0];
+  if (!o) return null;
+  const a = o.pts[0], b = o.pts[3], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz);
+  const x = a.x - dx / l * 7, z = a.z - dz / l * 7;   // 7 m back on the soil, looking along its line over the rock
+  P.position.set(x, H(x, z), z); P.velocity.set(0, 0, 0); P.yaw = Math.atan2(-dx, -dz); P.pitch = -0.3; g.sim.frame(1 / 60);
+  return { x: Math.round(x), z: Math.round(z) };
 });
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/07-rock-break-route-on.png` });
+await page.evaluate(() => { document.getElementById('og-route').click(); __game.sim.frame(1 / 60); });
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/07b-rock-break-route-off.png` });
 // From the car (director check start), route off.
-await page.evaluate(() => { document.getElementById('og-route').click(); document.querySelector('[data-tp="car"]').click(); __game.sim.frame(1 / 60); });
+await page.evaluate(() => { document.querySelector('[data-tp="car"]').click(); __game.sim.frame(1 / 60); });
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/08-from-car.png` });
 check('no page errors', errors.length === 0, { errors: errors.slice(0, 5), brk });

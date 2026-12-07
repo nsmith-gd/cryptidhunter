@@ -57,7 +57,9 @@ export class LevelFlow {
       this.leadPlan = planLeadRoute(this.map.leadSigns.trail, this.rand, (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z });
       const start = this.leadPlan.via[0];
       const c = cryptids.spawn(profile, start.x, start.z);
-      return this.walkRoute(c, [...this.leadPlan.via.slice(1), bed], { clueTrails, clues, profile });
+      const walked = this.walkRoute(c, [...this.leadPlan.via.slice(1), bed], { clueTrails, clues, profile });
+      this.layOutcrops(c, clueTrails, clues);
+      return walked;
     }
     const clueZones = this.zones.clues ?? [];
     if (!clueZones.length) return cryptids.spawn(profile, bed.x, bed.z);
@@ -137,7 +139,45 @@ export class LevelFlow {
     const start = this.leadPlan.via[0];
     cryptid.agent.x = start.x; cryptid.agent.z = start.z; cryptid.agent.stop();
     if (trail) { trail.path = [{ x: start.x, z: start.z }]; trail.last = { x: start.x, z: start.z }; trail.dropped = 0; trail.lastGraze = null; if (trail.line) trail.refreshLine(); }
-    return this.walkRoute(cryptid, [...this.leadPlan.via.slice(1), bed], { clueTrails, clues, profile: cryptid.profile });
+    const walked = this.walkRoute(cryptid, [...this.leadPlan.via.slice(1), bed], { clueTrails, clues, profile: cryptid.profile });
+    this.layOutcrops(cryptid, clueTrails, clues);
+    return walked;
+  }
+
+  /**
+   * #347 A stretch of bare rock across its route a little past each of the first leads (map.leadSigns.outcrops): the
+   * prints it walked there are lifted (rock takes none) and one scuff or snagged tuft marks the stretch, so following
+   * the sign from the first lead, the prints stop at the rock and show again on the soil 15-20 m on.
+   */
+  layOutcrops(c, clueTrails, clues) {
+    const cfg = this.map.leadSigns?.outcrops, trail = clueTrails.trailFor?.(c);
+    this.outcrops = [];
+    if (!cfg || !this.map.addOutcrop || !trail || !this.leadPlan) return this.outcrops;
+    this.map.clearOutcrops();
+    const path = trail.path, cum = [0];
+    for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
+    const at = (s) => { let i = 1; while (i < path.length - 1 && cum[i] < s) i++; const a = path[i - 1], b = path[i], t = Math.min(1, Math.max(0, (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1))); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: Math.atan2(-(b.x - a.x), -(b.z - a.z)) }; };
+    const span = ([lo, hi]) => lo + this.rand() * (hi - lo);
+    for (const li of cfg.leads) {
+      const l = this.leadPlan.leads[li]; if (!l) continue;
+      let i0 = 0, bd = Infinity;
+      for (let i = 0; i < path.length; i++) { const d = Math.hypot(path[i].x - l.x, path[i].z - l.z); if (d < bd) { bd = d; i0 = i; } }
+      const len = span(cfg.length);
+      for (let s0 = cum[i0] + span(cfg.after), tries = 0; tries < 12 && s0 + len < cum.at(-1); s0 += 4, tries++) {
+        const pts = []; for (let s = s0; s <= s0 + len + 0.01; s += 1.5) pts.push(at(s));
+        if (!pts.every((p) => this.map.canOutcrop(p.x, p.z))) continue;
+        if (this.outcrops.some((o) => Math.abs(o.s - s0) < len + 10)) continue;
+        this.map.addOutcrop(pts.map(({ x, z }) => ({ x, z })), cfg.width);
+        for (const cl of [...clues.clues]) {
+          if (cl.cryptidId !== c.profile.id || cl.type !== 'footprint' || cl.data?.lead || this.map.groundKind(cl.x, cl.z) !== 'rock') continue;
+          clues.remove(cl); trail.dropped--; trail.skippedOnRock++;
+        }
+        const p = at(s0 + 2.5); trail.dropRockSign(p, p.h);
+        this.outcrops.push({ lead: li, s: Math.round(s0), length: +len.toFixed(1), x: Math.round(pts[0].x), z: Math.round(pts[0].z) });
+        break;
+      }
+    }
+    return this.outcrops;
   }
 
   /** F3 debug: rings for cryptid zones (red), clue zones (amber) and the exit (green). */
