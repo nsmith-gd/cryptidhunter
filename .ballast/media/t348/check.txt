@@ -1,8 +1,0 @@
-PASS A JUMP & FALLS section {"sliders":true,"drops":["2","4","8"],"hop":true,"fall":"Last fall—Jumpgrounded"}
-PASS B 2 m: nothing {"fall":1.99,"result":"none","health":0,"limp":0,"readout":"Last fall—Jumpgrounded"}
-PASS B 4 m: stumble, no health cost {"fall":3.99,"result":"stumble","health":0,"limp":0,"readout":"Last fall2.0 m → nothingJumpgrounded"}
-PASS B 8 m: bad fall, health cost, limp {"fall":7.99,"result":"bad fall","health":18,"limp":87,"readout":"Last fall4.0 m → stumbleJumpgrounded"}
-PASS C clears the 1 m step and the 2 m gap {"take2":{"z":295.21,"y":0,"sprint":true,"stamina":0.66,"vz":-4.96,"grounded":true,"limp":0,"stumble":0,"vzAfter":-5.28,"x":0,"vy":6.3,"peak":1.05},"onStep":0,"onRock2":0,"z":291.7,"r2":[290.25,292.75]}
-PASS D no stamina: no jump, bar flashes; C cancels a jump {"denied":true,"note":true,"peak":0.38}
-PASS E controls hint: 'Space jump' {}
-PASS no page errors []
