@@ -45,6 +45,7 @@ export class SaguenayKit extends ForestKit {
       granite0: pixelMaterial(graniteTexture(0), { flatShading: true }),
       granite1: pixelMaterial(graniteTexture(1), { flatShading: true }),
       granite2: pixelMaterial(graniteTexture(2), { flatShading: true }),
+      stoneWet: pixelMaterial(graniteTexture(1), { flatShading: true, roughness: 0.5, color: 0x9a98a8 }),   // #366 wet river stone: darker, a hard glint
       mossCap0: leaf(mossCapTexture(0), { flatShading: true }),
       mossCap1: leaf(mossCapTexture(1), { flatShading: true }),
       birchBark: pixelMaterial(birchBarkTexture(), { flatShading: true }),
@@ -80,6 +81,10 @@ export class SaguenayKit extends ForestKit {
     // #350 a rock step on the trail (unit box: instance scale = [width, thickness, depth along the trail]) and reeds
     this.define('stepStone:0', this.stepStone(r));
     for (let v = 0; v < 2; v++) this.define(`reeds:${v}`, this.reeds(v, r), { cast: false });
+    // #366 loose rocks: glacial erratics (big, rounded-angular, lichen-capped), cobbles, and smooth river stones
+    for (let v = 0; v < 2; v++) this.define(`erratic:${v}`, this.erratic(v, r));
+    for (let v = 0; v < 3; v++) this.define(`cobble:${v}`, { granite0: [this.lump([0.16, 0.22, 0.3][v], r, { aspect: 1.1 + v * 0.1, height: 0.6, detail: 0, cuts: 2, rough: 0.12 })] }, { cast: false });
+    for (let v = 0; v < 2; v++) this.define(`riverStone:${v}`, this.riverStone(v, r), { cast: false });
   }
 
   /** Unit step stone: a slightly irregular slab block 1 x 1 x 1 (base at y 0), top flat, front edge chamfered. */
@@ -237,6 +242,25 @@ export class SaguenayKit extends ForestKit {
     g.computeVertexNormals();
     boxUV(g, 1);
     return { granite2: [g] };
+  }
+
+  /** #366 A glacial erratic: a lone big rounded-angular boulder (3-4.5 m), worn smooth on top, lichen and moss capped. */
+  erratic(v, r) {
+    const size = [3, 4.4][v];
+    const g = this.lump(size, r, { aspect: [1.25, 1.1][v], height: [0.72, 0.62][v], detail: 1, cuts: 5, rough: 0.1 });
+    return { granite1: [g], [`mossCap${v}`]: [topFaces(g, 0.6, 1.01)] };
+  }
+
+  /** #366 A river stone: a smooth, flattened pebble 0.3-0.5 m across (dark wet granite), for creek beds and banks. */
+  riverStone(v, r) {
+    const g = new THREE.IcosahedronGeometry(0.5, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.95 + r() * 0.1), p.getY(i), p.getZ(i) * (0.95 + r() * 0.1));
+    g.scale([0.42, 0.5][v], [0.16, 0.2][v], [0.3, 0.34][v]);
+    g.translate(0, 0.03, 0);
+    g.computeVertexNormals();
+    boxUV(g, 1);
+    return { stoneWet: [g] };
   }
 
   edgeRock(v, r) {
