@@ -387,7 +387,7 @@ export function buildOroMedonteMap(scene) {
     },
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
-    leadSigns: { cryptid: 'gouger', trail: TRAIL, outcrops: { leads: [0, 1], after: [8, 14], length: [15, 21], width: 4.5 } },   // #347
+    leadSigns: { cryptid: 'gouger', trail: TRAIL, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade() },

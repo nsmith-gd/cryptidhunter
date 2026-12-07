@@ -147,7 +147,7 @@ export class LevelFlow {
   /**
    * #347 A stretch of bare rock across its route a little past each of the first leads (map.leadSigns.outcrops): the
    * prints it walked there are lifted (rock takes none) and one scuff or snagged tuft marks the stretch, so following
-   * the sign from the first lead, the prints stop at the rock and show again on the soil 15-20 m on.
+   * the sign from the first lead, the prints stop at the rock and show again on the soil about 15-22 m on.
    */
   layOutcrops(c, clueTrails, clues) {
     const cfg = this.map.leadSigns?.outcrops, trail = clueTrails.trailFor?.(c);
