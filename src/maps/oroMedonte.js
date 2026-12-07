@@ -256,7 +256,7 @@ export function buildOroMedonteMap(scene) {
   ground.name = 'oro-terrain';
   scene.add(ground);
   // #352 The game paths: a faint brown worn line over the ground (no slabs), and their boulder steps.
-  scene.add(pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg)));
+  scene.add(pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg), { color: ramp('dirt', 5) }));   // worn, paler than the litter
 
   // --- Lake and stream -------------------------------------------------------------------------
   const lake = new THREE.Mesh(new THREE.CircleGeometry(ORO.lake.r + 4, 48).rotateX(-Math.PI / 2),

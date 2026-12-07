@@ -84,7 +84,7 @@ await page.waitForFunction(() => __game.input.locked);
 // D gym: route + junction + steps
 {
   await page.click('#og-route');
-  await page.evaluate(() => { __game.gymTeleport('junction'); __game.player.pitch = -0.1; });
+  await page.evaluate(() => { __game.gymTeleport('junction'); });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${out}/D-junction-route.png` });
   const vis = await page.evaluate(() => { const gl = __game.scene.getObjectByName('gym-game-paths'); const rib = __game.scene.getObjectByName('game-paths'); return { lines: !!gl?.visible, ribbon: !!rib, steps: __game.map.pathSteps.length, junction: !!__game.gym340.SPOTS.junction }; });

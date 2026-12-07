@@ -71,7 +71,7 @@ const SPOTS = {
   wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
   // #352 where the fork path crosses the hiking trail north of the ridge (a lead spot), facing along the game path
-  ...(map.gamePaths ? (() => { const c = map.gamePaths.crossings(map.trails[0])[1], a = map.gamePaths.at(c.s - 10), b = map.gamePaths.at(c.s + 12); return { junction: { name: 'Game path junction', x: a.x, z: a.z, look: [b.x, b.z] } }; })() : {}),
+  ...(map.gamePaths ? (() => { const c = map.gamePaths.crossings(map.trails[0])[1], a = map.gamePaths.at(c.s - 1.5), b = map.gamePaths.at(c.s + 14); return { junction: { name: 'Game path junction', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.32 } }; })() : {}),
   upperCamp: { name: 'Upper campsite', x: L.upperCamp.x + 4, z: L.upperCamp.z + 6, look: [L.upperCamp.x, L.upperCamp.z - 30] },
 };
 // #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
@@ -111,7 +111,7 @@ function teleport(id) {
   const s0 = SPOTS[id], s = { ...s0, ...openGround(s0.x, s0.z) };
   const lip = map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
   player.position.set(s.x, lip, s.z); player.velocity.set(0, 0, 0);
-  player.yaw = face(s.x, s.z, ...s.look); player.pitch = id === 'bank' ? -0.25 : 0;
+  player.yaw = face(s.x, s.z, ...s.look); player.pitch = s.pitch ?? (id === 'bank' ? -0.25 : 0);
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
 }
 G.gymTeleport = teleport;
