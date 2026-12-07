@@ -79,3 +79,40 @@ export function layLead(trail, lead, heading) {
   }
   return trail.spawn('scat', { position: { ...at, y: 0 }, rotationY: heading, origin: at, data: { ...(spec.scat ?? { size: 1.15 }), ...base } });
 }
+
+/**
+ * #352 On a map with game paths, the route keeps to them: it starts on the loop a little before the first place the
+ * loop crosses the hiking trail, walks round the loop (one way, as it grazes) through every crossing - each gets its
+ * lead sign - with a few grazing stops, and on round to the first of its bed zones it comes to. The leads are the
+ * crossings (seeded: which ones if there are more than `count`, and the order of the kinds).
+ *   gp: GamePaths; zones: its bed zones [{ x, z, r }]. Returns { leads, via, zone } (zone: the bed zone it walks to).
+ */
+export function planPathLeadRoute(trail, gp, zones, rand, sample = (x, z) => ({ x, z }), cfg = LEADS) {
+  let cr = gp.crossings(trail);
+  while (cr.length > cfg.count) cr.splice(Math.floor(rand() * cr.length), 1);
+  const kinds = [...cfg.kinds];
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  const leads = cr.map((c, i) => { const t = pointAtArc(trail, c.trailS); return { x: c.x, z: c.z, dx: t.dx, dz: t.dz, s: c.trailS, loopS: c.s, kind: kinds[i % kinds.length] }; });
+  // Walk the + way round: the first crossing is the one after the longest stretch without one.
+  const byLoop = [...leads].sort((a, b) => a.loopS - b.loopS);
+  let first = 0, gap = -1;
+  byLoop.forEach((l, i) => { const prev = byLoop[(i + byLoop.length - 1) % byLoop.length]; const g = gp.wrap(l.loopS - prev.loopS) || gp.length; if (g > gap) { gap = g; first = i; } });
+  const order = byLoop.slice(first).concat(byLoop.slice(0, first));
+  const s0 = order[0].loopS - (cfg.startOff + 10 + rand() * 30);
+  const span = (s) => gp.wrap(s - s0);
+  const lastS = span(order.at(-1).loopS);
+  // The bed zone the loop reaches first after the last crossing.
+  const zs = zones.map((z, i) => { const n = gp.nearest(z.x, z.z); let d = span(n.s); if (d < lastS) d += gp.length; return { i, d, z }; }).sort((a, b) => a.d - b.d);
+  const zone = zs[0];
+  const via = [], step = 6, grazeAt = new Set(order.slice(0, -1).map((l, i) => Math.round((span(l.loopS) + span(order[i + 1].loopS)) / 2 / step)));
+  const pt = (s) => { const p = gp.at(s0 + s); return sample(p.x, p.z, 2) ?? { x: p.x, z: p.z }; };
+  via.push({ ...pt(0), start: true });
+  let li = 0;
+  for (let k = 1; k * step < zone.d; k++) {
+    const d = k * step;
+    while (li < order.length && span(order[li].loopS) <= d) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
+    via.push(grazeAt.has(k) ? { ...pt(d), graze: cfg.graze } : pt(d));
+  }
+  while (li < order.length) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
+  return { leads, via, zone: zone.z, metres: Math.round(zone.d) };
+}

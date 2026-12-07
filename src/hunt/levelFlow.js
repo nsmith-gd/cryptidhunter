@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
-import { planLeadRoute, layLead } from '../clues/leadSigns.js';
+import { planLeadRoute, planPathLeadRoute, layLead } from '../clues/leadSigns.js';
 
 // Level flow (L1): at the start of a hunt, pick where the cryptid beds down and where its fresh
 // trail starts from the map's spawn zones, then let it actually walk that route (fast-forwarded)
@@ -10,7 +10,7 @@ import { planLeadRoute, layLead } from '../clues/leadSigns.js';
 export const FLOW = {
   prerollSpeed: 4.5,   // m/s while fast-forwarding its walk (so the oldest prints are still fresh)
   prerollStep: 1 / 20, // s per simulation step
-  prerollMax: 240,     // s of simulated walking at most
+  prerollMax: 420,     // s of simulated walking at most (#352: the game-path route is ~0.9 km)
 };
 
 export class LevelFlow {
@@ -51,10 +51,11 @@ export class LevelFlow {
     }
     const grid = cryptids.gridFor(profile);
     this.cryptidZone = this.pick(zones);
-    const bed = this.pointIn(this.cryptidZone, grid);
+    let bed = this.pointIn(this.cryptidZone, grid);
     // #343 Lead signs: its route starts off the hiking trail and crosses it at 3 seeded spots on the way to its bed.
     if (this.map.leadSigns?.cryptid === profile.id) {
-      this.leadPlan = planLeadRoute(this.map.leadSigns.trail, this.rand, (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z });
+      this.leadPlan = this.planLeads(grid, zones);
+      if (this.leadPlan.zone) { this.cryptidZone = this.leadPlan.zone; bed = this.pointIn(this.cryptidZone, grid); }   // #352 where its path leads
       const start = this.leadPlan.via[0];
       const c = cryptids.spawn(profile, start.x, start.z);
       const walked = this.walkRoute(c, [...this.leadPlan.via.slice(1), bed], { clueTrails, clues, profile });
@@ -127,6 +128,12 @@ export class LevelFlow {
     return c;
   }
 
+  /** #343 The lead route; #352 along the game paths where the map has them. */
+  planLeads(grid, zones) {
+    const sample = (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z }, gp = this.map.leadSigns.gamePaths;
+    return gp ? planPathLeadRoute(this.map.leadSigns.trail, gp, zones, this.rand, sample) : planLeadRoute(this.map.leadSigns.trail, this.rand, sample);
+  }
+
   /** #343 (gym) A new set of lead spots: clear its sign, take it back to a new start and walk the route again. */
   rerollLeads({ cryptid, cryptids, clueTrails, clues, rand }) {
     if (!this.map.leadSigns || !cryptid) return null;
@@ -134,8 +141,9 @@ export class LevelFlow {
     for (const c of [...clues.clues]) if (c.cryptidId === cryptid.profile.id) clues.remove(c);
     const trail = clueTrails.trailFor(cryptid);
     const grid = cryptids.gridFor(cryptid.profile);
+    this.leadPlan = this.planLeads(grid, this.zones[cryptid.profile.id]);
+    if (this.leadPlan.zone) this.cryptidZone = this.leadPlan.zone;
     const bed = this.pointIn(this.cryptidZone ?? this.zones[cryptid.profile.id][0], grid);
-    this.leadPlan = planLeadRoute(this.map.leadSigns.trail, this.rand, (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z });
     const start = this.leadPlan.via[0];
     cryptid.agent.x = start.x; cryptid.agent.z = start.z; cryptid.agent.stop();
     if (trail) { trail.path = [{ x: start.x, z: start.z }]; trail.last = { x: start.x, z: start.z }; trail.dropped = 0; trail.lastGraze = null; if (trail.line) trail.refreshLine(); }
