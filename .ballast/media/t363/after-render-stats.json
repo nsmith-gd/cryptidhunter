@@ -1,36 +1,60 @@
 {
  "stats": {
   "car": {
-   "calls": 375,
-   "triangles": 10661032
+   "calls": 377,
+   "callsMedian": 377,
+   "triangles": 10682176,
+   "trianglesMedian": 10682176,
+   "kitDraws": 109
   },
   "climb": {
-   "calls": 906,
-   "triangles": 10739558
+   "calls": 1119,
+   "callsMedian": 1119,
+   "triangles": 10762648,
+   "trianglesMedian": 10762648,
+   "kitDraws": 109
   },
   "ridgeGap": {
-   "calls": 1183,
-   "triangles": 10727328
+   "calls": 716,
+   "callsMedian": 716,
+   "triangles": 10744148,
+   "trianglesMedian": 10744148,
+   "kitDraws": 109
   },
   "denGap": {
-   "calls": 265,
-   "triangles": 10646479
+   "calls": 428,
+   "callsMedian": 422,
+   "triangles": 10673561,
+   "trianglesMedian": 10672985,
+   "kitDraws": 109
   },
   "meadow": {
-   "calls": 1033,
-   "triangles": 10729769
+   "calls": 735,
+   "callsMedian": 731,
+   "triangles": 10752903,
+   "trianglesMedian": 10752519,
+   "kitDraws": 109
   },
   "stream": {
-   "calls": 996,
-   "triangles": 10722150
+   "calls": 125,
+   "callsMedian": 125,
+   "triangles": 10679814,
+   "trianglesMedian": 10679814,
+   "kitDraws": 109
   },
   "shore": {
-   "calls": 129,
-   "triangles": 10694528
+   "calls": 474,
+   "callsMedian": 474,
+   "triangles": 10719578,
+   "trianglesMedian": 10719578,
+   "kitDraws": 109
   },
   "overlook": {
-   "calls": 133,
-   "triangles": 10697221
+   "calls": 478,
+   "callsMedian": 478,
+   "triangles": 10722271,
+   "trianglesMedian": 10722271,
+   "kitDraws": 109
   }
  },
  "errors": []
