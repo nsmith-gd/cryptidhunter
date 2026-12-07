@@ -8,6 +8,8 @@ import { installCrashGuard } from '../core/crashGuard.js';
 import { backToMenuLink } from '../menu.js';
 import { addBuildStamp } from '../buildStamp.js';
 import { colliderLines, resolveCircle } from '../apartment/roomColliders.js';
+import { windowRays, traceCoverage, coverageOverlay, describeCoverage, apartmentWindows } from '../apartment/windowCoverage.js';   // #328 V: what the windows can see
+import { APT_LAYOUT } from '../apartment/apartmentRooms.js';
 import { demoCareer, useTargets, pickTarget, StationScreens } from '../apartment/stationUse.js';   // #315 E at a station
 
 // Spare room gym (#304): gyms/apartment.html. The Toronto spare room from the #303 board (apartmentLook.js:
@@ -48,6 +50,22 @@ const parts = room.userData.parts, B = bounds ?? room.userData.bounds;
 // #313 Solid furniture: the footprints as wireframes (C toggles them).
 const colliderView = colliderLines(colliders); scene.add(colliderView);
 if (q.has('colliders')) colliderView.visible = true;
+// #328 Window coverage (V or ?coverage): every sight line through both windows from anywhere you can stand, traced
+// into the street. Amber: each window's frustum (the extreme lines from its corners); green: where lines land; red:
+// lines that leave the built exterior (gaps); orange: lines landing at the end of a long piece; blue boxes: the pieces.
+const coverage = { view: null, results: null, lines: [] };
+function toggleCoverage(on = !coverage.view?.visible) {
+  if (on && !coverage.view) {
+    room.updateMatrixWorld(true);
+    const v = room.getObjectByName('window-view');
+    coverage.results = apartmentWindows(parts.window, apt?.parts?.window, APT_LAYOUT).map((w) => ({ name: w.name, ...traceCoverage(v, windowRays(w.win, w.regions)) }));
+    coverage.lines = coverage.results.map((r) => describeCoverage(r.name, r));
+    coverage.view = coverageOverlay(coverage.results, { view: v }); scene.add(coverage.view);
+    console.log(coverage.lines.join('\n'));
+  }
+  if (coverage.view) coverage.view.visible = on;
+}
+if (q.has('coverage')) toggleCoverage(true);
 
 // #315 Using the stations: look at the computer, the case board or the door from within 1.5 m and press E.
 // The gym plays a demo career (stationUse.js demoCareer): $250, one Pine Hollow trip behind you, Bigfoot documented.
@@ -165,7 +183,7 @@ const slider = (id, label, min, max, step) => `${label} <input id="${id}" type="
 panel.innerHTML = `<b>SPARE ROOM GYM</b> (#304 greybox, #305 stations)<br>
 Camera ${Object.keys(CAMS).map((n) => `<button data-cam="${n}">${n}</button>`).join('')}<br>
 Walk up to (1.5 m) ${stations.map((s) => `<button data-near="${s.key}">${s.n}</button>`).join('')}<br>
-Colliders <button data-colliders="1">show (C)</button><br>
+Colliders <button data-colliders="1">show (C)</button> · Window coverage <button data-coverage="1">show (V)</button><br>
 <b>Lighting</b> ${Object.keys(ROOM_PRESETS).map((k) => `<button data-preset="${k}">${k}</button>`).join('')}<br>
 ${slider('ap-bal', 'Cold · Warm', -1, 1, 0.05)}
 <div class="lt">${Object.entries(lighting.lights).map(([k, l]) => `<span class="${l.kind}">${l.label}</span><input id="ap-li-${k}" type="range" min="0" max="${LIGHT_MAX[k]}" step="0.05"><span id="ap-li-${k}-v"></span><input id="ap-lc-${k}" type="color">`).join('')}</div>
@@ -176,7 +194,7 @@ ${slider('ap-exp', 'Exposure', 0.5, 6, 0.1)}Pixel rows <button data-rows="360">3
 ${slider('ap-fog', 'Fog', 0, 0.1, 0.005)}<button id="ap-capture">Capture PNG</button> <a id="ap-dl" style="color:#5aa0ff"></a>`;
 const readEl = document.createElement('div'); readEl.id = 'ap-read';
 const help = document.createElement('div'); help.id = 'ap-help';
-help.textContent = 'E use the station you look at (computer, case board, door, the bathroom door; Esc closes) · 1-9 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · click to look, WASD to walk (Shift: faster)';
+help.textContent = 'E use the station you look at (computer, case board, door, the bathroom door; Esc closes) · 1-9 cameras · Lighting panel: presets, cold/warm balance, each light · Walk up to 1-5: a close-up of each station · N night/dusk · P pixel filter · L labels · C colliders · V window coverage · click to look, WASD to walk (Shift: faster)';
 if (!clean) {
   document.body.append(panel, readEl, help, backToMenuLink({ href: '../' }));
   addBuildStamp({ corner: { left: '8px', bottom: '22px' } });
@@ -187,6 +205,7 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.cam) { setCam(Number(b.dataset.cam)); return; }
   if (b.dataset.near) { closeup(b.dataset.near); return; }
   if (b.dataset.colliders) { colliderView.visible = !colliderView.visible; syncPanel(); return; }
+  if (b.dataset.coverage) { toggleCoverage(); syncPanel(); return; }
   if (b.dataset.preset) { lighting.preset(b.dataset.preset); apply(); return; }
   if (b.id === 'ap-copy') { const t = JSON.stringify({ balance: lighting.state.balance, window: lighting.state.window, lights: lighting.state.lights }); navigator.clipboard?.writeText(t).catch(() => {}); console.log('lights', t); b.textContent = 'Copied (also in the console)'; return; }
   if (b.dataset.win) lighting.state.window = b.dataset.win;
@@ -204,7 +223,7 @@ for (const k of Object.keys(lighting.lights)) {
 $('ap-pixel').addEventListener('change', (e) => { state.pixel = e.target.checked; apply(); });
 $('ap-labels').addEventListener('change', (e) => { labels.visible = e.target.checked; });
 function syncPanel() {
-  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.cam) === state.cam || b.dataset.win === lighting.state.window || b.dataset.preset === lighting.state.preset || Number(b.dataset.rows) === state.rows || (!!b.dataset.colliders && colliderView.visible));
+  for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.cam) === state.cam || b.dataset.win === lighting.state.window || b.dataset.preset === lighting.state.preset || Number(b.dataset.rows) === state.rows || (!!b.dataset.colliders && colliderView.visible) || (!!b.dataset.coverage && !!coverage.view?.visible));
   $('ap-pixel').checked = state.pixel; $('ap-labels').checked = labels.visible;
   $('ap-bal').value = lighting.state.balance; $('ap-bal-v').textContent = lighting.state.balance.toFixed(2);
   for (const [k, s] of Object.entries(lighting.state.lights)) { $(`ap-li-${k}`).value = s.i; $(`ap-li-${k}-v`).textContent = s.i.toFixed(1); $(`ap-lc-${k}`).value = s.c; }
@@ -226,6 +245,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'KeyP') state.pixel = !state.pixel;
   else if (k === 'KeyL') labels.visible = !labels.visible;
   else if (k === 'KeyC') colliderView.visible = !colliderView.visible;
+  else if (k === 'KeyV') toggleCoverage();
   else { keys.add(k); return; }
   apply();
 });
@@ -265,12 +285,12 @@ function frame() {
   if (!clean) {
     const i = renderer.info.render;
     readEl.textContent = `${CAMS[state.cam]?.name ?? 'free camera'}\n${Math.round(fps)} FPS · ${i.calls} draw calls · ${i.triangles.toLocaleString()} triangles\n` +
-      `${pixels.width}×${pixels.height} · exposure ${state.exposure.toFixed(1)} · light ${lighting.state.preset} (balance ${lighting.state.balance.toFixed(2)}) · window ${lighting.state.window} · fog ${state.fog.toFixed(3)}\n` +
+      `${pixels.width}×${pixels.height} · exposure ${state.exposure.toFixed(1)} · light ${lighting.state.preset} (balance ${lighting.state.balance.toFixed(2)}) · window ${lighting.state.window} · fog ${state.fog.toFixed(3)}\n` + (coverage.view?.visible ? coverage.lines.join('\n') + '\n' : '') +
       `eye ${APARTMENT.eye} m · FOV ${APARTMENT.fov}° · room ${APARTMENT.room.width} × ${APARTMENT.room.depth} m · at (${pos.x.toFixed(2)}, ${pos.z.toFixed(2)})`;
   }
 }
 setCam(state.cam);
 apply();
 renderer.setAnimationLoop(frame);
-window.__apt = { look, apt, sayLine, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView, career, screens, useAt, use, get aimed() { return aimed?.key ?? null; },
+window.__apt = { look, apt, sayLine, THREE, scene, camera, renderer, state, apply, setCam, capture, CAMS, stations, labels, closeups, closeup, S5, room, pos, lighting, colliders, colliderView, career, coverage, toggleCoverage, screens, useAt, use, get aimed() { return aimed?.key ?? null; },
   get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get info() { return { ...renderer.info.render }; }, ready: true };
