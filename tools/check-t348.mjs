@@ -34,7 +34,7 @@ await page.waitForFunction(() => window.__game?.gym348);
 await page.waitForTimeout(1500);
 await page.mouse.click(150, 450);
 await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 15000 }).catch(() => {});
-await page.evaluate(() => { document.getElementById('oro-gym').style.opacity = '0.35'; __game.sim.paused = true; });
+await page.evaluate(() => { document.getElementById('oro-gym').style.opacity = '0.35'; });
 
 const A = await page.evaluate(() => {
   const labels = [...document.querySelectorAll('#oro-gym label')].map((l) => l.textContent);
