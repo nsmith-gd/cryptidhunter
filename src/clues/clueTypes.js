@@ -16,6 +16,8 @@ export const CLUE_TYPES = Object.freeze({
   grazed: { label: 'Flattened grass', lifetime: 1200, fadeFraction: 0.3 },
   // #347 Where its trail crosses bare rock: no print takes, but a scraped patch of moss or a kicked pebble shows it went over.
   scuff: { label: 'Scuffed moss', lifetime: 1200, fadeFraction: 0.3 },
+  // #356 Where a cryptid took your bait: the litter scraped back to dark soil, crumbs of bait scattered.
+  baitTaken: { label: 'Torn-up bait spot', lifetime: 1200, fadeFraction: 0.3 },
   // Ordinary-animal sign (GDD 4.4/4.5, #99): real false leads. Labelled by what you see, never by
   // what made them; the true source is a hidden tag that only HQ verification reads.
   deerTrack: { label: 'Hoof prints', lifetime: 1e9, fadeFraction: 0, falseLead: true },
@@ -140,6 +142,18 @@ export function buildScuff(data = {}, rand = stream('clueArt')) {
     p.scale.set(0.1, 0.07, 0.08); p.position.set(0.34, 0.035, 0.05);
     g.add(p);
   }
+  return g;
+}
+
+/** #356 Your bait spot after something took it: litter scraped back to dark soil in a rough oval, red crumbs of bait. */
+export function buildBaitTaken(data = {}, rand = stream('clueArt')) {
+  const g = new THREE.Group();
+  const soil = ramp('litter', 1), litter = ramp('litter', 3), crumb = 0xa8423c;
+  const parts = [oval(0.75, 0.5, 0, 0, 0.025, soil)];
+  for (let i = 0; i < 7; i++) { const a = rand() * 6.28, d = 0.55 + rand() * 0.35; parts.push(oval(0.16, 0.08, Math.cos(a) * d, Math.sin(a) * d * 0.75, 0.035, litter)); }   // litter kicked up round the edge
+  for (let i = 0; i < 9; i++) { const a = rand() * 6.28, d = rand() * 0.6; parts.push(oval(0.035, 0.03, Math.cos(a) * d, Math.sin(a) * d * 0.7, 0.045, crumb)); }
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  g.add(mesh);
   return g;
 }
 
@@ -327,4 +341,4 @@ export function buildShoreTrace(data, rand = stream('clueArt')) {
 }
 const twigGeo = new THREE.BoxGeometry(0.03, 0.03, 1);
 
-export const BUILDERS = { grazed: buildGrazed, scuff: buildScuff, shoreTrace: buildShoreTrace, wingDust: buildWingDust, footprint: buildFootprint, hair: buildHair, scratch: buildScratch, branch: buildBranch, scat: buildScat, deerTrack: buildDeerTrack, foxTrack: buildFoxTrack, owlFeather: buildOwlFeather };
+export const BUILDERS = { baitTaken: buildBaitTaken, grazed: buildGrazed, scuff: buildScuff, shoreTrace: buildShoreTrace, wingDust: buildWingDust, footprint: buildFootprint, hair: buildHair, scratch: buildScratch, branch: buildBranch, scat: buildScat, deerTrack: buildDeerTrack, foxTrack: buildFoxTrack, owlFeather: buildOwlFeather };
