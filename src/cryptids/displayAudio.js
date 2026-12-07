@@ -35,4 +35,29 @@ export class DisplayAudio {
       o.connect(og).connect(out); o.start(s); o.stop(s + 0.2);
     }
   }
+  /** #356 Something taking your bait out of sight: a scrabble in the litter (brushy noise bursts) and a few crunches. */
+  rustle({ pan = 0, distance = 15 } = {}) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02, vol = Math.max(0.2, 1 - distance / 60);
+    let out = ctx.createGain(); out.gain.value = 0.55 * vol; out.connect(ctx.destination);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); out = p; }
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(900, 5000 - distance * 80); lp.connect(out);   // further: duller
+    const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.6), ctx.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // Rustle: 6 short brushy bursts over ~1.4 s.
+    for (let k = 0; k < 6; k++) {
+      const s = t0 + k * 0.22 + Math.random() * 0.08, len = 0.12 + Math.random() * 0.1;
+      const src = ctx.createBufferSource(); src.buffer = n;
+      const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2200 + Math.random() * 1500; hp.Q.value = 0.8;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.9, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + len);
+      src.connect(hp).connect(g).connect(lp); src.start(s, Math.random()); src.stop(s + len + 0.02);
+    }
+    // Crunch: 3 sharp clicks of low noise (bait being bitten).
+    for (const at of [0.5, 0.78, 1.1]) {
+      const s = t0 + at, src = ctx.createBufferSource(); src.buffer = n;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 1.5;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(1.4, s + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.07);
+      src.connect(bp).connect(g).connect(lp); src.start(s, Math.random()); src.stop(s + 0.09);
+    }
+  }
 }
