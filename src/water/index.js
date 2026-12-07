@@ -18,10 +18,13 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
   const W = map.water, log = [];
   const trace = (system) => (type, data = {}) => log.push({ t: +time().toFixed(2), system, type, ...data });
   const pfd = hasPfd ?? (() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('pfd'));
-  const boat = new Boat({ scene, x: W.boat.x, z: W.boat.z, heading: W.boat.heading ?? 0, isWater: W.boatWater, footingAt: map.surfaceAt,
-    tank: tank ?? W.tank ?? { fuel: 1 }, /* the shared budget's outboard tank (#140) */ storm: () => W.storm ?? 0, trace: trace('boat'), notify });
+  // #358 water: { swimOnly: true } (Level 2's lake and stream): swimming and breath, no boat.
+  const boat = W.boat ? new Boat({ scene, x: W.boat.x, z: W.boat.z, heading: W.boat.heading ?? 0, isWater: W.boatWater, footingAt: map.surfaceAt,
+    tank: tank ?? W.tank ?? { fuel: 1 }, /* the shared budget's outboard tank (#140) */ storm: () => W.storm ?? 0, trace: trace('boat'), notify })
+    : { aboard: false, capsized: false, engine: false, update() {}, board() { return false; }, leave() { return null; }, setEngine() { return false; }, dist() { return Infinity; } };
   const aquatic = new Aquatic({ player, surfaceAt: map.surfaceAt, health: survival.health, isAboard: () => boat.aboard, hasPfd: pfd,
     trace: trace('water'), notify });
+  if (W.stroke) aquatic.stroke = W.stroke; if (W.tread) aquatic.tread = W.tread;   // #358 per-map swim cost
   survival.thermo.isSubmerged = () => aquatic.submerged;    // going under soaks you through and chills you faster
   const hud = typeof document !== 'undefined' ? new WaterHud() : null;
 

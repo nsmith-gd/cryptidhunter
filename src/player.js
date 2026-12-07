@@ -26,6 +26,7 @@ export const PLAYER = {
   staminaRegenRest: 0.3,     // per second while standing still
   staminaRegenDelay: 0.8,    // pause after sprinting before refilling starts
   staminaRecover: 0.3,       // once emptied, sprint is locked until this much is back
+  wadeDrain: 0.16,           // #358 per second wading, × (1 - wading speed): waist-deep (0.5) a full bar in ~12 s, ankle-deep ~25 s
   // Noise (0..1) the player makes each tick; cryptid AI reads player.noise / player.noiseRadius.
   noiseCrouch: 0.15,
   noiseWalk: 0.45,
@@ -204,7 +205,7 @@ export class Player {
     this.moveAxis('y', this.velocity.y * dt);
     // Terrain floor (flat y = 0 unless the map carves it, e.g. the forest's sunken trail ruts).
     // While walking on the terrain the feet follow it down into a rut instead of dropping in.
-    const floor = groundAt(this.position.x, this.position.z);
+    const floor = this.floorAt ? this.floorAt(this.position.x, this.position.z) : groundAt(this.position.x, this.position.z);   // #358 floorAt: the water's surface while you swim
     this.onTerrain = false;
     if (this.position.y <= floor || (wasOnTerrain && this.velocity.y <= 0 && this.position.y - floor < 0.25)) {
       this.position.y = floor; this.velocity.y = 0; this.grounded = true; this.onTerrain = true;
@@ -294,6 +295,12 @@ export class Player {
       const hill = uphill ? SLOPE.sprintUphillMul : 1;   // #338 sprinting uphill: twice the flat rate
       this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * this.loadFactor * this.terrainFactor * hill * dt);   // exertion_cost = cost * load * terrain
       if (this.stamina === 0) { this.exhausted = true; this.sprinting = false; }
+    } else if (this.wadeEffort && moving && this.speedFactor < 1 && this.eyeOverride == null && Math.hypot(this.velocity.x, this.velocity.z) > 0.3) {
+      // #358 wading: pushing through water drains stamina (more the deeper it is), with no refill until you're out.
+      this.sinceSprint += dt;
+      this.stamina = Math.max(0, this.stamina - PLAYER.wadeDrain * (1 - this.speedFactor) * this.loadFactor * dt);
+      if (this.stamina === 0) this.exhausted = true;
+      if (this.exhausted && this.stamina >= PLAYER.staminaRecover) this.exhausted = false;
     } else if (uphill) {
       // #338 walking uphill: a slow drain scaled by the grade and your load; no refill until the ground levels out.
       this.sinceSprint += dt;
