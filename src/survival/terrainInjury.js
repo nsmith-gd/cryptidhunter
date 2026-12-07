@@ -69,8 +69,8 @@ export class TerrainInjury {
    * #348 A landing (player.onLand): { fall, jumped, x, z }. Returns what it did: 'none' | 'stumble' | 'sprain' | 'bad
    * fall' | 'rushed' (a jump onto steep ground that turned an ankle) | 'warned'. Falls hurt whatever the cooldown.
    */
-  land({ fall, jumped, x, z }) {
-    const p = this.player, F = FALLS;
+  land({ fall: raw, jumped, x, z }) {
+    const p = this.player, F = FALLS, fall = Math.round(raw * 10) / 10;   // to the 10 cm: a 4.0 m ledge is a 4 m drop
     let result = 'none';
     if (fall > F.bad) {
       this.cooldown = TERRAIN_INJURY.cooldown;

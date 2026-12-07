@@ -81,19 +81,24 @@ function block(x, z, w, d, top, edge = false) {   // w × d footprint centred on
   player.colliders.push(new THREE.Box3(new THREE.Vector3(x - w / 2, lo, z - d / 2), new THREE.Vector3(x + w / 2, top, z + d / 2)));
   return { x, z, w, d, top };
 }
+// A flat landing pad in front of everything (the hillside slopes), so each drop is exactly its height.
+let padTop = -Infinity;
+for (let x = site.x - 2; x <= site.x + 21; x += 1) for (let z = site.z - 12; z <= site.z + 7; z += 1) padTop = Math.max(padTop, H(x, z));
+padTop += 0.05;
+block(site.x + 9.5, site.z - 2.5, 25, 19, padTop);
 const LEDGES = {};
-[2, 4, 8].forEach((h, i) => {   // drop off the north edge: the top is h above where a walker lands (~2 m past the edge)
+[2, 4, 8].forEach((h, i) => {   // drop off the north edge onto the pad: exactly h
   const x = site.x + i * 6, z = site.z;
-  LEDGES[h] = block(x, z, 3, 3, H(x, z - 3.5) + h, true);
+  LEDGES[h] = block(x, z, 3, 3, padTop + h, true);
 });
 const hopX = site.x + 18, hopZ = site.z;
-const HOP = [block(hopX, hopZ, 2.5, 2.5, H(hopX, hopZ + 3) + 1), block(hopX, hopZ - 4.5, 2.5, 2.5, H(hopX, hopZ + 3) + 1)];   // 1 m step, then a 2 m gap
+const HOP = [block(hopX, hopZ, 2.5, 2.5, padTop + 1), block(hopX, hopZ - 4.5, 2.5, 2.5, padTop + 1)];   // 1 m step, then a 2 m gap
 function dropTest(h) {   // on the ledge, 1 m back from its yellow edge, facing over it
   const l = LEDGES[h];
   player.position.set(l.x, l.top + 0.001, l.z - l.d / 2 + 1); player.velocity.set(0, 0, 0); player.yaw = 0; player.pitch = -0.35;
 }
 function rockHop() {   // 3 m short of the 1 m step, facing it
-  player.position.set(hopX, H(hopX, hopZ + 4.25), hopZ + 4.25); player.velocity.set(0, 0, 0); player.yaw = 0; player.pitch = -0.1;
+  player.position.set(hopX, padTop + 0.001, hopZ + 4.25); player.velocity.set(0, 0, 0); player.yaw = 0; player.pitch = -0.1;
 }
 G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 

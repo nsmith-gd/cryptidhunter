@@ -64,7 +64,7 @@ for (const h of [2, 4, 8]) {
   await page.screenshot({ path: `${out}/0${[2, 4, 8].indexOf(h) + 2}-after-${h}m.png` });
 }
 check('B 2 m: nothing', Math.abs(B[2].fall - 2) < 0.3 && B[2].result === 'none' && B[2].health === 0, B[2]);
-check('B 4 m: stumble, no health cost', B[4].fall > 2.5 && B[4].fall <= 4 && B[4].result === 'stumble' && B[4].health === 0, B[4]);
+check('B 4 m: stumble, no health cost', B[4].fall > 2.5 && B[4].fall < 4.05 && B[4].result === 'stumble' && B[4].health === 0, B[4]);
 check('B 8 m: bad fall, health cost, limp', Math.abs(B[8].fall - 8) < 0.3 && B[8].result === 'bad fall' && B[8].health >= 18 && B[8].limp > 0, B[8]);
 
 // C Rock hop: sprint at the 1 m step, jump; then sprint across the first rock and jump the 2 m gap.
@@ -74,7 +74,7 @@ const C = await drive(() => {
   P.limpFor = 0; P.stumbleFor = 0; P.stamina = 1; P.exhausted = false;
   K.add('KeyW'); K.add('ShiftLeft');
   const tapJump = () => { K.add('Space'); __sim(1); K.delete('Space'); };
-  let n = 0; while (P.position.z > r1.z + r1.d / 2 + 1.6 && n++ < 300) __sim(1);
+  let n = 0; while (P.position.z > r1.z + r1.d / 2 + 2.3 && n++ < 300) __sim(1);
   tapJump(); n = 0; while ((P.airborne || !P.grounded) && n++ < 120) __sim(1);
   const onStep = +(P.position.y - r1.top).toFixed(2);
   n = 0; while (P.position.z > r1.z - r1.d / 2 + 0.5 && n++ < 200) __sim(1);
@@ -91,8 +91,8 @@ const D = await drive(() => {
   const g = __game, P = g.player, K = g.input.keys;
   P.stamina = 0.03; K.add('Space'); __sim(1); K.delete('Space'); __sim(1);
   const denied = P.jumpDenied > 0 && !P.airborne;
-  const note = document.body.innerText.includes('too tired to jump');
   __game.sim.frame(0);
+  const note = document.body.innerText.includes('too tired to jump');
   return { denied, note };
 });
 await page.screenshot({ path: `${out}/06-too-tired.png` });
