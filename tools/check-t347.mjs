@@ -33,6 +33,8 @@ await page.addInitScript(() => {
 await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html`);
 await page.waitForFunction(() => window.__game?.gym343 && window.__game.levelFlow?.leadPlan);
 await page.waitForTimeout(1500);
+await page.mouse.click(150, 450);   // into the game: the pause screen goes, the view is the player's
+await page.waitForFunction(() => !!document.pointerLockElement && getComputedStyle(document.getElementById('overlay')).display === 'none', null, { timeout: 15000 }).catch(() => {});
 
 const A = await page.evaluate(() => { const g = __game, L = g.map.landmarks; return {
   groundKind: typeof g.map.groundKind, wired: g.clueTrails.groundKind === g.map.groundKind,
@@ -108,9 +110,9 @@ const brk = await page.evaluate(() => {
   const g = __game, H = g.map.heightAt, P = g.player, o = g.map.outcrops[0];
   if (!o) return null;
   const a = o.pts[0], b = o.pts[3], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz);
-  const x = a.x - dx / l * 7, z = a.z - dz / l * 7;   // 7 m back on the soil, looking along its line over the rock
-  P.position.set(x, H(x, z), z); P.velocity.set(0, 0, 0); P.yaw = Math.atan2(-dx, -dz); P.pitch = -0.3; g.sim.frame(1 / 60);
-  return { x: Math.round(x), z: Math.round(z) };
+  const x = a.x - dx / l * 9, z = a.z - dz / l * 9;   // 9 m back on the soil, looking along its line over the rock
+  P.position.set(x, H(x, z), z); P.velocity.set(0, 0, 0); P.yaw = Math.atan2(-dx, -dz); P.pitch = -0.35; g.sim.frame(1 / 60);
+  return { x: Math.round(x), z: Math.round(z), overlay: getComputedStyle(document.getElementById('overlay')).display };
 });
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/07-rock-break-route-on.png` });
