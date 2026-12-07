@@ -40,14 +40,8 @@ export function cliffFaceTexture(v = 0) {
     crack(4 + Math.floor(r() * 24), 0, 30 + Math.floor(r() * 34), 0, 1);
     
     crack(Math.floor(r() * 40), 10 + Math.floor(r() * 44), 10 + Math.floor(r() * 14), 1, 0);
-    // Lichen: pale grey-green rosettes and a rust-orange one (the focal detail).
-    for (let l = 0; l < (v === 2 ? 1 : 2); l++) {
-      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rad = 2 + Math.floor(r() * 2), orange = l === 0 && v !== 2;
-      for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
-        const d = x * x + y * y;
-        if (d <= rad * rad && r() < 0.8) px(cx + x, cy + y, orange ? (d <= 1 ? '#c8a868' : '#a07a48') : d <= 1 ? '#a3a878' : '#7a8a5e');
-      }
-    }
+    // (no lichen rosettes on the faces: on a 2 m tile any focal spot repeats in a grid; lichen and moss sit on the
+    // ledges and crest instead, as caps)
     // Grime at the foot of the tile: blocky 2-5 texel patches.
     for (let i = 0; i < 14; i++) {
       const x0 = Math.floor(r() * w), y0 = h - 2 - Math.floor(r() * 12), bw = 2 + Math.floor(r() * 4), bh = 2 + Math.floor(r() * 2);

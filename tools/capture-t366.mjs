@@ -23,14 +23,19 @@ await page.addInitScript(() => {
   Element.prototype.requestPointerLock = function () { locked = this; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange'))); };
   Document.prototype.exitPointerLock = function () { if (!locked) return; locked = null; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange'))); };
 });
-const shots = (process.env.SPOTS ?? 'ridgeGap,denGap,overlook').split(',');
+const shots = (process.env.SPOTS ?? 'ridgeGap,denGap,overlook,ridgeCliff,denCliff').split(',');
+// Capture-only views straight at the faces (injected into the gym's spots, so they work on any build):
+const EXTRA = {
+  ridgeCliff: { name: 'Middle ridge cliff, west of the gap', x: -64, z: 97, look: [-72, 80], pitch: 0.18 },
+  denCliff: { name: 'North cliffs, west of the den gap', x: -114, z: -203, look: [-121, -220], pitch: 0.2 },
+};
 for (const id of clip ? ['stream'] : shots) {
-  await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html?look=${id}`);
+  await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html${EXTRA[id] ? '' : `?look=${id}`}`);
   await page.waitForFunction(() => window.__game?.gym340 && document.querySelector('#og-ro b'));
   await page.waitForTimeout(1500);
   await page.click('#overlay');
   await page.waitForFunction(() => __game.input.locked);
-  await page.evaluate((id) => { const g = __game; if (!new URLSearchParams(location.search).get('look') || !g.gymLook) { g.gymTeleport(id === 'overlook' && g.gym340.SPOTS.overlook ? 'overlook' : id); } document.querySelector('#oro-gym').style.display = 'none'; }, id);
+  await page.evaluate(([id, extra]) => { const g = __game; if (extra) { g.gym340.SPOTS[id] = extra; g.gymTeleport(id); } else if (!new URLSearchParams(location.search).get('look') || !g.gymLook) { g.gymTeleport(id === 'overlook' && g.gym340.SPOTS.overlook ? 'overlook' : id); } document.querySelector('#oro-gym').style.display = 'none'; }, [id, EXTRA[id] ?? null]);
   await page.waitForTimeout(clip ? 9000 : 2500);
   if (!clip) await page.screenshot({ path: `${out}/${prefix}-${id}.png` });
 }
