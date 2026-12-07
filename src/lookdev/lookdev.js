@@ -105,6 +105,8 @@ const SUBJECTS = {
   'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
   apartment: async () => (await import('../apartment/apartmentLook.js')).buildSpareRoomCorner(),   // #303 the spare room's swatches, lit
   'oro-kit': async () => (await import('./oroKitSet.js')).buildOroKitSet(),   // #349 the Saguenay rock-and-woods kit for Oro-Medonte
+  'oro-trees': async () => (await import('./oroTreeSet.js')).buildOroTreeSet(),   // #363 the Oro-Medonte tree set
+  'oro-flora': async () => (await import('./oroFloraSet.js')).buildOroFloraSet(),   // #364 the meadow and ground cover
   // #360 the Sidehill Gouger: on its hillside (tilted so the short-legged side is uphill and it stands level), and on flat ground
   // #367 on a faceted moss / dry-grass / granite slope at 32 texels/m, under a starry night backdrop, the sodium lamp aimed at it
   gouger: async () => (await import('./gougerStage.js')).buildGougerStage({ hill: true }),
@@ -149,11 +151,17 @@ const PRESETS = {
   oro: { pos: [0, 3.2, 10.5], look: [0, 1.0, -3] },                  // #349 the Saguenay kit lineup
   'oro-boulder': { pos: [-20.5, 1.65, 1.6], look: [-24, 2.6, -4] }, // #349 the boulder with roots, at eye height
   'oro-stairs': { pos: [23.4, 1.65, 11], look: [24.4, 1.9, -2] },   // #349 the stone stairway from its foot
+  'oro-cliff': { pos: [-3, 2.2, -16], look: [-1, 4.6, -34], far: 160 },   // #366 the granite cliff band and loose rocks
+  'oro-trees': { pos: [0, 7.5, 58], look: [0, 8, 0], far: 200 },                       // #363 the tree lineup, a hiker for scale
+  'oro-trees-sky': { pos: [-6, 1.65, 26], look: [-6, 11, 0], far: 200 },             // #363 the lineup's silhouettes against the sky
+  'oro-trees-variants': { pos: [0, 26, -26], look: [0, 6, -88], far: 220 },          // #363 every variant, a column per species
+  'oro-flora': { pos: [0, 1.5, 9.5], look: [0, 0.8, -1.5], fov: 55 },                      // #364 every plant, a hiker for scale
+  'oro-flora-meadow': { pos: [-2.5, 1.65, -6.5], look: [-3, 0.4, -20] },              // #364 into the meadow along the print line
 };
 let camName = 'mid';
 function setCam(name) {
   const p = PRESETS[name]; if (!p) throw new Error(`unknown camera ${name}`);
-  camName = name; camera.fov = p.fov ?? LOOK.render.fov;
+  camName = name; camera.fov = p.fov ?? LOOK.render.fov; camera.far = p.far ?? 100;
   camera.position.set(...p.pos); camera.lookAt(...p.look); camera.updateProjectionMatrix();
   hud();
 }

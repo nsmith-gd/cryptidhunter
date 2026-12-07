@@ -36,6 +36,7 @@ export function describeClue(clue) {
     case 'scratch': return `Claw marks gouged ${clue.y.toFixed(1)} m up`;
     case 'hair': return clue.data?.bush ? 'Coarse, pale tan hair snagged on a low bush, knee high' : clue.data?.size > 1 ? 'Tuft of coarse, pale tan hair' : 'Tuft of coarse brown hair';
     case 'scuff': return 'Moss scraped off the bare rock, stone showing through: something crossed here';
+    case 'baitTaken': return 'Your bait is gone: the litter scraped back to soil, crumbs scattered, fresh prints leading off';
     case 'grazed': return 'A patch of grass pressed flat and cropped short: something stood here grazing';
     case 'branch': return `Branch snapped off ${clue.y.toFixed(1)} m up: something tall pushed through`;
     case 'scat': return `${(clue.data?.size ?? 1) >= 1.3 ? 'Large' : 'Small'} pile of droppings, still soft`;

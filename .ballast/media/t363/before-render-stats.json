@@ -1,0 +1,61 @@
+{
+ "stats": {
+  "car": {
+   "calls": 595,
+   "callsMedian": 595,
+   "triangles": 11721635,
+   "trianglesMedian": 11721635,
+   "kitDraws": 101
+  },
+  "climb": {
+   "calls": 1883,
+   "callsMedian": 1883,
+   "triangles": 11765573,
+   "trianglesMedian": 11765573,
+   "kitDraws": 101
+  },
+  "ridgeGap": {
+   "calls": 1622,
+   "callsMedian": 1622,
+   "triangles": 11748705,
+   "trianglesMedian": 11748705,
+   "kitDraws": 101
+  },
+  "denGap": {
+   "calls": 422,
+   "callsMedian": 417,
+   "triangles": 11649894,
+   "trianglesMedian": 11649414,
+   "kitDraws": 101
+  },
+  "meadow": {
+   "calls": 748,
+   "callsMedian": 744,
+   "triangles": 11748436,
+   "trianglesMedian": 11748052,
+   "kitDraws": 101
+  },
+  "stream": {
+   "calls": 111,
+   "callsMedian": 111,
+   "triangles": 11543927,
+   "trianglesMedian": 11543927,
+   "kitDraws": 101
+  },
+  "shore": {
+   "calls": 131,
+   "callsMedian": 131,
+   "triangles": 11650893,
+   "trianglesMedian": 11650893,
+   "kitDraws": 101
+  },
+  "overlook": {
+   "calls": 138,
+   "callsMedian": 138,
+   "triangles": 11714342,
+   "trianglesMedian": 11714342,
+   "kitDraws": 101
+  }
+ },
+ "errors": []
+}

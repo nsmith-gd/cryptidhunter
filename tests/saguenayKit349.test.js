@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { sliceColliders, COLLIDER } from '../src/art/saguenayKit.js';
 
-const STEP = 0.36;   // player.js stepHeight
+const STEP = 0.42;   // player.js stepHeight (#357)
 function rock(size = 2.4) {
   const g = new THREE.IcosahedronGeometry(size / 2, 1);   // a faceted round boulder, centre at y = size/2 * 0.8
   g.scale(1.2, 0.8, 1);

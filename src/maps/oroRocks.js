@@ -79,28 +79,42 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     const len = polylineLength(trail), stepArcs = [];
     const hwAt = (s) => cfg.halfWidth[0] + (cfg.halfWidth[1] - cfg.halfWidth[0]) * (0.5 + 0.5 * Math.sin(s / 23 + ti * 2));
     const gradeAt = (s) => { const a = pointAtArc(trail, Math.max(0, s - 1.5)), b = pointAtArc(trail, Math.min(len, s + 1.5)); return (heightAt(b.x, b.z) - heightAt(a.x, a.z)) / 3; };
-    // Steps: walk the trail; on each climb lay blocks d long so each rises about stepRise.
-    let s = 4, prevTop = null;
+    // Steps: walk the trail; on each climb lay blocks d long so each rises about stepRise. #357 A run is planned first and
+    // laid when it ends, after a backward pass so neighbours differ by at most stepMaxRise either way.
+    let s = 4, prevTop = null, run = [];
+    const layRun = () => {
+      for (let i = run.length - 2; i >= 0; i--) run[i].top = Math.min(run[i].top, run[i + 1].top + cfg.stepMaxRise);
+      for (const st of run) {
+        const thick = st.top - st.low + 0.3, dims = [st.hw * 2, thick, st.d * 1.02];
+        kit.add('stepStone:0', st.c.x, st.top - thick, st.c.z, st.rot, dims);
+        const boxes = kit.collidersFor('stepStone:0', st.c.x, st.top - thick, st.c.z, st.rot, dims, null, cfg.stepCollider);
+        for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
+        steps.push({ trail: ti, s: st.s + st.d / 2, x: st.c.x, z: st.c.z, top: st.top, d: st.d, grade: st.g });
+        stepArcs.push([st.s, st.s + st.d]);
+        stats.steps++;
+      }
+      run = [];
+    };
     while (s < len - 2) {
       const p = pointAtArc(trail, s), g = gradeAt(s);
-      if (Math.abs(g) < cfg.stepGrade || keepOut(p.x, p.z, 2)) { s += 0.5; prevTop = null; continue; }
+      if (Math.abs(g) < cfg.stepGrade || keepOut(p.x, p.z, 2)) { s += 0.5; prevTop = null; layRun(); continue; }
       const d = Math.max(0.8, Math.min(2.2, cfg.stepRise / Math.abs(g))), hw = hwAt(s) + 0.2;
       const c = pointAtArc(trail, s + d / 2);
-      let top = -Infinity, low = Infinity;
+      let top = -Infinity, low = Infinity, near = Infinity, far = Infinity;
       for (const t of [0, 0.5, 1]) for (const w of [-1, 0, 1]) {
         const q = pointAtArc(trail, s + d * t), x = q.x - q.dz * w * hw, z = q.z + q.dx * w * hw, h = heightAt(x, z);
         top = Math.max(top, h); low = Math.min(low, h);
+        if (t === 0) near = Math.min(near, h); if (t === 1) far = Math.min(far, h);
       }
       top += 0.03;
       if (prevTop !== null) top = Math.max(prevTop - cfg.stepMaxRise, Math.min(prevTop + cfg.stepMaxRise, top));
-      const thick = top - low + 0.3, rot = Math.atan2(c.dx, c.dz);
-      kit.add('stepStone:0', c.x, top - thick, c.z, rot, [hw * 2, thick, d * 1.02]);
-      const boxes = kit.collidersFor('stepStone:0', c.x, top - thick, c.z, rot, [hw * 2, thick, d * 1.02], null, cfg.stepCollider);
-      for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
-      steps.push({ trail: ti, s: s + d / 2, x: c.x, z: c.z, top, d, grade: g });
-      stepArcs.push([s, s + d]);
-      prevTop = top; s += d; stats.steps++;
+      // #357 Never a riser taller than a step from the ground at its lower edge (a first step, or the downhill side of a
+      // step cut across a side slope): the uphill side then sits under the soil, which you walk on anyway.
+      top = Math.min(top, (g > 0 ? near : far) + cfg.stepMaxRise);
+      run.push({ s, d, hw, c, top, low, g, rot: Math.atan2(c.dx, c.dz) });
+      prevTop = top; s += d;
     }
+    layRun();
     const inSteps = (s0) => stepArcs.some(([a, b]) => s0 > a - 0.6 && s0 < b + 0.6);
     // Slabs: every ~1.3 m, sometimes two abreast, sometimes a gap of packed dirt; tilted to the trail's grade.
     for (let s0 = 3; s0 < len - 1; s0 += cfg.slabEvery * R(0.85, 1.2)) {
