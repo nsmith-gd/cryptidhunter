@@ -467,7 +467,7 @@ export class ForestKit {
 
 // --- geometry helpers --------------------------------------------------------------------
 
-function prep(g) {
+export function prep(g) {
   const out = g.index ? g.toNonIndexed() : g;
   if (!out.attributes.normal) out.computeVertexNormals();
   if (!out.attributes.uv) out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2));
@@ -475,12 +475,12 @@ function prep(g) {
   return out;
 }
 
-function xform(g, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}) {
+export function xform(g, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}) {
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)));
   return g;
 }
 
-function scaleUV(g, su, sv) {
+export function scaleUV(g, su, sv) {
   const uv = g.attributes.uv;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * su, uv.getY(k) * sv);
 }
@@ -495,7 +495,7 @@ function hashed(r) {
   };
 }
 
-function jitterVerts(g, amt, r) {
+export function jitterVerts(g, amt, r) {
   const pos = g.attributes.position, h = hashed(r);
   for (let k = 0; k < pos.count; k++) {
     const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
@@ -519,7 +519,7 @@ function jitterRim(g, th, droop, r) {
 }
 
 // Planar UVs by dominant normal axis so textures don't smear on lumpy rocks.
-function boxUV(g, scale) {
+export function boxUV(g, scale) {
   const ng = g.index ? g.toNonIndexed() : g;
   if (ng !== g) { g.copy(ng); }
   g.computeVertexNormals();
@@ -538,7 +538,7 @@ function boxUV(g, scale) {
 }
 
 // Copy of the upward-facing triangles, puffed out a little: a moss cap.
-function topFaces(g, minNy, puff) {
+export function topFaces(g, minNy, puff) {
   const src = g.index ? g.toNonIndexed() : g;
   const pos = src.attributes.position, uv = src.attributes.uv;
   const p = [], u = [];

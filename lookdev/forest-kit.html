@@ -11,10 +11,12 @@
   </style>
 </head>
 <body>
-  <div id="label">Pine Hollow forest kit · drag to orbit · ?light=night|dusk</div>
+  <div id="label">Pine Hollow forest kit · drag to orbit · ?light=night|dusk · ?set=oro: the Oro-Medonte (Saguenay) rock kit</div>
   <script type="module">
     // Lineup of every forest-kit variant on a patch of floor, rendered with the game's pixel
     // upscale. Run with the dev server: npx vite, then open /lookdev/forest-kit.html
+    // #349 ?set=oro: the Saguenay rock-and-woods kit lives in the look-dev scene (look kit light rig and post).
+    if (new URLSearchParams(location.search).get('set') === 'oro') location.replace('/lookdev.html?subject=oro-kit&cam=oro');
     import * as THREE from 'three';
     import { ForestKit } from '/src/art/forestKit.js';
 

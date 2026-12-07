@@ -29,6 +29,7 @@ export const MENU_ITEMS = {
     // #336 Level 2 greybox, and its slope gym (pending: shown greyed until gyms/oro-medonte.html is in the build)
     { id: 'gym-level2', href: 'index.html?map=oromedonte&dev', label: 'Level 2 · Oro-Medonte (greybox)', sub: 'the daylight hill loop from the parked car: find signs of the Sidehill Gouger, back before dusk' },
     { id: 'gym-oro-slope', href: 'gyms/oro-medonte.html', label: 'Oro-Medonte slope gym', sub: 'the Level 2 slopes on their own: steep ground, footing and sprains', pending: true },
+    { id: 'lookdev-oro-kit', href: 'lookdev.html?subject=oro-kit&cam=oro', label: 'Oro-Medonte rock kit (look-dev)', sub: 'the Saguenay boulders, stone slabs, roots, moss, ferns and birch side by side · keys 8/9: the boulder with roots, the stone stairway · C colliders' },
     { id: 'gym-outdoor', href: './?outdoor', label: 'Outdoor prototype', sub: 'the older Pine Hollow night hunt (Bigfoot) and its shop' },
   ],
 };
