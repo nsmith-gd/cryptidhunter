@@ -32,7 +32,7 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), lookMaterial({ col
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 0.4), lookMaterial({ color: NIGHT ? '#30303e' : P.concreteCold.hex }));
 wall.position.set(0, 2.5, -4.2); wall.receiveShadow = true; scene.add(wall);
-let lamp = null;
+let lamp = null, cone = null, lampRig = null;   // #367 the lamp's parts, so a subject can move the lamp over itself
 const setPieces = [];   // #303 hidden for subjects that bring their own set
 {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 8), lookMaterial({ kind: 'metal', color: P.umberShadow.hex }));
@@ -44,11 +44,12 @@ const setPieces = [];   // #303 hidden for subjects that bring their own set
   lamp.shadow.mapSize.set(2048, 2048);   // #232: hard, stair-stepped creature shadow
   // #234 (look critic: the cone read pink-white): colour-matched to the sodium light, #c89a20 at 0.16 at the
   // throat stepping to #8a6010 and out to nothing in hard bands.
-  const cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, opacity: 0.16, length: 3.2, radiusTop: 0.12, radiusBottom: 1.3 }, 5);
+  cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, opacity: 0.16, length: 3.2, radiusTop: 0.12, radiusBottom: 1.3 }, 5);
   cone.position.set(-2.0, 3.2, -1.6); scene.add(cone);
   const shaft = lightVolume({ color: P.moonShaft.hex, length: 7, radiusTop: 0.5, radiusBottom: 0.5, opacity: 0.12, sides: 4 });
   shaft.position.set(3.2, 6.2, -2.2); shaft.rotation.z = 0.45; scene.add(shaft);
   setPieces.push(pole, arm, bulb, lamp, cone, shaft, wall);
+  lampRig = [pole, arm, bulb, lamp, cone];
 }
 
 // ---- probes: grey ball (18% grey, rough) and chrome ball ----
@@ -105,16 +106,9 @@ const SUBJECTS = {
   apartment: async () => (await import('../apartment/apartmentLook.js')).buildSpareRoomCorner(),   // #303 the spare room's swatches, lit
   'oro-kit': async () => (await import('./oroKitSet.js')).buildOroKitSet(),   // #349 the Saguenay rock-and-woods kit for Oro-Medonte
   // #360 the Sidehill Gouger: on its hillside (tilted so the short-legged side is uphill and it stands level), and on flat ground
-  gouger: async () => {
-    const { buildGougerModel } = await import('../cryptids/gougerModel.js'); const { PROFILES } = await import('../cryptids/profiles.js');
-    const m = buildGougerModel(PROFILES.gouger), hill = new THREE.Group();
-    const slope = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 1.9), lookMaterial({ color: LOOK.palette.umberShadow.hex }));
-    slope.position.y = -0.15; slope.name = 'gouger-hillside';
-    hill.add(m, slope); hill.rotation.z = m.userData.roll ?? 0;   // undo the lean: the ground tilts instead of the beast
-    hill.position.y = 0.05;   // the hillside sinks into the floor so the beast stays in the close frame
-    return hill;
-  },
-  'gouger-flat': async () => { const { buildGougerModel } = await import('../cryptids/gougerModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildGougerModel(PROFILES.gouger); },
+  // #367 on a faceted moss / dry-grass / granite slope at 32 texels/m, under a starry night backdrop, the sodium lamp aimed at it
+  gouger: async () => (await import('./gougerStage.js')).buildGougerStage({ hill: true }),
+  'gouger-flat': async () => (await import('./gougerStage.js')).buildGougerStage({ hill: false }),
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);
@@ -128,7 +122,6 @@ async function setSubject(name) {
   if (subject) {
     // #349 a still set (a whole area laid out in world space) neither turns nor spins; it may bring its own lighting
     if (subject.userData.still) { turntable.rotation.y = 0; spin = false; } else subject.rotation.y += Math.PI;   // models face -Z; turn them to face the cameras at angle 0
-    teardown = subject.userData.setup?.({ scene, rig, post }) ?? null;
     subject.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); turntable.add(subject);
   }
   // #303 A subject that brings its own lights (a room) hides the set's lamp, cone, moon shaft, wall and probes.
@@ -138,6 +131,8 @@ async function setSubject(name) {
   rig.key.intensity = own ? 0 : LOOK.light.key.intensity;   // a room is lit by its own practicals and the sky's violet fill
   if (own) probes.visible = false; else probes.visible = !NIGHT;
   probes.position.x = subject ? 1.6 : 0;   // probes step aside when a subject is on the turntable
+  // #367 setup runs after the set is shown, so a subject can restage it (hide the wall, aim the lamp) and undo that in its teardown
+  if (subject) teardown = subject.userData.setup?.({ scene, rig, post, set: { wall, floor, chart, probes, lamp, cone, lampRig, NIGHT } }) ?? null;
   hud();
 }
 

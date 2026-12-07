@@ -1,49 +1,53 @@
 import * as THREE from 'three';
-import { capsule, ellipsoid, roundBox, surfaceNets, facetUV } from '../art/sdfMesh.js';
+import { capsule, ellipsoid, surfaceNets, facetUV } from '../art/sdfMesh.js';
 import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
 import { buildQuadruped } from './species.js';
 
-// Sidehill Gouger (#360, art round 1): one sculpted, low-poly skinned body with pixel textures, on the shared
-// species framework (it replaces the quadruped greybox; the profile's legs, height and length still size it).
+// Sidehill Gouger: one sculpted, low-poly skinned body with pixel textures, on the shared species framework (it
+// replaces the quadruped greybox; the profile's legs still set the lopsided stance).
 //
-// The Yankee folklore grazer whose legs are shorter on one side, so it can only circle a hill one way. Taken from
-// the references: a heavy barrel-bodied grazer the size of a pony (back 1.1 m, nose to rump 1.5 m), high withers
-// and a low-slung belly, a long boar-and-horse head carried low as it grazes, small hooked horns over a heavy brow,
-// short tusks, a stiff dark bristle mane from the poll down the spine, a long tail ending in a tuft, buff fur that
-// is darker along the back and paler on the belly and muzzle (its shed tufts are the pale hair clue), cloven
-// hooves (the lopsided pair of cloven prints), and amber eyeshine. The uphill legs (its left) are a third shorter,
-// so on level ground it leans hard into a slope that isn't there, and on a hillside it stands level.
+// #360 (round 1): the Yankee folklore grazer whose legs are shorter on one side, so it can only circle a hill one
+// way. A heavy barrel-bodied beast the size of a pony (back 1.1 m, nose to rump 1.5 m), high withers, a long boar
+// head carried low as it grazes, a stiff dark bristle mane from the poll to the rump, cloven hooves (its lopsided
+// cloven prints), amber eyeshine.
+// #367 (round 2, look critic): fur repainted as strand clumps that run down the flanks and back along the spine; a
+// carved face: a heavy brow 3 cm proud of the eyes over sockets painted #5a3a2a, a broad wrinkled snout plate in
+// #d0b098 / #c8a888 with 2-texel nostril slits, a downturned lip line with teeth showing, ivory tusks and horns that
+// curl forward; legs 1.6x thicker with 8-sided bevelled forearms and gaskins, broad split hooves 15 cm across;
+// the short (left, uphill) legs 35% shorter with a lower, more bent knee; a heavier tail tuft; value carved into
+// the hide (lit top planes, shadowed undersides).
 //
 // Forward is -Z (the framework's heading: mesh.rotation.y = agent.heading); built facing +Z and turned inside.
 // The creature's left is the short side. Units are metres; the origin is on the ground under its middle.
 // animate(dt, speed m/s, state): a walk, a trot and a rocking flee gallop, the head down to graze (feed, roam
-// pauses), the head up and ears forward to listen (observe, stalk, investigate), and the huff-and-stamp display.
+// pauses), the head up to listen (observe, stalk, investigate), and the huff-and-stamp display.
 
 const CELL = 0.019;
-const TRACK = 0.25;   // half the distance between the left and right feet (the legs splay out a little)
+const SOLE = 0.098;          // the hoof sole sits this far below the hand / foot joint
+const SHORT = 0.6;           // the short legs' lower segments at most this fraction of the long ones (35% shorter overall)
 
 // ---- skeleton ---------------------------------------------------------------------------------
-// Built facing +Z: the creature's LEFT is +X (facing +Z with +Y up, the right hand is -X).
-function rig(k) {   // k: the short legs' length as a fraction of the long ones
+// Built facing +Z: the creature's LEFT is +X.
+function rig(k) {   // k: the short legs' lower-segment length as a fraction of the long ones
   return [
     ['hips', null, [0, 0.76, -0.42]],
     ['spine', 'hips', [0, 0.05, 0.28]],
     ['chest', 'spine', [0, 0.03, 0.3]],
     ['neck', 'chest', [0, 0.05, 0.2]],
     ['head', 'neck', [0, -0.06, 0.22]],
-    ['jaw', 'head', [0, -0.08, 0.04]],
+    ['jaw', 'head', [0, -0.085, 0.05]],
     ['tail1', 'hips', [0, 0.04, -0.2]],
     ['tail2', 'tail1', [0, -0.15, -0.15]],
     ['tail3', 'tail2', [0, -0.2, -0.06]],
     ...['L', 'R'].flatMap((side) => {
-      const s = side === 'L' ? 1 : -1, f = side === 'L' ? k : 1;
+      const s = side === 'L' ? 1 : -1, f = side === 'L' ? k : 1, b = side === 'L' ? 1 : 0;   // b: the short legs crouch, knees out of line
       return [
         [`upperArm${side}`, 'chest', [s * 0.15, -0.14, 0.04]],
-        [`forearm${side}`, `upperArm${side}`, [s * 0.03, -0.25 * f, -0.03]],
-        [`hand${side}`, `forearm${side}`, [s * 0.05, -0.33 * f, 0.03]],
+        [`forearm${side}`, `upperArm${side}`, [s * 0.03, -0.25 * f, -0.03 + 0.07 * b]],
+        [`hand${side}`, `forearm${side}`, [s * 0.05, -0.33 * f, 0.03 - 0.07 * b]],
         [`thigh${side}`, 'hips', [s * 0.15, -0.06, 0.02]],
-        [`shin${side}`, `thigh${side}`, [s * 0.03, -0.24 * f, 0.09]],
-        [`ankle${side}`, `shin${side}`, [s * 0.03, -0.22 * f, -0.11]],
+        [`shin${side}`, `thigh${side}`, [s * 0.03, -0.24 * f, 0.09 + 0.05 * b]],
+        [`ankle${side}`, `shin${side}`, [s * 0.03, -0.22 * f, -0.11 - 0.05 * b]],
         [`foot${side}`, `ankle${side}`, [s * 0.02, -0.12 * f, 0.03]],
       ];
     }),
@@ -56,73 +60,97 @@ function jointPositions(RIG) {
 }
 const add = (p, d) => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
 
+/** An 8-sided bevelled limb from a to b (radius ra to rb): flat facets that catch a highlight, as the bible's trunks. */
+function octLimb(a, b, ra, rb) {
+  const ba = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...ba), n = ba.map((v) => v / L);
+  let e1 = [n[1] * 1 - n[2] * 0, n[2] * 0 - n[0] * 1, 0];   // n x z
+  const l1 = Math.hypot(...e1) || 1; e1 = e1.map((v) => v / l1);
+  const e2 = [n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]];
+  return (x, y, z) => {
+    const p = [x - a[0], y - a[1], z - a[2]], h = p[0] * n[0] + p[1] * n[1] + p[2] * n[2];
+    const r = ra + (rb - ra) * Math.min(1, Math.max(0, h / L));
+    const q = [p[0] - n[0] * h, p[1] - n[1] * h, p[2] - n[2] * h];
+    const u = Math.abs(q[0] * e1[0] + q[1] * e1[1] + q[2] * e1[2]), v = Math.abs(q[0] * e2[0] + q[1] * e2[1] + q[2] * e2[2]);
+    const dc = Math.max(u, v, (u + v) * 0.7071) - r, da = Math.max(-h, h - L);
+    return Math.hypot(Math.max(dc, 0), Math.max(da, 0)) + Math.min(Math.max(dc, da), 0);
+  };
+}
+
 // ---- the sculpt -------------------------------------------------------------------------------
 function sculpt(J) {
   const parts = [], hooves = [];
   const E = (bone, c, r, k = 0.05) => parts.push({ bone, f: ellipsoid(c, r), k, c, R: Math.max(...r) });
-  const C = (bone, a, b, ra, rb, k = 0.04) => parts.push({ bone, f: capsule(a, b, ra, rb), k,
-    c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], R: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + Math.max(ra, rb) });
+  const seg = (bone, a, b, ra, rb, k, f) => parts.push({ bone, f, k,
+    c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], R: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + Math.max(ra, rb) * 1.1 });
+  const C = (bone, a, b, ra, rb, k = 0.04) => seg(bone, a, b, ra, rb, k, capsule(a, b, ra, rb));
+  const O = (bone, a, b, ra, rb, k = 0.03) => seg(bone, a, b, ra, rb, k, octLimb(a, b, ra, rb));
   const H = J.head, Jw = J.jaw;
-  // Torso: a deep barrel, high withers over the shoulders, a sagging belly, square haunches.
+  // Torso: a deep barrel, high withers over the shoulders, a sagging belly, square haunches, muscle masses.
   E('spine', add(J.spine, [0, -0.07, 0]), [0.24, 0.23, 0.36], 0.08);
   E('spine', add(J.spine, [0, -0.17, 0.02]), [0.2, 0.12, 0.26], 0.07);             // the belly hangs
   E('chest', add(J.chest, [0, -0.08, 0.02]), [0.22, 0.26, 0.24], 0.08);            // deep chest
   E('chest', add(J.chest, [0, 0.06, -0.04]), [0.15, 0.1, 0.22], 0.07);             // withers hump
   E('hips', add(J.hips, [0, -0.03, 0.02]), [0.22, 0.21, 0.22], 0.08);               // rump
   E('hips', add(J.hips, [0, 0.05, -0.03]), [0.12, 0.06, 0.14], 0.06);              // croup
-  E('chest', add(J.chest, [0, -0.2, 0.17]), [0.11, 0.1, 0.08], 0.06);              // brisket
+  E('chest', add(J.chest, [0, -0.2, 0.17]), [0.12, 0.11, 0.09], 0.06);             // brisket
   for (const side of ['L', 'R']) {
-    const s = side === 'L' ? 1 : -1;
-    // Shoulder and haunch muscle, then the legs: thick forearm and gaskin, knobbed knee and hock, a short pastern.
-    E(`upperArm${side}`, add(J[`upperArm${side}`], [0, -0.05, 0.03]), [0.095, 0.17, 0.12], 0.06);
-    C(`upperArm${side}`, J[`upperArm${side}`], J[`forearm${side}`], 0.08, 0.058, 0.05);
-    E(`forearm${side}`, J[`forearm${side}`], [0.042, 0.045, 0.045], 0.03);                         // knee
-    C(`forearm${side}`, J[`forearm${side}`], J[`hand${side}`], 0.052, 0.036, 0.03);
-    E(`thigh${side}`, add(J[`thigh${side}`], [0, -0.08, -0.01]), [0.11, 0.18, 0.14], 0.06);      // haunch
-    C(`thigh${side}`, J[`thigh${side}`], J[`shin${side}`], 0.085, 0.062, 0.05);
-    C(`shin${side}`, J[`shin${side}`], J[`ankle${side}`], 0.058, 0.038, 0.03);
-    E(`ankle${side}`, add(J[`ankle${side}`], [0, 0.01, -0.02]), [0.035, 0.04, 0.04], 0.025);      // hock
-    C(`ankle${side}`, J[`ankle${side}`], J[`foot${side}`], 0.038, 0.034, 0.025);
-    // Cloven hooves: two toes splayed a little, the pastern dropping into them.
-    for (const [bone, tip] of [[`hand${side}`, J[`hand${side}`]], [`foot${side}`, J[`foot${side}`]]]) {
-      C(bone, tip, add(tip, [0, -0.04, 0.015]), 0.032, 0.035, 0.025);
+    const s = side === 'L' ? 1 : -1, j = (n) => J[`${n}${side}`];
+    // Shoulder blade and triceps, haunch and gaskin: big masses that take a lit top and a shadowed underside.
+    E('chest', add(J.chest, [s * 0.17, 0.0, 0.02]), [0.07, 0.16, 0.13], 0.05);                     // shoulder blade
+    E(`upperArm${side}`, add(j('upperArm'), [0, -0.06, 0.02]), [0.12, 0.19, 0.15], 0.06);           // the arm mass
+    E(`upperArm${side}`, add(j('upperArm'), [0, -0.1, -0.07]), [0.09, 0.11, 0.08], 0.05);           // triceps
+    O(`upperArm${side}`, j('upperArm'), j('forearm'), 0.11, 0.085, 0.05);
+    E(`forearm${side}`, j('forearm'), [0.075, 0.07, 0.075], 0.03);                                     // thick knee
+    O(`forearm${side}`, j('forearm'), j('hand'), 0.085, 0.06, 0.03);                                    // 8-sided forearm
+    E(`thigh${side}`, add(j('thigh'), [0, -0.08, -0.01]), [0.13, 0.2, 0.16], 0.06);                  // haunch
+    O(`thigh${side}`, j('thigh'), j('shin'), 0.12, 0.09, 0.05);                                         // gaskin
+    O(`shin${side}`, j('shin'), j('ankle'), 0.09, 0.06, 0.03);
+    E(`ankle${side}`, add(j('ankle'), [0, 0.01, -0.025]), [0.06, 0.065, 0.065], 0.025);              // hock
+    O(`ankle${side}`, j('ankle'), j('foot'), 0.06, 0.055, 0.025);
+    // Broad split hooves: a heavy pastern into two big toes, 15 cm across, and a dewclaw spur behind.
+    for (const [bone, tip] of [[`hand${side}`, j('hand')], [`foot${side}`, j('foot')]]) {
+      C(bone, tip, add(tip, [0, -0.045, 0.02]), 0.06, 0.062, 0.03);
       for (const t of [-1, 1]) {
-        const a = add(tip, [t * 0.02, -0.055, 0.02]), b = add(tip, [t * 0.026, -tip[1] + 0.022, 0.07]);   // toe tips on the ground under the joint
-        b[1] = tip[1] - Math.min(tip[1] - 0.022, 0.09);
-        C(bone, a, b, 0.026, 0.019, 0.014);
-        hooves.push(a, b);
+        const c = add(tip, [t * 0.038, -SOLE + 0.03, 0.045]);
+        E(bone, c, [0.036, 0.03, 0.064], 0.012);
+        hooves.push(c);
       }
-      E(bone, add(tip, [0, -0.02, -0.04]), [0.016, 0.016, 0.02], 0.012);   // the dewclaw behind
+      E(bone, add(tip, [0, -0.03, -0.05]), [0.022, 0.02, 0.026], 0.012);
+      hooves.push(add(tip, [0, -0.03, -0.05]));
     }
   }
   // Neck: thick, carried forward and down, a heavy dewlap under the throat.
   C('neck', add(J.chest, [0, 0.03, 0.06]), add(H, [0, 0.01, -0.06]), 0.2, 0.11, 0.07);
   E('neck', add(J.neck, [0, -0.11, 0.0]), [0.06, 0.07, 0.1], 0.05);
-  // Head: a broad cranium under a heavy brow, a long boar-and-horse muzzle ending in a flat disc of a snout.
+  // Head: a broad cranium, a long boar muzzle with a flat top plate, a snout disc, a heavy brow over deep sockets.
   E('head', add(H, [0, 0.03, -0.02]), [0.1, 0.095, 0.11], 0.04);
-  C('head', add(H, [0, -0.005, 0.05]), add(H, [0, -0.05, 0.25]), 0.085, 0.066, 0.04);
-  E('head', add(H, [0, -0.048, 0.285]), [0.07, 0.058, 0.032], 0.025);                 // the snout disc
+  C('head', add(H, [0, -0.01, 0.05]), add(H, [0, -0.04, 0.25]), 0.09, 0.074, 0.04);
+  E('head', add(H, [0, 0.0, 0.18]), [0.078, 0.04, 0.12], 0.03);                       // the broad snout plate
+  E('head', add(H, [0, -0.04, 0.3]), [0.076, 0.062, 0.03], 0.025);                    // the snout disc
   for (const s of [-1, 1]) {
-    C('head', add(H, [s * 0.068, 0.074, 0.03]), add(H, [s * 0.018, 0.064, 0.11]), 0.026, 0.02, 0.02);   // brow ridge, angled down to the middle
-    E('head', add(H, [s * 0.06, -0.02, 0.05]), [0.04, 0.046, 0.06], 0.03);           // cheeks
+    C('head', add(H, [s * 0.095, 0.07, 0.06]), add(H, [s * 0.012, 0.06, 0.118]), 0.036, 0.03, 0.02);   // brow ridge, 3 cm proud of the eye
+    E('head', add(H, [s * 0.066, -0.03, 0.06]), [0.045, 0.05, 0.065], 0.03);          // cheeks
     C('head', add(H, [s * 0.065, 0.08, -0.06]), add(H, [s * 0.13, 0.13, -0.14]), 0.032, 0.008, 0.02);    // ears swept back
   }
-  C('jaw', add(Jw, [0, 0.0, -0.02]), add(Jw, [0, -0.012, 0.19]), 0.05, 0.034, 0.03);
-  E('jaw', add(Jw, [0, -0.04, 0.02]), [0.05, 0.035, 0.06], 0.03);                    // the jowl
-  // Tail: a thick root tapering to a whip (the tuft is cards, added on the bone).
-  C('tail1', add(J.tail1, [0, 0.02, 0.06]), J.tail2, 0.05, 0.032, 0.04);
-  C('tail2', J.tail2, J.tail3, 0.032, 0.02, 0.025);
-  C('tail3', J.tail3, add(J.tail3, [0, -0.1, 0.0]), 0.02, 0.012, 0.015);
-  // Carved: deep eye sockets under the brow, nostrils in the snout disc, the mouth line, the inside of the ears.
+  C('jaw', add(Jw, [0, 0.0, -0.03]), add(Jw, [0, -0.012, 0.2]), 0.058, 0.04, 0.03);
+  E('jaw', add(Jw, [0, -0.045, 0.02]), [0.055, 0.04, 0.065], 0.03);                   // the jowl
+  // Tail: a thick root tapering, then a heavier club the tuft grows from.
+  C('tail1', add(J.tail1, [0, 0.02, 0.06]), J.tail2, 0.05, 0.034, 0.04);
+  C('tail2', J.tail2, J.tail3, 0.034, 0.026, 0.025);
+  C('tail3', J.tail3, add(J.tail3, [0, -0.12, 0.0]), 0.03, 0.036, 0.015);
+  // Carved: deep sockets under the brow, nostril slits, a downturned mouth line, the inside of the ears.
   const carve = [];
   const sph = (c, r) => (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) - r;
+  const lips = [];
   for (const s of [-1, 1]) {
-    carve.push([sph(add(H, [s * 0.062, 0.035, 0.085]), 0.024), 0.01]);
-    carve.push([sph(add(H, [s * 0.022, -0.045, 0.318]), 0.013), 0.006]);
+    carve.push([sph(add(H, [s * 0.062, 0.035, 0.09]), 0.027), 0.01]);
+    carve.push([capsule(add(H, [s * 0.016, -0.026, 0.33]), add(H, [s * 0.04, -0.045, 0.322]), 0.007, 0.006), 0.004]);
+    const front = add(H, [s * 0.01, -0.082, 0.3]), corner = add(H, [s * 0.082, -0.112, 0.07]);   // the lip line falls to the corners
+    carve.push([capsule(front, corner, 0.011, 0.014), 0.006]);
+    lips.push([front, corner]);
     carve.push([capsule(add(H, [s * 0.075, 0.09, -0.07]), add(H, [s * 0.125, 0.13, -0.13]), 0.016, 0.004), 0.006]);
   }
-  carve.push([roundBox(add(H, [0, -0.083, 0.17]), [0.075, 0.005, 0.11], 0.003), 0.008]);
-  return { parts, carve, hooves, sdf: fieldOf(parts, carve) };
+  return { parts, carve, hooves, lips, sdf: fieldOf(parts, carve) };
 }
 
 function fieldOf(parts, carve) {
@@ -151,11 +179,13 @@ function skin(geo, parts, names) {
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     acc.fill(0);
-    parts.forEach((p, k) => {
-      if (Math.hypot(x - p.c[0], y - p.c[1], z - p.c[2]) - p.R > 0.18) return;
-      const d = Math.max(0, p.f(x, y, z)) + 0.008;
-      acc[idx[k]] += 1 / (d * d * d * d);
-    });
+    for (let far = 0.18, tries = 0; tries < 2 && !acc.some((v) => v > 0); tries++, far = Infinity) {   // a stray vertex falls back to every shape
+      parts.forEach((p, k) => {
+        if (Math.hypot(x - p.c[0], y - p.c[1], z - p.c[2]) - p.R > far) return;
+        const d = Math.max(0, p.f(x, y, z)) + 0.008;
+        acc[idx[k]] += 1 / (d * d * d * d);
+      });
+    }
     const top = [...acc.keys()].filter((j) => acc[j] > 0).sort((a, b) => acc[b] - acc[a]).slice(0, 4);
     let tot = 0; for (const j of top) tot += acc[j];
     top.forEach((j, k) => { si[i * 4 + k] = j; sw[i * 4 + k] = acc[j] / tot; });
@@ -164,8 +194,8 @@ function skin(geo, parts, names) {
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
 }
 
-// ---- baked shading: ambient occlusion from the sculpt, a dark back, darker legs toward the hooves ----
-function shade(geo, sdf, J) {
+// ---- baked shading: occlusion from the sculpt, then value carving: lit top planes, shadowed undersides ----
+function shade(geo, sdf) {
   const pos = geo.attributes.position, n = pos.count, col = new Float32Array(n * 3);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), nm = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   for (let t = 0; t < n; t += 3) {
@@ -175,102 +205,159 @@ function shade(geo, sdf, J) {
       const p = [a, b, c][k];
       let occ = 0;
       for (const [h, w] of [[0.02, 0.5], [0.045, 0.3], [0.09, 0.2]]) { const d = sdf(p.x + nm.x * h, p.y + nm.y * h, p.z + nm.z * h); occ += Math.max(0, (h - d) / h) * w; }
-      const ao = Math.max(0.32, 1 - occ * 1.2);
-      const dorsal = p.y > 0.8 && nm.y > 0.2 ? 0.85 : 1;                       // the dark saddle along the back
-      const legs = p.y < 0.45 ? 0.7 + 0.3 * (p.y / 0.45) : 1;                    // legs darken toward the hooves
-      const v = ao * dorsal * legs;
-      col.set([v, v * (0.97 + 0.03 * ao), v * (0.94 + 0.06 * ao)], (t + k) * 3);   // shadows lean cool
+      const ao = Math.max(0.3, 1 - occ * 1.25);
+      const carve = nm.y > 0.35 ? 1.12 : nm.y < -0.35 ? 0.62 : 0.88;            // three bands: top planes, sides, undersides
+      const legs = p.y < 0.4 ? 0.75 + 0.25 * (p.y / 0.4) : 1;                    // legs darken toward the hooves
+      const v = Math.min(1.1, ao * carve * legs);
+      const cool = 1 - v;                                                       // shadows lean violet, lights warm
+      col.set([v * (1 - 0.1 * cool), v * (1 - 0.08 * cool), v * (1 + 0.12 * cool)], (t + k) * 3);
     }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 
-// ---- pixel textures (64 texels/m on the body, 128 on the head; palette: fur dark/mid/tip, dry reed, umber) ----
-const HIDE = ['#21160e', '#3a2814', '#52381e', '#6a4a28', '#86603a', '#a07a48'];
-const PALE = ['#3a2814', '#6a4a28', '#86603a', '#a07a48', '#b8925a', '#c8a868'];
-/** Short coarse coat: strand clumps 2-3 texels wide running down the body, dark partings, a few pale tips. */
-function hideTexture(variant) {
-  const pal = variant ? PALE : HIDE;
-  return pixelTexture(`gougerHide${variant}`, 32, 32, (g, px, r, w, h) => {
-    g.fillStyle = pal[3]; g.fillRect(0, 0, w, h);
-    for (let s = 0; s < 70; s++) {
-      let x = Math.floor(r() * w); const y0 = Math.floor(r() * h), len = 4 + Math.floor(r() * 7), c = 2 + Math.floor(r() * 4);
-      for (let k = 0; k < len; k++) { if (r() < 0.15) x += r() < 0.5 ? -1 : 1; px(x, y0 + k, k > len - 2 ? pal[Math.min(5, c + 1)] : pal[c]); px(x + 1, y0 + k, k === 0 ? pal[1] : pal[c - 1]); }
+// ---- pixel textures: body 64 texels/m (32 px tiles at 2 tiles/m), face 128 texels/m (64 px tiles) ------------
+const FUR = { root: '#3a2814', crease: '#5a3a2a', mid: '#6a4a28', tip: '#a07a48', reed: '#c8a868', pale: '#d0b098', beige: '#c8a888', bone: '#e0dcd0', floor: '#0c0b1e' };
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const dith = (x, y, t) => BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] < t * 16;
+
+/** Strand clumps (bible): 2-3 texels wide, 6-12 long, roots dark, body mid, tips light, a 1-texel dark parting
+ *  between clumps, and a 1-2 texel Bayer step only where a band changes. Strands run down the texture (v), so on
+ *  the flanks they hang down and on the back they lie along the spine. A clean tile, no speckle. */
+function strandTexture(name, ramp, seed, focal = null) {
+  return pixelTexture(name, 32, 32, (g, px, r, w, h) => {
+    g.fillStyle = ramp[0]; g.fillRect(0, 0, w, h);
+    // Clumps laid down in random order and place (overlapping like shingles), so no rows or partings line up.
+    for (let n = 0; n < 150; n++) {
+      const x0 = Math.floor(r() * w), cw = 2 + (r() < 0.5 ? 1 : 0), len = 6 + Math.floor(r() * 7), y0 = Math.floor(r() * h), lean = r() < 0.3 ? (r() < 0.5 ? -1 : 1) : 0;
+      for (let k = 0; k < len; k++) {
+        const t = k / (len - 1), xs = x0 + (lean && k > len / 2 ? lean : 0);
+        for (let i = 0; i < cw; i++) {
+          // bands along the clump: root (first 2), body, tip (last 2-3), Bayer-mixed for one texel at each change
+          let c = t < 0.2 ? 1 : t < 0.72 ? 2 : 3;
+          if (t >= 0.62 && t < 0.72 && dith(xs + i, y0 + k, 0.5)) c = 3;
+          if (t >= 0.12 && t < 0.2 && dith(xs + i, y0 + k, 0.5)) c = 2;
+          if (i === 0 && c > 1) c -= 1;                                            // the clump's shadowed edge
+          px(xs + i, y0 + k, ramp[c]);
+        }
+        px(xs + cw, y0 + k, ramp[0]);                                            // 1-texel parting in the root colour
+      }
     }
-    for (let i = 0; i < 18; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); px(x, y, pal[0]); px(x, y + 1, pal[0]); }   // partings
-    if (!variant) for (let i = 0; i < 3; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); for (let k = 0; k < 5; k++) px(x + (k >> 1), y + k, '#2a1c12'); }   // mud flecks (the focal detail)
-  }, { seed: 3601 + variant });
+    focal?.(px, r, w, h);
+  }, { seed });
 }
-/** The head: short hair on the brow and cheeks, the bare dark snout disc and lips in the lower band. */
+const hideTexture = () => strandTexture('gougerHide2', [FUR.root, FUR.crease, FUR.mid, FUR.tip], 3671,
+  (px, r) => { const x = 6 + Math.floor(r() * 18), y = 4 + Math.floor(r() * 20); for (let k = 0; k < 4; k++) { px(x + k, y + k, FUR.floor); px(x + k + 1, y + k, FUR.crease); } });   // one burr-matted clump (the focal detail)
+const paleTexture = () => strandTexture('gougerPale2', [FUR.crease, FUR.mid, FUR.tip, FUR.reed], 3672);
+/** The head's short hair: shorter clumps (3-6 texels at 128/m) so the brow and cheeks stay readable. */
 function headTexture() {
-  return pixelTexture('gougerHead', 32, 32, (g, px, r, w, h) => {
-    g.fillStyle = HIDE[3]; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 160; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); px(x, y, r() < 0.5 ? HIDE[4] : HIDE[2]); }
-    for (let i = 0; i < 40; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); px(x, y, PALE[4]); }
-    for (let k = 0; k < 6; k++) { let x = Math.floor(r() * w); const y = Math.floor(r() * h); for (let i = 0; i < 6; i++) { px(x++, y, HIDE[1]); px(x, y - 1, HIDE[5]); } }   // wrinkles: dark crease, lit lip
-  }, { seed: 3603 });
+  return pixelTexture('gougerHead2', 64, 64, (g, px, r, w, h) => {
+    g.fillStyle = FUR.root; g.fillRect(0, 0, w, h);
+    for (let y0 = 0; y0 < h; y0 += 5) for (let x0 = (y0 / 5) % 2; x0 < w; x0 += 3) {
+      const len = 3 + Math.floor(r() * 4);
+      for (let k = 0; k < len; k++) for (let i = 0; i < 2; i++) px(x0 + i, y0 + k, k === len - 1 ? FUR.tip : i === 0 ? FUR.crease : FUR.mid);
+    }
+  }, { seed: 3673 });
 }
+/** The snout plate: bare pale leather in bands (#a07a48 / #c8a888 / #d0b098), horizontal wrinkles (a #5a3a2a crease
+ *  with a lit #d0b098 lip above each), pitted pores; dither only at band edges. */
 function snoutTexture() {
-  return pixelTexture('gougerSnout', 16, 16, (g, px, r, w, h) => {
-    g.fillStyle = '#3a2a1a'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 50; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.5 ? '#2a1c12' : '#5a3a2a');
-    for (let i = 0; i < 6; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#8a6a5a');   // wet glints
-  }, { seed: 3604 });
+  return pixelTexture('gougerSnout2', 64, 64, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const band = (y % 16) / 16;   // each 16-texel band: lit top, mid, darker underside
+      let c = band < 0.45 ? FUR.pale : band < 0.85 ? FUR.beige : FUR.tip;
+      if (band >= 0.38 && band < 0.45 && dith(x, y, 0.5)) c = FUR.beige;
+      if (band >= 0.78 && band < 0.85 && dith(x, y, 0.5)) c = FUR.tip;
+      px(x, y, c);
+    }
+    for (let y0 = 4; y0 < h; y0 += 6) {   // wrinkles: wavy creases
+      let y = y0;
+      for (let x = 0; x < w; x++) { if (r() < 0.18) y += r() < 0.5 ? -1 : 1; if (Math.abs(y - y0) > 1) y = y0; px(x, y, FUR.crease); px(x, y - 1, FUR.pale); }
+    }
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), FUR.crease);   // pores
+  }, { seed: 3674 });
 }
-/** Keratin: hooves, horns, tusks and claws. Dark at the root, banded, pale and worn at the tip (v up the texture). */
-function hornTexture() {
-  return pixelTexture('gougerHorn', 8, 16, (g, px, r, w, h) => {
-    const ramp = ['#c8a888', '#a07a48', '#6a4a28', '#3a2814', '#21160e'];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, ramp[Math.min(4, Math.floor((y / h) * 5 + (r() < 0.2 ? 1 : 0)))]);
-    for (let y = 3; y < h; y += 4) for (let x = 0; x < w; x++) if (r() < 0.7) px(x, y, '#21160e');   // growth rings
-  }, { seed: 3605 });
+/** Sockets, nostrils, mouth: the face crease colour and its shadow. */
+function creaseTexture() {
+  return pixelTexture('gougerCrease2', 16, 16, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, dith(x, y, 0.35) ? FUR.root : FUR.crease);
+  }, { seed: 3675 });
 }
-/** Bristles: stiff dark hair, black at the root, umber up the shaft, a fur-tip catch at the end (v up). */
-function bristleTexture() {
-  return pixelTexture('gougerBristle', 8, 16, (g, px, r, w, h) => {
+/** Hooves: dark keratin with growth rings and a 1-texel highlight up one side. */
+function hoofTexture() {
+  return pixelTexture('gougerHoof2', 16, 16, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, y % 5 === 0 ? FUR.root : x === 3 ? FUR.tip : x < 3 ? FUR.crease : FUR.root);
+  }, { seed: 3676 });
+}
+/** Ivory: horns, tusks, teeth. Stained root to #e0dcd0 tip (v up), growth rings, a 1-texel highlight column. */
+function ivoryTexture() {
+  return pixelTexture('gougerIvory2', 8, 32, (g, px, r, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const t = 1 - y / h;   // canvas top is the tip
-      px(x, y, t > 0.85 ? (r() < 0.6 ? '#a07a48' : '#6a4a28') : t > 0.45 ? (r() < 0.3 ? '#52381e' : '#3a2814') : r() < 0.2 ? '#3a2814' : '#21160e');
+      let c = t < 0.15 ? FUR.tip : t < 0.55 ? FUR.beige : FUR.bone;
+      if (Math.abs(t - 0.15) < 0.04 && dith(x, y, 0.5)) c = FUR.beige;
+      if (Math.abs(t - 0.55) < 0.04 && dith(x, y, 0.5)) c = FUR.bone;
+      if (y % 6 === 3 && t < 0.8) c = t < 0.4 ? FUR.tip : FUR.beige;              // growth rings
+      if (x === 2) c = FUR.bone;                                                 // the 1-texel highlight
+      px(x, y, c);
     }
-  }, { seed: 3606 });
+  }, { seed: 3677 });
+}
+/** Bristles: stiff dark hair, night-floor root, umber shaft, a fur-tip catch at the end (v up). */
+function bristleTexture() {
+  return pixelTexture('gougerBristle2', 8, 16, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const t = 1 - y / h;
+      px(x, y, t > 0.82 ? FUR.tip : t > 0.4 ? (x % 3 === 0 ? FUR.mid : FUR.root) : x % 3 === 0 ? FUR.root : FUR.floor);
+    }
+  }, { seed: 3678 });
 }
 
 const GEO = new Map();   // one sculpt per leg ratio
 function buildGeometry(k) {
   if (GEO.has(k)) return GEO.get(k);
   const RIG = rig(k), J = jointPositions(RIG);
-  const { parts, sdf, hooves } = sculpt(J);
-  const raw = surfaceNets(sdf, [-0.42, -0.03, -1.0], [0.42, 1.2, 1.0], CELL, { smooth: 2 });
+  const { parts, sdf, hooves, lips } = sculpt(J);
+  const raw = surfaceNets(sdf, [-0.44, -0.03, -1.0], [0.44, 1.2, 1.0], CELL, { smooth: 2 });
   {   // drop the odd stray triangle the mesher leaves (a vertex flung far off the surface)
     const P = raw.attributes.position, I = raw.index.array, keep = [];
-    const ok = (i) => P.getY(i) <= 1.2 && P.getY(i) >= -0.03 && Math.abs(P.getX(i)) <= 0.42 && Math.abs(P.getZ(i)) <= 1.0;
+    const ok = (i) => P.getY(i) <= 1.2 && P.getY(i) >= -0.03 && Math.abs(P.getX(i)) <= 0.44 && Math.abs(P.getZ(i)) <= 1.0;
     const len = (i, j) => Math.hypot(P.getX(i) - P.getX(j), P.getY(i) - P.getY(j), P.getZ(i) - P.getZ(j));
     for (let t = 0; t < I.length; t += 3) {
-      const [i, j, k] = [I[t], I[t + 1], I[t + 2]];
-      if (ok(i) && ok(j) && ok(k) && Math.max(len(i, j), len(j, k), len(k, i)) < CELL * 5) keep.push(i, j, k);
+      const [i, j, kk] = [I[t], I[t + 1], I[t + 2]];
+      if (ok(i) && ok(j) && ok(kk) && Math.max(len(i, j), len(j, kk), len(kk, i)) < CELL * 5) keep.push(i, j, kk);
     }
     raw.setIndex(keep);
   }
   const H = J.head;
-  const near = (c, list, r) => list.some((q) => Math.hypot(c.x - q[0], c.y - q[1], c.z - q[2]) < r);
-  // Materials: 0 hide, 1 pale belly and throat, 2 head, 3 snout disc and lips, 4 hooves.
+  const d3 = (c, q) => Math.hypot(c.x - q[0], c.y - q[1], c.z - q[2]);
+  const segDist = (c, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = Math.max(0, Math.min(1, ((c.x - a[0]) * ab[0] + (c.y - a[1]) * ab[1] + (c.z - a[2]) * ab[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2))); return d3(c, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]); };
+  const eyes = [-1, 1].map((s) => add(H, [s * 0.062, 0.035, 0.09]));
+  const nostrils = [-1, 1].map((s) => add(H, [s * 0.028, -0.036, 0.326]));
+  // Materials: 0 hide, 1 pale belly and throat, 2 head hair, 3 snout plate, 4 hooves, 5 crease (sockets, nostrils, mouth).
   const geo = facetUV(raw, 2, (c, nm) => {
-    if (c.y < 0.2 && near(c, hooves, 0.05)) return 4;
+    if (c.y < 0.4 && hooves.some((q) => d3(c, q) < 0.075)) return 4;
     const hx = c.x - H[0], hy = c.y - H[1], hz = c.z - H[2];
-    if ((hz > 0.255 && hy < 0.0) || (hz > 0.06 && Math.abs(hy + 0.083) < 0.014 && Math.abs(hx) < 0.07)) return 3;
-    if (hz > -0.1 && c.z > J.neck[2] + 0.05) return 2;
+    if (hz > -0.15) {
+      if (eyes.some((q) => d3(c, q) < 0.036) && hy < 0.058) return 5;
+      if (nostrils.some((q) => d3(c, q) < 0.014)) return 5;
+      if (lips.some(([a, b]) => segDist(c, a, b) < 0.017)) return 5;
+      const lipY = -0.112 + (hz - 0.07) / 0.23 * 0.03;
+      if (hz > 0.1 && hy > lipY + 0.01 && Math.abs(hx) < 0.11 && (nm.y > -0.2 || hz > 0.28)) return 3;
+      if (c.z > J.neck[2] + 0.05) return 2;
+    }
     if ((nm.y < -0.4 && c.y > 0.4 && c.y < 0.75) || (c.z > J.chest[2] && c.y < J.chest[1] - 0.12 && nm.z > 0.1)) return 1;
     return 0;
   });
-  shade(geo, sdf, J);
+  shade(geo, sdf);
   skin(geo, parts, RIG.map(([name]) => name));
-  const out = { geo, J, RIG, sdf };
+  const out = { geo, J, RIG, sdf, lips };
   GEO.set(k, out);
   return out;
 }
 
 // ---- procedural animation ---------------------------------------------------------------------
-function createAnimator(stance, body, bones) {
+function createAnimator(body, bones) {
   const rest = Object.fromEntries(Object.entries(bones).map(([k, b]) => [k, b.quaternion.clone()]));
   const restY = body.position.y;
   let phase = 0, t = 0, move = 0, graze = 0, alert = 0, st = 0, chew = 0, look = 0, lookT = 3;
@@ -287,7 +374,6 @@ function createAnimator(stance, body, bones) {
     alert += ((listening || state === 'display' || state === 'flee' ? 1 : 0) - alert) * Math.min(1, dt * 5);
     st = state === 'display' ? st + dt : 0;
     s.clip = state === 'display' ? 'display' : run && moving ? 'gallop' : moving ? 'walk' : grazing ? 'graze' : listening ? 'listen' : 'idle';
-    // A walk (lateral pairs), a trot, and a gallop where the fronts and the hinds each swing nearly together.
     const stride = run ? 1.6 : speed > 1.6 ? 1.0 : 0.7;
     phase += (speed * dt) / stride * Math.PI * 2;
     const A = move * (run ? 0.75 : 0.42);
@@ -303,8 +389,7 @@ function createAnimator(stance, body, bones) {
       rot(`ankle${side}`, Math.max(0, cp(ha)) * A * 0.9);
       rot(`foot${side}`, -sp(ha) * A * 0.3);
     }
-    // The huff-and-stamp display: the front legs stamp in turn, the head tosses, the mane-backed neck arches.
-    if (st > 0) {
+    if (st > 0) {   // the huff-and-stamp display: the front legs stamp in turn, the head tosses
       for (const [side, k] of [['L', 0], ['R', Math.PI]]) {
         const lift = Math.max(0, Math.sin(st * 8 + k));
         rot(`upperArm${side}`, -lift * 0.7); rot(`forearm${side}`, lift * 1.2); rot(`hand${side}`, -lift * 0.4);
@@ -318,10 +403,10 @@ function createAnimator(stance, body, bones) {
     const gallopRock = run ? Math.sin(phase) * 0.12 * move : 0;
     rot('spine', breath + gallopRock * 0.5);
     rot('chest', -breath * 0.5 - gallopRock * 0.4);
-    // Neck: down to the grass when grazing, up and forward when it listens, out level in the gallop.
     rot('neck', graze * 0.95 - alert * 0.25 + (run ? 0.15 : 0) * move - toss + Math.sin(t * 0.8) * 0.03 * (1 - move), look * 0.5 * (1 - move));
     rot('head', graze * 0.25 - alert * 0.1 + toss * 0.5, look * 0.35 * (1 - move), Math.sin(t * 0.7) * 0.04 * (1 - move));
-    rot('jaw', grazing ? Math.max(0, Math.sin(chew)) * 0.08 : st > 0 ? Math.max(0, Math.sin(st * 8)) * 0.25 : 0.02);
+    // The mouth hangs a little open so the teeth show; it chews when grazing and gapes in the display.
+    rot('jaw', 0.1 + (grazing ? Math.max(0, Math.sin(chew)) * 0.08 : st > 0 ? Math.max(0, Math.sin(st * 8)) * 0.25 : 0));
     const swish = Math.sin(t * (moving ? 5 : 1.3)) * (moving ? 0.35 : 0.22);
     rot('tail1', 0.15 + (run ? -0.6 : 0) * move + alert * -0.2, swish * 0.4);
     rot('tail2', 0.1, swish * 0.7);
@@ -332,16 +417,41 @@ function createAnimator(stance, body, bones) {
 }
 
 // ---- build ------------------------------------------------------------------------------------
+/** A faceted cone bent along its length (bend > 0 curls the tip toward -Z). */
+function bentCone(len, r, bend, sides = 6, segs = 4) {
+  const g = new THREE.ConeGeometry(r, len, sides, segs); g.translate(0, len / 2, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const tt = p.getY(i) / len; p.setZ(i, p.getZ(i) - tt * tt * len * bend); }
+  g.computeVertexNormals(); return g;
+}
+/** A tapered, 6-sided swept horn along points (bevelled facets, v from root to tip). */
+function sweptHorn(points, r0, r1, sides = 6, segs = 10) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const fr = curve.computeFrenetFrames(segs, false), pos = [], uv = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs, c = curve.getPointAt(t), r = r0 + (r1 - r0) * t ** 0.8;
+    for (let j = 0; j <= sides; j++) {
+      const a = (j / sides) * Math.PI * 2, n = fr.normals[i].clone().multiplyScalar(Math.cos(a)).add(fr.binormals[i].clone().multiplyScalar(Math.sin(a)));
+      pos.push(c.x + n.x * r, c.y + n.y * r, c.z + n.z * r); uv.push(j / sides, t);
+    }
+  }
+  for (let i = 0; i < segs; i++) for (let j = 0; j < sides; j++) { const a = i * (sides + 1) + j, b = a + sides + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals();
+  return flat;
+}
+
 /** The Sidehill Gouger body for a profile (legs.left / legs.right give the lopsided stance). */
 export function buildGougerModel(profile = {}) {
   if (typeof document === 'undefined') return buildQuadruped(profile);   // node tests: no canvas for pixel textures
   const left = profile.legs?.left ?? 0.42, right = profile.legs?.right ?? 0.62;
-  const k = Math.round(Math.min(1, left / right) * 100) / 100;
-  const { geo, J, RIG, sdf } = buildGeometry(k);
+  const k = Math.round(Math.min(SHORT, left / right) * 100) / 100;
+  const { geo, J, RIG, sdf, lips } = buildGeometry(k);
   const root = new THREE.Group(); root.name = `cryptid-${profile.id ?? 'gouger'}`;
   // The stance: the short side's feet stand higher, so the whole body leans until all four are on the ground.
-  const toe = (side) => { const h = J[`hand${side}`]; return [h[0], h[1] - Math.min(h[1] - 0.022, 0.09) - 0.019]; };   // hoof sole
-  const [xL, yL] = toe('L'), [xR, yR] = toe('R');
+  const sole = (side) => [J[`hand${side}`][0], J[`hand${side}`][1] - SOLE];
+  const [xL, yL] = sole('L'), [xR, yR] = sole('R');
   const roll = -Math.atan2(yL - yR, xL - xR);
   const yAfter = (x, y) => x * Math.sin(roll) + y * Math.cos(roll);
   const xAfter = (x, y) => x * Math.cos(roll) - y * Math.sin(roll);
@@ -356,11 +466,12 @@ export function buildGougerModel(profile = {}) {
   for (const [name, parent, o] of RIG) { const b = new THREE.Bone(); b.name = name; b.position.set(...o); (parent ? bones[parent] : body).add(b); bones[name] = b; list.push(b); }
   const vc = { vertexColors: true, flatShading: true };
   const mats = [
-    pixelMaterial(hideTexture(0), { roughness: 0.92, ...vc }),
-    pixelMaterial(hideTexture(1), { roughness: 0.92, ...vc }),
+    pixelMaterial(hideTexture(), { roughness: 0.92, ...vc }),
+    pixelMaterial(paleTexture(), { roughness: 0.92, ...vc }),
     pixelMaterial(headTexture(), { roughness: 0.9, ...vc }),
-    pixelMaterial(snoutTexture(), { roughness: 0.45, ...vc }),   // wet snout: a small hard highlight
-    pixelMaterial(hornTexture(), { roughness: 0.55, ...vc }),
+    pixelMaterial(snoutTexture(), { roughness: 0.55, ...vc }),   // bare damp leather: a small hard highlight
+    pixelMaterial(hoofTexture(), { roughness: 0.5, ...vc }),
+    pixelMaterial(creaseTexture(), { roughness: 0.95, ...vc }),
   ];
   const mesh = new THREE.SkinnedMesh(geo, mats); mesh.name = 'gouger-skin';
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
@@ -375,29 +486,36 @@ export function buildGougerModel(profile = {}) {
   });
   const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
   for (const sx of [-1, 1]) {
-    const c = [sx * 0.062, H[1] + 0.033, H[2] + 0.092];
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), eyeMat); eye.position.set(...at('head', c)); eye.name = 'gouger-eye';
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.05), glowMat); glow.position.set(...at('head', [c[0] + sx * 0.006, c[1], c[2] + 0.02]));
+    const c = [sx * 0.062, H[1] + 0.035, H[2] + 0.094];
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), eyeMat); eye.position.set(...at('head', c)); eye.name = 'gouger-eye';
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.036), glowMat); glow.position.set(...at('head', [c[0] + sx * 0.004, c[1], c[2] + 0.018]));
     bones.head.add(eye, glow);
   }
-  // Keratin: horns, tusks. A curved, faceted cone (6 sides) bent along its length.
-  const kerMat = pixelMaterial(hornTexture(), { roughness: 0.55, flatShading: true });
-  const bentCone = (len, r, bend, sides = 6, segs = 4) => {
-    const g = new THREE.ConeGeometry(r, len, sides, segs); g.translate(0, len / 2, 0);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const tt = p.getY(i) / len; p.setZ(i, p.getZ(i) - tt * tt * len * bend); }
-    g.computeVertexNormals(); return g;
-  };
+  // Ivory: horns that rise behind the brow and curl forward, tusks hooking up out of the jaw, teeth along the lips.
+  const ivory = pixelMaterial(ivoryTexture(), { roughness: 0.5, flatShading: true });
   for (const sx of [-1, 1]) {
-    const horn = new THREE.Mesh(bentCone(0.2, 0.034, 0.8), kerMat);   // short hooked horns over the brow, curling back
-    horn.position.set(...at('head', [sx * 0.08, H[1] + 0.105, H[2] + 0.03])); horn.rotation.set(-0.5, 0, -sx * 0.55); horn.name = 'gouger-horn';
-    bones.head.add(horn);
-    const tusk = new THREE.Mesh(bentCone(0.095, 0.016, -0.6, 5, 3), kerMat);   // short tusks hooking up out of the lower jaw
-    tusk.position.set(...at('jaw', [sx * 0.05, J.jaw[1] + 0.02, J.jaw[2] + 0.15])); tusk.rotation.set(0.3, 0, -sx * 0.25);
+    const r0 = [sx * 0.085, 0.095, 0.0];
+    const pts = [[0, 0, 0], [0.04, 0.07, -0.05], [0.09, 0.11, 0.0], [0.11, 0.08, 0.08], [0.09, 0.02, 0.12]].map(([x, y, z]) => [r0[0] + sx * x, r0[1] + y, r0[2] + z]);
+    const horn = new THREE.Mesh(sweptHorn(pts, 0.04, 0.008), ivory); horn.name = 'gouger-horn';
+    horn.position.set(...at('head', H)); bones.head.add(horn);
+    const tusk = new THREE.Mesh(bentCone(0.12, 0.02, -0.7, 6, 3), ivory); tusk.name = 'gouger-tusk';
+    tusk.position.set(...at('jaw', [sx * 0.062, J.jaw[1] + 0.01, J.jaw[2] + 0.13])); tusk.rotation.set(0.25, 0, -sx * 0.3);
     bones.jaw.add(tusk);
   }
-  // The mane: a crest of stiff bristles from the poll down the neck and spine to the rump, longest over the withers,
-  // with shorter side rows; a ruff of shaggy cards on the throat and the shoulders (the bible's fur cards); the tail tuft.
+  // Teeth: a row of blunt pegs hanging from the upper lip line (longer toward the front), a few pegs up from the jaw.
+  const tooth = (len) => bentCone(len, 0.012, 0, 4, 1);
+  for (const [front, corner] of lips) {
+    for (let i = 0; i < 7; i++) {
+      const t = (i + 0.5) / 7, p = front.map((v, d) => v + (corner[d] - v) * t);
+      const up = new THREE.Mesh(tooth(0.034 - t * 0.014 + (i === 1 ? 0.016 : 0)), ivory);
+      up.position.set(...at('head', [p[0] * 0.92, p[1] + 0.008, p[2]])); up.rotation.x = Math.PI; bones.head.add(up);
+      if (i % 2 === 0) {
+        const lo = new THREE.Mesh(tooth(0.018), ivory);
+        lo.position.set(...at('jaw', [p[0] * 0.88, p[1] - 0.012, p[2] - 0.005])); bones.jaw.add(lo);
+      }
+    }
+  }
+  // The mane: a crest of stiff bristles from the poll down the neck and spine to the rump, longest over the withers.
   const brMat = pixelMaterial(bristleTexture(), { roughness: 0.9, flatShading: true });
   const bristle = (len, r) => bentCone(len, r, 0.45, 4, 3);
   const surfY = (x, z, from) => { let y = from; while (y > 0.2 && sdf(x, y, z) > 0) y -= 0.006; return y; };
@@ -416,37 +534,46 @@ export function buildGougerModel(profile = {}) {
       bones[bone].add(m);
     }
   }
-  const furMat = pixelMaterial(hideTexture(1), { roughness: 0.95, flatShading: true });
-  const shag = (bone, p, len, rx, rz) => { const m = new THREE.Mesh(bentCone(len, 0.03, -0.25, 4, 2), furMat); m.position.set(...at(bone, p)); m.rotation.set(rx, 0, rz); bones[bone].add(m); };
+  // Fur cards (bible: shells or cards on the shoulders and forearms): a throat ruff, shoulder shag, feathered forearms.
+  const furMat = pixelMaterial(paleTexture(), { roughness: 0.95, flatShading: true });
+  const hideMat = pixelMaterial(hideTexture(), { roughness: 0.95, flatShading: true });
+  const shag = (bone, p, len, rx, rz, mat = furMat, r = 0.03) => { const m = new THREE.Mesh(bentCone(len, r, -0.25, 4, 2), mat); m.position.set(...at(bone, p)); m.rotation.set(rx, 0, rz); bones[bone].add(m); };
+  const sideHit = (s, y, z, from = 0.4) => { let x = s * from; while (Math.abs(x) > 0.02 && sdf(x, y, z) > 0) x -= s * 0.006; return x; };
   for (let i = 0; i < 12; i++) {   // the throat ruff, hanging
     const z = J.neck[2] - 0.08 + rr() * 0.2, x = (rr() - 0.5) * 0.16;
     let y = J.neck[1] - 0.25; while (y < J.neck[1] && sdf(x, y, z) > 0) y += 0.006;
     shag('neck', [x, y + 0.01, z], 0.1 + rr() * 0.06, Math.PI + 0.25, (rr() - 0.5) * 0.4);
   }
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {   // shoulder shag over each upper foreleg
-    const side = s > 0 ? 'L' : 'R', a = J[`upperArm${side}`];
-    const y = a[1] + 0.08 - rr() * 0.12, z = a[2] - 0.04 + rr() * 0.12;
-    let x = s * 0.32; while (Math.abs(x) > 0.02 && sdf(x, y, z) > 0) x -= s * 0.006;
-    shag(`upperArm${side}`, [x + s * 0.01, y, z], 0.09 + rr() * 0.05, Math.PI + 0.15, s * (0.45 + rr() * 0.3));
+  for (const s of [-1, 1]) {
+    const side = s > 0 ? 'L' : 'R', a = J[`upperArm${side}`], f = J[`forearm${side}`];
+    for (let i = 0; i < 6; i++) {   // shoulder shag
+      const y = a[1] + 0.08 - rr() * 0.12, z = a[2] - 0.04 + rr() * 0.12;
+      shag(`upperArm${side}`, [sideHit(s, y, z) + s * 0.01, y, z], 0.1 + rr() * 0.05, Math.PI + 0.15, s * (0.45 + rr() * 0.3), hideMat);
+    }
+    for (let i = 0; i < 4; i++) {   // feathering down the back of the forearm
+      const y = f[1] - 0.02 - rr() * 0.08, z = f[2] - 0.05;
+      shag(`forearm${side}`, [f[0] + s * (0.02 + rr() * 0.03), y, z], 0.08 + rr() * 0.04, Math.PI - 0.5, s * 0.2, hideMat, 0.025);
+    }
   }
-  const tip = add(J.tail3, [0, -0.1, 0]);
-  for (let i = 0; i < 9; i++) {   // the tail tuft
-    const m = new THREE.Mesh(bristle(0.12 + rr() * 0.06, 0.02), brMat);
-    m.position.set(...at('tail3', tip)); m.rotation.set(Math.PI + (rr() - 0.5) * 0.7, 0, (rr() - 0.5) * 0.7);
+  const tip = add(J.tail3, [0, -0.12, 0]);
+  for (let i = 0; i < 18; i++) {   // the heavy tail tuft: a club of long bristles
+    const m = new THREE.Mesh(bristle(0.16 + rr() * 0.1, 0.03), brMat);
+    m.position.set(...at('tail3', add(tip, [0, 0.03 + rr() * 0.05, 0]))); m.rotation.set(Math.PI + (rr() - 0.5) * 0.9, rr() * 6.28, (rr() - 0.5) * 0.9);
     bones.tail3.add(m);
   }
-  for (let i = 0; i < 5; i++) {   // whiskers on the chin
+  for (let i = 0; i < 6; i++) {   // chin whiskers
     const m = new THREE.Mesh(bristle(0.06, 0.006), brMat);
-    m.position.set(...at('jaw', [(rr() - 0.5) * 0.06, J.jaw[1] - 0.04, J.jaw[2] + 0.08 + rr() * 0.08])); m.rotation.set(Math.PI - 0.3, 0, (rr() - 0.5) * 0.6);
+    m.position.set(...at('jaw', [(rr() - 0.5) * 0.07, J.jaw[1] - 0.05, J.jaw[2] + 0.06 + rr() * 0.08])); m.rotation.set(Math.PI - 0.3, 0, (rr() - 0.5) * 0.6);
     bones.jaw.add(m);
   }
   body.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   // Invisible proxy for the AI debug tint, like Bigfoot and the Chupacabra.
   const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial({ visible: false }));
   root.add(proxy); root.userData.body = proxy;
-  const anim = createAnimator(stance, body, bones);
+  const anim = createAnimator(body, bones);
   root.userData.animate = anim.animate;
   Object.defineProperty(root.userData, 'clip', { get: () => anim.clip });
   root.userData.bones = bones;
+  anim.animate(0.016, 0, 'idle');   // settle the rest pose (mouth a little open)
   return root;
 }
