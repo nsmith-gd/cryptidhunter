@@ -31,6 +31,7 @@ import { TagTrack } from './research/tagging.js';
 import { DaylightCycle } from './maps/daylight.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
+import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
 import { buildSimcoeMap } from './maps/simcoe.js';
 import { buildOzarkMap } from './maps/ozark.js';   // L07 greybox (#144)
 import { buildPointPleasantMap } from './maps/pointPleasant.js';   // L08 greybox (#146)
@@ -187,6 +188,8 @@ const playerGrid = colliders.length > 4000 ? new ColliderGrid(colliders) : null;
 if (playerGrid) colliders.grid = playerGrid;   // the cryptids' line-of-sight checks use it too (perception.js)
 const nearColliders = [];
 player.speedAt = map.speedAt ?? null;
+player.floorAt = map.floorAt ?? null;   // #358 swimming: your feet float at the surface (Level 2's lake)
+player.wadeEffort = !!map.wadeEffort;   // #358 wading drains stamina
 player.slopeHeightAt = map.slopeEffort ? map.heightAt : null;   // #338 hills cost stamina going up (SLOPE in player.js)
 if (map.playerStart) { player.position.set(map.playerStart.x, 0, map.playerStart.z); player.yaw = map.playerStart.yaw ?? 0; }
 // The night's hunt: briefing -> track -> photograph Bigfoot -> back to the van and leave (before dawn for a bonus).
@@ -365,6 +368,14 @@ const scramble = map.climbables?.length ? new Scramble({ player, input, climbabl
 if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
 // #348 Space jumps, except when it's for climbing: facing a climbable edge holding W, or mid-climb / slip.
 if (scramble) player.canJump = () => !(scramble.active || scramble.falling || scramble.stumble > 0 || (scramble.probe?.climb && input.down('KeyW', 'ArrowUp')));
+// #354 Ledges: the high-drop warning before a jump that would hurt, and Hold C to climb down (maps with hills / rocks).
+const ledge = (map.terrainInjury || scramble) ? new LedgeDown({ player, input, groundAt, colliders: () => player.colliders ?? colliders,
+  isBusy: () => !!(scramble?.active || scramble?.falling || player.readingMap || player.eyeOverride != null) }) : null;
+if (ledge) {
+  player.motionOverride = (dt) => !!scramble?.override(dt) || ledge.override(dt);
+  const canJump = player.canJump;
+  player.canJump = () => !ledge.active && (typeof canJump === 'function' ? canJump() : canJump !== false);
+}
 const noiseRing = new NoiseRing(scene, player);
 // Scent traces (#107): food you open and blood from a bleeding wound leave real traces the wind
 // carries; cryptids smell only those (never your pack). Pine Hollow's night breeze blows west to
@@ -778,6 +789,31 @@ function updateInterference(dt) {
   if (nightVision.jammed && nightVision.on) nightVision.toggle(false);
   if (st.get('recorder') === 'failed' && fieldKit?.recording) fieldKit.recording = false;
 }
+// #358 The camera in the water: how far under the surface it is (negative: above it), at the hip or raised to the eye.
+const CAMERA_HIP = 0.65;   // metres below your eyes the camera hangs at the hip
+function cameraDepth() {
+  const w = map.waterAt?.(player.position.x, player.position.z); if (!w) return null;
+  const raised = photo.raised || photo.wantRaised, eye = player.camera.position.y;
+  return { raised, depth: w.surface - (raised ? eye : eye - CAMERA_HIP) };
+}
+function cameraUnder() { const c = cameraDepth(); return !!c && c.depth > 0; }
+const camWetEl = map.waterAt && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'camera-wet' }) : null;
+if (camWetEl) {
+  Object.assign(camWetEl.style, { position: 'fixed', left: '12px', bottom: '96px', font: '12px monospace', color: '#e0dcd0', background: '#0c0b1ecc', padding: '3px 7px', border: '1px solid #2a1a6a', zIndex: 6, display: 'none', pointerEvents: 'none' });
+  document.body.append(camWetEl);
+}
+let camWetShow = 0;
+/** #358 A small readout while you're in water (and a few seconds after the camera goes under). */
+function updateCameraWet(dt) {
+  if (!camWetEl) return;
+  const c = cameraDepth();
+  camWetShow = c && c.depth > 0 ? 4 : Math.max(0, camWetShow - dt);
+  if (!c && camWetShow <= 0) { camWetEl.style.display = 'none'; return; }
+  camWetEl.style.display = 'block';
+  const where = c?.raised ? 'raised to your eye' : 'at your hip';
+  camWetEl.innerHTML = c && c.depth > 0 ? `<b style="color:#e07050">CAMERA WET</b> · under the water ${where}`
+    : c ? `Camera dry · ${where}, ${(-c.depth).toFixed(1)} m above the water` : '<b style="color:#e07050">CAMERA WET</b>';
+}
 function updateWear(dt) {
   photo.clarity = equipment.cameraClarity; flashlight.output = equipment.torchOutput;
   if (hunt.stage !== 'search' && hunt.stage !== 'extract') { wearState.last.copy(player.position); return; }
@@ -791,7 +827,10 @@ function updateWear(dt) {
   if (water === 'shallow' || water === 'deep') {
     equipment.wet.shoes = true;
     equipment.wear('shoes', WEAR.shoesWetPerSecond * dt, 'water');
-    if ((photo.raised || photo.wantRaised) && wearState.dunkCooldown <= 0) {
+    // #358 Where the map knows the water's depth, the camera gets wet only when it is actually under: held at the hip,
+    // once the water reaches your hip; raised to the eye, only when your head goes under. (Other maps: raised in water.)
+    const wet = map.waterAt ? cameraUnder() : (photo.raised || photo.wantRaised);
+    if (wet && wearState.dunkCooldown <= 0) {
       wearState.dunkCooldown = 20;
       const c = equipment.dunk('camera');
       photo.toast(`Your camera dips into the water! It's at ${Math.round(c * 100)}% now; the photos on its card are safe.`);
@@ -992,9 +1031,11 @@ function simulateOnce(dt, extra = false) {
   if (playerGrid) { playerGrid.sync(); player.colliders = playerGrid.near(player.position.x, player.position.z, 5, nearColliders); }   // #350
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
   scramble?.update();
+  ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   power?.update(dt);                         // packs, devices, fuel, generator (#140)
   updateWear(dt);
+  updateCameraWet(dt);   // #358
   updateInterference(dt);
   survival.update(dt);
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
@@ -1141,7 +1182,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { scramble, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { cameraDepth, scramble, ledge, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

@@ -1,0 +1,5 @@
+PASS A at the edge: high-drop warning + Hold C to climb down {"y":13.92,"probe":{"drop":2.69,"climb":true,"warn":true},"prompt":"High drop (2.7 m): jumping down will hurt your ankle · Hold C to climb down"}
+PASS B jump off: sprain, flash, jolt, icon, limp {"landed":true,"fall":4.26,"result":"sprain","lost":6,"flashes":1,"jolt":0.4,"sprained":true,"limping":true,"icon":true,"iconText":"✚Sprained ankle · limping · B: first aid","flashOpacity":0.830421}
+PASS B limp: no sprint, slow, the view sways {"sprint":false,"topSpeed":1.88,"sway":true}
+PASS C first aid: strapped, no limp, no icon {"aid":[3,2],"toast":"Strapping your ankle…","sprains":0,"sprained":false,"limping":false,"icon":false}
+PASS D climb down: lowered to the foot, no injury {"prompt":"High drop (2.7 m): jumping down will hurt your ankle · Hold C to climb down","y0":13.92,"started":1,"midY":13.8,"hb":94,"inj0":1,"done":true,"y":11.13,"down":2.79,"onGround":true,"lost":0,"injuries":0,"sprained":false,"limping":false,"landing":{"fall":4.3,"result":"sprain"}}

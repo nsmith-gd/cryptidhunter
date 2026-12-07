@@ -1,0 +1,387 @@
+import * as THREE from 'three';
+import { rng, pixelMaterial } from './pixelTex.js';
+import { SaguenayKit } from './saguenayKit.js';
+import { scaleUV, boxUV, jitterVerts } from './forestKit.js';
+import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture } from './oroTreeTex.js';
+
+// #363 The Oro-Medonte tree set: the trees of the Oro Moraine's hardwood hills, ridges and wet margins, low-poly and
+// pixel-textured (look bible v1: 6-10 sided faceted trunks, flat-shaded leaf masses, 32 texels/m, no gloss).
+//
+//   maple:0..2      sugar maple, 18 m: a dense upright oval crown on steep limbs
+//   oak:0..2        red oak, 17 m: a broad, spreading, lumpy crown on long near-level limbs, dark olive
+//   beech:0..2      American beech, 15 m: smooth grey trunk, a wide low dome, lower limbs drooping
+//   whitePine:0..2  eastern white pine, 22 m: the tallest, emergent; flat blue-green pads on level limbs, windswept
+//   hemlock:0..2    eastern hemlock, 16 m: a dense dark cone of drooping tiers and a nodding top
+//   birch:0..2      white birch (birch:0/1 from the Saguenay kit, 12 / 9 m; birch:2 a three-stem clump, 11 m)
+//   aspen:0..2      trembling aspen, 15 m: a slender pale trunk, a narrow light-green crown high up
+//   cedar:0..2      eastern white cedar, 10 m: a narrow column of yellow-green fans, a flared, often leaning trunk
+//   sapling:<sp>    a young one of each species, 3-4 m
+//   fallenLog:0..1  a 7 m hardwood log on the ground (one mossy), stump:0..1 (a cut-high stump, a broken one)
+//
+// Built at real size in metres at the nominal height in TREE_H; place with instance scale h / TREE_H[key] (the
+// map jitters x and z a little). Everything is instanced through the ForestKit registry: one draw per prototype part.
+
+const TAU = Math.PI * 2;
+export const SPECIES = ['maple', 'oak', 'beech', 'whitePine', 'hemlock', 'birch', 'aspen', 'cedar'];
+const TEX = { maple: 'maple', oak: 'oak', beech: 'beech', whitePine: 'pine', hemlock: 'hemlock', aspen: 'aspen', cedar: 'cedar' };
+
+/** Nominal heights (m) the prototypes are built at. */
+export const TREE_H = {
+  'maple:0': 18, 'maple:1': 18, 'maple:2': 18, 'oak:0': 17, 'oak:1': 17, 'oak:2': 17, 'beech:0': 15, 'beech:1': 15, 'beech:2': 15,
+  'whitePine:0': 22, 'whitePine:1': 22, 'whitePine:2': 22, 'hemlock:0': 16, 'hemlock:1': 16, 'hemlock:2': 16,
+  'birch:0': 12, 'birch:1': 9, 'birch:2': 11, 'aspen:0': 15, 'aspen:1': 15, 'aspen:2': 15, 'cedar:0': 10, 'cedar:1': 10, 'cedar:2': 10,
+  'sapling:maple': 3.5, 'sapling:oak': 3.2, 'sapling:beech': 3, 'sapling:whitePine': 4, 'sapling:hemlock': 3, 'sapling:birch': 4,
+  'sapling:aspen': 4, 'sapling:cedar': 3,
+};
+
+/** Grown heights by species, metres [min, max] (the map picks one per tree). */
+export const GROWN = {
+  maple: [14, 21], oak: [13, 19], beech: [11, 17], whitePine: [19, 27], hemlock: [12, 19], birch: [9, 15], aspen: [12, 18], cedar: [7, 12],
+};
+
+/**
+ * The species mix per zone (weights). hills: the hardwood hills; ridge: ridge crests and north slopes; wet: along the
+ * stream and lake; edge: trail edges, clearings and the meadow rim. Dead snags are picked separately (a few).
+ */
+export const TREE_ZONES = {
+  hills: { maple: 38, oak: 24, beech: 20, whitePine: 7, hemlock: 5, birch: 4, aspen: 2 },
+  ridge: { whitePine: 38, hemlock: 36, beech: 8, birch: 8, oak: 6, maple: 4 },
+  wet: { cedar: 42, aspen: 26, hemlock: 12, birch: 12, maple: 8 },
+  edge: { birch: 40, aspen: 16, maple: 16, oak: 10, whitePine: 10, beech: 8 },
+};
+export const SNAG_SHARE = 0.04;
+
+/** Pick a species for a zone with a 0..1 random number. */
+export function pickSpecies(zone, u) {
+  const mix = TREE_ZONES[zone] ?? TREE_ZONES.hills;
+  const total = Object.values(mix).reduce((a, b) => a + b, 0);
+  let t = u * total;
+  for (const [sp, w] of Object.entries(mix)) { if ((t -= w) < 0) return sp; }
+  return Object.keys(mix)[0];
+}
+
+/** A cylinder from a to b, radii r0 (at a) and r1 (at b), `sides` facets; UVs at 32 texels/m on a 16 x 32 tile. */
+export function limb(a, b, r0, r1, sides = 6) {
+  const len = a.distanceTo(b);
+  const g = new THREE.CylinderGeometry(r1, r0, len, sides, 1, true);
+  g.translate(0, len / 2, 0);
+  scaleUV(g, Math.max(1, Math.round((2 * Math.PI * r0) / 0.5)), Math.max(1, len));
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+  g.translate(a.x, a.y, a.z);
+  return g;
+}
+
+/** A faceted leaf clump: a jittered icosahedron, squashed, UVs boxed at 1 tile per metre. */
+function clump(at, s, r, { detail = 1, squash = 0.78, stretch = [1, 1] } = {}) {
+  const c = new THREE.IcosahedronGeometry(1, detail);
+  jitterVerts(c, 0.16, r);
+  c.scale(s * stretch[0] * (0.9 + r() * 0.25), s * squash, s * stretch[1] * (0.9 + r() * 0.25));
+  c.translate(at.x, at.y, at.z);
+  boxUV(c, 1);
+  return c;
+}
+
+export class OroTreeKit extends SaguenayKit {
+  buildMaterials() {
+    const m = super.buildMaterials();
+    for (const [sp, t] of Object.entries(TEX)) {
+      m[`bark_${sp}`] = pixelMaterial(oroBarkTexture(t), { flatShading: true, roughness: 0.95 });
+      m[`leaf_${sp}`] = new THREE.MeshLambertMaterial({ map: oroLeafTexture(t), flatShading: true });
+    }
+    m.leaf_birch = m.canopy1;   // the Saguenay birch crown
+    m.woodEnd = pixelMaterial(oroWoodEndTexture(), { flatShading: true });
+    return m;
+  }
+
+  buildPrototypes() {
+    super.buildPrototypes();
+    for (let v = 0; v < 3; v++) {
+      this.define(`maple:${v}`, this.hardwood('maple', v));
+      this.define(`oak:${v}`, this.hardwood('oak', v));
+      this.define(`beech:${v}`, this.hardwood('beech', v));
+      this.define(`aspen:${v}`, this.hardwood('aspen', v));
+      this.define(`whitePine:${v}`, this.whitePine(v));
+      this.define(`hemlock:${v}`, this.hemlock(v));
+      this.define(`cedar:${v}`, this.cedar(v));
+    }
+    for (let v = 0; v < 3; v++) this.define(`birch:${v}`, this.hardwood('birch', v));   // replaces the Saguenay kit's birch:0/1 here
+    for (const sp of ['maple', 'oak', 'beech', 'aspen']) this.define(`sapling:${sp}`, this.hardwood(sp, 0, { young: true }), { cast: false });
+    this.define('sapling:birch', this.hardwood('birch', 0, { young: true }), { cast: false });
+    this.define('sapling:whitePine', this.whitePine(0, { young: true }), { cast: false });
+    this.define('sapling:hemlock', this.hemlock(0, { young: true }), { cast: false });
+    this.define('sapling:cedar', this.cedar(0, { young: true }), { cast: false });
+    for (let v = 0; v < 2; v++) this.define(`fallenLog:${v}`, this.fallenLog(v, rng(36310 + v)));
+    for (let v = 0; v < 2; v++) this.define(`stump:${v}`, this.stump(v, rng(36320 + v)));
+  }
+
+  /**
+   * Broad-leaved trees: a bole up to the first limbs, the trunk carrying on as a leader (or splitting, for oak) with
+   * limbs off it at several heights, and a crown filled with overlapping faceted clumps: an ellipsoid envelope that
+   * reads as one mass with a ragged outline, not a few separate balls.
+   */
+  hardwood(sp, v, { young = false, seed = 0 } = {}) {
+    const r = rng(36300 + SPECIES.indexOf(sp) * 97 + v * 13 + (young ? 500 : 0) + seed * 7919);
+    const pick = (a, b) => a + r() * (b - a);
+    // bole: first limbs (fraction of H); leader: the trunk goes on to here; y0..y1 crown band; rx crown half-width
+    // (fraction of H); clumps and cs (clump radius, fraction of H); split: the trunk divides into big limbs (oak)
+    const S = {
+      maple: { H: 18, R: 0.32, bole: 0.3, leader: 0.82, y0: 0.27, y1: 1.0, rx: 0.24, clumps: 24, cs: 0.085 },
+      oak: { H: 17, R: 0.38, bole: 0.34, leader: 0.5, y0: 0.3, y1: 0.96, rx: 0.33, clumps: 24, cs: 0.095, split: 4 },
+      beech: { H: 15, R: 0.3, bole: 0.18, leader: 0.78, y0: 0.15, y1: 1.0, rx: 0.32, clumps: 26, cs: 0.09 },
+      aspen: { H: 15, R: 0.17, bole: 0.55, leader: 0.92, y0: 0.5, y1: 1.0, rx: 0.13, clumps: 14, cs: 0.06 },
+      birch: { H: 12, R: 0.17, bole: 0.4, leader: 0.9, y0: 0.38, y1: 1.0, rx: 0.17, clumps: 16, cs: 0.07 },
+    }[sp];
+    const H = young ? TREE_H[`sapling:${sp}`] : sp === 'birch' ? TREE_H[`birch:${v}`] : S.H;
+    let { R, bole, leader, y0, y1, rx, clumps, cs } = S;
+    if (young) { R = Math.max(0.04, R * 0.18); clumps = 7; cs *= 1.6; rx *= 1.15; bole *= 0.7; y0 *= 0.7; }
+    // Variants: 0 typical; 1 lopsided (reaching to a gap in the canopy, leaning); 2 another habit (maple narrow and
+    // tall, oak broader and flatter with a dead limb, beech low-branched and wide, aspen fuller, birch three stems).
+    const lop = v === 1 ? 0.32 : 0.08, lopDir = r() * TAU;
+    if (v === 2 && !young) {
+      if (sp === 'maple') { rx *= 0.78; y0 = 0.36; }
+      if (sp === 'oak') { rx *= 1.18; y1 = 0.86; }
+      if (sp === 'beech') { bole = 0.1; y0 = 0.08; rx *= 1.1; }
+      if (sp === 'aspen') { rx *= 1.3; clumps += 4; y0 = 0.42; }
+    }
+    if (sp === 'birch' && v === 2 && !young) return this.birchStems(r);
+    const bark = [], leaf = [], dead = [];
+    const leanDir = r() * TAU, lean = (v === 1 ? 0.07 : 0.025) * H;
+    const at = (t) => new THREE.Vector3(Math.cos(leanDir) * lean * t * t, t * H, Math.sin(leanDir) * lean * t * t);
+    const sides = young ? 6 : 8;
+    // Trunk: base -> bole -> leader top, tapering; a root flare.
+    const b0 = new THREE.Vector3(0, -0.3, 0), b1 = at(bole), b2 = at(leader);
+    bark.push(limb(b0, b1, R, R * 0.82, sides), limb(b1, b2, R * 0.82, R * 0.3, sides - 1));
+    if (!young) bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.6, 0), R * 1.5, R, sides));
+    // The crown envelope: an ellipsoid over the leader, pushed to one side on a lopsided tree.
+    const cy = (y0 + y1) / 2, ry = (y1 - y0) / 2 * H, RX = rx * H;
+    const centre = at(cy).add(new THREE.Vector3(Math.cos(lopDir) * RX * lop, 0, Math.sin(lopDir) * RX * lop));
+    const C = cs * H;
+    // Clump positions: points on and inside the envelope (a golden spiral, jittered), the shell fuller than the core.
+    const pts = [];
+    for (let i = 0; i < clumps; i++) {
+      const u = (i + 0.5) / clumps, el = Math.asin(1 - 2 * u) * 0.95, az = i * 2.39996 + pick(-0.4, 0.4);
+      const rr = pick(0.55, 0.92), side = 1 + lop * Math.cos(az - lopDir);
+      // Upright crowns (maple, aspen, birch) narrow toward the top; spreading ones (oak, beech) stay broad and flat-topped.
+      const taper = sp === 'oak' || sp === 'beech' ? 1 : 1 - 0.35 * Math.max(0, Math.sin(el));
+      pts.push(centre.clone().add(new THREE.Vector3(Math.cos(az) * Math.cos(el) * RX * rr * side * taper, Math.sin(el) * ry * rr * (sp === 'oak' ? 0.85 : 1), Math.sin(az) * Math.cos(el) * RX * rr * taper)));
+    }
+    // Limbs: from the trunk (between the bole and the leader top) out to the lower half of the clumps, so the
+    // branching shows in the gaps and under the crown. Oak splits into a few big limbs first.
+    let hubs = [b2];
+    if (S.split && !young) {
+      hubs = [];
+      for (let k = 0; k < S.split; k++) {
+        const az = (k / S.split) * TAU + pick(-0.3, 0.3), out = RX * pick(0.35, 0.55);
+        const hub = b1.clone().lerp(centre, 0.55).add(new THREE.Vector3(Math.cos(az) * out, pick(-0.05, 0.1) * H, Math.sin(az) * out));
+        bark.push(limb(b1, hub, R * 0.6, R * 0.38, 6));
+        hubs.push(hub);
+      }
+    }
+    pts.forEach((p, i) => {
+      if (young && i % 2) return;
+      const from = S.split && !young ? hubs.reduce((a, h) => (h.distanceTo(p) < a.distanceTo(p) ? h : a))
+        : at(Math.min(leader, Math.max(bole, (p.y / H) - 0.12)));
+      if (from.distanceTo(p) < C * 0.6) return;
+      bark.push(limb(from, p, Math.max(0.03, R * (young ? 0.5 : 0.28)), Math.max(0.015, R * 0.08), 4));
+    });
+    // The clumps themselves: bigger low on the crown, smaller on top; detail 1 for the big ones (rounder), 0 else.
+    pts.forEach((p, i) => {
+      const hi = (p.y - centre.y) / Math.max(1, ry);
+      const s = C * pick(0.9, 1.3) * (1 - 0.25 * Math.max(0, hi));
+      leaf.push(clump(p, s, r, { detail: !young && i % 3 === 0 ? 1 : 0, squash: sp === 'beech' || sp === 'oak' ? 0.68 : 0.82 }));
+    });
+    // A dead, bare limb out of the old oak's crown (variant 2).
+    if (!young && sp === 'oak' && v === 2) {
+      const a = hubs[0], tip = a.clone().add(new THREE.Vector3(RX * 0.9, ry * 0.9, RX * 0.3));
+      dead.push(limb(a, tip, R * 0.2, R * 0.05, 5));
+    }
+    // Dead lower stubs on the bole.
+    if (!young) for (let i = 0; i < 3; i++) {
+      const t = bole * pick(0.4, 0.95), az = r() * TAU, len = pick(0.4, 0.9);
+      const a = at(t), b = a.clone().add(new THREE.Vector3(Math.cos(az) * len, len * 0.3, Math.sin(az) * len));
+      dead.push(limb(a, b, 0.05, 0.015, 4));
+    }
+    const barkMat = sp === 'birch' ? 'birchBark' : `bark_${sp}`;
+    return { [barkMat]: [...bark, ...dead], [`leaf_${sp}`]: leaf };
+  }
+
+  /** A three-stem white birch (a stool that sprouted after a cut or a fire): three leaning trunks, one crown each. */
+  birchStems(r) {
+    const out = { birchBark: [], leaf_birch: [] };
+    for (let i = 0; i < 3; i++) {
+      const sub = this.hardwood('birch', 0, { seed: i + 1 });
+      const az = (i / 3) * TAU + r() * 0.5, k = 0.8 + r() * 0.2, lean = 0.1 + r() * 0.06;
+      const m = new THREE.Matrix4().makeTranslation(Math.cos(az) * 0.3, 0, Math.sin(az) * 0.3)
+        .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-Math.sin(az), 0, Math.cos(az)), -lean))
+        .multiply(new THREE.Matrix4().makeScale(k, k * (11 / 12), k));
+      for (const [mat, geos] of Object.entries(sub)) for (const g of geos) { g.applyMatrix4(m); out[mat].push(g); }
+    }
+    return out;
+  }
+
+  /** Eastern white pine: a tall straight bole, level limbs in irregular tiers, flat blue-green pads, a windswept side. */
+  whitePine(v, { young = false } = {}) {
+    const r = rng(36400 + v * 31 + (young ? 500 : 0));
+    const pick = (a, b) => a + r() * (b - a);
+    const H = young ? TREE_H['sapling:whitePine'] : 22, R = young ? 0.06 : 0.36;
+    const bark = [], leaf = [];
+    const wind = r() * TAU, sweep = v === 1 ? 0.65 : v === 2 ? 0.2 : 0.4;   // how much longer the limbs run downwind
+    const top = new THREE.Vector3(Math.cos(wind) * H * 0.03, H * (v === 2 ? 0.93 : 1), Math.sin(wind) * H * 0.03);
+    const mid = new THREE.Vector3(top.x * 0.3, H * 0.5, top.z * 0.3);
+    bark.push(limb(new THREE.Vector3(0, -0.3, 0), mid, R, R * 0.7, young ? 6 : 8), limb(mid, top, R * 0.7, R * 0.15, young ? 6 : 7));
+    if (!young) bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.7, 0), R * 1.5, R, 8));
+    const tiers = young ? 4 : v === 2 ? 5 : 7;
+    const y0 = young ? 0.15 : v === 2 ? 0.5 : 0.36;   // v2: an old pine, bare bole, a crown only up top
+    for (let k = 0; k < tiers; k++) {
+      const t = k / (tiers - 1), y = H * (y0 + (0.95 - y0) * t);
+      const reach = H * (young ? 0.26 : 0.2) * (1 - t * 0.6) * pick(0.8, 1.2);
+      const n = 2 + Math.floor(r() * 3);
+      for (let j = 0; j < n; j++) {
+        if (!young && r() < 0.18 && t < 0.8) continue;   // gaps: the sky shows through a white pine
+        const az = (j / n) * TAU + k * 2.1 + pick(-0.5, 0.5);
+        const L = reach * (1 + sweep * Math.cos(az - wind)) * pick(0.75, 1.15);
+        const base = new THREE.Vector3(top.x * (y / H), y, top.z * (y / H));
+        const end = base.clone().add(new THREE.Vector3(Math.cos(az) * L, L * pick(0.05, 0.25), Math.sin(az) * L));
+        bark.push(limb(base, end, R * 0.25, R * 0.08, 4));
+        // Pads: a flat layered mat at the limb's end and one halfway, stretched along the limb.
+        const pad = (p, s) => {
+          const g = clump(p, s, r, { detail: 0, squash: 0.32, stretch: [1.35, 0.95] });
+          g.translate(-p.x, -p.y, -p.z); g.rotateY(-az); g.translate(p.x, p.y, p.z);
+          leaf.push(g);
+        };
+        pad(end, Math.max(0.5, L * 0.42));
+        if (L > 2.2) pad(base.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.2, 0)), L * 0.3);
+      }
+    }
+    leaf.push(clump(top.clone().add(new THREE.Vector3(0, -H * 0.02, 0)), H * 0.05, r, { detail: 0, squash: 0.8 }));   // the leader tuft
+    return { bark_whitePine: bark, leaf_whitePine: leaf };
+  }
+
+  /** Eastern hemlock: a dense dark cone of drooping tiers, the leader nodding over. */
+  hemlock(v, { young = false } = {}) {
+    const r = rng(36500 + v * 29 + (young ? 500 : 0));
+    const pick = (a, b) => a + r() * (b - a);
+    const H = young ? TREE_H['sapling:hemlock'] : 16, R = young ? 0.05 : 0.33;
+    const bark = [limb(new THREE.Vector3(0, -0.3, 0), new THREE.Vector3(0, H * 0.9, 0), R, R * 0.2, young ? 6 : 8)];
+    if (!young) bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.6, 0), R * 1.5, R, 8));
+    const leaf = [];
+    const base = young ? 0.05 : v === 2 ? 0.3 : 0.12, tiers = young ? 4 : 8;
+    const width = (v === 1 ? 0.34 : 0.28) * H;
+    for (let k = 0; k < tiers; k++) {
+      const t = k / tiers, y = H * (base + (0.93 - base) * t);
+      const rad = width * Math.pow(1 - t, 0.9) + 0.25, th = H * (1 - base) / tiers * 1.7;
+      const c = new THREE.ConeGeometry(rad, th, 8, 1, false);
+      // Ragged, drooping rim: each rim vertex pushed in or out and down a little (shared seams kept closed).
+      const p = c.attributes.position, seen = new Map();
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) > th / 2 - 1e-3) continue;
+        const key = `${p.getX(i).toFixed(3)},${p.getZ(i).toFixed(3)},${p.getY(i).toFixed(3)}`;
+        if (!seen.has(key)) seen.set(key, [pick(0.78, 1.15), pick(0, 0.3) * th]);
+        const [k2, d] = seen.get(key);
+        p.setXYZ(i, p.getX(i) * k2, p.getY(i) - d, p.getZ(i) * k2);
+      }
+      c.translate(pick(-0.15, 0.15), y + th * 0.3, pick(-0.15, 0.15));
+      c.computeVertexNormals();
+      boxUV(c, 1);
+      leaf.push(c);
+    }
+    // The nodding leader: a thin cone bent over at the top (hemlock's signature).
+    const tip = new THREE.ConeGeometry(0.2, H * 0.06, 5, 1, false);
+    tip.translate(0, H * 0.03, 0); tip.rotateZ(-1.0); tip.translate(0, H * 0.97, 0); boxUV(tip, 1);
+    leaf.push(tip);
+    return { bark_hemlock: bark, leaf_hemlock: leaf };
+  }
+
+  /** Eastern white cedar: a narrow column of fans on a flared, often leaning or forked trunk. */
+  cedar(v, { young = false } = {}) {
+    const r = rng(36600 + v * 23 + (young ? 500 : 0));
+    const pick = (a, b) => a + r() * (b - a);
+    const H = young ? TREE_H['sapling:cedar'] : 10, R = young ? 0.05 : 0.24;
+    const leanDir = r() * TAU, lean = (v === 1 ? 0.16 : 0.05) * H;   // v1 leans out over the water
+    const at = (t) => new THREE.Vector3(Math.cos(leanDir) * lean * t, t * H, Math.sin(leanDir) * lean * t);
+    const bark = [limb(new THREE.Vector3(0, -0.3, 0), at(0.5), R, R * 0.7, 7), limb(at(0.5), at(0.95), R * 0.7, R * 0.2, 6)];
+    if (!young) for (let i = 0; i < 4; i++) {   // the fluted, buttressed foot
+      const az = (i / 4) * TAU + r(), o = new THREE.Vector3(Math.cos(az) * R * 1.4, -0.2, Math.sin(az) * R * 1.4);
+      bark.push(limb(o, new THREE.Vector3(Math.cos(az) * R * 0.4, 0.9, Math.sin(az) * R * 0.4), R * 0.45, R * 0.2, 5));
+    }
+    const leaf = [];
+    if (!young && v === 2) {   // v2: a second stem forked low, a double column
+      const az = leanDir + Math.PI, f = at(0.25), tip = f.clone().add(new THREE.Vector3(Math.cos(az) * 1.2, H * 0.6, Math.sin(az) * 1.2));
+      bark.push(limb(f, tip, R * 0.55, R * 0.15, 6));
+      for (let k = 0; k < 4; k++) leaf.push(clump(f.clone().lerp(tip, 0.25 + k * 0.22), H * (0.12 - k * 0.02), r, { squash: 1.2, detail: 0 }));
+    }
+    // The column: overlapping fan masses, widest a third of the way up, narrowing to a blunt point, a few poking
+    // out of the outline so it reads as a ragged column, not a stack of balls.
+    const n = young ? 5 : 12;
+    for (let k = 0; k < n; k++) {
+      const t = k / (n - 1), y = (young ? 0.12 : 0.18) + (0.97 - (young ? 0.12 : 0.18)) * t;
+      const wide = t < 0.3 ? 0.11 + 0.03 * (t / 0.3) : 0.14 * (1 - (t - 0.3) / 0.7) + 0.035;
+      const s = H * wide * pick(0.85, 1.1), az = r() * TAU, off = H * 0.035 * pick(0.3, 1);
+      const p = at(y).add(new THREE.Vector3(Math.cos(az) * off, 0, Math.sin(az) * off));
+      leaf.push(clump(p, s, r, { squash: 1.35, detail: 0 }));
+    }
+    return { bark_cedar: bark, leaf_cedar: leaf };
+  }
+
+  /** A fallen hardwood, 7 m along x (unit-free: real size), lying on the ground; v1 is mossy and broken. */
+  fallenLog(v, r) {
+    const len = 7, rad = 0.3;
+    const body = new THREE.CylinderGeometry(rad * 0.8, rad, len, 8, 4, true);
+    jitterVerts(body, 0.03, r);
+    body.rotateZ(Math.PI / 2); body.translate(0, rad * 0.8, 0);
+    scaleUV(body, len, Math.round((2 * Math.PI * rad) / 0.5));
+    const bark = [body], ends = [], moss = [];
+    for (const sx of [-1, 1]) {
+      const cap = new THREE.CircleGeometry(sx < 0 ? rad : rad * 0.8, 8);
+      cap.rotateY(sx * Math.PI / 2); cap.translate(sx * len / 2, rad * 0.8, 0);
+      ends.push(cap);
+    }
+    // Broken branch stubs along the top and sides.
+    for (let i = 0; i < 4; i++) {
+      const x = -len / 2 + 1 + r() * (len - 2), az = (r() - 0.5) * 2.2;
+      const a = new THREE.Vector3(x, rad * 0.8, 0), b = a.clone().add(new THREE.Vector3(r() * 0.4, Math.cos(az) * 0.9, Math.sin(az) * 0.9));
+      bark.push(limb(a, b, 0.07, 0.025, 5));
+    }
+    // A root plate at the thick end: the tree tipped up out of the ground.
+    if (v === 0) {
+      const plate = new THREE.CylinderGeometry(1.1, 1.0, 0.35, 8, 1, false);
+      jitterVerts(plate, 0.12, r); plate.rotateZ(Math.PI / 2); plate.translate(-len / 2 - 0.15, 0.8, 0); boxUV(plate, 1);
+      ends.push(plate);
+    } else {
+      const m = new THREE.CylinderGeometry(rad * 1.04, rad * 1.04, len * 0.8, 8, 2, true, -0.9, 1.8);
+      m.rotateZ(Math.PI / 2); m.translate(0.2, rad * 0.8, 0); scaleUV(m, 2, 3);
+      moss.push(m);
+    }
+    return { bark_maple: bark, woodEnd: ends, moss1: moss };
+  }
+
+  /** A stump: v0 cut flat at knee height with a ringed top, v1 a broken trunk with splinters, both mossy. */
+  stump(v, r) {
+    const rad = v ? 0.4 : 0.34, h = v ? 1.5 : 0.55;
+    const body = new THREE.CylinderGeometry(rad * 0.92, rad, h, 8, 1, true);
+    body.translate(0, h / 2 - 0.1, 0);
+    scaleUV(body, Math.round((2 * Math.PI * rad) / 0.5), h);
+    const bark = [body], ends = [], moss = [];
+    for (let i = 0; i < 4; i++) {   // root flare
+      const az = (i / 4) * TAU + r() * 0.6;
+      bark.push(limb(new THREE.Vector3(Math.cos(az) * rad * 1.8, -0.1, Math.sin(az) * rad * 1.8), new THREE.Vector3(Math.cos(az) * rad * 0.5, h * 0.45, Math.sin(az) * rad * 0.5), 0.12, 0.08, 5));
+    }
+    if (v === 0) {
+      const top = new THREE.CircleGeometry(rad * 0.92, 8); top.rotateX(-Math.PI / 2); top.translate(0, h - 0.1, 0);
+      ends.push(top);
+    } else {
+      for (let i = 0; i < 6; i++) {   // the broken top: splinters of different heights round the rim
+        const az = (i / 6) * TAU, sh = 0.25 + r() * 0.7;
+        const s = new THREE.ConeGeometry(rad * 0.4, sh, 4, 1, false);
+        s.translate(Math.cos(az) * rad * 0.6, h - 0.1 + sh / 2, Math.sin(az) * rad * 0.6); boxUV(s, 1);
+        bark.push(s);
+      }
+      const top = new THREE.CircleGeometry(rad * 0.85, 8); top.rotateX(-Math.PI / 2); top.translate(0, h - 0.05, 0);
+      ends.push(top);
+    }
+    const cap = new THREE.CylinderGeometry(rad * 1.03, rad * 1.06, h * 0.5, 8, 1, true, 0, 2.4);
+    cap.translate(0, h * 0.2, 0); scaleUV(cap, 2, 1);
+    moss.push(cap);
+    return { bark_oak: bark, woodEnd: ends, moss0: moss };
+  }
+}

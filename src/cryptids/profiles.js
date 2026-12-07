@@ -119,7 +119,7 @@ export const GOUGER = makeProfile({
   name: 'Sidehill Gouger',
   homeLevel: 1,
   brain: 'utility',
-  model: 'quadruped',
+  model: 'gouger',
   height: 1.1, radius: 0.45, length: 1.5,
   legs: { left: 0.42, right: 0.62 },       // uphill legs shorter: it leans into the slope
   color: 0x6f6350,
