@@ -55,6 +55,7 @@ for (const h of process.env.ONLY_HOP ? [] : [2, 4, 8]) {
   B[h] = await drive((h) => {
     const g = __game, P = g.player, hb = g.survival.health.value;
     P.limpFor = 0; P.stumbleFor = 0; g.terrainInjury.cooldown = 0; P.stamina = 1;
+    g.input.consumeMouse(); P.yaw = 0;
     g.input.keys.add('KeyW'); let landed = null;
     __step(240, () => { if (!landed && P.lastLanding && performance.now() - P.lastLanding.t < 5000 && !P.airborne && P.position.y < g.map.heightAt(P.position.x, P.position.z) + 0.1) { landed = true; g.input.keys.delete('KeyW'); } });
     g.input.keys.delete('KeyW');
@@ -74,6 +75,7 @@ await page.click('#og-hop');
 const C = await drive(() => {
   const g = __game, P = g.player, K = g.input.keys, [r1, r2] = g.gym348.HOP;
   P.limpFor = 0; P.stumbleFor = 0; P.stamina = 1; P.exhausted = false;
+  g.input.consumeMouse(); P.yaw = 0;   // the button click's mouse travel would turn the view (pointer lock is mocked)
   K.add('KeyW'); K.add('ShiftLeft');
   const tapJump = () => { K.add('Space'); __sim(1); K.delete('Space'); };
   let n = 0; while (P.position.z > r1.z + r1.d / 2 + 2.3 && n++ < 300) __sim(1);
@@ -81,7 +83,7 @@ const C = await drive(() => {
   const onStep = +(P.position.y - r1.top).toFixed(2);
   n = 0; while (P.position.z > r1.z - r1.d / 2 + 0.5 && n++ < 200) __sim(1);
   const take2 = { z: +P.position.z.toFixed(2), y: +(P.position.y - r1.top).toFixed(2), sprint: P.sprinting, stamina: +P.stamina.toFixed(2), vz: +P.velocity.z.toFixed(2), grounded: P.grounded, limp: P.limpFor, stumble: P.stumbleFor };
-  tapJump(); take2.vzAfter = +P.velocity.z.toFixed(2); take2.vy = +P.velocity.y.toFixed(2); n = 0; let peak = -9; while ((P.airborne || !P.grounded) && n++ < 120) { __sim(1); peak = Math.max(peak, P.position.y - r1.top); } take2.peak = +peak.toFixed(2);
+  tapJump(); take2.vzAfter = +P.velocity.z.toFixed(2); take2.x = +(P.position.x - r1.x).toFixed(2); take2.vy = +P.velocity.y.toFixed(2); n = 0; let peak = -9; while ((P.airborne || !P.grounded) && n++ < 120) { __sim(1); peak = Math.max(peak, P.position.y - r1.top); } take2.peak = +peak.toFixed(2);
   K.delete('KeyW'); K.delete('ShiftLeft'); __sim(2);
   __sim(0); __game.sim.frame(0);
   return { take2, onStep, onRock2: +(P.position.y - r2.top).toFixed(2), z: +P.position.z.toFixed(1), r2: [r2.z - r2.d / 2, r2.z + r2.d / 2] };
