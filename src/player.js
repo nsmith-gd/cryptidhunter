@@ -26,6 +26,7 @@ export const PLAYER = {
   staminaRegenRest: 0.3,     // per second while standing still
   staminaRegenDelay: 0.8,    // pause after sprinting before refilling starts
   staminaRecover: 0.3,       // once emptied, sprint is locked until this much is back
+  wadeDrain: 0.16,           // #358 per second wading, × (1 - wading speed): waist-deep (0.5) a full bar in ~12 s, ankle-deep ~25 s
   // Noise (0..1) the player makes each tick; cryptid AI reads player.noise / player.noiseRadius.
   noiseCrouch: 0.15,
   noiseWalk: 0.45,
@@ -123,6 +124,9 @@ export class Player {
     this.stumbleFor = 0;       // hard landing: brief slow-down and a camera dip
     this.limpFor = 0;          // bad fall: a limp (slower, no sprint) for this many seconds
     this.landDip = 0;
+    this.sprained = false;     // #354 a sprained ankle (from survival): limp until it's strapped with first aid
+    this.joltT = 0;            // #354 the jolt of the view when you get hurt
+    this.limpPhase = 0;
     this.noiseRadius = 0;     // metres the current noise carries
     camera.rotation.order = 'YXZ';
   }
@@ -150,7 +154,7 @@ export class Player {
     // #351 Something else is moving the body this tick (a scramble up a rock, a stumble): it sets the position itself;
     // look and the camera still run.
     if (this.motionOverride?.(dt)) {
-      this.velocity.set(0, 0, 0); this.sprinting = false; this.grounded = true;
+      this.velocity.set(0, 0, 0); this.sprinting = false; this.grounded = true; this.gait = 0;
       this.updateNoise(dt, 1);
       this.updateCamera(dt);
       return;
@@ -172,13 +176,13 @@ export class Player {
     // Sprint only while moving forward, not crouched and not slowed.
     // Stamina gates sprinting; emptying it locks sprint until it partly refills.
     // sprintFloor: the speed factor of ordinary dry ground on this map (L01's tunnel floor is slower than 1, #167).
-    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= (this.sprintFloor ?? 1) && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted && !(this.limpFor > 0);
+    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= (this.sprintFloor ?? 1) && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted && !this.limping;
     this.updateStamina(dt, wish.lengthSq() > 0);
     // Carried load (#69, GDD 2.8): movement_speed = action_speed * max(0.45, 1 - load_penalty).
     // GDD 2.8: movement_speed = speed * max(0.45, 1 - load - injury - thermal) (one combined floor).
     this.capability = Math.max(0.45, this.loadSpeed - this.injuryPenalty - this.thermalPenalty);
     this.stumbleFor = Math.max(0, this.stumbleFor - dt); this.limpFor = Math.max(0, this.limpFor - dt);
-    const hurt = (this.stumbleFor > 0 ? 0.35 : 1) * (this.limpFor > 0 ? 0.7 : 1);   // #348 hard landing / limp
+    const hurt = (this.stumbleFor > 0 ? 0.35 : 1) * (this.limping ? 0.7 : 1);   // #348 hard landing / limp (#354 sprain)
     const speed = this.speedFactor * this.slopeFactor * this.capability * hurt * (this.readingMap ? 0.5 : 1) *   // reading the map: slow walk (#70)
       (this.crouching ? PLAYER.crouchSpeed : this.sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed);
 
@@ -204,12 +208,13 @@ export class Player {
     this.moveAxis('y', this.velocity.y * dt);
     // Terrain floor (flat y = 0 unless the map carves it, e.g. the forest's sunken trail ruts).
     // While walking on the terrain the feet follow it down into a rut instead of dropping in.
-    const floor = groundAt(this.position.x, this.position.z);
+    const floor = this.floorAt ? this.floorAt(this.position.x, this.position.z) : groundAt(this.position.x, this.position.z);   // #358 floorAt: the water's surface while you swim
     this.onTerrain = false;
     if (this.position.y <= floor || (wasOnTerrain && this.velocity.y <= 0 && this.position.y - floor < 0.25)) {
       this.position.y = floor; this.velocity.y = 0; this.grounded = true; this.onTerrain = true;
     }
     this.trackFall();
+    this.gait = Math.hypot(this.velocity.x, this.velocity.z);
     this.updateNoise(dt, speed);
     this.updateCamera(dt);
   }
@@ -221,9 +226,28 @@ export class Player {
     if (Math.abs(this.stepLag) < 1e-4) this.stepLag = 0;
     this.landDip *= Math.exp(-5 * dt);
     if (Math.abs(this.landDip) < 1e-3) this.landDip = 0;
-    this.camera.position.set(this.position.x, this.position.y + this.eyeHeight + this.stepLag + this.landDip, this.position.z);
-    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    // #354 Limp: a lurch onto the good foot each step (a dip and a roll of the view), only while walking.
+    let limpY = 0, roll = 0, jp = 0;
+    if (this.limping && this.grounded && (this.gait ?? 0) > 0.3) {
+      this.limpPhase += dt * this.gait * 1.9;
+      const s = Math.sin(this.limpPhase * Math.PI);
+      limpY = -0.07 * Math.max(0, s); roll = 0.045 * s;
+    } else this.limpPhase = 0;
+    // #354 Jolt: a short decaying shake when you're hurt.
+    if (this.joltT > 0) {
+      this.joltT = Math.max(0, this.joltT - dt);
+      const a = this.joltT / 0.45;
+      jp = -0.09 * a * Math.cos(this.joltT * 40); roll += 0.06 * a * Math.sin(this.joltT * 33);
+    }
+    this.camera.position.set(this.position.x, this.position.y + this.eyeHeight + this.stepLag + this.landDip + limpY, this.position.z);
+    this.camera.rotation.set(this.pitch + jp, this.yaw, roll);
   }
+
+  /** #354 Limping: a sprained ankle (until strapped) or a bad fall's limp. Slower, no sprint, the view sways. */
+  get limping() { return this.sprained || this.limpFor > 0; }
+
+  /** #354 Shake the view: you've just been hurt. */
+  jolt() { this.joltT = 0.45; this.landDip = Math.min(this.landDip, -0.3); }
 
   /** #348 Jump: straight up from standing, forward along `wish` when moving (sprint: further). False if too tired. */
   jump(wish) {
@@ -232,7 +256,7 @@ export class Player {
     this.stamina -= cost; this.sinceSprint = 0;
     const g = PLAYER.gravity, vy = Math.sqrt(2 * g * JUMP.height), air = 2 * vy / g;
     const moving = wish.lengthSq() > 0;
-    const hs = moving ? (this.sprinting ? JUMP.sprintDistance : JUMP.distance) / air * (this.limpFor > 0 ? 0.7 : 1) : 0;
+    const hs = moving ? (this.sprinting ? JUMP.sprintDistance : JUMP.distance) / air * (this.limping ? 0.7 : 1) : 0;
     this.velocity.set(moving ? wish.x * hs : 0, vy, moving ? wish.z * hs : 0);
     this.airborne = true; this.jumped = true; this.peakY = this.position.y; this.grounded = false; this.onTerrain = false;
     this.noiseBurst = { left: 0.25, level: 0.5, radius: 10 };
@@ -294,6 +318,12 @@ export class Player {
       const hill = uphill ? SLOPE.sprintUphillMul : 1;   // #338 sprinting uphill: twice the flat rate
       this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * this.loadFactor * this.terrainFactor * hill * dt);   // exertion_cost = cost * load * terrain
       if (this.stamina === 0) { this.exhausted = true; this.sprinting = false; }
+    } else if (this.wadeEffort && moving && this.speedFactor < 1 && this.eyeOverride == null && Math.hypot(this.velocity.x, this.velocity.z) > 0.3) {
+      // #358 wading: pushing through water drains stamina (more the deeper it is), with no refill until you're out.
+      this.sinceSprint += dt;
+      this.stamina = Math.max(0, this.stamina - PLAYER.wadeDrain * (1 - this.speedFactor) * this.loadFactor * dt);
+      if (this.stamina === 0) this.exhausted = true;
+      if (this.exhausted && this.stamina >= PLAYER.staminaRecover) this.exhausted = false;
     } else if (uphill) {
       // #338 walking uphill: a slow drain scaled by the grade and your load; no refill until the ground levels out.
       this.sinceSprint += dt;

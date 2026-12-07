@@ -24,6 +24,8 @@ export class Survival {
       getWarm: () => !!this.thermo.nearHeat, ...hydration });
     this.shown = new Set();
     this.buildHud();
+    // #354 A sprain (a bad landing, a slip, a turned ankle) is felt: a red flash and a jolt of the view.
+    this.health.onInjure((ev) => { if (ev.wound === 'sprain') this.hurtFlash(); });
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyZ' && !e.repeat && input.locked) this.eat();
       if (e.code === 'KeyB' && !e.repeat && input.locked) this.bandage();
@@ -47,7 +49,8 @@ export class Survival {
   bandage() {
     const h = this.health;
     const ok = h.bandage();
-    this.toast(ok ? 'Bandaging the wound…' : !h.bleeding.length ? 'Nothing to bandage' : h.firstAid <= 0 ? 'No first-aid kits left' : 'Already bandaging');
+    this.toast(ok ? (h.bandaging?.sprain ? 'Strapping your ankle…' : 'Bandaging the wound…') : !h.bleeding.length && !h.sprains.length ? 'Nothing to bandage'
+      : h.firstAid <= 0 ? 'No first-aid kits left' : 'Already bandaging');
     return ok;
   }
 
@@ -68,7 +71,21 @@ export class Survival {
     const h = this.health;
     this.player.injuryPenalty = Math.max(0, (70 - h.value) / 70) * 0.35 + (h.bleeding.some((c) => c.severity === 'heavy') ? 0.1 : 0);
     this.player.thermalPenalty = this.thermo.coldDeficit * 0.2;
-    this.player.fatiguePenalty = this.fatigue.penalty;   // stamina_capacity = base × max(0.50, 1 − fatigue − injury)
+    this.player.fatiguePenalty = this.fatigue.penalty;
+    // #354 A sprained ankle limps until strapped; strapping it also ends a bad fall's limp.
+    const sprained = h.sprains.length > 0;
+    if (this.player.sprained && !sprained) { this.player.limpFor = 0; this.toast('Ankle strapped: you can walk properly again'); }
+    this.player.sprained = sprained;   // stamina_capacity = base × max(0.50, 1 − fatigue − injury)
+  }
+
+  /** #354 Hurt: the screen flashes red and the view jolts. */
+  hurtFlash() {
+    this.flashes = (this.flashes ?? 0) + 1;
+    this.player.jolt?.();
+    const f = this.flashEl; if (!f) return;
+    f.getAnimations?.().forEach((a) => a.cancel());
+    if (f.animate) f.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
+    else { f.style.opacity = 1; setTimeout(() => { f.style.opacity = 0; }, 400); }
   }
 
   /** Use another (consolidated) warning list for the HUD: fn() -> [{ id, level, text }]. */
@@ -89,19 +106,25 @@ export class Survival {
 #survival .warn { margin-top: 4px; max-width: 250px; }
 #survival .warn div { padding: 1px 0; }
 #survival .warn .l1 { color: #ffd88a; } #survival .warn .l2 { color: #ff8a7a; } #survival .warn .l0 { color: #bbb; }
+#survival .injury { display: none; margin: 4px 0 2px; padding: 2px 6px; border: 1px solid #e05040; background: #5a120ccc; color: #ffd0c0; width: max-content; }
+#survival .injury b { color: #ff7060; margin-right: 4px; }
+#hurt-flash { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, #c0000030 30%, #d00000b0 100%);
+  opacity: 0; z-index: 15; }
 #survival-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); font: 13px monospace; color: #f1e6c8;
   text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .5s; }`;
     document.head.append(css);
     this.el = Object.assign(document.createElement('div'), { id: 'survival' });
     this.el.innerHTML = `
       <div class="row"><span>HEALTH</span><div class="track"><div class="fill h"></div></div><span class="hn"></span></div>
+      <div class="injury"><b>✚</b><span class="in"></span></div>
       <div class="row"><span>ENERGY</span><div class="track"><div class="fill e"></div></div><span class="en"></span></div>
       <div class="row water"><span>WATER</span><div class="track"><div class="fill w"></div></div><span class="wn"></span></div>
       <div class="row"><span>BODY</span><div class="track"><div class="fill t"></div></div><span class="tn"></span></div>
       <div class="row"><span>FATIGUE</span><div class="track"><div class="fill f"></div></div><span class="fn"></span></div>
       <div class="warn"></div>`;
     this.toastEl = Object.assign(document.createElement('div'), { id: 'survival-toast' });
-    document.body.append(this.el, this.toastEl);
+    this.flashEl = Object.assign(document.createElement('div'), { id: 'hurt-flash' });
+    document.body.append(this.el, this.toastEl, this.flashEl);
   }
 
   render() {
@@ -109,6 +132,13 @@ export class Survival {
     const hf = this.el.querySelector('.fill.h');
     hf.style.width = `${(h.value / HEALTH.max * 100).toFixed(1)}%`;
     hf.style.background = h.value <= 15 ? '#ff3a2a' : h.bleeding.length ? '#e05050' : h.value <= 40 ? '#e0a040' : '#d8e0d0';
+    // #354 The injury icon: there while an ankle is sprained (or a bad fall's limp lasts).
+    const inj = this.el.querySelector('.injury'), sp = h.sprains.length > 0, limp = sp || this.player.limpFor > 0;
+    inj.style.display = limp ? 'block' : 'none';
+    if (limp) {
+      const txt = h.bandaging?.sprain ? 'Sprained ankle · strapping…' : sp ? `Sprained ankle · limping · ${h.firstAid ? 'B: first aid' : 'no first aid left'}` : 'Bruised ankle · limping';
+      if (inj.dataset.t !== txt) { inj.dataset.t = txt; inj.querySelector('.in').textContent = txt; }
+    }
     this.el.querySelector('.hn').textContent = `${Math.ceil(h.value)}${h.bleeding.length ? ' BLEEDING' : ''} · aid ${h.firstAid} (B)`;
     const e = this.el.querySelector('.fill.e'), tf = this.el.querySelector('.fill.t');
     e.style.width = `${n.energy.toFixed(1)}%`;

@@ -43,7 +43,7 @@ export class Hud {
     // #348 too tired to jump: the bar flashes red/white for a moment.
     const flash = p.jumpDenied > 0 && Math.floor(p.jumpDenied * 10) % 2 === 0;
     this.stamina.fill.style.background = flash ? '#ffffff' : p.exhausted || p.jumpDenied > 0 ? '#c0504d' : this.stamina.color;
-    this.stamina.note.textContent = p.jumpDenied > 0 ? 'too tired to jump' : p.exhausted ? 'winded' : p.limpFor > 0 ? 'limping' : p.staminaCap < 1 ? `max ${Math.round(p.staminaCap * 100)}% (hurt)` : '';
+    this.stamina.note.textContent = p.jumpDenied > 0 ? 'too tired to jump' : p.exhausted ? 'winded' : p.limping ? 'limping' : p.staminaCap < 1 ? `max ${Math.round(p.staminaCap * 100)}% (hurt)` : '';
     // Contextual HUD (GDD 2.11): stamina shows while you exert or recover, then fades out.
     const full = p.stamina >= (p.staminaCap ?? 1) - 1e-3 && !p.sprinting && !(p.jumpDenied > 0);
     const now = performance.now();
