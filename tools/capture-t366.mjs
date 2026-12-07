@@ -34,6 +34,14 @@ for (const id of clip ? ['stream'] : shots) {
   await page.waitForTimeout(clip ? 9000 : 2500);
   if (!clip) await page.screenshot({ path: `${out}/${prefix}-${id}.png` });
 }
+// The kit sheet: the look-dev scene's granite cliff (cliff band, step, scree, loose rocks) and the lineup.
+if (process.env.KIT !== '0' && !clip) for (const cam of ['oro-cliff', 'oro']) {
+  await page.goto(`http://localhost:${PORT}/lookdev.html?subject=oro-kit&cam=${cam}`);
+  await page.waitForFunction(() => window.__lookdev);
+  await page.evaluate(() => window.__lookdev.ready);
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: `${out}/${prefix}-kit-${cam}.png` });
+}
 if (errors.length) console.log('ERRORS', errors);
 await ctx.close(); await browser.close(); server.kill();
 if (clip) { const f = readdirSync(out).filter((n) => n.endsWith('.webm') && !n.startsWith('creek')).at(-1); if (f) renameSync(join(out, f), join(out, 'creek-flow.webm')); }

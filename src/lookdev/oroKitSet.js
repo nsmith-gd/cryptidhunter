@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SaguenayKit, litterGroundMaterial, boxLines } from '../art/saguenayKit.js';
+import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';
 
 // #349 The Saguenay rock-and-woods kit in the look-development scene (lookdev.html?subject=oro-kit). Three areas
 // on red-brown leaf litter under an Oro-Medonte afternoon (the level runs 2:30-7:40 PM):
@@ -7,6 +8,9 @@ import { SaguenayKit, litterGroundMaterial, boxLines } from '../art/saguenayKit.
 //   - the boulder with roots (camera oro-boulder): the rooted boulder with moss, edge rocks, ferns, birches behind
 //   - the stone stairway (camera oro-stairs): flat slabs laid as rough steps up a bank, lined with small rocks,
 //     a mossy rock bank along one side, climbing into tall trunks
+//   - #366 the granite cliff (camera oro-cliff): a 26 m cliff band from the face kit, stepped ledges, an overhang,
+//     moss tops and scree, with a climbable step (lighter rock) at its right end; the loose rocks in front of it
+//     (two erratics, slabs, cobbles, river stones); the cliff-band colliders draw as boxes with C
 // C toggles the rock colliders (the boxes the player walks into and stands on).
 
 export function buildOroKitSet() {
@@ -74,8 +78,28 @@ export function buildOroKitSet() {
     for (let i = 0; i < 7; i++) { const x = SX - 8 + i * 2.7, z = Z0 - 17 - rand() * 4; kit.add(`pine:${(i * 3) % 12}`, x, hill(x, z), z, rand() * 6, [18, 20, 18]); }
   }
 
+  // ---- #366 the granite cliff, at z -34: five face blocks along x (as cliffBlocks makes them) and a step at the end ----
+  const cliffBoxes = [];
+  {
+    const CZ = -34, blocks = [];
+    for (let i = 0; i < 6; i++) {
+      const step = i === 5, len = 4.6, x = -12 + i * 4.3, foot = -1.5, h = step ? 4.1 : 9 + ((i * 7) % 4), thick = step ? 3.2 : 3.6;
+      const box = new THREE.Box3(new THREE.Vector3(x - len / 2, foot, CZ - thick / 2), new THREE.Vector3(x + len / 2, foot + h, CZ + thick / 2));
+      cliffBoxes.push(box);
+      blocks.push({ x, z: CZ, len, ang: 0, foot, h, thick, step, ledge: i === 2 ? 0.55 : 0, sides: step ? { nx: 0, nz: 1, o: thick / 2, lo: 0, hi: 0 } : null });
+    }
+    const { group } = buildGraniteFaces(blocks, { seed: 3666 });
+    g.add(group);
+    layCliffScree(kit, blocks, () => 0, { seed: 3667 });
+    // loose rocks in front: erratics, slabs, cobbles, river stones in a dry streak of gravel
+    kit.place('erratic:0', -16, -0.15, -22, 0.6); kit.place('erratic:1', 8, -0.2, -20, 2.1);
+    for (let i = 0; i < 5; i++) kit.add(`slab:${i % 3}`, -6 + i * 1.6, -0.06, -24 + (i % 2) * 0.8, rand() * 6);
+    for (let i = 0; i < 16; i++) kit.add(`cobble:${i % 3}`, -3 + rand() * 6, -0.03, -27 + rand() * 2.5, rand() * 6, 0.8 + rand() * 0.6);
+    for (let i = 0; i < 12; i++) kit.add(`riverStone:${i % 2}`, 1 + rand() * 4, -0.02, -25 + rand() * 3, rand() * 6, 0.8 + rand() * 0.6);
+  }
+
   kit.build(g);
-  const lines = boxLines(kit.colliders); lines.visible = new URLSearchParams(location.search).has('colliders'); g.add(lines);
+  const lines = boxLines([...kit.colliders, ...cliffBoxes]); lines.visible = new URLSearchParams(location.search).has('colliders'); g.add(lines);
   addEventListener('keydown', (e) => { if (e.code === 'KeyC') lines.visible = !lines.visible; });
 
   // Afternoon light (ex5/ex4 daytime: shadows lift, stay violet-brown): a warm low sun through the canopy, a cold

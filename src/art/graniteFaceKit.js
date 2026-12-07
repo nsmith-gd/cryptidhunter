@@ -13,20 +13,20 @@ import { topFaces } from './forestKit.js';
 // Visual only: the colliders are built elsewhere from the same blocks and never change. The lowest tier sits within
 // 0.12 m of the collider's face, so you walk up to the rock you see; insets and overhangs grow higher up.
 
-const TEX_V = 0.5;   // a face tile is 1 m wide and 2 m tall: 32 texels a metre both ways
+const TEX_U = 0.5, TEX_V = 0.5;   // a face tile is 2 m x 2 m (64 x 64 texels): 32 texels a metre
 
-/** Cliff face, 32 x 64 texels (1 m x 2 m). v 0 grey face, 1 shaded face (darker), 2 the climbable step (lighter, worn). */
+/** Cliff face, 64 x 64 texels (2 m x 2 m). v 0 grey face, 1 shaded face (darker), 2 the climbable step (lighter, worn). */
 export function cliffFaceTexture(v = 0) {
-  return pixelTexture(`cliffFace${v}`, 32, 64, (g, px, r, w, h) => {
+  return pixelTexture(`cliffFace${v}`, 64, 64, (g, px, r, w, h) => {
     const base = v === 1 ? 2 : v === 2 ? 4 : 3;
     // Broad value blotches in 3 bands, stretched along the bedding (granite sheets lie roughly flat).
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const n = Math.sin(x * 0.22 + y * 0.05 + v) + Math.sin(y * 0.19 - x * 0.07 + 2 * v) * 0.8 + Math.sin(y * 0.6 + x * 0.02) * 0.25;
       px(x, y, GRANITE[base + (n > 0.95 ? 1 : n < -0.85 ? -1 : 0)]);
     }
-    for (let i = 0; i < 260; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.55 ? GRANITE[base - 2] : GRANITE[Math.min(6, base + 2)]);   // grain
+    for (let i = 0; i < 520; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.55 ? GRANITE[base - 2] : GRANITE[Math.min(6, base + 2)]);   // grain
     // Water streaks: dark 1-2 texel stains running down from the top edge (where the ledge above drips).
-    for (let s = 0; s < (v === 2 ? 1 : 3); s++) {
+    for (let s = 0; s < (v === 2 ? 1 : 4); s++) {
       const x0 = Math.floor(r() * w), len = 14 + Math.floor(r() * 30), wd = 1 + Math.floor(r() * 2);
       for (let y = 0; y < len; y++) for (let k = 0; k < wd; k++) if (r() < 0.85 - y / len * 0.4) px(x0 + k + (y > len * 0.6 && r() < 0.2 ? 1 : 0), y, GRANITE[Math.max(0, base - 1 - (y < len / 3 ? 1 : 0))]);
     }
@@ -38,10 +38,11 @@ export function cliffFaceTexture(v = 0) {
       }
     };
     crack(4 + Math.floor(r() * 24), 0, 30 + Math.floor(r() * 34), 0, 1);
+    crack(36 + Math.floor(r() * 24), Math.floor(r() * 10), 24 + Math.floor(r() * 30), 0, 1);
     if (v !== 2) crack(Math.floor(r() * w), Math.floor(r() * 20), 18 + Math.floor(r() * 20), 0, 1);
-    for (let c = 0; c < 2; c++) crack(Math.floor(r() * 8), 10 + Math.floor(r() * 44), 12 + Math.floor(r() * 18), 1, 0);
+    for (let c = 0; c < 3; c++) crack(Math.floor(r() * 40), 10 + Math.floor(r() * 44), 14 + Math.floor(r() * 22), 1, 0);
     // Lichen: pale grey-green rosettes and a rust-orange one (the focal detail).
-    for (let l = 0; l < (v === 2 ? 1 : 3); l++) {
+    for (let l = 0; l < (v === 2 ? 1 : 2); l++) {
       const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rad = 2 + Math.floor(r() * 2), orange = l === 0 && v !== 2;
       for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
         const d = x * x + y * y;
@@ -49,7 +50,7 @@ export function cliffFaceTexture(v = 0) {
       }
     }
     // Grime at the foot of the tile: blocky 2-5 texel patches.
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 14; i++) {
       const x0 = Math.floor(r() * w), y0 = h - 2 - Math.floor(r() * 12), bw = 2 + Math.floor(r() * 4), bh = 2 + Math.floor(r() * 2);
       for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) px(x0 + x, y0 + y, GRANITE[base - 1]);
     }
@@ -78,8 +79,8 @@ export function wallUV(g) {
     const top = Math.abs(n.y) > 0.6, alongX = Math.abs(n.z) >= Math.abs(n.x);
     for (let j = 0; j < 3; j++) {
       const x = pos.getX(k + j), y = pos.getY(k + j), z = pos.getZ(k + j);
-      uv[(k + j) * 2] = top ? x : alongX ? x : z;
-      uv[(k + j) * 2 + 1] = top ? z : y * TEX_V;
+      uv[(k + j) * 2] = (top ? x : alongX ? x : z) * TEX_U;
+      uv[(k + j) * 2 + 1] = (top ? z : y) * TEX_V;
     }
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -92,11 +93,11 @@ export function wallUV(g) {
 function tierGeometry(L, t, front, back, ht, batter, r) {
   const bev = Math.min(0.06, ht / 6), ch = 0.18;   // bevel (catches a 1-texel highlight) and corner chamfer
   const zf = t / 2 - front - bev, zb = -(t / 2 - back - bev), x0 = -L / 2 + bev, x1 = L / 2 - bev;
-  // Plan: corners chamfered, the long edges broken into 3-4 facets that wander in and out by up to 0.12 m.
+  // Plan: corners chamfered, the long edges broken into 4-6 facets that wander inward by up to 0.2 m.
   const pts = [];
   const edge = (xa, xb, z, sgn) => {
-    const n = 3 + Math.floor(r() * 2);
-    for (let i = 1; i < n; i++) pts.push([xa + (xb - xa) * (i / n) + (r() - 0.5) * 0.3, z + sgn * (r() - 0.6) * 0.2]);
+    const n = 4 + Math.floor(r() * 3);
+    for (let i = 1; i < n; i++) pts.push([xa + (xb - xa) * (i / n) + (r() - 0.5) * 0.25, z - sgn * r() * 0.2]);   // facets only wander inward: the rock never pokes out past the collider
   };
   pts.push([x0 + ch, zb]); edge(x0 + ch, x1 - ch, zb, -1); pts.push([x1 - ch, zb], [x1, zb + ch], [x1, zf - ch], [x1 - ch, zf]);
   edge(x1 - ch, x0 + ch, zf, 1); pts.push([x0 + ch, zf], [x0, zf - ch], [x0, zb + ch]);
@@ -112,47 +113,10 @@ function tierGeometry(L, t, front, back, ht, batter, r) {
 
 /**
  * Build the cliff bands' granite. blocks: cliffBlocks() entries { x, z, len, ang, foot, h, thick, step, ledge, sides }.
- * Returns a group (one merged mesh per material) and, for the foot scree, the face lines.
+ * Returns a group (one merged mesh per material) and the tiers.
  */
 export function buildGraniteFaces(blocks, { seed = 366 } = {}) {
-  const r = rng(seed), mats = graniteFaceMaterials();
-  const byMat = { face0: [], face1: [], step: [], moss: [], lichen: [] };
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const tiers = [];
-  for (const c of blocks) {
-    m4.compose(new THREE.Vector3(c.x, c.foot, c.z), q.setFromAxisAngle(up, -c.ang), new THREE.Vector3(1, 1, 1));
-    const L = c.len, t = c.thick, H = c.h;
-    // Tier splits: steps are one honest block (the hand-holds sit on its faces); faces get 2-4 tiers by height,
-    // one split at the old ledge height when the block had one.
-    let splits;
-    if (c.step) splits = [0, 1];
-    else {
-      const n = H < 8 ? 2 : H < 11 ? 3 : 4, cuts = new Set([0, 1]);
-      if (c.ledge) cuts.add(c.ledge);
-      while (cuts.size < n + 1) cuts.add(0.3 + r() * 0.55);
-      splits = [...cuts].sort((a, b) => a - b);
-      // keep the lowest tier at least 2.8 m above the foot (the foot is buried 1.5 m) so the ledges are out of reach
-      if (splits[1] * H < 4.3) splits[1] = Math.min(splits[2] - 0.05, 4.3 / H);
-    }
-    const shade = r() < 0.4, overhang = !c.step && r() < 0.28 ? (r() < 0.5 ? 1 : -1) : 0;
-    let front = 0, back = 0;
-    for (let i = 0; i < splits.length - 1; i++) {
-      const y0 = splits[i] * H, y1 = splits[i + 1] * H, top = i === splits.length - 2;
-      if (i > 0) { front += 0.15 + r() * 0.45; back += 0.15 + r() * 0.45; }
-      let f = c.step ? 0 : i === 0 ? r() * 0.1 : front, b = c.step ? 0 : i === 0 ? r() * 0.1 : back;
-      if (top && overhang) { if (overhang > 0) f = -(0.3 + r() * 0.3); else b = -(0.3 + r() * 0.3); }   // the top juts out over the face below
-      f = Math.min(f, t * 0.35); b = Math.min(b, t * 0.35);
-      const g = tierGeometry(L + (c.step ? 0 : (r() - 0.3) * 0.5), t, f, b, y1 - y0, c.step ? 0.05 : 0.08 + r() * 0.12, r);
-      g.translate((r() - 0.5) * 0.25 * (c.step ? 0 : 1), y0, 0);
-      g.applyMatrix4(m4);
-      wallUV(g);
-      byMat[c.step ? 'step' : shade ? 'face1' : 'face0'].push(g);
-      // Moss on the top and on the ledges that show (where the tier above steps back); lichen on bare tops.
-      const cap = topFaces(g, 0.75, 1);
-      (top || c.step ? (r() < 0.65 ? byMat.moss : byMat.lichen) : byMat.moss).push(cap);
-      tiers.push({ c, y0, y1, f, b });
-    }
-  }
+  const { byMat, tiers } = graniteFaceGeometry(blocks, { seed }), mats = graniteFaceMaterials();
   const group = new THREE.Group(); group.name = 'oro-cliffs';
   for (const [k, list] of Object.entries(byMat)) {
     if (!list.length) continue;
@@ -162,6 +126,59 @@ export function buildGraniteFaces(blocks, { seed = 366 } = {}) {
     group.add(mesh);
   }
   return { group, tiers };
+}
+
+/** The faces' geometry by material (world space, non-indexed, with uv), and each tier { c, y0, y1, f, b, geo }. */
+export function graniteFaceGeometry(blocks, { seed = 366 } = {}) {
+  const r = rng(seed);
+  const byMat = { face0: [], face1: [], step: [], moss: [], lichen: [] };
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const tiers = [];
+  for (const c of blocks) {
+    m4.compose(new THREE.Vector3(c.x, c.foot, c.z), q.setFromAxisAngle(up, -c.ang), new THREE.Vector3(1, 1, 1));
+    const L = c.len, t = c.thick, H = c.h;
+    // Tier splits follow bedding lines that run the length of the band at fixed heights (wandering a little), so the
+    // ledges continue from block to block like real sheeting joints instead of stacking per block. Steps are one block.
+    const along = c.x * Math.cos(c.ang) + c.z * Math.sin(c.ang);
+    let splits = [0, 1];
+    if (!c.step) {
+      const ys = [];
+      for (let k = -8; k < 30; k++) {
+        const y = k * 3.1 + 0.9 * Math.sin(along / 17 + k) + 0.5 * Math.sin(along / 6.3 + 2 * k);
+        if (y > c.foot + 4.3 && y < c.foot + H - 1.4) ys.push((y - c.foot) / H);
+      }
+      splits = [0, ...ys, 1];
+    }
+    const shade = r() < 0.4, overhang = !c.step && r() < 0.28 ? (r() < 0.5 ? 1 : -1) : 0;
+    let front = 0, back = 0;
+    for (let i = 0; i < splits.length - 1; i++) {
+      const y0 = splits[i] * H, y1 = splits[i + 1] * H, top = i === splits.length - 2;
+      if (i > 0) { front += 0.2 + 0.25 * (1 + Math.sin(along / 9 + i * 1.7)) + r() * 0.12; back += 0.2 + 0.25 * (1 + Math.sin(along / 11 - i * 2.1)) + r() * 0.12; }
+      let f = c.step ? 0 : i === 0 ? r() * 0.1 : front, b = c.step ? 0 : i === 0 ? r() * 0.1 : back;
+      if (top && overhang) { if (overhang > 0) f = -(0.3 + r() * 0.3); else b = -(0.3 + r() * 0.3); }   // the top juts out over the face below
+      f = Math.min(f, t * 0.35); b = Math.min(b, t * 0.35);
+      const g = tierGeometry(L + (c.step ? 0 : (r() - 0.3) * 0.5), t, f, b, y1 - y0, c.step ? 0.05 : 0.08 + r() * 0.12, r);
+      g.translate((r() - 0.5) * 0.25 * (c.step ? 0 : 1), y0, 0);
+      g.applyMatrix4(m4);
+      // Crest and ledge tops: lift and drop the top cap's corners by a world-space wave (neighbours agree), so the
+      // skyline is jagged and the ledges slope (the steps keep their flat, collider-true tops).
+      if (!c.step) {
+        const p = g.attributes.position, yTop = c.foot + y1 - 0.02, amp = top ? 1.1 : 0.35;
+        for (let k = 0; k < p.count; k++) {
+          if (p.getY(k) < yTop - 0.08) continue;
+          const wx = p.getX(k), wz = p.getZ(k);
+          p.setY(k, p.getY(k) + amp * (0.55 * Math.sin(wx / 4.1 + wz / 6.7) + 0.45 * Math.sin(wz / 2.9 - wx / 5.3)));
+        }
+      }
+      wallUV(g);
+      byMat[c.step ? 'step' : shade ? 'face1' : 'face0'].push(g);
+      // Moss on the top and on the ledges that show (where the tier above steps back); lichen on bare tops.
+      const cap = topFaces(g, 0.75, 1);
+      (top || c.step ? (r() < 0.65 ? byMat.moss : byMat.lichen) : byMat.moss).push(cap);
+      tiers.push({ c, y0, y1, f, b, geo: g });
+    }
+  }
+  return { byMat, tiers };
 }
 
 /**
