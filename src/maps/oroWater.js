@@ -156,7 +156,7 @@ float wCells(vec2 p, float t) {
 }`;
 
 function waterMaterial(kind, extra) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, transparent: kind === 'creek', opacity: kind === 'creek' ? 0.92 : 1 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: kind === 'creek' ? 0.7 : 0.42, metalness: 0, transparent: kind === 'creek', opacity: kind === 'creek' ? 0.92 : 1 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni, extra.uniforms);
     sh.vertexShader = sh.vertexShader
@@ -240,8 +240,8 @@ export function buildCreekMesh() {
       vec3 c = mix(uDeep, uShal, step(0.62, edge));
       c = mix(c, uMid, streak * 0.6);
       // riffles: broken white water where the bed drops
-      float foam = step(0.78 - 0.18 * vRiff, fract(sin(dot(floor(vec2(s * 1.5, q.y * 2.0)), vec2(12.9, 78.2))) * 437.5)) * step(0.15, vRiff);
-      c = mix(c, uFoam, foam * 0.85);
+      float foam = step(0.9 - 0.12 * vRiff, fract(sin(dot(floor(vec2(s * 1.5, q.y * 2.0)), vec2(12.9, 78.2))) * 437.5)) * step(0.3, vRiff) * step(abs(vFlow.y), 1.1);
+      c = mix(c, uFoam, foam * 0.8);
       diffuseColor.rgb = c;`,
     fNormal: `
       float fw = sin((floor(vFlow.x * 4.0) / 4.0 - uTime * 1.4) * 2.1 + vFlow.y * 1.3);

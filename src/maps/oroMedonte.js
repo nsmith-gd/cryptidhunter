@@ -191,7 +191,8 @@ function rawHeight(x, z) {
   const sd = lakeSD(x, z);
   if (sd < 0) return lakeBed(sd);
   const toLake = Math.max(0, Math.min(1, sd / 60));                                              // shore slope
-  return h * toLake + (1 - toLake) * (WATER.lakeLevel + WATER.beach);
+  const blend = h * toLake + (1 - toLake) * (WATER.lakeLevel + WATER.beach);
+  return sd > 40 ? blend : Math.max(blend, WATER.lakeLevel + WATER.beach + 0.05 * sd - 0.001 * sd * sd);   // #365 the bank always rises out of the water
 }
 
 let FLAT_H = null;
