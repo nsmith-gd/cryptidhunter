@@ -104,6 +104,17 @@ const SUBJECTS = {
   'tunnel-materials': async () => (await import('../art/tunnelMaterialSheet.js')).buildTunnelSection(),   // #206
   apartment: async () => (await import('../apartment/apartmentLook.js')).buildSpareRoomCorner(),   // #303 the spare room's swatches, lit
   'oro-kit': async () => (await import('./oroKitSet.js')).buildOroKitSet(),   // #349 the Saguenay rock-and-woods kit for Oro-Medonte
+  // #360 the Sidehill Gouger: on its hillside (tilted so the short-legged side is uphill and it stands level), and on flat ground
+  gouger: async () => {
+    const { buildGougerModel } = await import('../cryptids/gougerModel.js'); const { PROFILES } = await import('../cryptids/profiles.js');
+    const m = buildGougerModel(PROFILES.gouger), hill = new THREE.Group();
+    const slope = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 1.9), lookMaterial({ color: LOOK.palette.umberShadow.hex }));
+    slope.position.y = -0.15; slope.name = 'gouger-hillside';
+    hill.add(m, slope); hill.rotation.z = m.userData.roll ?? 0;   // undo the lean: the ground tilts instead of the beast
+    hill.position.y = 0.05;   // the hillside sinks into the floor so the beast stays in the close frame
+    return hill;
+  },
+  'gouger-flat': async () => { const { buildGougerModel } = await import('../cryptids/gougerModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildGougerModel(PROFILES.gouger); },
   bigfoot: async () => { const { buildBigfootModel } = await import('../cryptids/bigfootModel.js'); const { PROFILES } = await import('../cryptids/profiles.js'); return buildBigfootModel(PROFILES.bigfoot); },
 };
 const turntable = new THREE.Group(); scene.add(turntable);
