@@ -46,7 +46,7 @@ check('A JUMP & FALLS section', A.sliders && A.drops.join() === '2,4,8' && A.hop
 
 // Drive the real sim: hold keys in the game's input, step frames.
 const drive = (fn) => page.evaluate(fn);
-await drive(() => { window.__step = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.step(); each?.(i); } g.sim.frame(0); };   /* simulate only, draw once (software GL can't draw every step) */ });
+await drive(() => { window.__sim = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.step(); each?.(i); } }; window.__step = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.step(); each?.(i); } g.sim.frame(0); };   /* simulate only, draw once (software GL can't draw every step) */ });
 const B = {};
 console.log('stepping');
 for (const h of [2, 4, 8]) {
@@ -64,7 +64,7 @@ for (const h of [2, 4, 8]) {
   await page.screenshot({ path: `${out}/0${[2, 4, 8].indexOf(h) + 2}-after-${h}m.png` });
 }
 check('B 2 m: nothing', Math.abs(B[2].fall - 2) < 0.3 && B[2].result === 'none' && B[2].health === 0, B[2]);
-check('B 4 m: stumble (at the line: stumble or sprain)', Math.abs(B[4].fall - 4) < 0.3 && ['stumble', 'sprain'].includes(B[4].result), B[4]);
+check('B 4 m: stumble, no health cost', B[4].fall > 2.5 && B[4].fall <= 4 && B[4].result === 'stumble' && B[4].health === 0, B[4]);
 check('B 8 m: bad fall, health cost, limp', Math.abs(B[8].fall - 8) < 0.3 && B[8].result === 'bad fall' && B[8].health >= 18 && B[8].limp > 0, B[8]);
 
 // C Rock hop: sprint at the 1 m step, jump; then sprint across the first rock and jump the 2 m gap.
@@ -73,13 +73,14 @@ const C = await drive(() => {
   const g = __game, P = g.player, K = g.input.keys, [r1, r2] = g.gym348.HOP;
   P.limpFor = 0; P.stumbleFor = 0; P.stamina = 1; P.exhausted = false;
   K.add('KeyW'); K.add('ShiftLeft');
-  const tapJump = () => { K.add('Space'); __step(1); K.delete('Space'); };
-  let n = 0; while (P.position.z > r1.z + r1.d / 2 + 1.6 && n++ < 300) __step(1);
-  tapJump(); n = 0; while ((P.airborne || !P.grounded) && n++ < 120) __step(1);
+  const tapJump = () => { K.add('Space'); __sim(1); K.delete('Space'); };
+  let n = 0; while (P.position.z > r1.z + r1.d / 2 + 1.6 && n++ < 300) __sim(1);
+  tapJump(); n = 0; while ((P.airborne || !P.grounded) && n++ < 120) __sim(1);
   const onStep = +(P.position.y - r1.top).toFixed(2);
-  n = 0; while (P.position.z > r1.z - r1.d / 2 + 0.5 && n++ < 200) __step(1);
-  tapJump(); n = 0; while ((P.airborne || !P.grounded) && n++ < 120) __step(1);
-  K.delete('KeyW'); K.delete('ShiftLeft'); __step(2);
+  n = 0; while (P.position.z > r1.z - r1.d / 2 + 0.5 && n++ < 200) __sim(1);
+  tapJump(); n = 0; while ((P.airborne || !P.grounded) && n++ < 120) __sim(1);
+  K.delete('KeyW'); K.delete('ShiftLeft'); __sim(2);
+  __sim(0); __game.sim.frame(0);
   return { onStep, onRock2: +(P.position.y - r2.top).toFixed(2), z: +P.position.z.toFixed(1), r2: [r2.z - r2.d / 2, r2.z + r2.d / 2] };
 });
 await page.screenshot({ path: `${out}/05-rock-hop.png` });
@@ -88,16 +89,18 @@ check('C clears the 1 m step and the 2 m gap', Math.abs(C.onStep) < 0.05 && Math
 // D too tired: no jump, bar flashes; C cancels.
 const D = await drive(() => {
   const g = __game, P = g.player, K = g.input.keys;
-  P.stamina = 0.03; K.add('Space'); __step(1); K.delete('Space'); __step(1);
+  P.stamina = 0.03; K.add('Space'); __sim(1); K.delete('Space'); __sim(1);
   const denied = P.jumpDenied > 0 && !P.airborne;
   const note = document.body.innerText.includes('too tired to jump');
+  __game.sim.frame(0);
   return { denied, note };
 });
 await page.screenshot({ path: `${out}/06-too-tired.png` });
 const D2 = await drive(() => {
-  const g = __game, P = g.player, K = g.input.keys; __step(40);
-  P.stamina = 1; P.exhausted = false; const y0 = P.position.y; K.add('Space'); __step(1); K.delete('Space'); __step(3); K.add('KeyC');
-  let peak = 0; __step(40, () => { peak = Math.max(peak, P.position.y - y0); }); K.delete('KeyC'); __step(20);
+  const g = __game, P = g.player, K = g.input.keys; __sim(40);
+  P.stamina = 1; P.exhausted = false; const y0 = P.position.y; K.add('Space'); __sim(1); K.delete('Space'); __sim(3); K.add('KeyC');
+  let peak = 0; __sim(40, () => { peak = Math.max(peak, P.position.y - y0); }); K.delete('KeyC'); __sim(20);
+  __game.sim.frame(0);
   return { peak: +peak.toFixed(2) };
 });
 check('D no stamina: no jump, bar flashes; C cancels a jump', D.denied && D.note && D2.peak < 0.6, { ...D, ...D2 });

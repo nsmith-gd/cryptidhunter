@@ -82,9 +82,9 @@ function block(x, z, w, d, top, edge = false) {   // w × d footprint centred on
   return { x, z, w, d, top };
 }
 const LEDGES = {};
-[2, 4, 8].forEach((h, i) => {   // drop off the north edge: the top is h above the ground just past it
+[2, 4, 8].forEach((h, i) => {   // drop off the north edge: the top is h above where a walker lands (~2 m past the edge)
   const x = site.x + i * 6, z = site.z;
-  LEDGES[h] = block(x, z, 3, 3, H(x, z - 2.5) + h, true);
+  LEDGES[h] = block(x, z, 3, 3, H(x, z - 3.5) + h, true);
 });
 const hopX = site.x + 18, hopZ = site.z;
 const HOP = [block(hopX, hopZ, 2.5, 2.5, H(hopX, hopZ + 3) + 1), block(hopX, hopZ - 4.5, 2.5, 2.5, H(hopX, hopZ + 3) + 1)];   // 1 m step, then a 2 m gap
