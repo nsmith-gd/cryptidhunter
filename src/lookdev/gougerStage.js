@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LOOK } from '../art/look.js';
 import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
+import { hazeVolume } from '../art/bandedLights.js';
 
 // #367 The Sidehill Gouger's look-development staging (look critic, round 2), inside the kit's own scene, lights
 // and post: the beast standing level on a faceted hillside (32 texels/m: swamp moss, dry grass, granite, umber
@@ -21,53 +22,64 @@ function exact(hex) {
   return new THREE.Color(acesInv(srgbToLin(s.r)) / e, acesInv(srgbToLin(s.g)) / e, acesInv(srgbToLin(s.b)) / e);
 }
 
-/** Hillside ground at 32 texels/m: moss in two bands, dry-grass tufts, granite slabs outlined in umber. */
+/** #368 Hillside ground at 32 texels/m: a ramp of umber earth, moss, granite and straw grass tips in 4 bands,
+ *  each band edge a 1-2 texel Bayer step (no camo blobs), short grass blades with lit straw tips on top. */
 function groundTexture() {
-  return pixelTexture('gougerHill', 32, 32, (g, px, r, w, h) => {
-    // Quiet moss in two bands (big soft patches, Bayer only on their edges), a little umber earth showing through.
+  return pixelTexture('gougerHill3', 32, 32, (g, px, r, w, h) => {
+    // Small clumps, not blobs: a 2-octave field at 3 and 7 cycles per tile banded into the ramp, each band edge one
+    // Bayer texel wide, so moss reads as tufts 2-4 texels across over umber with granite showing on the high spots.
+    const ramp = [P.umberShadow.hex, '#5a5028', P.swampMoss.hex, '#8a88a8'], T = 2 * Math.PI / w;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const v = Math.sin(x * 0.39 + 1.3) + Math.sin(y * 0.33 + x * 0.12) + Math.sin((x + y) * 0.21);
-      const moss = '#4a4a22';   // a dry, stony hillside: umber earth, moss in the hollows, the lit #8a8a40 only on raised patches
-      px(x, y, v > 1.6 ? (v < 1.8 && dith(x, y, 0.5) ? moss : P.swampMoss.hex) : v > 0.5 ? (v < 0.7 && dith(x, y, 0.5) ? P.umberShadow.hex : moss) : P.umberShadow.hex);
+      const v = 1.35 + 0.55 * Math.sin(3 * T * x + 0.7) * Math.cos(2 * T * y + 1.1) + 0.45 * Math.sin(T * (7 * x + 3 * y))
+        + 0.4 * Math.cos(T * (2 * x - 7 * y) + 0.4) + (r() - 0.5) * 0.35;
+      const b = Math.max(0, Math.min(3.99, v)), i = Math.floor(b), f = b - i;
+      px(x, y, ramp[Math.min(3, i + (f > 0.75 && dith(x, y, (f - 0.75) * 4) ? 1 : 0))]);
     }
-    {   // one granite slab breaking through (the focal detail), a 1-texel umber crack round it, a lit top edge
-      const x0 = 18, y0 = 5, rw = 8, rh = 4;
-      for (let y = -1; y <= rh; y++) for (let x = -1; x <= rw; x++) px(x0 + x, y0 + y, y < 0 || x < 0 || y === rh || x === rw ? P.umberShadow.hex : y === 0 ? '#b0a8c0' : P.concreteCold.hex);
+    for (let k = 0; k < 2; k++) {   // umber cracks through the granite, 1 texel
+      let x = Math.floor(r() * w), y = Math.floor(r() * h);
+      for (let n = 0; n < 7; n++) { px(x, y, '#3a2a1a'); x += r() < 0.5 ? 1 : 0; y += 1; }
     }
-    for (let i = 0; i < 16; i++) {   // dry-grass tufts: 1-texel blades 2-4 tall, lit tips
+    for (let i = 0; i < 22; i++) {   // grass: 1-texel blades 2-4 tall, moss at the root, straw #c8a868 tips
       const x = Math.floor(r() * w), y = Math.floor(r() * h), l = 2 + Math.floor(r() * 3);
-      for (let k = 0; k < l; k++) { px(x, y - k, k === l - 1 ? P.dryReed.hex : '#a08848'); if (k < l - 1 && r() < 0.5) px(x + 1, y - k - 1, P.dryReed.hex); }
+      for (let k = 0; k < l; k++) px(x + (k > 1 && r() < 0.4 ? 1 : 0), y - k, k >= l - 1 ? P.dryReed.hex : k === 0 ? P.swampMoss.hex : '#a08848');
     }
   }, { seed: 3680 });
 }
+/** Granite: cracks outlined in umber, a lichen fleck or two; the moonlit top is a vertex colour (see rock()). */
 function rockTexture() {
-  return pixelTexture('gougerRock', 16, 16, (g, px, r, w, h) => {
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, y < 3 ? '#b0a8c0' : dith(x, y, 0.3) ? '#6a6888' : P.concreteCold.hex);
-    for (let i = 0; i < 2; i++) { let x = Math.floor(r() * w); for (let y = 2; y < h; y++) { px(x, y, P.umberShadow.hex); if (r() < 0.3) x++; } }   // cracks
-    for (let i = 0; i < 5; i++) px(Math.floor(r() * w), Math.floor(r() * 3), P.swampMoss.hex);   // lichen on top
+  return pixelTexture('gougerRock3', 16, 16, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, dith(x, y, 0.25) ? '#5a5450' : '#7a7470');
+    for (let i = 0; i < 2; i++) { let x = Math.floor(r() * w); for (let y = 0; y < h; y++) { px(x, y, '#3a2a1a'); px(x + 1, y, '#8a88a8'); if (r() < 0.3) x++; } }
+    for (let i = 0; i < 4; i++) px(Math.floor(r() * w), Math.floor(r() * h), P.swampMoss.hex);
   }, { seed: 3681 });
 }
+/** A chamfered boulder (a squashed dodecahedron, flat shaded): faces looking up carry the cold #5a5ab0 moon. */
+function rock(s, sy, mat) {
+  const geo = new THREE.DodecahedronGeometry(s, 0).toNonIndexed(); geo.scale(1.25, sy, 1); geo.computeVertexNormals();
+  const n = geo.attributes.normal, col = [], top = new THREE.Color('#9a9ad8'), side = new THREE.Color('#ffffff'), dark = new THREE.Color('#8a8070');
+  for (let i = 0; i < n.count; i++) { const y = n.getY(i), c = y > 0.55 ? top : y < -0.2 ? dark : side; col.push(c.r, c.g, c.b); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m;
+}
 
+/** #368 A planar hillside (no mound): one even slope that runs out of frame on every side, faceted a little. The
+ *  tilt group leans it to the beast's lean, so the short legs stand on the uphill side. */
 function hillside() {
   const g = new THREE.Group(); g.name = 'gouger-hillside';
-  const W = 4.8, D = 4.4, geo = new THREE.PlaneGeometry(W, D, 12, 11);
+  const W = 12, D = 12, geo = new THREE.PlaneGeometry(W, D, 24, 24);
   geo.rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
   const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    const underFeet = Math.abs(x) < 0.55 && Math.abs(z) < 0.85;
-    const rim = Math.max(0, Math.max(Math.abs(x) / (W / 2), Math.abs(z) / (D / 2)) - 0.7) / 0.3;   // the edges roll away
-    p.setY(i, underFeet ? -0.004 : (hash(x, z) - 0.5) * 0.09 - rim * rim * 0.45);
+    const x = p.getX(i), z = p.getZ(i), underFeet = Math.abs(x) < 0.6 && Math.abs(z) < 0.9;
+    p.setY(i, underFeet ? -0.004 : (hash(x, z) - 0.5) * 0.06);
   }
   const flat = geo.toNonIndexed(); flat.computeVertexNormals();
   const ground = new THREE.Mesh(flat, pixelMaterial(groundTexture(), { repeat: [W, D], roughness: 1, flatShading: true }));
   ground.receiveShadow = true; g.add(ground);
-  const rockMat = pixelMaterial(rockTexture(), { roughness: 0.95, flatShading: true });
-  for (const [x, z, s, sy] of [[1.05, -1.0, 0.24, 0.5], [-1.15, 1.05, 0.18, 0.55], [1.25, 1.2, 0.12, 0.6], [-0.95, -1.35, 0.2, 0.45]]) {
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), rockMat);
-    rock.scale.set(1.2, sy, 1); rock.position.set(x, s * sy * 0.35, z); rock.rotation.y = x * 3 + z;
-    rock.castShadow = rock.receiveShadow = true; g.add(rock);
+  const rockMat = pixelMaterial(rockTexture(), { roughness: 0.95, flatShading: true }); rockMat.vertexColors = true;
+  for (const [x, z, s, sy] of [[1.05, -1.0, 0.24, 0.55], [-1.2, 1.0, 0.17, 0.6], [1.35, 1.15, 0.12, 0.65], [-0.95, -1.4, 0.21, 0.5], [2.2, -0.2, 0.3, 0.5]]) {
+    const r = rock(s, sy, rockMat); r.position.set(x, s * sy * 0.3, z); r.rotation.y = x * 3 + z; g.add(r);
   }
   return g;
 }
@@ -112,18 +124,25 @@ export async function buildGougerStage({ hill = true } = {}) {
     const keep = (o, k, v) => { const old = o[k]; o[k] = v; undo.push(() => { o[k] = old; }); };
     const sky = nightSky(); scene.add(sky); undo.push(() => scene.remove(sky));
     keep(set.wall, 'visible', false); keep(set.chart, 'visible', false); keep(set.probes, 'visible', false);
-    const fc = set.floor.material.color.clone(); set.floor.material.color.set('#16182a'); undo.push(() => set.floor.material.color.copy(fc));
-    // The kit's sodium lamp moved up behind the creature, its head over the beast's back: the pool lands on it, the
-    // cone stays a straight-sided shaft beside it, and the lamp rims the back and mane from behind.
+    // #368 The kit's sodium lamp moved to the front-left of the creature, above it: the pool lands on the beast and
+    // the slope round it in hard rings, the face and snout take the warm light and the mane gets a #a07a48 rim.
+    // The kit's cone swapped for one set by its on-screen look: #c89a20 at 0.2 in the throat, fading in 4 bands.
     if (set.lamp && set.lampRig) {
-      keep(set.lamp, 'intensity', set.lamp.intensity * 0.55);   // nearer the raised ground: keep the pool the focal value, not a glare
-      const d = new THREE.Vector3(2.0, 0.1, 0.75);
+      keep(set.lamp, 'intensity', set.lamp.intensity * 0.16); keep(set.lamp, 'distance', 7);
+      for (const o of set.lampRig.slice(0, 2)) keep(o, 'visible', false);   // pole and arm: they would stand in the camera's way
+      const d = new THREE.Vector3(0.45, -0.25, 1.35);
       for (const o of set.lampRig) { o.position.add(d); undo.push(() => o.position.sub(d)); }
-      const t0 = set.lamp.target.position.clone(); set.lamp.target.position.set(0.05, 0.3, 0.05); set.lamp.target.updateMatrixWorld();
+      const t0 = set.lamp.target.position.clone(); set.lamp.target.position.set(0.15, 0.4, 0.25); set.lamp.target.updateMatrixWorld();
       undo.push(() => { set.lamp.target.position.copy(t0); set.lamp.target.updateMatrixWorld(); });
+      if (set.cone) {
+        keep(set.cone, 'visible', false);
+        const cone = hazeVolume({ color: P.sodiumMid.hex, alpha: 0.2, exposure: LOOK.render.exposure, length: 2.2, radiusTop: 0.08, radiusBottom: 0.9 }, 4);
+        cone.position.copy(set.cone.position); cone.name = 'gouger-cone'; scene.add(cone); undo.push(() => scene.remove(cone));
+      }
     }
-    // The cold moon rim on the far side.
-    const rim = new THREE.DirectionalLight(P.moonShaft.hex, 1.8); rim.position.set(3.5, 2.4, -3.8); rim.name = 'gouger-moon-rim';
+    keep(set.floor, 'visible', false);   // the slope runs out of frame; the floor would only cut it
+    // The cold moon rim from behind and low on the far side: it lights the far legs, the belly and the jaw line.
+    const rim = new THREE.DirectionalLight(P.moonShaft.hex, 2.2); rim.position.set(3.0, 0.9, -3.8); rim.name = 'gouger-moon-rim';
     scene.add(rim, rim.target); undo.push(() => scene.remove(rim, rim.target));
     return () => { for (const u of undo.reverse()) u(); };
   };

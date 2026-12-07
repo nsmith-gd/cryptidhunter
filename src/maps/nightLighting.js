@@ -18,6 +18,9 @@ export const NIGHT_DEFAULTS = Object.freeze({
   moonGlow: 0x5a6f96,
   shadowSize: 70,                  // metres of moon shadow around the player
   flashlightBoost: 2.5,            // the torch must still clearly beat the moon on dark forest materials
+  starColor: 0xaab8d8,             // #368 maps may set their own (Oro-Medonte: the bible's #5aa0ff)
+  starSize: 1.2,
+  starOpacity: 0.7,
 });
 
 export class NightLighting {
@@ -95,7 +98,7 @@ export class NightLighting {
       pos.set([Math.cos(a) * r * 170, y * 170, Math.sin(a) * r * 170], i * 3);
     }
     const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)),
-      new THREE.PointsMaterial({ color: 0xaab8d8, size: 1.2, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: 0.7 }));
+      new THREE.PointsMaterial({ color: c.starColor, size: c.starSize, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: c.starOpacity }));
     stars.renderOrder = -9;
     g.add(dome, stars);
     return g;

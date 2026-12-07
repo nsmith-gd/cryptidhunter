@@ -12,13 +12,15 @@ import { timeOfDayConfig } from './atmosphere.js';
 export const DAYLIGHT_SHADOW_STEP = 0.008;
 
 export class DaylightCycle {
-  constructor({ night, hemi, scene, day, after = 180 }) {
+  /** grades: optional { dusk, night } configs for this map (#368 Oro-Medonte's own bible grades); the forest's otherwise. */
+  constructor({ night, hemi, scene, day, after = 180, grades = null }) {
     this.night = night; this.hemi = hemi; this.scene = scene; this.after = after;
+    const dusk = grades?.dusk ?? timeOfDayConfig('forest', 'dusk'), late = grades?.night ?? timeOfDayConfig('forest', 'night');
     this.stops = [
-      [0, day], [0.7, { ...day, ...timeOfDayConfig('forest', 'dusk'), fogDensity: 0.016 }], [1, timeOfDayConfig('forest', 'dusk')],
-      [1 + after / 1e9, timeOfDayConfig('forest', 'night')],   // placeholder: replaced per-update by `afterFrac`
+      [0, day], [0.7, { ...day, ...dusk, fogDensity: grades?.dusk ? dusk.fogDensity : 0.016 }], [1, dusk],
+      [1 + after / 1e9, late],   // placeholder: replaced per-update by `afterFrac`
     ];
-    this.night3 = timeOfDayConfig('forest', 'night');
+    this.night3 = late;
     this.c = { a: new THREE.Color(), b: new THREE.Color() };
     this.progress = 0;
   }
@@ -49,7 +51,7 @@ export class DaylightCycle {
     const u = n.sky.children[0]?.material?.uniforms;
     if (u) { u.horizon.value.copy(col(A.skyHorizon, B.skyHorizon)); u.zenith.value.copy(col(A.skyZenith, B.skyZenith)); u.glow.value.copy(col(A.moonGlow, B.moonGlow)); }
     const stars = n.sky.children[1];
-    if (stars) stars.material.opacity = 0.7 * Math.max(0, (this.progress - 0.95) * 4);
+    if (stars) stars.material.opacity = (n.cfg?.starOpacity ?? 0.7) * Math.min(1, Math.max(0, (this.progress - 0.95) * 4));
     // #342 Re-aim the sun's shadow only once the sun has really moved (about half a degree): forcing it every frame
     // re-rendered the whole forest's shadow map every frame, a full extra scene pass on the daylight map.
     if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) { (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99; }
