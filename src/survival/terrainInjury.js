@@ -15,6 +15,8 @@ export const TERRAIN_INJURY = {
 // #348 Falls (metres from the top of the fall to where your feet land): under `stumble` nothing; then a hard-landing
 // stumble (brief slow-down, the view dips, the ankle warning); over `sprain` a sprain with the same health cost as a
 // rocky-bank sprain; over `bad` a bad fall (bigger cost, a sprain and a limp). A jump that lands on ground steeper than
+// `rushSlope` counts as rushing downhill. #354 A jump that drops you more than `stumble` is a sprain (you came down
+// hard on one foot); walking off the same height is only a stumble. The ledge prompt warns before you jump.
 // `rushSlope` counts as rushing downhill: `rushChance` of turning an ankle (the first time: the warning, as on a slope).
 export const FALLS = {
   stumble: 2.5, sprain: 4, bad: 7,
@@ -80,7 +82,7 @@ export class TerrainInjury {
       p.stumble?.(F.stumbleTime * 2); if (p) p.limpFor = Math.max(p.limpFor ?? 0, F.limp);
       this.notify(`Bad fall: ${fall.toFixed(1)} m (−${F.badDamage} health). Your ankle is sprained: you're limping.`);
       result = 'bad fall';
-    } else if (fall > F.sprain) {
+    } else if (fall > F.sprain || (jumped && fall > F.stumble)) {   // #354 jumping down a high drop turns the ankle
       p.stumble?.(F.stumbleTime);
       this.sprain(`You landed hard from ${fall.toFixed(1)} m and turned your ankle`, 'Climb down, don\'t jump.');
       result = 'sprain';

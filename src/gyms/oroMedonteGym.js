@@ -59,7 +59,8 @@ const SPOTS = {
   car: { name: 'Car', x: map.exit.x + 2, z: map.exit.z - 4, look: [map.exit.x, map.exit.z - 40] },
   trailEnd: { name: 'Trail end (lower camp)', x: L.lowerCamp.x + 3, z: L.lowerCamp.z + 3, look: [ORO_BANK.x, ORO_BANK.top] },
   bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
-  stream: { name: 'Stream', x: map.creek[3].x, z: map.creek[3].z, look: [map.creek[2].x, map.creek[2].z] },
+  // #358 mid-stream, in its channel, facing up it
+  stream: { name: 'Stream', x: (map.creek[1].x + map.creek[2].x) / 2, z: (map.creek[1].z + map.creek[2].z) / 2, look: [map.creek[1].x, map.creek[1].z] },
   shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
   meadow: { name: 'Meadow', x: L.meadow.x, z: L.meadow.z + 26, look: [L.meadow.x, L.meadow.z] },
   den: { name: 'Den', x: L.den.x, z: L.den.z + 9, look: [L.den.x, L.den.z] },
@@ -70,6 +71,8 @@ const SPOTS = {
   // #351 the test face (built below) and the map's scramble spots
   wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
+  // #354 on top of it, a step back from the west edge, facing out over the drop (jump off, or Hold C to climb down)
+  overlookTop: { name: 'Overlook rock, on top (edge)', x: L.overlookRock.x - 1.9, z: L.overlookRock.z, look: [L.overlookRock.x - 20, L.overlookRock.z], onTop: true },
   // #352 where the fork path crosses the hiking trail north of the ridge (a lead spot), facing along the game path
   ...(map.gamePaths ? (() => { const c = map.gamePaths.crossings(map.trails[0])[1], a = map.gamePaths.at(c.s - 1.5), b = map.gamePaths.at(c.s + 14); return { junction: { name: 'Game path junction', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.32 } }; })() : {}),
   upperCamp: { name: 'Upper campsite', x: L.upperCamp.x + 4, z: L.upperCamp.z + 6, look: [L.upperCamp.x, L.upperCamp.z - 30] },
@@ -108,8 +111,9 @@ function openGround(x, z) {
   return { x, z };
 }
 function teleport(id) {
-  const s0 = SPOTS[id], s = { ...s0, ...openGround(s0.x, s0.z) };
-  const lip = map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
+  const s0 = SPOTS[id], s = s0.onTop ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
+  const top = s0.onTop ? map.colliders.reduce((y, b) => (s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), -Infinity) : -Infinity;
+  const lip = top > -Infinity ? top : map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
   player.position.set(s.x, lip, s.z); player.velocity.set(0, 0, 0);
   player.yaw = face(s.x, s.z, ...s.look); player.pitch = s.pitch ?? (id === 'bank' ? -0.25 : 0);
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
@@ -338,6 +342,7 @@ function readouts() {
     ['Speed factor', `${(player.speedFactor * player.slopeFactor).toFixed(2)} (ground ${player.speedFactor.toFixed(2)} × slope ${player.slopeFactor.toFixed(2)})`],
     ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''}`],
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band}`],
+    ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
     ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
@@ -362,7 +367,7 @@ function fallReadout() {
   const l = player.lastLanding, r = terrainInjury?.last;
   const res = { none: 'nothing', stumble: 'stumble', sprain: 'sprain', 'bad fall': 'bad fall + limp', rushed: 'ankle (jump onto a slope)', warned: 'ankle warning' };
   fallRo.innerHTML = `<span>Last fall</span><b${r && r.result !== 'none' ? ' class="warn"' : ''}>${l ? `${l.fall.toFixed(1)} m → ${res[r?.result] ?? 'nothing'}${l.jumped ? ' (jump)' : ''}` : '—'}</b>`
-    + `<span>Jump</span><b>${player.airborne ? (player.jumped ? 'in the air' : 'falling') : 'grounded'}${player.jumpDenied > 0 ? ' · too tired' : ''}${player.limpFor > 0 ? ` · limping ${player.limpFor.toFixed(0)} s` : ''}</b>`;
+    + `<span>Jump</span><b>${player.airborne ? (player.jumped ? 'in the air' : 'falling') : 'grounded'}${player.jumpDenied > 0 ? ' · too tired' : ''}${player.limping ? ` · limping${player.sprained ? ' (sprain)' : ` ${player.limpFor.toFixed(0)} s`}` : ''}</b>`;
 }
 setInterval(() => { readouts(); fallReadout(); }, 100);
 readouts(); fallReadout();
