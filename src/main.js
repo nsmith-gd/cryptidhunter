@@ -31,6 +31,7 @@ import { TagTrack } from './research/tagging.js';
 import { DaylightCycle } from './maps/daylight.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
+import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
 import { buildSimcoeMap } from './maps/simcoe.js';
 import { buildOzarkMap } from './maps/ozark.js';   // L07 greybox (#144)
 import { buildPointPleasantMap } from './maps/pointPleasant.js';   // L08 greybox (#146)
@@ -366,6 +367,14 @@ const scramble = map.climbables?.length ? new Scramble({ player, input, climbabl
 if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
 // #348 Space jumps, except when it's for climbing: facing a climbable edge holding W, or mid-climb / slip.
 if (scramble) player.canJump = () => !(scramble.active || scramble.falling || scramble.stumble > 0 || (scramble.probe?.climb && input.down('KeyW', 'ArrowUp')));
+// #354 Ledges: the high-drop warning before a jump that would hurt, and Hold C to climb down (maps with hills / rocks).
+const ledge = (map.terrainInjury || scramble) ? new LedgeDown({ player, input, groundAt, colliders: () => player.colliders ?? colliders,
+  isBusy: () => !!(scramble?.active || scramble?.falling || player.readingMap || player.eyeOverride != null) }) : null;
+if (ledge) {
+  player.motionOverride = (dt) => !!scramble?.override(dt) || ledge.override(dt);
+  const canJump = player.canJump;
+  player.canJump = () => !ledge.active && (typeof canJump === 'function' ? canJump() : canJump !== false);
+}
 const noiseRing = new NoiseRing(scene, player);
 // Scent traces (#107): food you open and blood from a bleeding wound leave real traces the wind
 // carries; cryptids smell only those (never your pack). Pine Hollow's night breeze blows west to
@@ -1008,6 +1017,7 @@ function simulateOnce(dt, extra = false) {
   if (playerGrid) { playerGrid.sync(); player.colliders = playerGrid.near(player.position.x, player.position.z, 5, nearColliders); }   // #350
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
   scramble?.update();
+  ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   power?.update(dt);                         // packs, devices, fuel, generator (#140)
   updateWear(dt);
@@ -1158,7 +1168,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { cameraDepth, scramble, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { cameraDepth, scramble, ledge, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
