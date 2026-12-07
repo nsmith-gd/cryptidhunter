@@ -20,7 +20,8 @@ await new Promise((r) => setTimeout(r, 3000));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.setDefaultTimeout(240000);
-const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+const errors = []; page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGEERROR', e.message); });
+page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });
 const lines = []; let failed = false;
 const check = (name, ok, s) => { if (!ok) failed = true; lines.push(`${ok ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(s)}`); console.log(lines.at(-1).slice(0, 1200)); };
 await page.addInitScript(() => {
@@ -47,6 +48,7 @@ check('A JUMP & FALLS section', A.sliders && A.drops.join() === '2,4,8' && A.hop
 const drive = (fn) => page.evaluate(fn);
 await drive(() => { window.__step = (n, each) => { const g = __game; for (let i = 0; i < n; i++) { g.sim.frame(1 / 60); each?.(i); } }; });
 const B = {};
+console.log('stepping');
 for (const h of [2, 4, 8]) {
   await page.click(`[data-drop="${h}"]`);
   if (h === 8) { await drive(() => { __step(1); }); await page.screenshot({ path: `${out}/01-ledge-8m.png` }); }
