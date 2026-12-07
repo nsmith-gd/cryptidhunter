@@ -32,6 +32,7 @@ import { DaylightCycle } from './maps/daylight.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
+import { Mantle } from './mantle.js';   // #357 pull up onto chest-high rocks
 import { buildSimcoeMap } from './maps/simcoe.js';
 import { buildOzarkMap } from './maps/ozark.js';   // L07 greybox (#144)
 import { buildPointPleasantMap } from './maps/pointPleasant.js';   // L08 greybox (#146)
@@ -375,6 +376,17 @@ if (ledge) {
   player.motionOverride = (dt) => !!scramble?.override(dt) || ledge.override(dt);
   const canJump = player.canJump;
   player.canJump = () => !ledge.active && (typeof canJump === 'function' ? canJump() : canJump !== false);
+}
+// #357 Mantle: hold Space walking into a rock or ledge up to chest height and you pull yourself up onto it (hands free).
+// The marked climbing rocks stay the scramble's; it runs first, then the mantle, then the ledge climb-down.
+const mantle = (map.terrainInjury || scramble) ? new Mantle({ player, input, colliders: () => player.colliders ?? colliders,
+  isBusy: () => !!(scramble?.active || scramble?.falling || scramble?.stumble > 0 || ledge?.active || (scramble?.probe?.climb && input.down('KeyW', 'ArrowUp'))),
+  notify: (m) => survival.toast(m) }) : null;
+if (mantle) {
+  const before = player.motionOverride;
+  player.motionOverride = (dt) => (scramble?.active || scramble?.stumble > 0 ? false : mantle.override(dt)) || !!before?.(dt);
+  const canJump = player.canJump;
+  player.canJump = () => !mantle.active && !mantle.ready() && (typeof canJump === 'function' ? canJump() : canJump !== false);
 }
 const noiseRing = new NoiseRing(scene, player);
 // Scent traces (#107): food you open and blood from a bleeding wound leave real traces the wind
@@ -1182,7 +1194,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { cameraDepth, scramble, ledge, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

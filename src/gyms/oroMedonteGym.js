@@ -29,6 +29,7 @@ import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
 import { READING, coneContains } from '../clues/trackReading.js';
 import { WEDGE, wedgeContains } from '../clues/signWedge.js';
+import { findLedge } from '../mantle.js';
 import { nearestIndex } from '../clues/trailHint.js';
 import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
@@ -103,7 +104,21 @@ if (map.climbables) {
     const tr = map.trails[best.st.trail], up = best.st.grade > 0 ? 1 : -1;
     const at = pointAtArc(tr, best.st.s - up * 7), to = pointAtArc(tr, best.st.s + up * 12);
     SPOTS.climb = { name: 'Rocky trail climb', x: at.x, z: at.z, look: [to.x, to.z] };
+    // #357 the stone stair steps: the steepest run on the main hiking trail (or, if that's the climb, the next one 40 m+ off)
+    let st2 = null;
+    for (const st of steps) {
+      if (st.trail !== 0 || Math.abs(st.s - best.st.s) < 40 && st.trail === best.st.trail) continue;
+      const run = steps.filter((o) => o.trail === st.trail && o.s >= st.s && o.s < st.s + 10), climb = Math.abs(run[run.length - 1].top - st.top);
+      if (!st2 || climb > st2.climb) st2 = { st, climb };
+    }
+    if (st2) {
+      const t2 = map.trails[st2.st.trail], u2 = st2.st.grade > 0 ? 1 : -1;
+      const a2 = pointAtArc(t2, st2.st.s - u2 * 3), b2 = pointAtArc(t2, st2.st.s + u2 * 10);
+      SPOTS.stairs = { name: 'Stone stair steps', x: a2.x, z: a2.z, look: [b2.x, b2.z], pitch: -0.12 };
+    }
   }
+  // #357 a waist-high boulder near the climb you can run at and mantle onto (found when you first go there)
+  if (SPOTS.climb) SPOTS.mantle = { name: 'Waist-high boulder (mantle)', x: SPOTS.climb.x, z: SPOTS.climb.z, look: SPOTS.climb.look, find: true };
   if (map.overlook) SPOTS.overlook = { name: 'Lake overlook', x: map.overlook.x, z: map.overlook.z, look: [map.overlook.look.x, map.overlook.look.z] };
 }
 // #350 Every teleport lands on open ground: if a rock or a tree stands on the spot, step out to the nearest clear one.
@@ -113,10 +128,31 @@ function openGround(x, z) {
   for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (!solidAt(px, pz)) return { x: px, z: pz }; }
   return { x, z };
 }
+/** #357 A real rock near (x, z) you can pull up onto: its edge 0.7-1.3 m above the ground, room on top; you stand 4 m back. */
+function mantleSpot(x, z) {
+  const near = map.colliders.filter((b) => Math.abs((b.min.x + b.max.x) / 2 - x) < 70 && Math.abs((b.min.z + b.max.z) / 2 - z) < 70);
+  const cands = near.filter((b) => !b.step && !b.userData?.cliff && b.max.x - b.min.x > 0.9 && b.max.z - b.min.z > 0.9)
+    .sort((a, b) => Math.hypot((a.min.x + a.max.x) / 2 - x, (a.min.z + a.max.z) / 2 - z) - Math.hypot((b.min.x + b.max.x) / 2 - x, (b.min.z + b.max.z) / 2 - z));
+  const open = (px, pz) => !near.some((b) => b.max.y > H(px, pz) + 0.3 && b.min.y < H(px, pz) + 1.8 && px > b.min.x - 0.35 && px < b.max.x + 0.35 && pz > b.min.z - 0.35 && pz < b.max.z + 0.35);
+  for (const b of cands.slice(0, 600)) {
+    const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+    for (const [dx, dz, half] of [[1, 0, (b.max.x - b.min.x) / 2], [-1, 0, (b.max.x - b.min.x) / 2], [0, 1, (b.max.z - b.min.z) / 2], [0, -1, (b.max.z - b.min.z) / 2]]) {
+      const sx = cx + dx * (half + 0.5), sz = cz + dz * (half + 0.5);
+      if (!open(sx, sz)) continue;
+      const yaw = face(sx, sz, cx, cz), L = findLedge(new THREE.Vector3(sx, H(sx, sz), sz), yaw, near);
+      if (!L?.target || L.height < 0.7 || L.height > 1.3) continue;
+      const rx = cx + dx * (half + 4.5), rz = cz + dz * (half + 4.5);
+      const back = open(rx, rz) && Math.abs(H(rx, rz) - H(sx, sz)) < 0.6 ? { x: rx, z: rz } : { x: sx + dx * 1.2, z: sz + dz * 1.2 };
+      return { ...back, look: [cx, cz], height: L.height };
+    }
+  }
+  return null;
+}
 function teleport(id) {
-  const s0 = SPOTS[id], s = s0.onTop ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
+  if (SPOTS[id]?.find) { const m = mantleSpot(SPOTS[id].x, SPOTS[id].z); if (m) Object.assign(SPOTS[id], m, { find: false, onTop: false, exact: true }); }
+  const s0 = SPOTS[id], s = s0.onTop || s0.exact ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
   const top = s0.onTop ? map.colliders.reduce((y, b) => (s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), -Infinity) : -Infinity;
-  const lip = top > -Infinity ? top : map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
+  const lip = top > -Infinity ? top : map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x - 0.3 && s.x < b.max.x + 0.3 && s.z > b.min.z - 0.3 && s.z < b.max.z + 0.3 ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // #357 the body's width, not just its centre   // on a slab or a step: stand on it
   player.position.set(s.x, lip, s.z); player.velocity.set(0, 0, 0);
   player.yaw = face(s.x, s.z, ...s.look); player.pitch = s.pitch ?? (id === 'bank' ? -0.25 : 0);
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
@@ -242,7 +278,7 @@ const CLIMB_SLIDERS = [
 ];
 const CLIMB0 = SLIDERS.length;
 SLIDERS.push(...CLIMB_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 · F9 reset · C crouch · Space jump / climb</span>
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · C crouch · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
