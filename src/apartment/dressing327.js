@@ -95,7 +95,7 @@ export function buildDressing(room, { layout: L }) {
     const x = 5.15, z = L.living.z0 + WALL + 0.15, W = 0.84, H = 1.8, D = 0.3, pine = tiled('oak'), back = tiled('walnut');
     const shelf = new THREE.Group(); shelf.position.set(x, 0, z); g.add(shelf);
     for (const sx of [-1, 1]) box(0.025, H, D, pine, sx * (W / 2 - 0.0125), H / 2, 0, { parent: shelf });
-    box(W, 0.025, D, pine, 0, H - 0.0125, 0, { parent: shelf });
+    box(W, 0.025, D, pine, 0, H - 0.0125 + 0.003, 0, { parent: shelf });   // (#325 3 mm proud of the sides: no z-fight)
     box(W - 0.05, 0.008, 0.004, back, 0, H / 2, -D / 2 + 0.004, { parent: shelf });   // (the back panel's seam)
     box(W - 0.05, H - 0.05, 0.006, back, 0, H / 2, -D / 2 + 0.003, { parent: shelf });
     const levels = [0.06, 0.42, 0.78, 1.14, 1.48];

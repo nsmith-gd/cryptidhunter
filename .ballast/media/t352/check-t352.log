@@ -1,0 +1,9 @@
+PASS A sign route keeps to the game paths; 3 leads at the crossings {"pathPts":2252,"onPath":0.97,"maxOff":32.6,"leads":[{"kind":"print","s":249,"atCrossing":true,"sign":true,"signOff":0},{"kind":"hair","s":359,"atCrossing":true,"sign":true,"signOff":1.6},{"kind":"scat","s":530,"atCrossing":true,"sign":true,"signOff":0}],"preroll":{"from":{"x":-131.6128708627251,"z":87.32975660483334},"to":{"x":-89.86238544616651,"z":-275.83067604280046},"metres":902,"seconds":251,"clues":929,"unstuck":0},"zone":"the rock den"}
+PASS B grazes along the path, one way round {"on":1,"moved":11,"fwd":11,"back":0,"first":{"s":496,"d":1.9,"st":"roam","dir":1,"path":"north ridge path"},"last":{"s":507,"d":0,"st":"roam","dir":1,"path":"north ridge path"}}
+PASS C flees along the path or downslope, away from you, never attacks [{"from":{"x":-21.3,"z":-159.1},"how":"downslope","maxOff":12.5,"away":22.6,"dy":-1.6,"states":["flee"]},{"from":{"x":-12.4,"z":-163.1},"how":"path","maxOff":1.5,"away":11.7,"dy":-0.5,"states":["flee"]}]
+PASS D route draws the paths; junction teleport; boulder steps {"lines":true,"ribbon":true,"steps":6,"junction":true}
+PASS D a tall path step is a scramble (climbed onto) {"r2":{"top":7.46,"ground":5.85},"probe":{"climb":true,"h":1.59},"y2":7.47}
+INFO hop step {"r1":{"top":9.61,"ground":8.69},"after":{"y":9.31,"maxY":0}}
+PASS no page errors []
+
+[exited with code 0]

@@ -1,0 +1,8 @@
+PASS A map ground kinds wired to the clue trails {"groundKind":"function","wired":true,"shoreSlab":"rock","trailStart":"soil"}
+PASS B no prints on rock along the real route {"prints":516,"printsOnRock":0,"skipped":48}
+PASS B every rock stretch (>=2.5 m) has a scuff or snagged tuft {"stretches":3,"withSign":3}
+PASS B tufts ~every 30 m, droppings ~every 60 m {"routeM":564,"hair":18,"scat":9}
+PASS B an outcrop past each of the first two leads: prints stop, show again 15-25 m on [{"lead":0,"s":42,"length":16.9,"x":-15,"z":280,"gap":23.2},{"lead":1,"s":108,"length":14.5,"x":-40,"z":255,"gap":19}]
+PASS C print visibility slider present and recolours {"hasSlider":true}
+PASS D 'Prints on rock' toggles; 'Show true route' draws the route {"on":true,"off":false,"route":true}
+PASS no page errors {"errors":[],"brk":{"x":-19,"z":284,"overlay":"none"}}

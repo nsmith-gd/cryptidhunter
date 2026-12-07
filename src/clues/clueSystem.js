@@ -2,7 +2,7 @@ import { CLUE_TYPES, BUILDERS } from './clueTypes.js';
 import * as THREE from 'three';
 import { groundAt } from '../maps/ground.js';
 
-const MAX_FOOTPRINTS = 400; // oldest prints are culled first past this
+export const MAX_FOOTPRINTS = 900; // oldest prints are culled first past this (#343: the Gouger's pairs are one mesh each)
 
 // Owns every clue in the level: spawning, ageing/fading, removal.
 // Each clue: { id, type, cryptidId, x, y, z, origin:{x,z}, age, lifetime, found, object, data }
@@ -20,9 +20,10 @@ export class ClueSystem {
 
   /**
    * @param {string} type key of CLUE_TYPES
-   * @param {object} o { cryptidId, position:{x,y,z}, rotationY, origin:{x,z}, data, normal? }
+   * @param {object} o { cryptidId, position:{x,y,z}, rotationY, origin:{x,z}, data, lifetime? (s, #343: per species) }
+   *   data.lead: a lead sign laid at trip start (#343): it never fades and is never culled.
    */
-  spawn(type, { cryptidId, position, rotationY = 0, origin, data = {} }) {
+  spawn(type, { cryptidId, position, rotationY = 0, origin, data = {}, lifetime }) {
     const def = CLUE_TYPES[type];
     const object = BUILDERS[type](data);
     // y 0 (or none) means "on the ground": stand on the terrain (sunken trail ruts) and lie flat
@@ -42,9 +43,9 @@ export class ClueSystem {
     this.scene.add(object);
     const clue = {
       id: this.nextId++, type, cryptidId,
-      x: position.x, y, z: position.z,
+      x: position.x, y, z: position.z, rotationY,   // #343 the heading it was dropped with (the mesh may be tilted to the slope)
       origin: origin ?? { x: position.x, z: position.z },
-      age: 0, lifetime: def.lifetime, found: false, object, data,
+      age: 0, lifetime: data.lead ? 1e9 : lifetime ?? def.lifetime, found: false, object, data,
     };
     object.userData.clue = clue;
     this.clues.push(clue);
@@ -53,7 +54,7 @@ export class ClueSystem {
     if (type === 'footprint') {
       let prints = 0;
       for (const c of this.clues) if (c.type === 'footprint') prints++;
-      if (prints > MAX_FOOTPRINTS) this.remove(this.clues.find((c) => c.type === 'footprint'));
+      if (prints > MAX_FOOTPRINTS) this.remove(this.clues.find((c) => c.type === 'footprint' && !c.data?.lead));
     }
     return clue;
   }
@@ -71,7 +72,7 @@ export class ClueSystem {
       c.age += dt;
       if (c.age >= c.lifetime) { this.remove(c); continue; }
       const o = ClueSystem.opacity(c);
-      c.object.traverse((m) => { if (m.material) m.material.opacity = o; });
+      c.object.traverse((m) => { if (m.material) m.material.opacity = o * (m.material.userData.baseOpacity ?? 1); });   // #347 base: a print's blend
     }
   }
 

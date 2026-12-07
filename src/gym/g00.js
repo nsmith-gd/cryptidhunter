@@ -32,7 +32,7 @@ function scriptFrame(g, f) {
   if (f === 150) { hold([]); const c = g.clues.clues.filter((x) => !x.found).sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))[0]; if (c) { player.position.set(c.x, 0, c.z + 1.1); aimAt(player, c.x, c.y, c.z); } }
   if (f === 152) key('KeyE');                                      // examine the clue
   if (f >= 160 && f < 330) hold(f % 60 < 40 ? ['KeyW'] : ['KeyW', 'ShiftLeft']);   // head for the creature, sometimes running
-  if (f === 330) hold(['ControlLeft']);                            // crouch and watch
+  if (f === 330) hold(['KeyC']);                            // crouch and watch
   const b = g.cryptids.cryptids[0];
   if (f >= 330 && f < 470 && b) aimAt(player, b.agent.x, 2.2, b.agent.z);
   if (f === 340) mouse(2, 'mousedown');                            // raise the camera

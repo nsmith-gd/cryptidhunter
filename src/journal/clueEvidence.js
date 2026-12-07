@@ -24,11 +24,19 @@ export function describeClue(clue) {
     case 'footprint': {
       const cm = Math.round((clue.data?.length ?? 0) * 100);
       // The Sidehill Gouger's lopsided gait (#130): pairs of small prints, one side shorter.
+      // #343 the Gouger's pair: the uphill print is the short one.
+      if (clue.data?.pair) {
+        const short = Math.round(cm * (clue.data.uneven ?? 1));
+        return clue.data.old ? `An old lopsided pair of cloven prints, edges crumbled (${cm} and ${short} cm): it crossed here a while ago`
+          : `Lopsided pair of cloven prints, ${cm} and ${short} cm: the short one is on the uphill side. Something walking across the slope`;
+      }
       if (clue.data?.uneven) return `Small cloven prints in pairs, one side shorter (${cm} cm${clue.data.short ? ' here' : ''}): something walking across the slope, same side uphill`;
       return `${cm >= 38 ? 'Huge' : 'Small'} bare footprint, ${cm} cm long`;
     }
     case 'scratch': return `Claw marks gouged ${clue.y.toFixed(1)} m up`;
-    case 'hair': return 'Tuft of coarse brown hair';
+    case 'hair': return clue.data?.bush ? 'Coarse, pale tan hair snagged on a low bush, knee high' : clue.data?.size > 1 ? 'Tuft of coarse, pale tan hair' : 'Tuft of coarse brown hair';
+    case 'scuff': return 'Moss scraped off the bare rock, stone showing through: something crossed here';
+    case 'grazed': return 'A patch of grass pressed flat and cropped short: something stood here grazing';
     case 'branch': return `Branch snapped off ${clue.y.toFixed(1)} m up: something tall pushed through`;
     case 'scat': return `${(clue.data?.size ?? 1) >= 1.3 ? 'Large' : 'Small'} pile of droppings, still soft`;
     case 'deerTrack': return 'Small split-hoof prints in pairs, 7 cm long';
@@ -57,7 +65,7 @@ export const CANDIDATES = [
   },
   {
     id: 'gouger', name: 'Sidehill Gouger',   // Level 2 (#130): lopsided hillside prints and light hair
-    likelihood: { 'footprint:lopsided': 0.6, 'footprint:large': 0.01, 'footprint:small': 0.05, hair: 0.25, 'scratch:high': 0.01, 'scratch:low': 0.02, 'branch:high': 0.01, 'branch:low': 0.03, 'scat:large': 0.02, 'scat:small': 0.1, wingDust: 0.01 },
+    likelihood: { grazed: 0.3, scuff: 0.3, 'footprint:lopsided': 0.6, 'footprint:large': 0.01, 'footprint:small': 0.05, hair: 0.25, 'scratch:high': 0.01, 'scratch:low': 0.02, 'branch:high': 0.01, 'branch:low': 0.03, 'scat:large': 0.02, 'scat:small': 0.1, wingDust: 0.01 },
   },
 ];
 

@@ -1,0 +1,51 @@
+{
+ "routeM": 564,
+ "rockShare": 0.08,
+ "prints": 516,
+ "printsOnRock": 0,
+ "skipped": 48,
+ "hair": 18,
+ "scat": 9,
+ "scuffs": 2,
+ "snags": 1,
+ "firstLead": {
+  "kind": "scat",
+  "s": 13
+ },
+ "outcrops": [
+  {
+   "lead": 0,
+   "s": 42,
+   "length": 16.9,
+   "x": -15,
+   "z": 280
+  },
+  {
+   "lead": 1,
+   "s": 108,
+   "length": 14.5,
+   "x": -40,
+   "z": 255
+  }
+ ],
+ "stretches": [
+  {
+   "at": 40,
+   "rock": 20.9,
+   "gap": 23.2,
+   "signs": 1
+  },
+  {
+   "at": 106,
+   "rock": 18,
+   "gap": 19,
+   "signs": 1
+  },
+  {
+   "at": 320,
+   "rock": 7.1,
+   "gap": 8.9,
+   "signs": 1
+  }
+ ]
+}

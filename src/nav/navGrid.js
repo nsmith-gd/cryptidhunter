@@ -21,6 +21,7 @@ export class NavGrid {
 
     for (const c of colliders) {
       if (c.max.y <= stepHeight || c.min.y >= agentHeight) continue;
+      if (c.userData?.navSkip) continue;   // #352 a boulder step on a game path: the creature hops it
       const x0 = this.toCell(c.min.x - agentRadius), x1 = this.toCell(c.max.x + agentRadius);
       const z0 = this.toCell(c.min.z - agentRadius), z1 = this.toCell(c.max.z + agentRadius);
       for (let z = Math.max(0, z0); z <= Math.min(this.n - 1, z1); z++)

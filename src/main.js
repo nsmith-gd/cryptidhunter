@@ -30,6 +30,7 @@ import { JerseyDevil } from './cryptids/jerseyDevil.js';
 import { TagTrack } from './research/tagging.js';
 import { DaylightCycle } from './maps/daylight.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
+import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { buildSimcoeMap } from './maps/simcoe.js';
 import { buildOzarkMap } from './maps/ozark.js';   // L07 greybox (#144)
 import { buildPointPleasantMap } from './maps/pointPleasant.js';   // L08 greybox (#146)
@@ -39,6 +40,7 @@ import { createWaterTraversal } from './water/index.js';         // boat, swimmi
 import { createPowerSystem } from './power/index.js';             // batteries, devices, fuel (#140)
 import { buildForestMap } from './maps/forest.js';
 import { setGroundHeight, groundAt } from './maps/ground.js';
+import { ColliderGrid } from './core/colliderGrid.js';
 import { NightLighting } from './maps/nightLighting.js';
 import { PixelWater } from './art/pixelWater.js';
 import { Atmosphere, timeOfDayConfig } from './maps/atmosphere.js';
@@ -48,6 +50,8 @@ import { PROFILES } from './cryptids/profiles.js';
 import { AIDebug } from './cryptids/aiDebug.js';
 import { Rocks } from './cryptids/rocks.js';
 import { WoodKnocks } from './cryptids/woodKnock.js';
+import { DisplayAudio } from './cryptids/displayAudio.js';   // #345 the personal-space huff and stamp
+import { NoisePip } from './hunt/noisePip.js';               // #345 QUIET / HEARD / STARTLED
 import { ClueSystem } from './clues/clueSystem.js';
 import { ClueTrails } from './clues/clueTrail.js';
 import { FieldKit } from './gear/fieldKit.js';
@@ -66,6 +70,7 @@ import { Journal } from './journal/journal.js';
 import { ClueFinder } from './journal/clueFinder.js';
 import { JournalUI } from './journal/journalUI.js';
 import { TrailReader } from './clues/trailReader.js';
+import { TrackReader } from './clues/trackReading.js';
 import { Mothman, MOTHMAN } from './cryptids/mothman.js';
 import { Chupacabra, CHUPA } from './cryptids/chupacabra.js';
 import { BatteryPickups } from './pickups.js';
@@ -84,9 +89,11 @@ import { AudioLures, synthWhoop } from './gear/audioLure.js';
 import { NightVision } from './gear/nightVision.js';
 import { Fear } from './hunt/fear.js';
 import { Dread, buildDreadAudio } from './hunt/dread.js';
+import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
 import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
+import { polylineLength, pointAtArc } from './clues/leadSigns.js';
 import { StatusModel } from './ui/statusModel.js';
 import { StatusScreen } from './ui/statusScreen.js';
 import { XRControls } from './xr/xrControls.js';
@@ -173,6 +180,11 @@ if (spawns?.mothman) MOTHMAN.home.set(spawns.mothman.x, 0, spawns.mothman.z);
 const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId === 'swamp';
 const input = new Input(renderer.domElement);
 const player = new Player(camera, input, colliders);
+// #350 On a map with tens of thousands of collider boxes (Oro-Medonte's rocks and trees) the player collides with the
+// ones near it only, from a spatial grid kept in step with the list.
+const playerGrid = colliders.length > 4000 ? new ColliderGrid(colliders) : null;
+if (playerGrid) colliders.grid = playerGrid;   // the cryptids' line-of-sight checks use it too (perception.js)
+const nearColliders = [];
 player.speedAt = map.speedAt ?? null;
 player.slopeHeightAt = map.slopeEffort ? map.heightAt : null;   // #338 hills cost stamina going up (SLOPE in player.js)
 if (map.playerStart) { player.position.set(map.playerStart.x, 0, map.playerStart.z); player.yaw = map.playerStart.yaw ?? 0; }
@@ -268,17 +280,23 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
     for (const c of cryptids.cryptids) { c.leavingAtDawn = true; c.enterFlee?.(player.position, 'dawn: leaving'); }
     setTimeout(() => { for (const c of cryptids.cryptids) c.mesh.visible = false; cryptids.clear(); }, 20000);
   } });
+// #341 'Leave the hunt?' while it's running (closing the tab, reloading); the game's own reloads call allow() first.
+const leaveGuard = installLeaveGuard({ running: () => hunt.stage === 'search' || hunt.stage === 'extract' });
+{ const restart = hunt.onRestart; hunt.onRestart = (...a) => { leaveGuard.allow(); return restart(...a); }; }
 showCampPanel(camp, undefined, evidenceArchive);
 showBountyPanel(camp.bounties);   // #45: offers for specific photos, paid once when you sell a match
 // End-of-hunt photo album: every frame shot this hunt (lost if you were caught).
 hunt.album = (outcome) => renderAlbum(photo.log, { filmTotal: photo.filmTotal, lost: outcome === 'caught' || outcome === 'dawn', target: huntTarget });
 hunt.screen.style.overflowY = 'auto';
 showMapPicker({ current: mapId, ctx: unlockContext(camp), onPick: (id) => {
+  if (hunt.stage !== 'briefing') return;          // #342 never mid-hunt: a click meant to resume must not leave the trip
   camp.state.map = id; camp.save();
+  leaveGuard.allow();
   location.href = location.pathname;            // reload into the chosen map (drops any ?map=)
 } });
 scene.add(camera); // camera carries the flashlight
 const flashlight = new Flashlight(camera, input);
+if (map.daylight) { flashlight.on = false; flashlight.setLit(false); }   // #341 a daylight trip starts with the torch off (F turns it on)
 const torchBadge = torchIndicator(flashlight, { style: 'left:auto;bottom:auto;right:10px;top:8px;' });   // always on screen: on/off/dead and the key (#113)
 // Outdoor maps can opt into the night lighting baseline (moon, haze, ambient, sky).
 // ?time=dusk|night|dawn picks a palette grade for the sky, fog and light (outdoor maps).
@@ -304,6 +322,7 @@ const audioLures = new AudioLures({ scene, player, input, notify: (m) => photo?.
 // Fear: rises in the dark, near cryptids and on scares; light and the van calm you; high fear sways your aim.
 const fear = new Fear({
   scene, player, flashlight, camera, safeZone: HUNT.exit, safeZones: map.safeZones ?? [],
+  daylit: () => !!map.daylight && hunt.clockMinutes < hunt.clockCfg.endMin,   // #341 before dusk no torch isn't darkness
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
   getThreats: () => [
     // Only threatening cryptids frighten you (#52): a harmless one can wander right past.
@@ -338,6 +357,13 @@ const survival = new Survival({ player, input, lethalCold: true,   // past the t
   ] });
 // Minor terrain injuries (#129): sprinting over steep ground can turn an ankle (Level 2 hills).
 const terrainInjury = map.terrainInjury ? new TerrainInjury({ player, health: survival.health, slopeAt: map.slopeAt, notify: (m) => survival.toast(m), rand: stream('terrain-injury') }) : null;
+// #351 Scrambling up marked rocks (maps that have them: map.climbables); the cliff bands refuse.
+const scramble = map.climbables?.length ? new Scramble({ player, input, climbables: map.climbables, refuse: map.unclimbable ?? [], colliders,
+  notify: (m) => survival.toast(m), sprain: (why) => terrainInjury?.sprain?.(why), rand: stream('scramble') }) : null;
+// #348 Falls: stumble, sprain, bad fall. A slip off a scramble is judged by the scramble's own landing rule (#351), once.
+if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
+// #348 Space jumps, except when it's for climbing: facing a climbable edge holding W, or mid-climb / slip.
+if (scramble) player.canJump = () => !(scramble.active || scramble.falling || scramble.stumble > 0 || (scramble.probe?.climb && input.down('KeyW', 'ArrowUp')));
 const noiseRing = new NoiseRing(scene, player);
 // Scent traces (#107): food you open and blood from a bleeding wound leave real traces the wind
 // carries; cryptids smell only those (never your pack). Pine Hollow's night breeze blows west to
@@ -370,6 +396,7 @@ const rocks = new Rocks(scene);
 if (escalation) { mothman.level = escalation; chupacabra.level = escalation; }
 // What cryptids do that the player should feel: captions, sound and fear.
 const cryptidEvents = [];   // recent events, for the debug hook / checks
+const displayAudio = new DisplayAudio();
 function cryptidEvent(type, e) {
   cryptidEvents.push({ type, name: e.name, distance: e.distance, why: e.why, bluff: e.bluff, t: performance.now() });
   if (cryptidEvents.length > 50) cryptidEvents.shift();
@@ -392,8 +419,15 @@ function cryptidEvent(type, e) {
   if (type === 'swoop-pass') fear.scare(25, 'swoop');
   if (type === 'vanish') photo.toast(e.why === 'photographed' ? 'The flash catches it, and it is gone into the dark.' : 'It unfolds and is gone over the trees.');
   if (type === 'fed') photo.toast('Something is feeding on your bait…');
+  // #345 You stepped inside its personal space: side-on, a huff and a stamp, then gone along the slope. Not an attack.
+  if (type === 'huff') {
+    const dx = e.cryptid.agent.x - player.position.x, dz = e.cryptid.agent.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    displayAudio.play({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d });
+    photo?.toast(`${e.name} swings side-on, ${Math.round(d)} m away: a sharp huff, a stamp. You're too close.`);
+  }
 }
 const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPlayerPosition: () => player.position,
+  gamePaths: map.gamePaths ?? null,   // #352
   lures: { lures: () => bait.lures(), consume: (b) => bait.consume(b), eatTime: BAIT.eatTime },
   calls: audioLures,
   // Escalation: each hunting ground is a level (?tier=1..3 overrides it for testing).
@@ -406,24 +440,37 @@ const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPla
 // Level context for the AI (#130): on a daylight trip, how close dusk is and how deep you are.
 if (map.daylight) cryptids.context = () => ({ dusk: Math.min(1, hunt.elapsed / (map.clock?.seconds ?? 1)),
   depth: Math.min(1, Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250) });
-// State-machine debug overlay (F4 toggles; ?nodebugai starts it hidden).
 // Bigfoot knocks on trees now and then; K knocks back with your stick and can draw it closer.
 const knocks = new WoodKnocks({ cryptids, player, camera, fear, input });
-const aiDebug = new AIDebug(scene, cryptids, { visible: !new URLSearchParams(location.search).has('nodebugai'),
+const noisePip = new NoisePip();   // #345
+// State-machine debug overlay. #341 F4 opens it; it starts closed (?debugai starts it open). While it's closed nothing
+// gives the creature away: no floating state/name label, no state line in the HUD and no F3 debug path.
+const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
   others: () => [...(sandbox ? [mothman, chupacabra] : []), ...(jerseyDevil ? [{ name: 'Jersey Devil', state: jerseyDevil.state, level: 9, pathText: `aware ${jerseyDevil.awareness.toFixed(2)} · sees you ${jerseyDevil.visible > 0 ? 'YES' : 'no'}${jerseyDevil.tagWindow ? ' · TAG WINDOW' : ''}` }] : [])] });
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
 const clues = new ClueSystem(scene);
 const clueTrails = new ClueTrails(scene, cryptids, clues, colliders);
-clueTrails.setDebug(new URLSearchParams(location.search).has('debug'));
-addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); clueTrails.setDebug(!clueTrails.debug); levelFlow?.setDebug(clueTrails.debug); } });
+clueTrails.groundKind = map.groundKind ?? null;   // #347 prints only take on soft ground: the trail breaks on rock
+// #341 F3 asks for the path; it's drawn only while the F4 panel is open too (syncDebugPath, each frame).
+let debugPathWanted = new URLSearchParams(location.search).has('debug');
+const syncDebugPath = () => { const on = debugPathWanted && aiDebug.visible; if (on !== clueTrails.debug) { clueTrails.setDebug(on); levelFlow?.setDebug(on); } };
+clueTrails.setDebug(debugPathWanted && aiDebug.visible);
+addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); debugPathWanted = !debugPathWanted; syncDebugPath(); } });
 
 // Field journal: aim at a clue within reach and press E to log it; J opens the journal.
 const journal = new Journal();
 const clueFinder = new ClueFinder(camera, clues, journal, input);
 // Examining a clue also says how fresh it is and which way the cryptid went (compass at top).
 const trailReader = new TrailReader({ clues, clueTrails, journal, player });
+// #344 Predictive track reading (Oro-Medonte): each sign you examine is read against the last one you found; a faint
+// line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
+const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt }) : null;
+if (trackReader) {
+  trailReader.reading = (clue) => trackReader.read(clue).hint;
+  trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
+}
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
 const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
@@ -462,14 +509,15 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
     return false;
   },
   notify: (m) => m && photo.toast(m),
-  vr: () => !!renderer.xr?.isPresenting });
+  vr: () => !!renderer.xr?.isPresenting,
+  daylight: map.daylight ? { clock: () => hunt.clockMinutes, dusk: hunt.clockCfg.endMin } : null });   // #341
 { const scare = fear.scare.bind(fear); fear.scare = (amount, why) => { dread.onScare(amount); return scare(amount, why); }; }
 { const record = journal.record.bind(journal);
   journal.record = (clue) => { const e = record(clue); if (e && !['deerTrack', 'foxTrack', 'owlFeather'].includes(clue.type)) dread.onClue(); return e; }; }
 let dreadAudio = null, dreadAudioAt = 0;
 addEventListener('pointerdown', () => {      // browsers only start sound after a click
   if (dreadAudio || new URLSearchParams(location.search).has('mute')) return;
-  try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac); dreadAudio.set(dread.level); } catch { /* no audio */ }
+  try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac, ac.destination, { daylight: !!map.daylight }); dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } catch { /* no audio */ }
 });
 dread.audio = () => dreadAudio;   // checks: the breathing/heartbeat the player hears matches the label (#131)
 
@@ -512,6 +560,13 @@ if (mapId === 'forest' || mapId === 'oromedonte') {
     blocked: (x, z) => colliders.some((c) => c.max.y > 0.4 && x > c.min.x - 0.3 && x < c.max.x + 0.3 && z > c.min.z - 0.3 && z < c.max.z + 0.3),
     avoid: [{ x: player.position.x, z: player.position.z, r: 25 }, { x: HUNT.exit.x, z: HUNT.exit.z, r: 15 }] };
   spawnDeerTracks(wild); spawnFoxTracks(wild); spawnOwlFeathers(wild);
+  // #343 Ordinary deer prints by the hiking trail (Oro-Medonte), a little bigger than the deep woods' ones: something to
+  // tell apart from the Gouger's lopsided pairs right where the tracking starts.
+  if (map.leadSigns) {
+    const r = stream('deer:trail'), T = map.leadSigns.trail, len = polylineLength(T);
+    const starts = [0, 1, 2].map(() => { const p = pointAtArc(T, 8 + r() * (len - 16)), sd = r() < 0.5 ? 1 : -1, d = 3 + r() * 5; return { x: p.x - p.dz * d * sd, z: p.z + p.dx * d * sd }; });
+    spawnDeerTracks({ ...wild, rand: r, starts, length: [18, 30], data: { scale: 1.5 } });
+  }
 }
 // Sponsor survey (#105): flagged stakes with fresh sign at the two survey points.
 sponsorSurvey.setUp({ scene, clues });
@@ -636,7 +691,7 @@ const tags = { carried: 0, log: [],
     this.carried = Math.max(0, this.carried - 1);
     return true;
   } };
-const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood,
+const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: mapId === 'oromedonte',   // #341
   pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? 2,
   gear: { bait, trailCams, audioLures, nightVision, knocks, flashlight, fieldKit, tags, equipment, repairKit: { uses: 0 }, notify: (m) => photo.toast(m) } });
 if (jerseyDevil && !loadout.slots.includes('tagLauncher')) loadout.setSlots([...loadout.slots.slice(0, 3), 'tagLauncher']);   // the loaned launcher rides in slot 4
@@ -750,7 +805,7 @@ const supplierPanel = showSupplierPanel(supplier, {
   onChange: ({ act, ok }) => {
     if (!ok) return;
     // Taking gear back out of the kit: reload the camp so its effects are gone too (nothing is lost, all saved).
-    if (act === 'undo' || act === 'sell' || act === 'cancel') { camp.save(); location.reload(); return; }
+    if (act === 'undo' || act === 'sell' || act === 'cancel') { camp.save(); leaveGuard.allow(); location.reload(); return; }
     applyGear();
     loadout.setSlots(loadout.slots);
     picker?.refresh?.();
@@ -786,7 +841,7 @@ expedition.mount(undefined, {
   onCommit: () => { refreshMoney(); input.requestLock(); },
   onEmergency: () => { if (hunt.stage === 'search' || hunt.stage === 'extract') { overlay.classList.add('hidden'); hunt.end('emergency'); } },
 });
-sponsorSurvey.mount(undefined, { onAccept: () => { location.href = location.pathname + location.search; } });   // reload with the loaner kit
+sponsorSurvey.mount(undefined, { onAccept: () => { leaveGuard.allow(); location.href = location.pathname + location.search; } });   // reload with the loaner kit
 
 // First-person hands and gear: torch in the right hand, camera in the left, goggles and trail cam on use.
 const viewmodel = new Viewmodel({ camera, player, flashlight, photo, nightVision, trailCams });
@@ -803,6 +858,7 @@ const huntFailure = new HuntFailure({
   ],
 });
 survival.onDeath = (cause) => huntFailure.caught(cause);
+{ const restart = huntFailure.onRestart; huntFailure.onRestart = (...a) => { leaveGuard.allow(); return restart(...a); }; }   // #341 the game's own reload
 chupacabra.onHit = () => {
   huntFailure.touched('The Chupacabra', CHUPA.catchHits);
   chupacabra.flash.style.display = 'none'; // the hunt's own hit flash / Caught screen replaces it
@@ -852,10 +908,17 @@ overlay.addEventListener('click', () => {
   if (gymRun && expedition && !expedition.committed) expedition.commit();   // a gym just starts (in-memory career)
   if (expedition && !expedition.committed) expedition.nudge(); else input.requestLock();
 });
+// #342 Mid-hunt the pause screen is the expedition panel only. The camp's briefing panels (hunt cards, shop, supplier,
+// equipment, loadout, sponsor) used to stay on it: they swallow clicks (stopPropagation), so clicking them to get back
+// in did nothing (the game looked frozen), and a hunt card navigated away (the page 'reloaded' to the menu).
+document.head.append(Object.assign(document.createElement('style'), { textContent:
+  '#overlay.mid-hunt :is(#map-picker, #shop-panel, #supplier-panel, #equipment-panel, #loadout-picker, #sponsor-panel) { display: none !important; }' }));
+const syncPauseScreen = () => overlay.classList.toggle('mid-hunt', hunt.stage === 'search' || hunt.stage === 'extract');
 function setInGame(on) {
   overlay.classList.toggle('hidden', on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
+  syncPauseScreen();
 }
 document.addEventListener('pointerlockchange', () => {
   if (input.locked && document.pointerLockElement && gamepad.engaged) { gamepad.engaged = false; gamepad.lookArmed = false; }   // #272 the mouse took over
@@ -912,7 +975,9 @@ function simulateOnce(dt, extra = false) {
   // Dread's effects this tick (#132): from its value at the start of the last tick, so nothing it
   // causes now can raise it again in the same tick. Breathing noise, stamina recovery.
   { const e = dread.effects; player.breathNoise = { level: e.breathNoise, radius: e.breathRadius }; survival.dreadPenalty = e.recoveryPenalty; }
+  if (playerGrid) { playerGrid.sync(); player.colliders = playerGrid.near(player.position.x, player.position.z, 5, nearColliders); }   // #350
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
+  scramble?.update();
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   power?.update(dt);                         // packs, devices, fuel, generator (#140)
   updateWear(dt);
@@ -943,7 +1008,7 @@ function simulateOnce(dt, extra = false) {
       ...(fieldKit?.fires ?? []).map((f) => heardAt(zone, { x: f.x, z: f.z, level: 0.35, radius: 6 }))), igopogoCtx);   // crackle and glow
   }
   knocks.update(dt);
-  clueTrails.update();
+  clueTrails.update(dt);
   clues.update(dt);
   evidence.update(dt);
   journal.update(dt);
@@ -988,9 +1053,13 @@ function present(dt) {
   const wading = map.surfaceAt?.(player.position.x, player.position.z, player.position.y);
   const gait = player.crouching ? 'CROUCH' : player.sprinting ? 'SPRINT' : 'WALK';
   hud.textContent = `${gait}${wading === 'shallow' ? ' (WADING)' : wading === 'deep' ? ' (DEEP WATER)' : ''}  ${v.toFixed(1)} m/s   LIGHT ${flashlight.on ? 'ON' : 'OFF'}${nightVision.on ? '  NVG ON' : ''}   BAIT ${bait.carried} (G)  TRAIL CAM ${trailCams.carried} (T)  LURE ${audioLures.carried} (L)` +
-    cryptids.cryptids.map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
+    (aiDebug.visible ? cryptids.cryptids : []).map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
       (c.perception ? `  hear ${c.perception.hearLevel.toFixed(2)} see ${Math.max(c.perception.sightLevel, c.perception.beamLevel).toFixed(2)} aware ${c.perception.awareness.toFixed(2)}${c.perception.detected ? ' DETECTED' : ''}` : '')).join('') +
     (clueTrails.debug ? `\nDEBUG PATH ON (F3)  clues: ${clues.clues.length}` : '');
+  noisePip.update(cryptids.cryptids);   // #345
+  syncDebugPath();
+  // #341 on a daylight trip the greybox awareness meter over the creature is a debug aid too: only with F4 open.
+  if (map.daylight && !aiDebug.visible) for (const c of cryptids.cryptids) if (c.awarenessBar) c.awarenessBar.visible = false;
   bars.showNoise = noiseRing.enabled;   // the noise readout is a debug aid (N)
   bars.update();
   torchBadge.update();
@@ -998,13 +1067,14 @@ function present(dt) {
   clueFinder.update();
   journalUI.update(dt);
   dread.render();
-  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.set(dread.level); } }
+  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } }
   aiDebug.update(camera);
   night?.update(player.position, dt);
   water?.update(dt);
   atmosphere?.update(dt);
   cine?.update(dt);
   trailReader.update(dt);
+  trackReader?.update(dt);
   drawFrame();
 }
 const sim = new FixedStepLoop({ simulate, present,
@@ -1057,7 +1127,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, input, scene, camera, renderer, overlay };
+window.__game = { scramble, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
