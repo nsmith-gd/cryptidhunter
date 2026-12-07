@@ -113,10 +113,10 @@ function tierGeometry(L, t, front, back, ht, batter, r) {
 
 /**
  * Build the cliff bands' granite. blocks: cliffBlocks() entries { x, z, len, ang, foot, h, thick, step, ledge, sides }.
- * Returns a group (one merged mesh per material) and the tiers.
+ * Returns a group (one merged mesh per material) and the runs.
  */
-export function buildGraniteFaces(blocks, { seed = 366 } = {}) {
-  const { byMat, tiers } = graniteFaceGeometry(blocks, { seed }), mats = graniteFaceMaterials();
+export function buildGraniteFaces(blocks, { seed = 366, heightAt = null } = {}) {
+  const { byMat, runs } = graniteFaceGeometry(blocks, { seed, heightAt }), mats = graniteFaceMaterials();
   const group = new THREE.Group(); group.name = 'oro-cliffs';
   for (const [k, list] of Object.entries(byMat)) {
     if (!list.length) continue;
@@ -125,60 +125,117 @@ export function buildGraniteFaces(blocks, { seed = 366 } = {}) {
     mesh.name = `cliff-${k}`; mesh.castShadow = k !== 'moss' && k !== 'lichen'; mesh.receiveShadow = true;
     group.add(mesh);
   }
-  return { group, tiers };
+  return { group, runs };
 }
 
-/** The faces' geometry by material (world space, non-indexed, with uv), and each tier { c, y0, y1, f, b, geo }. */
-export function graniteFaceGeometry(blocks, { seed = 366 } = {}) {
+/**
+ * The faces' geometry by material (world space, non-indexed, with uv) and `runs` (for tests).
+ * A run is an unbroken stretch of a band's blocks (gaps and climbable steps end it). Each run is one continuous mesh:
+ * columns every ~1.15 m along it; at each column, both faces are a profile of tiers that step back at bedding lines
+ * (fixed heights that wander gently along the run, so ledges continue like sheeting joints), with an overhanging top
+ * here and there, a jagged crest, and the ends closed where the band stops at a gap. Insets only start 2.6 m above the
+ * ground on that side (heightAt), so at walking height the face you see is the collider's face.
+ */
+export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}) {
   const r = rng(seed);
   const byMat = { face0: [], face1: [], step: [], moss: [], lichen: [] };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const tiers = [];
+  const runs = [];
+  let cur = null;
   for (const c of blocks) {
-    m4.compose(new THREE.Vector3(c.x, c.foot, c.z), q.setFromAxisAngle(up, -c.ang), new THREE.Vector3(1, 1, 1));
-    const L = c.len, t = c.thick, H = c.h;
-    // Tier splits follow bedding lines that run the length of the band at fixed heights (wandering a little), so the
-    // ledges continue from block to block like real sheeting joints instead of stacking per block. Steps are one block.
-    const along = c.x * Math.cos(c.ang) + c.z * Math.sin(c.ang);
-    let splits = [0, 1];
-    if (!c.step) {
-      const ys = [];
-      for (let k = -8; k < 30; k++) {
-        const y = k * 3.1 + 0.9 * Math.sin(along / 17 + k) + 0.5 * Math.sin(along / 6.3 + 2 * k);
-        if (y > c.foot + 4.3 && y < c.foot + H - 1.4) ys.push((y - c.foot) / H);
-      }
-      splits = [0, ...ys, 1];
+    if (c.step) {   // the climbable step: one honest bevelled block, lighter rock, flat top level with its collider
+      cur = null;
+      m4.compose(new THREE.Vector3(c.x, c.foot, c.z), q.setFromAxisAngle(up, -c.ang), new THREE.Vector3(1, 1, 1));
+      const g = tierGeometry(c.len, c.thick, 0, 0, c.h, 0.05, r);
+      g.applyMatrix4(m4); wallUV(g);
+      byMat.step.push(g); byMat.moss.push(topFaces(g, 0.75, 1));
+      continue;
     }
-    const shade = r() < 0.4, overhang = !c.step && r() < 0.28 ? (r() < 0.5 ? 1 : -1) : 0;
-    let front = 0, back = 0;
-    for (let i = 0; i < splits.length - 1; i++) {
-      const y0 = splits[i] * H, y1 = splits[i + 1] * H, top = i === splits.length - 2;
-      if (i > 0) { front += 0.2 + 0.25 * (1 + Math.sin(along / 9 + i * 1.7)) + r() * 0.12; back += 0.2 + 0.25 * (1 + Math.sin(along / 11 - i * 2.1)) + r() * 0.12; }
-      let f = c.step ? 0 : i === 0 ? r() * 0.1 : front, b = c.step ? 0 : i === 0 ? r() * 0.1 : back;
-      if (top && overhang) { if (overhang > 0) f = -(0.3 + r() * 0.3); else b = -(0.3 + r() * 0.3); }   // the top juts out over the face below
-      f = Math.min(f, t * 0.35); b = Math.min(b, t * 0.35);
-      const g = tierGeometry(L + (c.step ? 0 : (r() - 0.3) * 0.5), t, f, b, y1 - y0, c.step ? 0.05 : 0.08 + r() * 0.12, r);
-      g.translate((r() - 0.5) * 0.25 * (c.step ? 0 : 1), y0, 0);
-      g.applyMatrix4(m4);
-      // Crest and ledge tops: lift and drop the top cap's corners by a world-space wave (neighbours agree), so the
-      // skyline is jagged and the ledges slope (the steps keep their flat, collider-true tops).
-      if (!c.step) {
-        const p = g.attributes.position, yTop = c.foot + y1 - 0.02, amp = top ? 1.1 : 0.35;
-        for (let k = 0; k < p.count; k++) {
-          if (p.getY(k) < yTop - 0.08) continue;
-          const wx = p.getX(k), wz = p.getZ(k);
-          p.setY(k, p.getY(k) + amp * (0.55 * Math.sin(wx / 4.1 + wz / 6.7) + 0.45 * Math.sin(wz / 2.9 - wx / 5.3)));
-        }
-      }
-      wallUV(g);
-      byMat[c.step ? 'step' : shade ? 'face1' : 'face0'].push(g);
-      // Moss on the top and on the ledges that show (where the tier above steps back); lichen on bare tops.
-      const cap = topFaces(g, 0.75, 1);
-      (top || c.step ? (r() < 0.65 ? byMat.moss : byMat.lichen) : byMat.moss).push(cap);
-      tiers.push({ c, y0, y1, f, b, geo: g });
-    }
+    const ux = Math.cos(c.ang), uz = Math.sin(c.ang), hl = (c.len - 0.6) / 2;
+    const a = { x: c.x - ux * hl, z: c.z - uz * hl }, b = { x: c.x + ux * hl, z: c.z + uz * hl };
+    if (cur && Math.hypot(cur.at(-1).b.x - a.x, cur.at(-1).b.z - a.z) < 0.05) cur.push({ c, a, b }); else runs.push(cur = [{ c, a, b }]);
   }
-  return { byMat, tiers };
+  runs.forEach((run, ri) => faceRun(run, ri));
+
+  function faceRun(run, ri) {
+    // Columns: 4 per block, plus the run's far end; ends pushed 0.3 m out to the collider ends.
+    const cols = [];
+    let s = ri * 977;   // arc length along the run (offset per run so runs don't repeat)
+    run.forEach(({ c, a, b }, i) => {
+      const prev = run[i - 1]?.c, next = run[i + 1]?.c;
+      const half = c.thick / 2, top = c.foot + c.h;
+      for (const t of i === run.length - 1 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.25, 0.5, 0.75]) {
+        let x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        if (i === 0 && t === 0) { x -= Math.cos(c.ang) * 0.3; z -= Math.sin(c.ang) * 0.3; }
+        if (i === run.length - 1 && t === 1) { x += Math.cos(c.ang) * 0.3; z += Math.sin(c.ang) * 0.3; }
+        // joints take the bigger thickness (the colliders' union) and the lower foot; tops blend smoothly between blocks
+        const hJ = t === 0 && prev ? Math.max(half, prev.thick / 2) : t === 1 && next ? Math.max(half, next.thick / 2) : half;
+        const footJ = t === 0 && prev ? Math.min(c.foot, prev.foot) : t === 1 && next ? Math.min(c.foot, next.foot) : c.foot;
+        const tp = t < 0.5 ? (prev ? (prev.foot + prev.h + top) / 2 : top) + ((top - (prev ? (prev.foot + prev.h + top) / 2 : top)) * t * 2)
+          : top + (((next ? (next.foot + next.h + top) / 2 : top) - top) * (t - 0.5) * 2);
+        cols.push({ x, z, nx: -Math.sin(c.ang), nz: Math.cos(c.ang), half: hJ, foot: footJ, top: tp, s: s + (c.len - 0.6) * t });
+      }
+      s += c.len - 0.6;
+    });
+    // The bedding levels shared by the whole run.
+    const yMin = Math.min(...cols.map((k) => k.foot)), yMax = Math.max(...cols.map((k) => k.top));
+    const K = []; for (let k = Math.floor(yMin / 3.1) - 1; k <= Math.ceil(yMax / 3.1) + 1; k++) K.push(k);
+    const crest = (x, z) => 1.0 * (0.55 * Math.sin(x / 4.1 + z / 6.7) + 0.45 * Math.sin(z / 2.9 - x / 5.3));
+    const wob = (x, y, z, sgn) => 0.16 * Math.sin(x / 1.7 + y / 2.3 + sgn) + 0.1 * Math.sin(z / 1.3 - y / 1.9 + 2 * sgn);
+    // Per side, per column: the rows [y, inset].
+    const side = (sgn) => cols.map((k) => {
+      const ground = heightAt ? heightAt(k.x + k.nx * sgn * (k.half + 0.6), k.z + k.nz * sgn * (k.half + 0.6)) : k.foot + 1.5;
+      const free = ground + 2.6;   // insets only above reach
+      const rows = [];
+      let inset = 0.03 + 0.03 * (1 + Math.sin(k.s / 3.1 + sgn)), active = 0;
+      rows.push([k.foot, inset]);
+      for (const kk of K) {
+        const Y = kk * 3.1 + 0.9 * Math.sin(k.s / 17 + kk + sgn) + 0.5 * Math.sin(k.s / 6.3 + 2 * kk);
+        const on = Y > Math.max(free, k.foot + 4.3) && Y < k.top - 1.4;
+        const y = Math.max(k.foot, Math.min(k.top, Y));
+        rows.push([y, inset]);
+        if (on) { inset += 0.25 + 0.22 * (1 + Math.sin(k.s / 9 + 1.7 * kk + sgn)) + 0.1 * Math.sin(k.s / 2.3 + kk); active++; }
+        rows.push([y, inset]);
+      }
+      if (active && Math.sin(k.s / 13 + sgn * 2) > 0.55) rows[rows.length - 1][1] = rows[rows.length - 2][1] = inset - 0.45 - 0.35 * (1 + Math.sin(k.s / 5));   // overhanging top tier
+      rows.push([k.top, rows[rows.length - 1][1]]);
+      return rows.map(([y, ins], ri2) => {
+        const inn = Math.min(ins, k.half * 0.7);
+        const w = y > free ? wob(k.x, y, k.z, sgn) : 0;
+        const d = (k.half - inn - w) * sgn;
+        const last = ri2 === rows.length - 1;
+        return new THREE.Vector3(k.x + k.nx * d, last ? y + crest(k.x, k.z) : y, k.z + k.nz * d);
+      });
+    });
+    const F = side(1), Bk = side(-1), pos = [];
+    const tri = (p0, p1, p2, ref) => {
+      const n = new THREE.Vector3().subVectors(p1, p0).cross(new THREE.Vector3().subVectors(p2, p0));
+      if (n.lengthSq() < 1e-8) return;   // collapsed (an inactive ledge)
+      if (n.dot(ref) < 0) pos.push(p0.x, p0.y, p0.z, p2.x, p2.y, p2.z, p1.x, p1.y, p1.z); else pos.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+    };
+    const quad = (p0, p1, p2, p3, ref) => { tri(p0, p1, p2, ref); tri(p0, p2, p3, ref); };
+    for (const [P, sgn] of [[F, 1], [Bk, -1]]) {
+      for (let j = 0; j < cols.length - 1; j++) {
+        const ref = new THREE.Vector3(cols[j].nx * sgn, 0.3, cols[j].nz * sgn);
+        for (let i = 0; i < P[j].length - 1; i++) quad(P[j][i], P[j + 1][i], P[j + 1][i + 1], P[j][i + 1], ref);
+      }
+    }
+    const R = F[0].length - 1, upRef = new THREE.Vector3(0, 1, 0);
+    for (let j = 0; j < cols.length - 1; j++) quad(F[j][R], F[j + 1][R], Bk[j + 1][R], Bk[j][R], upRef);   // the crest
+    for (const [j, dir] of [[0, -1], [cols.length - 1, 1]]) {   // the ends at the gaps
+      const u = new THREE.Vector3(cols[j].nz * dir, 0, -cols[j].nx * dir);
+      for (let i = 0; i < R; i++) quad(F[j][i], F[j][i + 1], Bk[j][i + 1], Bk[j][i], u);
+      quad(F[j][R], Bk[j][R], Bk[j][0], F[j][0], u);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    wallUV(g);
+    byMat[ri % 3 === 1 ? 'face1' : 'face0'].push(g);
+    byMat[ri % 2 ? 'lichen' : 'moss'].push(topFaces(g, 0.8, 1));
+    run.geo = g;
+  }
+  return { byMat, runs };
 }
 
 /**

@@ -82,17 +82,17 @@ export function buildOroKitSet() {
   const cliffBoxes = [];
   {
     const CZ = -34, blocks = [];
-    for (let i = 0; i < 6; i++) {
-      const step = i === 5, len = 4.6, x = -12 + i * 4.3, foot = -1.5, h = step ? 4.1 : 9 + ((i * 7) % 4), thick = step ? 3.2 : 3.6;
+    for (let i = 0; i < 8; i++) {
+      const step = i === 7, len = 4.6, x = -16 + i * 4.0, foot = -1.5, h = step ? 4.1 : 9 + ((i * 7) % 4), thick = step ? 3.2 : 3.6;
       const box = new THREE.Box3(new THREE.Vector3(x - len / 2, foot, CZ - thick / 2), new THREE.Vector3(x + len / 2, foot + h, CZ + thick / 2));
       cliffBoxes.push(box);
-      blocks.push({ x, z: CZ, len, ang: 0, foot, h, thick, step, ledge: i === 2 ? 0.55 : 0, sides: step ? { nx: 0, nz: 1, o: thick / 2, lo: 0, hi: 0 } : null });
+      blocks.push({ x, z: CZ, len, ang: 0, foot, h: step ? h : h + 2 * Math.sin(i * 1.3), thick, step, ledge: 0, sides: step ? { nx: 0, nz: 1, o: thick / 2, lo: 0, hi: 0 } : null });
     }
-    const { group } = buildGraniteFaces(blocks, { seed: 3666 });
+    const { group } = buildGraniteFaces(blocks, { seed: 3666, heightAt: () => 0 });
     g.add(group);
     layCliffScree(kit, blocks, () => 0, { seed: 3667 });
     // loose rocks in front: erratics, slabs, cobbles, river stones in a dry streak of gravel
-    kit.place('erratic:0', -16, -0.15, -22, 0.6); kit.place('erratic:1', 8, -0.2, -20, 2.1);
+    kit.place('erratic:0', -15, -0.15, -23, 0.6); kit.place('erratic:1', 12, -0.2, -22, 2.1);
     for (let i = 0; i < 5; i++) kit.add(`slab:${i % 3}`, -6 + i * 1.6, -0.06, -24 + (i % 2) * 0.8, rand() * 6);
     for (let i = 0; i < 16; i++) kit.add(`cobble:${i % 3}`, -3 + rand() * 6, -0.03, -27 + rand() * 2.5, rand() * 6, 0.8 + rand() * 0.6);
     for (let i = 0; i < 12; i++) kit.add(`riverStone:${i % 2}`, 1 + rand() * 4, -0.02, -25 + rand() * 3, rand() * 6, 0.8 + rand() * 0.6);

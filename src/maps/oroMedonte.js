@@ -460,7 +460,7 @@ export function buildOroMedonteMap(scene) {
   // overhang now and then, cracked and lichened faces, scree at the feet. The colliders are the same blocks' boxes as
   // ever (solid from foot to top); the climbable steps keep the lighter rock and their hand-hold marks.
   {
-    const { group } = buildGraniteFaces(CLIFF_BLOCKS);
+    const { group } = buildGraniteFaces(CLIFF_BLOCKS, { heightAt });
     for (const c of CLIFF_BLOCKS) {
       if (c.step) {   // #351 marked: hand-hold notches and a root on both faces
         for (const sd of [1, -1]) markClimbFace(group, { cx: c.x + c.sides.nx * c.sides.o * sd, cz: c.z + c.sides.nz * c.sides.o * sd, nx: c.sides.nx * sd, nz: c.sides.nz * sd, width: c.len - 0.6,
