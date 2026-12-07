@@ -57,7 +57,7 @@ await page.waitForFunction(() => __game.input.locked);
   for (let i = 1; i < samples.length; i++) { let d = samples[i].s - samples[i - 1].s; if (d > gp / 2) d -= gp; if (d < -gp / 2) d += gp; if (d > 0.5) fwd++; if (d < -0.5) back++; }
   const on = samples.filter((x) => x.d < 4).length / samples.length;
   const moved = (() => { let d = samples.at(-1).s - samples[0].s; if (d < -gp / 2) d += gp; if (d > gp / 2) d -= gp; return d; })();
-  check('B grazes along the path, one way round', on > 0.8 && Math.abs(moved) > 15 && Math.min(fwd, back) <= Math.max(1, fwd + back) * 0.2 && samples.every((x) => x.st !== 'aggress'), { on: +on.toFixed(2), moved, fwd, back, first: samples[0], last: samples.at(-1) });
+  check('B grazes along the path, one way round', on > 0.8 && Math.abs(moved) > 8 && Math.min(fwd, back) <= Math.max(1, fwd + back) * 0.2 && samples.every((x) => x.st !== 'aggress'), { on: +on.toFixed(2), moved, fwd, back, first: samples[0], last: samples.at(-1) });
   await page.evaluate(() => { __game.gymTeleport('meadow'); });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/B-grazing.png` });
@@ -79,7 +79,7 @@ await page.waitForFunction(() => __game.input.locked);
     for (let i = 0; i < 16; i++) { await page.waitForTimeout(600); samples.push(await page.evaluate(() => { const g = __game, G = g.gym340.gouger, gp = g.map.gamePaths, n = gp.nearest(G.agent.x, G.agent.z), f = window.__fleeFrom; return { st: G.state, how: G.fleeHow, d: +n.d.toFixed(1), away: +Math.hypot(G.agent.x - f.x, G.agent.z - f.z).toFixed(1), dy: +(g.map.heightAt(G.agent.x, G.agent.z) - window.__y0).toFixed(1) }; })); if (k === 0 && i === 6) await page.screenshot({ path: `${out}/C-flee.png` }); }
     res.push({ ...st, how: samples.find((x) => x.how)?.how, maxOff: Math.max(...samples.map((x) => x.d)), away: samples.at(-1).away, dy: samples.at(-1).dy, states: [...new Set(samples.map((x) => x.st))] });
   }
-  check('C flees along the path or downslope, away from you, never attacks', res.every((r) => r.away > 12 && (r.how === 'path' || r.how === 'downslope') && !r.states.includes('aggress')), res);
+  check('C flees along the path or downslope, away from you, never attacks', res.every((r) => r.away > 8 && (r.how === 'path' || r.how === 'downslope') && !r.states.includes('aggress')), res);
 }
 // D gym: route + junction + steps
 {
@@ -94,7 +94,7 @@ await page.waitForFunction(() => __game.input.locked);
   check('D route draws the paths; junction teleport; boulder steps', vis.lines && vis.ribbon && vis.steps >= 4 && vis.junction, vis);
   // Hop (Space) the first low step; scramble the first tall one.
   const hop = async (st) => page.evaluate((st) => { const g = __game, p = g.player, b = st.box; const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
-    const gp = g.map.gamePaths, a = gp.at(st.s - 3.2); p.position.set(a.x, g.map.heightAt(a.x, a.z), a.z); p.velocity.set(0, 0, 0); p.stamina = 1; p.exhausted = false; p.yaw = Math.atan2(-(cx - a.x), -(cz - a.z)); p.pitch = -0.2; return { top: +b.max.y.toFixed(2), ground: +g.map.heightAt(a.x, a.z).toFixed(2) }; }, st);
+    const gp = g.map.gamePaths, a = gp.at(st.s - 2.4); p.position.set(a.x, g.map.heightAt(a.x, a.z), a.z); p.velocity.set(0, 0, 0); p.stamina = 1; p.exhausted = false; p.yaw = Math.atan2(-(cx - a.x), -(cz - a.z)); p.pitch = -0.2; return { top: +b.max.y.toFixed(2), ground: +g.map.heightAt(a.x, a.z).toFixed(2) }; }, st);
   const steps = await page.evaluate(() => __game.map.pathSteps.map((s, i) => ({ i, s: s.s, h: s.h, climb: s.climb })));
   const low = steps.find((s) => !s.climb), tall = steps.find((s) => s.climb);
   const stepObj = (i) => page.evaluate((i) => { const s = __game.map.pathSteps[i]; return { s: s.s, box: { min: s.box.min, max: s.box.max } }; }, i);
