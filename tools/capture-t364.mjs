@@ -46,11 +46,14 @@ for (const id of SPOTS) {
   // the max and the median, and the forest kit's own instanced draws (one per prototype part in use).
   stats[id] = await page.evaluate(async () => {
     const r = __game.renderer?.info?.render; if (!r) return null;
+    const sample = async () => { const c = []; for (let i = 0; i < 10; i++) { await new Promise((ok) => requestAnimationFrame(ok)); c.push(r.calls); } return Math.max(...c); };
+    let floraOff = null;   // the same frame with the flora hidden: what the meadow and ground cover add
+    if (__game.map.flora?.group) { __game.map.flora.group.visible = false; floraOff = await sample(); __game.map.flora.group.visible = true; }
     const calls = [], tris = [];
     for (let i = 0; i < 30; i++) { await new Promise((ok) => requestAnimationFrame(ok)); calls.push(r.calls); tris.push(r.triangles); }
     const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
     let kit = 0; __game.scene?.traverse((o) => { if (o.name === 'forest-kit') kit += o.children.length; });
-    return { calls: Math.max(...calls), callsMedian: med(calls), triangles: Math.max(...tris), trianglesMedian: med(tris), kitDraws: kit };
+    return { floraOffCalls: floraOff, calls: Math.max(...calls), callsMedian: med(calls), triangles: Math.max(...tris), trianglesMedian: med(tris), kitDraws: kit };
   });
   console.log(id, JSON.stringify(stats[id]));
 }
