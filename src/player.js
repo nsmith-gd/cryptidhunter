@@ -125,6 +125,15 @@ export class Player {
     }
     this.height = this.crouching ? PLAYER.crouchHeight : PLAYER.standHeight;
 
+    // #351 Something else is moving the body this tick (a scramble up a rock, a stumble): it sets the position itself;
+    // look and the camera still run.
+    if (this.motionOverride?.(dt)) {
+      this.velocity.set(0, 0, 0); this.sprinting = false; this.grounded = true;
+      this.updateNoise(dt, 1);
+      this.updateCamera(dt);
+      return;
+    }
+
     // Move direction on the ground plane.
     const f = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
     const r = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -168,8 +177,10 @@ export class Player {
       this.position.y = floor; this.velocity.y = 0; this.grounded = true; this.onTerrain = true;
     }
     this.updateNoise(dt, speed);
+    this.updateCamera(dt);
+  }
 
-    // Camera.
+  updateCamera(dt) {
     const targetEye = this.eyeOverride ?? (this.height - PLAYER.eyeOffset);   // eyeOverride: swimming / sitting in a boat (#139)
     this.eyeHeight += (targetEye - this.eyeHeight) * (1 - Math.exp(-PLAYER.crouchLerp * dt));
     this.stepLag *= Math.exp(-PLAYER.stepEase * dt);
