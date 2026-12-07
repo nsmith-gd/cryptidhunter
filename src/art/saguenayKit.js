@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { rng, pixelMaterial } from './pixelTex.js';
+import { rng, pixelMaterial, reedTexture } from './pixelTex.js';
 import { ForestKit, prep, scaleUV, boxUV, topFaces } from './forestKit.js';
 import { graniteTexture, mossCapTexture, birchBarkTexture, rootTexture, canopyTexture, broadLeafCard, leafLitterTexture } from './saguenayTex.js';
 
@@ -53,6 +53,8 @@ export class SaguenayKit extends ForestKit {
       canopy1: leaf(canopyTexture(1), { flatShading: true }),
       broad0: leaf(broadLeafCard(0), { side: THREE.DoubleSide }),
       broad1: leaf(broadLeafCard(1), { side: THREE.DoubleSide }),
+      reed0: leaf(reedTexture(0), { side: THREE.DoubleSide }),
+      reed1: leaf(reedTexture(1), { side: THREE.DoubleSide }),
     });
     return m;
   }
@@ -75,6 +77,33 @@ export class SaguenayKit extends ForestKit {
     for (let v = 0; v < 2; v++) this.define(`broadLeaf:${v}`, this.broadLeaf(v, r), { cast: false });
     this.define('birch:0', this.birch(12, r));
     this.define('birch:1', this.birch(9, r, { lean: 0.06 }));
+    // #350 a rock step on the trail (unit box: instance scale = [width, thickness, depth along the trail]) and reeds
+    this.define('stepStone:0', this.stepStone(r));
+    for (let v = 0; v < 2; v++) this.define(`reeds:${v}`, this.reeds(v, r), { cast: false });
+  }
+
+  /** Unit step stone: a slightly irregular slab block 1 x 1 x 1 (base at y 0), top flat, front edge chamfered. */
+  stepStone(r) {
+    const shape = new THREE.Shape();
+    const c = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, y]) => [x * (0.92 + r() * 0.08), y * (0.94 + r() * 0.06)]);
+    shape.moveTo(...c[0]); for (const p of c.slice(1)) shape.lineTo(...p); shape.closePath();
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1 });
+    g.rotateX(-Math.PI / 2);   // extrusion up: y 0 .. 1
+    g.translate(0, 0.05, 0);
+    g.computeVertexNormals();
+    boxUV(g, 1);
+    return { granite2: [g] };
+  }
+
+  /** A reed clump: crossed cards about 1.3 m tall. */
+  reeds(v, r) {
+    const cards = [];
+    for (let i = 0; i < 4; i++) {
+      const wd = 0.9 + r() * 0.5, ht = 1.1 + r() * 0.5;
+      const c = new THREE.PlaneGeometry(wd, ht); c.translate((r() - 0.5) * 0.4, ht / 2 - 0.05, 0); c.rotateY((i / 4) * Math.PI + r() * 0.3);
+      cards.push(c);
+    }
+    return { [`reed${v}`]: cards };
   }
 
   // --- pieces ------------------------------------------------------------------------------

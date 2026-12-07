@@ -39,6 +39,7 @@ import { createWaterTraversal } from './water/index.js';         // boat, swimmi
 import { createPowerSystem } from './power/index.js';             // batteries, devices, fuel (#140)
 import { buildForestMap } from './maps/forest.js';
 import { setGroundHeight, groundAt } from './maps/ground.js';
+import { ColliderGrid } from './core/colliderGrid.js';
 import { NightLighting } from './maps/nightLighting.js';
 import { PixelWater } from './art/pixelWater.js';
 import { Atmosphere, timeOfDayConfig } from './maps/atmosphere.js';
@@ -178,6 +179,11 @@ if (spawns?.mothman) MOTHMAN.home.set(spawns.mothman.x, 0, spawns.mothman.z);
 const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId === 'swamp';
 const input = new Input(renderer.domElement);
 const player = new Player(camera, input, colliders);
+// #350 On a map with tens of thousands of collider boxes (Oro-Medonte's rocks and trees) the player collides with the
+// ones near it only, from a spatial grid kept in step with the list.
+const playerGrid = colliders.length > 4000 ? new ColliderGrid(colliders) : null;
+if (playerGrid) colliders.grid = playerGrid;   // the cryptids' line-of-sight checks use it too (perception.js)
+const nearColliders = [];
 player.speedAt = map.speedAt ?? null;
 player.slopeHeightAt = map.slopeEffort ? map.heightAt : null;   // #338 hills cost stamina going up (SLOPE in player.js)
 if (map.playerStart) { player.position.set(map.playerStart.x, 0, map.playerStart.z); player.yaw = map.playerStart.yaw ?? 0; }
@@ -959,6 +965,7 @@ function simulateOnce(dt, extra = false) {
   // Dread's effects this tick (#132): from its value at the start of the last tick, so nothing it
   // causes now can raise it again in the same tick. Breathing noise, stamina recovery.
   { const e = dread.effects; player.breathNoise = { level: e.breathNoise, radius: e.breathRadius }; survival.dreadPenalty = e.recoveryPenalty; }
+  if (playerGrid) { playerGrid.sync(); player.colliders = playerGrid.near(player.position.x, player.position.z, 5, nearColliders); }   // #350
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   power?.update(dt);                         // packs, devices, fuel, generator (#140)
