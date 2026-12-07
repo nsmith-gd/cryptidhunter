@@ -145,9 +145,13 @@ export const GOUGER = makeProfile({
   // stride (the uphill one 40% shorter), a tuft of pale hair every ~15 m, droppings every ~30 m and flattened grass
   // wherever it stood to graze. It all lasts 20 minutes (life, s) before it has faded away.
   clues: Object.freeze({
-    footprint: Object.freeze({ length: 0.2, width: 0.13, stride: 1.0, uneven: 0.6, pair: true }),
-    hair: Object.freeze({ every: [13, 17], color: 0xcbb68c, size: 1.8 }),
-    scat: Object.freeze({ every: [27, 33], size: 1.15 }),
+    // #347 Harder to read: prints are dim dents in the litter (visibility 0..1) and only take on soft ground, so the trail
+    // breaks on rock (onRock: the gym's 'Prints on rock'); each rock stretch gets one scuff or snagged tuft (rockSign:
+    // after `after` m on rock, then every `every` m). Tufts every ~30 m, droppings every ~60 m.
+    footprint: Object.freeze({ length: 0.2, width: 0.13, stride: 1.0, uneven: 0.6, pair: true, visibility: 0.5, soilOnly: true, onRock: false }),
+    hair: Object.freeze({ every: [26, 34], color: 0xcbb68c, size: 1.8 }),
+    scat: Object.freeze({ every: [55, 65], size: 1.15 }),
+    rockSign: Object.freeze({ after: 2.5, every: 24 }),
     graze: Object.freeze({ still: 2.5, gap: 5, radius: 0.7 }),
     life: 1200,
   }),

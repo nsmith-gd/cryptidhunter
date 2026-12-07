@@ -53,9 +53,9 @@ test('#343 walking across a slope: a pair every stride with the short print uphi
     const scene = new THREE.Scene(), clues = new ClueSystem(scene);
     const cryptid = { profile: GOUGER, position: { x: 0, z: 0 }, agent: { heading: 0 } };   // heading 0: walking north (-z), east on its right (+x)
     const trail = new ClueTrail(cryptid, clues, [], makeRng(3));
-    for (let i = 0; i < 300; i++) { cryptid.position = { x: 0, z: -i * 0.1 }; trail.update(0.1); }
+    for (let i = 0; i < 400; i++) { cryptid.position = { x: 0, z: -i * 0.1 }; trail.update(0.1); }   // 40 m (#347 tufts every ~30 m)
     const pairs = clues.clues.filter((c) => c.type === 'footprint');
-    assert.ok(pairs.length >= 28 && pairs.length <= 30, `${pairs.length} pairs over 30 m`);
+    assert.ok(pairs.length >= 38 && pairs.length <= 40, `${pairs.length} pairs over 40 m`);
     assert.ok(pairs.every((c) => c.data.up === 1 && c.lifetime === 1200), 'short print on the east (uphill) side, lasting 20 min');
     assert.ok(clues.clues.filter((c) => c.type === 'hair').length >= 1);
     for (let i = 0; i < 40; i++) trail.update(0.1);   // 4 s standing
