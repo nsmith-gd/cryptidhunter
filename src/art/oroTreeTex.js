@@ -1,0 +1,134 @@
+import { pixelTexture } from './pixelTex.js';
+
+// #363 Pixel textures for the Oro-Medonte tree set: one bark per species and one leaf mass per species, painted from
+// the look bible's palette (bark and wood umber #3a2a1a at the dark end, birch kept at or under #e0dcd0, moss
+// #8a8a40). Each ramp is 5 values, shadows leaning violet or blue, lights leaning warm; fissures get a one-texel
+// darkest outline. Bark tiles are 16 x 32 (0.5 m round x 1 m up: 32 texels/m); leaf masses are 32 x 32 and tile
+// once per metre of clump (boxUV 1), so 32 texels/m on the canopy too. Nearest sampled.
+
+// --- bark ramps: [outline, deep, mid, lit, highlight] ---------------------------------------------
+export const BARK = {
+  maple: ['#1c1820', '#3a2a1a', '#4e4440', '#686058', '#837a6c'],     // grey-brown, long shaggy plates
+  oak: ['#18141a', '#2c2220', '#3a2a1a', '#54483e', '#6e6252'],       // dark, broad flat-topped ridges with lit stripes
+  beech: ['#3a3446', '#55546a', '#6c6b82', '#8a88a8', '#9e9cb0'],     // smooth elephant grey (the granite's cool grey)
+  pine: ['#18141a', '#28201f', '#3a2a1a', '#4c3e36', '#625448'],      // white pine: dark, deep furrows, scaly blocks
+  hemlock: ['#1e1418', '#3a2a1a', '#5b2c20', '#6e4030', '#86573c'],   // rust-brown, furrowed
+  aspen: ['#2a2030', '#4a4a3a', '#8a8c78', '#a8ac94', '#c0c4aa'],     // pale green-grey, black diamond scars
+  cedar: ['#24151a', '#4a2820', '#6a3a26', '#86543a', '#9c6c4c'],     // red-brown, stringy vertical strips
+};
+
+/** Bark tile for a species, 16 x 32. */
+export function oroBarkTexture(species) {
+  const P = BARK[species];
+  return pixelTexture(`oroBark_${species}`, 16, 32, (g, px, r, w, h) => {
+    const fill = (c) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, c); };
+    if (species === 'beech' || species === 'aspen') {
+      // Smooth bark: two broad values (the trunk's turned edge a value down), sparse speckle.
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[x < 3 || x > 12 ? 2 : 3]);
+      for (let i = 0; i < 14; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[r() < 0.5 ? 2 : 4]);
+      if (species === 'beech') {
+        // Beech: a few faint horizontal creases and a darker lichen blotch.
+        for (let i = 0; i < 4; i++) { const y = Math.floor(r() * h), x0 = Math.floor(r() * w); for (let k = 0; k < 3 + Math.floor(r() * 4); k++) px(x0 + k, y, P[1]); }
+        const bx = Math.floor(r() * w), by = Math.floor(r() * h);
+        for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) if (r() < 0.7) px(bx + x, by + y, '#6a7058');
+      } else {
+        // Aspen: black diamond-shaped branch scars and dark horizontal lenticels.
+        for (let i = 0; i < 3; i++) {
+          const cx = 3 + Math.floor(r() * 10), cy = 3 + Math.floor(r() * 26);
+          for (let k = -2; k <= 2; k++) { const s = 2 - Math.abs(k); for (let x = -s; x <= s; x++) px(cx + x, cy + k, P[0]); }
+          px(cx, cy - 3, P[1]);
+        }
+        for (let i = 0; i < 8; i++) { const y = Math.floor(r() * h), x0 = Math.floor(r() * w); px(x0, y, P[1]); px(x0 + 1, y, P[1]); }
+      }
+      return;
+    }
+    fill(P[2]);
+    if (species === 'cedar') {
+      // Stringy strips: vertical runs of lit and deep values, wandering a texel sideways.
+      for (let s = 0; s < 7; s++) {
+        let x = Math.floor(r() * w); const c = r() < 0.5 ? P[3] : P[4];
+        for (let y = 0; y < h; y++) { px(x, y, c); px(x + 1, y, P[1]); if (r() < 0.12) x += r() < 0.5 ? -1 : 1; }
+      }
+      for (let i = 0; i < 4; i++) { const x = Math.floor(r() * w); for (let y = 0; y < h; y++) if (r() < 0.6) px(x, y, P[0]); }
+      return;
+    }
+    // Furrowed barks: plates (lit tops) separated by dark fissures with a one-texel outline.
+    const plateW = species === 'oak' ? 5 : species === 'maple' ? 4 : 4;
+    const plateH = species === 'maple' ? 12 : species === 'pine' ? 6 : 9;
+    for (let col = 0; col < w; col += plateW) {
+      let y = -Math.floor(r() * plateH);
+      while (y < h) {
+        const ph = plateH + Math.floor((r() - 0.5) * plateH * 0.6), off = r() < 0.5 ? 0 : 1;
+        for (let yy = 0; yy < ph; yy++) for (let xx = 1; xx < plateW; xx++) {
+          const lit = xx === 1 ? 3 : xx === plateW - 1 ? 1 : 2;
+          px(col + xx + off, y + yy, P[species === 'oak' && xx === 2 ? 4 : lit]);
+        }
+        for (let xx = 0; xx < plateW; xx++) px(col + xx + off, y + ph - 1, P[0]);   // the plate's bottom break
+        y += ph;
+      }
+      for (let y = 0; y < h; y++) px(col, y, P[0]);   // the fissure
+    }
+    // A few loose flakes a value up (maple's shaggy plates curl off).
+    for (let i = 0; i < (species === 'maple' ? 10 : 5); i++) px(Math.floor(r() * w), Math.floor(r() * h), P[4]);
+    if (species === 'pine' || species === 'hemlock') for (let i = 0; i < 6; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#8a5a3a');   // resin-red inner bark in the cracks
+  }, { seed: 3630 + Object.keys(BARK).indexOf(species) });
+}
+
+// --- leaf masses ---------------------------------------------------------------------------------
+// [gap, shade, mid, lit, highlight]: the gap is the darkest, cool; the highlight is warm.
+export const LEAF = {
+  maple: ['#12221a', '#264426', '#3a5e2c', '#547a34', '#76963e'],
+  oak: ['#101a16', '#20341f', '#304a24', '#44602a', '#5e7a36'],
+  beech: ['#16241a', '#2e4a2a', '#466a2e', '#628636', '#86a246'],
+  aspen: ['#182614', '#344c1e', '#56722a', '#76963a', '#9cb24e'],
+  pine: ['#0e1a1c', '#1a3030', '#28463c', '#3a604a', '#54785a'],     // white pine: soft blue-green
+  hemlock: ['#0c1614', '#162c22', '#22402c', '#305636', '#446a40'],  // the darkest green in the woods
+  cedar: ['#14221a', '#283c20', '#405a26', '#5a7630', '#78923c'],    // yellow-green fans
+  birch: ['#141a12', '#33411c', '#4c6d2d', '#678838', '#8aa449'],    // matches the Saguenay birch crown
+};
+
+/** Leaf mass for a species, 32 x 32 tile: broad leaves in clusters, needles in strokes, cedar in scale fans. */
+export function oroLeafTexture(species) {
+  const P = LEAF[species];
+  const style = species === 'pine' || species === 'hemlock' ? 'needle' : species === 'cedar' ? 'scale' : 'broad';
+  return pixelTexture(`oroLeaf_${species}`, 32, 32, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[1]);
+    if (style === 'broad') {
+      const n = species === 'oak' ? 55 : species === 'aspen' ? 90 : 70;
+      for (let i = 0; i < n; i++) {   // leaf clusters: a 2x2 blob lit top-right, shade bottom-left
+        const cx = Math.floor(r() * w), cy = Math.floor(r() * h);
+        px(cx, cy, P[2]); px(cx + 1, cy, P[3]); px(cx, cy - 1, P[3]); px(cx + 1, cy - 1, P[4]); px(cx - 1, cy + 1, P[2]);
+        if (species === 'oak' && r() < 0.4) { px(cx + 2, cy, P[2]); px(cx - 1, cy - 1, P[2]); }   // lobed, bigger
+      }
+      for (let i = 0; i < 24; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[0]);   // gaps
+    } else if (style === 'needle') {
+      // Needle bundles: short diagonal strokes, lit ends, dark gaps between sprays.
+      for (let i = 0; i < 60; i++) {
+        let x = Math.floor(r() * w), y = Math.floor(r() * h); const dx = r() < 0.5 ? 1 : -1, len = 3 + Math.floor(r() * 3);
+        for (let k = 0; k < len; k++) { px(x, y, k === len - 1 ? P[4] : P[k % 2 ? 3 : 2]); x += dx; if (k % 2) y -= 1; }
+      }
+      for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[0]);
+    } else {
+      // Cedar: flat scale fans, a lit fan edge over a shade core.
+      for (let i = 0; i < 26; i++) {
+        const cx = Math.floor(r() * w), cy = Math.floor(r() * h);
+        for (let k = -2; k <= 2; k++) { px(cx + k, cy, P[2]); px(cx + k, cy - 1, Math.abs(k) < 2 ? P[3] : P[2]); }
+        px(cx, cy - 2, P[4]); px(cx - 1, cy + 1, P[0]); px(cx + 1, cy + 1, P[0]);
+      }
+    }
+  }, { seed: 3650 + Object.keys(LEAF).indexOf(species) });
+}
+
+/** Stump top / log end, 16 x 16: rings round a dark pith, a radial check crack, the bark ring outlined. */
+export function oroWoodEndTexture() {
+  return pixelTexture('oroWoodEnd', 16, 16, (g, px, r, w, h) => {
+    const pal = ['#24151a', '#5b3a24', '#7a5634', '#987046', '#b08a5a'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      px(x, y, d > 7 ? pal[0] : d > 6.2 ? pal[1] : pal[Math.floor(d) % 2 ? 2 : 3]);
+    }
+    px(7, 7, pal[1]); px(8, 8, pal[1]);
+    for (let k = 1; k < 7; k++) px(7 + k, 7 - (k >> 1), pal[0]);   // a check crack
+    for (let i = 0; i < 6; i++) px(4 + Math.floor(r() * 8), 4 + Math.floor(r() * 8), pal[4]);
+  }, { seed: 3670 });
+}
