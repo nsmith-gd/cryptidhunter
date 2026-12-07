@@ -12,6 +12,7 @@
 //   X m → result'; 'Drop test ledge' teleports onto greybox ledges (2, 4, 8 m drops side by side) and a 'Rock hop'.
 // #352 Game paths: 'Show true route' also draws its game paths and their boulder steps; 'Game path junction' teleport;
 //   a 'Game path' readout (which path it's on, which way round, how it fled).
+// #365 ?look=shore|stream|overlook|delta: start at that water look spot (a Creek delta teleport too).
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
@@ -20,6 +21,7 @@ import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
 import { ORO_BANK } from '../maps/oroMedonte.js';
+import { creekInfo, WATER } from '../maps/oroWater.js';   // #365
 import { SCRAMBLE } from '../scramble.js';
 import { scrambleRock } from '../maps/scrambleRocks.js';
 import { ramp } from '../art/palette.js';
@@ -150,6 +152,21 @@ function rockHop() {   // 3 m short of the 1 m step, facing it
 }
 G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 
+// #365 Look spots: ?look=shore | stream | overlook | delta lands you there straight away (stream: on the bank at a
+// riffle, looking down the creek; shore: at the water's edge; delta: where the creek fans into the lake).
+{
+  const ci = creekInfo();
+  if (ci) {
+    const at = (s) => ci.pts[Math.max(0, Math.min(ci.pts.length - 1, ci.pts.findIndex((p) => p.s >= s)))];
+    const r = WATER.riffles[2], a = at(r - 9), b = at(r + 6), dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
+    SPOTS.stream = { name: 'Stream', x: a.x + (-dz / L) * 3.2, z: a.z + (dx / L) * 3.2, look: [b.x, b.z], pitch: -0.28 };
+    const m = at(ci.mouthS - 30), mt = at(ci.mouthS + 4);
+    SPOTS.delta = { name: 'Creek delta', x: m.x + 4, z: m.z - 2, look: [mt.x, mt.z], pitch: -0.25 };
+  }
+  SPOTS.shore = { ...SPOTS.shore, pitch: -0.18 };
+  const look = new URLSearchParams(location.search).get('look');
+  if (look && SPOTS[look]) { teleport(look); G.gymLook = look; }
+}
 // ---- panel -----------------------------------------------------------------------------------------------------
 const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 30; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
   background: #0c0b1ee8; color: #e0dcd0; font: 12px/1.45 monospace; border-left: 1px solid #f0b040; }
