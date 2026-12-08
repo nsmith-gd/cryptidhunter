@@ -30,6 +30,14 @@ export class ClueTrail {
     this.rockRun = 0;               // #347 metres walked on rock since it last left soil
     this.rockSigns = 0;             // ...and the signs dropped on that stretch
     this.skippedOnRock = 0;         // #347 prints it would have left on rock (checks)
+    // #378 print patches and sign spacing: with footprint.patch the prints come as a short patch (pairs) every so many
+    // metres of soft ground instead of a pair every stride; the whole patch is one sign. signRate (spec) stretches every gap.
+    this.patchIn = this.nextGap(this.spec.footprint?.patch);
+    this.patchLeft = 0;
+    this.walked = 0;                // metres of route walked
+    this.lastSignAt = null;         // route metre of the last sign laid (leads and patch continuations aside)
+    this.gaps = [];                 // metres between consecutive signs, the latest last (up to 30)
+    this.signs = 0;                 // signs laid (a print patch is one)
     this.path = [{ x: p.x, z: p.z }];
     this.sincePathPoint = 0;
     this.line = null;
@@ -40,12 +48,27 @@ export class ClueTrail {
   /** #343 seconds its signs last (the species' own, or each kind's default). */
   get life() { return this.spec.life; }
 
-  spawn(type, o) { this.dropped++; return this.clues.spawn(type, { cryptidId: this.cryptid.profile.id, lifetime: this.life, ...o }); }
+  /** #378 Sign rate: 1 = the spacing in the specs, 0.5 = half as many signs (every gap twice as long). */
+  get rate() { return Math.max(0.05, this.spec.signRate ?? 1); }
+  /** #378 metres of route between the last two signs (null until two are down). */
+  get lastGap() { return this.gaps.at(-1) ?? null; }
+
+  spawn(type, o) {
+    this.dropped++;
+    // #378 leads are laid by the level, not walked; a patch is one sign; a sign within 1 m of the last (grazing where it
+    // left prints) is the same spot
+    if (!o?.data?.lead && !o?.cont && !(this.lastSignAt != null && this.walked - this.lastSignAt < 1)) {
+      if (this.lastSignAt != null) { this.gaps.push(this.walked - this.lastSignAt); if (this.gaps.length > 30) this.gaps.shift(); }
+      this.lastSignAt = this.walked; this.signs++;
+    }
+    const { cont, ...rest } = o ?? {};
+    return this.clues.spawn(type, { cryptidId: this.cryptid.profile.id, lifetime: this.life, ...rest });
+  }
 
   nextGap(spec) {
     if (!spec?.every) return Infinity;
     const [lo, hi] = spec.every;
-    return lo + this.rand() * (hi - lo);
+    return (lo + this.rand() * (hi - lo)) / this.rate;
   }
 
   update(dt = 1 / 60) {
@@ -57,6 +80,7 @@ export class ClueTrail {
     // #344 A jump (put somewhere by the gym, a reroll) isn't walking: no catch-up of prints in one spot.
     if (moved > 5) { this.last = { x: p.x, z: p.z }; this.sinceStep = 0; this.path.push({ x: p.x, z: p.z }); return; }
     this.last = { x: p.x, z: p.z };
+    this.walked += moved;
     const heading = this.cryptid.agent.heading;
 
     this.sincePathPoint += moved;
@@ -74,10 +98,11 @@ export class ClueTrail {
     if (rock) {
       this.rockRun += moved;
       const rs = this.spec.rockSign;
-      if (rs && this.rockRun >= rs.after + this.rockSigns * rs.every) { this.dropRockSign(p, heading); this.rockSigns++; }
+      if (rs && this.rockRun >= rs.after + this.rockSigns * rs.every / this.rate) { this.dropRockSign(p, heading); this.rockSigns++; }
     } else { this.rockRun = 0; this.rockSigns = 0; }
     const fp = this.spec.footprint;
-    if (fp) {
+    if (fp?.patch) this.printPatch(p, heading, fp, rock, moved);
+    else if (fp) {
       this.sinceStep += moved;
       if (this.sinceStep >= fp.stride) {
         this.sinceStep -= fp.stride;
@@ -104,6 +129,25 @@ export class ClueTrail {
     }
   }
 
+  /** #378 Prints in patches: when one is due (and the ground takes prints) lay `pairs` pairs a stride apart; rock part
+   *  way through breaks the patch off (#347: prints still break on rock). Then wait the next gap. */
+  printPatch(p, heading, fp, rock, moved) {
+    const noPrint = rock && fp.soilOnly && !fp.onRock;
+    if (this.patchLeft > 0) {
+      this.sinceStep += moved;
+      if (this.sinceStep < fp.stride) return;
+      this.sinceStep -= fp.stride;
+      if (noPrint) { this.skippedOnRock++; this.patchLeft = 0; } else { this.dropFootprint(p, heading, fp, this.patchLeft < fp.patch.pairs); this.patchLeft--; }
+      if (this.patchLeft <= 0) this.patchIn = this.nextGap(fp.patch);
+      return;
+    }
+    this.patchIn -= moved;
+    if (this.patchIn > 0 || noPrint) return;   // due: waits for ground that takes a print
+    this.patchLeft = fp.patch.pairs; this.sinceStep = 0;
+    this.dropFootprint(p, heading, fp); this.patchLeft--;
+    if (this.patchLeft <= 0) this.patchIn = this.nextGap(fp.patch);
+  }
+
   /** #343 Standing a while to graze presses the grass flat: one patch per spot. */
   grazing(p, dt) {
     const g = this.spec.graze;
@@ -115,13 +159,13 @@ export class ClueTrail {
     this.spawn('grazed', { position: { x: p.x, y: 0, z: p.z }, rotationY: this.rand() * Math.PI, origin: { x: p.x, z: p.z }, data: g });
   }
 
-  dropFootprint(p, heading, fp) {
+  dropFootprint(p, heading, fp, cont = false) {
     // #343 The Gouger leaves a lopsided pair every stride: the print on the uphill side is the short one, so a run of
     // them says which way the slope falls and that it walks across it. Local +x of the print is (cos h, -sin h).
     if (fp.pair) {
       const e = 0.6, rx = Math.cos(heading), rz = -Math.sin(heading);
       const up = groundAt(p.x + rx * e, p.z + rz * e) >= groundAt(p.x - rx * e, p.z - rz * e) ? 1 : -1;
-      this.spawn('footprint', { position: { x: p.x, y: 0, z: p.z }, rotationY: heading, origin: { x: p.x, z: p.z }, data: { ...fp, up } });
+      this.spawn('footprint', { position: { x: p.x, y: 0, z: p.z }, rotationY: heading, origin: { x: p.x, z: p.z }, data: { ...fp, up }, cont });
       return;
     }
     // Feet sit either side of the walking line: right vector of heading is (cos h, -sin h).

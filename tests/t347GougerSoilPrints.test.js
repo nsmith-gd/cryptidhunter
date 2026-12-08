@@ -11,7 +11,9 @@ import { GOUGER } from '../src/cryptids/profiles.js';
 import { describeClue } from '../src/journal/clueEvidence.js';
 
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-function walk(groundKind, metres, spec = GOUGER.clues) {
+// #378 these check the per-stride print line at sign rate 1 (the Gouger now lays print patches at rate 0.5: see t378).
+const LEGACY = { ...GOUGER.clues, signRate: 1, footprint: { ...GOUGER.clues.footprint, patch: undefined } };
+function walk(groundKind, metres, spec = LEGACY) {
   const clues = new ClueSystem(new THREE.Scene());
   const cryptid = { profile: { ...GOUGER, clues: spec }, position: { x: 0, z: 0 }, agent: { heading: 0 } };
   const trail = new ClueTrail(cryptid, clues, [], makeRng(5));
@@ -39,7 +41,7 @@ test('#347 a long rock stretch gets another sign every ~24 m; prints on rock wit
   const rs = clues.filter((c) => c.type === 'scuff' || c.data?.snag);
   assert.equal(rs.length, 3, `rock signs at ${rs.map((c) => (-c.z).toFixed(0))}`);
   assert.ok(rs.some((c) => c.type === 'scuff') && rs.some((c) => c.type === 'hair' && c.data.snag), 'alternates scuff and snagged hair');
-  const on = walk(() => 'rock', 20, { ...GOUGER.clues, footprint: { ...GOUGER.clues.footprint, onRock: true } });
+  const on = walk(() => 'rock', 20, { ...LEGACY, footprint: { ...LEGACY.footprint, onRock: true } });
   assert.ok(on.clues.filter((c) => c.type === 'footprint').length >= 19);
   assert.ok(walk(null, 20).clues.filter((c) => c.type === 'footprint').length >= 19, 'maps without ground kinds: prints everywhere');
 });

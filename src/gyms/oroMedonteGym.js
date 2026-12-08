@@ -394,6 +394,7 @@ const C343 = gouger?.profile.clues;
 const every = (spec) => ({ get v() { return (spec.every[0] + spec.every[1]) / 2; }, set v(x) { spec.every = [x * 0.87, x * 1.13]; } });
 const life = { get v() { return C343.life / 60; }, set v(x) { C343.life = x * 60; } };
 const SIGN_SLIDERS = C343 ? [
+  ['Sign rate (× #347 spacing; 0.5 = half)', C343, 'signRate', 0.1, 2, 0.05],   // #378 every gap ÷ this (F9 / Reroll leads re-lays)
   ['Print visibility (dim → bright)', C343.footprint, 'visibility', 0, 1, 0.05],   // #347 recolours the prints already down
   ['Print pair every (m)', C343.footprint, 'stride', 0.4, 4, 0.05],
   ['Uphill print length (×)', C343.footprint, 'uneven', 0.3, 1, 0.01],
@@ -586,6 +587,8 @@ function readouts() {
     ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],
     ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
     ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
+    ['Sign gap', (() => { const t = gTrail(); if (!t?.gaps?.length) return '-'; const g = t.gaps, avg = g.reduce((a, b) => a + b, 0) / g.length;
+      return `${t.lastGap.toFixed(0)} m between the last two · avg ${avg.toFixed(0)} m (last ${g.length}) · rate ${(C343?.signRate ?? 1).toFixed(2)}×`; })()],   // #378
     ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
