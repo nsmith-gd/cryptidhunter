@@ -56,7 +56,7 @@ export const rockNoise = (x, z, scale = ORO_ROCKS.field.scale) => 0.65 * vnoise(
  * addTree(x, z): a dense tree beside the trail; overlook: { x, z, look: {x, z} }; rand: seeded 0..1.
  * Returns { colliders, mask, openings, steps, overlook, stats }.
  */
-export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook, rand, half, cfg = ORO_ROCKS }) {
+export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook, rand, half, cfg = ORO_ROCKS, noBirch = null }) {
   const colliders = [], mask = new GroundMask(half), openings = [], steps = [];
   const stats = { slabs: 0, edge: 0, steps: 0, wall: 0, field: 0, rockSteps: 0, stairs: 0, overlook: 0 };
   const onAnyTrail = (x, z, w) => trails.some((t) => distToPolyline(x, z, t) < w);
@@ -66,6 +66,7 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
   let ccfg = cfg.collider;
   const rock = (key, x, z, rot = rand() * 6.283, s = 1, { dy = 0, tilt = null, solid = true, v = 1 } = {}) => {
     const y = heightAt(x, z) + dy;
+    if (key === 'rootedBoulder:0' && noBirch?.(x, z)) { key = 'boulder:1'; s *= 1.2; }   // #359 (a map can keep birches for its landmarks)
     kit.add(key, x, y, z, rot, s, tilt);
     if (!solid) return [];
     const boxes = kit.collidersFor(key, x, y, z, rot, s, tilt, ccfg);
@@ -207,7 +208,7 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
       stats.field++;
     } else {
       const pick = rand();
-      if (pick < 0.45) rock('boulder:2', x, z, undefined, R(1.2, 1.6), { dy: -0.35 });
+      if (pick < 0.45) rock('boulder:2', x, z, undefined, R(0.75, 1.05), { dy: -0.35 });   // #359 not giant (was 1.2-1.6: 4-5.6 m)
       else if (pick < 0.75) { rock('boulder:1', x, z, undefined, R(0.9, 1.3), { dy: -0.1 }); rock('boulder:1', x + R(1.5, 2.5), z + R(-2, 2), undefined, R(0.8, 1.1), { dy: -0.1 }); }
       else if (pick < 0.88) rock('rootedBoulder:0', x, z, undefined, R(0.8, 1), { dy: -0.2 });
       else rock('rockBank:0', x, z, contour, R(0.9, 1.1), { dy: -0.3 });

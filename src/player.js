@@ -361,12 +361,21 @@ export class Player {
 
   // Walking into a low ledge: lift onto it if there's room, instead of being blocked.
   tryStepUp(c) {
-    const rise = c.max.y - this.position.y;
-    if (rise <= 0 || rise > PLAYER.stepHeight || this.velocity.y > 0.5) return false;
-    const lifted = this.bodyBox(new THREE.Vector3(this.position.x, c.max.y + 1e-3, this.position.z));
+    const reach = () => PLAYER.stepHeight;
+    let top = c.max.y;
+    if (top - this.position.y <= 0 || top - this.position.y > reach(c) || this.velocity.y > 0.5) return false;
+    // #359 onto the highest of what you're walking into, if it's all within a step (trail stones are several boxes
+    // whose tops differ by a few cm: lifting onto the lowest one hit the next and stopped you dead)
+    const body = this.bodyBox(this.position); body.min.y += 0.01;
+    for (const o of this.colliders) {
+      if (o === c || o.max.y <= top || !o.intersectsBox(body)) continue;
+      if (o.max.y - this.position.y > reach(o)) return false;
+      top = o.max.y;
+    }
+    const lifted = this.bodyBox(new THREE.Vector3(this.position.x, top + 1e-3, this.position.z));
     if (this.colliders.some((o) => o.intersectsBox(lifted))) return false;
-    this.stepLag -= c.max.y + 1e-3 - this.position.y;   // the eye stays put this frame and eases up
-    this.position.y = c.max.y + 1e-3;
+    this.stepLag -= top + 1e-3 - this.position.y;   // the eye stays put this frame and eases up
+    this.position.y = top + 1e-3;
     this.velocity.y = 0;
     return true;
   }
