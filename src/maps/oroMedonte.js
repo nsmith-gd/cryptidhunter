@@ -378,6 +378,8 @@ export function buildOroMedonteMap(scene) {
     // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
     const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
     const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
+    // #386 the lake bed by depth: sand in the shallows, gravel from 0.9 m, soft dark silt past 2.4 m
+    const bedD = atLake && lakeSD(x, z) < 0 ? WX.lakeLevel - y : -1, bed = bedD > 2.4 ? 'silt' : bedD > 0.9 ? 'gravel' : null;
     // #362 metres outside the tread's edge (the edging and verge); #379 the tread is the trail's own varying width
     let te = Infinity;
     let tdir = null;
