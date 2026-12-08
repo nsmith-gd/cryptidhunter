@@ -37,8 +37,13 @@ export class WaterHud {
     if (boat.capsized && nearBoat) prompt = `Hold E to right the boat${boat.righting > 0 ? ` (${Math.round(boat.righting / 2.5 * 100)}%)` : ''}`;
     else if (nearBoat) prompt = 'E: climb into the boat';
     else if (boat.aboard) prompt = 'E: get out';
-    if (aquatic.mode === 'swimming') prompt = (prompt ? `${prompt}  ·  ` : '') + (aquatic.spent ? 'Exhausted: float still to get your strength back' : `SWIMMING · stamina ${Math.round((player.stamina ?? 1) * 100)}% · crouch to dive`);
-    if (under) prompt = aquatic.drowning ? 'NO AIR: surface now! (let go of crouch)' : aquatic.slipping > 0 ? 'Slipping under: kick for the surface' : 'Under water: let go of crouch to surface';
+    // #380 While you swim your hands are free: nothing can be held (the HUD says so the whole time).
+    const hands = aquatic.inDeep ? '<br>Hands free: you can\'t hold anything while swimming' : '';
+    if (aquatic.mode === 'swimming') prompt = (prompt ? `${prompt}  ·  ` : '') + (aquatic.spent ? (aquatic.sinking ? 'EXHAUSTED: you\'re sinking, swim for the shallows!' : 'Exhausted: your vest holds you up, swim for the shallows')
+      : `SWIMMING · stamina ${Math.round((player.stamina ?? 1) * 100)}% · Space: stay up · C: dive`);
+    if (under) prompt = aquatic.drowning ? (aquatic.sinking ? 'NO AIR: swim for the shallows!' : 'NO AIR: surface now! (let go of C, Space to kick up)')
+      : aquatic.sinking ? 'Too tired to stay up: you\'re sinking. Swim for the shallows!' : 'Under water: let go of C to come up (Space kicks up faster)';
     this.promptEl.textContent = prompt;
+    if (hands) this.promptEl.insertAdjacentHTML('beforeend', hands);
   }
 }

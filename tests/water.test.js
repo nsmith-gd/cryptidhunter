@@ -61,18 +61,59 @@ test('out of breath under water: drowning goes through health, and stops when yo
   const hv = h.value; p.crouching = false;
   step((dt) => a.update(dt), 2);
   assert.ok(!a.drowning);
-  assert.ok(Math.abs(h.value - hv) < AQUA.drownDamage * 0.05);
+  // #380 you float back up (not a teleport): drowning lasts only until your eyes clear the surface
+  assert.ok(hv - h.value <= AQUA.drownDamage * (AQUA.maxDepth / AQUA.floatRate + 0.1));
 });
 
-test('exhausted with no flotation vest you slip under; with one you stay up', () => {
+test('#380 exhausted with no flotation vest you sink until you reach the shallows; with one you stay up', () => {
   for (const pfd of [false, true]) {
     const p = mkPlayer(0, -30), h = mkHealth();
     const a = new Aquatic({ player: p, surfaceAt, health: h, hasPfd: () => pfd });
     p.velocity.x = 1;                                  // stroking
     let wentUnder = false;
     step((dt) => { a.update(dt); if (a.mode === 'under') wentUnder = true; }, 45);
-    assert.equal(wentUnder, !pfd, pfd ? 'the vest keeps your head up' : 'you slip under');
+    assert.equal(wentUnder, !pfd, pfd ? 'the vest keeps your head up' : 'you sink');
+    assert.ok(a.spent);
+    if (!pfd) {
+      a.sink = 0.5; const s0 = a.sink; p.velocity.x = 0;
+      step((dt) => a.update(dt), 2);
+      assert.ok(a.sink > s0 && a.sink - s0 <= AQUA.sinkRate * 2 + 0.02, 'slowly');
+      assert.ok(a.spent && a.mode === 'under', 'resting does not bring you back up');
+      p.position.x = 6; p.position.z = 2;             // swum back to where you can stand
+      step((dt) => a.update(dt), 0.5);
+      assert.equal(a.mode, 'wading'); assert.ok(!a.spent);
+    }
   }
+});
+
+test('#380 swimming: eyes at the waterline, breath only while they are under, and the view switches the same tick', () => {
+  const p = mkPlayer(0, -30), h = mkHealth();
+  p.eyeHeight = 1.6; p.camera = { position: { y: 1.6 } };
+  const a = new Aquatic({ player: p, surfaceAt, health: h });
+  a.update(1 / 60);
+  assert.equal(a.mode, 'swimming');
+  assert.equal(p.eyeHeight, AQUA.eye.swimming, 'set at once, not eased');
+  assert.ok(p.camera.position.y - p.position.y - AQUA.eye.swimming < 1e-9);
+  p.crouching = true;
+  let first = null;
+  step((dt) => { a.update(dt); if (first == null && p.eyeHeight < 0) first = a.mode; }, 0.5);
+  assert.equal(first, 'under', 'under on the tick the eyes cross the surface');
+  p.crouching = false; a.breath = 50;
+  step((dt) => { a.update(dt); if (p.eyeHeight < 0) assert.ok(a.showBreath); else assert.ok(!a.showBreath); }, 1);
+  assert.equal(a.mode, 'swimming');
+});
+
+test('#380 Space kicks you up faster; you cannot dive deeper than the bed', () => {
+  const run = (space) => {
+    const p = mkPlayer(0, -30); p.input = { down: (k) => space && k === 'Space' };
+    const a = new Aquatic({ player: p, surfaceAt, health: mkHealth(), depthAt: () => 1.2 });
+    p.crouching = true; step((dt) => a.update(dt), 3);
+    assert.equal(a.sink, 1.2, 'stops at the bed');
+    p.crouching = false; let t = 0;
+    while (a.mode === 'under') { a.update(1 / 60); t += 1 / 60; }
+    return t;
+  };
+  assert.ok(run(true) < run(false));
 });
 
 test('boat: board in reach, burn fuel under power, leave onto the dock or over the side', () => {

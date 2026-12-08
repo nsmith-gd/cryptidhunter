@@ -918,7 +918,8 @@ const viewmodel = new Viewmodel({ camera, player, flashlight, photo, nightVision
 if (loadout.hands) {
   viewmodel.swapHands = true; photo.side = 1;
   const syncHands = (h) => { photo.held = h.has('camera'); if (!photo.held) photo.wantRaised = false; flashlight.setHeld(h.has('flashlight')); };
-  loadout.onHands = (h, what) => { syncHands(h); if (what === 'climb') loadout.flash('Both hands on the rock: 1 and 2 take the camera and flashlight out again'); };
+  loadout.onHands = (h, what) => { syncHands(h); if (what === 'climb') loadout.flash('Both hands on the rock: 1 and 2 take the camera and flashlight out again');
+    if (what === 'swim') loadout.flash('You can\'t swim holding anything: you put it away (1 and 2 work again once you can stand)'); };
   syncHands(loadout.hands);
   photo.onStowed = () => loadout.flash('Camera put away: press 1 to take it out');
   flashlight.onStowed = () => loadout.flash('Flashlight put away: press 2 to take it out');
@@ -1059,6 +1060,7 @@ function simulateOnce(dt, extra = false) {
   ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
   loadout.hands?.climbing(!!(scramble?.active || mantle?.active || ledge?.active));   // #355 a climb needs both hands: stow them
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
+  if (lake?.aquatic.inDeep && loadout.hands && !loadout.hands.empty) loadout.hands.stowAll('swim');   // #380 you swim with both hands
   power?.update(dt);                         // packs, devices, fuel, generator (#140)
   updateWear(dt);
   updateCameraWet(dt);   // #358
