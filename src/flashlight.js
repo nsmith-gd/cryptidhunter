@@ -29,6 +29,7 @@ export class Flashlight {
     this.on = true;
     this.lit = this.on; this.light.visible = true;   // #238: always in the scene; setLit() turns it on and off
     this.t = 0;
+    this.held = true;            // #355 in your hand (Level 2: key 2 takes it out or puts it away)
     addEventListener('keydown', (e) => {
       if (!input.locked || e.repeat) return;
       if (e.code === 'KeyF') this.toggle();
@@ -36,7 +37,16 @@ export class Flashlight {
     });
   }
 
+  /** #355 Take it out (the beam comes back as you left it) or put it away (switched off). */
+  setHeld(v) {
+    if (this.held === !!v) return;
+    this.held = !!v;
+    if (!this.held) { this.wasOn = this.on; if (this.on) { this.on = false; this.setLit(false); this.changed('stowed'); } }
+    else if (this.wasOn && this.battery > 0) { this.on = true; this.setLit(true); this.changed(); }
+  }
+
   toggle() {
+    if (!this.held) { this.onStowed?.(); return; }   // #355 it's in your pack: press 2 first
     if (!this.on && this.battery <= 0) {
       // Flat battery: F swaps in a spare if you have one, so the light always comes back on.
       if (this.swapBattery()) { this.swappedByF = true; this.on = true; this.setLit(true); clickSound('swap'); this.changed(); return; }

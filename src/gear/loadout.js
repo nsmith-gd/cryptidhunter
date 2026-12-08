@@ -7,12 +7,16 @@
 // (it weighs on you) but digging it out takes a moment: press its hotkey and it swaps into the
 // active slot after a short rummage. U lightens the pack: pours out a litre of water, or leaves the
 // heaviest packed item on the ground (walk back over it to pick it up again).
+// #355 Hands (Level 2, cameraSlot): 1 takes the camera out / puts it away (right hand), 2 the flashlight (left hand).
+// The wheel and an item's hotkey take gear into whichever hand is free; Q uses the gear in your hand.
 import * as THREE from 'three';
+import { Hands } from './hands.js';
 import { computeLoad, loadSummary, packRefusal, ITEM_SPECS, WATER_MAX } from './pack.js';
 
 export const DIG_SECONDS = 1.2;
 
 export const SLOTS = 4;
+export const HANDS_FULL = 'Hands full: put the camera (1) or the flashlight (2) away first';
 
 /**
  * Items: id -> { name, key, count(g), carry(g, n), use(g) }. `g` holds the live gear systems:
@@ -112,13 +116,16 @@ export class Loadout {
     this.active = cameraSlot ? -1 : 0;   // -1: the camera (cameraSlot only)
     this.dig = null;               // { id, t } while rummaging in the pack
     this.caches = [];              // stacks left on the ground: { id, n, mesh }
+    // #355 cameraSlot (Level 2): two hands instead of a camera slot.
+    this.hands = cameraSlot ? new Hands({ onChange: (what) => { this.syncHands(); this.render(); this.onHands?.(this.hands, what); } }) : null;
     this.buildHud();
     this.setSlots(slots, pack);
 
     // Capture phase: runs before each item's own hotkey listener, so unslotted items are blocked.
     addEventListener('keydown', (e) => {
       if (!input.locked || e.repeat) return;
-      const n = { ...(this.cameraSlot ? { Digit0: -1, Backquote: -1 } : {}), Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
+      if (this.hands) { if (this.handKey(e)) return; }
+      const n = this.hands ? undefined : { ...(this.cameraSlot ? { Digit0: -1, Backquote: -1 } : {}), Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
       if (n !== undefined) { this.select(n); return; }
       if (e.code === 'KeyQ') { this.use(); return; }
       if (e.code === 'KeyU') { this.lighten(); return; }
@@ -127,21 +134,39 @@ export class Loadout {
       const slot = this.slots.indexOf(id);
       if (slot < 0 && this.pack.includes(id)) { e.stopImmediatePropagation(); this.startDig(id); return; }
       if (slot < 0) { e.stopImmediatePropagation(); this.flash(`${ITEMS[id].name} is back at camp`); return; }
+      if (this.hands && !this.hands.take(id)) { e.stopImmediatePropagation(); this.flash(HANDS_FULL); return; }
       this.select(slot);          // the item's own listener then uses it
       this.log.push({ item: id, ok: true, via: 'hotkey' });
     }, true);
     addEventListener('wheel', (e) => {
       if (!input.locked || !e.deltaY) return;
+      if (this.hands) { if (this.hands.cycle(e.deltaY, this.slots) === false) this.flash(HANDS_FULL); return; }
       const lo = this.cameraSlot ? -1 : 0, n = this.slots.length - lo;   // the wheel runs through the camera too
       this.select(((this.active - lo + (e.deltaY > 0 ? 1 : -1) + n) % n) + lo);
     }, { passive: true });
+  }
+
+  /** #355 Keys 1 and 2 (hands mode): the camera and the flashlight. True if handled. */
+  handKey(e) {
+    const tool = { Digit1: 'camera', Digit2: 'flashlight' }[e.code];
+    if (!tool) return false;
+    const out = this.hands.toggle(tool);
+    this.flash(`${tool === 'camera' ? 'Camera' : 'Flashlight'} ${out ? `in your ${tool === 'camera' ? 'right' : 'left'} hand` : 'put away'}`);
+    return true;
+  }
+
+  /** #355 The slot highlight follows the gear in your hand (-1: none). */
+  syncHands() {
+    const g = this.hands.gear;
+    this.active = g ? this.slots.indexOf(g.id) : -1;
   }
 
   /** Pack these items (before the hunt): slots are quick-access, pack items are carried behind them. */
   setSlots(slots, pack = this.pack) {
     this.slots = Loadout.sanitize(slots, this.owned);
     this.pack = Loadout.sanitizePack(pack, this.owned, this.slots);
-    this.active = this.cameraSlot && this.active === -1 ? -1 : Math.min(this.active ?? 0, Math.max(0, this.slots.length - 1));
+    if (this.hands) { if (this.hands.gear && !this.slots.includes(this.hands.gear.id)) this.hands.set(this.hands.gear.hand, null, 'unslotted'); this.syncHands(); }
+    else this.active = this.cameraSlot && this.active === -1 ? -1 : Math.min(this.active ?? 0, Math.max(0, this.slots.length - 1));
     const carried = [...this.slots, ...this.pack];
     for (const [id, item] of Object.entries(ITEMS)) item.carry(this.gear, carried.includes(id) ? (this.owned[id] ?? 0) : 0);
     this.render();
@@ -164,6 +189,7 @@ export class Loadout {
   get activeItem() { return this.slots[this.active] ?? null; }
 
   select(i) {
+    if (this.hands) { if (this.slots[i]) { if (!this.hands.take(this.slots[i])) this.flash(HANDS_FULL); } return; }
     if (i === -1 && this.cameraSlot) { this.active = -1; this.render(); return; }
     if (i < 0 || i >= this.slots.length) return;
     this.active = i;
@@ -173,6 +199,7 @@ export class Loadout {
   /** Use the active slot's item. Returns true if it did something. */
   use() {
     const id = this.activeItem;
+    if (this.hands && !this.hands.gear) { this.log.push({ item: null, ok: false, via: 'use' }); this.flash('Nothing in your hand to use: scroll to take out bait or a trail cam'); return false; }
     if (this.cameraSlot && this.active === -1) { this.log.push({ item: 'camera', ok: false, via: 'use' }); this.flash('Camera in hand: hold right mouse to raise it'); return false; }
     if (!id) return false;
     const item = ITEMS[id];
@@ -227,6 +254,7 @@ export class Loadout {
     }
     const slots = [...this.slots]; slots[i] = id;
     this.slots = slots; this.pack = pack; this.active = i;
+    if (this.hands) { const g = this.hands.gear; if (g && !slots.includes(g.id)) this.hands.set(g.hand, null, 'packed'); if (!this.hands.take(id)) this.active = this.hands.gear ? slots.indexOf(this.hands.gear.id) : -1; }
     this.log.push({ item: id, ok: true, via: 'dig' });
     this.flash(`${ITEMS[id].name} in slot ${i + 1}`);
     this.render();
@@ -313,13 +341,18 @@ export class Loadout {
 
   render() {
     const cells = [];
-    if (this.cameraSlot) cells.push(`<div class="slot${this.active === -1 ? ' active' : ''}"><span class="k">0</span> Camera</div>`);
+    if (this.hands) {   // #355 the two hands first, then the gear in the pack's quick slots
+      const h = this.hands, nm = (v) => (!v ? '—' : v === 'camera' ? 'Camera' : v === 'flashlight' ? 'Flashlight' : ITEMS[v]?.name ?? v);
+      cells.push(`<div class="slot hand${h.left ? ' active' : ' empty'}"><span class="k">L</span> ${nm(h.left)}${h.left === 'flashlight' ? '' : ' <span class="k">2</span>'}</div>`);
+      cells.push(`<div class="slot hand${h.right ? ' active' : ' empty'}"><span class="k">R</span> ${nm(h.right)}${h.right === 'camera' ? '' : ' <span class="k">1</span>'}</div>`);
+    } else if (this.cameraSlot) cells.push(`<div class="slot${this.active === -1 ? ' active' : ''}"><span class="k">0</span> Camera</div>`);
     for (let i = 0; i < SLOTS; i++) {
       const id = this.slots[i];
       if (!id) { cells.push(`<div class="slot empty"><span class="k">${i + 1}</span> —</div>`); continue; }
       const n = ITEMS[id].count(this.gear);
       const extra = id === 'nightVision' && this.gear.nightVision.on ? ' ON' : n === null ? '' : ` ×${n}`;
-      cells.push(`<div class="slot${i === this.active ? ' active' : ''}"><span class="k">${i + 1}</span> ${ITEMS[id].name}${extra}</div>`);
+      const k = this.hands ? (i === this.active ? '✋' : '') : i + 1;
+      cells.push(`<div class="slot${i === this.active ? ' active' : ''}"><span class="k">${k}</span> ${ITEMS[id].name}${extra}</div>`);
     }
     const html = cells.join('');
     if (html !== this.lastHtml) { this.el.innerHTML = html; this.lastHtml = html; }

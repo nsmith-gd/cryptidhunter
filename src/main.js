@@ -913,6 +913,14 @@ sponsorSurvey.mount(undefined, { onAccept: () => { leaveGuard.allow(); location.
 
 // First-person hands and gear: torch in the right hand, camera in the left, goggles and trail cam on use.
 const viewmodel = new Viewmodel({ camera, player, flashlight, photo, nightVision, trailCams });
+// #355 Level 2: two hands. The camera in the right hand (1), the flashlight in the left (2); gear into a free hand.
+if (loadout.hands) {
+  viewmodel.swapHands = true; photo.side = 1;
+  const syncHands = (h) => { photo.held = h.has('camera'); if (!photo.held) photo.wantRaised = false; flashlight.setHeld(h.has('flashlight')); };
+  loadout.onHands = syncHands; syncHands(loadout.hands);
+  photo.onStowed = () => loadout.flash('Camera put away: press 1 to take it out');
+  flashlight.onStowed = () => loadout.flash('Flashlight put away: press 2 to take it out');
+}
 
 // A cryptid's contact is an injury event (S08); the hunt ends when health reaches 0.
 const huntFailure = new HuntFailure({

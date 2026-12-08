@@ -56,7 +56,7 @@ export class PhotoCamera {
 
     addEventListener('mousedown', (e) => {
       if (!input.locked) return;
-      if (e.button === 2) this.wantRaised = true;
+      if (e.button === 2) { if (this.held === false) this.onStowed?.(); else this.wantRaised = true; }   // #355 put away: press 1
       if (e.button === 0) this.snap();
     });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.wantRaised = false; });
@@ -83,7 +83,7 @@ export class PhotoCamera {
       this.lookSpeed = span > 0 ? sum / Math.max(span, LOOK_WINDOW) : 0;
     }
     (this._lastQ ??= new THREE.Quaternion()).copy(_q);
-    const target = this.wantRaised && this.enabled ? 1 : 0;
+    const target = this.wantRaised && this.enabled && this.held !== false ? 1 : 0;
     const step = dt / PHOTO.raiseTime;
     if (target > this.raise) this.raise = Math.min(1, this.raise + step);
     else if (target < this.raise) this.raise = Math.max(0, this.raise - step);
@@ -91,7 +91,7 @@ export class PhotoCamera {
     const fov = this.baseFov + (this.raisedFov - this.baseFov) * k;
     if (Math.abs(this.camera.fov - fov) > 1e-3) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     // Greybox camera body: held low-left, swings up toward the eye (then the viewfinder takes over).
-    this.body.position.set(-0.2 + 0.2 * k, -0.26 + 0.18 * k, -0.42 + 0.2 * k); // left hand: the torch is in the right
+    this.body.position.set((this.side ?? -1) * 0.2 * (1 - k), -0.26 + 0.18 * k, -0.42 + 0.2 * k); // left hand (side -1); #355 Level 2: the right (side 1)
     this.body.visible = k < 0.9;
     this.overlay.style.opacity = String(Math.max(0, (k - 0.6) / 0.4));
     if (this.liveCheckOn) {
