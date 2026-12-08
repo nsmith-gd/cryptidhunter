@@ -64,7 +64,8 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
   const grow = (b, gy) => { if (b.min.y < gy + 0.5) b.min.y = Math.min(0, b.min.y) - 1; };   // down to the nav grid's floor (as trees)
   // Place a solid piece: queue it, take its colliders, mark the mask.
   let ccfg = cfg.collider;
-  const rock = (key, x, z, rot = rand() * 6.283, s = 1, { dy = 0, tilt = null, solid = true, v = 1 } = {}) => {
+  const rock = (key, x, z, rot = rand() * 6.283, s = 1, { dy = 0, tilt = null, solid = true, v = 1, skip = false } = {}) => {
+    if (skip) return [];   // #383 (its rand draws already made)
     const y = heightAt(x, z) + dy;
     if (key === 'rootedBoulder:0' && noBirch?.(x, z)) { key = 'boulder:1'; s *= 1.2; }   // #359 (a map can keep birches for its landmarks)
     kit.add(key, x, y, z, rot, s, tilt);
@@ -86,9 +87,15 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     const layRun = () => {
       for (let i = run.length - 2; i >= 0; i--) run[i].top = Math.min(run[i].top, run[i + 1].top + cfg.stepMaxRise);
       for (const st of run) {
-        const thick = st.top - st.low + 0.3, dims = [st.hw * 2, thick, st.d * 1.02];
-        kit.add('stepStone:0', st.c.x, st.top - thick, st.c.z, st.rot, dims);
-        const boxes = kit.collidersFor('stepStone:0', st.c.x, st.top - thick, st.c.z, st.rot, dims, null, cfg.stepCollider);
+        // #383 outcrop steps, not a stair: each a different width (still over the trail's line), shifted a little
+        // sideways, turned off square, some longer so they overlap unevenly. Drawn from a hash: the rand stream (and so
+        // the rest of the map) is unchanged.
+        const hh = (k) => hash(Math.round(st.c.x * 10), Math.round(st.c.z * 10), 383 + k);
+        const wide = st.hw * (0.45 + 0.5 * hh(1)), lat = (hh(2) - 0.5) * Math.min(0.5, st.hw - wide + 0.4);
+        const cx = st.c.x - st.c.dz * lat, cz = st.c.z + st.c.dx * lat, rot = st.rot + (hh(3) - 0.5) * 0.8;
+        const thick = st.top - st.low + 0.3, dims = [wide * 2, thick, st.d * (1.02 + 0.25 * hh(4))];
+        kit.add('stepStone:0', cx, st.top - thick, cz, rot, dims);
+        const boxes = kit.collidersFor('stepStone:0', cx, st.top - thick, cz, rot, dims, null, cfg.stepCollider);
         for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
         steps.push({ trail: ti, s: st.s + st.d / 2, x: st.c.x, z: st.c.z, top: st.top, d: st.d, grade: st.g });
         stepArcs.push([st.s, st.s + st.d]);
@@ -124,15 +131,24 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
       if (keepOut(p.x, p.z, 1)) continue;
       const g = gradeAt(s0), rot = Math.atan2(p.dx, p.dz), tilt = { x: -Math.atan(g), z: 0 };
       const lat = R(-0.5, 0.5), x = p.x - p.dz * lat, z = p.z + p.dx * lat;
-      rock(`slab:${Math.floor(rand() * 3)}`, x, z, rot + R(-0.3, 0.3), R(0.9, 1.15), { dy: -0.07, tilt, solid: false });
-      mask.disc(x, z, 0.6, 2); stats.slabs++;
-      if (rand() < 0.3) { const l2 = lat + (lat > 0 ? -1.1 : 1.1); const x2 = p.x - p.dz * l2, z2 = p.z + p.dx * l2; rock(`slab:${Math.floor(rand() * 3)}`, x2, z2, rot + R(-0.4, 0.4), R(0.75, 1), { dy: -0.07, tilt, solid: false }); mask.disc(x2, z2, 0.5, 2); stats.slabs++; }
+      // #383 a worn dirt line, not paving: only about one slab in seven stays, at any angle, sunk deeper (an outcrop
+      // showing through). The rand draws are kept so the rest of the map doesn't move.
+      const keep = hash(Math.round(x * 10), Math.round(z * 10), 3831) < 0.15, sk = { dy: -0.12, tilt, solid: false, skip: !keep };
+      rock(`slab:${Math.floor(rand() * 3)}`, x, z, rot + R(-0.3, 0.3) + (keep ? hash(Math.round(x), Math.round(z), 7) * 3 : 0), R(0.9, 1.15), sk);
+      if (keep) { mask.disc(x, z, 0.6, 2); stats.slabs++; }
+      if (rand() < 0.3) { const l2 = lat + (lat > 0 ? -1.1 : 1.1); const x2 = p.x - p.dz * l2, z2 = p.z + p.dx * l2; rock(`slab:${Math.floor(rand() * 3)}`, x2, z2, rot + R(-0.4, 0.4), R(0.75, 1), { dy: -0.12, tilt, solid: false, skip: true }); }
     }
     // Edge rocks along both sides.
     for (const side of [-1, 1]) for (let s0 = 2; s0 < len - 1; s0 += R(...cfg.edgeEvery)) {
       const p = pointAtArc(trail, s0), o = hwAt(s0) + 0.35 + R(-0.15, 0.2), x = p.x - p.dz * o * side, z = p.z + p.dx * o * side;
       if (keepOut(x, z, 0.5) || trails.some((t, k) => k !== ti && distToPolyline(x, z, t) < hwAt(s0) + 0.3)) continue;
-      rock(`edgeRock:${Math.floor(rand() * 3)}`, x, z, undefined, R(0.9, 1.7), { dy: -0.04 }); stats.edge++;
+      // #383 no rows of edging stones: about a third stay, pushed out 0-1.6 m further at random, so they read as rocks
+      // lying in the woods beside a worn line (rand draws kept: the rest of the map doesn't move)
+      const ek = Math.floor(rand() * 3), es = R(0.9, 1.7), er = rand() * 6.283, hk = hash(Math.round(x * 10), Math.round(z * 10), 3832);
+      if (hk > 0.36) continue;
+      const out = hk * 4.4, x2 = x - p.dz * out * side, z2 = z + p.dx * out * side;
+      if (keepOut(x2, z2, 0.5) || trails.some((t) => distToPolyline(x2, z2, t) < hwAt(s0) + 0.3)) continue;
+      rock(`edgeRock:${ek}`, x2, z2, er, es, { dy: -0.04 - hk * 0.1 }); stats.edge++;
     }
 
     // ---- 2 walls both sides, with openings ------------------------------------------------------------------------

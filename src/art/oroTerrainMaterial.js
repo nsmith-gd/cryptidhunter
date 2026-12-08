@@ -31,17 +31,15 @@ export function oroTerrainMaterial() {
     sh.uniforms.uTile = { value: 1 / TERRAIN_TEX.metres };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 aSplatA; attribute vec3 aSplatB; attribute float aTrail;
-varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail;`)
+attribute vec3 aSplatA; attribute vec3 aSplatB; attribute float aTrail; attribute vec2 aTrailDir;
+varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTerrW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTrailDir = aTrailDir; vTerrW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uT0; uniform sampler2D uT1; uniform sampler2D uT2; uniform sampler2D uT3; uniform sampler2D uT4; uniform sampler2D uT5;
 uniform float uTile;
-#define TRAIL_EDGE 0.55
-#define TRAIL_VERGE 1.6
-varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail;
+varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir;
 float terrBayer(vec2 p) {   // 4x4 ordered threshold, 0..1
   const float B[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
   ivec2 q = ivec2(mod(floor(p), 4.0));
@@ -68,23 +66,42 @@ float terrNoise(vec2 p) {   // smooth value noise
   for (int i = 0; i < 6; i++) { run += w[i]; if (run > t) { k = i; break; } }
   vec3 s = k == 0 ? texture2D(uT0, uv).rgb : k == 1 ? texture2D(uT1, uv).rgb : k == 2 ? texture2D(uT2, uvG).rgb
     : k == 3 ? texture2D(uT3, uv).rgb : k == 4 ? texture2D(uT4, uv).rgb : texture2D(uT5, uv).rgb;
-  // #362 the trail (where the ground round it is litter, sod or tread): worn tread to 0.55 m inside the edge, then an
-  // edging band of stones and roots, then a verge where the tread thins out into the woods floor in dithered steps
-  if (vTrail < TRAIL_VERGE && w[0] + w[1] + w[5] > 0.5 * sum) {
-    vec3 off = w[1] > w[0] ? texture2D(uT1, uv).rgb : texture2D(uT0, uv).rgb;
+  // #383 the trail, drawn as a worn line, not a laid path. vTrail is signed metres across the trail's line (the walkable
+  // corridor is unchanged). Inside it the tread wanders up to 0.55 m off the line and is 0.6-1.6 m wide; its edges are
+  // trampled out into the litter or grass over 0.3-1.2 m of dithered texels; leaves drift over it in the woods; roots
+  // cross it now and then; and short side braids split off round rocks. No edging stones: the edges are uneven.
+  if (abs(vTrail) < 3.2 && w[0] + w[1] > 0.5 * sum) {
+    vec2 P = vTerrW.xz;
+    bool woods = w[0] >= w[1];
+    vec3 off = woods ? texture2D(uT0, uv).rgb : texture2D(uT1, uv).rgb;
     vec3 tread = texture2D(uT5, uv).rgb;
-    if (vTrail < -TRAIL_EDGE) s = tread;
-    else if (vTrail < 0.0) {
-      vec2 cp = vTerrW.xz / 0.32, cell = floor(cp), f = fract(cp);
-      float h = terrHash(cell);
-      // each stone fills a random part of its cell (0.32 m), so the edging is a loose, uneven line, not a curb
-      vec2 lo = vec2(fract(h * 13.1), fract(h * 29.7)) * 0.35, hi = 1.0 - vec2(fract(h * 5.3), fract(h * 3.9)) * 0.35;
-      bool inStone = all(greaterThan(f, lo)) && all(lessThan(f, hi));
-      bool rim = min(min(f.x - lo.x, f.y - lo.y), min(hi.x - f.x, hi.y - f.y)) < 0.1;   // one texel of outline round each stone
-      if (h > 0.62 && inStone) s = rim ? vec3(0.06, 0.05, 0.07) : texture2D(uT2, uv).rgb * (0.85 + 0.45 * fract(h * 7.0));   // an edging stone
-      else if (h < 0.2 && abs(f.y - 0.5) < 0.22) s = abs(f.y - 0.5) < 0.08 ? vec3(0.24, 0.15, 0.07) : vec3(0.06, 0.04, 0.03);   // a root across the edge
-      else s = th < 0.5 ? tread : off;
-    } else s = th < 0.6 * (1.0 - vTrail / TRAIL_VERGE) ? tread : off;   // the verge
+    float centre = (terrNoise(P / 9.0 + 3.1) - 0.5) * 1.1;              // the worn line wanders
+    float hw = 0.3 + 0.5 * terrNoise(P / 6.5 + 17.0);                  // 0.6-1.6 m wide
+    float rel = vTrail - centre, e = abs(rel) - hw;
+    float fade = 0.3 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled edge, uneven
+    float wear = e < 0.0 ? 1.0 : e < fade ? pow(1.0 - e / fade, 1.6) * 0.75 : 0.0;
+    // a side braid: a narrow second line 0.6-1.2 m out, over short stretches
+    float bn = terrNoise(P / 13.0 + 41.0);
+    if (bn > 0.64) {
+      float side = terrNoise(P / 31.0 + 7.0) > 0.5 ? 1.0 : -1.0;
+      float be = abs(rel - side * (hw + 0.65 + 0.5 * terrNoise(P / 4.0))) - 0.18;
+      wear = max(wear, be < 0.0 ? 0.7 * smoothstep(0.64, 0.72, bn) : 0.0);
+    }
+    vec3 g = th < wear ? tread : off * (wear > 0.0 ? 0.88 : 1.0);       // trampled litter a shade darker
+    // leaves drifting over the tread in the woods: patches of litter texels, thicker towards the edges
+    if (woods && th < wear) {
+      float drift = terrNoise(P * 1.3 + 9.0) * 0.7 + clamp(1.0 + e / max(hw, 0.01), 0.0, 1.0) * 0.35;
+      if (drift > 0.62 + th * 0.2) g = off;
+    }
+    // roots across the tread (woods only): every 2.5 m along the trail a cell may hold one, slanted and wiggling
+    vec2 D = normalize(vTrailDir + vec2(1e-4, 0.0));
+    float along = dot(P, D), cell = floor(along / 2.5), h = terrHash(vec2(cell, floor(centre * 3.0 + 50.0)));
+    if (woods && h > 0.55 && abs(rel) < hw + 0.5 + fract(h * 11.0) * 0.7) {
+      float a0 = cell * 2.5 + 0.5 + fract(h * 7.3) * 1.5 + rel * (fract(h * 3.1) - 0.5) * 0.9 + sin(rel * 4.0 + h * 20.0) * 0.06;
+      float r = abs(along - a0), thick = 0.045 + 0.03 * fract(h * 5.7);
+      if (r < thick + 0.032) g = r < thick * 0.45 ? vec3(0.36, 0.23, 0.12) : r < thick ? vec3(0.22, 0.13, 0.07) : vec3(0.07, 0.05, 0.08);
+    }
+    s = g;
   }
   // macro brightness: three posterised steps (0.88, 1.0, 1.1), dithered at the step edges
   float mac = terrNoise(vTerrW.xz / 37.0) * 0.6 + terrNoise(vTerrW.xz / 11.0) * 0.4;

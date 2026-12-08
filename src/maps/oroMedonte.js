@@ -73,6 +73,17 @@ const FORK = [L.forkJunction, { x: 40, z: 6 }, { x: 100, z: 16 }, { x: 150, z: 1
 export const ORO_TRAILS = [TRAIL, FORK];
 const TRAILS = ORO_TRAILS;
 const onTrail = (x, z, w) => TRAILS.some((t) => distToPolyline(x, z, t) < w);
+/** #383 The nearest trail point: signed distance across the trail (negative on its left) and the trail's direction there. */
+function trailNearest(x, z) {
+  let best = { d: Infinity, lat: 99, dx: 1, dz: 0 };
+  for (const pts of TRAILS) for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], abx = b.x - a.x, abz = b.z - a.z, L2 = abx * abx + abz * abz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / L2)), px = a.x + abx * t, pz = a.z + abz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best.d) { const l = Math.sqrt(L2), cr = (abx * (z - a.z) - abz * (x - a.x)) / l; best = { d, lat: cr < 0 ? -d : d, dx: abx / l, dz: abz / l }; }
+  }
+  return best;
+}
 // #337 The rocky bank: the first off-trail climb north of the lower campsite, a 5.5 m step of bare rock (slope 0.5, over
 // the injury threshold) up to a little shelf, so there is one known place to rush down and turn an ankle.
 export const ORO_BANK = { x: -120, foot: 131, top: 120, shelf: 114, back: 100, rise: 5.5, half: 10, edge: 6 };   // #346 moved with the camp
@@ -341,7 +352,7 @@ export function buildOroMedonteMap(scene) {
   const geo = new THREE.PlaneGeometry(H * 2, H * 2, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   // #362 the same rules pick each vertex's ground texture (splat weights); its colour becomes a tint over that texture
-  const splatA = new Float32Array(pos.count * 3), splatB = new Float32Array(pos.count * 3), trailD = new Float32Array(pos.count);
+  const splatA = new Float32Array(pos.count * 3), splatB = new Float32Array(pos.count * 3), trailD = new Float32Array(pos.count), trailDir = new Float32Array(pos.count * 2);
   const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4);   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5), faceRock = [ramp('rock', 2), ramp('rock', 3), ramp('rock', 4)];
   const litter = [ramp('litter', 2), ramp('litter', 3), ramp('dirt', 3), ramp('moss', 2)];   // #350 red-brown leaf litter, soil and moss under the woods
@@ -354,16 +365,18 @@ export function buildOroMedonteMap(scene) {
     // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
     const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
     const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
-    const td = Math.min(...TRAILS.map((t) => distToPolyline(x, z, t))), tread = td < ORO_TREAD;   // #362 (was onTrail(x, z, 2.2))
-    trailD[i] = Math.max(-3, Math.min(4, td - ORO_TREAD));   // #362 metres outside the tread's edge: the edging and verge
+    // #383 the nearest trail: signed metres across it (left negative) and its direction, so the shader can draw a worn
+    // line that wanders inside the corridor, with roots laid across it. The corridor itself (ORO_TREAD) is unchanged.
+    const tn = trailNearest(x, z), td = Math.abs(tn.lat), tread = td < ORO_TREAD;
+    trailD[i] = Math.max(-5, Math.min(5, tn.lat)); trailDir.set([tn.dx, tn.dz], i * 2);
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
     // #359 steep faces (the ledges) in bands of darker and lighter rock, with moss on the gentler bits, not one flat grey
     const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : slope > ORO_ROCK_SLOPE && (i * 7919) % 5 === 0 ? ramp('moss', 2) : rock;
-    c.set(wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? dirt : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
+    c.set(wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
       : meadow ? grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3] : litter[(Math.floor(x / 5) * 3 + Math.floor(z / 7) + i) % 4]);
-    const k = wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? SPLAT.tread : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
+    const k = wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
       : meadow ? SPLAT.sod : SPLAT.litter;
     setSplat(splatA, splatB, i, k);
     const ref = SPLAT_REF[k];
@@ -373,6 +386,7 @@ export function buildOroMedonteMap(scene) {
   geo.setAttribute('aSplatA', new THREE.BufferAttribute(splatA, 3));
   geo.setAttribute('aSplatB', new THREE.BufferAttribute(splatB, 3));
   geo.setAttribute('aTrail', new THREE.BufferAttribute(trailD, 1));
+  geo.setAttribute('aTrailDir', new THREE.BufferAttribute(trailDir, 2));
   geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, oroTerrainMaterial());   // #362 pixel ground textures
   ground.receiveShadow = true;
@@ -380,12 +394,33 @@ export function buildOroMedonteMap(scene) {
   scene.add(ground);
   // #352 The game paths: a faint brown worn line over the ground (no slabs), and their boulder steps.
   // #372 a pixel dirt ramp (#3a2a1a..#8a6a48 in frame), world-projected at 32 texels/m, not a flat orange strip
-  const gameRibbon = pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg), { color: 0xffffff });
+  const gameRibbon = pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg), { color: 0xffffff, width: 1.0 });
   if (typeof document !== 'undefined') {
     const rp = gameRibbon.geometry.attributes.position, uv = new Float32Array(rp.count * 2);
     for (let i = 0; i < rp.count; i++) uv.set([rp.getX(i) / 2, rp.getZ(i) / 2], i * 2);
     gameRibbon.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     gameRibbon.material.map = pathDirtTexture();
+    // #383 an animal run, not a second trail: fainter (the ground shows through in dithered texels), thinning to nothing
+    // at its edges, and broken into stretches with gaps of plain litter between them.
+    const across = new Float32Array(rp.count); for (let i = 0; i < rp.count; i++) across[i] = i % 2 ? 1 : -1;
+    gameRibbon.geometry.setAttribute('aAcross', new THREE.BufferAttribute(across, 1));
+    gameRibbon.material.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAcross; varying float vAcross; varying vec2 vRunW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvAcross = aAcross; vRunW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vAcross; varying vec2 vRunW;
+float runHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(runHash(i), runHash(i + vec2(1, 0)), f.x), mix(runHash(i + vec2(0, 1)), runHash(i + vec2(1, 1)), f.x), f.y); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  const float B[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+  ivec2 q = ivec2(mod(floor(vRunW * 32.0), 4.0)); float th = (B[q.x + q.y * 4] + 0.5) / 16.0;
+  float centre = 1.0 - smoothstep(0.15, 1.0, abs(vAcross));                       // thins out to its edges
+  float run = smoothstep(0.32, 0.6, runNoise(vRunW / 5.0 + 13.0));               // stretches and gaps
+  if (th > centre * run * 0.62) discard;
+}`);
+    };
   } else gameRibbon.material.color.set(ramp('dirt', 4));
   scene.add(gameRibbon);
 
