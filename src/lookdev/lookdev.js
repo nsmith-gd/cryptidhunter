@@ -107,6 +107,7 @@ const SUBJECTS = {
   'oro-kit': async () => (await import('./oroKitSet.js')).buildOroKitSet(),   // #349 the Saguenay rock-and-woods kit for Oro-Medonte
   'oro-trees': async () => (await import('./oroTreeSet.js')).buildOroTreeSet(),   // #363 the Oro-Medonte tree set
   'oro-flora': async () => (await import('./oroFloraSet.js')).buildOroFloraSet(),   // #364 the meadow and ground cover
+  'oro-terrain': async () => (await import('./oroTerrainSet.js')).buildOroTerrainSet(),   // #362 the ground textures, a swatch each
   // #360 the Sidehill Gouger: on its hillside (tilted so the short-legged side is uphill and it stands level), and on flat ground
   // #367 on a faceted moss / dry-grass / granite slope at 32 texels/m, under a starry night backdrop, the sodium lamp aimed at it
   gouger: async () => (await import('./gougerStage.js')).buildGougerStage({ hill: true }),
@@ -156,6 +157,7 @@ const PRESETS = {
   'oro-trees-sky': { pos: [-6, 1.65, 26], look: [-6, 11, 0], far: 200 },             // #363 the lineup's silhouettes against the sky
   'oro-trees-variants': { pos: [0, 26, -26], look: [0, 6, -88], far: 220 },          // #363 every variant, a column per species
   'oro-flora': { pos: [0, 1.5, 9.5], look: [0, 0.8, -1.5], fov: 55 },                      // #364 every plant, a hiker for scale
+  'oro-terrain': { pos: [0, 5.2, 7.2], look: [0, 0, -2.4], fov: 60 },                    // #362 the ground swatches from above
   'oro-flora-meadow': { pos: [-2.5, 1.65, -6.5], look: [-3, 0.4, -20] },              // #364 into the meadow along the print line
 };
 let camName = 'mid';
