@@ -33,7 +33,9 @@ test('inside the shoreline the ground sits under the water line, outside it sits
 test('Bass Creek runs downhill in a carved bed and its water sits in the channel', () => {
   const C = creekInfo();
   assert.ok(C && C.pts.length > 50);
-  for (let i = 1; i < C.bed.length; i++) assert.ok(C.bed[i] <= C.bed[i - 1] + 1e-6, `bed rises at ${i}`);
+  // #385 the water line runs downhill; the bed under it rises and falls (pools and riffles), always under the water
+  for (let i = 1; i < C.surf.length; i++) assert.ok(C.surf[i] <= C.surf[i - 1] + 1e-6, `water line rises at ${i}`);
+  for (let i = 0; i < C.bed.length; i++) assert.ok(C.bed[i] < C.surf[i] - 0.05, `bed out of the water at ${i}`);
   let under = 0, n = 0;
   for (let i = 5; i < C.pts.length - 5; i += 3) {
     const p = C.pts[i], ck = creekAt(p.x, p.z);

@@ -234,7 +234,18 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
   if (ci) {
     const at = (s) => ci.pts[Math.max(0, Math.min(ci.pts.length - 1, ci.pts.findIndex((p) => p.s >= s)))];
     const r = WATER.riffles[2], a = at(r - 9), b = at(r + 6), dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
-    SPOTS.streamBank = { name: 'Stream bank (riffle)', x: a.x + (-dz / L) * 3.2, z: a.z + (dx / L) * 3.2, look: [b.x, b.z], pitch: -0.28 };
+    // #385 on the gentler (inside) bank of the riffle, 3.4 m from the line, looking down over it to the pool below
+    const a2 = at(r - 6), b2 = at(r + 10), ex = b2.x - a2.x, ez = b2.z - a2.z, eL = Math.hypot(ex, ez), sides = [1, -1].map((k) => ({ x: a2.x + (-ez / eL) * 3.4 * k, z: a2.z + (ex / eL) * 3.4 * k }));
+    const bank = sides.sort((p, q) => H(p.x, p.z) - H(q.x, q.z))[0];
+    const lk = { x: (a2.x + b2.x) / 2 + (a2.x - bank.x) * 0.8, z: (a2.z + b2.z) / 2 + (a2.z - bank.z) * 0.8 };   // across and down the creek
+    SPOTS.streamBank = { name: 'Stream bank (riffle)', x: bank.x, z: bank.z, look: [lk.x, lk.z], pitch: -0.32 };
+    // #385 the creek's mouth: on the delta's bank beside the last riffle, looking out along the outflow into the lake
+    const mo = ci.mouth, mb = at(ci.mouthS - 10), side = [1, -1].map((k) => ({ x: mb.x - mo.dz * 7 * k, z: mb.z + mo.dx * 7 * k })).sort((p, q) => Math.abs(H(p.x, p.z) - 0.2) - Math.abs(H(q.x, q.z) - 0.2))[0];
+    SPOTS.mouthView = { name: 'Creek mouth', x: side.x, z: side.z, look: [mo.x + mo.dx * 12, mo.z + mo.dz * 12], pitch: -0.2 };
+    // #385 'Stream' stands you in the water on the run just above that riffle (the creek meanders now: the old midpoint
+    // of its straight line can be on the bank), looking downstream over the riffle to the pool below it
+    const w0 = at(r - 7), w1 = at(r + 14);
+    SPOTS.stream = { name: 'Stream', x: w0.x, z: w0.z, look: [w1.x, w1.z] };
     const m0 = at(ci.mouthS - 24), m1 = at(ci.mouthS - 20), mt = at(ci.mouthS + 6), ux = m1.x - m0.x, uz = m1.z - m0.z, ul = Math.hypot(ux, uz) || 1;
     SPOTS.delta = { name: 'Creek delta', x: m0.x + (-uz / ul) * 6.5, z: m0.z + (ux / ul) * 6.5, look: [mt.x, mt.z], pitch: -0.22 };
   }
