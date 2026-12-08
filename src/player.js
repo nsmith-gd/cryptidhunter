@@ -191,7 +191,10 @@ export class Player {
     const jumpKey = inp.down('Space'), jumpPressed = jumpKey && !this.jumpHeld;
     this.jumpHeld = jumpKey;
     this.jumpDenied = Math.max(0, this.jumpDenied - dt);
-    if (jumpPressed && (typeof this.canJump === 'function' ? this.canJump() : this.canJump !== false) && this.grounded && !this.crouching && this.eyeOverride == null && !this.readingMap) this.jump(wish);
+    this.jumpSprained = Math.max(0, (this.jumpSprained ?? 0) - dt);
+    // #375 A sprained ankle (not yet strapped) can't jump: Space only says so. Climbing down (C at a ledge) still works.
+    if (jumpPressed && this.sprained && this.grounded) { this.jumpSprained = JUMP.flash * 2; this.onJumpBlocked?.("Ankle sprained: can't jump"); }
+    else if (jumpPressed && (typeof this.canJump === 'function' ? this.canJump() : this.canJump !== false) && this.grounded && !this.crouching && this.eyeOverride == null && !this.readingMap) this.jump(wish);
     if (this.airborne && this.jumped && wantCrouch && this.velocity.y > 0) { this.velocity.y = 0; this.velocity.x *= 0.3; this.velocity.z *= 0.3; this.jumped = false; }
 
     const k = 1 - Math.exp(-PLAYER.accel * dt);
@@ -233,11 +236,13 @@ export class Player {
     this.landDip *= Math.exp(-5 * dt);
     if (Math.abs(this.landDip) < 1e-3) this.landDip = 0;
     // #354 Limp: a lurch onto the good foot each step (a dip and a roll of the view), only while walking.
+    // #375 Strong for the first ~4 s after the injury, then it settles into a gentle bob (playable with no kits left).
     let limpY = 0, roll = 0, jp = 0;
+    this.limpT = this.limping ? (this.limpT ?? 0) + dt : 0;
     if (this.limping && this.grounded && (this.gait ?? 0) > 0.3) {
       this.limpPhase += dt * this.gait * 1.9;
-      const s = Math.sin(this.limpPhase * Math.PI);
-      limpY = -0.07 * Math.max(0, s); roll = 0.045 * s;
+      const s = Math.sin(this.limpPhase * Math.PI), k = this.limpT < 4 ? 1 : Math.max(0.3, 1 - (this.limpT - 4) * 0.7);
+      limpY = -0.07 * k * Math.max(0, s); roll = 0.045 * k * s;
     } else this.limpPhase = 0;
     // #354 Jolt: a short decaying shake when you're hurt.
     if (this.joltT > 0) {

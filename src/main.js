@@ -369,6 +369,7 @@ const scramble = map.climbables?.length ? new Scramble({ player, input, climbabl
   notify: (m) => survival.toast(m), sprain: (why) => terrainInjury?.sprain?.(why), rand: stream('scramble') }) : null;
 // #348 Falls: stumble, sprain, bad fall. A slip off a scramble is judged by the scramble's own landing rule (#351), once.
 if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
+player.onJumpBlocked = (m) => survival.toast(m);   // #375 a sprained ankle can't jump
 // #348 Space jumps, except when it's for climbing: facing a climbable edge holding W, or mid-climb / slip.
 if (scramble) player.canJump = () => !(scramble.active || scramble.falling || scramble.stumble > 0 || (scramble.probe?.climb && input.down('KeyW', 'ArrowUp')));
 // #354 Ledges: the high-drop warning before a jump that would hurt, and Hold C to climb down (maps with hills / rocks).
