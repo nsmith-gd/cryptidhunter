@@ -239,6 +239,40 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
   const look0 = new URLSearchParams(location.search).get('look'), look = look0 === 'stream' && SPOTS.streamBank ? 'streamBank' : look0;
   if (look && SPOTS[look]) { teleport(look); G.gymLook = look; }
 }
+// #361 The 8 Oro-Medonte look spots, for the look-development round: gyms/oro-medonte.html?look=<spot> stands you at a
+// fixed spot framed on a still, the trip clock held at 3:30 PM (&dusk: 7:00 PM), the panel hidden (H toggles it).
+// They reuse the teleports: trailhead = the car, ridgegap = the middle ridge gap, meadow = from the camera post,
+// stream = the bank at a riffle. trail = deep woods on the hiking trail, past the open first stretch.
+{
+  const tr = map.trails[0], a = pointAtArc(tr, 175), b = pointAtArc(tr, 200);
+  SPOTS.trailWoods = { name: 'Trail (deep woods)', ...openGround(a.x, a.z), look: [b.x, b.z], pitch: -0.04 };
+}
+export const LOOK_SPOTS = {
+  trailhead: { id: 'car', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
+  meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
+  shore: { id: 'shore', name: 'Lake shore' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
+};
+const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 };
+/** Hold the trip clock at a time of day (minutes since midnight). */
+function holdClock(min) {
+  const C = hunt.clockCfg; clock.scale = 0;
+  hunt.elapsed = Math.max(0, (min - C.startMin) / (C.endMin - C.startMin) * C.seconds);
+}
+function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk') } = {}) {
+  const L0 = LOOK_SPOTS[spot]; if (!L0 || !SPOTS[L0.id]) return false;
+  holdClock(dusk ? LOOK_TIME.dusk : LOOK_TIME.day);
+  teleport(L0.id); player.velocity.set(0, 0, 0);
+  G.gymLook = spot;
+  return true;
+}
+{
+  const want = (new URLSearchParams(location.search).get('look') ?? '').toLowerCase();
+  if (LOOK_SPOTS[want]) {
+    goLook(want); setTimeout(() => goLook(want), 60);
+    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(() => goLook(want), 120), { once: true });
+  }
+}
+G.gym361 = { LOOK_SPOTS, goLook, holdClock, LOOK_TIME };
 // ---- panel -----------------------------------------------------------------------------------------------------
 const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 30; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
   background: #0c0b1ee8; color: #e0dcd0; font: 12px/1.45 monospace; border-left: 1px solid #f0b040; }
@@ -311,6 +345,8 @@ const CLIMB0 = SLIDERS.length;
 SLIDERS.push(...CLIMB_SLIDERS);
 panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · C crouch · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
+<h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
+<div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
@@ -329,6 +365,14 @@ ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><spa
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
 document.body.append(panel);
+// #361 H toggles the panel (the gym never drives home); with ?look= it starts hidden.
+if (LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) panel.style.display = 'none';
+addEventListener('keydown', (e) => { if (e.code === 'KeyH' && !e.repeat) { e.stopImmediatePropagation(); panel.style.display = panel.style.display === 'none' ? '' : 'none'; } }, { capture: true });
+panel.querySelector('#og-dusk').checked = new URLSearchParams(location.search).has('dusk');
+panel.addEventListener('change', (e) => {
+  if (e.target.id === 'og-look' && e.target.value) { goLook(e.target.value, { dusk: panel.querySelector('#og-dusk').checked }); markClock(); }
+  if (e.target.id === 'og-dusk' && G.gymLook) goLook(G.gymLook, { dusk: e.target.checked });
+});
 const showVals = () => SLIDERS.forEach(([, o, k, , , st], i) => { panel.querySelector(`#og-v${i}`).textContent = (+o[k]).toFixed(st < 0.01 ? 3 : 2); });
 showVals();
 panel.addEventListener('input', (e) => {
