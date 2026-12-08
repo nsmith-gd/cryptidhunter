@@ -14,10 +14,10 @@ import { GRANITE, MOSS, LITTER } from './saguenayTex.js';
 //   tread    worn trail tread: packed pale dirt, scuffs, a few small stones
 
 export const TERRAIN_TEX = { size: 64, metres: 2 };
-export const SOD = ['#1e2216', '#2f3a1c', '#4a5a26', '#6a7a30', '#8a8a40', '#c8a868'];
+export const SOD = ['#1e2216', '#2c3420', '#46502c', '#626a34', '#8a8a40', '#c8a868'];   // muted toward ex5's moss and straw
 export const MUD = ['#1c1418', '#2c1e1c', '#3e2a22', '#56392a', '#6e4e36', '#8a8a78'];
-export const SAND = ['#4a3a30', '#7a6450', '#a08868', '#c0a880', '#d8c49c', '#e0dcd0'];
-export const TREAD = ['#2a1e1c', '#4a3428', '#6a4a32', '#8a6a48', '#a88a62', '#c8a888'];
+export const SAND = ['#4a3a30', '#706254', '#968670', '#b4a488', '#ccbea0', '#e0dcd0'];
+export const TREAD = ['#2a1e1c', '#46342c', '#62503e', '#7e6a52', '#9a8668', '#c8a888'];   // packed grey-brown, not orange
 
 const S = TERRAIN_TEX.size;
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
