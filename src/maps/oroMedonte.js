@@ -10,6 +10,7 @@ import { scrambleRock, markClimbFace } from './scrambleRocks.js';
 import { roughStoneGeometry } from './roughStone.js';
 import { topFaces } from '../art/forestKit.js';
 import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';   // #366
+import { oroTerrainMaterial, setSplat, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
@@ -333,9 +334,13 @@ export function buildOroMedonteMap(scene) {
   const seg = 360;   // #346 a 720 m sheet; #359 2 m cells, so the ledge faces stay crisp
   const geo = new THREE.PlaneGeometry(H * 2, H * 2, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  // #362 the same rules pick each vertex's ground texture (splat weights); its colour becomes a tint over that texture
+  const splatA = new Float32Array(pos.count * 3), splatB = new Float32Array(pos.count * 3), trailD = new Float32Array(pos.count);
   const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4);   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5), faceRock = [ramp('rock', 2), ramp('rock', 3), ramp('rock', 4)];
   const litter = [ramp('litter', 2), ramp('litter', 3), ramp('dirt', 3), ramp('moss', 2)];   // #350 red-brown leaf litter, soil and moss under the woods
+  // #362 each material's reference colour: a vertex's tint is its colour over this (1 where the rules give the plain colour)
+  const SPLAT_REF = [litter[0], grass[1], rock, wetBank, sand, dirt].map((h) => new THREE.Color(h));
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
     pos.setY(i, y);
@@ -351,11 +356,18 @@ export function buildOroMedonteMap(scene) {
     const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : slope > ORO_ROCK_SLOPE && (i * 7919) % 5 === 0 ? ramp('moss', 2) : rock;
     c.set(wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? dirt : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
       : meadow ? grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3] : litter[(Math.floor(x / 5) * 3 + Math.floor(z / 7) + i) % 4]);
-    col.set([c.r, c.g, c.b], i * 3);
+    const k = wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? SPLAT.tread : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
+      : meadow ? SPLAT.sod : SPLAT.litter;
+    setSplat(splatA, splatB, i, k);
+    const ref = SPLAT_REF[k];
+    col.set([c.r / ref.r, c.g / ref.g, c.b / ref.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSplatA', new THREE.BufferAttribute(splatA, 3));
+  geo.setAttribute('aSplatB', new THREE.BufferAttribute(splatB, 3));
+  geo.setAttribute('aTrail', new THREE.BufferAttribute(trailD, 1));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+  const ground = new THREE.Mesh(geo, oroTerrainMaterial());   // #362 pixel ground textures
   ground.receiveShadow = true;
   ground.name = 'oro-terrain';
   scene.add(ground);
