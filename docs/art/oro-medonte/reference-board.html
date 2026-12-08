@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oro-Medonte Reference Board</title>
+<!-- #361 Oro-Medonte look development, step 3. Static: inline CSS, no scripts, no external images (only before/<spot>.png). -->
+<style>
+  :root { --bg:#141a40; --panel:#1b2150; --ink:#e0dcd0; --dim:#8a88a8; --line:#2a1a6a; --warm:#f0b040; --cold:#8090d0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:19px; margin:36px 0 10px; color:var(--warm); border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:16px; margin:0 0 6px; } p.lede { color:var(--dim); margin:0 0 8px; } a { color:var(--cold); }
+  code { font-size:13px; color:#c8a868; }
+  .strip { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; }
+  .sw { background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .sw .bands { display:flex; height:56px; } .sw .bands i { flex:1; } .sw .bands i[data-hero] { flex:2.2; outline:2px solid var(--ink); outline-offset:-2px; }
+  .sw div.t { padding:6px 8px; font-size:13px; } .sw b { display:block; font-size:14px; } .sw span { color:var(--dim); font-family:ui-monospace, monospace; font-size:12px; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; }
+  .card ul { margin:4px 0 0; padding-left:18px; } .card li { margin:2px 0; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; } td.ok { color:#8a8a40; } td.gap { color:#e07050; }
+  .spot { display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px; margin:0 0 14px; }
+  .spot img { width:100%; height:auto; display:block; image-rendering:pixelated; border-radius:3px; background:#0c0b1e; }
+  .spot .cap { font-size:12px; color:var(--dim); margin-top:4px; }
+  .spot ul { margin:6px 0 0; padding-left:18px; } .spot li { margin:3px 0; }
+  .tag { display:inline-block; font-size:12px; padding:1px 7px; border-radius:10px; background:#2a1a6a; color:var(--ink); margin-right:4px; }
+  @media (max-width:720px) { .spot { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Oro-Medonte: look reference board</h1>
+  <p class="lede">Level 2 (Sidehill Gouger). Oro Moraine hardwoods running up to a Shield-granite ridge edge, a meadow, a creek and Bass Lake. The trip runs from 2:30 PM to dusk at 7:40 PM.
+  The stills below are the <b>before</b> set, captured at commit <code>ec183fa</code> (#359, #364 and #366 had merged), 1280×720, clock held at 3:30 PM.
+  Open any spot in game: <code>gyms/oro-medonte.html?look=&lt;spot&gt;</code>; add <code>&amp;dusk</code> for 7:00 PM. <b>H</b> shows or hides the gym panel.</p>
+
+  <h2>1 · Palette: sunlit forest and lake at dusk</h2>
+  <p class="lede">GDD §16.4 calls for “sunlit forest” and “lake at dusk” reference scenes but gives no hex values. These come from the look bible v1 palette (day and dusk rules: shadows lift to 30–45% of the frame, floor #2a2030, shadows stay violet-brown, never grey) and from the game's own material ramps. The outlined band is the hero value each surface should read at in a lit frame.</p>
+  <div class="strip">
+    <div class="sw"><div class="bands"><i style="background:#24151a"></i><i style="background:#3a2a1a"></i><i style="background:#5b2c20"></i><i data-hero style="background:#7a3e24"></i><i style="background:#a07a48"></i><i style="background:#c8a868"></i></div>
+      <div class="t"><b>Leaf litter</b><span>#24151a #3a2a1a #5b2c20 <u>#7a3e24</u> #a07a48 #c8a868</span><br>Rust-brown, not orange. The sunlit tops of the litter stop at dry-reed #c8a868.</div></div>
+    <div class="sw"><div class="bands"><i style="background:#202b16"></i><i style="background:#33411c"></i><i style="background:#4b5823"></i><i data-hero style="background:#8a8a40"></i><i style="background:#a8964c"></i><i style="background:#c8a868"></i></div>
+      <div class="t"><b>Meadow grass</b><span>#202b16 #33411c #4b5823 <u>#8a8a40</u> #a8964c #c8a868</span><br>Olive moss in light, with dry-reed tips. Shadows go to violet-brown, not black-green.</div></div>
+    <div class="sw"><div class="bands"><i style="background:#2a2030"></i><i style="background:#40454b"></i><i style="background:#6a5a60"></i><i data-hero style="background:#8a88a8"></i><i style="background:#b09088"></i><i style="background:#8a8a40"></i></div>
+      <div class="t"><b>Granite and gneiss</b><span>#2a2030 #40454b #6a5a60 <u>#8a88a8</u> #b09088 · lichen #8a8a40</span><br>Cold grey with pink feldspar lights. Lichen sits on the tops; cracks get a one-texel #2a2030 line.</div></div>
+    <div class="sw"><div class="bands"><i style="background:#141a40"></i><i style="background:#1d3639"></i><i style="background:#4a6a66"></i><i data-hero style="background:#8a8a78"></i><i style="background:#b0a8e0"></i><i style="background:#e07050"></i></div>
+      <div class="t"><b>Water</b><span>#141a40 #1d3639 #4a6a66 <u>#8a8a78</u> #b0a8e0 · glint #e07050</span><br>By day the lake reflects the sky as #8a8a78. At dusk, ember glints run on a dark ultramarine body.</div></div>
+    <div class="sw"><div class="bands"><i style="background:#5a5ab0"></i><i style="background:#8090d0"></i><i data-hero style="background:#b0a8e0"></i><i style="background:#d8e4ff"></i></div>
+      <div class="t"><b>Sky (3:30 PM)</b><span>#5a5ab0 #8090d0 <u>#b0a8e0</u> #d8e4ff</span><br>Hazy lavender-blue, banded and dithered, with the brightest value low near the treeline.</div></div>
+    <div class="sw"><div class="bands"><i style="background:#1f3590"></i><i style="background:#2a1a6a"></i><i style="background:#e080a0"></i><i data-hero style="background:#e07050"></i><i style="background:#f0b040"></i><i style="background:#fff2c0"></i></div>
+      <div class="t"><b>Warm dusk (7:00 PM)</b><span>#1f3590 #2a1a6a #e080a0 <u>#e07050</u> #f0b040 #fff2c0</span><br>An ember band (≤4% of the frame) under dusk pink, with ultramarine above. #fff2c0 only on the sun disc and the lantern.</div></div>
+  </div>
+
+  <h2>2 · What grows and what it stands on</h2>
+  <div class="cols">
+    <div class="card"><h3>Oro Moraine: hardwood slopes</h3>
+      <p class="lede">Sandy-gravel moraine with sugar-maple and beech uplands, pine and hemlock on the ridges, cedar in the wet ground, and old pasture meadows.</p>
+      <ul>
+        <li><a href="https://en.wikipedia.org/wiki/Oro_Moraine">Oro Moraine</a> · <a href="https://en.wikipedia.org/wiki/Oro-Medonte">Oro-Medonte</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/Acer_saccharum">Sugar maple</a>: the dominant canopy, 20–30 m, a dense round crown and grey furrowed bark.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Fagus_grandifolia">American beech</a>: smooth pale-grey trunk; it keeps dry tan leaves low into autumn.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Pinus_strobus">Eastern white pine</a>: the supercanopy (25–35 m) with flat, wind-swept tiers. It's the skyline read on the ridges.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Tsuga_canadensis">Eastern hemlock</a>: dark, drooping, shade-making. It sits on the cool north slopes and the creek ravine.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Thuja_occidentalis">Eastern white cedar</a>: dense columns in the wet ground at the creek and the lakeshore.</li>
+        <li>Meadow grasses: <a href="https://en.wikipedia.org/wiki/Phleum_pratense">timothy</a>, <a href="https://en.wikipedia.org/wiki/Schizachyrium_scoparium">little bluestem</a>, <a href="https://en.wikipedia.org/wiki/Solidago">goldenrod</a>.</li>
+      </ul></div>
+    <div class="card"><h3>Shield granite edge: ridge cliffs and the overlook</h3>
+      <p class="lede">At the southern edge of the Canadian Shield, pink and grey granite and banded gneiss break through the moraine as ledges, with lichen and moss on every top.</p>
+      <ul>
+        <li><a href="https://en.wikipedia.org/wiki/Canadian_Shield">Canadian Shield</a> · <a href="https://en.wikipedia.org/wiki/Grenville_Province">Grenville Province</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/Granite">Granite</a>: pink (potassium feldspar) and grey speckle, blocky jointing and rounded, glacier-polished tops.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Gneiss">Gneiss</a>: light and dark banding, folded. It gives the faces readable horizontal stripes.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Lichen">Lichen</a> (<a href="https://en.wikipedia.org/wiki/Umbilicaria">rock tripe</a>, <a href="https://en.wikipedia.org/wiki/Cladonia">reindeer lichen</a>): sage-olive patches on tops, plus dark streaks where water runs down the faces.</li>
+        <li>Talus at the foot of each face: fallen blocks 0.5–2 m, with moss in the gaps.</li>
+      </ul></div>
+  </div>
+
+  <h2>3 · Scale targets</h2>
+  <table>
+    <tr><th>Thing</th><th>Target (real Oro-Medonte)</th><th>In game now</th><th>Read</th></tr>
+    <tr><td>Sugar maple / beech</td><td>20–30 m / 15–25 m, trunk 0.4–0.8 m</td><td>14–21 m / 11–17 m</td><td class="ok">OK; maples could grow ~20% taller.</td></tr>
+    <tr><td>White pine (supercanopy)</td><td>25–35 m, standing 5–10 m above the hardwoods</td><td>19–27 m</td><td class="gap">Too short to break the skyline.</td></tr>
+    <tr><td>Hemlock / cedar</td><td>15–25 m / 8–15 m</td><td>12–19 m / 7–12 m</td><td class="ok">OK</td></tr>
+    <tr><td>Hiking trail</td><td>0.6–1.2 m of worn dirt inside a 2–3 m cleared corridor</td><td>2.4–3.8 m dirt band</td><td class="gap">About 2× too wide; it reads as a road.</td></tr>
+    <tr><td>Ridge cliff faces</td><td>4–12 m granite ledges, climbable 1.5–2.5 m steps</td><td>5–9 m faces, 1.6 m steps</td><td class="ok">OK</td></tr>
+    <tr><td>Overlook drop</td><td>10–15 m to the lake</td><td>~11 m</td><td class="ok">OK</td></tr>
+    <tr><td>Eye height</td><td>1.65 m (look bible)</td><td>~1.68 m</td><td class="ok">OK</td></tr>
+  </table>
+
+  <h2>4 · Spots: before and target</h2>
+  <p class="lede">Each spot is a fixed eye-height camera at 3:30 PM. The notes describe what the frame should read as at L1 (Functional): the correct things in the correct places at the correct scale and value, not yet polished.</p>
+
+  <div class="spot"><div><img src="before/trailhead.png" alt="Trailhead, before"><div class="cap">trailhead · by the car, looking up the trail</div></div>
+    <div><h3>Trailhead <span class="tag">car</span></h3><ul>
+      <li>Target: a gravel pull-off and trail mouth: the beige trail sign (#c8a888) and the van as the one #7a2018 accent, cut into a wall of maple and pine trunks.</li>
+      <li>Now: open parkland with a lawn-green clearing, a saturated orange-red litter band and flat dark canopy discs; the trail mouth does not read.</li>
+      <li>Fix next: close the trunks in around a narrow mouth, bring the litter to rust #7a3e24, and lift the lit canopy tops.</li></ul></div></div>
+
+  <div class="spot"><div><img src="before/trail.png" alt="Trail (deep woods), before"><div class="cap">trail · 175 m up the trail, looking on along it</div></div>
+    <div><h3>Trail (deep woods)</h3><ul>
+      <li>Target: a narrow worn path under a closed maple-beech canopy, with sun flecks on the litter and 3+ haze planes stepping back.</li>
+      <li>Now: the camera faces a bare brown hump with a big pale deadfall log in front; the shadow is one flat plum mass and the path is not visible.</li>
+      <li>Fix next: aim the spot down the path (or move it to a straight stretch), and break the shadow mass with lit litter and trunks.</li></ul></div></div>
+
+  <div class="spot"><div><img src="before/ridgegap.png" alt="Ridge gap, before"><div class="cap">ridgegap · middle ridge gap, the cliff face on the left</div></div>
+    <div><h3>Ridge gap <span class="tag">cliffs</span></h3><ul>
+      <li>Target: pink-grey gneiss with banding, lichen tops and talus at the foot, plus white pines on the rim against the sky.</li>
+      <li>Now: the face is a grey block-wall texture (it reads as masonry), the path is a bright orange-brown band with scattered stones, and a blue strip runs alongside.</li>
+      <li>Fix next: replace the block pattern with jointed, banded granite at #8a88a8 in light; calm the path to dirt brown.</li></ul></div></div>
+
+  <div class="spot"><div><img src="before/meadow.png" alt="Meadow, before"><div class="cap">meadow · from the trail-camera post toward the meadow</div></div>
+    <div><h3>Meadow <span class="tag">camera post</span></h3><ul>
+      <li>Target: from the forest edge, a sunny old field of olive grass and goldenrod tufts, framed by dark trunks.</li>
+      <li>Now: foreground in plum shadow with a saturated red litter floor and an orange path; the meadow is a small bright patch far behind.</li>
+      <li>Fix next: shorter shadow / lit grass in the foreground (#8a8a40 with #c8a868 tips); litter to rust, not red.</li></ul></div></div>
+
+  <div class="spot"><div><img src="before/overlook.png" alt="Overlook, before"><div class="cap">overlook · on the granite, looking out over Bass Lake</div></div>
+    <div><h3>Overlook</h3><ul>
+      <li>Target: a bare glacier-polished granite slab in front, the drop to the lake, a far shore of layered blue treelines, horizon on the lower third.</li>
+      <li>Now: the hazy lake and far shore are the best-reading part of the set; the foreground is dark canopy blobs and a near-black plum rock overhang.</li>
+      <li>Fix next: a pale slab with lichen in front, rock at #8a88a8 not plum, and 3 haze steps on the far shore.</li></ul></div></div>
+
+  <div class="spot"><div><img src="before/shore.png" alt="Shore, before"><div class="cap">shore · Bass Lake beach</div></div>
+    <div><h3>Shore</h3><ul>
+      <li>Target: a cobble and sand edge, reed and cattail clumps 1–1.5 m tall, still water at #8a8a78 picking up the sky, and cedars at the ends.</li>
+      <li>Now: an orange sand band, oversized pixel reeds and a green-teal lake with a hard edge.</li>
+      <li>Fix next: sand to #c8a888, reeds to real scale, a wet dark margin at the waterline.</li></ul></div></div>
+
+  <div class="spot"><div><img src="before/stream.png" alt="Stream, before"><div class="cap">stream · Bass Creek bank</div></div>
+    <div><h3>Stream</h3><ul>
+      <li>Target: a cool hemlock ravine with a narrow creek glinting over cobbles, ferns on the banks and cedar roots.</li>
+      <li>Now: ferns on a grassy olive slope; the creek barely reads.</li>
+      <li>Fix next: lighter water glints, dark wet banks and hemlock shade.</li></ul></div></div>
+
+  <div class="spot"><div><img src="before/den.png" alt="Den, before"><div class="cap">den · the Gouger's den under the north ridge</div></div>
+    <div><h3>Den</h3><ul>
+      <li>Target: an overhang in the granite: a dark mouth (the darkest value in the frame), flattened and scraped ground, bones, and a cold shadow pool.</li>
+      <li>Now: a park lawn under spruce with a mossy slab on posts and a flat yellow disc on the grass; nothing says den.</li>
+      <li>Fix next: set the mouth into the ledge, replace the lawn with litter and scraped dirt, and drop the yellow disc.</li></ul></div></div>
+
+</main>
+</body>
+</html>
