@@ -18,7 +18,7 @@ import { pixelMaterial } from '../art/pixelTex.js';
 import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, tickWater } from './oroWater.js';   // #365
+import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, buildMouthGravel, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -463,6 +463,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   scene.add(stream);
   scene.add(buildCreekStones(heightAt, mulberry32(365)));
   scene.add(buildCreekFoam());   // #385 white water at the riffles and the mouth
+  scene.add(buildMouthGravel(heightAt, mulberry32(3853)));   // #385 the gravel fan at the mouth
   // #358 No wall round the deep water: you can wade in and swim.
 
   // #350 The overlook's view: no trees in a cone from it to the lake, so the water shows through a gap in the woods.

@@ -29,6 +29,8 @@ export const WATER = {
   minBend: 0.12,                          // radians: a bend at least this sharp gets a pool
   fordDepth: 0.22, fordReach: 9,          // at a trail crossing: no deeper than this, this far either side
   poolWiden: 0.9, riffleNarrow: 0.3,      // the bed's half-width: wider in a pool, narrower over a riffle (m)
+  // #385 the mouth: a gravel fan the creek has dropped into the lake, widening out from the delta and shelving off
+  fan: { reach: 20, half0: 5, spread: 0.45, top: 0.12, shelve: 0.035 },
 };
 
 // --- the shoreline ------------------------------------------------------------------------------
@@ -120,7 +122,10 @@ export function setupCreek(poly, groundAt, { fords = [] } = {}) {
   }
   // into the delta: ease back to the old depth over the last 20 m so the fan meets the lake as before
   for (let i = 0; i < pts.length; i++) { const k = Math.max(0, Math.min(1, (pts[i].s - (mouthS - 20)) / 20)); depth[i] += (WATER.creekDepth - depth[i]) * k; }
-  C = { pts, bed, depth, wide, len: s, box: [x0 - 16, z0 - 16, x1 + 16, z1 + 16], mouthS, pools, fords: fordS };
+  // the mouth's place and the creek's heading into the lake (the fan and the current seam run out along it)
+  const ma = pts[Math.max(0, mouth - 4)], mb = pts[mouth], ml = Math.hypot(mb.x - ma.x, mb.z - ma.z) || 1;
+  const mouthAt = { x: mb.x, z: mb.z, dx: (mb.x - ma.x) / ml, dz: (mb.z - ma.z) / ml };
+  C = { pts, bed, depth, wide, mouthAt, len: s, box: [x0 - 16, z0 - 16, x1 + 16, z1 + 16], mouthS, pools, fords: fordS };
   return C;
 }
 export const creekInfo = () => C;
@@ -151,6 +156,7 @@ export function creekHalfBed(s) {
 const BARS = [[9, 2.3, 4.2, 1.3], [4, -2.9, 3.6, 1.2], [1, 1.2, 2.8, 0.9]];
 /** Ground with the creek's channel cut in (only ever lowers it, except the delta's sand bars). */
 export function carveCreek(x, z, h) {
+  h = mouthFan(x, z, h);
   const c = creekAt(x, z);
   if (!c) return h;
   const hb = c.halfBed, prof = c.d < hb ? 0.12 * (c.d / hb) ** 2 : 0.12 + (c.d - hb) * WATER.creekBank;
@@ -167,6 +173,25 @@ export function carveCreek(x, z, h) {
     if (q < 1) g = Math.max(g, c.surface + 0.1 - 0.35 * q);
   }
   return g;
+}
+
+/** #385 Where (x, z) sits in the mouth's fan: u metres out from the mouth, v across; w the fan's half-width there. */
+function fanAt(x, z) {
+  if (!C?.mouthAt) return null;
+  const m = C.mouthAt, rx = x - m.x, rz = z - m.z, u = rx * m.dx + rz * m.dz, v = -rx * m.dz + rz * m.dx;
+  if (u < -2 || u > WATER.fan.reach) return null;
+  const w = WATER.fan.half0 + Math.max(0, u) * WATER.fan.spread;
+  return Math.abs(v) < w * 1.5 ? { u, v, w } : null;
+}
+/** #385 The gravel fan: out in the lake in front of the mouth the bed is raised into a shoal that shelves off with distance
+ *  and fades at its sides (only ever raised, and always under the water line: no islands, no dry gaps). */
+function mouthFan(x, z, h) {
+  const f = fanAt(x, z);
+  if (!f || lakeSD(x, z) > 0.5) return h;
+  const F = WATER.fan, top = WATER.lakeLevel - F.top - F.shelve * Math.max(0, f.u);
+  const side = Math.max(0, Math.min(1, (1.5 - Math.abs(f.v) / f.w) / 0.5)), end = Math.max(0, Math.min(1, (F.reach - f.u) / 6));
+  const k = side * side * (3 - 2 * side) * end;
+  return top > h ? h + (top - h) * k : h;
 }
 
 // --- water surfaces --------------------------------------------------------------------------------
@@ -265,7 +290,8 @@ export function buildCreekMesh() {
     const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / L, dz = (b.z - a.z) / L;
     const surf = C.bed[i] + WATER.creekDepth, hw = creekWaterHalf(P[i].s);
     const drop = (C.bed[Math.max(0, i - 2)] - C.bed[Math.min(n - 1, i + 2)]) / 8;   // grade along the bed
-    for (const sd of [-1, 0, 1]) { pos.push(P[i].x - dz * hw * sd, surf + 0.01, P[i].z + dx * hw * sd); uv.push(P[i].s, sd * hw); riff.push(riffleAt(P[i].s, drop)); }
+    const sink = 0.08 * Math.max(0, Math.min(1, (P[i].s - (C.mouthS - 8)) / 8));   // #385 dips under the lake's sheet at the mouth: no hard end on the lake
+    for (const sd of [-1, 0, 1]) { pos.push(P[i].x - dz * hw * sd, surf + 0.01 - sink, P[i].z + dx * hw * sd); uv.push(P[i].s, sd * hw); riff.push(riffleAt(P[i].s, drop)); }
     if (i < n - 1) { const k = i * 3; idx.push(k, k + 1, k + 3, k + 1, k + 4, k + 3, k + 1, k + 2, k + 4, k + 2, k + 5, k + 4); }   // facing up
   }
   const geo = new THREE.BufferGeometry();
@@ -361,11 +387,13 @@ function creekFrame(s) {
  * is a function of the water clock, so they flow without any per-fleck state. Returns a THREE.Points (call after the
  * creek is set up); tickWater moves them.
  */
-export function buildCreekFoam({ perRiffle = 150, mouth = 260 } = {}) {
+export function buildCreekFoam({ perRiffle = 150, mouth = 260, seam = 90 } = {}) {
   const flecks = [];   // { s0, len, v, speed, phase, size, kind }
   let seed = 385; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (const r of WATER.riffles) if (r < C.mouthS - 6) for (let k = 0; k < perRiffle; k++) flecks.push({ s0: r - 1.5, len: 4 + rnd() * 5, v: rnd() * 2 - 1, speed: 0.8 + rnd() * 0.8, phase: rnd(), kind: 0 });
   for (let k = 0; k < mouth; k++) flecks.push({ s0: C.mouthS - 10, len: 10 + rnd() * rnd() * 26, v: rnd() * 2 - 1, speed: 0.45 + rnd() * 0.5, phase: rnd(), kind: 1 });
+  // the current seam: a pale line either side where the creek's water meets the still lake, drifting out and fading
+  for (const side of [-1, 1]) for (let k = 0; k < seam; k++) flecks.push({ s0: 0, len: WATER.fan.reach + 4, v: side, j: (rnd() - 0.5) * 0.7, speed: 0.18 + rnd() * 0.2, phase: rnd(), kind: 2 });
   const pos = new Float32Array(flecks.length * 3), colr = new Float32Array(flecks.length * 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -373,11 +401,17 @@ export function buildCreekFoam({ perRiffle = 150, mouth = 260 } = {}) {
   const mat = new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, vertexColors: true, fog: true });   // 3 render px: the look bible's biggest fleck
   const pts = new THREE.Points(geo, mat); pts.name = 'creek-foam'; pts.frustumCulled = false;
   // posterised fade: foam white -> pale ripple line -> the water itself (3 bands, no smooth gradient)
-  const bands = { 0: ['#e0dcd0', '#b8bca8', '#7f8670'], 1: ['#e0dcd0', '#b8bca8', '#8a8a78'] };
+  const bands = { 0: ['#e0dcd0', '#b8bca8', '#7f8670'], 1: ['#e0dcd0', '#b8bca8', '#8a8a78'], 2: ['#b8bca8', '#8a8a78', '#7f8670'] };
   const cols = Object.fromEntries(Object.entries(bands).map(([k, v]) => [k, v.map((h) => new THREE.Color(h))]));
   const place = (t) => {
     flecks.forEach((f, k) => {
       const life = (f.phase + t * f.speed / f.len) % 1, s = f.s0 + life * f.len;
+      if (f.kind === 2) {   // seam: along the fan's edge, bowing outward as the current spreads and slows
+        const m = C.mouthAt, u = s, w = WATER.fan.half0 + u * WATER.fan.spread * 0.8, v = f.v * w + f.j + Math.sin(u * 0.35 + t * 0.4 + f.v) * 0.5;
+        pos[k * 3] = m.x + m.dx * u - m.dz * v; pos[k * 3 + 1] = WATER.lakeLevel + 0.02; pos[k * 3 + 2] = m.z + m.dz * u + m.dx * v;
+        const c = cols[2][Math.min(2, Math.floor(life * 3.4))]; colr[k * 3] = c.r; colr[k * 3 + 1] = c.g; colr[k * 3 + 2] = c.b;
+        return;
+      }
       const fr = creekFrame(Math.min(s, C.len - 0.01)), past = Math.max(0, s - C.len);
       let x = fr.x + fr.dx * past, z = fr.z + fr.dz * past, y, half;
       if (f.kind === 0) {
@@ -401,4 +435,23 @@ export function buildCreekFoam({ perRiffle = 150, mouth = 260 } = {}) {
   foamSets.push(place);
   pts.userData.flecks = flecks.length;
   return pts;
+}
+
+/** #385 Gravel on the mouth's fan: small pebbles over the delta's bars and the fan's wet margins (pink-grey granite
+ *  and pale gravel; under the lake sheet the fan reads through its sandy shallow band instead). */
+export function buildMouthGravel(groundAt, rand) {
+  const m = C.mouthAt, g = new THREE.Group(); g.name = 'creek-mouth-gravel';
+  const mats = ['#8a88a8', '#a09098', '#c8a888', ramp('rock', 4), ramp('rock', 3)].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true }));
+  const geo = new THREE.DodecahedronGeometry(1, 0), dummy = new THREE.Object3D(), sets = mats.map(() => []);
+  for (let k = 0; k < 1400; k++) {
+    const u = -16 + rand() * 24, w = WATER.fan.half0 + Math.max(0, u) * WATER.fan.spread + (u < 0 ? u * 0.12 : 0), v = (rand() * 2 - 1) * (w + 2);
+    const x = m.x + m.dx * u - m.dz * v, z = m.z + m.dz * u + m.dx * v, y = groundAt(x, z);
+    if (y < WATER.lakeLevel - 0.06 || y > WATER.lakeLevel + 0.5) continue;   // on the bars and the wet margins, not out under the lake
+    const r = 0.04 + rand() * rand() * 0.12;
+    dummy.position.set(x, y + r * 0.1, z); dummy.scale.set(r * (1 + rand() * 0.5), r * 0.45, r * (1 + rand() * 0.4)); dummy.rotation.set(0, rand() * 6.3, 0); dummy.updateMatrix();
+    sets[Math.floor(rand() * mats.length)].push(dummy.matrix.clone());
+  }
+  sets.forEach((ms, i) => { if (!ms.length) return; const im = new THREE.InstancedMesh(geo, mats[i], ms.length); ms.forEach((mm, k) => im.setMatrixAt(k, mm)); im.receiveShadow = true; g.add(im); });
+  g.userData.count = sets.reduce((a, b) => a + b.length, 0);
+  return g;
 }

@@ -48,6 +48,28 @@ test('#385 canteen refill spots: wading water at a riffle, in a pool, mid-run an
   assert.ok(lake && lake.kind === 'lake', 'shallow lake water by the shore');
 });
 
+test('#385 the mouth: a gravel fan shoals the lake in front of it, never above the water, no gaps at the shoreline', async () => {
+  const { lakeSD, lakeBed } = await import('../src/maps/oroWater.js');
+  const M = creekInfo().mouthAt;
+  assert.ok(M, 'mouth recorded');
+  let raised = 0, n = 0;
+  for (let u = 3; u <= 15; u += 3) {
+    const x = M.x + M.dx * u, z = M.z + M.dz * u, sd = lakeSD(x, z);
+    if (sd >= 0) continue;
+    const g = oroHeight(x, z); n++;
+    assert.ok(g < WATER.lakeLevel - 0.08, `fan breaks the surface ${u} m out (${g.toFixed(2)})`);
+    if (g > lakeBed(sd) + 0.05) raised++;
+  }
+  assert.ok(n >= 3 && raised >= 3, `fan shoal raised ${raised}/${n}`);
+  const holes = [];
+  for (let a = -22; a <= 22; a += 2) for (let b = -22; b <= 22; b += 2) {
+    const x = M.x + a, z = M.z + b, g = oroHeight(x, z);
+    if (g < WATER.lakeLevel - 0.03 && !oroWaterAt(x, z) && lakeSD(x, z) < 6) holes.push([Math.round(x), Math.round(z)]);
+  }
+  assert.equal(holes.length, 0, `ground under the water line with no water drawn at ${JSON.stringify(holes.slice(0, 5))}`);
+});
+
+// last: it lays a test course over the real creek
 test('#385 no pool where a trail or game path crosses; a ford stays shallow', () => {
   const C = creekInfo();
   for (const ps of C.pools) {
