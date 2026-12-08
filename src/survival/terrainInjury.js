@@ -3,10 +3,13 @@
 // injury submitted to S08 Health (the one damage path), never a bleeding wound. You can't sprint on
 // rough ground, but trying to (Shift held) while moving over a steep slope is the main risk; plain
 // walking is a small one. One injury at most every `cooldown` seconds.
+// #375 Rules you can trust: only real sprinting counts as hurrying (Shift held while stamina or a limp won't let you
+// sprint does not), and walking or crouch-walking never turns an ankle, however steep. A sprain comes only from
+// sprinting over steep ground (the warning first, then the scripted first sprain, then a random chance), jumping
+// down onto steep ground, or landing from a fall that is too high.
 export const TERRAIN_INJURY = {
   steep: 0.35,          // slope (rise over run) above which running is risky
-  ratePerSecond: 0.22,  // chance per second at a slope of 2 × steep while hurrying (Shift held)
-  walkFactor: 0.15,     // walking carefully: a fraction of that
+  ratePerSecond: 0.22,  // chance per second at a slope of 2 × steep while sprinting (#375 walking: never)
   damage: 6,
   cooldown: 25,
   firstAfter: 1.5,      // #337 the first one is scripted: after the warning, this many seconds more of hurrying on steep ground
@@ -35,27 +38,27 @@ export class TerrainInjury {
     this.warned = false;
     this.scripted = true;   // #337 until the first sprain: a warning, then a certain one if you keep rushing
     this.rushFor = 0;       // seconds of hurrying on steep ground since the warning
+    this.risk = 'none';     // #375 for the gym readout: none | none (walking) | none (crouched) | warning | at risk
   }
 
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
     const p = this.player;
     const moving = Math.hypot(p.velocity?.x ?? 0, p.velocity?.z ?? 0) > 1;
-    if (!moving || this.cooldown > 0) { this.rushFor = 0; return null; }
-    const s = this.slopeAt(p.position.x, p.position.z);
-    if (s < TERRAIN_INJURY.steep) { this.rushFor = 0; return null; }
-    const hurrying = p.sprinting || !!p.input?.down?.('ShiftLeft', 'ShiftRight');
+    const s = moving ? this.slopeAt(p.position.x, p.position.z) : 0;
+    const hurrying = !!p.sprinting && !p.crouching;   // #375 only a real sprint; crouch-walking is always safe
+    this.risk = !moving || s < TERRAIN_INJURY.steep ? 'none' : !hurrying ? (p.crouching ? 'none (crouched)' : 'none (walking)') : this.scripted ? 'warning' : 'at risk';
+    if (!moving || this.cooldown > 0 || s < TERRAIN_INJURY.steep || !hurrying) { this.rushFor = 0; return null; }
     if (this.scripted) {
-      // #337 The first one is certain: the warning the first time you rush steep ground (or first walk onto it), then
-      // a light sprain if you keep rushing for firstAfter seconds. Slowing to a walk cancels the countdown.
-      if (!this.warned) { this.warned = true; this.notify(ANKLE_WARNING); if (!hurrying) return null; }
-      if (!hurrying) { this.rushFor = 0; return null; }
+      // #337 The first one is certain: the warning the first time you sprint on steep ground, then a light sprain if
+      // you keep sprinting for firstAfter seconds. Slowing to a walk cancels the countdown.
+      if (!this.warned) { this.warned = true; this.notify(ANKLE_WARNING); }
       this.rushFor += dt;
       if (this.rushFor < TERRAIN_INJURY.firstAfter) return null;
       this.scripted = false; this.rushFor = 0;
       return this.sprain('You turned your ankle');
     }
-    const chance = TERRAIN_INJURY.ratePerSecond * (hurrying ? 1 : TERRAIN_INJURY.walkFactor) * Math.min(2, s / TERRAIN_INJURY.steep - 0.5) * dt;
+    const chance = TERRAIN_INJURY.ratePerSecond * Math.min(2, s / TERRAIN_INJURY.steep - 0.5) * dt;
     if (this.rand() >= chance) return null;
     return this.sprain('You turned your ankle on the slope');
   }

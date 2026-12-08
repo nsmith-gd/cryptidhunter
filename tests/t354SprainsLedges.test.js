@@ -109,3 +109,13 @@ test('#354 a tap of C (crouch) at the edge does not start a climb-down', () => {
   keys.add('KeyC'); run(LEDGE.hold * 0.5); keys.delete('KeyC'); run(0.5);
   assert.equal(ledge.count, 0);
 });
+
+test('#375 a sprained ankle cannot jump (Space says so) and the limp settles after ~4 s', () => {
+  const { p, keys } = rig(); p.sprained = true; const said = []; p.onJumpBlocked = (m) => said.push(m);
+  keys.add('Space'); p.update(DT); keys.delete('Space'); p.update(DT);
+  assert.equal(p.jumped, false); assert.ok(p.jumpSprained > 0); assert.deepEqual(said, ["Ankle sprained: can't jump"]);
+  keys.add('KeyW');
+  const sway = (s) => { let lo = 0, hi = 0; for (let i = 0; i < s / DT; i++) { p.update(DT); lo = Math.min(lo, p.camera.rotation.z); hi = Math.max(hi, p.camera.rotation.z); } return hi - lo; };
+  const early = sway(3), _ = sway(3), late = sway(3);
+  assert.ok(late < early * 0.5 && late > 0.01, `sway early ${early.toFixed(3)} late ${late.toFixed(3)}`);
+});
