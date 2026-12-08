@@ -71,5 +71,5 @@ test('the trail stays walkable: nothing on the tread but walkable step stones, t
   }
   assert.ok(checked > 1500, `${checked} points along the trails`);
   assert.equal(blocked, 0, `${blocked} points on the trail's line blocked by something you can't step onto`);
-  assert.equal(ORO_TREAD, 2.2, 'the tread is the old 2.2 m trail-dirt band; edging and verges are drawn outside it, not built');
+  assert.ok(ORO_TREAD < 0.5, 'the tread is the trail\'s own width (#379); edging and verges are drawn outside it, not built');
 });

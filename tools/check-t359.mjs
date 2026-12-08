@@ -129,8 +129,11 @@ if (only.includes('E')) {
     const t = __game.map.trails[0], end = t.findIndex((p) => p.x === 40 && p.z === -110);
     // on along the trail to where the north ridge game path crosses it, then that path west to the meadow (the trail's
     // rock walls are left at its openings, and the game paths are kept open)
-    const cross = __game.map.gamePaths.crossings(t)[2];
-    return [...t.slice(1, end + 1), { x: cross.x, z: cross.z }, { x: 30, z: -132 }, { x: 5, z: -152 }, { x: -20, z: -166 }];
+    // #379 the paths wander now: follow the game path's own line from the crossing to the meadow, every 4 m
+    const gp = __game.map.gamePaths, cross = gp.crossings(t)[2], m = gp.nearest(-20, -166), d = gp.delta(cross.s, m.s), path = [];
+    for (let k = 4; k < Math.abs(d); k += 4) { const q = gp.at(cross.s + Math.sign(d) * k); path.push({ x: q.x, z: q.z }); }
+    const trail = t.slice(1, end + 1).filter((p, i, a) => i % 2 === 0 || i === a.length - 1);
+    return [...trail, { x: cross.x, z: cross.z }, ...path, { x: -20, z: -166 }];
   });
   // The walk is about the ground: the Gouger is sent off to the far corner, and a hunt ending is caught (not restarted).
   await page.evaluate(() => { const g = __game; g.gymGouger?.at(330, 330); window.__ended = [];
