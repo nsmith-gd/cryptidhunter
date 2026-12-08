@@ -55,3 +55,9 @@ test('#355 starting a climb empties both hands; nothing comes back on its own', 
   h.toggle('camera'); h.climbing(true); assert.ok(h.empty, 'every new climb stows again');
   h.toggle('camera'); h.climbing(true); assert.equal(h.right, 'camera', 'mid-climb (not a new start) leaves it');
 });
+
+test('#376 keys follow the hands: 1 = left (flashlight), 2 = right (camera)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/gear/loadout.js', import.meta.url), 'utf8');
+  assert.match(src, /\{ Digit1: 'flashlight', Digit2: 'camera' \}/);
+  assert.match(src, /1 · Left: Flashlight/); assert.match(src, /2 · Right: Camera/);
+});
