@@ -41,7 +41,7 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
   // #386 Under: the scene's own fog (same kind, so nothing recompiles) and the sky turn green-brown murk, darker at
   // night (scaled by the land fog's brightness); the land values come back the frame the camera surfaces.
   let saved = null;
-  const murkCol = new THREE.Color(), base = new THREE.Color(UNDER_VIEW.color);
+  const murkCol = new THREE.Color(), murkBg = new THREE.Color(), base = new THREE.Color(UNDER_VIEW.color);
   const murk = (on) => {
     const f = scene?.fog;
     if (on && !saved) saved = { fog: f && { color: f.color.clone(), near: f.near, far: f.far, density: f.density }, bg: scene?.background?.isColor ? scene.background.clone() : scene?.background ?? null };
@@ -55,7 +55,7 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
     const land = saved.fog?.color ?? base, lum = 0.3 * land.r + 0.59 * land.g + 0.11 * land.b;
     murkCol.copy(base).multiplyScalar(Math.max(0.35, Math.min(1, lum * 2.2)));
     if (f) { f.color.copy(murkCol); if (f.isFogExp2) f.density = UNDER_VIEW.density; else { f.near = UNDER_VIEW.near; f.far = UNDER_VIEW.far; } }
-    if (scene) scene.background = murkCol;
+    if (scene) scene.background = murkBg.copy(murkCol).multiplyScalar(0.7);   // the sky through the murk: a step darker (it isn't tone-mapped)
   };
   const hud = typeof document !== 'undefined' ? new WaterHud() : null;
 

@@ -686,13 +686,16 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       if (deep(p.x, p.z) < 0.5) continue;
       kit.add(`boulder:${Math.floor(lr() * 2)}`, p.x, heightAt(p.x, p.z) - 0.3, p.z, lr() * 6.283, 0.5 + lr() * 0.5); n++;
     }
-    for (let i = 0, n = 0; i < 600 && n < 70; i++) {   // the shallows: river stones, cobbles and dark mussel shells
-      const p = bed(0.4 + lr() * 4), dd = deep(p.x, p.z);
-      if (dd < 0.05 || dd > 1.2) continue;
-      const r = lr();
-      if (r < 0.4) kit.add(`cobble:${Math.floor(lr() * 3)}`, p.x, heightAt(p.x, p.z) - 0.04, p.z, lr() * 6.283, 0.5 + lr() * 0.6);
-      else if (r < 0.65) kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, p.x, heightAt(p.x, p.z) - 0.02, p.z, lr() * 6.283, 0.5 + lr() * 0.7);
-      else kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, p.x, heightAt(p.x, p.z) - 0.01, p.z, lr() * 6.283, [0.22, 0.1, 0.12], { x: 0.5, z: 0 }, new THREE.Color(0.28, 0.26, 0.34));   // a mussel, on its edge
+    for (let i = 0, n = 0; i < 400 && n < 26; i++) {   // the shallows: patches of river stones, cobbles and dark mussel shells
+      const p = bed(0.6 + lr() * 4);
+      if (deep(p.x, p.z) < 0.1 || deep(p.x, p.z) > 1.2) continue;
+      for (let k = 0, m = 4 + Math.floor(lr() * 5); k < m; k++) {
+        const x = p.x + (lr() - 0.5) * 2.2, z = p.z + (lr() - 0.5) * 2.2, dd = deep(x, z), y = heightAt(x, z), r = lr();
+        if (dd < 0.05) continue;
+        if (r < 0.3) kit.add(`cobble:${Math.floor(lr() * 3)}`, x, y - 0.04, z, lr() * 6.283, 0.5 + lr() * 0.6);
+        else if (r < 0.55) kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, x, y - 0.02, z, lr() * 6.283, 0.5 + lr() * 0.7);
+        else kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, x, y - 0.01, z, lr() * 6.283, [0.22, 0.1, 0.12], { x: 0.5, z: 0 }, new THREE.Color(0.28, 0.26, 0.34));   // a mussel, on its edge
+      }
       n++;
     }
   }

@@ -163,7 +163,8 @@ float wCells(vec2 p, float t) {
 }`;
 
 function waterMaterial(kind, extra) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: kind === 'creek' ? 0.7 : 0.42, metalness: 0, transparent: kind === 'creek', opacity: kind === 'creek' ? 0.92 : 1 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: kind === 'creek' ? 0.7 : 0.42, metalness: 0, transparent: true, opacity: kind === 'creek' ? 0.92 : 1,
+    side: kind === 'lake' ? THREE.DoubleSide : THREE.FrontSide });   // #386 the lake: see into the shallows, and its underside is the ceiling when you dive
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni, extra.uniforms);
     sh.vertexShader = sh.vertexShader
@@ -203,7 +204,8 @@ export function buildLakeMesh(groundAt) {
       // the shoreline foam / wet band: a broken white rim where it's only a few cm deep
       float rim = step(dep, 0.09 + 0.05 * sin(vWPos.x * 1.7 + uTime * 1.3) * sin(vWPos.z * 1.3));
       c = mix(c, uFoam, rim * step(0.35, fract(sin(dot(tx, vec2(12.9, 78.2))) * 437.5)));
-      diffuseColor.rgb = c;`,
+      diffuseColor.rgb = c;
+      diffuseColor.a = mix(0.5, 1.0, smoothstep(0.15, 1.8, dep));   // #386 the shallows show the bed through them`,
     // gentle ripples: two slow wave sets, quantised so the sun glint breaks into small hard sparkles
     fNormal: `
       vec2 rp = floor(vWPos.xz * 4.0) / 4.0;
@@ -249,7 +251,8 @@ export function buildCreekMesh() {
       // riffles: broken white water where the bed drops
       float foam = step(0.9 - 0.12 * vRiff, fract(sin(dot(floor(vec2(s * 1.5, q.y * 2.0)), vec2(12.9, 78.2))) * 437.5)) * step(0.3, vRiff) * step(abs(vFlow.y), 1.1);
       c = mix(c, uFoam, foam * 0.8);
-      diffuseColor.rgb = c;`,
+      diffuseColor.rgb = c;
+      diffuseColor.a = mix(0.5, 1.0, smoothstep(0.15, 1.8, dep));   // #386 the shallows show the bed through them`,
     fNormal: `
       float fw = sin((floor(vFlow.x * 4.0) / 4.0 - uTime * 1.4) * 2.1 + vFlow.y * 1.3);
       vec3 fn = normalize(vec3(0.12 * fw, 1.0, 0.08 * fw));

@@ -25,12 +25,12 @@ await page.addInitScript(() => {
 await page.goto(`http://localhost:${port}/gyms/oro-medonte.html?look=shore`);
 await page.waitForFunction(() => window.__game?.gymTeleport, null, { timeout: 120000 }).catch((e) => { console.log("PAGE ERRORS", JSON.stringify(errors)); throw e; });
 await page.waitForTimeout(1500); await page.mouse.click(150, 450); await page.waitForTimeout(500);
-for (const shot of ['shoreUnder', 'overlookUnder', 'shallowsDown']) {
+for (const shot of ['overlookUnder', 'shoreUnder', 'overlookUnder', 'shallowsDown']) {
   const info = await page.evaluate((shot) => {
     const g = __game, m = g.map, el = document.getElementById('oro-gym'); if (el) el.style.display = 'none';
-    const lake = m.lake, from = shot === 'overlookUnder' ? (m.overlook ?? lake) : { x: 190, z: 14 };
+    const lake = m.lake, from = shot === 'overlookUnder' ? (m.overlook ?? lake) : { x: 186, z: 24 };
     // walk from the start toward the lake centre until the water is deep enough
-    const want = shot === 'shallowsDown' ? 0.45 : 1.05, dx = lake.x - from.x, dz = lake.z - from.z, L = Math.hypot(dx, dz);
+    const want = shot === 'shallowsDown' ? 0.55 : 1.08, dx = lake.x - from.x, dz = lake.z - from.z, L = Math.hypot(dx, dz);
     let p = null;
     for (let t = 0; t < L; t += 0.25) { const x = from.x + dx / L * t, z = from.z + dz / L * t, w = m.waterAt(x, z); if (w && w.kind === 'lake' && w.depth >= want) { p = { x, z, w }; break; } }
     const gy = m.heightAt(p.x, p.z);
@@ -38,12 +38,11 @@ for (const shot of ['shoreUnder', 'overlookUnder', 'shallowsDown']) {
     g.gymTeleport('probe'); g.loadout?.hands?.stowAll?.('capture');
     g.player.eyeOverride = shot === 'shallowsDown' ? null : p.w.surface - 0.25 - gy;
     if (g.player.eyeOverride != null) g.player.eyeHeight = g.player.eyeOverride;
-    for (let i = 0; i < 20; i++) g.sim.step();
+    for (let i = 0; i < 60; i++) { if (shot !== 'shallowsDown') g.player.eyeOverride = g.player.eyeHeight = p.w.surface - 0.25 - gy; g.sim.step(); }
     g.player.pitch = shot === 'shallowsDown' ? -0.75 : -0.08;
     g.sim.frame(0);
     return { x: p.x.toFixed(1), z: p.z.toFixed(1), depth: p.w.depth.toFixed(2), cam: g.camera.position.y.toFixed(2), surface: p.w.surface, mode: g.lake?.aquatic.mode };
   }, shot);
-  await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/${tag}-${shot}.png` });
   console.log('saved', tag, shot, JSON.stringify(info));
 }
