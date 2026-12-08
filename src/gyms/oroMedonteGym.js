@@ -18,7 +18,8 @@
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
-import { SLOPE, JUMP } from '../player.js';
+import { SLOPE, JUMP, PLAYER } from '../player.js';
+import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
@@ -370,7 +371,12 @@ const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300
 #oro-gym .hint { color: #c8c4e8; font-size: 11px; }`;
 document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 const panel = Object.assign(document.createElement('div'), { id: 'oro-gym' });
+// #377 sprint room: 'Sprint drain' scales the flat-ground sprint cost (0.625 = a bar lasts 1.6× the old 6 s); 'Fatigue while
+// draining' is how many times the walking rate fatigue builds at while stamina is draining (sprint, uphill, wading).
+const sprintLasts = { get v() { return 1 / PLAYER.sprintDrainMul; }, set v(x) { PLAYER.sprintDrainMul = 1 / x; } };
 const SLIDERS = [
+  ['Sprint bar lasts (× the old 6 s)', sprintLasts, 'v', 0.5, 3, 0.05],
+  ['Fatigue while draining (× walking)', FATIGUE, 'drainMul', 1, 6, 0.1],
   ['Uphill drain (stamina/s per grade)', SLOPE, 'uphillDrain', 0, 0.5, 0.01],
   ['Min slope speed', SLOPE, 'minSpeed', 0.2, 1, 0.01],
   ['Thirst drain (per s)', HYDRATION, 'baseDrain', 0, 0.5, 0.005],
@@ -429,7 +435,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
-<h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
+<h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
@@ -569,7 +575,8 @@ function readouts() {
   const rows = [
     ['Grade', `${gr.toFixed(2)} ${dir}${gr > SLOPE.minGrade ? ' · costs stamina' : ''}`],
     ['Speed factor', `${(player.speedFactor * player.slopeFactor).toFixed(2)} (ground ${player.speedFactor.toFixed(2)} × slope ${player.slopeFactor.toFixed(2)})`],
-    ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''}`],
+    ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''} · flat sprint ${(1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul * (player.loadFactor ?? 1))).toFixed(1)} s/bar`],
+    ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band}`],
     ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
     ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],

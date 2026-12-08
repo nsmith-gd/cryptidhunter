@@ -9,7 +9,18 @@ test('fatigue builds while awake, faster when sprinting', () => {
   const sprint = new Fatigue({ player: player({ sprinting: true, velocity: { x: 6, z: 0 } }), start: 20 });
   for (let i = 0; i < 600; i++) { idle.update(0.1); sprint.update(0.1); }     // one minute
   assert.ok(Math.abs(idle.value - (20 + FATIGUE.awake * 60)) < 1e-6);
-  assert.ok(sprint.value > idle.value + 10);
+  assert.ok(sprint.value > idle.value + 2);
+});
+
+test('#377 while stamina is draining, fatigue builds drainMul (2) × the walking rate, pack included', () => {
+  for (const loadFactor of [1, 1.46]) {
+    const walk = new Fatigue({ player: player({ loadFactor, velocity: { x: 1.5, z: 0 } }), start: 20 });
+    const drain = new Fatigue({ player: player({ loadFactor, velocity: { x: 1.5, z: 0 }, staminaDraining: 'uphill' }), start: 20 });
+    for (let i = 0; i < 600; i++) { walk.update(0.1); drain.update(0.1); }
+    const ratio = (drain.value - 20) / (walk.value - 20);
+    assert.ok(Math.abs(ratio - FATIGUE.drainMul) < 1e-6, `ratio ${ratio}`);
+    assert.ok(Math.abs(drain.rate - walk.rate * 2) < 1e-9);
+  }
 });
 
 test('no stamina penalty while comfortable; the cap never goes below the 0.50 floor', () => {
