@@ -136,8 +136,8 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     }
     // Edge rocks along both sides. #379 clear of the narrow tread's line, and of any bend that brings the trail back past one.
     for (const side of [-1, 1]) for (let s0 = 2; s0 < len - 1; s0 += R(...cfg.edgeEvery)) {
-      const p = pointAtArc(trail, s0), o = hwAt(s0) + 0.6 + R(-0.1, 0.25), x = p.x - p.dz * o * side, z = p.z + p.dx * o * side;
-      if (keepOut(x, z, 0.5) || trails.some((t, k) => distToPolyline(x, z, t) < hwAt(s0) + (k === ti ? 0.45 : 0.6))) continue;
+      const p = pointAtArc(trail, s0), o = hwAt(s0) + 0.85 + R(0, 0.3), x = p.x - p.dz * o * side, z = p.z + p.dx * o * side;
+      if (keepOut(x, z, 0.5) || trails.some((t, k) => distToPolyline(x, z, t) < hwAt(s0) + (k === ti ? 0.8 : 0.9))) continue;
       rock(`edgeRock:${Math.floor(rand() * 3)}`, x, z, undefined, R(0.9, 1.7), { dy: -0.04 }); stats.edge++;
     }
 
