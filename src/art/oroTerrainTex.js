@@ -1,0 +1,156 @@
+import { pixelTexture } from './pixelTex.js';
+import { GRANITE, MOSS, LITTER } from './saguenayTex.js';
+
+// #362 Oro-Medonte ground: small tiling pixel textures, painted in code, for the terrain splat (oroTerrainMaterial).
+// Each is 64 x 64 texels and tiles every 2 m: the world-surface density of the look bible and #329 (32 texels a metre).
+// Each uses one hue-shifted ramp in 4-5 posterised bands (shadows lean violet, lights warm), blocky 2-6 texel wear and
+// one or two focal details, nearest-filtered (pixelTexture). The level is an afternoon, so values are daylight values;
+// the grade and lights do the rest.
+//   litter   red-brown leaves and pine needles over umber, the woods floor
+//   sod      meadow sod: grass blades over dark soil, a few straw tips
+//   granite  bare Shield granite: grain, a joint crack, lichen spots
+//   mud      shore mud: wet umber, puddle glints, reed bits
+//   sand     shore sand: pale warm grains, pebbles, a shell bit
+//   tread    worn trail tread: packed pale dirt, scuffs, a few small stones
+
+export const TERRAIN_TEX = { size: 64, metres: 2 };
+export const SOD = ['#1e2216', '#2f3a1c', '#4a5a26', '#6a7a30', '#8a8a40', '#c8a868'];
+export const MUD = ['#1c1418', '#2c1e1c', '#3e2a22', '#56392a', '#6e4e36', '#8a8a78'];
+export const SAND = ['#4a3a30', '#7a6450', '#a08868', '#c0a880', '#d8c49c', '#e0dcd0'];
+export const TREAD = ['#2a1e1c', '#4a3428', '#6a4a32', '#8a6a48', '#a88a62', '#c8a888'];
+
+const S = TERRAIN_TEX.size;
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+
+/** Base field: a smooth, tiling value pattern (sums of whole-period sines) posterised to the ramp's bands, with a
+ *  4x4 Bayer dither at each band edge (one texel wide). bands: indices into ramp, darkest first. */
+function bandField(px, ramp, bands, ph, amp = 1) {
+  const T = (2 * Math.PI) / S;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const n = (Math.sin(x * T * 2 + ph) * 0.5 + Math.sin(y * T * 3 + ph * 1.7) * 0.4 + Math.sin((x + y) * T * 5 + ph * 2.3) * 0.3
+      + Math.sin((x - 2 * y) * T * 7 + ph) * 0.2) * amp;
+    const t = Math.max(0, Math.min(0.999, 0.5 + n * 0.38)) * bands.length;
+    const i = Math.floor(t), f = t - i;
+    const dith = f > 0.75 && BAYER[y & 3][x & 3] / 16 < (f - 0.75) * 4 ? 1 : 0;
+    px(x, y, ramp[bands[Math.min(bands.length - 1, i + dith)]]);
+  }
+}
+/** Blocky wear: n patches of 2-6 texels in colour col. */
+function patches(px, r, n, col, min = 2, max = 6) {
+  for (let i = 0; i < n; i++) {
+    const x0 = Math.floor(r() * S), y0 = Math.floor(r() * S), w = min + Math.floor(r() * (max - min + 1)), h = min + Math.floor(r() * (max - min + 1));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x + y) % 5 !== 4 || r() < 0.5) px(x0 + x, y0 + y, col);
+  }
+}
+
+export function terrainLitterTexture() {
+  return pixelTexture('oroLitter', S, S, (g, px, r) => {
+    bandField(px, LITTER, [0, 1, 1, 2], 0.4);
+    patches(px, r, 10, '#2c1c1c', 2, 5);                    // damp dark hollows
+    for (let i = 0; i < 230; i++) {                          // leaves: 3-texel ovals, lit top, dark edge under
+      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), c = 2 + Math.floor(r() * r() * 4), amber = r() < 0.025;
+      const col = amber ? LITTER[6] : LITTER[c];
+      for (let x = -1; x <= 1; x++) px(cx + x, cy, col);
+      px(cx, cy - 1, amber ? LITTER[5] : LITTER[Math.min(5, c + 1)]);
+      px(cx + (r() < 0.5 ? 2 : -2), cy, col);
+      px(cx, cy + 1, LITTER[0]);
+    }
+    for (let i = 0; i < 26; i++) {                           // pine needles: 4-6 texel strokes, lit tip
+      let x = Math.floor(r() * S), y = Math.floor(r() * S); const dx = r() < 0.5 ? 1 : -1, dy = r() < 0.5 ? 1 : 0, n = 4 + Math.floor(r() * 3);
+      for (let k = 0; k < n; k++) { px(x, y, k === n - 1 ? '#a07a48' : '#6a4a28'); x += dx; y += dy && k % 2 ? 1 : 0; }
+    }
+    for (let t = 0; t < 2; t++) {                            // a twig each way, the focal detail
+      let x = Math.floor(r() * S), y = Math.floor(r() * S); const dx = t ? 1 : -1;
+      for (let k = 0; k < 11; k++) { px(x, y, '#1f1a1c'); px(x, y - 1, '#584434'); x += dx; if (r() < 0.3) y += 1; }
+    }
+    for (let i = 0; i < 4; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, MOSS[3]); px(x + 1, y, MOSS[2]); px(x, y + 1, MOSS[2]); }   // moss tufts
+  }, { seed: 3621 });
+}
+
+export function terrainSodTexture() {
+  return pixelTexture('oroSod', S, S, (g, px, r) => {
+    bandField(px, SOD, [1, 2, 2, 3], 1.3);
+    patches(px, r, 8, SOD[0], 2, 4);                         // soil showing between clumps
+    for (let i = 0; i < 420; i++) {                          // blades: 1 x 2-4 texels, lit tips
+      const x = Math.floor(r() * S), y = Math.floor(r() * S), h = 2 + Math.floor(r() * 3), c = r() < 0.5 ? 3 : 2;
+      for (let k = 0; k < h; k++) px(x, y - k, k === h - 1 ? SOD[Math.min(4, c + 1)] : SOD[c]);
+      px(x, y + 1, SOD[0]);
+    }
+    for (let i = 0; i < 30; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, SOD[5]); px(x, y + 1, '#8a6010'); }   // straw tips
+    for (let i = 0; i < 3; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, '#e0dcd0'); px(x + 1, y, '#c89a20'); }   // a clover flower or two
+  }, { seed: 3622 });
+}
+
+export function terrainGraniteTexture() {
+  return pixelTexture('oroGranite', S, S, (g, px, r) => {
+    bandField(px, GRANITE, [2, 3, 3, 4], 2.1, 0.8);
+    for (let i = 0; i < 380; i++) px(Math.floor(r() * S), Math.floor(r() * S), r() < 0.55 ? GRANITE[1] : GRANITE[5]);   // grain
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * S), Math.floor(r() * S), '#c8a888');   // feldspar glints, warm
+    let x = 10 + Math.floor(r() * 40), y = 0;                // a joint crack, top to bottom: the focal detail
+    for (; y < S; y++) { px(x, y, GRANITE[0]); px(x + 1, y, GRANITE[5]); if (r() < 0.3) x += r() < 0.5 ? -1 : 1; }
+    patches(px, r, 6, GRANITE[2], 2, 5);                     // weathered patches
+    for (let i = 0; i < 5; i++) {                            // lichen rosettes
+      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), col = i % 2 ? '#8a8a40' : '#b0a8e0';
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) px(cx + dx, cy + dy, col);
+    }
+  }, { seed: 3623 });
+}
+
+export function terrainMudTexture() {
+  return pixelTexture('oroMud', S, S, (g, px, r) => {
+    bandField(px, MUD, [1, 2, 2, 3], 0.9);
+    patches(px, r, 14, MUD[1], 3, 6);                        // wet dark smears
+    for (let i = 0; i < 4; i++) {                            // shallow puddles: a dark pool with a 1-texel sky glint
+      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), w = 4 + Math.floor(r() * 4);
+      for (let x = 0; x < w; x++) for (let y = 0; y < 2; y++) px(cx + x, cy + y, MUD[0]);
+      px(cx + 1, cy, MUD[5]); px(cx + 2, cy, MUD[5]);
+    }
+    for (let i = 0; i < 14; i++) {                           // reed bits and grass washed up
+      let x = Math.floor(r() * S), y = Math.floor(r() * S);
+      for (let k = 0; k < 4; k++) { px(x, y, k ? '#8a6010' : '#c8a868'); x++; if (r() < 0.4) y++; }
+    }
+    for (let i = 0; i < 60; i++) px(Math.floor(r() * S), Math.floor(r() * S), MUD[4]);   // silt
+  }, { seed: 3624 });
+}
+
+export function terrainSandTexture() {
+  return pixelTexture('oroSand', S, S, (g, px, r) => {
+    bandField(px, SAND, [2, 3, 3, 4], 3.3, 0.7);
+    for (let i = 0; i < 520; i++) px(Math.floor(r() * S), Math.floor(r() * S), SAND[r() < 0.5 ? 2 : 4]);   // grains
+    for (let i = 0; i < 16; i++) {                           // pebbles: 2x2 granite, lit top-left
+      const x = Math.floor(r() * S), y = Math.floor(r() * S);
+      px(x, y, GRANITE[5]); px(x + 1, y, GRANITE[4]); px(x, y + 1, GRANITE[3]); px(x + 1, y + 1, GRANITE[2]); px(x + 1, y + 2, SAND[1]);
+    }
+    for (let i = 0; i < 3; i++) {                            // ripple lines left by the water
+      const y0 = Math.floor(r() * S);
+      for (let x = 0; x < S; x++) if ((x + i * 7) % 9 < 6) px(x, y0 + Math.round(Math.sin(x / 6 + i) * 1.5), SAND[1]);
+    }
+    const sx = Math.floor(r() * S), sy = Math.floor(r() * S);   // a broken shell, the focal detail
+    for (const [dx, dy] of [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [1, 2]]) px(sx + dx, sy + dy, '#e0dcd0');
+    px(sx + 2, sy + 1, SAND[0]);
+  }, { seed: 3625 });
+}
+
+export function terrainTreadTexture() {
+  return pixelTexture('oroTread', S, S, (g, px, r) => {
+    bandField(px, TREAD, [2, 3, 3, 4], 4.1, 0.8);
+    patches(px, r, 18, TREAD[2], 2, 6);                      // scuffed, packed patches
+    for (let i = 0; i < 6; i++) {                            // boot-worn ruts along the trail (the v axis)
+      const x = Math.floor(r() * S), y0 = Math.floor(r() * S), n = 6 + Math.floor(r() * 10);
+      for (let k = 0; k < n; k++) { px(x, y0 + k, TREAD[1]); px(x + 1, y0 + k, TREAD[3]); }
+    }
+    for (let i = 0; i < 18; i++) {                           // small stones in the tread
+      const x = Math.floor(r() * S), y = Math.floor(r() * S);
+      px(x, y, GRANITE[5]); px(x + 1, y, GRANITE[4]); px(x, y + 1, TREAD[0]); px(x + 1, y + 1, TREAD[0]);
+    }
+    for (let i = 0; i < 70; i++) px(Math.floor(r() * S), Math.floor(r() * S), TREAD[5]);   // dry dust grains
+    let x = Math.floor(r() * S), y = Math.floor(r() * S);   // a root crossing, the focal detail
+    for (let k = 0; k < 14; k++) { px(x, y, '#3a2814'); px(x, y - 1, '#a07a48'); x++; if (r() < 0.35) y += r() < 0.5 ? 1 : -1; }
+  }, { seed: 3626 });
+}
+
+/** The six ground textures in splat order (0 litter, 1 sod, 2 granite, 3 mud, 4 sand, 5 tread). */
+export const TERRAIN_NAMES = ['litter', 'sod', 'granite', 'mud', 'sand', 'tread'];
+export function terrainTextures() {
+  return [terrainLitterTexture(), terrainSodTexture(), terrainGraniteTexture(), terrainMudTexture(), terrainSandTexture(), terrainTreadTexture()];
+}
