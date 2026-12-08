@@ -2,6 +2,7 @@
 // The director's walk in gyms/oro-medonte.html:
 //   A lakeshore teleport, camera in hand, wade out: swimming; nothing held (put away), the HUD says hands are free
 //   B stay afloat 30 s: still swimming, eyes above the water, full air, stamina going down
+//   B2 let go of Space: your head slowly goes under; hold it and you come back up
 //   C dive with crouch: the underwater view switches on the very frame the eyes cross the surface (and off again)
 //   D come back up, swim back to the shallows: wading, standing
 //   E swim out until stamina runs out: you sink slowly (not a slip and a pop back up), air drains only under
@@ -58,9 +59,9 @@ const st = () => page.evaluate(() => {
     hud: document.getElementById('water-prompt')?.textContent ?? '' };
 });
 const walk = async (key, until, max = 120) => {
-  await page.keyboard.down(key); let s;
+  await page.keyboard.down(key); await page.keyboard.down('Space'); let s;
   for (let i = 0; i < max; i++) { await adv(0.25); s = await st(); if (until(s)) break; }
-  await page.keyboard.up(key); return s;
+  await page.keyboard.up(key); return s;   // Space stays held: you keep yourself up (#mmxf9ax2k)
 };
 
 // A: wade out with the camera in hand
@@ -83,6 +84,12 @@ for (let i = 0; i < 30; i++) { await adv(1); bModes.add((await st()).mode); }
 const B = await st();
 check('B afloat 30 s: swimming the whole time, eyes above the water, full air, stamina drained', [...bModes].join() === 'swimming' && B.eye > 0 && B.breath === 100 && B.stamina < B0.stamina - 0.1, { B0, B, modes: [...bModes] });
 
+// B2 (#mmxf9ax2k): let go of Space and your head slowly goes under; hold it again and you're back up
+await page.keyboard.up('Space');
+await adv(1); const B1 = await st(); await adv(2.5); const B2 = await st();
+await shot('let-go-of-space.jpg');
+await page.keyboard.down('Space'); await adv(1.5); const B3 = await st();
+check('B2 let go of Space: slowly under; hold it: back up', B1.mode === 'swimming' && B1.sink > 0.1 && B2.mode === 'under' && B3.mode === 'swimming' && B3.sink === 0, { B1, B2, B3 });
 // C: dive with crouch, then let go
 await page.evaluate(() => { __t380.length = 0; });
 await page.keyboard.down('KeyC');

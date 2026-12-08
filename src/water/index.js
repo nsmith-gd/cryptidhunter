@@ -11,7 +11,7 @@ import { WaterHud } from './waterHud.js';
 //   hold E    beside a capsized hull, swimming: right it
 //   Space     aboard: pull the cord (engine on / off)
 //   W/S A/D   aboard: throttle / reverse, steer
-//   crouch    swimming: dive (hold your breath); let go to float back up. Space: kick up faster (#380)
+//   crouch    swimming: dive (hold your breath); Space (held): kick up and stay at the surface; let go and you slowly go under
 // ?pfd puts a flotation vest on you (until the shop sells one): you can't slip under when exhausted.
 
 export function createWaterTraversal({ scene, map, player, input, survival, notify = () => {}, hasPfd = null, time = () => 0, tank = null }) {

@@ -40,9 +40,9 @@ export class WaterHud {
     // #380 While you swim your hands are free: nothing can be held (the HUD says so the whole time).
     const hands = aquatic.inDeep ? '<br>Hands free: you can\'t hold anything while swimming' : '';
     if (aquatic.mode === 'swimming') prompt = (prompt ? `${prompt}  ·  ` : '') + (aquatic.spent ? (aquatic.sinking ? 'EXHAUSTED: you\'re sinking, swim for the shallows!' : 'Exhausted: your vest holds you up, swim for the shallows')
-      : `SWIMMING · stamina ${Math.round((player.stamina ?? 1) * 100)}% · Space: stay up · C: dive`);
-    if (under) prompt = aquatic.drowning ? (aquatic.sinking ? 'NO AIR: swim for the shallows!' : 'NO AIR: surface now! (let go of C, Space to kick up)')
-      : aquatic.sinking ? 'Too tired to stay up: you\'re sinking. Swim for the shallows!' : 'Under water: let go of C to come up (Space kicks up faster)';
+      : `SWIMMING · stamina ${Math.round((player.stamina ?? 1) * 100)}% · hold Space to stay up · C: dive`);
+    if (under) prompt = aquatic.drowning ? (aquatic.sinking ? 'NO AIR: swim for the shallows!' : 'NO AIR: hold Space to surface now!')
+      : aquatic.sinking ? 'Too tired to stay up: you\'re sinking. Swim for the shallows!' : 'Under water: hold Space to come up';
     this.promptEl.textContent = prompt;
     if (hands) this.promptEl.insertAdjacentHTML('beforeend', hands);
   }
