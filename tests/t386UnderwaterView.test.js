@@ -37,3 +37,22 @@ test('crouching in the shallows puts the eyes under: the view switches without a
   assert.equal(tr.view(cam), true, 'switches the same frame the camera drops below');
   assert.equal(tr.aquatic.mode, 'dry', 'no swim state involved');
 });
+
+test('#386 step 2: under, the fog turns green-brown and closes in to under 10 m; surfacing puts the land fog back', () => {
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x8090d0, 20, 120); scene.background = new THREE.Color(0x8090d0);
+  const w = oroWaterAt(ORO.lake.x, ORO.lake.z);
+  const map = { water: { swimOnly: true }, waterAt: oroWaterAt, surfaceAt: () => 'deep' };
+  const player = { position: new THREE.Vector3(ORO.lake.x, w.surface, ORO.lake.z), velocity: new THREE.Vector3() };
+  const tr = createWaterTraversal({ scene, map, player, input: { keys: new Set() }, survival: { health: { exposure() {} }, thermo: {} } });
+  const cam = new THREE.PerspectiveCamera();
+  cam.position.set(ORO.lake.x, w.surface - 0.3, ORO.lake.z); cam.updateMatrixWorld();
+  tr.view(cam);
+  assert.ok(scene.fog.far >= 6 && scene.fog.far <= 10, `visibility ${scene.fog.far} m`);
+  const c = scene.fog.color;
+  assert.ok(c.g >= c.b && c.r >= c.b, 'green-brown, not blue');
+  cam.position.y = w.surface + 0.3; cam.updateMatrixWorld();
+  tr.view(cam);
+  assert.equal(scene.fog.far, 120); assert.equal(scene.fog.color.getHex(), 0x8090d0);
+  assert.equal(scene.background.getHex(), 0x8090d0);
+});
