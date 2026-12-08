@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
-import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, pickSpecies } from '../art/oroTreeKit.js';
+import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks } from './oroRocks.js';
 import { buildTrailSigns } from './trailSigns.js';
@@ -446,8 +446,10 @@ export function buildOroMedonteMap(scene) {
     kit.add(key, x, y, z, rng2() * 6.28, [s * rnd2(0.88, 1.12), s, s * rnd2(0.88, 1.12)], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
       new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
     zoneCount[zone]++;
+    crownR = (CROWN_COLLIDER[sp] ?? 0) * s;   // #381 a low crown (cedar) gets a collider round it
     return h;
   };
+  let crownR = 0;
   const rnd = (a, b) => a + rng() * (b - a);
   const burn = (n) => { for (let i = 0; i < n; i++) rng(); };   // the draws the old pine and snag placement made: same layout as before
   let trees = 0;
@@ -457,8 +459,9 @@ export function buildOroMedonteMap(scene) {
     if (clear(x, z)) continue;
     const y = heightAt(x, z); rnd(9, 19); const r = rnd(0.22, 0.5);
     burn(rng() < 0.18 ? 2 : 8);
-    const h = plant(x, z, y, r);
-    solid(x - r, z - r, x + r, z + r, y + h);
+    crownR = 0;
+    const h = plant(x, z, y, r), cr = Math.max(r, crownR);
+    solid(x - cr, z - cr, x + cr, z + cr, y + h);
     trees++;
   }
   // #350 dense trees close behind the trail's rock walls
@@ -466,8 +469,9 @@ export function buildOroMedonteMap(scene) {
     if (clear(x, z)) continue;
     const y = heightAt(x, z); rnd(10, 18); const r = rnd(0.25, 0.45);
     burn(rng() < 0.35 ? 2 : 4);
-    const h = plant(x, z, y, r);
-    solid(x - r, z - r, x + r, z + r, y + h);
+    crownR = 0;
+    const h = plant(x, z, y, r), cr = Math.max(r, crownR);
+    solid(x - cr, z - cr, x + cr, z + cr, y + h);
     trees++;
   }
   // Saplings of the zone's species in the understory (where the young pines were).
@@ -477,7 +481,7 @@ export function buildOroMedonteMap(scene) {
     const y = heightAt(x, z);
     burn(3);
     const sp = pickSpecies(zoneAt(x, z), rng2());
-    kit.add(`sapling:${sp}`, x, y, z, rng2() * 6.28, rnd2(0.6, 1.4));
+    kit.add(`sapling:${sp}`, x, y, z, rng2() * 6.28, rnd2(SAPLING_H[0], SAPLING_H[1]) / TREE_H[`sapling:${sp}`]);   // #381 short: you see over them
     n++;
   }
   // Fallen logs and stumps on the woods floor, off the trail and the game paths; each is solid (a log is low enough to hop).
