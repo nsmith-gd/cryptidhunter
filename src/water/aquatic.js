@@ -12,7 +12,7 @@
 //   aboard    in a boat: dry, the boat moves you
 //
 // #380 How deep you are is continuous: your eyes ride at the waterline while you swim; hold crouch to dive (you sink as
-// long as you hold it), let go and you float back up (Space kicks you up faster). "Under" means your eyes are below the
+// long as you hold it), hold Space to kick back up and stay at the surface; let go of Space and your head slowly goes under (director, on #380). "Under" means your eyes are below the
 // surface, and the view, the breath bar and the air drain switch on that same tick. Run out of stamina without a
 // flotation device and you're spent: you sink slowly and stay spent until you reach water you can stand in. A PFD keeps
 // your head up (it does nothing for the cold). Breath exists only while your head is under: no oxygen meter on land.
@@ -29,7 +29,8 @@ export const AQUA = {
   kickStamina: 0.02,          // per second extra while you kick up with Space
   eye: { swimming: 0.3, aboard: 0.75 },   // eye height over your feet (at the surface) swimming, seated in the boat
   diveRate: 1.5,              // m/s down while you hold crouch
-  floatRate: 2,               // m/s back up when you let go
+  floatRate: 2,               // m/s back up with a flotation vest on
+  driftRate: 0.2,             // m/s down while you don't hold Space (director: hold Space to stay up)
   kickRate: 3,                // m/s up with Space
   sinkRate: 0.25,             // m/s down when you're spent (no PFD)
   maxDepth: 2.5,              // how far below the surface your eyes can go where the map doesn't say how deep it is
@@ -101,7 +102,7 @@ export class Aquatic {
     if (pl.stamina != null) {
       const before = Math.min(pl.stamina, this.lastStamina ?? pl.stamina);   // undo the controller's land regen
       let st = before;
-      if (this.mode !== 'under' && !this.spent) st -= ((moving ? this.stroke ?? AQUA.strokeStamina : this.tread ?? AQUA.treadStamina) + (kick ? AQUA.kickStamina : 0)) * dt;   // #358 a map can make swimming harder
+      if (this.mode !== 'under' && !this.spent) st -= ((moving ? this.stroke ?? AQUA.strokeStamina : this.tread ?? AQUA.treadStamina) + (kick && this.sink > 0 ? AQUA.kickStamina : 0)) * dt;   // #358 a map can make swimming harder
       pl.stamina = Math.max(0, Math.min(1, st));
       if (pl.stamina <= 0 && !this.spent) { this.spent = true; this.trace('spent', {}); this.notify(pfd ? 'Exhausted. Your vest keeps your head up: swim for the shallows.' : 'Too tired to stay up: you\'re sinking. Swim for the shallows!'); }
     }
@@ -109,7 +110,9 @@ export class Aquatic {
     const floor = Math.max(0.3, this.depthAt?.(p.x, p.z) ?? AQUA.maxDepth);   // eyes no lower than the bed
     if (dive) this.sink += AQUA.diveRate * dt;
     else if (this.spent && !pfd) this.sink += AQUA.sinkRate * dt;
-    else this.sink -= (kick && !this.spent ? AQUA.kickRate : AQUA.floatRate) * dt;
+    else if (pfd) this.sink -= (kick ? AQUA.kickRate : AQUA.floatRate) * dt;   // the vest floats you
+    else if (kick) this.sink -= AQUA.kickRate * dt;   // #mmxf9ax2k hold Space to stay at the surface (director)
+    else this.sink += AQUA.driftRate * dt;            // let go and your head slowly goes under
     this.sink = Math.max(0, Math.min(floor, this.sink));
     this.setEye(this.eye);
     const under = this.eye < 0;
@@ -126,7 +129,7 @@ export class Aquatic {
     if (active !== this.drowning) {
       this.drowning = active;
       this.trace(active ? 'drowning' : 'breathing', { breath: Math.round(this.breath) });
-      if (active) this.notify(this.spent ? 'No air left: you\'re drowning. Get to the shallows!' : 'No air left: you\'re drowning. Surface now (let go of crouch, Space to kick up).');
+      if (active) this.notify(this.spent ? 'No air left: you\'re drowning. Get to the shallows!' : 'No air left: you\'re drowning. Surface now: hold Space.');
     }
     this.health?.exposure('Drowning', AQUA.drownDamage, dt, active);
   }

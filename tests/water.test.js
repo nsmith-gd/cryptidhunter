@@ -5,7 +5,8 @@ import { Boat, BOAT } from '../src/water/boat.js';
 import { TIMI, surfaceAt, boatWater, shoreTrail, trailRouteHome, nearestTrail, inWater } from '../src/maps/timiskamingLayout.js';
 
 const vec = (x = 0, y = 0, z = 0) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; } });
-const mkPlayer = (x, z) => ({ position: vec(x, 0, z), velocity: vec(), stamina: 1, crouching: false });
+// space: Space held (#mmxf9ax2k you hold it to stay at the surface)
+const mkPlayer = (x, z) => { const p = { position: vec(x, 0, z), velocity: vec(), stamina: 1, crouching: false, space: true }; p.input = { down: (k) => k === 'Space' && p.space }; return p; };
 const mkHealth = () => ({ value: 100, causes: [], exposure(cause, rate, dt, active) { if (active) { this.value -= rate * dt; this.causes.push(cause); } } });
 const step = (fn, secs, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) fn(dt); };
 
@@ -103,17 +104,27 @@ test('#380 swimming: eyes at the waterline, breath only while they are under, an
   assert.equal(a.mode, 'swimming');
 });
 
-test('#380 Space kicks you up faster; you cannot dive deeper than the bed', () => {
-  const run = (space) => {
-    const p = mkPlayer(0, -30); p.input = { down: (k) => space && k === 'Space' };
-    const a = new Aquatic({ player: p, surfaceAt, health: mkHealth(), depthAt: () => 1.2 });
-    p.crouching = true; step((dt) => a.update(dt), 3);
-    assert.equal(a.sink, 1.2, 'stops at the bed');
-    p.crouching = false; let t = 0;
-    while (a.mode === 'under') { a.update(1 / 60); t += 1 / 60; }
-    return t;
-  };
-  assert.ok(run(true) < run(false));
+test('#mmxf9ax2k hold Space to stay at the surface; let go and your head slowly goes under; no deeper than the bed', () => {
+  const p = mkPlayer(0, -30), a = new Aquatic({ player: p, surfaceAt, health: mkHealth(), depthAt: () => 1.2 });
+  step((dt) => a.update(dt), 5);
+  assert.equal(a.mode, 'swimming', 'Space held: up');
+  assert.equal(a.sink, 0);
+  p.space = false;
+  step((dt) => a.update(dt), 1);
+  assert.equal(a.mode, 'swimming', 'not at once');
+  assert.ok(a.sink > 0.15 && a.sink <= AQUA.driftRate + 0.02, 'slowly');
+  step((dt) => a.update(dt), 2);
+  assert.equal(a.mode, 'under', 'then under');
+  p.crouching = true; step((dt) => a.update(dt), 3);
+  assert.equal(a.sink, 1.2, 'stops at the bed');
+  p.crouching = false; p.space = true;
+  let t = 0; while (a.mode === 'under') { a.update(1 / 60); t += 1 / 60; }
+  assert.ok(t < 1.2 / AQUA.kickRate + 0.1, 'Space brings you up');
+  // a flotation vest floats you without Space
+  const q = mkPlayer(0, -30); q.space = false;
+  const v = new Aquatic({ player: q, surfaceAt, health: mkHealth(), hasPfd: () => true });
+  step((dt) => v.update(dt), 5);
+  assert.equal(v.mode, 'swimming');
 });
 
 test('boat: board in reach, burn fuel under power, leave onto the dock or over the side', () => {
