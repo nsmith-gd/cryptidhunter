@@ -7,7 +7,7 @@
 export const FATIGUE = {
   start: 30,              // you arrive after a working day
   awake: 0.05,            // per second awake (~3 per minute)
-  exertion: 0.25,         // extra per second while sprinting
+  drainMul: 2,            // #377 while stamina is draining (sprint, uphill, wading) fatigue builds this many times the walking rate
   load: 0.04,             // extra per second per unit of load ratio while moving
   sleep: 1.0,             // per second of good sleep (quality 1); poorer sleep recovers less
   strained: 40, impaired: 70,
@@ -20,6 +20,7 @@ export class Fatigue {
     this.value = start;
     this.asleep = false;
     this.quality = 0;       // 0..1 sleep quality while asleep (set by the field camp)
+    this.rate = 0;          // last per-second change (gym readout)
   }
 
   get band() { return this.value > FATIGUE.impaired ? 'exhausted' : this.value >= FATIGUE.strained ? 'tired' : 'rested'; }
@@ -27,13 +28,18 @@ export class Fatigue {
   /** Stamina-capacity penalty (0 .. 0.5): nothing while comfortable, rising past the strained line. */
   get penalty() { return Math.max(0, Math.min(1, (this.value - FATIGUE.strained) / (100 - FATIGUE.strained))) * FATIGUE.maxPenalty; }
 
+  /** Per-second build while walking (awake + carrying a load); #377 draining stamina multiplies this by drainMul. */
+  walkRate(moving = true) { return FATIGUE.awake + (moving ? FATIGUE.load * Math.max(0, (this.player?.loadFactor ?? 1) - 1) * 10 : 0); }
+
   update(dt) {
     if (this.asleep) {
-      this.value -= FATIGUE.sleep * this.quality * dt;
+      this.rate = -FATIGUE.sleep * this.quality;
+      this.value += this.rate * dt;
     } else {
       const p = this.player;
       const moving = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) > 0.3;
-      this.value += (FATIGUE.awake + (p?.sprinting ? FATIGUE.exertion : 0) + (moving ? FATIGUE.load * Math.max(0, (p.loadFactor ?? 1) - 1) * 10 : 0)) * dt;
+      this.rate = this.walkRate(moving) * (p?.staminaDraining || p?.sprinting ? FATIGUE.drainMul : 1);
+      this.value += this.rate * dt;
     }
     this.value = Math.max(0, Math.min(100, this.value));
   }
