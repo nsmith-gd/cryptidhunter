@@ -4,7 +4,7 @@ import { rng, pixelMaterial } from './pixelTex.js';
 import { prep, boxUV, jitterVerts } from './forestKit.js';
 import { limb } from './oroTreeKit.js';
 import {
-  meadowGrassCard, goldenrodCard, asterCard, susanCard, milkweedCard, laceCard, sedgeCard, brackenCard,
+  meadowGrassCard, goldenrodCard, asterCard, susanCard, milkweedCard, laceCard, sedgeCard, brackenCard, pondweedCard, eelgrassCard,
   shrubLeafTexture, shrubStemTexture, sumacFruitTexture,
 } from './oroFloraTex.js';
 
@@ -27,7 +27,7 @@ import {
 // never hidden in the meadow. TALL lists the plants that get flattened (all but the shrubs).
 
 const TAU = Math.PI * 2;
-export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], dogwood: [70, 95], sumac: [80, 110] };
+export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], pondweed: [16, 24], eelgrass: [16, 24], dogwood: [70, 95], sumac: [80, 110] };
 export const TALL = new Set(['grass', 'goldenrod', 'aster', 'susan', 'milkweed', 'lace', 'sedge', 'bracken']);
 export const TRAMPLE = { r: 0.9, height: 0.12 };   // flattened to 12 cm: below a print's view line (prints are on the ground)
 
@@ -66,6 +66,7 @@ export class OroFlora {
       goldenrod: card(goldenrodCard(), 0.08, 'goldenrod'), aster: card(asterCard(), 0.08, 'aster'), susan: card(susanCard(), 0.1, 'susan'),
       milkweed: card(milkweedCard(), 0.05, 'milkweed'), lace: card(laceCard(), 0.1, 'lace'), sedge: card(sedgeCard(), 0.1, 'sedge'),
       bracken: card(brackenCard(), 0.05, 'bracken'),
+      pondweed: card(pondweedCard(), 0.14, 'pondweed'), eelgrass: card(eelgrassCard(), 0.18, 'eelgrass'),   // #386 under the lake: slow sway
       dogwoodLeaf: solid(shrubLeafTexture('dogwood'), 'dogwood'), sumacLeaf: solid(shrubLeafTexture('sumac'), 'sumac'),
       dogwoodStem: this.fade(pixelMaterial(shrubStemTexture('dogwood'), { flatShading: true }), 'dogwood', 0),
       sumacStem: this.fade(pixelMaterial(shrubStemTexture('sumac'), { flatShading: true }), 'sumac', 0),
@@ -114,6 +115,8 @@ export class OroFlora {
     for (let v = 0; v < 2; v++) this.define(`bracken:${v}`, { bracken: this.bracken(v, r) });
     this.define('dogwood:0', this.dogwood(r));
     this.define('sumac:0', this.sumac(r));
+    this.define('pondweed:0', { pondweed: cards(3, 0.5, 0.9, r, { lean: 0.2, spread: 0.3 }) });   // #386
+    this.define('eelgrass:0', { eelgrass: cards(4, 0.45, 1.3, r, { lean: 0.35, spread: 0.35 }) });
   }
 
   /** A bracken bed: 7-10 fronds rising and arching out from a patch about 1.2 m across. */
