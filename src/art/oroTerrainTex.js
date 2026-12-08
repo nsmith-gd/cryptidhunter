@@ -47,17 +47,20 @@ function patches(px, r, n, col, min = 2, max = 6) {
   }
 }
 
+// #372 (look critic: the in-game day ground read saturated orange) Oro's leaf litter on a muted umber ramp instead of
+// the Saguenay's red-orange one: the same seven steps, desaturated toward the dirt ramp (#3a2a1a .. #8a6a48).
+const OLITTER = ['#24151a', '#3a2a1a', '#4a3424', '#5c4230', '#6e5238', '#86663f', '#a08048'];
 export function terrainLitterTexture() {
   return pixelTexture('oroLitter', S, S, (g, px, r) => {
-    bandField(px, LITTER, [1, 2, 2, 3], 0.4);   // mid browns, so the Gouger's dark prints read on it
+    bandField(px, OLITTER, [1, 2, 2, 3], 0.4);   // mid browns, so the Gouger's dark prints read on it
     patches(px, r, 10, '#2c1c1c', 2, 5);                    // damp dark hollows
     for (let i = 0; i < 230; i++) {                          // leaves: 3-texel ovals, lit top, dark edge under
       const cx = Math.floor(r() * S), cy = Math.floor(r() * S), c = 2 + Math.floor(r() * r() * 4), amber = r() < 0.025;
-      const col = amber ? LITTER[6] : LITTER[c];
+      const col = amber ? OLITTER[6] : OLITTER[c];
       for (let x = -1; x <= 1; x++) px(cx + x, cy, col);
-      px(cx, cy - 1, amber ? LITTER[5] : LITTER[Math.min(5, c + 1)]);
+      px(cx, cy - 1, amber ? OLITTER[5] : OLITTER[Math.min(5, c + 1)]);
       px(cx + (r() < 0.5 ? 2 : -2), cy, col);
-      px(cx, cy + 1, LITTER[0]);
+      px(cx, cy + 1, OLITTER[0]);
     }
     for (let i = 0; i < 26; i++) {                           // pine needles: 4-6 texel strokes, lit tip
       let x = Math.floor(r() * S), y = Math.floor(r() * S); const dx = r() < 0.5 ? 1 : -1, dy = r() < 0.5 ? 1 : 0, n = 4 + Math.floor(r() * 3);
