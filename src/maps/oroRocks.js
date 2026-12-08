@@ -20,7 +20,7 @@ export const ORO_ROCKS = {
   slabEvery: 1.3,
   halfWidth: [0.3, 0.8],          // trail half width: #379 0.6-1.6 m wide, a worn footpath (was 2.4-3.8 m)
   edgeEvery: [1.6, 3.0],
-  stepGrade: 0.14, stepRise: 0.3, stepMaxRise: 0.34,
+  stepGrade: 0.14, stepRise: 0.3, stepMaxRise: 0.34, laneMaxDiff: 0.3,
   wall: { offset: [2.4, 3.8], piece: 3.4, open: [40, 80], openWidth: 5.5, carClear: 125, forkClear: 14, trees: 2.6 },
   field: { step: 7, scale: 70, carClear: 45, threshold: -0.03, wallThreshold: 0.12, trailClear: 13, stepGrade: 0.22, stairsGrade: 0.3 },
   collider: { cell: 1.6, band: 0.8, inset: 0.08 },   // by the trail: coarser than the kit's lookdev slicing
@@ -88,15 +88,22 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     const gradeAt = (s) => { const a = pointAtArc(trail, Math.max(0, s - 1.5)), b = pointAtArc(trail, Math.min(len, s + 1.5)); return (heightAt(b.x, b.z) - heightAt(a.x, a.z)) / 3; };
     // Steps: walk the trail; on each climb lay blocks d long so each rises about stepRise. #357 A run is planned first and
     // laid when it ends, after a backward pass so neighbours differ by at most stepMaxRise either way.
-    let s = 4, prevTop = null, run = [];
+    // #mmxf2j8y6 (director: "a bit buried is fine but this looks low quality") Each step is 2-3 stones across the trail, each
+    // set to the ground under its own lane, so a side slope no longer buries one whole side of a full-width slab (the thin
+    // wedges you saw). Lanes are staggered a little and split by a narrow gap; neighbouring lanes differ by at most
+    // laneMaxDiff so you can still walk across them. Per lane, the same rules as before: risers capped at stepMaxRise.
+    let s = 4, prev = null, run = [];
     const layRun = () => {
-      for (let i = run.length - 2; i >= 0; i--) run[i].top = Math.min(run[i].top, run[i + 1].top + cfg.stepMaxRise);
+      for (let i = run.length - 2; i >= 0; i--) run[i].lanes.forEach((ln, j) => { ln.top = Math.min(ln.top, run[i + 1].lanes[j].top + cfg.stepMaxRise); });
       for (const st of run) {
-        const thick = st.top - st.low + 0.3, dims = [st.hw * 2, thick, st.d * 1.02];
-        kit.add('stepStone:0', st.c.x, st.top - thick, st.c.z, st.rot, dims);
-        const boxes = kit.collidersFor('stepStone:0', st.c.x, st.top - thick, st.c.z, st.rot, dims, null, cfg.stepCollider);
-        for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
-        steps.push({ trail: ti, s: st.s + st.d / 2, x: st.c.x, z: st.c.z, top: st.top, d: st.d, grade: st.g });
+        for (const ln of st.lanes) {
+          const thick = ln.top - ln.low + 0.3, dims = [ln.w, thick, st.d * 0.98];
+          kit.add('stepStone:0', ln.x, ln.top - thick, ln.z, st.rot, dims);
+          const boxes = kit.collidersFor('stepStone:0', ln.x, ln.top - thick, ln.z, st.rot, dims, null, cfg.stepCollider);
+          for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
+        }
+        const top = Math.max(...st.lanes.map((l) => l.top));
+        steps.push({ trail: ti, s: st.s + st.d / 2, x: st.c.x, z: st.c.z, top, d: st.d, grade: st.g, lanes: st.lanes.length });
         stepArcs.push([st.s, st.s + st.d]);
         stats.steps++;
       }
@@ -104,22 +111,32 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     };
     while (s < len - 2) {
       const p = pointAtArc(trail, s), g = gradeAt(s);
-      if (Math.abs(g) < cfg.stepGrade || keepOut(p.x, p.z, 2)) { s += 0.5; prevTop = null; layRun(); continue; }
+      if (Math.abs(g) < cfg.stepGrade || keepOut(p.x, p.z, 2)) { s += 0.5; prev = null; layRun(); continue; }
       const d = Math.max(0.8, Math.min(2.2, cfg.stepRise / Math.abs(g))), hw = hwAt(s) + 0.2;
       const c = pointAtArc(trail, s + d / 2);
-      let top = -Infinity, low = Infinity, near = Infinity, far = Infinity;
-      for (const t of [0, 0.5, 1]) for (const w of [-1, 0, 1]) {
-        const q = pointAtArc(trail, s + d * t), x = q.x - q.dz * w * hw, z = q.z + q.dx * w * hw, h = heightAt(x, z);
-        top = Math.max(top, h); low = Math.min(low, h);
-        if (t === 0) near = Math.min(near, h); if (t === 1) far = Math.min(far, h);
+      const n = prev ? prev.length : (hw * 2 > 2.8 ? 3 : 2), lw = (hw * 2) / n, gap = 0.08;
+      const lanes = [];
+      for (let j = 0; j < n; j++) {
+        const w0 = -hw + j * lw, w1 = w0 + lw, wc = (w0 + w1) / 2;
+        let top = -Infinity, low = Infinity, near = Infinity, far = Infinity;
+        for (const t of [0, 0.5, 1]) for (const w of [w0 + 0.1, wc, w1 - 0.1]) {
+          const q = pointAtArc(trail, s + d * t), x = q.x - q.dz * w, z = q.z + q.dx * w, h = heightAt(x, z);
+          top = Math.max(top, h); low = Math.min(low, h);
+          if (t === 0) near = Math.min(near, h); if (t === 1) far = Math.min(far, h);
+        }
+        top += 0.04;
+        if (prev) top = Math.max(prev[j].top - cfg.stepMaxRise, Math.min(prev[j].top + cfg.stepMaxRise, top));
+        top = Math.min(top, (g > 0 ? near : far) + cfg.stepMaxRise);
+        const along = 0.06 * Math.sin(s * 7.3 + j * 2.1);   // a little stagger between the stones of one step (no rand(): keeps the map seed stream)
+        lanes.push({ x: c.x - c.dz * wc + c.dx * along, z: c.z + c.dx * wc + c.dz * along, w: lw - gap, top, low });
       }
-      top += 0.03;
-      if (prevTop !== null) top = Math.max(prevTop - cfg.stepMaxRise, Math.min(prevTop + cfg.stepMaxRise, top));
-      // #357 Never a riser taller than a step from the ground at its lower edge (a first step, or the downhill side of a
-      // step cut across a side slope): the uphill side then sits under the soil, which you walk on anyway.
-      top = Math.min(top, (g > 0 ? near : far) + cfg.stepMaxRise);
-      run.push({ s, d, hw, c, top, low, g, rot: Math.atan2(c.dx, c.dz) });
-      prevTop = top; s += d;
+      // neighbouring stones of one step: no more than laneMaxDiff apart (lower the higher one; it beds a little deeper)
+      for (let k = 0; k < 2; k++) for (let j = 1; j < n; j++) {
+        const a = lanes[j - 1], b = lanes[j];
+        if (a.top - b.top > cfg.laneMaxDiff) a.top = b.top + cfg.laneMaxDiff; else if (b.top - a.top > cfg.laneMaxDiff) b.top = a.top + cfg.laneMaxDiff;
+      }
+      run.push({ s, d, hw, c, lanes, g, rot: Math.atan2(c.dx, c.dz) });
+      prev = lanes; s += d;
     }
     layRun();
     const inSteps = (s0) => stepArcs.some(([a, b]) => s0 > a - 0.6 && s0 < b + 0.6);
