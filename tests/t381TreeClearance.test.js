@@ -1,6 +1,6 @@
 // #381 No crown you can walk through: on every grown Oro-Medonte tree (any species, any variant, at the shortest it
 // grows), no foliage hangs below 2.2 m near the trunk, and further out it clears your head even standing uphill on a
-// ~11 degree slope (cedar, whose fans come low, is fenced by a crown-wide collider instead). Saplings are placed short enough to see over (below eye height).
+// ~11 degree slope (cedar too, since the director's answer on #381: no species keeps a low skirt). Saplings are placed short enough to see over (below eye height).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
