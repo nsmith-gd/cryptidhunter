@@ -18,7 +18,7 @@ import { pixelMaterial } from '../art/pixelTex.js';
 import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
+import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -283,7 +283,19 @@ export function oroWaterAt(x, z) {
   return null;
 }
 // #365 Bass Creek's bed: always downhill, cut into the ground, reaching the lake in a little delta.
-setupCreek(STREAM, rawHeight);
+// #385 fords: where the trail (its waypoints; the wander stays within ~9 m, inside the ford's reach) crosses the creek
+// it stays shallow, never a pool.
+const creekFords = (() => {
+  const out = [];
+  for (const keys of [TRAIL_KEYS, FORK_KEYS]) for (let i = 1; i < keys.length; i++) for (let j = 1; j < STREAM.length; j++) {
+    const a = keys[i - 1], b = keys[i], c = STREAM[j - 1], d = STREAM[j];
+    const den = (b.x - a.x) * (d.z - c.z) - (b.z - a.z) * (d.x - c.x); if (Math.abs(den) < 1e-9) continue;
+    const t = ((c.x - a.x) * (d.z - c.z) - (c.z - a.z) * (d.x - c.x)) / den, u = ((c.x - a.x) * (b.z - a.z) - (c.z - a.z) * (b.x - a.x)) / den;
+    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+  }
+  return out;
+})();
+setupCreek(STREAM, rawHeight, { fords: creekFords });
 
 // #379 Natural routes: the trail and the Gouger's game paths wander between their waypoints (side to side at a few
 // scales, switchbacks on the steep legs), never through a cliff face or into the lake. Seeds fixed: the same map each run.
@@ -452,6 +464,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const stream = buildCreekMesh();
   scene.add(stream);
   scene.add(buildCreekStones(heightAt, mulberry32(365)));
+  scene.add(buildCreekFoam(mulberry32(385)));   // #385 white water at the riffles and the mouth
   // #358 No wall round the deep water: you can wade in and swim.
 
   // #350 The overlook's view: no trees in a cone from it to the lake, so the water shows through a gap in the woods.
