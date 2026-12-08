@@ -1,0 +1,21 @@
+<title>Oro-Medonte Natural Trail</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e0dcd0,#141a40);--ink:light-dark(#1e2126,#e0dcd0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px max(5vw,16px)}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px}
+p{max-width:70ch}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:18px 0 4px}
+.row img{width:100%;display:block}
+h2{font-size:18px;margin:20px 0 0}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+<h1>Trail and game paths: before and after (#383)</h1>
+<p>Left is before, right is after, at 3:30 PM from the gym teleports. The walkable line and the trail signs haven't moved. The tread is now a worn line 0.6–1.6 m wide that wanders inside the old corridor, with trampled edges, roots, side braids and drifting leaves. The rows of edging stones and paving slabs are gone, the climb's steps are ragged outcrop rock, and the Gouger's runs are faint and broken.</p>
+<div id="rows"></div>
+<script>
+{const S=[['car','Car'],['trailWoods','Trail (woods)'],['climb','Rocky trail climb'],['stairs','Stone stair steps'],['cameraPost','Camera post'],['mantle','Waist-high boulder (mantle)'],['junction','Game path junction']];
+document.getElementById('rows').innerHTML=S.map(([i,n])=>`<h2>${n}</h2><div class="row"><img src="${i}-before.png" alt="${n} before"><img src="${i}-after.png" alt="${n} after"></div>`).join('');}
+</script>
