@@ -154,3 +154,32 @@ export function sumacFruitTexture() {
     for (let i = 0; i < 6; i++) px(Math.floor(r() * w), Math.floor(r() * h), '#a83a30');
   }, { seed: 3661 });
 }
+
+// #386 Under the lake. Olive-brown water plants (the green-brown murk tints them further).
+const WEED = ['#1e2414', '#2e3a1a', '#44522a', '#5e6a34', '#7a7a3c'];
+/** Pondweed, 16 x 32: a wavering stem with broad oval leaves alternating up it, lit edge on one side. */
+export function pondweedCard() {
+  return pixelTexture('oroPondweed', 16, 32, (g, px, r, w, h) => {
+    let x = 8;
+    for (let y = h - 1; y >= 2; y--) {
+      px(x, y, WEED[1]);
+      if (y % 5 === 2) {   // a leaf: an oval 4-6 texels long out to one side
+        const dir = (y / 5) % 2 ? 1 : -1, L = 4 + Math.floor(r() * 3);
+        for (let k = 1; k <= L; k++) for (let t = -1; t <= 1; t++) if (Math.abs(t) < 1.4 * Math.sin((Math.PI * k) / (L + 1))) px(x + dir * k, y - Math.round(k * 0.4) + t, t < 0 ? WEED[4] : t ? WEED[2] : WEED[3]);
+      }
+      if (r() < 0.25) x += r() < 0.5 ? -1 : 1; x = Math.max(4, Math.min(11, x));
+    }
+  }, { seed: 3861, alpha: true });
+}
+/** Eelgrass (tape grass), 16 x 32: long flat ribbons from the bed, a lit centre stripe, ragged tips. */
+export function eelgrassCard() {
+  return pixelTexture('oroEelgrass', 16, 32, (g, px, r, w, h) => {
+    for (let b = 0; b < 7; b++) {
+      let x = 2 + Math.floor(r() * 12); const top = 1 + Math.floor(r() * 10), dir = r() < 0.5 ? -1 : 1;
+      for (let y = h - 1; y >= top; y--) {
+        px(x, y, y > h - 4 ? WEED[0] : WEED[2]); px(x + 1, y, y < top + 2 ? WEED[1] : y % 4 ? WEED[3] : WEED[4]);
+        if (h - y > 10 && r() < 0.18) x += dir;
+      }
+    }
+  }, { seed: 3862, alpha: true });
+}
