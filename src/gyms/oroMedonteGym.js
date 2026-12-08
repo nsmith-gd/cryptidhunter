@@ -429,7 +429,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
-<h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
+<h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
