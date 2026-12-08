@@ -21,6 +21,14 @@ export const WATER = {
   minCut: 0.5,                   // the bed is cut at least this far below the old ground
   creekGrade: 0.0016,            // gentle fall per metre
   riffles: [55, 118, 176, 236, 284], riffleDrop: 0.14,   // small step-drops (metres along the creek): broken white water
+  // #385 Depth along the creek (the water line stays put; the bed under it is cut deeper or left high): shallow over the
+  // stones at each riffle, knee-deep pools on the outside of the bends, a gently varying run in between, and a shallow
+  // ford wherever a trail crosses (never a pool there).
+  riffleDepth: 0.12, riffleReach: 5,      // m of water over the riffle stones, and how far either side of each riffle
+  poolDepth: 0.52, poolReach: 8,          // knee-deep at a bend's apex, fading out over this many metres each way
+  minBend: 0.12,                          // radians: a bend at least this sharp gets a pool
+  fordDepth: 0.22, fordReach: 9,          // at a trail crossing: no deeper than this, this far either side
+  poolWiden: 0.9, riffleNarrow: 0.3,      // the bed's half-width: wider in a pool, narrower over a riffle (m)
 };
 
 // --- the shoreline ------------------------------------------------------------------------------
@@ -50,7 +58,7 @@ let C = null;   // { pts: [{x, z, s}], bed: Float32Array per point, len, box, mo
  * Lay the creek: densify the polyline, sample the uncarved ground along it, and fix a bed that only ever runs downhill
  * (a running minimum, cut creekCut below the ground), reaching the lake's bed at the mouth.
  */
-export function setupCreek(poly, groundAt) {
+export function setupCreek(poly, groundAt, { fords = [] } = {}) {
   const pts = [];
   let s = 0;
   for (let i = 1; i < poly.length; i++) {
@@ -81,7 +89,38 @@ export function setupCreek(poly, groundAt) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   const mouthS = pts[mouth].s;
-  C = { pts, bed, len: s, box: [x0 - 16, z0 - 16, x1 + 16, z1 + 16], mouthS };
+  // #385 bends of the course (its polyline's corners), each a pool unless a riffle or a ford is too close
+  const bends = [];
+  { let s0 = 0;
+    for (let i = 1; i < poly.length - 1; i++) {
+      const a = poly[i - 1], b = poly[i], c = poly[i + 1];
+      s0 += Math.hypot(b.x - a.x, b.z - a.z);
+      const turn = Math.abs(angDiff(Math.atan2(c.z - b.z, c.x - b.x), Math.atan2(b.z - a.z, b.x - a.x)));
+      if (turn >= WATER.minBend) bends.push({ s: s0, turn });
+    } }
+  const fordS = fords.map((f) => { let bi = 0, bd = Infinity; pts.forEach((p, i) => { const d = Math.hypot(p.x - f.x, p.z - f.z); if (d < bd) { bd = d; bi = i; } }); return pts[bi].s; });
+  const pools = bends.map((b) => {
+    // slide off a riffle or a ford rather than drop the pool (a bend's pool sits just below its apex anyway)
+    let ps = b.s;
+    for (let k = 0; k < 4; k++) for (const r of [...WATER.riffles, ...fordS]) if (Math.abs(ps - r) < WATER.poolReach + WATER.riffleReach) ps = r + Math.sign(ps - r || 1) * (WATER.poolReach + WATER.riffleReach + 0.5);
+    return ps;
+  }).filter((ps) => ps > 12 && ps < mouthS - 30 && fordS.every((f) => Math.abs(ps - f) >= WATER.poolReach + WATER.fordReach - 2));
+  const depth = new Float32Array(pts.length), wide = new Float32Array(pts.length);
+  const bump = (d, reach) => (d >= reach ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d / reach));   // 1 at the centre, 0 at reach
+  for (let i = 0; i < pts.length; i++) {
+    const si = pts[i].s;
+    let D = WATER.creekDepth + 0.05 * Math.sin(si / 13.7) + 0.03 * Math.sin(si / 5.3 + 1.1);   // a run that varies a little
+    for (const ps of pools) D += (WATER.poolDepth - D) * bump(Math.abs(si - ps), WATER.poolReach);
+    for (const r of WATER.riffles) D += (WATER.riffleDepth - D) * bump(Math.abs(si - r), WATER.riffleReach);
+    for (const f of fordS) { const df = Math.abs(si - f), k = df < 5 ? 1 : bump(df - 5, WATER.fordReach - 5); D = Math.min(D, WATER.fordDepth + (D - WATER.fordDepth) * (1 - k)); }   // flat for 5 m each side
+    depth[i] = i >= mouth ? WATER.creekDepth : D;
+    // a pool spreads the bed a little (the water bulges round the bend); a riffle narrows it over its stones
+    const pw = pools.reduce((m, ps) => Math.max(m, bump(Math.abs(si - ps), WATER.poolReach)), 0), rw = WATER.riffles.reduce((m, r) => Math.max(m, bump(Math.abs(si - r), WATER.riffleReach)), 0);
+    wide[i] = i >= mouth - 10 ? 0 : WATER.poolWiden * pw - WATER.riffleNarrow * rw;
+  }
+  // into the delta: ease back to the old depth over the last 20 m so the fan meets the lake as before
+  for (let i = 0; i < pts.length; i++) { const k = Math.max(0, Math.min(1, (pts[i].s - (mouthS - 20)) / 20)); depth[i] += (WATER.creekDepth - depth[i]) * k; }
+  C = { pts, bed, depth, wide, len: s, box: [x0 - 16, z0 - 16, x1 + 16, z1 + 16], mouthS, pools, fords: fordS };
   return C;
 }
 export const creekInfo = () => C;
@@ -98,14 +137,15 @@ export function creekAt(x, z) {
     if (!best || d < best.d) best = { d, i, t, side: Math.sign(ux * (z - a.z) - uz * (x - a.x)) || 1 };
   }
   if (best.d > 16) return null;
-  const i = best.i, t = best.t, bed = C.bed[i - 1] + (C.bed[i] - C.bed[i - 1]) * t, s = P[i - 1].s + (P[i].s - P[i - 1].s) * t;
-  return { d: best.d, s, side: best.side, bed, surface: bed + WATER.creekDepth, i, halfBed: creekHalfBed(s) };
+  const i = best.i, t = best.t, line = C.bed[i - 1] + (C.bed[i] - C.bed[i - 1]) * t + WATER.creekDepth, s = P[i - 1].s + (P[i].s - P[i - 1].s) * t;
+  const depth = C.depth[i - 1] + (C.depth[i] - C.depth[i - 1]) * t;   // #385 the water line is fixed; the bed sits `depth` under it
+  return { d: best.d, s, side: best.side, bed: line - depth, surface: line, depth, i, halfBed: creekHalfBed(s) };
 }
 /** The bed widens into a fan over the last 26 m before the mouth (the delta). */
 export function creekHalfBed(s) {
   if (!C) return WATER.creekBed;
   const k = Math.max(0, Math.min(1, (s - (C.mouthS - 26)) / 26));
-  return WATER.creekBed + k * k * 4.2;
+  return WATER.creekBed + k * k * 4.2 + (C.wide ? lerpAt(C.wide, s) : 0);
 }
 // Sand bars splitting the delta: (metres before the mouth, metres to the side, length, width).
 const BARS = [[9, 2.3, 4.2, 1.3], [4, -2.9, 3.6, 1.2], [1, 1.2, 2.8, 0.9]];
@@ -264,7 +304,17 @@ export function buildCreekMesh() {
 }
 
 /** Half-width of the creek's water strip at s (out to where the bank meets the water line, a little under the bank). */
-export function creekWaterHalf(s) { return creekHalfBed(s) + (WATER.creekDepth - 0.12) / WATER.creekBank + 0.35; }
+export function creekWaterHalf(s) { return creekHalfBed(s) + Math.max(0, creekDepthAt(s) - 0.12) / WATER.creekBank + 0.35; }
+/** #385 Water depth over the bed's centre at s (m): riffles shallow, pools knee-deep, fords shallow. */
+export function creekDepthAt(s) { return C ? lerpAt(C.depth, s) : WATER.creekDepth; }
+/** A per-point creek array (depth, wide) read at s metres along. */
+function lerpAt(arr, s) {
+  const P = C.pts; let lo = 0, hi = P.length - 1;
+  if (s <= P[0].s) return arr[0]; if (s >= P[hi].s) return arr[hi];
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m; }
+  const t = (s - P[lo].s) / ((P[hi].s - P[lo].s) || 1);
+  return arr[lo] + (arr[hi] - arr[lo]) * t;
+}
 
 /** 0..1: how broken the water is here (the listed riffles, and anywhere the bed drops). */
 export function riffleAt(s, drop = 0) {
