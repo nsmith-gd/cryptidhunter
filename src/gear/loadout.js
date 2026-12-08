@@ -327,6 +327,8 @@ export class Loadout {
 #loadout .slot { padding: 3px 6px; background: #0009; border: 1px solid #666; text-shadow: 0 0 2px #000; white-space: nowrap; }
 #loadout .slot.active { border-color: #ffd88a; background: #2b2116cc; color: #fff; }
 #loadout .slot .k { color: #999; } #loadout .slot.empty { opacity: .4; }
+#loadout .slot.hand { border-color: #7aa0c8; min-width: 92px; } #loadout .slot.hand.active { border-color: #9fd0ff; background: #142030cc; }
+#loadout .slot.hand + .slot:not(.hand) { margin-left: 10px; }
 #loadout-load { position: fixed; right: 8px; bottom: 68px; font: 10px monospace; text-align: right; white-space: pre;
   text-shadow: 0 0 2px #000; pointer-events: none; z-index: 4; }
 #loadout-msg { position: fixed; right: 8px; bottom: 112px; font: 12px monospace;
