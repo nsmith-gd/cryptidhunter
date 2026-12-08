@@ -16,10 +16,11 @@ import { GRANITE, MOSS, LITTER } from './saguenayTex.js';
 export const TERRAIN_TEX = { size: 64, metres: 2 };
 // #372 sod banded in four clear values of one hue-shifted ramp (violet-brown soil, olive, moss #8a8a40, dry reed
 // #c8a868), not a flat #6a6a38 with dark plum blade strokes
-export const SOD = ['#3a2a2a', '#4e4a2c', '#646434', '#7a7a3a', '#8a8a40', '#c8a868'];
+// #384 muted toward straw and grey-brown (the #362 report: sod read too yellow-lime in the afternoon grade)
+export const SOD = ['#3a2e2a', '#524a38', '#686044', '#7a7250', '#8a8258', '#c8a868'];
 export const MUD = ['#1c1418', '#2c1e1c', '#3e2a22', '#56392a', '#6e4e36', '#8a8a78'];
 export const SAND = ['#4a3a30', '#706254', '#968670', '#b4a488', '#ccbea0', '#e0dcd0'];
-export const TREAD = ['#2a1e1c', '#3a2a1a', '#54422e', '#66523a', '#76604a', '#a08a6c'];   // #372 packed umber dirt, toned down (was reading #a07046 in frame)
+export const TREAD = ['#2a2220', '#3a2e26', '#4e4234', '#5e5040', '#6c5e4c', '#8a7c68'];   // #384 grey-brown (was #54422e..#76604a, too yellow in frame)   // #372 packed umber dirt, toned down (was reading #a07046 in frame)
 // #372 the meadow's worn game path: a dirt ramp from umber #3a2a1a to #8a6a48 (in frame), desaturated, not orange
 export const PATH_DIRT = ['#2e2218', '#3a2a1a', '#4c3a28', '#5e4a34', '#6e5a40', '#8a7458'];
 
@@ -169,8 +170,60 @@ export function pathDirtTexture() {
   }, { seed: 3627 });
 }
 
+// #384 Large ground features: three more ground textures the shader lays in 3-10 m patches over the litter.
+//   needles  a pine and hemlock needle carpet: rusty straight strokes over dark umber, a cone
+//   moss     a moss mat: rounded cushions in four greens, lit tops, dark gaps
+//   roots    a root mat: gnarled roots over the litter, bark lit on top, dark under
+export const NEEDLES = ['#24151a', '#3a2418', '#4e3020', '#643e26', '#7a4e2e', '#a07a48'];
+export function terrainNeedlesTexture() {
+  return pixelTexture('oroNeedles', S, S, (g, px, r) => {
+    bandField(px, NEEDLES, [3, 3, 4, 4], 5.7, 0.9);   // light enough that the Gouger's dark prints read on it
+    for (let i = 0; i < 170; i++) {                          // needles: straight 3-6 texel strokes in any of 4 directions
+      let x = Math.floor(r() * S), y = Math.floor(r() * S); const d = Math.floor(r() * 4), n = 3 + Math.floor(r() * 4), c = 3 + Math.floor(r() * 2);
+      const [dx, dy] = [[1, 0], [0, 1], [1, 1], [1, -1]][d];
+      for (let k = 0; k < n; k++) { px(x, y, k === n - 1 && r() < 0.5 ? NEEDLES[5] : NEEDLES[c]); x += dx; y += dy; }
+    }
+    patches(px, r, 6, NEEDLES[0], 2, 4);                     // shadowed gaps in the carpet
+    const cx = Math.floor(r() * S), cy = Math.floor(r() * S);   // a fallen cone, the focal detail
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) px(cx + x, cy + y, (x + y) % 2 ? '#3a2814' : '#6a4a28');
+    px(cx + 1, cy - 1, '#a07a48');
+  }, { seed: 3841 });
+}
+export function terrainMossTexture() {
+  return pixelTexture('oroMossMat', S, S, (g, px, r) => {
+    bandField(px, MOSS, [1, 2, 2, 3], 6.1, 0.9);
+    for (let i = 0; i < 46; i++) {                           // cushions: lit top-left, dark rim bottom-right
+      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), rad = 2 + Math.floor(r() * 3), c = 2 + Math.floor(r() * 3);
+      for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
+        const d = x * x + y * y; if (d > rad * rad) continue;
+        px(cx + x, cy + y, d > (rad - 1) * (rad - 1) && x + y > 0 ? MOSS[1] : x + y < -rad ? MOSS[Math.min(5, c + 2)] : MOSS[c]);
+      }
+    }
+    for (let i = 0; i < 12; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, '#8a8a40'); px(x, y - 1, '#c8a868'); }   // spore stalks
+  }, { seed: 3842 });
+}
+export function terrainRootsTexture() {
+  return pixelTexture('oroRoots', S, S, (g, px, r) => {
+    bandField(px, OLITTER, [1, 1, 2, 3], 7.3, 0.8);
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * S), Math.floor(r() * S), OLITTER[4]);   // a few leaves
+    for (let t = 0; t < 6; t++) {                            // roots: 3-texel-thick wandering ribbons that tile across the edge
+      let x = Math.floor(r() * S), y = Math.floor(r() * S), a = r() * 6.283;
+      for (let k = 0; k < 40; k++) {
+        const ix = Math.round(x), iy = Math.round(y);
+        px(ix, iy - 1, '#a07a48'); px(ix, iy, '#6a4a28'); px(ix, iy + 1, '#3a2814'); px(ix, iy + 2, '#24151a');
+        x += Math.cos(a); y += Math.sin(a) * 0.6; a += (r() - 0.5) * 0.6;
+      }
+    }
+    for (let i = 0; i < 6; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, MOSS[3]); px(x + 1, y, MOSS[2]); }   // moss on the roots
+  }, { seed: 3843 });
+}
+
 /** The six ground textures in splat order (0 litter, 1 sod, 2 granite, 3 mud, 4 sand, 5 tread). */
 export const TERRAIN_NAMES = ['litter', 'sod', 'granite', 'mud', 'sand', 'tread'];
 export function terrainTextures() {
   return [terrainLitterTexture(), terrainSodTexture(), terrainGraniteTexture(), terrainMudTexture(), terrainSandTexture(), terrainTreadTexture()];
+}
+/** #384 the feature textures: 6 needles, 7 moss, 8 roots. */
+export function terrainFeatureTextures() {
+  return [terrainNeedlesTexture(), terrainMossTexture(), terrainRootsTexture()];
 }

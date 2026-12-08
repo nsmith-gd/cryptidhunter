@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { terrainTextures, TERRAIN_NAMES, TERRAIN_TEX } from '../art/oroTerrainTex.js';
+import { terrainTextures, terrainFeatureTextures, TERRAIN_NAMES, TERRAIN_TEX } from '../art/oroTerrainTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 
 // #362 The Oro-Medonte ground textures in the look-development scene (lookdev.html?subject=oro-terrain): one swatch of
-// each, 4 m square (2 x 2 tiles, so the seams show), in two rows of three, each named on a dark label at its foot.
+// each, 4 m square (2 x 2 tiles, so the seams show), in rows of three, each named on a dark label at its foot.
+// #384 a third row: the large-feature textures (needle carpet, moss mat, root mat).
 //   camera oro-terrain: from eye height, looking down at the swatches
 
 function label(text) {
@@ -19,13 +20,14 @@ export function buildOroTerrainSet() {
   const g = new THREE.Group(); g.name = 'oro-terrain';
   g.userData.still = true; g.userData.ownSet = true;
   const W = 4, tiles = W / TERRAIN_TEX.metres;
-  terrainTextures().forEach((tex, i) => {
+  const names = [...TERRAIN_NAMES, 'needles', 'moss', 'roots'];
+  [...terrainTextures(), ...terrainFeatureTextures()].forEach((tex, i) => {
     const t = tex.clone(); t.repeat.set(tiles, tiles); t.needsUpdate = true;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W).rotateX(-Math.PI / 2), pixelMaterial(t, { roughness: 1 }));
     const col = i % 3, row = Math.floor(i / 3);
-    m.position.set((col - 1) * (W + 0.4), 0.02, -row * (W + 1.0)); m.name = `swatch-${TERRAIN_NAMES[i]}`;
+    m.position.set((col - 1) * (W + 0.4), 0.02, -row * (W + 1.0)); m.name = `swatch-${names[i]}`;
     g.add(m);
-    const l = label(TERRAIN_NAMES[i].toUpperCase()); l.rotation.x = -Math.PI / 2.6;
+    const l = label(names[i].toUpperCase()); l.rotation.x = -Math.PI / 2.6;
     l.position.set(m.position.x, 0.25, m.position.z + W / 2 + 0.3); g.add(l);
   });
   // the Oro-Medonte afternoon of the other oro sets (#364): a warm low sun, cold sky fill, violet-brown ground bounce

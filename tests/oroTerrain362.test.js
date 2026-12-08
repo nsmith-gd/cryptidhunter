@@ -12,7 +12,7 @@ globalThis.document ??= {
     return { width: 0, height: 0, px, getContext: () => ctx };
   },
 };
-const { terrainLitterTexture, terrainMudTexture, terrainTreadTexture, TERRAIN_TEX } = await import('../src/art/oroTerrainTex.js');
+const { terrainLitterTexture, terrainMudTexture, terrainTreadTexture, terrainNeedlesTexture, terrainMossTexture, TERRAIN_TEX } = await import('../src/art/oroTerrainTex.js');
 const { printColours, PRINT_VISIBILITY } = await import('../src/clues/clueTypes.js');
 const { oroHeight, ORO_TRAILS, ORO_TREAD, ORO_OVERLOOK } = await import('../src/maps/oroMedonte.js');
 const { layOroRocks } = await import('../src/maps/oroRocks.js');
@@ -39,7 +39,8 @@ test('ground textures are 64 px tiles of 2 m (32 texels a metre), every texel pa
 const Lstar = (y) => (y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y);
 test("the Gouger's prints read on leaf litter and shore mud at the default print visibility", () => {
   const { dent, sole } = printColours(PRINT_VISIBILITY);
-  for (const [name, tex] of [['litter', terrainLitterTexture()], ['mud', terrainMudTexture()]]) {
+  // #384 and on the needle carpets and moss mats laid over the litter
+  for (const [name, tex] of [['litter', terrainLitterTexture()], ['mud', terrainMudTexture()], ['needles', terrainNeedlesTexture()], ['moss', terrainMossTexture()]]) {
     const L = texelLums(tex), ground = Lstar(L[L.length >> 1]);
     assert.ok(ground - Lstar(lum(sole)) >= 5, `${name}: hoof ${(ground - Lstar(lum(sole))).toFixed(1)} L* darker than the ground`);
     assert.ok(Math.abs(Lstar(lum(dent)) - ground) >= 2.5, `${name}: dent ${(Lstar(lum(dent)) - ground).toFixed(1)} L* off the ground`);

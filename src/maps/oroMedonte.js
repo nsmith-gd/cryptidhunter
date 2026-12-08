@@ -16,7 +16,7 @@ import { tentTexture, benchTexture, pyramidGeometry } from '../art/oroCampTex.js
 import { oroWoodEndTexture } from '../art/oroTreeTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 import { wander, PolyIndex } from './wander.js';
-import { pointAtArc } from '../clues/leadSigns.js';   // #383
+import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
@@ -360,6 +360,9 @@ export function buildOroMedonteMap(scene) {
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   // #362 the same rules pick each vertex's ground texture (splat weights); its colour becomes a tint over that texture
   const splatA = new Float32Array(pos.count * 3), splatB = new Float32Array(pos.count * 3), trailD = new Float32Array(pos.count), trailDir = new Float32Array(pos.count * 2);
+  // #384 large ground features per vertex: x needle carpet (under pines and hemlocks), y root mat (round big trees), z damp
+  // hollow (ground lying below its surroundings). x and y are filled once the trees stand (below).
+  const feat = new Float32Array(pos.count * 3), cellM = (H * 2) / seg, vAt = new Int32Array((seg + 1) * (seg + 1)).fill(-1);
   const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4);   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5), faceRock = [ramp('rock', 2), ramp('rock', 3), ramp('rock', 4)];
   const litter = [ramp('litter', 2), ramp('litter', 3), ramp('dirt', 3), ramp('moss', 2)];   // #350 red-brown leaf litter, soil and moss under the woods
@@ -368,6 +371,9 @@ export function buildOroMedonteMap(scene) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
     pos.setY(i, y);
+    vAt[Math.round((z + H) / cellM) * (seg + 1) + Math.round((x + H) / cellM)] = i;   // #384
+    { const around = (heightAt(x + 5, z) + heightAt(x - 5, z) + heightAt(x, z + 5) + heightAt(x, z - 5)) / 4;
+      feat[i * 3 + 2] = Math.max(0, Math.min(1, (around - y - 0.12) / 0.5)); }   // #384 a damp hollow
     const slope = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
     // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
     const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
@@ -397,6 +403,7 @@ export function buildOroMedonteMap(scene) {
   geo.setAttribute('aSplatB', new THREE.BufferAttribute(splatB, 3));
   geo.setAttribute('aTrail', new THREE.BufferAttribute(trailD, 1));
   geo.setAttribute('aTrailDir', new THREE.BufferAttribute(trailDir, 2));
+  geo.setAttribute('aFeat', new THREE.BufferAttribute(feat, 3));   // #384
   geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, oroTerrainMaterial());   // #362 pixel ground textures
   ground.receiveShadow = true;
@@ -475,6 +482,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const rng2 = mulberry32(363);   // species, tints and the new logs and stumps (the old draws below keep the layout)
   const rnd2 = (a, b) => a + rng2() * (b - a);
   const zoneCount = { hills: 0, ridge: 0, wet: 0, edge: 0, snag: 0 };
+  const standing = [];   // #384
   const plant = (x, z, y, r) => {
     const zone = zoneAt(x, z);
     if (rng2() < SNAG_SHARE) {   // a dead one
@@ -491,6 +499,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     kit.add(key, x, y, z, rng2() * 6.28, [s * rnd2(0.88, 1.12), s, s * rnd2(0.88, 1.12)], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
       new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
     zoneCount[zone]++;
+    standing.push({ x, z, sp, h });   // #384 for the needle carpets and root mats
     crownR = (CROWN_COLLIDER[sp] ?? 0) * s;   // #381 a low crown (cedar) gets a collider round it
     return h;
   };
@@ -551,6 +560,20 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     n++;
   }
   ORO.treeZones = zoneCount;
+  // #384 needle carpets under the pines and hemlocks (4-6 m round, by height) and root mats round the big trees (2-3 m)
+  for (const t of standing) {
+    const conifer = t.sp === 'whitePine' || t.sp === 'hemlock' || t.sp === 'cedar', Rn = conifer ? 3 + t.h * 0.12 : 0, Rr = t.h > 14 ? 1.6 + t.h * 0.05 : 0, R = Math.max(Rn, Rr);
+    if (!R) continue;
+    const i0 = Math.round((t.x + H) / cellM), j0 = Math.round((t.z + H) / cellM), n = Math.ceil(R / cellM);
+    for (let j = j0 - n; j <= j0 + n; j++) for (let k = i0 - n; k <= i0 + n; k++) {
+      if (j < 0 || k < 0 || j > seg || k > seg) continue;
+      const v = vAt[j * (seg + 1) + k]; if (v < 0) continue;
+      const d = Math.hypot(-H + k * cellM - t.x, -H + j * cellM - t.z);
+      if (Rn) feat[v * 3] = Math.max(feat[v * 3], Math.min(1, 1.4 * (1 - d / Rn)));
+      if (Rr) feat[v * 3 + 1] = Math.max(feat[v * 3 + 1], Math.min(1, 1.6 * (1 - d / Rr)));
+    }
+  }
+  geo.attributes.aFeat.needsUpdate = true;
   for (let i = 0, n = 0; i < 24000 && n < 6000; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
     if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || lakeSD(x, z) < 0 || mask.at(x, z)) continue;
@@ -558,6 +581,50 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     const key = rng() < 0.5 ? 'fern:0' : rng() < 0.5 ? 'bush:0' : 'grass:0';
     kit.add(key, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.5));
     n++;
+  }
+  // #384 Low ground cover you walk through (cards, no colliders), on its own random stream so nothing else moves:
+  // fern clumps gathered in the damp, shaded woods (3-7 fronds each), low grass tufts scattered through the woods,
+  // and reeds and sedge along the wet edges (the lake, the creek, the marsh pools). Kept off the trail and game paths.
+  {
+    const r4 = mulberry32(384), u4 = (a, b) => a + r4() * (b - a);
+    const sl4 = (x, z) => Math.hypot(heightAt(x + 0.8, z) - heightAt(x - 0.8, z), heightAt(x, z + 0.8) - heightAt(x, z - 0.8)) / 1.6;
+    const off = (x, z) => onTrail(x, z, 1.8) || ORO_GAME.near(x, z, 1.2) || nearCliff(x, z, 1.5) || lakeSD(x, z) < 0.2 || mask.at(x, z)
+      || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 26 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
+    const cover = { ferns: 0, tufts: 0, wet: 0 };
+    // most of it within 25 m of the trails, where you walk and look; the rest anywhere in the woods
+    const trailLen = TRAILS.map((t) => polylineLength(t));
+    const spot = (near, far) => {
+      if (r4() < 0.3) return [u4(-H + 6, H - 6), u4(-H + 6, H - 6)];
+      const ti = r4() < trailLen[0] / (trailLen[0] + (trailLen[1] ?? 0)) ? 0 : 1, q = pointAtArc(TRAILS[ti], r4() * trailLen[ti]), o = (r4() < 0.5 ? -1 : 1) * u4(near, far);
+      return [q.x - q.dz * o, q.z + q.dx * o];
+    };
+    for (let i = 0; i < 40000 && cover.ferns < 7000; i++) {   // fern clumps: a centre, then fronds round it
+      const [x, z] = spot(3, 25);
+      if (off(x, z) || sl4(x, z) > 0.4) continue;
+      for (let k = 0, n = 3 + Math.floor(r4() * 5); k < n; k++) {
+        const fx = x + u4(-1.4, 1.4), fz = z + u4(-1.4, 1.4); if (off(fx, fz)) continue;
+        kit.add(r4() < 0.3 ? 'fernClump:0' : `fern:${Math.floor(r4() * 3)}`, fx, heightAt(fx, fz) - 0.03, fz, r4() * 6.28, u4(0.6, 1.1)); cover.ferns++;
+      }
+    }
+    for (let i = 0; i < 30000 && cover.tufts < 9000; i++) {   // low grass tufts in the woods
+      const [x, z] = spot(2.2, 20);
+      if (off(x, z) || sl4(x, z) > 0.45) continue;
+      kit.add(`grass:${r4() < 0.6 ? 0 : 1}`, x, heightAt(x, z) - 0.02, z, r4() * 6.28, u4(0.6, 1.0)); cover.tufts++;
+    }
+    for (const [p, r] of FLAT) for (let k = 0; k < Math.round(r * 5); k++) {   // the clearings' rims: tufts thinning out from the edge in
+      const a = r4() * 6.283, d = r * u4(0.6, 1.15), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      if (onTrail(x, z, 1.8) || mask.at(x, z) || lakeSD(x, z) < 0.2) continue;
+      kit.add(`grass:${r4() < 0.5 ? 0 : 1}`, x, heightAt(x, z) - 0.02, z, r4() * 6.28, u4(0.6, 1.0)); cover.tufts++;
+    }
+    for (let i = 0; i < 300000 && cover.wet < 1400; i++) {   // reeds and sedge at the wet edges
+      const x = u4(-H + 4, H - 4), z = u4(-H + 4, H - 4), ls = lakeSD(x, z), ck = creekAt(x, z);
+      const wetEdge = (ls > -1.5 && ls < 2.5) || (ck && ck.d > ck.halfBed - 0.4 && ck.d < ck.halfBed + 1.8) || MARSH.some((m) => Math.abs(Math.hypot(x - m.x, z - m.z) - m.r) < 1.2);
+      if (!wetEdge || onTrail(x, z, 1.8) || mask.at(x, z) || Math.hypot(x - L.shore.x, z - L.shore.z) < 5) continue;
+      if (r4() < 0.45) kit.add(`reeds:${Math.floor(r4() * 2)}`, x, heightAt(x, z) - 0.05, z, r4() * 6.28, u4(0.6, 1.0));
+      else kit.add('grass:1', x, heightAt(x, z) - 0.02, z, r4() * 6.28, u4(0.7, 1.1));   // sedge
+      cover.wet++;
+    }
+    ORO.groundCover = cover;
   }
   const rockProps = [];   // #347 { x, z, r }: rocks that count as bare rock for the sign trail (#350's rock mask counts too)
   // #350 Marshy pools and reeds at the shore below the overlook (the director's wetland render).
