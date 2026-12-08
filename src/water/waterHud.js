@@ -19,10 +19,12 @@ export class WaterHud {
     this.breathEl = el.querySelector('#water-breath'); this.barEl = el.querySelector('#water-breath-bar');
   }
 
+  /** #386 The underwater tint follows the camera (set each frame just before drawing), not the swim state. */
+  setUnder(on) { if (on !== this.under) { this.under = on; this.tint.style.display = on ? 'block' : 'none'; } }
+
   render({ boat, aquatic, player, nearBoat }) {
     const under = aquatic.showBreath;
     this.breathEl.style.display = under ? 'block' : 'none';
-    this.tint.style.display = under ? 'block' : 'none';
     if (under) {
       const b = aquatic.breath / 100;
       this.barEl.style.width = `${Math.round(b * 100)}%`;

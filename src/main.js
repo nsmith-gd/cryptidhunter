@@ -956,6 +956,7 @@ water?.applyToScene();
 // real head height), turned by the player's yaw only (no pitch, roll or sway: GDD 16.3), drawn
 // straight to the headset (no desktop pixel pass, night-vision post or water mirror pass).
 const drawFrame = () => {
+  lake?.view(camera);   // #386 the underwater view from where the camera is this frame
   if (vr?.presenting) {
     // 'local' space starts at the user's eyes, so lift it to standing eye height; 'local-floor' starts at the floor.
     camera.position.set(player.position.x, player.position.y + (vr.refSpaceType === 'local-floor' ? 0 : 1.6), player.position.z);

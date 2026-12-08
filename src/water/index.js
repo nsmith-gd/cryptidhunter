@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { Boat } from './boat.js';
 import { Aquatic } from './aquatic.js';
 import { WaterHud } from './waterHud.js';
@@ -14,6 +15,12 @@ import { WaterHud } from './waterHud.js';
 //   crouch    swimming: dive (hold your breath); Space (held): kick up and stay at the surface; let go and you slowly go under
 // ?pfd puts a flotation vest on you (until the shop sells one): you can't slip under when exhausted.
 
+/**
+ * #386 Is the camera under the water this frame? y: the camera's world height now; w: the water at the camera's x, z
+ * ({ surface } or null). Pure, so a test can drive it with any height.
+ */
+export function cameraUnderWater(y, w) { return !!w && y < w.surface; }
+
 export function createWaterTraversal({ scene, map, player, input, survival, notify = () => {}, hasPfd = null, time = () => 0, tank = null }) {
   const W = map.water, log = [];
   const trace = (system) => (type, data = {}) => log.push({ t: +time().toFixed(2), system, type, ...data });
@@ -27,6 +34,7 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
     trace: trace('water'), notify });
   if (W.stroke) aquatic.stroke = W.stroke; if (W.tread) aquatic.tread = W.tread;   // #358 per-map swim cost
   survival.thermo.isSubmerged = () => aquatic.submerged;    // going under soaks you through and chills you faster
+  const camPos = new THREE.Vector3();
   const hud = typeof document !== 'undefined' ? new WaterHud() : null;
 
   const api = {
@@ -42,6 +50,19 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
       boat.update(dt, { keys: input.keys, player, holdUse: input.keys.has('KeyE') && !boat.aboard });
       aquatic.update(dt);
     },
+    /**
+     * #386 The underwater view follows the camera itself: drawFrame calls this right before it renders, with the
+     * camera where it is this frame (after crouch, bob and dive), so the view switches the frame the lens crosses the
+     * surface, whether you're swimming, diving or crouched in the shallows. Maps without a water height fall back to
+     * the swim state.
+     */
+    view(camera) {
+      camera.getWorldPosition(camPos);
+      api.under = map.waterAt ? cameraUnderWater(camPos.y, map.waterAt(camPos.x, camPos.z)) : aquatic.submerged;
+      hud?.setUnder(api.under);
+      return api.under;
+    },
+    under: false,
     render() { hud?.render({ boat, aquatic, player, nearBoat: !boat.aboard && boat.dist(player.position) <= (boat.capsized ? 2.8 : 3.2) }); },
   };
   if (typeof addEventListener !== 'undefined') {
