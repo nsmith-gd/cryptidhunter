@@ -80,6 +80,7 @@ export class SaguenayKit extends ForestKit {
     this.define('birch:1', this.birch(9, r, { lean: 0.06 }));
     // #350 a rock step on the trail (unit box: instance scale = [width, thickness, depth along the trail]) and reeds
     this.define('stepStone:0', this.stepStone(r));
+    for (let v = 0; v < 4; v++) this.define(`outcropStep:${v}`, this.outcropStep(r));   // #383 natural outcrop steps
     for (let v = 0; v < 2; v++) this.define(`reeds:${v}`, this.reeds(v, r), { cast: false });
     // #366 loose rocks: glacial erratics (big, rounded-angular, lichen-capped), cobbles, and smooth river stones
     for (let v = 0; v < 2; v++) this.define(`erratic:${v}`, this.erratic(v, r));
@@ -94,6 +95,27 @@ export class SaguenayKit extends ForestKit {
     shape.moveTo(...c[0]); for (const p of c.slice(1)) shape.lineTo(...p); shape.closePath();
     const g = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1 });
     g.rotateX(-Math.PI / 2);   // extrusion up: y 0 .. 1
+    g.translate(0, 0.05, 0);
+    g.computeVertexNormals();
+    boxUV(g, 1);
+    return { granite2: [g] };
+  }
+
+  /** #383 An outcrop step: the step stone's footprint as a ragged 7-9 sided rock (corners knocked off, edges bowed in
+   *  and out), so a run of them reads as rock breaking through the trail, not a laid stair. Same unit box as stepStone
+   *  (x, z -0.5..0.5 give or take 0.08, y 0..1), so it can stand in for it over the same colliders. */
+  outcropStep(r) {
+    const n = 7 + Math.floor(r() * 3), shape = new THREE.Shape();
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.5, c = Math.cos(a), sn = Math.sin(a);
+      const k = 0.5 / Math.max(Math.abs(c), Math.abs(sn));   // on the unit square...
+      const rad = k * (0.78 + r() * 0.3);                    // ...pulled in or pushed out
+      const x = c * rad, y = sn * rad;
+      i ? shape.lineTo(x, y) : shape.moveTo(x, y);
+    }
+    shape.closePath();
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1 });
+    g.rotateX(-Math.PI / 2);
     g.translate(0, 0.05, 0);
     g.computeVertexNormals();
     boxUV(g, 1);

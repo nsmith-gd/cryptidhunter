@@ -418,7 +418,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   ivec2 q = ivec2(mod(floor(vRunW * 32.0), 4.0)); float th = (B[q.x + q.y * 4] + 0.5) / 16.0;
   float centre = 1.0 - smoothstep(0.15, 1.0, abs(vAcross));                       // thins out to its edges
   float run = smoothstep(0.32, 0.6, runNoise(vRunW / 5.0 + 13.0));               // stretches and gaps
-  if (th > centre * run * 0.62) discard;
+  if (th > centre * run * 0.8) discard;
 }`);
     };
   } else gameRibbon.material.color.set(ramp('dirt', 4));

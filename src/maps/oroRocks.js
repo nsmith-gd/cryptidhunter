@@ -94,7 +94,7 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
         const wide = st.hw * (0.45 + 0.5 * hh(1)), lat = (hh(2) - 0.5) * Math.min(0.5, st.hw - wide + 0.4);
         const cx = st.c.x - st.c.dz * lat, cz = st.c.z + st.c.dx * lat, rot = st.rot + (hh(3) - 0.5) * 0.8;
         const thick = st.top - st.low + 0.3, dims = [wide * 2, thick, st.d * (1.02 + 0.25 * hh(4))];
-        kit.add('stepStone:0', cx, st.top - thick, cz, rot, dims);
+        kit.add(kit.protos?.has?.('outcropStep:0') ? `outcropStep:${Math.floor(hh(5) * 4)}` : 'stepStone:0', cx, st.top - thick, cz, rot, dims);   // #383 seen as rock; walked as the step stone
         const boxes = kit.collidersFor('stepStone:0', cx, st.top - thick, cz, rot, dims, null, cfg.stepCollider);
         for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
         steps.push({ trail: ti, s: st.s + st.d / 2, x: st.c.x, z: st.c.z, top: st.top, d: st.d, grade: st.g });
