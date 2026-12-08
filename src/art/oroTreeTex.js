@@ -77,13 +77,16 @@ export function oroBarkTexture(species) {
 // --- leaf masses ---------------------------------------------------------------------------------
 // [gap, shade, mid, lit, highlight]: the gap is the darkest, cool; the highlight is warm.
 export const LEAF = {
-  maple: ['#12221a', '#264426', '#3a5e2c', '#547a34', '#76963e'],
-  oak: ['#101a16', '#20341f', '#304a24', '#44602a', '#5e7a36'],
-  beech: ['#16241a', '#2e4a2a', '#466a2e', '#628636', '#86a246'],
-  aspen: ['#182614', '#344c1e', '#56722a', '#76963a', '#9cb24e'],
-  pine: ['#0e1a1c', '#1a3030', '#28463c', '#3a604a', '#54785a'],     // white pine: soft blue-green
-  hemlock: ['#0c1614', '#162c22', '#22402c', '#305636', '#446a40'],  // the darkest green in the woods
-  cedar: ['#14221a', '#283c20', '#405a26', '#5a7630', '#78923c'],    // yellow-green fans
+  // #372 lifted for the day frame (critic: canopy masses read #2e2430, too heavy): the gap is violet-brown at or
+  // above #3a2a3a, never green-black; shade and mid are olive, the lit tops swamp moss #8a8a40 toward dry reed
+  // #c8a868. One hue-shifted ramp per species: shadows violet, lights warm.
+  maple: ['#3a2a3a', '#666440', '#767838', '#8a8a40', '#b4a458'],
+  oak: ['#36283a', '#5e5a3a', '#6c6c36', '#828238', '#a89a50'],
+  beech: ['#3c2c3c', '#6a6842', '#7c7e3e', '#929444', '#c8a868'],
+  aspen: ['#3e2e3c', '#6c6c40', '#828640', '#9c9c48', '#c8b06c'],
+  pine: ['#302838', '#545a44', '#62704c', '#707e52', '#909660'],     // white pine: a softer, cooler olive
+  hemlock: ['#2e2636', '#4e5440', '#5a6644', '#687448', '#868e58'],  // still the darkest mass in the woods
+  cedar: ['#3a2c38', '#66663c', '#787e3a', '#8e9442', '#b8aa5c'],    // yellow-olive fans
   birch: ['#141a12', '#33411c', '#4c6d2d', '#678838', '#8aa449'],    // matches the Saguenay birch crown
 };
 

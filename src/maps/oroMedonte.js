@@ -11,6 +11,7 @@ import { roughStoneGeometry } from './roughStone.js';
 import { topFaces } from '../art/forestKit.js';
 import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';   // #366
 import { oroTerrainMaterial, setSplat, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
+import { pathDirtTexture } from '../art/oroTerrainTex.js';   // #372
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
@@ -375,7 +376,15 @@ export function buildOroMedonteMap(scene) {
   ground.name = 'oro-terrain';
   scene.add(ground);
   // #352 The game paths: a faint brown worn line over the ground (no slabs), and their boulder steps.
-  scene.add(pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg), { color: ramp('dirt', 5) }));   // worn, paler than the litter
+  // #372 a pixel dirt ramp (#3a2a1a..#8a6a48 in frame), world-projected at 32 texels/m, not a flat orange strip
+  const gameRibbon = pathRibbon(ORO_GAME, planeMeshHeight(heightAt, H, seg), { color: 0xffffff });
+  if (typeof document !== 'undefined') {
+    const rp = gameRibbon.geometry.attributes.position, uv = new Float32Array(rp.count * 2);
+    for (let i = 0; i < rp.count; i++) uv.set([rp.getX(i) / 2, rp.getZ(i) / 2], i * 2);
+    gameRibbon.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    gameRibbon.material.map = pathDirtTexture();
+  } else gameRibbon.material.color.set(ramp('dirt', 4));
+  scene.add(gameRibbon);
 
   // --- Lake and stream -------------------------------------------------------------------------
   // #365 Bass Lake and Bass Creek sit in the land: depth-coloured, rippling lake water in its carved basin; the creek
@@ -794,11 +803,14 @@ export function buildOroMedonteMap(scene) {
 // violet-brown toward the #2a2030 floor instead of green-black; a warm haze and a pale gold-to-blue sky.
 // Night: sky #0d1a4a at the zenith to #1f3590 on the horizon with 1-2 px #5aa0ff stars, shadows #141a40, ambient
 // #2a1a6a, a cold #5a5ab0 moon. The yard light (oroYardLight.js) is the warm practical against it.
+// #372 Day lifted (critic: canopy masses and shaded ground sat on the #2a2030 floor, the frame read heavy): a less
+// orange, slightly softer sun, and a stronger warm-violet fill with a violet bounce from below, so tree masses stay
+// above #3a2a3a (shade sides ~#4a3a48) with moss/straw lit tops, and shade falls violet-brown, not black.
 /** Afternoon grade for the daylight start; the hunt eases it toward dusk and night. */
 export function dayGrade() {
   return {
-    moonColor: 0xffd898, moonIntensity: 5.2, moonDir: [0.55, 0.62, 0.35],
-    ambientSky: 0x9a90c8, ambientGround: 0x2a2030, ambientIntensity: 1.5,
+    moonColor: 0xfff0d8, moonIntensity: 3.6, moonDir: [0.55, 0.62, 0.35],
+    ambientSky: 0xc0a8a0, ambientGround: 0xc8a0d0, ambientIntensity: 5.2,
     fogColor: 0xc0b098, fogDensity: 0.009, skyHorizon: 0xe0d0a8, skyZenith: 0x7090c8, moonGlow: 0xf0d8a0,
     flashlightBoost: 1, starColor: 0x5aa0ff, starSize: 2, starOpacity: 0.9,
   };

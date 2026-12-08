@@ -14,10 +14,14 @@ import { GRANITE, MOSS, LITTER } from './saguenayTex.js';
 //   tread    worn trail tread: packed pale dirt, scuffs, a few small stones
 
 export const TERRAIN_TEX = { size: 64, metres: 2 };
-export const SOD = ['#1e2216', '#2c3420', '#46502c', '#626a34', '#8a8a40', '#c8a868'];   // muted toward ex5's moss and straw
+// #372 sod banded in four clear values of one hue-shifted ramp (violet-brown soil, olive, moss #8a8a40, dry reed
+// #c8a868), not a flat #6a6a38 with dark plum blade strokes
+export const SOD = ['#3a2a2a', '#4e4a2c', '#646434', '#7a7a3a', '#8a8a40', '#c8a868'];
 export const MUD = ['#1c1418', '#2c1e1c', '#3e2a22', '#56392a', '#6e4e36', '#8a8a78'];
 export const SAND = ['#4a3a30', '#706254', '#968670', '#b4a488', '#ccbea0', '#e0dcd0'];
-export const TREAD = ['#2a1e1c', '#46342c', '#62503e', '#7e6a52', '#9a8668', '#c8a888'];   // packed grey-brown, not orange
+export const TREAD = ['#2a1e1c', '#3a2a1a', '#54422e', '#66523a', '#76604a', '#a08a6c'];   // #372 packed umber dirt, toned down (was reading #a07046 in frame)
+// #372 the meadow's worn game path: a dirt ramp from umber #3a2a1a to #8a6a48 (in frame), desaturated, not orange
+export const PATH_DIRT = ['#2e2218', '#3a2a1a', '#4c3a28', '#5e4a34', '#6e5a40', '#8a7458'];
 
 const S = TERRAIN_TEX.size;
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
@@ -69,14 +73,13 @@ export function terrainLitterTexture() {
 
 export function terrainSodTexture() {
   return pixelTexture('oroSod', S, S, (g, px, r) => {
-    bandField(px, SOD, [1, 2, 2, 3], 1.3);
-    patches(px, r, 8, SOD[0], 2, 4);                         // soil showing between clumps
-    for (let i = 0; i < 420; i++) {                          // blades: 1 x 2-4 texels, lit tips
+    bandField(px, SOD, [1, 2, 3, 4], 1.3, 1.25);                // #372 four values, Bayer only at the band edges
+    patches(px, r, 6, SOD[0], 2, 4);                         // soil showing between clumps
+    for (let i = 0; i < 140; i++) {                          // blades: 1 x 2-4 texels, a value up from the ground under them
       const x = Math.floor(r() * S), y = Math.floor(r() * S), h = 2 + Math.floor(r() * 3), c = r() < 0.5 ? 3 : 2;
       for (let k = 0; k < h; k++) px(x, y - k, k === h - 1 ? SOD[Math.min(4, c + 1)] : SOD[c]);
-      px(x, y + 1, SOD[0]);
     }
-    for (let i = 0; i < 30; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, SOD[5]); px(x, y + 1, '#8a6010'); }   // straw tips
+    for (let i = 0; i < 30; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, SOD[5]); px(x, y + 1, '#a07a48'); }   // straw tips
     for (let i = 0; i < 3; i++) { const x = Math.floor(r() * S), y = Math.floor(r() * S); px(x, y, '#e0dcd0'); px(x + 1, y, '#c89a20'); }   // a clover flower or two
   }, { seed: 3622 });
 }
@@ -147,6 +150,20 @@ export function terrainTreadTexture() {
     let x = Math.floor(r() * S), y = Math.floor(r() * S);   // a root crossing, the focal detail
     for (let k = 0; k < 14; k++) { px(x, y, '#3a2814'); px(x, y - 1, '#a07a48'); x++; if (r() < 0.35) y += r() < 0.5 ? 1 : -1; }
   }, { seed: 3626 });
+}
+
+/** #372 The game path's dirt (the meadow ribbon), 64 x 64 at 32 texels/m: four bands of PATH_DIRT, Bayer at the
+ *  edges, a few boot scuffs and small stones. */
+export function pathDirtTexture() {
+  return pixelTexture('oroPathDirt', S, S, (g, px, r) => {
+    bandField(px, PATH_DIRT, [2, 3, 3, 4], 5.2, 1.1);
+    patches(px, r, 10, PATH_DIRT[1], 2, 4);                  // damp, scuffed hollows
+    for (let i = 0; i < 12; i++) {                           // small stones
+      const x = Math.floor(r() * S), y = Math.floor(r() * S);
+      px(x, y, GRANITE[4]); px(x + 1, y, GRANITE[3]); px(x, y + 1, PATH_DIRT[0]); px(x + 1, y + 1, PATH_DIRT[0]);
+    }
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * S), Math.floor(r() * S), PATH_DIRT[5]);   // dry dust
+  }, { seed: 3627 });
 }
 
 /** The six ground textures in splat order (0 litter, 1 sod, 2 granite, 3 mud, 4 sand, 5 tread). */
