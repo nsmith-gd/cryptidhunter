@@ -18,7 +18,8 @@
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
-import { SLOPE, JUMP } from '../player.js';
+import { SLOPE, JUMP, PLAYER } from '../player.js';
+import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
@@ -370,7 +371,12 @@ const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300
 #oro-gym .hint { color: #c8c4e8; font-size: 11px; }`;
 document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 const panel = Object.assign(document.createElement('div'), { id: 'oro-gym' });
+// #377 sprint room: 'Sprint drain' scales the flat-ground sprint cost (0.625 = a bar lasts 1.6× the old 6 s); 'Fatigue while
+// draining' is how many times the walking rate fatigue builds at while stamina is draining (sprint, uphill, wading).
+const sprintLasts = { get v() { return 1 / PLAYER.sprintDrainMul; }, set v(x) { PLAYER.sprintDrainMul = 1 / x; } };
 const SLIDERS = [
+  ['Sprint bar lasts (× the old 6 s)', sprintLasts, 'v', 0.5, 3, 0.05],
+  ['Fatigue while draining (× walking)', FATIGUE, 'drainMul', 1, 6, 0.1],
   ['Uphill drain (stamina/s per grade)', SLOPE, 'uphillDrain', 0, 0.5, 0.01],
   ['Min slope speed', SLOPE, 'minSpeed', 0.2, 1, 0.01],
   ['Thirst drain (per s)', HYDRATION, 'baseDrain', 0, 0.5, 0.005],
@@ -388,6 +394,7 @@ const C343 = gouger?.profile.clues;
 const every = (spec) => ({ get v() { return (spec.every[0] + spec.every[1]) / 2; }, set v(x) { spec.every = [x * 0.87, x * 1.13]; } });
 const life = { get v() { return C343.life / 60; }, set v(x) { C343.life = x * 60; } };
 const SIGN_SLIDERS = C343 ? [
+  ['Sign rate (× #347 spacing; 0.5 = half)', C343, 'signRate', 0.1, 2, 0.05],   // #378 every gap ÷ this (F9 / Reroll leads re-lays)
   ['Print visibility (dim → bright)', C343.footprint, 'visibility', 0, 1, 0.05],   // #347 recolours the prints already down
   ['Print pair every (m)', C343.footprint, 'stride', 0.4, 4, 0.05],
   ['Uphill print length (×)', C343.footprint, 'uneven', 0.3, 1, 0.01],
@@ -429,7 +436,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
-<h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
+<h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
@@ -569,7 +576,8 @@ function readouts() {
   const rows = [
     ['Grade', `${gr.toFixed(2)} ${dir}${gr > SLOPE.minGrade ? ' · costs stamina' : ''}`],
     ['Speed factor', `${(player.speedFactor * player.slopeFactor).toFixed(2)} (ground ${player.speedFactor.toFixed(2)} × slope ${player.slopeFactor.toFixed(2)})`],
-    ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''}`],
+    ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''} · flat sprint ${(1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul * (player.loadFactor ?? 1))).toFixed(1)} s/bar`],
+    ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band}`],
     ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
     ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
@@ -579,6 +587,8 @@ function readouts() {
     ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],
     ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
     ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
+    ['Sign gap', (() => { const t = gTrail(); if (!t?.gaps?.length) return '-'; const g = t.gaps, avg = g.reduce((a, b) => a + b, 0) / g.length;
+      return `${t.lastGap.toFixed(0)} m between the last two · avg ${avg.toFixed(0)} m (last ${g.length}) · rate ${(C343?.signRate ?? 1).toFixed(2)}×`; })()],   // #378
     ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
@@ -596,7 +606,8 @@ function fallReadout() {
   const l = player.lastLanding, r = terrainInjury?.last;
   const res = { none: 'nothing', stumble: 'stumble', sprain: 'sprain', 'bad fall': 'bad fall + limp', rushed: 'ankle (jump onto a slope)', warned: 'ankle warning' };
   fallRo.innerHTML = `<span>Last fall</span><b${r && r.result !== 'none' ? ' class="warn"' : ''}>${l ? `${l.fall.toFixed(1)} m → ${res[r?.result] ?? 'nothing'}${l.jumped ? ' (jump)' : ''}` : '—'}</b>`
-    + `<span>Jump</span><b>${player.airborne ? (player.jumped ? 'in the air' : 'falling') : 'grounded'}${player.jumpDenied > 0 ? ' · too tired' : ''}${player.limping ? ` · limping${player.sprained ? ' (sprain)' : ` ${player.limpFor.toFixed(0)} s`}` : ''}</b>`;
+    + `<span>Sprain risk</span><b${/risk|warning/.test(terrainInjury?.risk ?? '') ? ' class="warn"' : ''}>${{ warning: 'warning (sprinting on steep)', 'at risk': 'at risk (sprinting on steep)' }[terrainInjury?.risk] ?? terrainInjury?.risk ?? '—'}</b>`
+    + `<span>Jump</span><b>${player.airborne ? (player.jumped ? 'in the air' : 'falling') : 'grounded'}${player.jumpDenied > 0 ? ' · too tired' : ''}${player.jumpSprained > 0 ? ' · ankle sprained: can\'t jump' : ''}${player.limping ? ` · limping${player.sprained ? ' (sprain)' : ` ${player.limpFor.toFixed(0)} s`}` : ''}</b>`;
 }
 setInterval(() => { readouts(); fallReadout(); }, 100);
 readouts(); fallReadout();

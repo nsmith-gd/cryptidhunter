@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pixelTexture, pixelMaterial, rng } from './pixelTex.js';
 import { GRANITE } from './saguenayTex.js';
-import { mossCapTexture } from './saguenayTex.js';
 import { topFaces } from './forestKit.js';
 
 // #366 Granite face kit: the Oro-Medonte cliff bands as stepped Canadian Shield granite instead of grey boxes.
@@ -50,14 +49,50 @@ export function cliffFaceTexture(v = 0) {
   }, { seed: 3660 + v });
 }
 
+const MOSS_D = ['#1a2a1a', '#2f4a1f', '#4c6d2d', '#678838', '#8a8a40', '#a4ad4c'];
+const LICHEN = ['#2c3128', '#454d3b', '#5e6749', '#757e58', '#8c9266', '#a3a479'];   // grey-green crust, a step under the moss
+/** #382 Thick moss (v 0) or lichen crust (v 1) for ledge tops and the crest, 32 x 32: dense cushions, few holes. */
+export function cliffMossTexture(v = 0) {
+  const P = v ? LICHEN : MOSS_D;
+  return pixelTexture(`cliffMoss${v}`, 32, 32, (g, px, r, w, h) => {
+    for (let i = 0; i < 46; i++) {
+      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rad = 3 + Math.floor(r() * 4);
+      for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
+        const d = Math.hypot(x, y);
+        if (d > rad) continue;
+        px(cx + x, cy + y, P[d > rad - 1 ? 2 : y < -rad * 0.3 ? 5 : y < rad * 0.3 ? 4 : 3]);
+      }
+    }
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.5 ? P[5] : P[1]);
+  }, { seed: 3820 + v, alpha: true });
+}
+/**
+ * #382 Moss (v 0) or lichen (v 1) hanging over a ledge's lip, 32 x 16: solid along the top row (v = 1 in uv), ragged
+ * tongues hanging down, a dark rim where it lifts off the rock. Readable from the foot of the cliff.
+ */
+export function mossDrapeTexture(v = 0) {
+  const P = v ? LICHEN : MOSS_D;
+  return pixelTexture(`cliffDrape${v}`, 32, 16, (g, px, r, w, h) => {
+    let len = 6;
+    for (let x = 0; x < w; x++) {
+      len = Math.max(3, Math.min(h, len + Math.floor(r() * 5) - 2 + (r() < 0.08 ? 6 : 0) - (len > 11 ? 3 : 0)));
+      for (let y = 0; y < len; y++) px(x, y, P[y === len - 1 ? 1 : y < 2 ? 5 : y < len * 0.5 ? (r() < 0.7 ? 4 : 3) : (r() < 0.6 ? 3 : 2)]);
+    }
+  }, { seed: 3830 + v, alpha: true });
+}
+
 let MATS = null;
 export function graniteFaceMaterials() {
   if (MATS) return MATS;
-  const face = (v) => pixelMaterial(cliffFaceTexture(v), { flatShading: true });
+  // #382 the run faces carry vertex colours: warm pink-grey or cool grey stretch by stretch, darker in the clefts
+  const face = (v, vc = true) => pixelMaterial(cliffFaceTexture(v), { flatShading: true, vertexColors: vc });
+  const onRock = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };   // never z-fights the rock under it
   MATS = {
-    face0: face(0), face1: face(1), step: face(2),
-    moss: new THREE.MeshLambertMaterial({ map: mossCapTexture(0), alphaTest: 0.5, flatShading: true }),
-    lichen: new THREE.MeshLambertMaterial({ map: mossCapTexture(1), alphaTest: 0.5, flatShading: true, color: 0xc8c8b0 }),
+    face0: face(0), face1: face(1), step: face(2, false),
+    moss: new THREE.MeshLambertMaterial({ map: cliffMossTexture(0), alphaTest: 0.5, flatShading: true, ...onRock }),
+    lichen: new THREE.MeshLambertMaterial({ map: cliffMossTexture(1), alphaTest: 0.5, flatShading: true, ...onRock }),
+    drape: new THREE.MeshLambertMaterial({ map: mossDrapeTexture(0), alphaTest: 0.5, ...onRock }),
+    drapeL: new THREE.MeshLambertMaterial({ map: mossDrapeTexture(1), alphaTest: 0.5, ...onRock }),
   };
   return MATS;
 }
@@ -113,9 +148,10 @@ export function buildGraniteFaces(blocks, { seed = 366, heightAt = null } = {}) 
   const group = new THREE.Group(); group.name = 'oro-cliffs';
   for (const [k, list] of Object.entries(byMat)) {
     if (!list.length) continue;
-    const geo = mergeGeometries(list.map((g) => { for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n); g.computeVertexNormals(); return g; }));
+    const keep = k === 'face0' || k === 'face1' ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'];
+    const geo = mergeGeometries(list.map((g) => { for (const n of Object.keys(g.attributes)) if (!keep.includes(n)) g.deleteAttribute(n); g.computeVertexNormals(); return g; }));
     const mesh = new THREE.Mesh(geo, mats[k]);
-    mesh.name = `cliff-${k}`; mesh.castShadow = k !== 'moss' && k !== 'lichen'; mesh.receiveShadow = true;
+    mesh.name = `cliff-${k}`; mesh.castShadow = !['moss', 'lichen', 'drape', 'drapeL'].includes(k); mesh.receiveShadow = true;
     group.add(mesh);
   }
   return { group, runs };
@@ -131,7 +167,7 @@ export function buildGraniteFaces(blocks, { seed = 366, heightAt = null } = {}) 
  */
 export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}) {
   const r = rng(seed);
-  const byMat = { face0: [], face1: [], step: [], moss: [], lichen: [] };
+  const byMat = { face0: [], face1: [], step: [], moss: [], lichen: [], drape: [], drapeL: [] };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const runs = [];
   let cur = null;
@@ -151,13 +187,15 @@ export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}
   runs.forEach((run, ri) => faceRun(run, ri));
 
   function faceRun(run, ri) {
-    // Columns: 4 per block, plus the run's far end; ends pushed 0.3 m out to the collider ends.
+    // Columns: 8 per block (#382, was 4: clefts need the resolution), plus the run's far end; ends pushed 0.3 m out
+    // to the collider ends.
     const cols = [];
     let s = ri * 977;   // arc length along the run (offset per run so runs don't repeat)
+    const TS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875];
     run.forEach(({ c, a, b }, i) => {
       const prev = run[i - 1]?.c, next = run[i + 1]?.c;
       const half = c.thick / 2, top = c.foot + c.h;
-      for (const t of i === run.length - 1 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.25, 0.5, 0.75]) {
+      for (const t of i === run.length - 1 ? [...TS, 1] : TS) {
         let x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
         if (i === 0 && t === 0) { x -= Math.cos(c.ang) * 0.3; z -= Math.sin(c.ang) * 0.3; }
         if (i === run.length - 1 && t === 1) { x += Math.cos(c.ang) * 0.3; z += Math.sin(c.ang) * 0.3; }
@@ -166,53 +204,100 @@ export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}
         const footJ = t === 0 && prev ? Math.min(c.foot, prev.foot) : t === 1 && next ? Math.min(c.foot, next.foot) : c.foot;
         const tp = t < 0.5 ? (prev ? (prev.foot + prev.h + top) / 2 : top) + ((top - (prev ? (prev.foot + prev.h + top) / 2 : top)) * t * 2)
           : top + (((next ? (next.foot + next.h + top) / 2 : top) - top) * (t - 0.5) * 2);
-        cols.push({ x, z, nx: -Math.sin(c.ang), nz: Math.cos(c.ang), half: hJ, foot: footJ, top: tp, s: s + (c.len - 0.6) * t });
+        const nx = -Math.sin(c.ang), nz = Math.cos(c.ang);
+        // #382 the high side (the ledge's top) is +1 or -1 along (nx, nz); 0 when the block doesn't say (look-dev)
+        const high = c.sides ? Math.sign(c.sides.nx * nx + c.sides.nz * nz) : 0;
+        cols.push({ x, z, nx, nz, half: hJ, foot: footJ, top: tp, high, s: s + (c.len - 0.6) * t });
       }
       s += c.len - 0.6;
     });
+    // #382 The crest follows the ground on the ledge's top (no slab standing proud of the plateau or the ramp at a gap):
+    // the high side's face ends just under the turf, the low side's lip just above it, so the crest dives into the
+    // ground behind the lip. Without the ground (look-dev) both faces keep the block's top.
+    for (const k of cols) {
+      if (!heightAt || !k.high) { k.topF = k.topB = k.top; continue; }
+      const back = heightAt(k.x + k.nx * k.high * (k.half + 0.4), k.z + k.nz * k.high * (k.half + 0.4));
+      const lip = Math.min(k.top + 0.4, back + 0.12);
+      k.topLow = lip + 0.12 * (1 + Math.sin(k.s / 1.9) * Math.sin(k.s / 4.7 + 1));
+      k.topHigh = Math.min(lip, back) - 0.3;
+    }
+    const topOf = (k, sgn) => (k.topLow === undefined ? k.top : sgn === k.high ? k.topHigh : k.topLow);
+    const isLow = (k, sgn) => !k.high || sgn !== k.high;
     // The bedding levels shared by the whole run.
     const yMin = Math.min(...cols.map((k) => k.foot)), yMax = Math.max(...cols.map((k) => k.top));
     const K = []; for (let k = Math.floor(yMin / 3.1) - 1; k <= Math.ceil(yMax / 3.1) + 1; k++) K.push(k);
     const crest = (x, z) => 1.0 * (0.55 * Math.sin(x / 4.1 + z / 6.7) + 0.45 * Math.sin(z / 2.9 - x / 5.3));
     const wob = (x, y, z, sgn) => 0.26 * Math.sin(x / 1.7 + y / 2.3 + sgn) + 0.18 * Math.sin(z / 1.3 - y / 1.9 + 2 * sgn) + 0.14 * Math.sin((x + z) / 0.9 + y * 1.3);
+    // #382 Deep vertical clefts: every 5-10 m along the run a joint opens into a V cut 0.7-1.4 m deep from above head
+    // height up through the crest (0.14 m at walking height, so the face you touch stays on the collider).
+    const hash = (n) => { const v = Math.sin(n * 127.1 + ri * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const cleft = (sv, sgn) => {
+      let f = 0, d = 0;
+      for (let ci = Math.floor(sv / 7.5) - 1; ci <= Math.floor(sv / 7.5) + 1; ci++) {
+        if (hash(ci * 3 + sgn) > 0.8) continue;
+        const cx = ci * 7.5 + 1.5 + 4.5 * hash(ci * 7 + 1 + sgn), g = Math.max(0, 1 - Math.abs(sv - cx) / 0.95);
+        if (g > f) { f = g; d = 0.7 + 0.7 * hash(ci * 11 + 2 + sgn); }
+      }
+      return [f, d];
+    };
     // Per side, per column: the rows [y, inset].
-    const side = (sgn) => cols.map((k) => {
+    const side = (sgn) => cols.map((k, jj) => {
+      // #382 the run's ends (at a gap or a step) round off into a buttress nose above reach, not a flat slab end
+      const nose = Math.max(0, 1 - Math.min(jj, cols.length - 1 - jj) / 3);
       const ground = heightAt ? heightAt(k.x + k.nx * sgn * (k.half + 0.6), k.z + k.nz * sgn * (k.half + 0.6)) : k.foot + 1.5;
       const free = ground + 2.6;   // insets only above reach
+      // #382 clefts and pillows only start above reach from the ground just inside the face too (it can rise there)
+      const free2 = Math.max(free, (heightAt ? heightAt(k.x + k.nx * sgn * (k.half - 1.9), k.z + k.nz * sgn * (k.half - 1.9)) : k.foot + 1.5) + 2.6);
+      const ktop0 = topOf(k, sgn), low = isLow(k, sgn);
+      const ktop = ktop0 - (ktop0 - free2 > 1 ? 0.5 * nose : 0);
       const rows = [];
       let inset = 0.03 + 0.03 * (1 + Math.sin(k.s / 3.1 + sgn)), active = 0;
       rows.push([k.foot, inset]);
       for (const kk of K) {
         const Y = kk * 3.1 + 0.9 * Math.sin(k.s / 17 + kk + sgn) + 0.5 * Math.sin(k.s / 6.3 + 2 * kk);
-        const on = Y > Math.max(free, k.foot + 4.3) && Y < k.top - 1.4;
-        const y = Math.max(k.foot, Math.min(k.top, Y));
+        const on = Y > Math.max(free, k.foot + 4.3) && Y < ktop - 1.4;
+        const y = Math.max(k.foot, Math.min(ktop, Y));
         rows.push([y, inset]);
         if (on) { inset += 0.25 + 0.22 * (1 + Math.sin(k.s / 9 + 1.7 * kk + sgn)) + 0.1 * Math.sin(k.s / 2.3 + kk); active++; }
         rows.push([y, inset]);
       }
       // an overhanging top tier (only where it is tall enough to read as a block, not a lip): it leans out past the face below
       const lastY = rows[rows.length - 1][0];
-      const over = active && k.top - lastY > 2.2 && Math.sin(k.s / 13 + sgn * 2) > 0.55 ? 0.3 + 0.2 * (1 + Math.sin(k.s / 5)) : 0;
-      rows.push([lastY + 0.5, inset - over * 0.6], [k.top - 0.4, inset - over], [k.top, inset - over + 0.25]);
+      const over = active && ktop - lastY > 2.2 && Math.sin(k.s / 13 + sgn * 2) > 0.55 ? 0.3 + 0.2 * (1 + Math.sin(k.s / 5)) : 0;
+      rows.push([lastY + 0.5, inset - over * 0.6], [ktop - 0.4, inset - over], [ktop, inset - over + 0.25]);
       // subdivide every span into 4 (the same count in every column, so the grid stays regular; flat spans collapse)
-      // so the faces break into facets that the wobble shapes
+      // so the faces break into facets that the wobble shapes. #382 Spans above reach swell into rounded pillows
+      // (the granite's exfoliation bulges), each casting a shadow line onto the ledge under it.
       for (let i = rows.length - 1; i > 0; i--) {
         const [y0, i0] = rows[i - 1], [y1, i1] = rows[i], n = 3;
-        for (let m = n; m >= 1; m--) rows.splice(i, 0, [y0 + ((y1 - y0) * m) / (n + 1), i0 + ((i1 - i0) * m) / (n + 1)]);
+        const bulge = y0 > free2 && y1 - y0 > 0.6 ? 0.34 * (0.5 + 0.5 * Math.sin(k.s / 3.3 + y0 * 0.7 + sgn)) * Math.min(1, (y1 - y0) / 1.5) : 0;
+        for (let m = n; m >= 1; m--) rows.splice(i, 0, [y0 + ((y1 - y0) * m) / (n + 1), i0 + ((i1 - i0) * m) / (n + 1) - bulge * Math.sin((Math.PI * m) / (n + 1)), bulge * Math.sin((Math.PI * m) / (n + 1))]);
       }
-      return rows.map(([y, ins], ri2) => {
-        const inn = Math.min(ins, k.half * 0.7);
+      const [cf, cd] = low ? cleft(k.s, sgn) : [0, 0];
+      return rows.map(([y, ins, bl = 0], ri2) => {
+        const last = ri2 === rows.length - 1;
+        const cut = cf * (y > free2 ? cd * Math.min(1, (y - free2) / 1.2) : 0.14) + (y > free2 ? 0.9 * nose * Math.min(1, (y - free2) / 1.5) : 0);
+        const inn = Math.min(ins + cut, k.half * 0.85);
         const w = y > free ? wob(k.x, y, k.z, sgn) * Math.min(1, (y - free) / 1.2) : 0;
         const d = (k.half - inn - w) * sgn;
-        const last = ri2 === rows.length - 1;
-        return new THREE.Vector3(k.x + k.nx * d, last ? y + crest(k.x, k.z) : y, k.z + k.nz * d);
+        const v = new THREE.Vector3(k.x + k.nx * d, last ? y + (k.topLow === undefined ? crest(k.x, k.z) : 0) : y, k.z + k.nz * d);
+        v.shade = 1 - 0.5 * Math.min(1, cut / 0.9) + 0.35 * bl;   // dark in the clefts, lit on the pillows
+        return v;
       });
     });
-    const F = side(1), Bk = side(-1), pos = [];
+    const F = side(1), Bk = side(-1), pos = [], col = [];
+    // #382 warm pink-grey or cool grey from stretch to stretch, with a broad mottle that breaks the 2 m texture repeat
+    const tint = (p) => {
+      const w = 0.5 + 0.5 * Math.sin(p.x / 29 + p.z / 23 + ri * 1.9) * Math.cos(p.x / 17 - p.z / 37 + ri);
+      const m = 1 + 0.1 * Math.sin(p.x / 3.7 + p.y / 2.9 + p.z / 5.3) * Math.sin(p.z / 4.1 - p.y / 3.3 + p.x / 6.1);
+      const sh = (p.shade ?? 1) * m;
+      return [(0.86 + 0.34 * w) * sh, (0.95 + 0.06 * w) * sh, (1.07 - 0.2 * w) * sh];
+    };
     const tri = (p0, p1, p2, ref) => {
       const n = new THREE.Vector3().subVectors(p1, p0).cross(new THREE.Vector3().subVectors(p2, p0));
       if (n.lengthSq() < 1e-8) return;   // collapsed (an inactive ledge)
-      if (n.dot(ref) < 0) pos.push(p0.x, p0.y, p0.z, p2.x, p2.y, p2.z, p1.x, p1.y, p1.z); else pos.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+      const vs = n.dot(ref) < 0 ? [p0, p2, p1] : [p0, p1, p2];
+      for (const v of vs) { pos.push(v.x, v.y, v.z); col.push(...tint(v)); }
     };
     const quad = (p0, p1, p2, p3, ref) => { tri(p0, p1, p2, ref); tri(p0, p2, p3, ref); };
     for (const [P, sgn] of [[F, 1], [Bk, -1]]) {
@@ -230,10 +315,57 @@ export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
     wallUV(g);
     byMat[ri % 3 === 1 ? 'face1' : 'face0'].push(g);
     byMat[ri % 2 ? 'lichen' : 'moss'].push(topFaces(g, 0.8, 1));
+    // #382 Moss and lichen hanging over each ledge's lip and the crest, on the faces you see from below: a strip that
+    // follows the face's own rows down 0.45-1.2 m, 3.5 cm out from the rock (and drawn on top of it).
+    const dp = [], du = [];
+    const drop = (P, j, i0, len, sgn) => {   // the points down the face from row i0 of column j, len metres (row-following)
+      const pts = [{ p: P[j][i0], f: 0 }];
+      let acc = 0;
+      for (let i = i0; i > 0 && acc < len; i--) {
+        const a = P[j][i], b = P[j][i - 1], dy = a.y - b.y;
+        if (dy < 1e-4) continue;
+        const t = Math.min(1, (len - acc) / dy);
+        acc += dy * t;
+        pts.push({ p: a.clone().lerp(b, t), f: acc / len });
+      }
+      while (pts.length < 4) pts.push(pts[pts.length - 1]);
+      return pts.slice(0, 4).map(({ p, f }) => ({ p: p.clone().add(new THREE.Vector3(cols[j].nx * sgn * 0.035, 0, cols[j].nz * sgn * 0.035)), f }));
+    };
+    const strip = (P, j, i0, len, sgn) => {
+      const A = drop(P, j, i0, len, sgn), B = drop(P, j + 1, i0, len, sgn);
+      for (let q = 0; q < 3; q++) {
+        const a0 = A[q], a1 = A[q + 1], b0 = B[q], b1 = B[q + 1];
+        if (a0.p.distanceToSquared(a1.p) < 1e-8 && b0.p.distanceToSquared(b1.p) < 1e-8) continue;
+        const ua = cols[j].s / 1.6, ub = cols[j + 1].s / 1.6;
+        const T = [[a0, ua], [b0, ub], [b1, ub], [a0, ua], [b1, ub], [a1, ua]];
+        // wind it to face out from the rock
+        const n = new THREE.Vector3().subVectors(b0.p, a0.p).cross(new THREE.Vector3().subVectors(b1.p, a0.p));
+        const out = new THREE.Vector3(cols[j].nx * sgn, 0, cols[j].nz * sgn);
+        const order = n.dot(out) < 0 ? [0, 2, 1, 3, 5, 4] : [0, 1, 2, 3, 4, 5];
+        for (const o of order) { const [v, u] = T[o]; dp.push(v.p.x, v.p.y, v.p.z); du.push(u, 1 - v.f); }
+      }
+    };
+    for (const [P, sgn] of [[F, 1], [Bk, -1]]) {
+      if (!isLow(cols[0], sgn) && !isLow(cols[cols.length - 1], sgn)) continue;   // the high side is under the ground
+      for (let j = 0; j < cols.length - 1; j++) {
+        strip(P, j, R, 0.6 + 0.6 * hash(j * 5 + sgn), sgn);   // over the crest
+        for (let i = 2; i < R - 1; i++) {   // over each ledge's outer lip (row i - 1 -> i: a flat step inward)
+          const ledge = (Q) => Math.abs(Q[i].y - Q[i - 1].y) < 1e-4 && Q[i - 1].distanceTo(Q[i]) > 0.12;
+          if (ledge(P[j]) || ledge(P[j + 1])) strip(P, j, i - 1, 0.45 + 0.5 * hash(j * 13 + i), sgn);
+        }
+      }
+    }
+    if (dp.length) {
+      const d = new THREE.BufferGeometry();
+      d.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3));
+      d.setAttribute('uv', new THREE.Float32BufferAttribute(du, 2));
+      byMat[ri % 2 ? 'drapeL' : 'drape'].push(d);
+    }
     run.geo = g;
   }
   return { byMat, runs };
@@ -263,6 +395,34 @@ export function layCliffScree(kit, blocks, heightAt, { seed = 3661, keepOut = ()
       if (r() < 0.45) {
         const a = (r() - 0.5) * c.len * 0.8, x = fx + ux * a - nx * sd * 0.25, z = fz + uz * a - nz * sd * 0.25;
         if (!keepOut(x, z)) { kit.add('boulder:0', x, heightAt(x, z) - 0.2, z, r() * 6.3, 0.9 + r() * 0.5); n++; }
+      }
+    }
+  }
+  // #382 Talus and fallen pine at the feet (their own random stream, so the scree above stays where it was): bigger
+  // angular blocks heaped against the face you walk along, and now and then a dead pine lying along the foot,
+  // thin enough to step over. Only on the low side where the block says which that is (the other is under the ledge).
+  const r2 = rng(seed + 382), logs = kit.instances?.has?.('fallenLog:1');
+  for (const c of blocks) {
+    if (c.step) continue;
+    const ux = Math.cos(c.ang), uz = Math.sin(c.ang);
+    for (const [nx, nz] of c.sides ? [[-c.sides.nx, -c.sides.nz]] : [[-uz, ux], [uz, -ux]]) {
+      const fx = c.x + nx * c.thick / 2, fz = c.z + nz * c.thick / 2;
+      for (let i = 0, m = 2 + Math.floor(r2() * 4); i < m; i++) {
+        const a = (r2() - 0.5) * c.len, o = 0.1 + r2() * r2() * 2.2, x = fx + ux * a + nx * o, z = fz + uz * a + nz * o;
+        if (keepOut(x, z)) continue;
+        const big = r2() < 0.3;
+        kit.add(big ? `boulder:${Math.floor(r2() * 2)}` : `edgeRock:${Math.floor(r2() * 3)}`, x, heightAt(x, z) - (big ? 0.25 : 0.08), z, r2() * 6.3,
+          big ? 0.55 + r2() * 0.35 : 1.1 + r2() * 0.9, { x: (r2() - 0.5) * 0.4, z: (r2() - 0.5) * 0.4 });
+        n++;
+      }
+      if (logs && r2() < 0.22) {
+        const a = (r2() - 0.5) * c.len * 0.5, o = 1.1 + r2() * 0.9, x = fx + ux * a + nx * o, z = fz + uz * a + nz * o, sk = 0.7 + r2() * 0.15;
+        const half = 3.5 * sk, ok = [-1, 0, 1].every((k) => !keepOut(x + ux * half * k, z + uz * half * k));
+        if (ok) {
+          const y0 = heightAt(x - ux * half, z - uz * half), y1 = heightAt(x + ux * half, z + uz * half), turn = r2() < 0.5 ? 0 : Math.PI;
+          kit.add('fallenLog:1', x, Math.min(y0, y1, heightAt(x, z)) - 0.06, z, -c.ang + turn + (r2() - 0.5) * 0.3, [sk, 0.7, 0.7], { x: 0, z: Math.atan2((y1 - y0) * (turn ? -1 : 1), 2 * half) });
+          n++;
+        }
       }
     }
   }

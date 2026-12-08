@@ -54,7 +54,7 @@ test('sprinting uphill drains about twice the flat sprint rate', () => {
   assert.ok(up.p.sprinting || up.p.stamina < 1, 'you can sprint up a slope');
   const ratio = (1 - up.p.stamina) / (1 - flat.p.stamina);
   assert.ok(Math.abs(ratio - SLOPE.sprintUphillMul) < 0.1, `ratio ${ratio}`);
-  assert.ok(Math.abs((1 - flat.p.stamina) - PLAYER.staminaDrain * 1.5) < 0.02);
+  assert.ok(Math.abs((1 - flat.p.stamina) - PLAYER.staminaDrain * PLAYER.sprintDrainMul * 1.5) < 0.02);
 });
 
 test('uphill is slower than flat; shallow water keeps its 0.65 and its extra cost', () => {

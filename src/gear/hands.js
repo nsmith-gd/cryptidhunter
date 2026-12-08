@@ -1,5 +1,5 @@
-// #355 Two hands. The right hand holds the camera, the left the flashlight; key 1 takes the camera out or puts it away,
-// key 2 the flashlight; both can be out at once. Other gear (bait, trail cam...) goes into whichever hand is free: the
+// #355 Two hands. The right hand holds the camera, the left the flashlight; #376 key 1 takes the flashlight (left hand)
+// out or puts it away, key 2 the camera (right hand); both can be out at once. Other gear (bait, trail cam...) goes into whichever hand is free: the
 // mouse wheel cycles it (and back to an empty hand), an item's own hotkey takes that item out. Starting a climb or a
 // mantle puts everything away (you need both hands on the rock); you take things out again yourself afterwards.
 //   const h = new Hands({ onChange })   h.toggle('camera'|'flashlight')  h.cycle(dir, gearIds)  h.take(id)  h.stowAll()

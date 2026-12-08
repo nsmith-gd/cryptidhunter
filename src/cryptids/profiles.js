@@ -151,11 +151,15 @@ export const GOUGER = makeProfile({
     // #347 Harder to read: prints are dim dents in the litter (visibility 0..1) and only take on soft ground, so the trail
     // breaks on rock (onRock: the gym's 'Prints on rock'); each rock stretch gets one scuff or snagged tuft (rockSign:
     // after `after` m on rock, then every `every` m). Tufts every ~30 m, droppings every ~60 m.
-    footprint: Object.freeze({ length: 0.2, width: 0.13, stride: 1.0, uneven: 0.6, pair: true, visibility: 0.5, soilOnly: true, onRock: false }),
+    // #378 Half the signs, more searching between them: the prints come as a patch of 3 pairs (one sign) every 10-14 m of
+    // soft ground at rate 1, and signRate 0.5 doubles every gap (patches, tufts, droppings, rock signs): about one sign
+    // every 15-25 m of its route. The lead signs on the hiking trail are laid by the level and don't thin out.
+    footprint: Object.freeze({ length: 0.2, width: 0.13, stride: 1.0, uneven: 0.6, pair: true, visibility: 0.5, soilOnly: true, onRock: false, patch: Object.freeze({ pairs: 3, every: [10, 14] }) }),
     hair: Object.freeze({ every: [26, 34], color: 0xcbb68c, size: 1.8 }),
     scat: Object.freeze({ every: [55, 65], size: 1.15 }),
     rockSign: Object.freeze({ after: 2.5, every: 24 }),
     graze: Object.freeze({ still: 2.5, gap: 5, radius: 0.7 }),
+    signRate: 0.5,
     life: 1200,
   }),
 });
