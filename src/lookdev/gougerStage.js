@@ -21,45 +21,64 @@ function exact(hex) {
   return new THREE.Color(acesInv(srgbToLin(s.r)) / e, acesInv(srgbToLin(s.g)) / e, acesInv(srgbToLin(s.b)) / e);
 }
 
-/** #372 (critic: the camo noise goes) A painted rocky hillside, 64 px = 2 m (32 texels/m): plates of cold granite
- *  (#8a88a8 lit top band, #6a6890 body, #4a4462 shadowed foot, 1-2 texel Bayer steps between) split by 1-texel
- *  #3a2a1a cracks; some plates mossed over at the foot (#8a8a40 on #5a5a28); dry-grass ledges of umber soil between,
- *  with 1-texel blades and #c8a868 straw tips, and tufts sprouting from the cracks. */
+/** #374 (critic: the plates painted at hero scale read as an argyle quilt) A painted rocky hillside, 128 px = 2 m:
+ *  smaller grey granite plates, each in four value bands (a lit top lip, the lit face, the body, a shadowed foot; 1-2
+ *  texel Bayer steps between) split by 1-texel #3a2a1a cracks; moss (#8a8a40 lit) only on the tops of some plates;
+ *  dry-grass ledges of umber soil between, with 1-texel blades and #c8a868 straw tips, and tufts out of the cracks.
+ *  The albedo is a neutral grey: the hill's light pass (greyHill) keeps the cold key from staining it blue. */
 function groundTexture() {
-  return pixelTexture('gougerHill4', 64, 64, (g, px, r, w, h) => {
-    const N = 5, pts = [];
+  return pixelTexture('gougerHill5', 128, 128, (g, px, r, w, h) => {
+    const N = 7, pts = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push({ x: (i + 0.15 + r() * 0.7) * w / N, y: (j + 0.15 + r() * 0.7) * h / N, k: r() });
     const near = (x, y) => {   // nearest and second-nearest plate centre, wrapping
       let a = null, d1 = 1e9, d2 = 1e9;
       for (const p of pts) for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
-        const d = Math.hypot(x - p.x - ox, (y - p.y - oy) * 1.9);
+        const d = Math.hypot(x - p.x - ox, (y - p.y - oy) * 1.7);
         if (d < d1) { d2 = d1; d1 = d; a = { p, cy: p.y + oy }; } else if (d < d2) d2 = d;
       }
       return { ...a, d1, d2 };
     };
-    const rock = ['#7a766e', '#5a5450', '#3e3836'], moss = ['#6a6a30', '#4a4a22'], soil = ['#3e3020', '#2e2216'];   // lit by the cold key these land near #8a88a8 / #5a5ab0 tops
-    const kind = new Map();
+    const rock = ['#9a9690', '#7e7a74', '#605a56', '#423c3a'], moss = ['#8a8a40', '#6a6a30'], soil = ['#3e3020', '#2e2216'];
+    const cuts = [-0.3, -0.05, 0.22];   // band edges down a plate (rel -0.5 top .. 0.5 foot)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const n = near(x + 0.5, y + 0.5), t = n.p.k, rel = (y + 0.5 - n.cy) / (h / N);   // rel: -0.5 top of the plate .. 0.5 foot
-      kind.set(`${x},${y}`, t);
+      const n = near(x + 0.5, y + 0.5), t = n.p.k, rel = (y + 0.5 - n.cy) / (h / N);
       let c;
-      if (n.d2 - n.d1 < 1.3) c = '#3a2a1a';                                   // the crack
-      else if (t < 0.3) c = soil[dith(x, y, 0.3) ? 1 : 0];                   // a dry-grass ledge
+      if (n.d2 - n.d1 < 1.2) c = '#3a2a1a';                                   // the crack, one texel
+      else if (t < 0.22) c = soil[dith(x, y, 0.3) ? 1 : 0];                  // a dry-grass ledge
       else {
-        const b = rel + (r() - 0.5) * 0.08, band = b < -0.18 ? 0 : b < 0.2 ? 1 : 2;
+        const b = rel + (r() - 0.5) * 0.06;
+        let band = 0; while (band < 3 && b > cuts[band]) band++;
+        if (n.d2 - n.d1 < 2.4 && band < 3) band++;                          // the plate's edge rolls into shadow
         c = rock[band];
-        if (band < 2 && Math.abs(b - (band ? 0.2 : -0.18)) < 0.06 && dith(x, y, 0.5)) c = rock[band + 1];
-        if (t > 0.72 && rel > 0.05) c = moss[rel > 0.28 || dith(x, y, 0.35) ? 1 : 0];   // moss creeping up from the foot
+        if (band < 3 && Math.abs(b - cuts[band]) < 0.05 && dith(x, y, 0.5)) c = rock[band + 1];
+        if (t > 0.78 && rel < -0.12) c = moss[rel < -0.3 || dith(x, y, 0.4) ? 0 : 1];   // moss on the top face only
       }
       px(x, y, c);
     }
-    for (let i = 0; i < 90; i++) {   // grass: on the soil ledges, and tufts out of the cracks
+    for (let i = 0; i < 170; i++) {   // grass: on the soil ledges, and tufts out of the cracks
       const x = Math.floor(r() * w), y = Math.floor(r() * h), n = near(x + 0.5, y + 0.5);
-      if (!(n.p.k < 0.3 || n.d2 - n.d1 < 2.2)) continue;
+      if (!(n.p.k < 0.22 || n.d2 - n.d1 < 2.2)) continue;
       const l = 2 + Math.floor(r() * 3);
-      for (let k = 0; k < l; k++) px(x + (k > 1 && r() < 0.4 ? 1 : 0), y - k, k >= l - 1 ? '#b09858' : k === 0 ? '#4a4a22' : '#6a6a30');
+      for (let k = 0; k < l; k++) px(x + (k > 1 && r() < 0.4 ? 1 : 0), y - k, k >= l - 1 ? '#c8a868' : k === 0 ? '#4a4a22' : '#6a6a30');
     }
-  }, { seed: 3720 });
+  }, { seed: 3740 });
+}
+/** #374 The hill's light pass: the cold key and the violet hemisphere tint the neutral rock only lightly (lit granite
+ *  lands near #8a88a8, shadow near #141a40) instead of staining it saturated blue; warm light (the lamp pool) is
+ *  left as it is. */
+function greyHill(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
+      const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+      float ld = max(dot(diffuseColor.rgb, W), 1e-3), lo = dot(outgoingLight, W);
+      vec3 grey = diffuseColor.rgb * (lo / ld) * vec3(0.94, 0.94, 1.12);
+      float cold = clamp((outgoingLight.b - outgoingLight.r) / max(outgoingLight.b, 1e-3) * 1.6, 0.0, 1.0);
+      outgoingLight = mix(outgoingLight, grey, 0.8 * cold);
+    }
+    #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'gouger-grey-hill-1';
+  return m;
 }
 /** Granite: cracks outlined in umber, a lichen fleck or two; the moonlit top is a vertex colour (see rock()). */
 function rockTexture() {
@@ -72,7 +91,7 @@ function rockTexture() {
 /** A chamfered boulder (a squashed dodecahedron, flat shaded): faces looking up carry the cold #5a5ab0 moon. */
 function rock(s, sy, mat) {
   const geo = new THREE.DodecahedronGeometry(s, 0).toNonIndexed(); geo.scale(1.25, sy, 1); geo.computeVertexNormals();
-  const n = geo.attributes.normal, col = [], top = new THREE.Color('#9a9ad8'), side = new THREE.Color('#ffffff'), dark = new THREE.Color('#8a8070');
+  const n = geo.attributes.normal, col = [], top = new THREE.Color('#c4c4d8'), side = new THREE.Color('#ffffff'), dark = new THREE.Color('#8a8070');
   for (let i = 0; i < n.count; i++) { const y = n.getY(i), c = y > 0.55 ? top : y < -0.2 ? dark : side; col.push(c.r, c.g, c.b); }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; return m;
@@ -92,9 +111,9 @@ function hillside() {
     p.setY(i, underFeet ? -0.004 : (hash(x, z) - 0.5) * 0.08);
   }
   const flat = geo.toNonIndexed(); flat.computeVertexNormals();
-  const ground = new THREE.Mesh(flat, pixelMaterial(groundTexture(), { repeat: [W / 2, D / 2], roughness: 1, flatShading: true }));
+  const ground = new THREE.Mesh(flat, greyHill(pixelMaterial(groundTexture(), { repeat: [W / 2, D / 2], roughness: 1, flatShading: true })));
   ground.receiveShadow = true; g.add(ground);
-  const rockMat = pixelMaterial(rockTexture(), { roughness: 0.95, flatShading: true }); rockMat.vertexColors = true;
+  const rockMat = greyHill(pixelMaterial(rockTexture(), { roughness: 0.95, flatShading: true })); rockMat.vertexColors = true;
   for (const [x, z, s, sy] of [[1.05, -1.0, 0.24, 0.55], [-1.2, 1.0, 0.17, 0.6], [1.35, 1.15, 0.12, 0.65], [-0.95, -1.4, 0.21, 0.5], [2.2, -0.2, 0.3, 0.5],
     [-2.6, -2.2, 0.4, 0.45], [3.4, 2.6, 0.35, 0.45], [-3.8, 3.2, 0.5, 0.4], [4.5, -3.5, 0.45, 0.4]]) {
     const r = rock(s, sy, rockMat); r.position.set(x, s * sy * 0.3, z); r.rotation.y = x * 3 + z; g.add(r);
@@ -189,17 +208,24 @@ export async function buildGougerStage({ hill = true } = {}) {
       scene.updateMatrixWorld(true);
       const rc = new THREE.Raycaster(), hillMesh = tilt.children[0];
       const groundAtW = (x, z) => { rc.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0)); return rc.intersectObject(hillMesh, true)[0]?.point.y ?? 0; };
-      const px = -1.8, pz = -0.5, base = groundAtW(px, pz) - 0.05, head = new THREE.Vector3(-1.05, 2.5, 0.2);
+      // #374 (critic: the head was cropped off-frame) the head hangs lower and further back, so it and its #f0b040
+      // bulb sit inside the close camera's frame, and the cone visibly starts at it.
+      const px = -1.8, pz = -0.7, base = groundAtW(px, pz) - 0.05, head = new THREE.Vector3(-1.1, 2.05, -0.35);
       const top = head.y + 0.15, len = top - base;
       pole.scale.set(1, len / 3.4, 1); pole.position.set(px, base + len / 2, pz); pole.rotation.set(0, 0, 0);
       const ax = head.x - px, az = head.z - pz, al = Math.hypot(ax, az);
       arm.scale.set(al / 0.7 + 0.1, 1, 1); arm.position.set((px + head.x) / 2, top, (pz + head.z) / 2); arm.rotation.set(0, -Math.atan2(az, ax), 0);
       bulb.position.copy(head);
       lamp.position.copy(head).y -= 0.1;
-      const ax2 = -0.6, az2 = 0.45, aim = new THREE.Vector3(ax2, groundAtW(ax2, az2), az2); lamp.target.position.copy(aim);
+      const ax2 = -0.95, az2 = -0.1,   // #374 beside the beast, not between it and the camera
+        aim = new THREE.Vector3(ax2, groundAtW(ax2, az2), az2); lamp.target.position.copy(aim);
       const dir = aim.clone().sub(head), dl = dir.length(); dir.normalize();
       cone.position.copy(head); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-      cone.scale.set(0.6, (dl * 1.05) / 3.2, 0.6);
+      // #374 (critic: the pool ran twice past the cone's foot) the spot is narrowed to the cone, so the cone's foot and
+      // the pool's outer ring are one ellipse.
+      const sy = (dl * 1.5) / 3.2, sr = 0.9;   // run on past the ground, which cuts it (depth-tested), so its foot sits on the hill
+      cone.scale.set(sr, sy, sr);
+      keep(lamp, 'angle', Math.atan((1.3 * sr) / (3.2 * sy))); keep(lamp, 'penumbra', 0.35);
     }
     keep(set.floor, 'visible', false);   // the slope (or the flat ground) runs out of frame; the floor would only cut it
     // The cold moon rim from behind and low on the far side: it lights the far legs, the belly and the jaw line.

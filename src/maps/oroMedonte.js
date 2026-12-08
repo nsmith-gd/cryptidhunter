@@ -12,6 +12,9 @@ import { topFaces } from '../art/forestKit.js';
 import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';   // #366
 import { oroTerrainMaterial, setSplat, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
 import { pathDirtTexture } from '../art/oroTerrainTex.js';   // #372
+import { tentTexture, benchTexture, pyramidGeometry } from '../art/oroCampTex.js';   // #374
+import { oroWoodEndTexture } from '../art/oroTreeTex.js';
+import { pixelMaterial } from '../art/pixelTex.js';
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
@@ -649,11 +652,22 @@ export function buildOroMedonteMap(scene) {
   const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true });
   const at = (m, x, z, dy = 0) => { m.position.set(x, heightAt(x, z) + dy, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   // Two campsites: a fire ring, a log bench and a tent pad each.
+  // #374 The afternoon key + grade lift albedo about 1.5x in frame (#98552b litter read #e5763c), so the camp props carry
+  // a #aaaaaa tint: the painted ramps then land in frame at their own values (tent base near #7a2018, bench #5a3a2a).
+  const campTint = 0xaaaaaa;
+  const campMats = {
+    bench: pixelMaterial(benchTexture(), { color: campTint, roughness: 0.92, metalness: 0, flatShading: true }),
+    woodEnd: pixelMaterial(oroWoodEndTexture(), { color: campTint, roughness: 0.9, metalness: 0, flatShading: true }),
+    tent: pixelMaterial(tentTexture(), { color: campTint, roughness: 0.85, metalness: 0, flatShading: true }),
+  };
   const campsite = (p, name) => {
     const ring = at(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.18, 5, 10).rotateX(Math.PI / 2), mat(ramp('rock', 3))), p.x, p.z, 0.12);
     ring.name = `${name}-firering`;
-    at(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 3, 7).rotateZ(Math.PI / 2), mat(ramp('wood', 3))), p.x + 2.4, p.z + 0.5, 0.3);
-    const tent = at(new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.7, 4), mat(ramp('litter', 4))), p.x - 3, p.z - 2.5, 0.85);
+    // #374 painted props: a bark-textured log bench (sawn wood ends) and a signal-red tent with bevelled edges
+    const bench = at(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 3, 7).rotateZ(Math.PI / 2), [campMats.bench, campMats.woodEnd, campMats.woodEnd]), p.x + 2.4, p.z + 0.5, 0.3);
+    bench.name = `${name}-bench`;
+    const tent = at(new THREE.Mesh(pyramidGeometry(1.6, 1.7), campMats.tent), p.x - 3, p.z - 2.5, 0.85);
+    tent.name = `${name}-tent`;
     tent.rotation.y = Math.PI / 4;
     solid(p.x - 4.3, p.z - 3.8, p.x - 1.7, p.z - 1.2, heightAt(p.x, p.z) + 1.7);
   };

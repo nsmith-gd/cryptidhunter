@@ -291,19 +291,21 @@ const REVEAL = (() => {
     const x = M.x + dx, z = M.z + dz, G = grad(x, z);
     if (G.s < 0.47 || G.s > 0.72 || !open(x, z, 3.5)) continue;
     if ([[2, 0], [-2, 0], [0, 2], [0, -2]].some(([ox, oz]) => Math.abs(grad(x + ox, z + oz).s - G.s) > 0.12)) continue;
-    const ux = G.gx / G.s, uz = G.gz / G.s, cx = x - ux * 6, cz = z - uz * 6;
-    if (!open(cx, cz, 1.5) || [1, 2, 3, 4, 5].some((t) => !open(x - ux * t, z - uz * t, 0.6))) continue;
+    // #374 you stand 6 m along the contour in front of it (it faces you), so the slope tilts across the frame
+    const ux = G.gx / G.s, uz = G.gz / G.s, vx = -uz, vz = ux, cx = x + vx * 6, cz = z + vz * 6;
+    if (Math.abs(H(cx, cz) - H(x, z)) > 0.6) continue;   // the contour holds: you stand on the same flank
+    if (!open(cx, cz, 1.5) || [1, 2, 3, 4, 5].some((t) => !open(x + vx * t, z + vz * t, 0.6))) continue;
     // trees in the frame: trunks within 5 m of the sightline, from the camera to 25 m past the beast (open sky over it)
     let trees = 0;
     for (const b of C) {
       if (b.step || b.max.y < H((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) + 3) continue;
-      const bx = (b.min.x + b.max.x) / 2 - cx, bz = (b.min.z + b.max.z) / 2 - cz, along = bx * ux + bz * uz, side = Math.abs(bx * uz - bz * ux);
+      const bx = (b.min.x + b.max.x) / 2 - cx, bz = (b.min.z + b.max.z) / 2 - cz, along = -(bx * vx + bz * vz), side = Math.abs(bx * vz - bz * vx);
       if (along > -1 && along < 31 && side < 5 + Math.max(0, along - 6) * 0.35) trees++;
     }
     const ey = H(cx, cz) + 1.65, k = (H(x, z) + 1.1 - ey) / 6;
-    let over = -1e9; for (let t = 7; t < 80; t += 2) over = Math.max(over, H(cx + ux * t, cz + uz * t) - (ey + k * t));
+    let over = -1e9; for (let t = 7; t < 80; t += 2) over = Math.max(over, H(cx - vx * t, cz - vz * t) - (ey + k * t));
     const score = Math.max(0, over) * 2 + trees * 1.5 + Math.abs(G.s - 0.55) * 4 + Math.hypot(dx, dz) * 0.002;
-    if (!best || score < best.score) best = { x, z, ux, uz, s: G.s, gx: G.gx, gz: G.gz, score, skyBehind: over <= 0, trees };
+    if (!best || score < best.score) best = { x, z, ux, uz, vx, vz, s: G.s, gx: G.gx, gz: G.gz, score, skyBehind: over <= 0, trees };
   }
   return best;
 })();
@@ -312,14 +314,14 @@ function gougerReveal({ dusk = true, dist = 6 } = {}) {
   const R = REVEAL; if (!R || !gouger) return null;
   holdClock(dusk ? 19 * 60 + 15 : LOOK_TIME.day);
   G.gymGouger.at(R.x, R.z);
-  const heading = Math.atan2(R.gz, -R.gx);   // its left (-cos h, sin h) points up the slope
+  const heading = Math.atan2(R.gz, -R.gx);   // its short (left) legs uphill: so it faces (vx, vz), along the contour toward you (#374)
   gouger.agent.heading = heading; gouger.mesh.rotation.y = heading;
   // the cover (meadow grass, saplings, shrubs, ferns, snags; not rocks) cleared 4 m round it and 1.5 m either side of
   // your sightline (hidden, not trampled: a trampled clump lies as a straw disc)
   const near = (x, z) => {
     if (Math.hypot(x - R.x, z - R.z) < 4) return true;
-    const px = x - (R.x - R.ux * dist), pz = z - (R.z - R.uz * dist), along = px * R.ux + pz * R.uz;
-    return along > -0.5 && along < dist && Math.abs(px * R.uz - pz * R.ux) < 1.5;
+    const px = x - (R.x + R.vx * dist), pz = z - (R.z + R.vz * dist), along = -(px * R.vx + pz * R.vz);
+    return along > -0.5 && along < dist && Math.abs(px * R.vz - pz * R.vx) < 1.5;
   };
   const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   G.scene.traverse((o) => {
@@ -328,14 +330,17 @@ function gougerReveal({ dusk = true, dist = 6 } = {}) {
     for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); if (near(v.x, v.z)) { o.setMatrixAt(i, zero); n++; } }
     if (n) o.instanceMatrix.needsUpdate = true;
   });
-  const sx = -R.uz, sz = R.ux;   // along the contour
+  const sx = R.vx, sz = R.vz;   // along the contour, toward you
   if (!revealLamp) {
-    const px = R.x + R.ux * 1.4 + sx * 2.9, pz = R.z + R.uz * 1.4 + sz * 2.9;
+    // #374 (critic: the lamp-facing flank was hidden) the post stands downhill and on your side, so the sodium head
+    // lights the long-legged flank and the face you see, its cone falls in frame, and the pool is at its feet
+    const px = R.x - R.ux * 2.4 + sx * 1.6, pz = R.z - R.uz * 2.4 + sz * 1.6;
     revealLamp = addYardLight(G.scene, map.colliders, H, { x: px, z: pz, toward: { x: R.x, z: R.z }, height: 3.2, radius: 3 });
     revealLamp.group.name = 'gouger-reveal-lantern';
   }
   revealLamp.setNight(dusk ? 1 : 0);
-  const cx = R.x - R.ux * dist, cz = R.z - R.uz * dist;
+  for (const o of [revealLamp.pool, revealLamp.cone]) o.visible = dusk;   // #374 by day no pool and no cone at all
+  const cx = R.x + R.vx * dist, cz = R.z + R.vz * dist;
   player.position.set(cx, H(cx, cz), cz); player.velocity.set(0, 0, 0);
   player.yaw = face(cx, cz, R.x, R.z);
   player.pitch = Math.atan2(H(R.x, R.z) + 0.55 - (H(cx, cz) + 1.65), dist);

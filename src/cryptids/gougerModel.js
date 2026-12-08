@@ -141,18 +141,20 @@ function sculpt(J) {
   E('neck', add(J.neck, [0, -0.11, 0.0]), [0.06, 0.07, 0.1], 0.05);
   // Head: a broad cranium, a long boar muzzle with a flat top plate, a snout disc, a heavy brow over deep sockets.
   E('head', add(H, [0, 0.03, -0.02]), [0.1, 0.095, 0.11], 0.04);
-  C('head', add(H, [0, -0.01, 0.05]), add(H, [0, -0.04, 0.25]), 0.09, 0.074, 0.04);
-  E('head', add(H, [0, 0.0, 0.18]), [0.078, 0.04, 0.12], 0.03);                       // the broad snout plate
-  E('head', add(H, [0, -0.04, 0.3]), [0.076, 0.062, 0.03], 0.025);                    // the snout disc
+  // #374 (critic: head-on it read as a pig mask) the muzzle is long and droops: it narrows and turns down to a heavy
+  // nose pad over the lip, no round snout disc.
+  C('head', add(H, [0, -0.01, 0.05]), add(H, [0, -0.07, 0.27]), 0.09, 0.06, 0.04);
+  E('head', add(H, [0, -0.005, 0.18]), [0.072, 0.04, 0.12], 0.03);                    // the snout plate
+  E('head', add(H, [0, -0.088, 0.305]), [0.056, 0.046, 0.034], 0.025);                // the drooping nose pad
   for (const s of [-1, 1]) {
-    C('head', add(H, [s * 0.095, 0.072, 0.075]), add(H, [s * 0.014, 0.064, 0.14]), 0.042, 0.033, 0.02);   // brow ridge, 3-4 cm proud of the eye (#369 heavier)
+    C('head', add(H, [s * 0.1, 0.058, 0.085]), add(H, [s * 0.016, 0.066, 0.155]), 0.044, 0.036, 0.02);   // brow ridge (#374 lower and further out: it overhangs the eye and shades the socket)
     C('head', add(H, [s * 0.022, 0.082, 0.085]), add(H, [s * 0.014, 0.112, 0.0]), 0.013, 0.01, 0.01);     // #369 furrow ridges climbing between the brows
     E('head', add(H, [s * 0.078, -0.016, 0.098]), [0.024, 0.011, 0.018], 0.008);                         // #369 lower-lid pouch under the eye (#372 lower: the eye shows)
-    E('head', add(H, [s * 0.032, -0.03, 0.318]), [0.024, 0.02, 0.016], 0.01);                           // #369 flared nostril rim
+    E('head', add(H, [s * 0.03, -0.082, 0.325]), [0.02, 0.016, 0.014], 0.01);                           // nostril rim (#374 on the drooping pad)
     E('head', add(H, [s * 0.066, -0.03, 0.06]), [0.045, 0.05, 0.065], 0.03);          // cheeks
     C('head', add(H, [s * 0.065, 0.08, -0.06]), add(H, [s * 0.13, 0.13, -0.14]), 0.032, 0.008, 0.02);    // ears swept back
   }
-  C('jaw', add(Jw, [0, 0.0, -0.03]), add(Jw, [0, -0.012, 0.2]), 0.058, 0.04, 0.03);
+  C('jaw', add(Jw, [0, 0.0, -0.03]), add(Jw, [0, -0.045, 0.2]), 0.058, 0.04, 0.03);   // #374 the jaw follows the drooping muzzle
   E('jaw', add(Jw, [0, -0.045, 0.02]), [0.055, 0.04, 0.065], 0.03);                   // the jowl
   // Tail: a thick root tapering, then a heavier club the tuft grows from.
   C('tail1', add(J.tail1, [0, 0.02, 0.06]), J.tail2, 0.05, 0.034, 0.04);
@@ -164,15 +166,15 @@ function sculpt(J) {
   const lips = [];
   for (const s of [-1, 1]) {
     carve.push([sph(add(H, EYE(s)), 0.026), 0.01]);   // #372 the socket, under the brow's overhang
-    carve.push([capsule(add(H, [s * 0.016, -0.026, 0.334]), add(H, [s * 0.042, -0.046, 0.326]), 0.009, 0.008), 0.004]);   // #369 deeper nostrils
-    carve.push([capsule(add(H, [s * 0.05, -0.045, 0.3]), add(H, [s * 0.088, -0.09, 0.15]), 0.006, 0.007), 0.004]);   // #369 nostril-to-mouth crease
-    const front = add(H, [s * 0.01, -0.082, 0.3]), corner = add(H, [s * 0.082, -0.112, 0.07]);   // the lip line falls to the corners
+    carve.push([capsule(add(H, [s * 0.014, -0.074, 0.34]), add(H, [s * 0.04, -0.1, 0.33]), 0.007, 0.006), 0.004]);   // #374 nostril slits, angled down
+    carve.push([capsule(add(H, [s * 0.05, -0.09, 0.29]), add(H, [s * 0.088, -0.115, 0.15]), 0.006, 0.007), 0.004]);   // #369 nostril-to-mouth crease
+    const front = add(H, [s * 0.012, -0.124, 0.285]), corner = add(H, [s * 0.082, -0.142, 0.07]);   // the lip line falls to the corners
     carve.push([capsule(front, corner, 0.011, 0.014), 0.006]);
     lips.push([front, corner]);
     carve.push([capsule(add(H, [s * 0.075, 0.09, -0.07]), add(H, [s * 0.125, 0.13, -0.13]), 0.016, 0.004), 0.006]);
   }
   carve.push([capsule(add(H, [0, 0.082, 0.09]), add(H, [0, 0.11, 0.0]), 0.008, 0.006), 0.004]);   // #369 the groove between the furrows
-  for (const z of [0.15, 0.2, 0.245]) carve.push([capsule(add(H, [-0.06, 0.04 - (z - 0.15) * 0.15, z]), add(H, [0.06, 0.04 - (z - 0.15) * 0.15, z]), 0.005, 0.005), 0.004]);   // #369 snout wrinkles
+  // #374 the cross wrinkles went (head-on they drew a smile across the snout)
   return { parts, carve, hooves, lips, sdf: fieldOf(parts, carve) };
 }
 
@@ -343,17 +345,14 @@ function headTexture() {
  *  #d0b098, two broad soft folds (a #c8a888 band with one #5a3a2a crease texel row under a #d0b098 lip) and a darker
  *  #c8a888 underside band; dither only at band edges, no pores. The modelled wrinkles carry the rest. */
 function snoutTexture() {
-  return pixelTexture('gougerSnout3', 64, 64, (g, px, r, w, h) => {
+  return pixelTexture('gougerSnout4', 64, 64, (g, px, r, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const band = (y % 32) / 32;
       let c = band < 0.7 ? FUR.pale : FUR.beige;
       if (band >= 0.64 && band < 0.7 && dith(x, y, 0.5)) c = FUR.beige;
       px(x, y, c);
     }
-    for (const y0 of [21, 53]) {   // a fold: a crease that wanders a texel, broken in places
-      let y = y0;
-      for (let x = 0; x < w; x++) { if (r() < 0.12) y = y0 + (r() < 0.5 ? 0 : 1); if (r() < 0.85) px(x, y, FUR.crease); }
-    }
+    // #374 the folds' crease rows went: head-on they drew a smile across the snout
   }, { seed: 3674 });
 }
 /** Sockets, nostrils, mouth: the face crease colour and its shadow. */
@@ -441,18 +440,20 @@ function buildGeometry(k) {
   const d3 = (c, q) => Math.hypot(c.x - q[0], c.y - q[1], c.z - q[2]);
   const segDist = (c, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = Math.max(0, Math.min(1, ((c.x - a[0]) * ab[0] + (c.y - a[1]) * ab[1] + (c.z - a[2]) * ab[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2))); return d3(c, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]); };
   const eyes = [-1, 1].map((s) => add(H, EYE(s)));
-  const nostrils = [-1, 1].map((s) => add(H, [s * 0.028, -0.036, 0.326]));
+  const nostrils = [-1, 1].map((s) => add(H, [s * 0.027, -0.087, 0.336]));
   // Materials: 0 hide, 1 pale belly and throat, 2 head hair, 3 snout plate, 4 hooves, 5 crease (sockets, nostrils, mouth).
   const geo = facetUV(raw, 2, (c, nm) => {
     if (c.y < 0.4 && hooves.some((q) => d3(c, q) < 0.092)) return 4;
     const hx = c.x - H[0], hy = c.y - H[1], hz = c.z - H[2];
     if (hz > -0.15) {
-      if (eyes.some((q) => d3(c, q) < 0.036) && hy < 0.058) return 5;
+      if (eyes.some((q) => d3(c, q) < 0.042) && hy < 0.05) return 5;
+      if (hy > -0.01 && hy < 0.045 && Math.abs(hx) > 0.035 && Math.abs(hx) < 0.125 && hz > 0.05 && hz < 0.135 && nm.y < 0.2) return 5;   // #374 the socket under the brow, #5a3a2a
       if (nostrils.some((q) => d3(c, q) < 0.014)) return 5;
       if (lips.some(([a, b]) => segDist(c, a, b) < 0.017)) return 5;
-      if (hy > 0.04 && nm.y > 0.3 && hz > 0.02 && hz < 0.15 && Math.abs(hx) < 0.13) return 3;   // #369 the lit pale brow top
-      const lipY = -0.112 + (hz - 0.07) / 0.23 * 0.03;
-      if (hz > 0.1 && hy > lipY + 0.01 && Math.abs(hx) < 0.11 && (nm.y > -0.2 || hz > 0.28)) return 3;
+      if (nm.y > 0.25 && [-1, 1].some((k) => segDist(c, add(H, [k * 0.1, 0.058, 0.085]), add(H, [k * 0.016, 0.066, 0.155])) < 0.042)) return 3;   // #374 the lit brow ridges only
+      if (hy > -0.02 && hz < 0.16 && Math.abs(hx) < 0.13) return 5;   // #374 under and between the brows: the dark socket band   // #369 the lit pale brow top
+      const lipY = -0.142 + (hz - 0.07) / 0.215 * 0.018;
+      if (hz > 0.16 && hy > lipY + 0.01 && Math.abs(hx) < 0.11 && (nm.y > -0.2 || hz > 0.28)) return 3;
       if (c.z > J.neck[2] + 0.05) return 2;
     }
     if ((nm.y < -0.4 && c.y > 0.4 && c.y < 0.75) || (c.z > J.chest[2] && c.y < J.chest[1] - 0.12 && nm.z > 0.1)) return 1;
@@ -653,11 +654,11 @@ export function buildGougerModel(profile = {}) {
     pixelMaterial(headTexture(), { roughness: 0.95, ...vc }),
     // #368 the bare snout reads warm #d0b098 under cold moonlight too: a warm albedo tint, a faint self-warmth through
     // its own texture (so creases stay #5a3a2a) and no glossy highlight (that was the yellow glare on the brow).
-    pixelMaterial(snoutTexture(), { roughness: 0.9, color: '#ffd8b0', emissive: '#d0b098', emissiveMap: snoutTexture(), emissiveIntensity: 0.13, ...vc }),
+    pixelMaterial(snoutTexture(), { roughness: 0.9, color: '#ecdcd0', emissive: '#d0b098', emissiveMap: snoutTexture(), emissiveIntensity: 0.1, ...vc }),
     pixelMaterial(hoofTexture(), { roughness: 0.5, ...vc }),
     pixelMaterial(creaseTexture(), { roughness: 0.95, ...vc }),
   ];
-  mats.forEach((m, i) => withGougerLight(m, { ramp: i <= 2, rim: i !== 5, fill: i !== 3 }));   // the snout stays a warm lit plane
+  mats.forEach((m, i) => withGougerLight(m, i === 3 ? { ramp: ['#3a2420', '#5a3a2a', '#9a7a68', '#d0b098'], rampGain: 1.5, fill: false } : { ramp: i <= 2, rim: i !== 5, fill: i !== 3 }));   // #374 the snout locked to the pale-face ramp, tops out at #d0b098   // the snout stays a warm lit plane
   const mesh = new THREE.SkinnedMesh(geo, mats); mesh.name = 'gouger-skin';
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   body.add(mesh); body.updateMatrixWorld(true);
@@ -673,7 +674,7 @@ export function buildGougerModel(profile = {}) {
   for (const sx of [-1, 1]) {
     const e = EYE(sx), c = [e[0], H[1] + e[1], H[2] + e[2] + 0.006];   // #372 lower and forward: 2+ px of amber head-on
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), eyeMat); eye.position.set(...at('head', c)); eye.name = 'gouger-eye';
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.04), glowMat); glow.position.set(...at('head', [c[0] + sx * 0.004, c[1], c[2] + 0.02]));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.03), glowMat); glow.position.set(...at('head', [c[0] + sx * 0.004, c[1], c[2] + 0.02]));
     bones.head.add(eye, glow);
   }
   // Ivory: horns that rise behind the brow and curl forward, tusks hooking up out of the jaw, teeth along the lips.
@@ -684,9 +685,9 @@ export function buildGougerModel(profile = {}) {
     const horn = new THREE.Mesh(boneShade(sweptHorn(pts, 0.04, 0.008)), ivory); horn.name = 'gouger-horn';
     horn.position.set(...at('head', H)); bones.head.add(horn);
     // #369 tusks sweep out and FORWARD from the jaw (the charge leads with them), lifting only a little at the tips
-    const t0 = [sx * 0.064, J.jaw[1] + 0.006, J.jaw[2] + 0.12];
-    const tpts = [[0, 0, 0], [0.022, 0.03, 0.04], [0.04, 0.052, 0.1], [0.046, 0.062, 0.175]].map(([x, y, z]) => [t0[0] + sx * x, t0[1] + y, t0[2] + z]);
-    const tusk = new THREE.Mesh(boneShade(sweptHorn(tpts, 0.021, 0.005, 6, 8)), ivory); tusk.name = 'gouger-tusk';
+    const t0 = [sx * 0.06, J.jaw[1] - 0.02, J.jaw[2] + 0.15];   // #374 lower tusks hooking up beside the muzzle
+    const tpts = [[0, 0, 0], [0.02, 0.03, 0.035], [0.036, 0.075, 0.075], [0.034, 0.125, 0.11]].map(([x, y, z]) => [t0[0] + sx * x, t0[1] + y, t0[2] + z]);
+    const tusk = new THREE.Mesh(boneShade(sweptHorn(tpts, 0.024, 0.005, 6, 8)), ivory); tusk.name = 'gouger-tusk';
     tusk.position.set(-J.jaw[0], -J.jaw[1], -J.jaw[2]);   // the points are in body space; the jaw bone sits at J.jaw
     bones.jaw.add(tusk);
   }
@@ -704,7 +705,7 @@ export function buildGougerModel(profile = {}) {
     }
   }
   // The mane: a crest of stiff bristles from the poll down the neck and spine to the rump, longest over the withers.
-  const brMat = withGougerLight(pixelMaterial(bristleTexture(), { roughness: 0.9, flatShading: true }), { ramp: true });
+  const brMat = withGougerLight(pixelMaterial(bristleTexture(), { roughness: 0.9, flatShading: true }), { ramp: true, rimEdge: 0.9 });
   // #372 the claws: three per foot, curling down off the toes, lit #c8a888 points
   const clawMat = withGougerLight(pixelMaterial(clawTexture(), { roughness: 0.6, flatShading: true }));
   for (const side of ['L', 'R']) for (const bone of [`hand${side}`, `foot${side}`]) {
@@ -735,7 +736,7 @@ export function buildGougerModel(profile = {}) {
   }
   // Fur cards (bible: 3-6 alpha-cut layers on the shoulders and neck, #368): hanging fringes of strands with ragged
   // ends over each shoulder, down the forearm and along the neck, and a throat ruff, so the outline is shaggy.
-  const cardMat = withGougerLight(pixelMaterial(fringeTexture(), { roughness: 0.95, side: THREE.DoubleSide }), { ramp: true });
+  const cardMat = withGougerLight(pixelMaterial(fringeTexture(), { roughness: 0.95, side: THREE.DoubleSide }), { ramp: true, rimEdge: 0.95 });   // #374 cards: only their grazing edge
   const card = (bone, p, w, h, ry, rx, rz = 0) => {
     const g = new THREE.PlaneGeometry(w, h); g.translate(0, -h / 2, 0);
     const m = new THREE.Mesh(g, cardMat); m.position.set(...at(bone, p)); m.rotation.set(rx, ry, rz, 'YXZ'); bones[bone].add(m);

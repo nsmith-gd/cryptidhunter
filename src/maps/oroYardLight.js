@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fadingBandedVolume } from '../art/bandedLights.js';
+import { hazeVolume } from '../art/bandedLights.js';
 
 // #368 A farm yard light at the feeding meadow's south edge (Oro-Medonte is farm country): a wooden pole with a
 // sodium head, the night's one warm practical. Look bible: warm practicals against cold light, light volumes
@@ -32,6 +32,7 @@ function poolDecal(heightAt, x, z, radius) {
 }
 
 /** Adds the yard light at (x, z), its head leaning toward `toward`. Returns { group, light, setNight(k) }. */
+const CONE_EXPOSURE = 0.08;   // #374 the game's grade darkens a dusk frame well below the bare exposure 1: matched by eye in the reveal
 export function addYardLight(scene, colliders, heightAt, { x, z, toward, height = 5.2, radius = 4 }) {
   const g = new THREE.Group(); g.name = 'yard-light';
   const y0 = heightAt(x, z), wood = new THREE.MeshStandardMaterial({ color: '#3a2a1a', roughness: 1 });
@@ -54,7 +55,9 @@ export function addYardLight(scene, colliders, heightAt, { x, z, toward, height 
   g.add(light, light.target);
   const pool = poolDecal(heightAt, cx, cz, radius);
   const coneLen = hy - cy - 0.3;
-  const cone = fadingBandedVolume({ color: '#c89a20', colorEnd: '#8a6010', opacity: 0.18, length: coneLen, radiusTop: 0.14, radiusBottom: radius * 0.42, sides: 10 }, 5);
+  // #374 (critic: in game the cone was missing) set by its look on screen at the game's exposure (1): #c89a20 at
+  // 0.25 at the head, four hard bands down to nothing at the pool
+  const cone = hazeVolume({ color: '#c89a20', alpha: 0.25, exposure: CONE_EXPOSURE, length: coneLen, radiusTop: 0.14, radiusBottom: radius * 0.42, sides: 10 }, 4);
   cone.position.set(hx, hy - 0.12, hz);
   cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(cx - hx, cy - hy, cz - hz).normalize());
   cone.name = 'yard-light-cone'; cone.renderOrder = 3;
@@ -69,7 +72,7 @@ export function addYardLight(scene, colliders, heightAt, { x, z, toward, height 
     light.intensity = lit ? 55 * k : 0; light.visible = lit;
     pool.visible = cone.visible = lit;
     pool.material.opacity = Math.min(1, k);
-    cone.material.uniforms.uOpacity.value = 0.18 * Math.min(1, k);
+    cone.material.uniforms.uOpacity.value = Math.min(1, k);
     bulbMat.color.copy(off).lerp(on, Math.min(1, k));
   };
   setNight(0);
