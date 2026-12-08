@@ -8,6 +8,7 @@
 //   buildLakeMesh / buildCreekMesh: the animated water surfaces; tickWater(t): advances their ripples and flow.
 import * as THREE from 'three';
 import { ramp } from '../art/palette.js';
+import { pixelTexture } from '../art/pixelTex.js';
 
 export const LAKE = { x: 240, z: -20, r: 60, level: -1.2 };
 export const WATER = {
@@ -228,7 +229,8 @@ float wCells(vec2 p, float t) {
 }`;
 
 function waterMaterial(kind, extra) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: kind === 'creek' ? 0.7 : 0.42, metalness: 0, transparent: kind === 'creek', opacity: kind === 'creek' ? 0.92 : 1 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: kind === 'creek' ? 0.7 : 0.42, metalness: 0, transparent: true, opacity: kind === 'creek' ? 0.92 : 1,
+    side: kind === 'lake' ? THREE.DoubleSide : THREE.FrontSide });   // #386 the lake: see into the shallows, and its underside is the ceiling when you dive
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni, extra.uniforms);
     sh.vertexShader = sh.vertexShader
@@ -268,7 +270,8 @@ export function buildLakeMesh(groundAt) {
       // the shoreline foam / wet band: a broken white rim where it's only a few cm deep
       float rim = step(dep, 0.09 + 0.05 * sin(vWPos.x * 1.7 + uTime * 1.3) * sin(vWPos.z * 1.3));
       c = mix(c, uFoam, rim * step(0.35, fract(sin(dot(tx, vec2(12.9, 78.2))) * 437.5)));
-      diffuseColor.rgb = c;`,
+      diffuseColor.rgb = c;
+      diffuseColor.a = mix(0.5, 1.0, smoothstep(0.15, 1.8, dep));   // #386 the shallows show the bed through them`,
     // gentle ripples: two slow wave sets, quantised so the sun glint breaks into small hard sparkles
     fNormal: `
       vec2 rp = floor(vWPos.xz * 4.0) / 4.0;
@@ -371,7 +374,7 @@ export function buildCreekStones(groundAt, rand) {
   return g;
 }
 
-// --- #385 white water: foam flecks (fixed-size render pixels, like the game's dust and flies) -------------------------
+// --- #385 step 3, the mouth: foam flecks (fixed-size render pixels) running out into the lake and the current seam ---
 const foamSets = [];
 /** Position on the creek at s metres along (beyond the mouth it carries on straight out into the lake). */
 function creekFrame(s) {
@@ -387,7 +390,7 @@ function creekFrame(s) {
  * is a function of the water clock, so they flow without any per-fleck state. Returns a THREE.Points (call after the
  * creek is set up); tickWater moves them.
  */
-export function buildCreekFoam({ perRiffle = 150, mouth = 260, seam = 90 } = {}) {
+export function buildMouthFlecks({ perRiffle = 0, mouth = 260, seam = 90 } = {}) {   // riffles: buildCreekFoam's patches
   const flecks = [];   // { s0, len, v, speed, phase, size, kind }
   let seed = 385; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (const r of WATER.riffles) if (r < C.mouthS - 6) for (let k = 0; k < perRiffle; k++) flecks.push({ s0: r - 1.5, len: 4 + rnd() * 5, v: rnd() * 2 - 1, speed: 0.8 + rnd() * 0.8, phase: rnd(), kind: 0 });
@@ -453,5 +456,71 @@ export function buildMouthGravel(groundAt, rand) {
   }
   sets.forEach((ms, i) => { if (!ms.length) return; const im = new THREE.InstancedMesh(geo, mats[i], ms.length); ms.forEach((mm, k) => im.setMatrixAt(k, mm)); im.receiveShadow = true; g.add(im); });
   g.userData.count = sets.reduce((a, b) => a + b.length, 0);
+  return g;
+}
+
+// #385 White broken water and foam (a separate layer over the water; the water shader is untouched).
+/** A foam patch, 32 x 32 (frame f of 2): blocky clumps of #e0dcd0 / #b8bca8 with ragged holes, alpha-cut. */
+export function foamTexture(f = 0) {
+  return pixelTexture(`creekFoam${f}`, 32, 32, (g, px, r, w, h) => {
+    for (let i = 0; i < 30; i++) {
+      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rw = 1 + Math.floor(r() * 4), rh = 1 + Math.floor(r() * 2);
+      for (let y = -rh; y <= rh; y++) for (let x = -rw; x <= rw; x++) if (Math.abs(x) / (rw + 0.5) + Math.abs(y) / (rh + 0.5) < 1) px(cx + x, cy + y, r() < 0.7 ? '#e0dcd0' : '#b8bca8');
+    }
+  }, { seed: 3850 + f * 7, alpha: true });
+}
+/** A splash card, 16 x 16: white water standing up off a stone (two frames). */
+export function splashTexture(f = 0) {
+  return pixelTexture(`creekSplash${f}`, 16, 16, (g, px, r, w, h) => {
+    for (let i = 0; i < 22; i++) {
+      const x = 2 + Math.floor(r() * 12), top = 4 + Math.floor(r() * 9);
+      for (let y = h - 1; y >= top; y--) if (r() < 0.8) px(x + (y < top + 2 && r() < 0.5 ? 1 : 0), y, y < top + 2 ? '#e0dcd0' : r() < 0.5 ? '#b8bca8' : '#e0dcd0');
+    }
+  }, { seed: 3870 + f * 5, alpha: true });
+}
+
+/**
+ * Foam patches lying on the water where it breaks (riffles, the bed's steps) and a band where the creek runs into the
+ * lake, plus little splash cards standing up off the riffle stones. Two texture frames swap every 0.2 s (flicker) and
+ * the patches creep downstream, so the white water reads as moving. Instanced: a few hundred quads in all.
+ */
+export function buildCreekFoam(rand) {
+  const g = new THREE.Group(); g.name = 'creek-foam';
+  const P = C.pts, flat = [], cards = [], dummy = new THREE.Object3D();
+  const along = (i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / L, (b.z - a.z) / L]; };
+  for (let i = 1; i < P.length - 1; i++) {
+    const s = P[i].s, drop = (C.bed[i - 1] - C.bed[i]), rf = riffleAt(s, drop), mouthK = Math.exp(-(((s - C.mouthS) / 3.5) ** 2));
+    const k = Math.max(rf, mouthK * 0.9);
+    if (k < 0.25) continue;
+    const [dx, dz] = along(i), hb = creekHalfBed(s), surf = s >= C.mouthS - 2 ? WATER.lakeLevel : C.bed[i] + WATER.creekDepth;
+    for (let n = 0, m = Math.round(k * (mouthK > 0.3 ? 5 : 3)); n < m; n++) {
+      const off = (rand() * 2 - 1) * hb * 0.9, x = P[i].x - dz * off + dx * (rand() - 0.5), z = P[i].z + dx * off + dz * (rand() - 0.5);
+      flat.push({ x, y: surf + 0.012 + rand() * 0.006, z, ang: Math.atan2(dz, dx), len: 0.5 + rand() * 0.9 * k, wid: 0.25 + rand() * 0.35 });
+    }
+    if (rf > 0.45 && rand() < 0.6) {   // white water standing up off the stones
+      const off = (rand() * 2 - 1) * hb * 0.7, x = P[i].x - dz * off, z = P[i].z + dx * off;
+      cards.push({ x, y: surf - 0.03, z, ang: Math.atan2(dz, dx) + Math.PI / 2 + (rand() - 0.5) * 0.6, h: 0.14 + rand() * 0.14 });
+    }
+  }
+  const frames = (make) => [make(0), make(1)];
+  const mk = (tex, geo, list, place) => {
+    const mat = new THREE.MeshBasicMaterial({ map: tex[0], alphaTest: 0.5, side: THREE.DoubleSide, fog: true, toneMapped: true, color: 0xd8d8d0 });
+    const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+    list.forEach((e, k) => { place(e); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); });
+    im.count = list.length; im.frustumCulled = false; im.userData.frames = tex;
+    g.add(im);
+    return im;
+  };
+  const flatGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const cardGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const foam = mk(frames(foamTexture), flatGeo, flat, (e) => { dummy.position.set(e.x, e.y, e.z); dummy.rotation.set(0, -e.ang, 0); dummy.scale.set(e.len, 1, e.wid); });
+  const spl = mk(frames(splashTexture), cardGeo, cards, (e) => { dummy.position.set(e.x, e.y, e.z); dummy.rotation.set(0, -e.ang, 0); dummy.scale.set(e.h * 2.2, e.h, 1); });
+  g.userData.count = { foam: flat.length, splash: cards.length };
+  let last = -1;
+  foam.onBeforeRender = () => {
+    const t = performance.now() / 1000, f = Math.floor(t / 0.2) % 2;
+    if (f !== last) { last = f; foam.material.map = foam.userData.frames[f]; spl.material.map = spl.userData.frames[1 - f]; }
+    foam.userData.frames.forEach((tx) => { tx.offset.x = (t * 0.25) % 1; });   // creeping downstream along each patch
+  };
   return g;
 }

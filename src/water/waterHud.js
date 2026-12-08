@@ -1,6 +1,6 @@
 // Water HUD (#139): the boat readout while aboard, a prompt beside the boat, and the breath bar,
 // which appears only while you're under (GDD 2.3 D04, 13.1: contextual breath underwater). Going
-// under also tints the view a murky green-blue. Text and a bar, never colour alone.
+// under also tints the view a murky green-brown (#386). Text and a bar, never colour alone.
 
 export class WaterHud {
   constructor() {
@@ -13,16 +13,18 @@ export class WaterHud {
       + '<div style="width:220px;height:10px;border:1px solid #cfe8f0;margin:2px auto;background:#0a1a24"><div id="water-breath-bar" style="height:100%;background:#cfe8f0"></div></div></div>';
     const tint = this.tint = document.createElement('div');
     tint.id = 'underwater-tint';
-    Object.assign(tint.style, { position: 'fixed', inset: '0', background: 'radial-gradient(ellipse at center, rgba(20,70,80,0.45), rgba(4,20,28,0.85))', zIndex: 4, pointerEvents: 'none', display: 'none' });
+    Object.assign(tint.style, { position: 'fixed', inset: '0', background: 'radial-gradient(ellipse at center, rgba(74,70,28,0.28), rgba(26,28,12,0.7))'   /* #386 green-brown */, zIndex: 4, pointerEvents: 'none', display: 'none' });
     document.body.append(tint, el);
     this.boatEl = el.querySelector('#water-boat'); this.promptEl = el.querySelector('#water-prompt');
     this.breathEl = el.querySelector('#water-breath'); this.barEl = el.querySelector('#water-breath-bar');
   }
 
+  /** #386 The underwater tint follows the camera (set each frame just before drawing), not the swim state. */
+  setUnder(on) { if (on !== this.under) { this.under = on; this.tint.style.display = on ? 'block' : 'none'; } }
+
   render({ boat, aquatic, player, nearBoat }) {
     const under = aquatic.showBreath;
     this.breathEl.style.display = under ? 'block' : 'none';
-    this.tint.style.display = under ? 'block' : 'none';
     if (under) {
       const b = aquatic.breath / 100;
       this.barEl.style.width = `${Math.round(b * 100)}%`;

@@ -18,7 +18,7 @@ import { pixelMaterial } from '../art/pixelTex.js';
 import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, buildMouthGravel, tickWater } from './oroWater.js';   // #365
+import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, buildMouthFlecks, buildMouthGravel, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -375,7 +375,7 @@ export function buildOroMedonteMap(scene) {
   // #384 large ground features per vertex: x needle carpet (under pines and hemlocks), y root mat (round big trees), z damp
   // hollow (ground lying below its surroundings). x and y are filled once the trees stand (below).
   const feat = new Float32Array(pos.count * 3), cellM = (H * 2) / seg, vAt = new Int32Array((seg + 1) * (seg + 1)).fill(-1);
-  const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4);   // #365
+  const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4), silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5), faceRock = [ramp('rock', 2), ramp('rock', 3), ramp('rock', 4)];
   const litter = [ramp('litter', 2), ramp('litter', 3), ramp('dirt', 3), ramp('moss', 2)];   // #350 red-brown leaf litter, soil and moss under the woods
   // #362 each material's reference colour: a vertex's tint is its colour over this (1 where the rules give the plain colour)
@@ -390,6 +390,8 @@ export function buildOroMedonteMap(scene) {
     // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
     const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
     const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
+    // #386 the lake bed by depth: sand in the shallows, gravel from 0.9 m, soft dark silt past 2.4 m
+    const bedD = atLake && lakeSD(x, z) < 0 ? WX.lakeLevel - y : -1, bed = bedD > 2.4 ? 'silt' : bedD > 0.9 ? 'gravel' : null;
     // #362 metres outside the tread's edge (the edging and verge); #379 the tread is the trail's own varying width
     let te = Infinity;
     let tdir = null;
@@ -402,9 +404,9 @@ export function buildOroMedonteMap(scene) {
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
     // #359 steep faces (the ledges) in bands of darker and lighter rock, with moss on the gentler bits, not one flat grey
     const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : slope > ORO_ROCK_SLOPE && (i * 7919) % 5 === 0 ? ramp('moss', 2) : rock;
-    c.set(wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
+    c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
       : meadow ? grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3] : litter[(Math.floor(x / 5) * 3 + Math.floor(z / 7) + i) % 4]);
-    const k = wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
+    const k = bed === 'silt' ? SPLAT.mud : bed === 'gravel' ? SPLAT.granite : wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
       : meadow ? SPLAT.sod : SPLAT.litter;
     setSplat(splatA, splatB, i, k);
     const ref = SPLAT_REF[k];
@@ -462,7 +464,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const stream = buildCreekMesh();
   scene.add(stream);
   scene.add(buildCreekStones(heightAt, mulberry32(365)));
-  scene.add(buildCreekFoam());   // #385 white water at the riffles and the mouth
+  scene.add(buildCreekFoam(mulberry32(385)));   // #385 white water at the riffles and the mouth
+  scene.add(buildMouthFlecks());   // #385 the mouth: foam running out into the lake and the current seam
   scene.add(buildMouthGravel(heightAt, mulberry32(3853)));   // #385 the gravel fan at the mouth
   // #358 No wall round the deep water: you can wade in and swim.
 
@@ -677,6 +680,40 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // #366 scree and part-buried boulders at the cliff feet (visual only), kept off the trail, the gaps and the game paths
   const CLIFF_BLOCKS = cliffBlocks();
   loose.scree = layCliffScree(kit, CLIFF_BLOCKS, heightAt, { keepOut: (x, z) => onTrail(x, z, 2.5) || ORO_GAME.near(x, z, 2) || lakeSD(x, z) < 2 });
+  // #386 The lake bed: a couple of drowned logs and old stumps near the shore, scattered boulders, and stones and
+  // freshwater mussels in the shallows (visual only, few instances; their own random stream).
+  {
+    const lr = mulberry32(3863), bed = (inset) => { const a = lr() * 6.283, d = shoreR(a) - inset; return { a, x: ORO.lake.x + Math.cos(a) * d, z: ORO.lake.z + Math.sin(a) * d }; };
+    const deep = (x, z) => WX.lakeLevel - heightAt(x, z);
+    for (let i = 0, n = 0; i < 200 && n < 2; i++) {   // drowned logs, lying out from the shore, half sunk in the bed
+      const p = bed(3 + lr() * 4), dx = Math.cos(p.a), dz = Math.sin(p.a);
+      if (deep(p.x, p.z) < 0.6) continue;
+      const y0 = heightAt(p.x - dx * 3, p.z - dz * 3), y1 = heightAt(p.x + dx * 3, p.z + dz * 3);
+      kit.add(`fallenLog:${n}`, p.x, (y0 + y1) / 2 - 0.15, p.z, -p.a + (lr() - 0.5) * 0.8, 0.85, { x: 0, z: Math.atan2(y0 - y1, 6) }, new THREE.Color(0.62, 0.6, 0.5)); n++;
+    }
+    for (let i = 0, n = 0; i < 200 && n < 3; i++) {   // old stumps: the trees the lake drowned
+      const p = bed(1.5 + lr() * 5);
+      if (deep(p.x, p.z) < 0.4) continue;
+      kit.add(`stump:${n % 2}`, p.x, heightAt(p.x, p.z) - 0.1, p.z, lr() * 6.283, 0.8 + lr() * 0.3, null, new THREE.Color(0.6, 0.58, 0.5)); n++;
+    }
+    for (let i = 0, n = 0; i < 300 && n < 14; i++) {   // boulders across the bed
+      const p = bed(2 + lr() * 22);
+      if (deep(p.x, p.z) < 0.5) continue;
+      kit.add(`boulder:${Math.floor(lr() * 2)}`, p.x, heightAt(p.x, p.z) - 0.3, p.z, lr() * 6.283, 0.5 + lr() * 0.5); n++;
+    }
+    for (let i = 0, n = 0; i < 400 && n < 26; i++) {   // the shallows: patches of river stones, cobbles and dark mussel shells
+      const p = bed(0.6 + lr() * 4);
+      if (deep(p.x, p.z) < 0.1 || deep(p.x, p.z) > 1.2) continue;
+      for (let k = 0, m = 4 + Math.floor(lr() * 5); k < m; k++) {
+        const x = p.x + (lr() - 0.5) * 2.2, z = p.z + (lr() - 0.5) * 2.2, dd = deep(x, z), y = heightAt(x, z), r = lr();
+        if (dd < 0.05) continue;
+        if (r < 0.3) kit.add(`cobble:${Math.floor(lr() * 3)}`, x, y - 0.04, z, lr() * 6.283, 0.5 + lr() * 0.6);
+        else if (r < 0.55) kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, x, y - 0.02, z, lr() * 6.283, 0.5 + lr() * 0.7);
+        else kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, x, y - 0.01, z, lr() * 6.283, [0.22, 0.1, 0.12], { x: 0.5, z: 0 }, new THREE.Color(0.28, 0.26, 0.34));   // a mussel, on its edge
+      }
+      n++;
+    }
+  }
   kit.build(scene);
   const flora = layFlora();
 
@@ -733,6 +770,22 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       else { const m = MARSH[Math.floor(fr() * MARSH.length)], a = fr() * 6.283, d = m.r + u(0, 3); x = m.x + Math.cos(a) * d; z = m.z + Math.sin(a) * d; }
       if (tread(x, z) || lakeSD(x, z) < 0.3) continue;
       at(fr() < 0.93 ? 'sedge:0' : 'dogwood:0', x, z, u(0.8, 1.3)); n++;
+    }
+    // #386 Under the lake: eelgrass beds and pondweed clumps from 0.5 to 2.6 m down (their own random stream).
+    {
+      const lr = mulberry32(3864);
+      for (let i = 0, n = 0; i < 1500 && n < 90; i++) {
+        const a = lr() * 6.283, d = shoreR(a) - 1.5 - lr() * 16, x = ORO.lake.x + Math.cos(a) * d, z = ORO.lake.z + Math.sin(a) * d;
+        const g = heightAt(x, z), depth = WX.lakeLevel - g;
+        if (depth < 0.5 || depth > 2.6) continue;
+        const weed = depth > 1.2 ? 'eelgrass:0' : 'pondweed:0';
+        for (let k = 0, m = 2 + Math.floor(lr() * 3); k < m; k++) {   // a bed: a few clumps together
+          const cx = x + (lr() - 0.5) * 2.4, cz = z + (lr() - 0.5) * 2.4, cd = WX.lakeLevel - heightAt(cx, cz);
+          if (cd < 0.4) continue;
+          fl.add(weed, cx, heightAt(cx, cz) - 0.05, cz, lr() * 6.283, Math.min(cd * 0.85, weed === 'eelgrass:0' ? 1.6 : 1.1) / (weed === 'eelgrass:0' ? 1.3 : 0.9));
+        }
+        n++;
+      }
     }
     fl.build(scene);
     return fl;
