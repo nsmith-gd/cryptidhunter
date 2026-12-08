@@ -283,7 +283,19 @@ export function oroWaterAt(x, z) {
   return null;
 }
 // #365 Bass Creek's bed: always downhill, cut into the ground, reaching the lake in a little delta.
-setupCreek(STREAM, rawHeight);
+// #385 fords: where the trail (its waypoints; the wander stays within ~9 m, inside the ford's reach) crosses the creek
+// it stays shallow, never a pool.
+const creekFords = (() => {
+  const out = [];
+  for (const keys of [TRAIL_KEYS, FORK_KEYS]) for (let i = 1; i < keys.length; i++) for (let j = 1; j < STREAM.length; j++) {
+    const a = keys[i - 1], b = keys[i], c = STREAM[j - 1], d = STREAM[j];
+    const den = (b.x - a.x) * (d.z - c.z) - (b.z - a.z) * (d.x - c.x); if (Math.abs(den) < 1e-9) continue;
+    const t = ((c.x - a.x) * (d.z - c.z) - (c.z - a.z) * (d.x - c.x)) / den, u = ((c.x - a.x) * (b.z - a.z) - (c.z - a.z) * (b.x - a.x)) / den;
+    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+  }
+  return out;
+})();
+setupCreek(STREAM, rawHeight, { fords: creekFords });
 
 // #379 Natural routes: the trail and the Gouger's game paths wander between their waypoints (side to side at a few
 // scales, switchbacks on the steep legs), never through a cliff face or into the lake. Seeds fixed: the same map each run.
