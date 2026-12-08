@@ -119,7 +119,7 @@ export const GOUGER = makeProfile({
   name: 'Sidehill Gouger',
   homeLevel: 1,
   brain: 'utility',
-  model: 'quadruped',
+  model: 'gouger',
   height: 1.1, radius: 0.45, length: 1.5,
   legs: { left: 0.42, right: 0.62 },       // uphill legs shorter: it leans into the slope
   color: 0x6f6350,
@@ -141,7 +141,9 @@ export const GOUGER = makeProfile({
   senses: Object.freeze({ hearing: 3.0, crouchHearing: 0.75, gain: 9, sightRange: 20, viewAngle: 70, crouchFactor: 0.3 }),   // gain: a quick listener
   traits: Object.freeze({ fear: 0.85, curiosity: 0.35, aggression: 0, territoriality: 0, alertness: 0.8, habituation: 0.3 }),
   actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'display', 'flee', 'return']),
-  behavior: { onDetect: 'flee', observeAt: 0.25, observeTime: 2.5, lookAround: 3, investigateSpeed: 0.9 },
+  // #356 Bait in reach beats shadowing you (feed scores over stalk) unless it has already made you out; it smells it 70 m off.
+  behavior: { onDetect: 'flee', observeAt: 0.25, observeTime: 2.5, lookAround: 3, investigateSpeed: 0.9, baitPull: 0.4 },
+  lureRange: 70,
   // #343 Its sign is the level's main thread, so it is tutorial-sized and steady: a lopsided pair of cloven prints every
   // stride (the uphill one 40% shorter), a tuft of pale hair every ~15 m, droppings every ~30 m and flattened grass
   // wherever it stood to graze. It all lasts 20 minutes (life, s) before it has faded away.

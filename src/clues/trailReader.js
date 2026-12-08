@@ -52,13 +52,13 @@ export class TrailReader {
   }
 
   /** Where the route leads from this clue, or null if its cryptid is gone. */
-  aheadOf(clue) {
+  aheadOf(clue, dist = LOOKAHEAD) {
     const a = this.anchors.get(clue.id);
     const trail = a?.trail ?? this.trailOf(clue.cryptidId);
     if (!trail || !trail.path.length) return null;
     let i = a ? trail.path.indexOf(a.point) : -1;
     if (i < 0) i = nearestIndex(trail.path, clue.origin.x, clue.origin.z);
-    return pointAhead(trail.path, i, LOOKAHEAD);
+    return pointAhead(trail.path, i, dist);
   }
 
   hintFor(clue) {

@@ -17,9 +17,9 @@ export const PLAYER = {
   accel: 14,             // ground acceleration toward target speed
   gravity: 20,
   crouchLerp: 10,        // how fast the camera drops/rises
-  stepEase: 14,          // how fast the eye catches up after stepping up onto a ledge (no snap, #117)
-  stepHeight: 0.36,      // ledges up to this tall (boardwalks, stairs) are stepped onto
-  stoneStep: 0.6,        // #359 a trail's rock steps (colliders marked .step) up to this: the gaps between a stone's cells drop you to the ground
+  stepEase: 8,           // how fast the eye catches up after stepping up onto a ledge (no snap, #117; #357 softer: a glide up stairs)
+  stepHeight: 0.42,      // ledges up to this tall (boardwalks, stairs, #357 rock lips and the trail's stone steps) are stepped onto
+  stepDown: 0.42,        // #357 walking off a ledge this low you step down onto what's below (no fall, the eye glides down)
   mouseSens: 0.0022,
   // Stamina (0..1).
   staminaDrain: 1 / 6,       // full bar lasts 6 s of sprinting
@@ -204,7 +204,7 @@ export class Player {
     this.moveAxis('x', this.velocity.x * dt);
     this.moveAxis('z', this.velocity.z * dt);
     this.depenetrate(dt);
-    const wasOnTerrain = this.onTerrain;
+    const wasOnTerrain = this.onTerrain, wasGrounded = this.grounded;
     this.grounded = false;
     this.moveAxis('y', this.velocity.y * dt);
     // Terrain floor (flat y = 0 unless the map carves it, e.g. the forest's sunken trail ruts).
@@ -212,8 +212,13 @@ export class Player {
     const floor = this.floorAt ? this.floorAt(this.position.x, this.position.z) : groundAt(this.position.x, this.position.z);   // #358 floorAt: the water's surface while you swim
     this.onTerrain = false;
     if (this.position.y <= floor || (wasOnTerrain && this.velocity.y <= 0 && this.position.y - floor < 0.25)) {
+      // #357 A jump in the ground under you bigger than a slope gives in one frame (off a stone step onto the soil beside
+      // it): the eye glides rather than snapping.
+      const dy = floor - this.position.y;
+      if (wasGrounded && Math.abs(dy) > 0.06 && Math.abs(dy) < 0.6) this.stepLag -= dy;
       this.position.y = floor; this.velocity.y = 0; this.grounded = true; this.onTerrain = true;
     }
+    if (!this.grounded && wasGrounded && !this.jumped && this.velocity.y <= 0) this.stepDownOnto(floor);
     this.trackFall();
     this.gait = Math.hypot(this.velocity.x, this.velocity.z);
     this.updateNoise(dt, speed);
@@ -356,7 +361,7 @@ export class Player {
 
   // Walking into a low ledge: lift onto it if there's room, instead of being blocked.
   tryStepUp(c) {
-    const reach = (o) => (o.step ? PLAYER.stoneStep : PLAYER.stepHeight);
+    const reach = () => PLAYER.stepHeight;
     let top = c.max.y;
     if (top - this.position.y <= 0 || top - this.position.y > reach(c) || this.velocity.y > 0.5) return false;
     // #359 onto the highest of what you're walking into, if it's all within a step (trail stones are several boxes
@@ -372,6 +377,28 @@ export class Player {
     this.stepLag -= top + 1e-3 - this.position.y;   // the eye stays put this frame and eases up
     this.position.y = top + 1e-3;
     this.velocity.y = 0;
+    return true;
+  }
+
+  /**
+   * #357 Walked off a low ledge (a stair step, a rock lip): put the feet on whatever is just below (the highest collider
+   * top or the terrain within PLAYER.stepDown) instead of falling, and let the eye glide down. No airtime, so no landing
+   * dip and no loss of steering on every stair.
+   */
+  stepDownOnto(floor) {
+    const y = this.position.y, r = PLAYER.radius - 0.02;
+    let best = floor <= y + 1e-3 && floor >= y - PLAYER.stepDown ? floor : -Infinity;
+    for (const c of this.colliders) {
+      const t = c.max.y;
+      if (t > y + 1e-3 || t < y - PLAYER.stepDown || t <= best) continue;
+      if (this.position.x + r < c.min.x || this.position.x - r > c.max.x || this.position.z + r < c.min.z || this.position.z - r > c.max.z) continue;
+      best = t;
+    }
+    if (best === -Infinity) return false;
+    const lowered = this.bodyBox(new THREE.Vector3(this.position.x, best + 1e-3, this.position.z), this.height, _box); lowered.min.y += 0.01;
+    if (this.colliders.some((c) => c.intersectsBox(lowered))) return false;
+    this.stepLag += y - (best + 1e-3);   // the eye stays put this frame and eases down
+    this.position.y = best + 1e-3; this.velocity.y = 0; this.grounded = true; this.onTerrain = best === floor;
     return true;
   }
 
@@ -415,9 +442,8 @@ export class Player {
     const depth = (bb, c) => Math.min(bb.max[axis] - c.min[axis], c.max[axis] - bb.min[axis]);
     for (const c of this.colliders) {
       if (c.intersectsBox(before)) {
-        // #359 "inside" a trail stone only by your feet being a few cm under its top (standing on the ground beside one that
-        // sits just above it): step up onto it, rather than being held in place
-        if (c.step && axis !== 'y' && c.intersectsBox(b) && c.max.y - this.position.y <= PLAYER.stepHeight && this.tryStepUp(c)) { moved(); continue; }
+        // #357 Already in the edge of something step-low (a stone step the terrain or a teleport left you against): step up onto it.
+        if (axis !== 'y' && c.max.y - this.position.y <= PLAYER.stepHeight && this.tryStepUp(c)) { moved(); continue; }
         if (c.intersectsBox(b) && depth(b, c) > depth(before, c) + 1e-9) {
           this.position[axis] -= delta; this.velocity[axis] = 0; moved();
         }

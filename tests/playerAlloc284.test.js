@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { Player } from '../src/player.js';
+import { Player, PLAYER } from '../src/player.js';
 
 // The moveAxis before #284, verbatim (a shrunk clone of the body box for every collider).
 function oldMoveAxis(axis, delta) {
@@ -16,6 +16,7 @@ function oldMoveAxis(axis, delta) {
     const depth = (bb, c) => Math.min(bb.max[axis] - c.min[axis], c.max[axis] - bb.min[axis]);
     for (const c of this.colliders) {
       if (c.intersectsBox(before)) {
+        if (axis !== 'y' && c.max.y - this.position.y <= PLAYER.stepHeight && this.tryStepUp(c)) { this.bodyBox(this.position, this.height, box); continue; }   // #357
         const now = shrink(box.clone());
         if (c.intersectsBox(now) && depth(now, c) > depth(before, c) + 1e-9) {
           this.position[axis] -= delta; this.velocity[axis] = 0; this.bodyBox(this.position, this.height, box);

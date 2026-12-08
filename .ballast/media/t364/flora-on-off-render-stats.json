@@ -1,0 +1,21 @@
+{
+ "stats": {
+  "meadow": {
+   "floraOffCalls": 841,
+   "calls": 871,
+   "callsMedian": 860,
+   "triangles": 11105491,
+   "trianglesMedian": 11105191,
+   "kitDraws": 108
+  },
+  "cameraPost": {
+   "floraOffCalls": 1001,
+   "calls": 1022,
+   "callsMedian": 1019,
+   "triangles": 11094499,
+   "trianglesMedian": 11094211,
+   "kitDraws": 108
+  }
+ },
+ "errors": []
+}

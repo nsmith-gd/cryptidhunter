@@ -12,6 +12,7 @@
 //   X m → result'; 'Drop test ledge' teleports onto greybox ledges (2, 4, 8 m drops side by side) and a 'Rock hop'.
 // #352 Game paths: 'Show true route' also draws its game paths and their boulder steps; 'Game path junction' teleport;
 //   a 'Game path' readout (which path it's on, which way round, how it fled).
+// #365 ?look=shore|stream|overlook|delta: start at that water look spot (a Creek delta teleport too).
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
@@ -23,12 +24,15 @@ import { ORO_BANK, ORO_CLIFFS } from '../maps/oroMedonte.js';
 import { roughStoneGeometry } from '../maps/roughStone.js';
 import { graniteTexture } from '../art/saguenayTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
+import { creekInfo, WATER } from '../maps/oroWater.js';   // #365
 import { SCRAMBLE } from '../scramble.js';
 import { scrambleRock } from '../maps/scrambleRocks.js';
 import { ramp } from '../art/palette.js';
 import { groundAt } from '../maps/ground.js';
 import { makeRng } from '../core/rng.js';
 import { READING, coneContains } from '../clues/trackReading.js';
+import { WEDGE, wedgeContains } from '../clues/signWedge.js';
+import { findLedge } from '../mantle.js';
 import { nearestIndex } from '../clues/trailHint.js';
 import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
@@ -108,7 +112,21 @@ if (map.climbables) {
     const tr = map.trails[best.st.trail], up = best.st.grade > 0 ? 1 : -1;
     const at = pointAtArc(tr, best.st.s - up * 7), to = pointAtArc(tr, best.st.s + up * 12);
     SPOTS.climb = { name: 'Rocky trail climb', x: at.x, z: at.z, look: [to.x, to.z] };
+    // #357 the stone stair steps: the steepest run on the main hiking trail (or, if that's the climb, the next one 40 m+ off)
+    let st2 = null;
+    for (const st of steps) {
+      if (st.trail !== 0 || Math.abs(st.s - best.st.s) < 40 && st.trail === best.st.trail) continue;
+      const run = steps.filter((o) => o.trail === st.trail && o.s >= st.s && o.s < st.s + 10), climb = Math.abs(run[run.length - 1].top - st.top);
+      if (!st2 || climb > st2.climb) st2 = { st, climb };
+    }
+    if (st2) {
+      const t2 = map.trails[st2.st.trail], u2 = st2.st.grade > 0 ? 1 : -1;
+      const a2 = pointAtArc(t2, st2.st.s - u2 * 3), b2 = pointAtArc(t2, st2.st.s + u2 * 10);
+      SPOTS.stairs = { name: 'Stone stair steps', x: a2.x, z: a2.z, look: [b2.x, b2.z], pitch: -0.12 };
+    }
   }
+  // #357 a waist-high boulder near the climb you can run at and mantle onto (found when you first go there)
+  if (SPOTS.climb) SPOTS.mantle = { name: 'Waist-high boulder (mantle)', x: SPOTS.climb.x, z: SPOTS.climb.z, look: SPOTS.climb.look, find: true };
   if (map.overlook) SPOTS.overlook = { name: 'Lake overlook', x: map.overlook.x, z: map.overlook.z, look: [map.overlook.look.x, map.overlook.look.z] };
 }
 // #350 Every teleport lands on open ground: if a rock or a tree stands on the spot, step out to the nearest clear one.
@@ -120,15 +138,56 @@ function openGround(x, z) {
   for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (!solidAt(px, pz)) return { x: px, z: pz }; }
   return { x, z };
 }
+/** #357 A real rock near (x, z) you can pull up onto: its edge 0.7-1.3 m above the ground, room on top; you stand 4 m back. */
+function mantleSpot(x, z) {
+  const near = map.colliders.filter((b) => Math.abs((b.min.x + b.max.x) / 2 - x) < 70 && Math.abs((b.min.z + b.max.z) / 2 - z) < 70);
+  const cands = near.filter((b) => !b.step && !b.userData?.cliff && b.max.x - b.min.x > 0.9 && b.max.z - b.min.z > 0.9)
+    .sort((a, b) => Math.hypot((a.min.x + a.max.x) / 2 - x, (a.min.z + a.max.z) / 2 - z) - Math.hypot((b.min.x + b.max.x) / 2 - x, (b.min.z + b.max.z) / 2 - z));
+  const open = (px, pz) => !near.some((b) => b.max.y > H(px, pz) + 0.3 && b.min.y < H(px, pz) + 1.8 && px > b.min.x - 0.35 && px < b.max.x + 0.35 && pz > b.min.z - 0.35 && pz < b.max.z + 0.35);
+  for (const b of cands.slice(0, 600)) {
+    const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+    for (const [dx, dz, half] of [[1, 0, (b.max.x - b.min.x) / 2], [-1, 0, (b.max.x - b.min.x) / 2], [0, 1, (b.max.z - b.min.z) / 2], [0, -1, (b.max.z - b.min.z) / 2]]) {
+      const sx = cx + dx * (half + 0.5), sz = cz + dz * (half + 0.5);
+      if (!open(sx, sz)) continue;
+      const yaw = face(sx, sz, cx, cz), L = findLedge(new THREE.Vector3(sx, H(sx, sz), sz), yaw, near);
+      if (!L?.target || L.height < 0.7 || L.height > 1.3) continue;
+      const rx = cx + dx * (half + 4.5), rz = cz + dz * (half + 4.5);
+      const back = open(rx, rz) && Math.abs(H(rx, rz) - H(sx, sz)) < 0.6 ? { x: rx, z: rz } : { x: sx + dx * 1.2, z: sz + dz * 1.2 };
+      return { ...back, look: [cx, cz], height: L.height };
+    }
+  }
+  return null;
+}
 function teleport(id) {
-  const s0 = SPOTS[id], s = s0.onTop ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
+  if (SPOTS[id]?.find) { const m = mantleSpot(SPOTS[id].x, SPOTS[id].z); if (m) Object.assign(SPOTS[id], m, { find: false, onTop: false, exact: true }); }
+  const s0 = SPOTS[id], s = s0.onTop || s0.exact ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
   const top = s0.onTop ? map.colliders.reduce((y, b) => (s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), -Infinity) : -Infinity;
-  const lip = top > -Infinity ? top : map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // on a slab or a step: stand on it
+  const lip = top > -Infinity ? top : map.colliders.reduce((y, b) => (b.max.y < H(s.x, s.z) + 0.5 && s.x > b.min.x - 0.3 && s.x < b.max.x + 0.3 && s.z > b.min.z - 0.3 && s.z < b.max.z + 0.3 ? Math.max(y, b.max.y + 0.01) : y), H(s.x, s.z));   // #357 the body's width, not just its centre   // on a slab or a step: stand on it
   player.position.set(s.x, lip, s.z); player.velocity.set(0, 0, 0);
   player.yaw = face(s.x, s.z, ...s.look); player.pitch = s.pitch ?? (id === 'bank' ? -0.25 : 0);
   if (id === 'meadow' && gouger && Math.hypot(gouger.agent.x - L.meadow.x, gouger.agent.z - L.meadow.z) > 30) G.gymGouger.at(L.meadow.x, L.meadow.z);
 }
+// #364 The camera post's view over the meadow: the nearest spot to the post (within 10 m) with a clear 14 m line of
+// sight toward the meadow (no trunk or rock in the way at eye height).
+{
+  const P = L.cameraPost, M = L.meadow;
+  const blocked = (x, z) => map.colliders.some((b) => !b.step && b.max.y > H(x, z) + 1.2 && x > b.min.x - 0.5 && x < b.max.x + 0.5 && z > b.min.z - 0.5 && z < b.max.z + 0.5);
+  const clearView = (x, z) => { const d = Math.hypot(M.x - x, M.z - z); for (let t = 0; t <= 14; t += 0.5) if (blocked(x + (M.x - x) / d * t, z + (M.z - z) / d * t)) return false; return true; };
+  let at = { x: P.x, z: P.z };
+  search: for (let r = 0; r <= 10; r += 1) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 16 * 6.283) * r, z = P.z + Math.sin(a / 16 * 6.283) * r; if (clearView(x, z)) { at = { x, z }; break search; } }
+  SPOTS.cameraPost = { name: 'Camera post', ...at, look: [M.x, M.z], pitch: -0.05 };
+}
 G.gymTeleport = teleport;
+// #364 ?look=<spot> starts at a look spot (meadow, cameraPost / camera-post, trailhead, or any teleport id), and again
+// on the first click into the game, so the director lands there.
+{
+  const want = new URLSearchParams(location.search).get('look');
+  const id = want && ({ trailhead: 'car', camerapost: 'cameraPost', 'camera-post': 'cameraPost' }[want.toLowerCase()] ?? want);
+  if (id && SPOTS[id]) {
+    setTimeout(() => teleport(id), 0);
+    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(() => teleport(id), 50), { once: true });
+  }
+}
 G.gym350 = { SPOTS, openGround };
 
 // ---- #348 jump & falls greybox: three ledges side by side (2, 4 and 8 m drops off their north edge) and a rock hop
@@ -165,6 +224,21 @@ function rockHop() {   // 3 m short of the 1 m step, facing it
 }
 G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 
+// #365 Look spots: ?look=shore | stream | overlook | delta lands you there straight away (stream: the 'Stream bank'
+// spot, on the bank at a riffle looking down the creek (#358's 'Stream' teleport stands you in it); shore: at the water's edge; delta: where the creek fans into the lake).
+{
+  const ci = creekInfo();
+  if (ci) {
+    const at = (s) => ci.pts[Math.max(0, Math.min(ci.pts.length - 1, ci.pts.findIndex((p) => p.s >= s)))];
+    const r = WATER.riffles[2], a = at(r - 9), b = at(r + 6), dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
+    SPOTS.streamBank = { name: 'Stream bank (riffle)', x: a.x + (-dz / L) * 3.2, z: a.z + (dx / L) * 3.2, look: [b.x, b.z], pitch: -0.28 };
+    const m0 = at(ci.mouthS - 24), m1 = at(ci.mouthS - 20), mt = at(ci.mouthS + 6), ux = m1.x - m0.x, uz = m1.z - m0.z, ul = Math.hypot(ux, uz) || 1;
+    SPOTS.delta = { name: 'Creek delta', x: m0.x + (-uz / ul) * 6.5, z: m0.z + (ux / ul) * 6.5, look: [mt.x, mt.z], pitch: -0.22 };
+  }
+  SPOTS.shore = { ...SPOTS.shore, pitch: -0.18 };
+  const look0 = new URLSearchParams(location.search).get('look'), look = look0 === 'stream' && SPOTS.streamBank ? 'streamBank' : look0;
+  if (look && SPOTS[look]) { teleport(look); G.gymLook = look; }
+}
 // ---- panel -----------------------------------------------------------------------------------------------------
 const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 30; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
   background: #0c0b1ee8; color: #e0dcd0; font: 12px/1.45 monospace; border-left: 1px solid #f0b040; }
@@ -235,14 +309,16 @@ const CLIMB_SLIDERS = [
 ];
 const CLIMB0 = SLIDERS.length;
 SLIDERS.push(...CLIMB_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 · F9 reset · C crouch · Space jump / climb</span>
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · C crouch · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
-<h3>TRACK READING (#344)</h3><button id="og-fit">Cone vs true route</button>
-<div class="hint">E on two signs in a row: a line back to the last one and a cone ahead, read from the signs alone. This shows the real route beside it and how much of its next stretch the cone holds.</div>
+<h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
+<div class="hint">E on a sign: a wide faint wedge fans out roughly the way it really went (narrower when your last fresh signs agree, wider and dimmer on old signs). This shows the real route beside it and how much of its next stretch the wedge holds.</div>
+<h3>BAIT (#356)</h3><button id="og-baitg">Gouger 50 m behind me</button>
+<div class="hint">G drops bait. Walk ~20 m off and wait: out of sight you hear it taken, and the spot becomes a torn-up sign with fresh prints leading off.</div>
 <h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
 <div class="ro" id="og-fall"></div>
 <div class="hint">Space jump (sprint for distance), C mid-jump cancels it. Walk off a ledge's yellow edge. The grey boxes are beside the car park.</div>
@@ -271,6 +347,11 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
+  if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
+    const bx = player.position.x + Math.sin(player.yaw) * 50, bz = player.position.z + Math.cos(player.yaw) * 50;
+    const s = gouger.agent.grid.sample?.(bx, bz, 12) ?? { x: bx, z: bz };
+    G.gymGouger.at(s.x, s.z);
+  }
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
   if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); teleport('car'); }
   if (b.id === 'og-lead') goToLead();
@@ -315,6 +396,16 @@ function goToLead() {   // stand on the trail 4 m short of the next lead, lookin
 G.gym343 = { signs, showRoute, goToLead, SIGN_SLIDERS };
 /** #344 (gym only) How well the newest reading's cone holds the real route over its length: share of the route inside. */
 export function coneFit(reading, path, cfg = READING) {
+  if (reading?.wedge && path?.length) {   // #356 the share of the route's next WEDGE.length metres inside the wedge
+    const w = reading.wedge, i = nearestIndex(path, w.at.x, w.at.z), p = path[i];
+    if (Math.hypot(p.x - w.at.x, p.z - w.at.z) > 3) return { onRoute: false };
+    let inside = 0, n = 0, metres = 0;
+    for (let q = i; q + 1 < path.length && metres < WEDGE.length; q++) {
+      metres += Math.hypot(path[q + 1].x - path[q].x, path[q + 1].z - path[q].z);
+      n++; if (wedgeContains(w, path[q + 1].x, path[q + 1].z)) inside++;
+    }
+    return { onRoute: true, inside: n ? inside / n : 0, metres: Math.round(metres), toward: `${Math.round(w.angle * 180 / Math.PI)}°` };
+  }
   if (!reading?.centre || !path?.length) return null;
   const i = nearestIndex(path, reading.at.x, reading.at.z), p = path[i];
   if (Math.hypot(p.x - reading.at.x, p.z - reading.at.z) > 3) return { onRoute: false };
@@ -364,7 +455,7 @@ function readouts() {
     ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
-      return `${r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, READING.lostAfter - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],
+      return `${r.wedge ? `wedge ${Math.round(r.wedge.angle * 180 / Math.PI)}°${r.wedge.agree ? ` (${r.wedge.agree} agree)` : ''}` : r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, (tr.aheadOf ? WEDGE.lostAfter : READING.lostAfter) - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],
     ['Climbable here', (() => { const sc = G.scramble; if (!sc) return 'no scramble on this map'; if (sc.active) return 'climbing…'; if (sc.falling) return 'slipping!'; const pr = sc.probe;
       return pr ? (pr.climb ? `yes · ${pr.height.toFixed(1)} m` : `no · ${pr.height.toFixed(1)} m (${pr.why.toLowerCase()})`) : 'no'; })()],
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],

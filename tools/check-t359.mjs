@@ -63,9 +63,9 @@ if (only.includes('B')) {
       if (d[1] > 0.6) bad.push({ name: o.name || o.parent?.name, size: d.map((v) => +v.toFixed(1)), at: [Math.round(o.getWorldPosition(new g.THREE.Vector3()).x), Math.round(o.getWorldPosition(new g.THREE.Vector3()).z)] });
     });
     const named = (n) => { let k = 0; g.scene.traverse((o) => { if (o.name === n) k++; }); return k; };
-    return { bad, ledgeStones: ['dark', 'pale', 'step'].map((k) => named(`ledge-stones-${k}`)), den: named('gouger-den'), oldCliffs: named('oro-cliffs'), fork: named('fork-split-boulder'), junction: named('junction-moss-slab') };
+    return { bad, graniteFaces: ['face0', 'face1', 'step'].map((k) => named(`cliff-${k}`)), den: named('gouger-den'), fork: named('fork-split-boulder'), junction: named('junction-moss-slab') };
   });
-  check('B no box-shaped rocks (cliff blocks, den block, scramble rocks, gym rigs all rough stone)', r.bad.length === 0 && r.oldCliffs === 0 && r.den >= 3 && r.fork === 2 && r.junction === 1, r);
+  check('B no box-shaped rocks (ledges dressed in #366 granite, no den block, scramble rocks, gym rigs all rough stone)', r.bad.length === 0 && r.graniteFaces.every((n) => n > 0) && r.den >= 3 && r.fork === 2 && r.junction === 1, r);
 }
 // steer: hold W towards each waypoint in turn, stepping the game's own simulation (sim.paused + sim.step(): the same
 // physics, without drawing every frame - the software renderer is far too slow to walk a kilometre in real time).

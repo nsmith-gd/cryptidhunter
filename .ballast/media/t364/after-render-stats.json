@@ -1,0 +1,26 @@
+{
+ "stats": {
+  "meadow": {
+   "calls": 1432,
+   "callsMedian": 1420,
+   "triangles": 11111377,
+   "trianglesMedian": 11110981,
+   "kitDraws": 108
+  },
+  "cameraPost": {
+   "calls": 1288,
+   "callsMedian": 1285,
+   "triangles": 11097261,
+   "trianglesMedian": 11096973,
+   "kitDraws": 108
+  },
+  "car": {
+   "calls": 293,
+   "callsMedian": 293,
+   "triangles": 10984546,
+   "trianglesMedian": 10984546,
+   "kitDraws": 108
+  }
+ },
+ "errors": []
+}
