@@ -63,9 +63,10 @@ export const TREE_ZONES = {
 export const SNAG_SHARE = 0.04;
 /** #381 Saplings are planted this tall (m): short enough to see over, so none is a crown you walk through. */
 export const SAPLING_H = [0.9, 1.5];
-/** #381 Species whose foliage comes down near the ground (cedar's column of fans): the map gives them a collider this
- *  wide (radius in m at the nominal height, scaled with the tree), so you walk round the crown, never into it. */
-export const CROWN_COLLIDER = { cedar: 1.6 };
+/** #381 Species whose foliage comes down near the ground get a collider this wide (radius in m at the nominal height,
+ *  scaled with the tree), so you walk round the crown, never into it. None now: the director's answer on #381 lifts
+ *  the cedar's skirt like every other crown. */
+export const CROWN_COLLIDER = {};
 
 /** Pick a species for a zone with a 0..1 random number. */
 export function pickSpecies(zone, u) {
@@ -358,13 +359,14 @@ export class OroTreeKit extends SaguenayKit {
     if (!young && v === 2) {   // v2: a second stem forked low, a double column
       const az = leanDir + Math.PI, f = at(0.25), tip = f.clone().add(new THREE.Vector3(Math.cos(az) * 1.2, H * 0.6, Math.sin(az) * 1.2));
       bark.push(limb(f, tip, R * 0.55, R * 0.15, 6));
-      for (let k = 0; k < 4; k++) leaf.push(clump(f.clone().lerp(tip, 0.25 + k * 0.22), H * (0.12 - k * 0.02), r, { squash: 1.2, detail: 0 }));
+      for (let k = 0; k < 4; k++) leaf.push(clump(f.clone().lerp(tip, 0.5 + k * 0.16), H * (0.12 - k * 0.02), r, { squash: 1.2, detail: 0 }));
     }
     // The column: overlapping fan masses, widest a third of the way up, narrowing to a blunt point, a few poking
     // out of the outline so it reads as a ragged column, not a stack of balls.
-    const n = young ? 5 : 12;
+    // #381 (director): the grown column starts half way up the bole, so no fan skirt hangs at walking height.
+    const n = young ? 5 : 11, y0 = young ? 0.12 : 0.5;
     for (let k = 0; k < n; k++) {
-      const t = k / (n - 1), y = (young ? 0.12 : 0.18) + (0.97 - (young ? 0.12 : 0.18)) * t;
+      const t = k / (n - 1), y = y0 + (0.97 - y0) * t;
       const wide = t < 0.3 ? 0.11 + 0.03 * (t / 0.3) : 0.14 * (1 - (t - 0.3) / 0.7) + 0.035;
       const s = H * wide * pick(0.85, 1.1), az = r() * TAU, off = H * 0.035 * pick(0.3, 1);
       const p = at(y).add(new THREE.Vector3(Math.cos(az) * off, 0, Math.sin(az) * off));
