@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
-import { layOroRocks, trailHalfWidth } from './oroRocks.js';
+import { layOroRocks, trailHalfWidth, MASK_HELD } from './oroRocks.js';
 import { buildTrailSigns } from './trailSigns.js';
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
@@ -338,7 +338,7 @@ export function buildOroMedonteMap(scene) {
     }
     for (let i = 0; i < 3000 && loose.slabs + loose.cobbles < 420; i++) {
       const x = rr(-H + 8, H - 8), z = rr(-H + 8, H - 8);
-      if (keepOut(x, z, 0) || onTrail(x, z, 2.6) || nearCliff(x, z, 2) || mask.at(x, z) === 1 || ORO_GAME.near(x, z, 1.5)) continue;
+      if (keepOut(x, z, 0) || onTrail(x, z, 2.6) || nearCliff(x, z, 2) || mask.at(x, z) === 1 || mask.at(x, z) === MASK_HELD || ORO_GAME.near(x, z, 1.5)) continue;
       if (lr() < 0.25) { kit.add(`slab:${Math.floor(lr() * 3)}`, x, heightAt(x, z) - 0.08, z, lr() * 6.28, rr(0.7, 1.2), { x: (lr() - 0.5) * 0.12, z: (lr() - 0.5) * 0.12 }); loose.slabs++; }
       else {   // a little cluster of cobbles
         for (let k = 0; k < 2 + Math.floor(lr() * 4); k++) { const cx = x + rr(-0.9, 0.9), cz = z + rr(-0.9, 0.9); kit.add(`cobble:${Math.floor(lr() * 3)}`, cx, heightAt(cx, cz) - 0.04, cz, lr() * 6.28, rr(0.8, 1.4)); loose.cobbles++; }
@@ -767,7 +767,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // the car park, the meadow), 'leaf' (leaf litter: the forest floor everywhere else). feetY: standing height, if known
   // (above the ground means on top of something: a rock).
   const groundTypeAt = (x, z, feetY = null) => {
-    const y = heightAt(x, z), m = mask.at(x, z);
+    const y = heightAt(x, z), m = mask.at(x, z) === MASK_HELD ? 0 : mask.at(x, z);   // #383 a held footprint is bare ground
     if (feetY !== null && feetY > y + 0.12 && m) return 'rock';
     const ck = creekAt(x, z);
     if (lakeSD(x, z) < 6 || (ck && ck.d < ck.halfBed + 1.6) || MARSH.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 1.5)) return 'mud';

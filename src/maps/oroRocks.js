@@ -34,7 +34,9 @@ export function trailHalfWidth(ti, s, cfg = ORO_ROCKS) {
   return cfg.halfWidth[0] + (cfg.halfWidth[1] - cfg.halfWidth[0]) * Math.max(0, Math.min(1, k));
 }
 
-/** Ground type mask, 1 m cells: 0 nothing marked, 1 rock (a rock's footprint), 2 trail stone (slabs, steps). */
+/** Ground type mask, 1 m cells: 0 nothing marked, 1 rock (a rock's footprint), 2 trail stone (slabs, steps), 3 held: the
+ *  footprint of a rock #383 left out (nothing there, but later placement still steers round it, so the map doesn't move). */
+export const MASK_HELD = 3;
 export class GroundMask {
   constructor(half, cell = 1) { this.half = half; this.cell = cell; this.n = Math.ceil((half * 2) / cell); this.a = new Uint8Array(this.n * this.n); }
   idx(x, z) { const i = Math.floor((x + this.half) / this.cell), j = Math.floor((z + this.half) / this.cell); return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i; }
@@ -71,7 +73,12 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
   // Place a solid piece: queue it, take its colliders, mark the mask.
   let ccfg = cfg.collider;
   const rock = (key, x, z, rot = rand() * 6.283, s = 1, { dy = 0, tilt = null, solid = true, v = 1, skip = false } = {}) => {
-    if (skip) return [];   // #383 (its rand draws already made, so the rest of the map doesn't move)
+    // #383 a rock left out: its rand draws are made and its footprint still marks the mask (not built, not solid), so
+    // everything laid after it (the field rocks, the trees) lands exactly where it did before
+    if (skip) {
+      if (solid) for (const b of kit.collidersFor(key, x, heightAt(x, z) + dy, z, rot, s, tilt, ccfg)) { grow(b, heightAt((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2)); mask.box(b, MASK_HELD); }
+      return [];
+    }
     const y = heightAt(x, z) + dy;
     if (key === 'rootedBoulder:0' && noBirch?.(x, z)) { key = 'boulder:1'; s *= 1.2; }   // #359 (a map can keep birches for its landmarks)
     kit.add(key, x, y, z, rot, s, tilt);
@@ -155,8 +162,8 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
       // through). The rand draws are all still made, so the rest of the map doesn't move.
       const keep = hash(Math.round(x * 10), Math.round(z * 10), 3831) < 0.15;
       rock(`slab:${Math.floor(rand() * 3)}`, x, z, rot + R(-0.3, 0.3) + (keep ? hash(Math.round(x), Math.round(z), 7) * 3 : 0), R(0.5, 0.75) + hw0 * 0.35, { dy: -0.12, tilt, solid: false, skip: !keep });   // #379 sized to the tread
-      if (keep) { mask.disc(x, z, 0.6, 2); stats.slabs++; }
-      if (rand() < 0.3 && hw0 > 0.65) { const l2 = lat + (lat > 0 ? -1.1 : 1.1); const x2 = p.x - p.dz * l2, z2 = p.z + p.dx * l2; rock(`slab:${Math.floor(rand() * 3)}`, x2, z2, rot + R(-0.4, 0.4), R(0.75, 1), { dy: -0.07, tilt, solid: false, skip: true }); }
+      mask.disc(x, z, 0.6, keep ? 2 : MASK_HELD); if (keep) stats.slabs++;
+      if (rand() < 0.3 && hw0 > 0.65) { const l2 = lat + (lat > 0 ? -1.1 : 1.1); const x2 = p.x - p.dz * l2, z2 = p.z + p.dx * l2; rock(`slab:${Math.floor(rand() * 3)}`, x2, z2, rot + R(-0.4, 0.4), R(0.75, 1), { dy: -0.07, tilt, solid: false, skip: true }); mask.disc(x2, z2, 0.5, MASK_HELD); }
     }
     // Edge rocks along both sides. #379 clear of the narrow tread's line, and of any bend that brings the trail back past one.
     for (const side of [-1, 1]) for (let s0 = 2; s0 < len - 1; s0 += R(...cfg.edgeEvery)) {
@@ -165,10 +172,11 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
       // #383 no rows of edging stones: about a third stay, pushed out 0-1.6 m further at random, so they read as rocks
       // lying in the woods beside a worn line (the rand draws are still made: the rest of the map doesn't move)
       const ek = Math.floor(rand() * 3), es = R(0.9, 1.7), er = rand() * 6.283, hk = hash(Math.round(x * 10), Math.round(z * 10), 3832);
+      rock(`edgeRock:${ek}`, x, z, er, es, { dy: -0.04, skip: true });   // the old spot's footprint (see rock())
       if (hk > 0.36) continue;
       const out = hk * 4.4, x2 = x - p.dz * out * side, z2 = z + p.dx * out * side;
       if (keepOut(x2, z2, 0.5) || trails.some((t) => distToPolyline(x2, z2, t) < hwAt(s0) + 0.9)) continue;
-      rock(`edgeRock:${ek}`, x2, z2, er, es, { dy: -0.04 - hk * 0.1 }); stats.edge++;
+      rock(`edgeRock:${ek}`, x2, z2, er, es, { dy: -0.04 - hk * 0.1, v: 0 }); stats.edge++;
     }
 
     // ---- 2 walls both sides, with openings ------------------------------------------------------------------------

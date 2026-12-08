@@ -80,7 +80,8 @@ export class SaguenayKit extends ForestKit {
     this.define('birch:1', this.birch(9, r, { lean: 0.06 }));
     // #350 a rock step on the trail (unit box: instance scale = [width, thickness, depth along the trail]) and reeds
     this.define('stepStone:0', this.stepStone(r));
-    for (let v = 0; v < 4; v++) this.define(`outcropStep:${v}`, this.outcropStep(r));   // #383 natural outcrop steps
+    { let a = 383; const r383 = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };   // #383 own stream: the kit's other pieces keep their shapes
+      for (let v = 0; v < 4; v++) this.define(`outcropStep:${v}`, this.outcropStep(r383)); }
     for (let v = 0; v < 2; v++) this.define(`reeds:${v}`, this.reeds(v, r), { cast: false });
     // #366 loose rocks: glacial erratics (big, rounded-angular, lichen-capped), cobbles, and smooth river stones
     for (let v = 0; v < 2; v++) this.define(`erratic:${v}`, this.erratic(v, r));
