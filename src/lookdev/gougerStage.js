@@ -113,10 +113,15 @@ export async function buildGougerStage({ hill = true } = {}) {
   const model = buildGougerModel(PROFILES.gouger);
   const stage = new THREE.Group(); stage.name = 'gouger-stage';
   if (hill) {
-    const tilt = new THREE.Group(); tilt.add(model, hillside());
-    tilt.rotation.z = model.userData.roll ?? 0;   // undo the lean: the ground tilts instead of the beast
+    // #369 the beast stands upright on the slope: its gait reads the slope (crossSlope = its own roll: the hillside
+    // its legs were made for), so it stands level with its short legs reaching the uphill ground
+    const tilt = new THREE.Group(); tilt.add(hillside());
+    tilt.rotation.z = model.userData.roll ?? 0;   // the ground rises toward its short (left) side
     tilt.position.y = 0.4;   // the hill stands up off the floor: its downhill side shows too
-    stage.add(tilt);
+    model.userData.crossSlope = model.userData.roll ?? 0;
+    model.position.y = 0.4;
+    model.userData.animate?.(0.5, 0, 'observe');   // settle the lean onto the slope, head up
+    stage.add(tilt, model);
   } else stage.add(model);
   stage.userData.creature = model;
   stage.userData.setup = ({ scene, set }) => {
