@@ -1,7 +1,7 @@
 // #385 Bass Creek stills (and a clip of the mouth). Based on capture-t365.mjs (same Playwright flow).
 // Run: npx vite build --base=./ && node tools/capture-t385.mjs <outDir> [prefix] [--clip]
 //   Stills from the gym teleports Stream, Stream bank (riffle), Creek delta and Lake shore, clock held at 3:30 PM (the
-//   #361 look-spot clock). --clip records ~9 s at the creek delta as <outDir>/mouth-<prefix>.webm. SPOTS=delta,... to choose.
+//   #361 look-spot clock). --clip records ~9 s looking out over the creek mouth as <outDir>/mouth-<prefix>.webm. SPOTS=delta,... to choose.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, renameSync } from 'node:fs';
@@ -34,6 +34,10 @@ for (const id of shots) {
   await page.waitForFunction(() => __game.input.locked);
   await page.waitForTimeout(300);
   await page.evaluate((id) => { const g = __game; g.gymTeleport(id); g.player.velocity.set(0, 0, 0); document.querySelector('#oro-gym').style.display = 'none'; }, id);
+  // the clip frames the mouth itself: 8 m up the creek's last leg, 4.5 m off to one side, looking out past the mouth
+  if (clip) await page.evaluate(() => { const g = __game, c = g.map.creek, a = c.at(-2), b = c.at(-1), L = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+    const p = g.player, x = b.x - ux * 8 - uz * 4.5, z = b.z - uz * 8 + ux * 4.5, tx = b.x + ux * 10, tz = b.z + uz * 10;
+    p.position.set(x, p.position.y, z); p.velocity.set(0, 0, 0); p.yaw = Math.atan2(-(tx - x), -(tz - z)); p.pitch = -0.3; });
   await page.waitForTimeout(clip ? 9000 : 2500);
   if (!clip) await page.screenshot({ path: `${out}/${prefix}-${id}.png` });
 }
