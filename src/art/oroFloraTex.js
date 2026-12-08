@@ -5,7 +5,10 @@ import { pixelTexture } from './pixelTex.js';
 // greens from the moss ramp, dry stems toward the dry reed #c8a868, nothing brighter than the birch white #e0dcd0.
 // Cards are 32 x 32 (a 1 m card: 32 texels/m) unless noted; nearest sampled.
 
-const G = ['#1a2a1a', '#2f4a1f', '#4c6d2d', '#678838', '#8a8a40'];   // stem / leaf greens, dark to lit
+// #372 one hue-shifted ramp, violet-brown at the foot to swamp moss lit (was green-black at the foot, which the day
+// grade turned to plum strokes)
+const G = ['#3a2a2a', '#4e4a2c', '#6a6a38', '#7e7e3c', '#8a8a40'];   // stem / leaf greens, dark to lit
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 const DRY = ['#5a4a2a', '#8a7440', '#a89850', '#c8a868'];             // late-summer straw
 const flower = (px, x, y, c, lit) => { px(x, y, c); px(x + 1, y, c); px(x, y - 1, lit); px(x + 1, y - 1, c); };
 
@@ -15,15 +18,17 @@ function stem(px, r, x, top, h, pal = G) {
   return x;
 }
 
-/** Tall meadow grass, v 0 green, 1 going to seed (straw tips), 2 mostly dry. */
+/** Tall meadow grass, v 0 green, 1 going to seed (straw tips), 2 mostly dry. #372 Each blade is banded along its
+ *  height in four values (foot, mid, lit, tip), dithered with a 4x4 Bayer only at the band edges. */
 export function meadowGrassCard(v = 0) {
   return pixelTexture(`oroMeadowGrass${v}`, 32, 32, (g, px, r, w, h) => {
+    const GREEN = [G[1], G[2], G[3], G[4]], STRAW = [G[1], DRY[1], DRY[2], DRY[3]];
     for (let b = 0; b < 22; b++) {
       let x = 1 + Math.floor(r() * 30); const top = 2 + Math.floor(r() * 14), lean = r() < 0.5 ? -1 : 1;
-      const dry = r() < [0.06, 0.35, 0.8][v];
+      const dry = r() < [0.06, 0.35, 0.8][v], P = dry ? STRAW : GREEN;
       for (let y = h - 1; y >= top; y--) {
-        const tip = y < top + 5;
-        px(x, y, dry ? (tip ? DRY[3] : y > h - 6 ? G[1] : DRY[1 + (y % 2)]) : (tip ? G[4] : y > h - 6 ? G[1] : G[2 + (y % 3 === 0 ? 1 : 0)]));
+        const t = ((h - 1 - y) / Math.max(1, h - 1 - top)) * 3.2 + (BAYER[y & 3][x & 3] / 16 - 0.5) * 0.35;
+        px(x, y, P[Math.max(0, Math.min(3, Math.floor(t + 0.3)))]);
         if (r() < 0.12) x += lean;
       }
       if (dry && r() < 0.6) for (let k = 0; k < 4; k++) px(x + (k % 2), top - k, DRY[2 + (k % 2)]);   // a seed head

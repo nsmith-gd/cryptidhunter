@@ -3,6 +3,7 @@ import { capsule, ellipsoid, surfaceNets, facetUV } from '../art/sdfMesh.js';
 import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
 import { buildQuadruped } from './species.js';
 import { groundAt } from '../maps/ground.js';
+import { withGougerLight, trackGougerKey } from './gougerRim.js';
 
 // Sidehill Gouger: one sculpted, low-poly skinned body with pixel textures, on the shared species framework (it
 // replaces the quadruped greybox; the profile's legs still set the lopsided stance).
@@ -33,6 +34,7 @@ import { groundAt } from '../maps/ground.js';
 
 const CELL = 0.019;
 const SOLE = 0.098;          // the hoof sole sits this far below the hand / foot joint
+const EYE = (s) => [s * 0.08, 0.01, 0.095];   // #372 the eye (head space): below the brow's lower edge, so it shows head-on
 const SHORT = 0.8;           // the short legs' lower segments at most this fraction of the long ones (director, after #360: a
                              // shorter permanent lean, about half the old 27 degrees, so flat-ground animation reads; was 0.6)
 
@@ -109,20 +111,25 @@ function sculpt(J) {
     E('chest', add(J.chest, [s * 0.17, 0.0, 0.02]), [0.09, 0.2, 0.16], 0.05);                     // shoulder blade
     E(`upperArm${side}`, add(j('upperArm'), [0, -0.06, 0.02]), [0.155, 0.22, 0.19], 0.06);           // the arm mass
     E(`upperArm${side}`, add(j('upperArm'), [0, -0.1, -0.07]), [0.115, 0.14, 0.1], 0.05);           // triceps
-    O(`upperArm${side}`, j('upperArm'), j('forearm'), 0.14, 0.11, 0.05);
-    E(`forearm${side}`, j('forearm'), [0.098, 0.09, 0.098], 0.03);                                     // thick knee
-    O(`forearm${side}`, j('forearm'), j('hand'), 0.11, 0.075, 0.03);                                    // 8-sided forearm
+    // #372 (critic: thin even columns) forelimbs about 1.4x thicker, with the forearm's extensor mass in front so the
+    // limb carries a lit front plane and a shadowed back; the hind legs 1.2x
+    O(`upperArm${side}`, j('upperArm'), j('forearm'), 0.165, 0.145, 0.05);
+    E(`forearm${side}`, j('forearm'), [0.13, 0.115, 0.125], 0.03);                                     // thick knee
+    O(`forearm${side}`, j('forearm'), j('hand'), 0.145, 0.095, 0.03);                                   // 8-sided forearm
+    E(`forearm${side}`, add(j('forearm'), [0, -0.09, 0.045]), [0.1, 0.13, 0.075], 0.04);              // extensor bulge
     E(`thigh${side}`, add(j('thigh'), [0, -0.08, -0.01]), [0.13, 0.2, 0.16], 0.06);                  // haunch
-    O(`thigh${side}`, j('thigh'), j('shin'), 0.12, 0.09, 0.05);                                         // gaskin
-    O(`shin${side}`, j('shin'), j('ankle'), 0.09, 0.06, 0.03);
-    E(`ankle${side}`, add(j('ankle'), [0, 0.01, -0.025]), [0.06, 0.065, 0.065], 0.025);              // hock
-    O(`ankle${side}`, j('ankle'), j('foot'), 0.06, 0.055, 0.025);
-    // Broad split hooves: a heavy pastern into two big toes, 15 cm across, and a dewclaw spur behind.
+    O(`thigh${side}`, j('thigh'), j('shin'), 0.14, 0.11, 0.05);                                         // gaskin
+    O(`shin${side}`, j('shin'), j('ankle'), 0.11, 0.075, 0.03);
+    E(`ankle${side}`, add(j('ankle'), [0, 0.01, -0.025]), [0.075, 0.08, 0.08], 0.025);               // hock
+    O(`ankle${side}`, j('ankle'), j('foot'), 0.075, 0.07, 0.025);
+    // #372 Big clawed feet (sidehill2): a heavy pastern into three splayed toes, 20 cm across, a heel pad behind; the
+    // claws themselves are bone meshes (see the build) that curl down off each toe.
     for (const [bone, tip] of [[`hand${side}`, j('hand')], [`foot${side}`, j('foot')]]) {
-      C(bone, tip, add(tip, [0, -0.045, 0.02]), 0.06, 0.062, 0.03);
-      for (const t of [-1, 1]) {
-        const c = add(tip, [t * 0.056, -SOLE + 0.032, 0.055]);   // #368 bigger, splayed: 20 cm across
-        E(bone, c, [0.048, 0.032, 0.078], 0.012);
+      C(bone, tip, add(tip, [0, -0.045, 0.02]), 0.072, 0.076, 0.03);
+      E(bone, add(tip, [0, -SOLE + 0.036, -0.025]), [0.07, 0.036, 0.06], 0.015);   // heel pad
+      for (const t of [-1, 0, 1]) {
+        const c = add(tip, [t * 0.058, -SOLE + 0.03, 0.06 + (t ? 0 : 0.02)]);
+        E(bone, c, [0.036, 0.03, 0.07], 0.012);
         hooves.push(c);
       }
       E(bone, add(tip, [0, -0.03, -0.05]), [0.022, 0.02, 0.026], 0.012);
@@ -138,9 +145,9 @@ function sculpt(J) {
   E('head', add(H, [0, 0.0, 0.18]), [0.078, 0.04, 0.12], 0.03);                       // the broad snout plate
   E('head', add(H, [0, -0.04, 0.3]), [0.076, 0.062, 0.03], 0.025);                    // the snout disc
   for (const s of [-1, 1]) {
-    C('head', add(H, [s * 0.095, 0.072, 0.06]), add(H, [s * 0.014, 0.064, 0.124]), 0.042, 0.033, 0.02);   // brow ridge, 3-4 cm proud of the eye (#369 heavier)
+    C('head', add(H, [s * 0.095, 0.072, 0.075]), add(H, [s * 0.014, 0.064, 0.14]), 0.042, 0.033, 0.02);   // brow ridge, 3-4 cm proud of the eye (#369 heavier)
     C('head', add(H, [s * 0.022, 0.082, 0.085]), add(H, [s * 0.014, 0.112, 0.0]), 0.013, 0.01, 0.01);     // #369 furrow ridges climbing between the brows
-    E('head', add(H, [s * 0.064, 0.006, 0.098]), [0.024, 0.012, 0.018], 0.008);                         // #369 lower-lid pouch under the eye
+    E('head', add(H, [s * 0.078, -0.016, 0.098]), [0.024, 0.011, 0.018], 0.008);                         // #369 lower-lid pouch under the eye (#372 lower: the eye shows)
     E('head', add(H, [s * 0.032, -0.03, 0.318]), [0.024, 0.02, 0.016], 0.01);                           // #369 flared nostril rim
     E('head', add(H, [s * 0.066, -0.03, 0.06]), [0.045, 0.05, 0.065], 0.03);          // cheeks
     C('head', add(H, [s * 0.065, 0.08, -0.06]), add(H, [s * 0.13, 0.13, -0.14]), 0.032, 0.008, 0.02);    // ears swept back
@@ -156,7 +163,7 @@ function sculpt(J) {
   const sph = (c, r) => (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) - r;
   const lips = [];
   for (const s of [-1, 1]) {
-    carve.push([sph(add(H, [s * 0.062, 0.035, 0.09]), 0.027), 0.01]);
+    carve.push([sph(add(H, EYE(s)), 0.026), 0.01]);   // #372 the socket, under the brow's overhang
     carve.push([capsule(add(H, [s * 0.016, -0.026, 0.334]), add(H, [s * 0.042, -0.046, 0.326]), 0.009, 0.008), 0.004]);   // #369 deeper nostrils
     carve.push([capsule(add(H, [s * 0.05, -0.045, 0.3]), add(H, [s * 0.088, -0.09, 0.15]), 0.006, 0.007), 0.004]);   // #369 nostril-to-mouth crease
     const front = add(H, [s * 0.01, -0.082, 0.3]), corner = add(H, [s * 0.082, -0.112, 0.07]);   // the lip line falls to the corners
@@ -332,22 +339,21 @@ function headTexture() {
     }
   }, { seed: 3673 });
 }
-/** The snout plate: bare pale leather in bands (#a07a48 / #c8a888 / #d0b098), horizontal wrinkles (a #5a3a2a crease
- *  with a lit #d0b098 lip above each), pitted pores; dither only at band edges. */
+/** The snout plate (#372, critic: a lit plane, not a tan block with glyph marks): bare pale leather, mostly flat
+ *  #d0b098, two broad soft folds (a #c8a888 band with one #5a3a2a crease texel row under a #d0b098 lip) and a darker
+ *  #c8a888 underside band; dither only at band edges, no pores. The modelled wrinkles carry the rest. */
 function snoutTexture() {
-  return pixelTexture('gougerSnout2', 64, 64, (g, px, r, w, h) => {
+  return pixelTexture('gougerSnout3', 64, 64, (g, px, r, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const band = (y % 16) / 16;   // each 16-texel band: lit top, mid, darker underside
-      let c = band < 0.45 ? FUR.pale : band < 0.85 ? FUR.beige : FUR.tip;
-      if (band >= 0.38 && band < 0.45 && dith(x, y, 0.5)) c = FUR.beige;
-      if (band >= 0.78 && band < 0.85 && dith(x, y, 0.5)) c = FUR.tip;
+      const band = (y % 32) / 32;
+      let c = band < 0.7 ? FUR.pale : FUR.beige;
+      if (band >= 0.64 && band < 0.7 && dith(x, y, 0.5)) c = FUR.beige;
       px(x, y, c);
     }
-    for (let y0 = 4; y0 < h; y0 += 6) {   // wrinkles: wavy creases
+    for (const y0 of [21, 53]) {   // a fold: a crease that wanders a texel, broken in places
       let y = y0;
-      for (let x = 0; x < w; x++) { if (r() < 0.18) y += r() < 0.5 ? -1 : 1; if (Math.abs(y - y0) > 1) y = y0; px(x, y, FUR.crease); px(x, y - 1, FUR.pale); }
+      for (let x = 0; x < w; x++) { if (r() < 0.12) y = y0 + (r() < 0.5 ? 0 : 1); if (r() < 0.85) px(x, y, FUR.crease); }
     }
-    for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), FUR.crease);   // pores
   }, { seed: 3674 });
 }
 /** Sockets, nostrils, mouth: the face crease colour and its shadow. */
@@ -362,19 +368,33 @@ function hoofTexture() {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, y % 5 === 0 ? FUR.root : x === 3 ? FUR.tip : x < 3 ? FUR.crease : FUR.root);
   }, { seed: 3676 });
 }
-/** Ivory: horns, tusks, teeth. Stained root to #e0dcd0 tip (v up), growth rings, a 1-texel highlight column. */
+/** Ivory (#372, critic: the tusks read lavender, as horns): bone #c8a888 with a #6a4a28 stained root, #a07a48 growth
+ *  rings and a 1-texel #e0dcd0 highlight column; the underside goes violet through vertex colour (boneShade). */
 function ivoryTexture() {
-  return pixelTexture('gougerIvory2', 8, 32, (g, px, r, w, h) => {
+  return pixelTexture('gougerIvory3', 8, 32, (g, px, r, w, h) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const t = 1 - y / h;   // canvas top is the tip
-      let c = t < 0.15 ? FUR.tip : t < 0.55 ? FUR.beige : FUR.bone;
-      if (Math.abs(t - 0.15) < 0.04 && dith(x, y, 0.5)) c = FUR.beige;
-      if (Math.abs(t - 0.55) < 0.04 && dith(x, y, 0.5)) c = FUR.bone;
-      if (y % 6 === 3 && t < 0.8) c = t < 0.4 ? FUR.tip : FUR.beige;              // growth rings
-      if (x === 2) c = FUR.bone;                                                 // the 1-texel highlight
+      let c = t < 0.18 ? FUR.mid : t < 0.4 ? FUR.tip : FUR.beige;
+      if (Math.abs(t - 0.18) < 0.04 && dith(x, y, 0.5)) c = FUR.tip;
+      if (Math.abs(t - 0.4) < 0.04 && dith(x, y, 0.5)) c = FUR.beige;
+      if (y % 6 === 3 && t < 0.85) c = FUR.tip;                                   // growth rings
+      if (x === 2 && t > 0.3) c = FUR.bone;                                       // the 1-texel highlight
       px(x, y, c);
     }
   }, { seed: 3677 });
+}
+/** #372 Bone shading as vertex colour: facets looking down take the violet #2a1a6a fill, the sides a little of it. */
+function boneShade(geo) {
+  const n = geo.attributes.normal, col = [];
+  for (let i = 0; i < n.count; i++) { const y = n.getY(i), c = y < -0.3 ? [0.42, 0.34, 0.8] : y < 0.25 ? [0.85, 0.82, 0.95] : [1, 1, 1]; col.push(...c); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+/** #372 Claws: a #3a2814 root, #6a4a28 body and a lit #c8a888 point (v up). */
+function clawTexture() {
+  return pixelTexture('gougerClaw', 4, 16, (g, px, r, w, h) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = 1 - y / h; px(x, y, t > 0.7 ? (x === 1 ? FUR.bone : FUR.beige) : t > 0.35 ? FUR.mid : FUR.root); }
+  }, { seed: 3684 });
 }
 /** Bristles: stiff dark hair, night-floor root, umber shaft, a fur-tip catch at the end (v up). */
 function bristleTexture() {
@@ -420,7 +440,7 @@ function buildGeometry(k) {
   const H = J.head;
   const d3 = (c, q) => Math.hypot(c.x - q[0], c.y - q[1], c.z - q[2]);
   const segDist = (c, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = Math.max(0, Math.min(1, ((c.x - a[0]) * ab[0] + (c.y - a[1]) * ab[1] + (c.z - a[2]) * ab[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2))); return d3(c, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]); };
-  const eyes = [-1, 1].map((s) => add(H, [s * 0.062, 0.035, 0.09]));
+  const eyes = [-1, 1].map((s) => add(H, EYE(s)));
   const nostrils = [-1, 1].map((s) => add(H, [s * 0.028, -0.036, 0.326]));
   // Materials: 0 hide, 1 pale belly and throat, 2 head hair, 3 snout plate, 4 hooves, 5 crease (sockets, nostrils, mouth).
   const geo = facetUV(raw, 2, (c, nm) => {
@@ -453,11 +473,19 @@ function buildGeometry(k) {
  *  roll minus that slope: on a hillside that matches its legs (short side uphill) it stands level and walks evenly
  *  and fluidly, hunched a little into the slope; on flat ground it keeps the full lean and hobbles: each short-leg
  *  step dips and rolls it a few centimetres toward the short side, nods the head, and the long legs reach 12%
- *  further than the short ones. With the short legs downhill it leans further still (it can't go that way well). */
+ *  further than the short ones. With the short legs downhill it leans further still (it can't go that way well).
+ *  #372 On a slope steeper than its legs (the 25-35 degree hillsides it lives on) the body stays level and the uphill
+ *  legs fold (crouch, an angle of extra slope taken up, at most CROUCH_MAX): on a 29 degree slope the short legs stand
+ *  at about 60-70% of the long ones. Past that the body tips with the ground, so all four feet stay down. */
+export const CROUCH_MAX = 0.45;
+const HUNCH = { spine: 0, chest: 0.07, neck: 0.3, head: 0.06, fore: 0.08 };   // #372 the rest hunch (radians)
 export function gaitFor(roll, cross) {
-  const lean = Math.min(-0.4 * roll, Math.max(2 * roll, roll - cross));   // roll < 0
+  const flush = roll - cross, s = roll < 0 ? 1 : -1;   // flush: the lean that keeps all four feet on the ground
+  let lean, crouch = 0;
+  if (flush * s > 0) { crouch = Math.min(CROUCH_MAX, Math.abs(flush)); lean = flush - crouch * s; }
+  else lean = roll < 0 ? Math.max(2 * roll, flush) : Math.min(2 * roll, flush);
   const hobble = roll ? Math.min(1.5, Math.max(0, lean / roll)) : 0;
-  return { lean, hobble, hill: 1 - Math.min(1, hobble) };
+  return { lean, hobble, hill: 1 - Math.min(1, hobble), crouch };
 }
 
 function createAnimator(body, bones, stance = null) {
@@ -466,7 +494,25 @@ function createAnimator(body, bones, stance = null) {
   let phase = 0, t = 0, move = 0, graze = 0, alert = 0, st = 0, chew = 0, look = 0, lookT = 3;
   const e = new THREE.Euler(), q = new THREE.Quaternion();
   const rot = (name, x = 0, y = 0, z = 0) => { e.set(x, y, z); bones[name].quaternion.copy(rest[name]).multiply(q.setFromEuler(e)); };
-  const s = { clip: 'idle', gait: { lean: stance?.roll ?? 0, hobble: 1, hill: 0, cross: 0 } };
+  const s = { clip: 'idle', gait: { lean: stance?.roll ?? 0, hobble: 1, hill: 0, crouch: 0, cross: 0 } };
+  // #372 the uphill legs fold to take up a slope steeper than they were made for: the height the short soles must
+  // rise (d), then the fold angle of each short leg that gives it (two segments tipped +/-a lose len * (1 - cos a))
+  // The fold is solved on the short legs' real segments (their rest offsets in y/z, rotated as the rot() calls below
+  // rotate them): bisect the angle until the leg is d shorter.
+  const R = Object.fromEntries((stance?.rig ?? []).map(([n, , o]) => [n, o]));
+  const height = (segs, rots) => segs.reduce((y, [sy, sz], i) => y + sy * Math.cos(rots[i]) - sz * Math.sin(rots[i]), 0);
+  const fore = R.forearmL ? [[R.forearmL[1], R.forearmL[2]], [R.handL[1], R.handL[2]]] : null;
+  const hind = R.shinL ? [[R.shinL[1], R.shinL[2]], [R.ankleL[1], R.ankleL[2]], [R.footL[1], R.footL[2]]] : null;
+  const b0 = HUNCH.fore + HUNCH.chest;
+  const foreAt = (a) => [b0 - a, b0 + a], hindAt = (a) => [-a, a, 0];
+  const fold = (segs, at, d) => {
+    if (!segs || d <= 0) return 0;
+    const h0 = height(segs, at(0));
+    let lo = 0, hi = 1.3;
+    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (height(segs, at(m)) - h0 > d) hi = m; else lo = m; }   // the leg's drop is negative: folding raises it
+    return (lo + hi) / 2;
+  };
+  let crouchD = 0, aFore = 0, aHind = 0;
   let cross = 0;
   s.animate = (dt, speed = 0, state = 'roam') => {
     t += dt;
@@ -480,6 +526,9 @@ function createAnimator(body, bones, stance = null) {
       }
       cross += (c - cross) * Math.min(1, dt * 3);
       s.gait = { ...gaitFor(stance.roll, cross), cross };
+      const r0 = Math.abs(stance.roll);
+      crouchD = stance.w * (Math.tan(r0 + s.gait.crouch) - Math.tan(r0));
+      aFore = fold(fore, foreAt, crouchD); aHind = fold(hind, hindAt, crouchD);
     }
     const G = s.gait, hob = stance ? G.hobble : 0, hill = stance ? G.hill : 0;
     const charging = state === 'aggress';
@@ -499,12 +548,13 @@ function createAnimator(body, bones, stance = null) {
     for (const side of ['L', 'R']) {
       const fa = off[`upperArm${side}`], ha = off[`thigh${side}`];
       const A = A0 * (1 + (side === 'L' ? -0.12 : 0.12) * Math.min(1, hob));   // #369 the long legs reach further
-      rot(`upperArm${side}`, -sp(fa) * A * 0.8);
-      rot(`forearm${side}`, Math.max(0, cp(fa)) * A * 1.3);
-      rot(`hand${side}`, -Math.max(0, cp(fa)) * A * 0.7);
-      rot(`thigh${side}`, sp(ha) * A * 0.7);
-      rot(`shin${side}`, -Math.max(0, cp(ha)) * A * 0.8);
-      rot(`ankle${side}`, Math.max(0, cp(ha)) * A * 0.9);
+      const cf = side === 'L' ? aFore : 0, ch = side === 'L' ? aHind : 0;   // #372 the uphill legs folded
+      rot(`upperArm${side}`, -sp(fa) * A * 0.8 + HUNCH.fore - cf);   // #372 the shoulders sit forward of the feet
+      rot(`forearm${side}`, Math.max(0, cp(fa)) * A * 1.3 + 2 * cf);
+      rot(`hand${side}`, -Math.max(0, cp(fa)) * A * 0.7 - cf - HUNCH.fore - HUNCH.chest);   // the hoof sole stays flat
+      rot(`thigh${side}`, sp(ha) * A * 0.7 - ch);
+      rot(`shin${side}`, -Math.max(0, cp(ha)) * A * 0.8 + 2 * ch);
+      rot(`ankle${side}`, Math.max(0, cp(ha)) * A * 0.9 - ch);
       rot(`foot${side}`, -sp(ha) * A * 0.3);
     }
     if (st > 0) {   // the huff-and-stamp display: the front legs stamp in turn, the head tosses
@@ -522,11 +572,13 @@ function createAnimator(body, bones, stance = null) {
     // #369 the short-leg step: the short fore leg plants (sin > 0 of its phase) and the body drops onto it
     const shortStep = Math.max(0, Math.sin(phase)) * move * Math.min(1, hob) * (run ? 0.5 : 1);
     const charge = charging ? move : 0;
-    rot('spine', breath + gallopRock * 0.5 - 0.06 * hill * move);
-    rot('chest', -breath * 0.5 - gallopRock * 0.4 + 0.08 * hill * move);   // hunched into the slope
-    rot('neck', graze * 0.95 - alert * 0.25 + (run ? 0.15 : 0) * move - toss + Math.sin(t * 0.8) * 0.03 * (1 - move)
-      + 0.05 * shortStep + 0.1 * hill * move + 0.4 * charge, look * 0.5 * (1 - move));
-    rot('head', graze * 0.25 - alert * 0.1 + toss * 0.5 - 0.5 * charge, look * 0.35 * (1 - move), Math.sin(t * 0.7) * 0.04 * (1 - move));   // charge: head low, snout and tusks level
+    // #372 the hunch (sidehill2): withers forward and down, the neck carried low off them, the head brought back up so
+    // the snout looks ahead out from under the brow; alert lifts it only part way
+    rot('spine', breath + gallopRock * 0.5 - 0.06 * hill * move - HUNCH.spine);
+    rot('chest', -breath * 0.5 - gallopRock * 0.4 + 0.08 * hill * move + HUNCH.chest);   // hunched into the slope
+    rot('neck', HUNCH.neck + graze * 0.8 - alert * 0.2 + (run ? 0.15 : 0) * move - toss + Math.sin(t * 0.8) * 0.03 * (1 - move)
+      + 0.05 * shortStep + 0.1 * hill * move + 0.3 * charge, look * 0.5 * (1 - move));
+    rot('head', HUNCH.head + graze * 0.25 - alert * 0.1 + toss * 0.5 - 0.5 * charge, look * 0.35 * (1 - move), Math.sin(t * 0.7) * 0.04 * (1 - move));   // charge: head low, snout and tusks level
     // The mouth hangs a little open so the teeth show; it chews when grazing and gapes in the display.
     rot('jaw', 0.1 + (grazing ? Math.max(0, Math.sin(chew)) * 0.08 : st > 0 ? Math.max(0, Math.sin(st * 8)) * 0.25 : 0));
     const swish = Math.sin(t * (moving ? 5 : 1.3)) * (moving ? 0.35 : 0.22);
@@ -534,7 +586,7 @@ function createAnimator(body, bones, stance = null) {
     rot('tail2', 0.1, swish * 0.7);
     rot('tail3', 0.05, swish);
     body.position.y = restY + (run ? Math.abs(Math.sin(phase)) * 0.07 : Math.abs(Math.sin(phase * 2)) * 0.012) * move - 0.022 * shortStep;
-    stance?.setLean(G.lean + Math.sign(stance.roll) * 0.035 * shortStep);   // a small roll onto the short side with the dip
+    stance?.setLean(G.lean + Math.sign(stance.roll) * 0.035 * shortStep, crouchD);   // a small roll onto the short side with the dip
   };
   return s;
 }
@@ -581,10 +633,10 @@ export function buildGougerModel(profile = {}) {
   const lean = new THREE.Group(); lean.name = 'gouger-lean';
   // #369 any lean: the mid-point between the two sides' soles stays on the ground under the middle (on a slope that
   // matches the soles' line, all four feet touch). At lean = roll this is the flat-ground stance.
-  const setLean = (a) => {
-    const c = Math.cos(a), sn = Math.sin(a), X = (x, y) => x * c - y * sn, Y = (x, y) => x * sn + y * c;
+  const setLean = (a, dL = 0) => {   // #372 dL: the short soles drawn up this far by the folded legs
+    const c = Math.cos(a), sn = Math.sin(a), X = (x, y) => x * c - y * sn, Y = (x, y) => x * sn + y * c, yl = yL + dL;
     lean.rotation.z = a;
-    lean.position.set(-(X(xL, yL) + X(xR, yR)) / 2, -(Y(xL, yL) + Y(xR, yR)) / 2, 0);
+    lean.position.set(-(X(xL, yl) + X(xR, yR)) / 2, -(Y(xL, yl) + Y(xR, yR)) / 2, 0);
   };
   setLean(roll);
   root.add(stance); stance.add(lean);
@@ -593,16 +645,19 @@ export function buildGougerModel(profile = {}) {
   const bones = {}, list = [];
   for (const [name, parent, o] of RIG) { const b = new THREE.Bone(); b.name = name; b.position.set(...o); (parent ? bones[parent] : body).add(b); bones[name] = b; list.push(b); }
   const vc = { vertexColors: true, flatShading: true };
+  // #372 every material carries the light pass (gougerRim.js): the coat locked to the fur ramp, violet on the away
+  // side, a warm strand-tip rim on the key side and a cold line on the far side
   const mats = [
     pixelMaterial(hideTexture(), { roughness: 0.92, ...vc }),
     pixelMaterial(paleTexture(), { roughness: 0.92, ...vc }),
-    pixelMaterial(headTexture(), { roughness: 0.95, color: '#ffe4c8', ...vc }),
+    pixelMaterial(headTexture(), { roughness: 0.95, ...vc }),
     // #368 the bare snout reads warm #d0b098 under cold moonlight too: a warm albedo tint, a faint self-warmth through
     // its own texture (so creases stay #5a3a2a) and no glossy highlight (that was the yellow glare on the brow).
     pixelMaterial(snoutTexture(), { roughness: 0.9, color: '#ffd8b0', emissive: '#d0b098', emissiveMap: snoutTexture(), emissiveIntensity: 0.13, ...vc }),
     pixelMaterial(hoofTexture(), { roughness: 0.5, ...vc }),
     pixelMaterial(creaseTexture(), { roughness: 0.95, ...vc }),
   ];
+  mats.forEach((m, i) => withGougerLight(m, { ramp: i <= 2, rim: i !== 5, fill: i !== 3 }));   // the snout stays a warm lit plane
   const mesh = new THREE.SkinnedMesh(geo, mats); mesh.name = 'gouger-skin';
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   body.add(mesh); body.updateMatrixWorld(true);
@@ -616,27 +671,27 @@ export function buildGougerModel(profile = {}) {
   });
   const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
   for (const sx of [-1, 1]) {
-    const c = [sx * 0.062, H[1] + 0.035, H[2] + 0.094];
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), eyeMat); eye.position.set(...at('head', c)); eye.name = 'gouger-eye';
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.036), glowMat); glow.position.set(...at('head', [c[0] + sx * 0.004, c[1], c[2] + 0.018]));
+    const e = EYE(sx), c = [e[0], H[1] + e[1], H[2] + e[2] + 0.006];   // #372 lower and forward: 2+ px of amber head-on
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), eyeMat); eye.position.set(...at('head', c)); eye.name = 'gouger-eye';
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.04), glowMat); glow.position.set(...at('head', [c[0] + sx * 0.004, c[1], c[2] + 0.02]));
     bones.head.add(eye, glow);
   }
   // Ivory: horns that rise behind the brow and curl forward, tusks hooking up out of the jaw, teeth along the lips.
-  const ivory = pixelMaterial(ivoryTexture(), { roughness: 0.5, flatShading: true });
+  const ivory = withGougerLight(pixelMaterial(ivoryTexture(), { roughness: 0.6, flatShading: true, vertexColors: true }), { fill: false });   // bone, violet only underneath (boneShade)
   for (const sx of [-1, 1]) {
     const r0 = [sx * 0.085, 0.095, 0.0];
     const pts = [[0, 0, 0], [0.04, 0.07, -0.05], [0.09, 0.11, 0.0], [0.11, 0.08, 0.08], [0.09, 0.02, 0.12]].map(([x, y, z]) => [r0[0] + sx * x, r0[1] + y, r0[2] + z]);
-    const horn = new THREE.Mesh(sweptHorn(pts, 0.04, 0.008), ivory); horn.name = 'gouger-horn';
+    const horn = new THREE.Mesh(boneShade(sweptHorn(pts, 0.04, 0.008)), ivory); horn.name = 'gouger-horn';
     horn.position.set(...at('head', H)); bones.head.add(horn);
     // #369 tusks sweep out and FORWARD from the jaw (the charge leads with them), lifting only a little at the tips
     const t0 = [sx * 0.064, J.jaw[1] + 0.006, J.jaw[2] + 0.12];
     const tpts = [[0, 0, 0], [0.022, 0.03, 0.04], [0.04, 0.052, 0.1], [0.046, 0.062, 0.175]].map(([x, y, z]) => [t0[0] + sx * x, t0[1] + y, t0[2] + z]);
-    const tusk = new THREE.Mesh(sweptHorn(tpts, 0.021, 0.005, 6, 8), ivory); tusk.name = 'gouger-tusk';
+    const tusk = new THREE.Mesh(boneShade(sweptHorn(tpts, 0.021, 0.005, 6, 8)), ivory); tusk.name = 'gouger-tusk';
     tusk.position.set(-J.jaw[0], -J.jaw[1], -J.jaw[2]);   // the points are in body space; the jaw bone sits at J.jaw
     bones.jaw.add(tusk);
   }
   // Teeth: a row of blunt pegs hanging from the upper lip line (longer toward the front), a few pegs up from the jaw.
-  const tooth = (len) => bentCone(len, 0.012, 0, 4, 1);
+  const tooth = (len) => boneShade(bentCone(len, 0.012, 0, 4, 1));
   for (const [front, corner] of lips) {
     for (let i = 0; i < 7; i++) {
       const t = (i + 0.5) / 7, p = front.map((v, d) => v + (corner[d] - v) * t);
@@ -649,7 +704,18 @@ export function buildGougerModel(profile = {}) {
     }
   }
   // The mane: a crest of stiff bristles from the poll down the neck and spine to the rump, longest over the withers.
-  const brMat = pixelMaterial(bristleTexture(), { roughness: 0.9, flatShading: true });
+  const brMat = withGougerLight(pixelMaterial(bristleTexture(), { roughness: 0.9, flatShading: true }), { ramp: true });
+  // #372 the claws: three per foot, curling down off the toes, lit #c8a888 points
+  const clawMat = withGougerLight(pixelMaterial(clawTexture(), { roughness: 0.6, flatShading: true }));
+  for (const side of ['L', 'R']) for (const bone of [`hand${side}`, `foot${side}`]) {
+    const tip = J[bone], fore = bone.startsWith('hand');
+    for (const t of [-1, 0, 1]) {
+      const g = bentCone(fore ? 0.09 : 0.075, 0.018, -0.55, 5, 3); g.rotateX(Math.PI / 2);
+      const m = new THREE.Mesh(g, clawMat); m.name = 'gouger-claw';
+      m.position.set(...at(bone, add(tip, [t * 0.062, -SOLE + 0.042, 0.12 + (t ? 0 : 0.02)])));
+      m.rotation.y = t * 0.3; bones[bone].add(m);
+    }
+  }
   const bristle = (len, r) => bentCone(len, r, 0.45, 4, 3);
   const surfY = (x, z, from) => { let y = from; while (y > 0.2 && sdf(x, y, z) > 0) y -= 0.006; return y; };
   const boneFor = (z) => (z > J.neck[2] + 0.1 ? 'head' : z > J.chest[2] + 0.05 ? 'neck' : z > J.spine[2] + 0.12 ? 'chest' : z > J.hips[2] + 0.12 ? 'spine' : 'hips');
@@ -669,7 +735,7 @@ export function buildGougerModel(profile = {}) {
   }
   // Fur cards (bible: 3-6 alpha-cut layers on the shoulders and neck, #368): hanging fringes of strands with ragged
   // ends over each shoulder, down the forearm and along the neck, and a throat ruff, so the outline is shaggy.
-  const cardMat = pixelMaterial(fringeTexture(), { roughness: 0.95, side: THREE.DoubleSide });
+  const cardMat = withGougerLight(pixelMaterial(fringeTexture(), { roughness: 0.95, side: THREE.DoubleSide }), { ramp: true });
   const card = (bone, p, w, h, ry, rx, rz = 0) => {
     const g = new THREE.PlaneGeometry(w, h); g.translate(0, -h / 2, 0);
     const m = new THREE.Mesh(g, cardMat); m.position.set(...at(bone, p)); m.rotation.set(rx, ry, rz, 'YXZ'); bones[bone].add(m);
@@ -717,10 +783,11 @@ export function buildGougerModel(profile = {}) {
     bones.jaw.add(m);
   }
   body.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  trackGougerKey(root);   // #372 the light pass follows the nearest warm practical (else the sun or moon)
   // Invisible proxy for the AI debug tint, like Bigfoot and the Chupacabra.
   const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial({ visible: false }));
   root.add(proxy); root.userData.body = proxy;
-  const anim = createAnimator(body, bones, { roll, setLean, root });
+  const anim = createAnimator(body, bones, { roll, setLean, root, w: xL - xR, rig: RIG });
   root.userData.setLean = setLean;
   Object.defineProperty(root.userData, 'gait', { get: () => anim.gait });
   root.userData.animate = anim.animate;

@@ -32,7 +32,7 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), lookMaterial({ col
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 0.4), lookMaterial({ color: NIGHT ? '#30303e' : P.concreteCold.hex }));
 wall.position.set(0, 2.5, -4.2); wall.receiveShadow = true; scene.add(wall);
-let lamp = null, cone = null, lampRig = null;   // #367 the lamp's parts, so a subject can move the lamp over itself
+let lamp = null, cone = null, lampRig = null, shaft = null;   // #367 the lamp's parts, so a subject can move the lamp over itself
 const setPieces = [];   // #303 hidden for subjects that bring their own set
 {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 8), lookMaterial({ kind: 'metal', color: P.umberShadow.hex }));
@@ -46,7 +46,7 @@ const setPieces = [];   // #303 hidden for subjects that bring their own set
   // throat stepping to #8a6010 and out to nothing in hard bands.
   cone = fadingBandedVolume({ color: P.sodiumMid.hex, colorEnd: P.sodiumDark.hex, opacity: 0.16, length: 3.2, radiusTop: 0.12, radiusBottom: 1.3 }, 5);
   cone.position.set(-2.0, 3.2, -1.6); scene.add(cone);
-  const shaft = lightVolume({ color: P.moonShaft.hex, length: 7, radiusTop: 0.5, radiusBottom: 0.5, opacity: 0.12, sides: 4 });
+  shaft = lightVolume({ color: P.moonShaft.hex, length: 7, radiusTop: 0.5, radiusBottom: 0.5, opacity: 0.12, sides: 4 });
   shaft.position.set(3.2, 6.2, -2.2); shaft.rotation.z = 0.45; scene.add(shaft);
   setPieces.push(pole, arm, bulb, lamp, cone, shaft, wall);
   lampRig = [pole, arm, bulb, lamp, cone];
@@ -135,7 +135,7 @@ async function setSubject(name) {
   if (own) probes.visible = false; else probes.visible = !NIGHT;
   probes.position.x = subject ? 1.6 : 0;   // probes step aside when a subject is on the turntable
   // #367 setup runs after the set is shown, so a subject can restage it (hide the wall, aim the lamp) and undo that in its teardown
-  if (subject) teardown = subject.userData.setup?.({ scene, rig, post, set: { wall, floor, chart, probes, lamp, cone, lampRig, NIGHT } }) ?? null;
+  if (subject) teardown = subject.userData.setup?.({ scene, rig, post, set: { wall, floor, chart, probes, lamp, cone, lampRig, shaft, NIGHT } }) ?? null;
   hud();
 }
 
