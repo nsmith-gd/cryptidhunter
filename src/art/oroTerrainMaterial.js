@@ -39,6 +39,8 @@ vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTerrW = (modelMatrix * v
       .replace('#include <common>', `#include <common>
 uniform sampler2D uT0; uniform sampler2D uT1; uniform sampler2D uT2; uniform sampler2D uT3; uniform sampler2D uT4; uniform sampler2D uT5;
 uniform float uTile;
+#define TRAIL_EDGE 0.55
+#define TRAIL_VERGE 1.6
 varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail;
 float terrBayer(vec2 p) {   // 4x4 ordered threshold, 0..1
   const float B[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
@@ -66,6 +68,24 @@ float terrNoise(vec2 p) {   // smooth value noise
   for (int i = 0; i < 6; i++) { run += w[i]; if (run > t) { k = i; break; } }
   vec3 s = k == 0 ? texture2D(uT0, uv).rgb : k == 1 ? texture2D(uT1, uv).rgb : k == 2 ? texture2D(uT2, uvG).rgb
     : k == 3 ? texture2D(uT3, uv).rgb : k == 4 ? texture2D(uT4, uv).rgb : texture2D(uT5, uv).rgb;
+  // #362 the trail (where the ground round it is litter, sod or tread): worn tread to 0.55 m inside the edge, then an
+  // edging band of stones and roots, then a verge where the tread thins out into the woods floor in dithered steps
+  if (vTrail < TRAIL_VERGE && w[0] + w[1] + w[5] > 0.5 * sum) {
+    vec3 off = w[1] > w[0] ? texture2D(uT1, uv).rgb : texture2D(uT0, uv).rgb;
+    vec3 tread = texture2D(uT5, uv).rgb;
+    if (vTrail < -TRAIL_EDGE) s = tread;
+    else if (vTrail < 0.0) {
+      vec2 cp = vTerrW.xz / 0.32, cell = floor(cp), f = fract(cp);
+      float h = terrHash(cell);
+      // each stone fills a random part of its cell (0.32 m), so the edging is a loose, uneven line, not a curb
+      vec2 lo = vec2(fract(h * 13.1), fract(h * 29.7)) * 0.35, hi = 1.0 - vec2(fract(h * 5.3), fract(h * 3.9)) * 0.35;
+      bool inStone = all(greaterThan(f, lo)) && all(lessThan(f, hi));
+      bool rim = min(min(f.x - lo.x, f.y - lo.y), min(hi.x - f.x, hi.y - f.y)) < 0.1;   // one texel of outline round each stone
+      if (h > 0.62 && inStone) s = rim ? vec3(0.06, 0.05, 0.07) : texture2D(uT2, uv).rgb * (0.85 + 0.45 * fract(h * 7.0));   // an edging stone
+      else if (h < 0.2 && abs(f.y - 0.5) < 0.22) s = abs(f.y - 0.5) < 0.08 ? vec3(0.24, 0.15, 0.07) : vec3(0.06, 0.04, 0.03);   // a root across the edge
+      else s = th < 0.5 ? tread : off;
+    } else s = th < 0.6 * (1.0 - vTrail / TRAIL_VERGE) ? tread : off;   // the verge
+  }
   // macro brightness: three posterised steps (0.88, 1.0, 1.1), dithered at the step edges
   float mac = terrNoise(vTerrW.xz / 37.0) * 0.6 + terrNoise(vTerrW.xz / 11.0) * 0.4;
   float st = floor(clamp(mac * 3.0 + (th - 0.5) * 0.35, 0.0, 2.999));

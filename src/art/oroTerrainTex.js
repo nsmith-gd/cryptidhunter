@@ -45,7 +45,7 @@ function patches(px, r, n, col, min = 2, max = 6) {
 
 export function terrainLitterTexture() {
   return pixelTexture('oroLitter', S, S, (g, px, r) => {
-    bandField(px, LITTER, [0, 1, 1, 2], 0.4);
+    bandField(px, LITTER, [1, 2, 2, 3], 0.4);   // mid browns, so the Gouger's dark prints read on it
     patches(px, r, 10, '#2c1c1c', 2, 5);                    // damp dark hollows
     for (let i = 0; i < 230; i++) {                          // leaves: 3-texel ovals, lit top, dark edge under
       const cx = Math.floor(r() * S), cy = Math.floor(r() * S), c = 2 + Math.floor(r() * r() * 4), amber = r() < 0.025;
@@ -98,7 +98,7 @@ export function terrainGraniteTexture() {
 
 export function terrainMudTexture() {
   return pixelTexture('oroMud', S, S, (g, px, r) => {
-    bandField(px, MUD, [1, 2, 2, 3], 0.9);
+    bandField(px, MUD, [2, 3, 3, 4], 0.9);   // lighter than a print pressed into it
     patches(px, r, 14, MUD[1], 3, 6);                        // wet dark smears
     for (let i = 0; i < 4; i++) {                            // shallow puddles: a dark pool with a 1-texel sky glint
       const cx = Math.floor(r() * S), cy = Math.floor(r() * S), w = 4 + Math.floor(r() * 4);

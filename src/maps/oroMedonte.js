@@ -81,6 +81,8 @@ function bankHeight(x, z) {
 }
 /** #347 Ground steeper than this is bare rock (painted grey, and it takes no prints). */
 export const ORO_ROCK_SLOPE = 0.45;
+/** #362 The worn tread: this far either side of a trail's line the ground is trail dirt (then edging stones and a verge, drawn only). */
+export const ORO_TREAD = 2.2;
 const onBank = (x, z) => Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 2 && z < ORO_BANK.foot + 2 && z > ORO_BANK.back - 2;
 // #350 The lake overlook: open rocks just north of the shore fork, looking east-south-east over the lake; marshy pools
 // and reeds at the shore below it.
@@ -348,7 +350,8 @@ export function buildOroMedonteMap(scene) {
     // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
     const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
     const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
-    const tread = onTrail(x, z, 2.2);
+    const td = Math.min(...TRAILS.map((t) => distToPolyline(x, z, t))), tread = td < ORO_TREAD;   // #362 (was onTrail(x, z, 2.2))
+    trailD[i] = Math.max(-3, Math.min(4, td - ORO_TREAD));   // #362 metres outside the tread's edge: the edging and verge
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
