@@ -102,7 +102,7 @@ export class Viewmodel {
     const tc = this.trailCam = new THREE.Group();
     tc.name = 'viewmodel-trailcam';
     tc.add(buildTrailCam(M));
-    tc.visible = false;
+    tc.scale.setScalar(1e-4);   // #355 always drawn (tiny until you place one), so its shaders are built at load, not on the first deploy
     camera.add(tc);
     if (trailCams) {
       const place = trailCams.place.bind(trailCams);
@@ -197,7 +197,7 @@ export class Viewmodel {
     // Trail camera: lifted into view, pushed forward, gone.
     this.placeT = Math.max(0, this.placeT - dt * 1.4);
     const pt = this.placeT;
-    this.trailCam.visible = pt > 0;
+    this.trailCam.scale.setScalar(pt > 0 ? 1 : 1e-4);
     if (pt > 0) {
       const push = 1 - pt;                              // 0 -> 1 over the placement
       this.trailCam.position.set(-0.12, -0.2 + 0.08 * Math.sin(push * Math.PI), -0.32 - 0.25 * push);

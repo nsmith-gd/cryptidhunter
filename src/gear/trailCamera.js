@@ -28,6 +28,13 @@ export class TrailCameras {
     this.raycaster = new THREE.Raycaster();
     this.frustum = new THREE.Frustum();
     this.t = 0;
+    // #355 No hitch when you set one: everything a camera needs is made now, at level load. Its IR flash is ONE shared
+    // light that's always in the scene (intensity 0 until a camera fires): adding a light per camera changed the
+    // scene's light count, and three.js then recompiled every material's shader on that frame (the stutter).
+    this.ir = new THREE.PointLight(0xffe8e0, 0, 12, 1.5);
+    this.ir.name = 'trail-camera-ir';
+    scene.add(this.ir);
+    this.pool = Array.from({ length: TRAIL_CAM.carried + 2 }, () => buildDevice());
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyT' && !e.repeat && input.locked) this.place();
     });
@@ -42,7 +49,7 @@ export class TrailCameras {
     const x = at?.x ?? p.position.x - Math.sin(y) * TRAIL_CAM.placeDistance;
     const z = at?.z ?? p.position.z - Math.cos(y) * TRAIL_CAM.placeDistance;
     const id = this.cams.length + 1;
-    const group = buildDevice();
+    const group = this.pool.pop() ?? buildDevice();
     group.position.set(x, groundAt(x, z), z);
     group.rotation.y = y;
     group.name = `trail-camera-${id}`;
@@ -64,7 +71,9 @@ export class TrailCameras {
       cam.flash = Math.max(0, cam.flash - dt);
       const led = cam.group.userData.led;
       led.material.color.set(cam.flash > 0 ? 0xffffff : (Math.sin(this.t * 3 + cam.id) > 0.6 ? 0xff2a1a : 0x330806));
-      cam.group.userData.ir.intensity = cam.flash > 0 ? 6 : 0;
+      if (cam.flash > 0) { this.ir.intensity = 6; this.ir.position.set(0, TRAIL_CAM.height, -0.3).applyMatrix4(cam.group.matrixWorld); }
+      else if (this.flashing === cam) this.ir.intensity = 0;
+      if (cam.flash > 0) this.flashing = cam;
       if (cam.jammed) { led.material.color.set(0x000000); continue; }   // electrical interference (#145): dead while it lasts
       if (cam.cooldown > 0 || cam.photos.length >= TRAIL_CAM.maxPhotos) continue;
       const shot = this.evaluate(cam);
@@ -130,22 +139,29 @@ export class TrailCameras {
   get photos() { return this.cams.flatMap((c) => c.photos); }
 }
 
-// Greybox device: camo box on a stake, lens, blinking red LED, IR flash.
+// Greybox device: camo box on a stake, lens, blinking red LED (the IR flash is the shared light above).
+// #355 Geometry and materials are shared by every camera (the LED's own colour blinks per camera).
+let SHARED = null;
+function shared() {
+  return SHARED ??= {
+    stake: new THREE.BoxGeometry(0.06, TRAIL_CAM.height, 0.06), body: new THREE.BoxGeometry(0.16, 0.22, 0.1),
+    lens: new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10).rotateX(Math.PI / 2), led: new THREE.BoxGeometry(0.02, 0.02, 0.01),
+    wood: new THREE.MeshStandardMaterial({ color: 0x3a2f22, roughness: 1 }), camo: new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: 0.9 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 }),
+  };
+}
 function buildDevice() {
-  const g = new THREE.Group();
-  const stake = new THREE.Mesh(new THREE.BoxGeometry(0.06, TRAIL_CAM.height, 0.06), new THREE.MeshStandardMaterial({ color: 0x3a2f22, roughness: 1 }));
+  const S = shared(), g = new THREE.Group();
+  const stake = new THREE.Mesh(S.stake, S.wood);
   stake.position.y = TRAIL_CAM.height / 2;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.1), new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: 0.9 }));
+  const body = new THREE.Mesh(S.body, S.camo);
   body.position.y = TRAIL_CAM.height;
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 }));
+  const lens = new THREE.Mesh(S.lens, S.glass);
   lens.position.set(0, TRAIL_CAM.height + 0.03, -0.06);
-  const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
+  const led = new THREE.Mesh(S.led, new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
   led.position.set(0.05, TRAIL_CAM.height + 0.08, -0.056);
-  const ir = new THREE.PointLight(0xffe8e0, 0, 12, 1.5);
-  ir.position.set(0, TRAIL_CAM.height, -0.3);
   for (const m of [stake, body]) m.castShadow = true;
-  g.add(stake, body, lens, led, ir);
+  g.add(stake, body, lens, led);
   g.userData.led = led;
-  g.userData.ir = ir;
   return g;
 }

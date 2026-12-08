@@ -345,8 +345,8 @@ export class Loadout {
     const cells = [];
     if (this.hands) {   // #355 the two hands first, then the gear in the pack's quick slots
       const h = this.hands, nm = (v) => (!v ? '—' : v === 'camera' ? 'Camera' : v === 'flashlight' ? 'Flashlight' : ITEMS[v]?.name ?? v);
-      cells.push(`<div class="slot hand${h.left ? ' active' : ' empty'}"><span class="k">L</span> ${nm(h.left)}${h.left === 'flashlight' ? '' : ' <span class="k">2</span>'}</div>`);
-      cells.push(`<div class="slot hand${h.right ? ' active' : ' empty'}"><span class="k">R</span> ${nm(h.right)}${h.right === 'camera' ? '' : ' <span class="k">1</span>'}</div>`);
+      cells.push(`<div class="slot hand${h.left ? ' active' : ' empty'}"><span class="k">L</span> ${nm(h.left)}${h.left ? '' : ' <span class="k">2</span>'}</div>`);
+      cells.push(`<div class="slot hand${h.right ? ' active' : ' empty'}"><span class="k">R</span> ${nm(h.right)}${h.right ? '' : ' <span class="k">1</span>'}</div>`);
     } else if (this.cameraSlot) cells.push(`<div class="slot${this.active === -1 ? ' active' : ''}"><span class="k">0</span> Camera</div>`);
     for (let i = 0; i < SLOTS; i++) {
       const id = this.slots[i];
