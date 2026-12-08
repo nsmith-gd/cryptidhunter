@@ -51,7 +51,7 @@ test('#343 walking across a slope: a pair every stride with the short print uphi
   setGroundHeight((x) => x * 0.3);   // the ground rises to the east (+x)
   try {
     const scene = new THREE.Scene(), clues = new ClueSystem(scene);
-    const cryptid = { profile: GOUGER, position: { x: 0, z: 0 }, agent: { heading: 0 } };   // heading 0: walking north (-z), east on its right (+x)
+    const cryptid = { profile: { ...GOUGER, clues: { ...GOUGER.clues, signRate: 1, footprint: { ...GOUGER.clues.footprint, patch: undefined } } }, position: { x: 0, z: 0 }, agent: { heading: 0 } };   // #378 per-stride mode, rate 1; heading 0: walking north (-z), east on its right (+x)
     const trail = new ClueTrail(cryptid, clues, [], makeRng(3));
     for (let i = 0; i < 400; i++) { cryptid.position = { x: 0, z: -i * 0.1 }; trail.update(0.1); }   // 40 m (#347 tufts every ~30 m)
     const pairs = clues.clues.filter((c) => c.type === 'footprint');
