@@ -70,7 +70,7 @@ test('slip chance rises as stamina falls', () => {
 });
 
 test('Oro-Medonte: 4 rock steps in the cliff bands (2.5-3 m from the low side), the rest of the bands stay 6 m+', async () => {
-  const { cliffBlocks, oroHeight, ORO_CLIFFS } = await import('../src/maps/oroMedonte.js');
+  const { cliffBlocks, oroHeight, ORO_CLIFFS, LEDGE } = await import('../src/maps/oroMedonte.js');
   const bl = cliffBlocks(oroHeight);
   const steps = bl.filter((b) => b.step), rest = bl.filter((b) => !b.step);
   const bands = new Set(ORO_CLIFFS.flatMap((c, i) => (c.steps ?? []).map((s) => `${i}:${s}`)));
@@ -80,8 +80,13 @@ test('Oro-Medonte: 4 rock steps in the cliff bands (2.5-3 m from the low side), 
     const top = s.foot + s.h, rise = top - s.sides.lo;
     assert.ok(rise >= 1.2 && rise <= 3.0, `step at ${s.x.toFixed(0)},${s.z.toFixed(0)} rises ${rise.toFixed(2)} m`);
   }
-  for (const b of rest) {
-    const top = b.foot + b.h, ground = Math.max(oroHeight(b.x, b.z - 3), oroHeight(b.x, b.z + 3), oroHeight(b.x - 3, b.z), oroHeight(b.x + 3, b.z));
-    assert.ok(top - ground >= 4.5, `band at ${b.x.toFixed(0)},${b.z.toFixed(0)} only ${(top - ground).toFixed(1)} m`);
+  // #359 the faces are terrain ledges: away from the gaps, band ends and the dips to the steps, 4.5 m+ from the low side
+  const u = (c) => (c.cliff.axis === 'x' ? c.x : c.z);
+  const plain = rest.filter((c) => ![[-Infinity, c.cliff.u[0]], [c.cliff.u[1], Infinity], ...c.cliff.gaps].some(([a, b]) => u(c) > a - LEDGE.blend - 2 && u(c) < b + LEDGE.blend + 2)
+    && !(c.cliff.steps ?? []).some(([a, b]) => u(c) > a - LEDGE.stepBlend && u(c) < b + LEDGE.stepBlend));
+  assert.ok(plain.length > 60);
+  for (const b of plain) {
+    const top = b.foot + b.h;
+    assert.ok(top - b.sides.lo >= 4.5, `band at ${b.x.toFixed(0)},${b.z.toFixed(0)} only ${(top - b.sides.lo).toFixed(1)} m`);
   }
 });

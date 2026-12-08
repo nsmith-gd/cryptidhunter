@@ -1,7 +1,7 @@
 // #346 Bigger Oro-Medonte with cliff faces that funnel the walk.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ORO, ORO_CLIFFS, ORO_BANK, ORO_TRAILS, cliffSegments, cliffBlocks, oroHeight } from '../src/maps/oroMedonte.js';
+import { ORO, ORO_CLIFFS, ORO_BANK, ORO_TRAILS, ORO_ROCK_SLOPE, LEDGE, cliffSegments, cliffBlocks, oroHeight } from '../src/maps/oroMedonte.js';
 import { NavGrid } from '../src/nav/navGrid.js';
 import { TERRAIN_INJURY } from '../src/survival/terrainInjury.js';
 
@@ -48,20 +48,39 @@ test('nav grid over the cliffs: car -> meadow and meadow -> den are walkable, bu
   assert.ok(pathLen(md) > beeline * 1.05, `meadow -> den ${pathLen(md).toFixed(0)} m vs beeline ${beeline.toFixed(0)} m`);
 });
 
-test('cliffs are walls on walkable ground: standing at a cliff foot is never steep enough to sprain', () => {
-  let worst = 0;
-  for (const { a, b } of cliffSegments()) for (const t of [0, 0.5]) {
-    const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, dx = b.z - a.z, dz = -(b.x - a.x), n = Math.hypot(dx, dz);
-    for (const side of [-1, 1]) {
-      const fx = x + (dx / n) * 3.5 * side, fz = z + (dz / n) * 3.5 * side;   // just off the face
-      const s = Math.hypot(oroHeight(fx + 0.8, fz) - oroHeight(fx - 0.8, fz), oroHeight(fx, fz + 0.8) - oroHeight(fx, fz - 0.8)) / 1.6;
-      worst = Math.max(worst, s);
-    }
+// #359 The cliffs are ledges in the ground now: the face is steep, the ground at its foot and on its top is not (away
+// from the gaps and band ends, where the face turns into the ramp you walk up, and the dips down to the rock steps).
+const u = (c) => (c.cliff.axis === 'x' ? c.x : c.z);
+const plain = (c) => ![[-Infinity, c.cliff.u[0]], [c.cliff.u[1], Infinity], ...c.cliff.gaps].some(([a, b]) => u(c) > a - LEDGE.blend - 2 && u(c) < b + LEDGE.blend + 2)
+  && !(c.cliff.steps ?? []).some(([a, b]) => u(c) > a - LEDGE.stepBlend && u(c) < b + LEDGE.stepBlend);
+const slope = (x, z) => Math.hypot(oroHeight(x + 0.8, z) - oroHeight(x - 0.8, z), oroHeight(x, z + 0.8) - oroHeight(x, z - 0.8)) / 1.6;
+test('cliffs are ledges in walkable ground: the foot is never sprain-steep, the top is ground you can stand on', () => {
+  let foot = 0, top = 0, face = Infinity, n = 0;
+  for (const c of cliffBlocks().filter(plain)) {
+    const { nx, nz } = c.sides;
+    foot = Math.max(foot, slope(c.x - nx * 3.5, c.z - nz * 3.5));
+    top = Math.max(top, slope(c.x + nx * 3.5, c.z + nz * 3.5));
+    face = Math.min(face, (oroHeight(c.x + nx * 1.5, c.z + nz * 1.5) - oroHeight(c.x - nx * 1.5, c.z - nz * 1.5)) / 3);
+    n++;
   }
-  assert.ok(worst < TERRAIN_INJURY.steep, `steepest cliff-foot ground ${worst.toFixed(2)} < ${TERRAIN_INJURY.steep}`);
+  assert.ok(n > 60, `${n} plain stretches`);
+  assert.ok(foot < TERRAIN_INJURY.steep, `steepest cliff-foot ground ${foot.toFixed(2)} < ${TERRAIN_INJURY.steep}`);
+  assert.ok(top < ORO_ROCK_SLOPE + 0.1, `steepest ledge-top ground ${top.toFixed(2)}`);
+  assert.ok(face > 0.9, `every face is steep rock (${face.toFixed(2)})`);
   // ...and the one known sprain spot (the rocky bank) is still steep.
   const z = (ORO_BANK.foot + ORO_BANK.top) / 2, s = Math.abs(oroHeight(ORO_BANK.x, z - 0.8) - oroHeight(ORO_BANK.x, z + 0.8)) / 1.6;
   assert.ok(s > TERRAIN_INJURY.steep, `bank slope ${s.toFixed(2)}`);
+});
+
+test('#359 the gaps are ramps up onto the ledge: walking up through a gap the slope stays under 0.45 (no rock), and it climbs 3 m+', () => {
+  for (const c of ORO_CLIFFS) for (const [g0, g1] of c.gaps) {
+    const um = (g0 + g1) / 2, at = (s) => (c.axis === 'x' ? { x: um, z: c.line(um) - s } : { x: c.line(um) - s, z: um });
+    let prev = null, worst = 0;
+    for (let s = -32; s <= 32; s += 0.5) { const p = at(s), h = oroHeight(p.x, p.z); if (prev !== null) worst = Math.max(worst, Math.abs(h - prev) / 0.5); prev = h; }
+    const rise = oroHeight(at(25).x, at(25).z) - oroHeight(at(-25).x, at(-25).z);
+    assert.ok(worst < 0.45, `${c.name} gap ${g0}..${g1}: steepest ${worst.toFixed(2)}`);
+    assert.ok(rise > 3, `${c.name} gap ${g0}..${g1}: the ramp climbs ${rise.toFixed(1)} m onto the ledge`);
+  }
 });
 
 test('no cliff sits on a campsite, the car park, the den, the meadow or the shore', () => {

@@ -5,6 +5,7 @@
 //   face: the side you climb from ('+z' south, '-z' north, '+x' east, '-x' west); h: metres above the ground there.
 import * as THREE from 'three';
 import { ramp } from '../art/palette.js';
+import { roughStoneGeometry } from './roughStone.js';
 
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true });
 let M = null;
@@ -37,7 +38,7 @@ export function scrambleRock(scene, colliders, climbables, heightAt, { x, z, w, 
   const top = heightAt(ax, az) + h;
   const base = Math.min(heightAt(x - w / 2, z - d / 2), heightAt(x + w / 2, z - d / 2), heightAt(x - w / 2, z + d / 2), heightAt(x + w / 2, z + d / 2), heightAt(ax, az)) - 0.6;
   const g = new THREE.Group(); g.name = name;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, top - base, d), mats().face);
+  const body = new THREE.Mesh(roughStoneGeometry(w, top - base, d, { seed: Math.round(Math.abs(x * 13 + z * 7)) + 3, keepFace: n, rough: 0.12, taper: 0.18 }), mats().face);   // #359 rough stone, not a box
   body.position.set(x, (top + base) / 2, z); body.castShadow = body.receiveShadow = true; g.add(body);
   markClimbFace(g, { cx: x + n[0] * w / 2, cz: z + n[1] * d / 2, nx: n[0], nz: n[1], width: n[0] ? d : w, y0: heightAt(ax, az), y1: top, seed: Math.round(Math.abs(x * 31 + z * 17)) + 7 });
   scene.add(g);

@@ -19,6 +19,7 @@ export const PLAYER = {
   crouchLerp: 10,        // how fast the camera drops/rises
   stepEase: 14,          // how fast the eye catches up after stepping up onto a ledge (no snap, #117)
   stepHeight: 0.36,      // ledges up to this tall (boardwalks, stairs) are stepped onto
+  stoneStep: 0.6,        // #359 a trail's rock steps (colliders marked .step) up to this: the gaps between a stone's cells drop you to the ground
   mouseSens: 0.0022,
   // Stamina (0..1).
   staminaDrain: 1 / 6,       // full bar lasts 6 s of sprinting
@@ -355,12 +356,21 @@ export class Player {
 
   // Walking into a low ledge: lift onto it if there's room, instead of being blocked.
   tryStepUp(c) {
-    const rise = c.max.y - this.position.y;
-    if (rise <= 0 || rise > PLAYER.stepHeight || this.velocity.y > 0.5) return false;
-    const lifted = this.bodyBox(new THREE.Vector3(this.position.x, c.max.y + 1e-3, this.position.z));
+    const reach = (o) => (o.step ? PLAYER.stoneStep : PLAYER.stepHeight);
+    let top = c.max.y;
+    if (top - this.position.y <= 0 || top - this.position.y > reach(c) || this.velocity.y > 0.5) return false;
+    // #359 onto the highest of what you're walking into, if it's all within a step (trail stones are several boxes
+    // whose tops differ by a few cm: lifting onto the lowest one hit the next and stopped you dead)
+    const body = this.bodyBox(this.position); body.min.y += 0.01;
+    for (const o of this.colliders) {
+      if (o === c || o.max.y <= top || !o.intersectsBox(body)) continue;
+      if (o.max.y - this.position.y > reach(o)) return false;
+      top = o.max.y;
+    }
+    const lifted = this.bodyBox(new THREE.Vector3(this.position.x, top + 1e-3, this.position.z));
     if (this.colliders.some((o) => o.intersectsBox(lifted))) return false;
-    this.stepLag -= c.max.y + 1e-3 - this.position.y;   // the eye stays put this frame and eases up
-    this.position.y = c.max.y + 1e-3;
+    this.stepLag -= top + 1e-3 - this.position.y;   // the eye stays put this frame and eases up
+    this.position.y = top + 1e-3;
     this.velocity.y = 0;
     return true;
   }
@@ -405,6 +415,9 @@ export class Player {
     const depth = (bb, c) => Math.min(bb.max[axis] - c.min[axis], c.max[axis] - bb.min[axis]);
     for (const c of this.colliders) {
       if (c.intersectsBox(before)) {
+        // #359 "inside" a trail stone only by your feet being a few cm under its top (standing on the ground beside one that
+        // sits just above it): step up onto it, rather than being held in place
+        if (c.step && axis !== 'y' && c.intersectsBox(b) && c.max.y - this.position.y <= PLAYER.stepHeight && this.tryStepUp(c)) { moved(); continue; }
         if (c.intersectsBox(b) && depth(b, c) > depth(before, c) + 1e-9) {
           this.position[axis] -= delta; this.velocity[axis] = 0; moved();
         }

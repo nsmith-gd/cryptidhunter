@@ -56,7 +56,7 @@ export const rockNoise = (x, z, scale = ORO_ROCKS.field.scale) => 0.65 * vnoise(
  * addTree(x, z): a dense tree beside the trail; overlook: { x, z, look: {x, z} }; rand: seeded 0..1.
  * Returns { colliders, mask, openings, steps, overlook, stats }.
  */
-export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook, rand, half, cfg = ORO_ROCKS }) {
+export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook, rand, half, cfg = ORO_ROCKS, noBirch = null }) {
   const colliders = [], mask = new GroundMask(half), openings = [], steps = [];
   const stats = { slabs: 0, edge: 0, steps: 0, wall: 0, field: 0, rockSteps: 0, stairs: 0, overlook: 0 };
   const onAnyTrail = (x, z, w) => trails.some((t) => distToPolyline(x, z, t) < w);
@@ -66,6 +66,7 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
   let ccfg = cfg.collider;
   const rock = (key, x, z, rot = rand() * 6.283, s = 1, { dy = 0, tilt = null, solid = true, v = 1 } = {}) => {
     const y = heightAt(x, z) + dy;
+    if (key === 'rootedBoulder:0' && noBirch?.(x, z)) { key = 'boulder:1'; s *= 1.2; }   // #359 (a map can keep birches for its landmarks)
     kit.add(key, x, y, z, rot, s, tilt);
     if (!solid) return [];
     const boxes = kit.collidersFor(key, x, y, z, rot, s, tilt, ccfg);
@@ -80,10 +81,32 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     const hwAt = (s) => cfg.halfWidth[0] + (cfg.halfWidth[1] - cfg.halfWidth[0]) * (0.5 + 0.5 * Math.sin(s / 23 + ti * 2));
     const gradeAt = (s) => { const a = pointAtArc(trail, Math.max(0, s - 1.5)), b = pointAtArc(trail, Math.min(len, s + 1.5)); return (heightAt(b.x, b.z) - heightAt(a.x, a.z)) / 3; };
     // Steps: walk the trail; on each climb lay blocks d long so each rises about stepRise.
-    let s = 4, prevTop = null;
+    // #359 A run of stones is laid when it ends, so both ends can be held to a step above the ground you walk onto them
+    // from (anywhere across the trail: the cross-slope used to lift a run's first stone 0.5 m+ over the ground in front
+    // of it, a wall you had to hop) and every stone stays within a step of the next, either way.
+    let s = 4, run = [];
+    const edgeLow = (s0, hw) => Math.min(...[-1, 0, 1].map((w) => { const q = pointAtArc(trail, s0); return heightAt(q.x - q.dz * w * hw, q.z + q.dx * w * hw); }));
+    const flush = () => {
+      if (!run.length) return;
+      const M = cfg.stepMaxRise, first = run[0], last = run[run.length - 1];
+      first.top = Math.min(first.top, edgeLow(first.s, first.hw) + M);
+      last.top = Math.min(last.top, edgeLow(last.s + last.d, last.hw) + M);
+      for (let i = run.length - 2; i >= 0; i--) run[i].top = Math.min(run[i].top, run[i + 1].top + M);
+      for (let i = 1; i < run.length; i++) run[i].top = Math.min(run[i].top, run[i - 1].top + M);
+      for (const st of run) {
+        const { c, hw, d, top, low, g } = st, thick = Math.max(0.25, top - low + 0.3), rot = Math.atan2(c.dx, c.dz);
+        kit.add('stepStone:0', c.x, top - thick, c.z, rot, [hw * 2, thick, d * 1.02]);
+        const boxes = kit.collidersFor('stepStone:0', c.x, top - thick, c.z, rot, [hw * 2, thick, d * 1.02], null, cfg.stepCollider);
+        for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
+        steps.push({ trail: ti, s: st.s + d / 2, x: c.x, z: c.z, top, d, grade: g });
+        stepArcs.push([st.s, st.s + d]);
+        stats.steps++;
+      }
+      run = [];
+    };
     while (s < len - 2) {
       const p = pointAtArc(trail, s), g = gradeAt(s);
-      if (Math.abs(g) < cfg.stepGrade || keepOut(p.x, p.z, 2)) { s += 0.5; prevTop = null; continue; }
+      if (Math.abs(g) < cfg.stepGrade || keepOut(p.x, p.z, 2)) { flush(); s += 0.5; continue; }
       const d = Math.max(0.8, Math.min(2.2, cfg.stepRise / Math.abs(g))), hw = hwAt(s) + 0.2;
       const c = pointAtArc(trail, s + d / 2);
       let top = -Infinity, low = Infinity;
@@ -91,16 +114,10 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
         const q = pointAtArc(trail, s + d * t), x = q.x - q.dz * w * hw, z = q.z + q.dx * w * hw, h = heightAt(x, z);
         top = Math.max(top, h); low = Math.min(low, h);
       }
-      top += 0.03;
-      if (prevTop !== null) top = Math.max(prevTop - cfg.stepMaxRise, Math.min(prevTop + cfg.stepMaxRise, top));
-      const thick = top - low + 0.3, rot = Math.atan2(c.dx, c.dz);
-      kit.add('stepStone:0', c.x, top - thick, c.z, rot, [hw * 2, thick, d * 1.02]);
-      const boxes = kit.collidersFor('stepStone:0', c.x, top - thick, c.z, rot, [hw * 2, thick, d * 1.02], null, cfg.stepCollider);
-      for (const b of boxes) { b.step = true; mask.box(b, 2); colliders.push(b); }   // step: walkable (the nav grid ignores it)
-      steps.push({ trail: ti, s: s + d / 2, x: c.x, z: c.z, top, d, grade: g });
-      stepArcs.push([s, s + d]);
-      prevTop = top; s += d; stats.steps++;
+      run.push({ s, d, hw, c, top: top + 0.03, low, g });
+      s += d;
     }
+    flush();
     const inSteps = (s0) => stepArcs.some(([a, b]) => s0 > a - 0.6 && s0 < b + 0.6);
     // Slabs: every ~1.3 m, sometimes two abreast, sometimes a gap of packed dirt; tilted to the trail's grade.
     for (let s0 = 3; s0 < len - 1; s0 += cfg.slabEvery * R(0.85, 1.2)) {
@@ -193,7 +210,7 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
       stats.field++;
     } else {
       const pick = rand();
-      if (pick < 0.45) rock('boulder:2', x, z, undefined, R(1.2, 1.6), { dy: -0.35 });
+      if (pick < 0.45) rock('boulder:2', x, z, undefined, R(0.75, 1.05), { dy: -0.35 });   // #359 not giant (was 1.2-1.6: 4-5.6 m)
       else if (pick < 0.75) { rock('boulder:1', x, z, undefined, R(0.9, 1.3), { dy: -0.1 }); rock('boulder:1', x + R(1.5, 2.5), z + R(-2, 2), undefined, R(0.8, 1.1), { dy: -0.1 }); }
       else if (pick < 0.88) rock('rootedBoulder:0', x, z, undefined, R(0.8, 1), { dy: -0.2 });
       else rock('rockBank:0', x, z, contour, R(0.9, 1.1), { dy: -0.3 });

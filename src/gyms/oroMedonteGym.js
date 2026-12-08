@@ -19,7 +19,10 @@ import { SLOPE, JUMP } from '../player.js';
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
-import { ORO_BANK } from '../maps/oroMedonte.js';
+import { ORO_BANK, ORO_CLIFFS } from '../maps/oroMedonte.js';
+import { roughStoneGeometry } from '../maps/roughStone.js';
+import { graniteTexture } from '../art/saguenayTex.js';
+import { pixelMaterial } from '../art/pixelTex.js';
 import { SCRAMBLE } from '../scramble.js';
 import { scrambleRock } from '../maps/scrambleRocks.js';
 import { ramp } from '../art/palette.js';
@@ -62,12 +65,16 @@ const SPOTS = {
   // #358 mid-stream, in its channel, facing up it
   stream: { name: 'Stream', x: (map.creek[1].x + map.creek[2].x) / 2, z: (map.creek[1].z + map.creek[2].z) / 2, look: [map.creek[1].x, map.creek[1].z] },
   shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
-  meadow: { name: 'Meadow', x: L.meadow.x, z: L.meadow.z + 26, look: [L.meadow.x, L.meadow.z] },
+  meadow: { name: 'Meadow', x: L.meadow.x, z: L.meadow.z + 19, look: [L.meadow.x, L.meadow.z] },   // #359 inside the clearing (was in a tree)
   den: { name: 'Den', x: L.den.x, z: L.den.z + 9, look: [L.den.x, L.den.z] },
   // #346 the cliffs: the trail's gap in the middle ridge (standing south of it, facing through), the fork, the den gap
-  ridgeGap: { name: 'Middle ridge gap', x: -50, z: 100, look: [-45, 60] },
-  fork: { name: 'Trail fork', x: L.forkJunction.x + 2, z: L.forkJunction.z + 8, look: [L.forkJunction.x, L.forkJunction.z - 30] },
-  denGap: { name: 'Den gap (north cliffs)', x: -93, z: -196, look: [-93, -240] },
+  ridgeGap: { name: 'Middle ridge gap', x: -57, z: 90, look: [-40, 58] },   // #359 on the trail below the ramp (was in a tree)
+  fork: { name: 'Trail fork', x: -22, z: 5, look: [-5, -12] },   // #359 on the trail, facing the fork's split boulder and snag
+  denGap: { name: 'Den gap (north cliffs)', x: -80, z: -209, look: [-96, -236] },   // #359 on the game path, at the foot of the ramp up through the gap
+  // #359 on top of the ledges, a few steps back from the lip, looking out over it
+  northCliffFoot: { name: 'North cliff (from below)', x: -132, z: ORO_CLIFFS[1].line(-132) + 24, look: [-132, ORO_CLIFFS[1].line(-132) - 6], pitch: 0.12 },
+  northCliffTop: { name: 'North cliff top', x: -120, z: ORO_CLIFFS[1].line(-120) - 6, look: [-120, ORO_CLIFFS[1].line(-120) + 40], pitch: -0.2 },
+  ridgeTop: { name: 'Middle ridge ledge top', x: -5, z: ORO_CLIFFS[0].line(-5) - 6, look: [-5, ORO_CLIFFS[0].line(-5) + 40], pitch: -0.2 },
   // #351 the test face (built below) and the map's scramble spots
   wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
@@ -82,9 +89,10 @@ const SPOTS = {
 const WALL = { z: 312, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
 if (map.climbables) {
   for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '+z', name: `scramble:wall-${h}m` });
-  const y0 = H(WALL.cliff, WALL.z + 3), cliff = new THREE.Mesh(new THREE.BoxGeometry(6, 6.6, 4), new THREE.MeshStandardMaterial({ color: ramp('rock', 2), roughness: 0.95, flatShading: true }));
-  cliff.position.set(WALL.cliff, y0 + 3 - 0.3, WALL.z); G.scene.add(cliff);
-  const box = new THREE.Box3().setFromObject(cliff); box.userData = { cliff: true };
+  // #359 rough stone, not a box (the collider keeps the block's full size)
+  const y0 = H(WALL.cliff, WALL.z + 3), cliff = new THREE.Mesh(roughStoneGeometry(6, 6.6, 4, { seed: 351, rough: 0.12, taper: 0.2 }), pixelMaterial(graniteTexture(1), { flatShading: true }));
+  cliff.position.set(WALL.cliff, y0 + 3 - 0.3, WALL.z); cliff.name = 'scramble:wall-cliff'; G.scene.add(cliff);
+  const box = new THREE.Box3(new THREE.Vector3(WALL.cliff - 3, y0 - 0.6, WALL.z - 2), new THREE.Vector3(WALL.cliff + 3, y0 + 6.0, WALL.z + 2)); box.userData = { cliff: true };
   map.colliders.push(box); map.unclimbable.push(box);
 }
 // #350 the steepest run of rock steps on the trail (standing on the trail below it, facing up it), and the lake overlook
@@ -105,7 +113,9 @@ if (map.climbables) {
 }
 // #350 Every teleport lands on open ground: if a rock or a tree stands on the spot, step out to the nearest clear one.
 function openGround(x, z) {
-  const solidAt = (px, pz) => map.colliders.some((b) => !b.step && b.max.y > H(px, pz) + 0.4 && px > b.min.x - 0.45 && px < b.max.x + 0.45 && pz > b.min.z - 0.45 && pz < b.max.z + 0.45);
+  // #359 a trunk (a thin, tall collider) is kept 1.6 m off, so the view isn't a tree's bark or branches
+  const padOf = (b) => (b.max.x - b.min.x < 1.2 && b.max.z - b.min.z < 1.2 && b.max.y - H((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) > 3 ? 1.6 : 0.45);
+  const solidAt = (px, pz) => map.colliders.some((b) => { if (b.step || b.max.y <= H(px, pz) + 0.4) return false; const q = padOf(b); return px > b.min.x - q && px < b.max.x + q && pz > b.min.z - q && pz < b.max.z + q; });
   if (!solidAt(x, z)) return { x, z };
   for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (!solidAt(px, pz)) return { x: px, z: pz }; }
   return { x, z };
@@ -122,13 +132,14 @@ G.gymTeleport = teleport;
 G.gym350 = { SPOTS, openGround };
 
 // ---- #348 jump & falls greybox: three ledges side by side (2, 4 and 8 m drops off their north edge) and a rock hop
-// (a 1 m step, then two 1 m rocks 2 m apart). Grey boxes beside the car park, solid to the player.
-const GREY = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }), EDGE = new THREE.MeshStandardMaterial({ color: 0xf0b040, roughness: 1 });
+// (a 1 m step, then two 1 m rocks 2 m apart). Beside the car park, solid to the player. #359 flat-topped rough stone
+// (was plain grey boxes); the yellow strips still mark the drop edges.
+const GREY = pixelMaterial(graniteTexture(2), { flatShading: true }), EDGE = new THREE.MeshStandardMaterial({ color: 0xf0b040, roughness: 1 });
 const greybox = new THREE.Group(); greybox.name = 'gym-jump-greybox'; G.scene.add(greybox);
 const site = { x: L.car.x + 16, z: L.car.z - 4 };
 function block(x, z, w, d, top, edge = false) {   // w × d footprint centred on x, z; top at world height `top`
   const lo = Math.min(H(x - w / 2, z - d / 2), H(x + w / 2, z - d / 2), H(x - w / 2, z + d / 2), H(x + w / 2, z + d / 2)) - 0.5;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, top - lo, d), GREY); m.position.set(x, (top + lo) / 2, z); greybox.add(m);
+  const m = new THREE.Mesh(roughStoneGeometry(w, top - lo, d, { seed: Math.round(x * 7 + z * 3), rough: 0.025, taper: 0.03 }), GREY); m.position.set(x, (top + lo) / 2, z); m.name = 'gym-jump-rock'; greybox.add(m);
   if (edge) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.25), EDGE); e.position.set(x, top + 0.02, z - d / 2 + 0.125); greybox.add(e); }
   player.colliders.push(new THREE.Box3(new THREE.Vector3(x - w / 2, lo, z - d / 2), new THREE.Vector3(x + w / 2, top, z + d / 2)));
   return { x, z, w, d, top };
