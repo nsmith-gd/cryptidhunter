@@ -24,7 +24,8 @@ import { buildQuadruped } from './species.js';
 
 const CELL = 0.019;
 const SOLE = 0.098;          // the hoof sole sits this far below the hand / foot joint
-const SHORT = 0.6;           // the short legs' lower segments at most this fraction of the long ones (35% shorter overall)
+const SHORT = 0.8;           // the short legs' lower segments at most this fraction of the long ones (director, after #360: a
+                             // shorter permanent lean, about half the old 27 degrees, so flat-ground animation reads; was 0.6)
 
 // ---- skeleton ---------------------------------------------------------------------------------
 // Built facing +Z: the creature's LEFT is +X.
