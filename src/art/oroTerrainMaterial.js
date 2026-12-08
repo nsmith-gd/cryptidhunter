@@ -39,7 +39,7 @@ vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTerrW = (modelMatrix * v
       .replace('#include <common>', `#include <common>
 uniform sampler2D uT0; uniform sampler2D uT1; uniform sampler2D uT2; uniform sampler2D uT3; uniform sampler2D uT4; uniform sampler2D uT5;
 uniform float uTile;
-#define TRAIL_EDGE 0.55
+#define TRAIL_EDGE 0.3
 #define TRAIL_VERGE 1.6
 varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail;
 float terrBayer(vec2 p) {   // 4x4 ordered threshold, 0..1

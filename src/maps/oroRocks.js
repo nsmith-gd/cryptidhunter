@@ -18,15 +18,21 @@ import { polylineLength, pointAtArc } from '../clues/leadSigns.js';
 
 export const ORO_ROCKS = {
   slabEvery: 1.3,
-  halfWidth: [1.2, 1.9],          // trail half width: 2.4-3.8 m wide
+  halfWidth: [0.3, 0.8],          // trail half width: #379 0.6-1.6 m wide, a worn footpath (was 2.4-3.8 m)
   edgeEvery: [1.6, 3.0],
   stepGrade: 0.14, stepRise: 0.3, stepMaxRise: 0.34, laneMaxDiff: 0.3,
-  wall: { offset: [3.6, 4.4], piece: 3.4, open: [40, 80], openWidth: 5.5, carClear: 125, forkClear: 14, trees: 2.6 },
+  wall: { offset: [2.4, 3.8], piece: 3.4, open: [40, 80], openWidth: 5.5, carClear: 125, forkClear: 14, trees: 2.6 },
   field: { step: 7, scale: 70, carClear: 45, threshold: -0.03, wallThreshold: 0.12, trailClear: 13, stepGrade: 0.22, stairsGrade: 0.3 },
   collider: { cell: 1.6, band: 0.8, inset: 0.08 },   // by the trail: coarser than the kit's lookdev slicing
   fieldCollider: { cell: 2.6, band: 1.3, inset: 0.12 },   // off the trail: coarser still (tens of thousands of rocks)
   stepCollider: { cell: 0.7, band: 50, inset: 0.02 },
 };
+
+/** #379 The trail's half width s metres along trail ti: wide and narrow by turns, never in an even rhythm. */
+export function trailHalfWidth(ti, s, cfg = ORO_ROCKS) {
+  const k = 0.5 + 0.3 * Math.sin(s / 23 + ti * 2) + 0.14 * Math.sin(s / 8.3 + ti * 5) + 0.06 * Math.sin(s / 3.1 + ti);
+  return cfg.halfWidth[0] + (cfg.halfWidth[1] - cfg.halfWidth[0]) * Math.max(0, Math.min(1, k));
+}
 
 /** Ground type mask, 1 m cells: 0 nothing marked, 1 rock (a rock's footprint), 2 trail stone (slabs, steps). */
 export class GroundMask {
@@ -78,7 +84,7 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
   // ---- 1 the trail: steps on the climbs, slabs and packed dirt elsewhere, edge rocks --------------------------------
   trails.forEach((trail, ti) => {
     const len = polylineLength(trail), stepArcs = [];
-    const hwAt = (s) => cfg.halfWidth[0] + (cfg.halfWidth[1] - cfg.halfWidth[0]) * (0.5 + 0.5 * Math.sin(s / 23 + ti * 2));
+    const hwAt = (s) => trailHalfWidth(ti, s, cfg);
     const gradeAt = (s) => { const a = pointAtArc(trail, Math.max(0, s - 1.5)), b = pointAtArc(trail, Math.min(len, s + 1.5)); return (heightAt(b.x, b.z) - heightAt(a.x, a.z)) / 3; };
     // Steps: walk the trail; on each climb lay blocks d long so each rises about stepRise. #357 A run is planned first and
     // laid when it ends, after a backward pass so neighbours differ by at most stepMaxRise either way.
@@ -140,15 +146,15 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
       const p = pointAtArc(trail, s0);
       if (keepOut(p.x, p.z, 1)) continue;
       const g = gradeAt(s0), rot = Math.atan2(p.dx, p.dz), tilt = { x: -Math.atan(g), z: 0 };
-      const lat = R(-0.5, 0.5), x = p.x - p.dz * lat, z = p.z + p.dx * lat;
-      rock(`slab:${Math.floor(rand() * 3)}`, x, z, rot + R(-0.3, 0.3), R(0.9, 1.15), { dy: -0.07, tilt, solid: false });
+      const hw0 = hwAt(s0), lat = R(-0.4, 0.4) * hw0, x = p.x - p.dz * lat, z = p.z + p.dx * lat;   // #379 within the narrow tread
+      rock(`slab:${Math.floor(rand() * 3)}`, x, z, rot + R(-0.3, 0.3), R(0.5, 0.75) + hw0 * 0.35, { dy: -0.07, tilt, solid: false });   // #379 sized to the tread
       mask.disc(x, z, 0.6, 2); stats.slabs++;
-      if (rand() < 0.3) { const l2 = lat + (lat > 0 ? -1.1 : 1.1); const x2 = p.x - p.dz * l2, z2 = p.z + p.dx * l2; rock(`slab:${Math.floor(rand() * 3)}`, x2, z2, rot + R(-0.4, 0.4), R(0.75, 1), { dy: -0.07, tilt, solid: false }); mask.disc(x2, z2, 0.5, 2); stats.slabs++; }
+      if (rand() < 0.3 && hw0 > 0.65) { const l2 = lat + (lat > 0 ? -1.1 : 1.1); const x2 = p.x - p.dz * l2, z2 = p.z + p.dx * l2; rock(`slab:${Math.floor(rand() * 3)}`, x2, z2, rot + R(-0.4, 0.4), R(0.75, 1), { dy: -0.07, tilt, solid: false }); mask.disc(x2, z2, 0.5, 2); stats.slabs++; }
     }
-    // Edge rocks along both sides.
+    // Edge rocks along both sides. #379 clear of the narrow tread's line, and of any bend that brings the trail back past one.
     for (const side of [-1, 1]) for (let s0 = 2; s0 < len - 1; s0 += R(...cfg.edgeEvery)) {
-      const p = pointAtArc(trail, s0), o = hwAt(s0) + 0.35 + R(-0.15, 0.2), x = p.x - p.dz * o * side, z = p.z + p.dx * o * side;
-      if (keepOut(x, z, 0.5) || trails.some((t, k) => k !== ti && distToPolyline(x, z, t) < hwAt(s0) + 0.3)) continue;
+      const p = pointAtArc(trail, s0), o = hwAt(s0) + 0.85 + R(0, 0.3), x = p.x - p.dz * o * side, z = p.z + p.dx * o * side;
+      if (keepOut(x, z, 0.5) || trails.some((t, k) => distToPolyline(x, z, t) < hwAt(s0) + (k === ti ? 0.8 : 0.9))) continue;
       rock(`edgeRock:${Math.floor(rand() * 3)}`, x, z, undefined, R(0.9, 1.7), { dy: -0.04 }); stats.edge++;
     }
 
