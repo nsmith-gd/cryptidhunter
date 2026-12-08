@@ -157,7 +157,7 @@ const PRESETS = {
   'oro-trees-sky': { pos: [-6, 1.65, 26], look: [-6, 11, 0], far: 200 },             // #363 the lineup's silhouettes against the sky
   'oro-trees-variants': { pos: [0, 26, -26], look: [0, 6, -88], far: 220 },          // #363 every variant, a column per species
   'oro-flora': { pos: [0, 1.5, 9.5], look: [0, 0.8, -1.5], fov: 55 },                      // #364 every plant, a hiker for scale
-  'oro-terrain': { pos: [0, 5.2, 7.2], look: [0, 0, -2.4], fov: 60 },                    // #362 the ground swatches from above
+  'oro-terrain': { pos: [0, 12.5, 4.2], look: [0, 0, -4.4], fov: 60 },                    // #362 the ground swatches from above (#384: three rows)
   'oro-flora-meadow': { pos: [-2.5, 1.65, -6.5], look: [-3, 0.4, -20] },              // #364 into the meadow along the print line
 };
 let camName = 'mid';
