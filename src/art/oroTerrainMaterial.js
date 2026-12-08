@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { terrainTextures, TERRAIN_TEX } from './oroTerrainTex.js';
+import { terrainTextures, terrainFeatureTextures, TERRAIN_TEX } from './oroTerrainTex.js';
 
 // #362 The Oro-Medonte ground material: a splat of the six ground textures (oroTerrainTex.js), driven by per-vertex
 // weights that the map's colour rules set (oroMedonte.js decides each vertex: litter, sod, granite, mud, sand, tread).
@@ -28,18 +28,20 @@ export function oroTerrainMaterial() {
     const tex = terrainTextures();   // painted on first compile (needs a canvas; the map also builds headless in tests)
     m.userData.textures = tex;
     tex.forEach((t, i) => { sh.uniforms[`uT${i}`] = { value: t }; });
+    terrainFeatureTextures().forEach((t, i) => { sh.uniforms[`uF${i}`] = { value: t }; });   // #384 needles, moss, roots
     sh.uniforms.uTile = { value: 1 / TERRAIN_TEX.metres };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 aSplatA; attribute vec3 aSplatB; attribute float aTrail; attribute vec2 aTrailDir;
-varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir;`)
+attribute vec3 aSplatA; attribute vec3 aSplatB; attribute float aTrail; attribute vec2 aTrailDir; attribute vec3 aFeat;
+varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir; varying vec3 vFeat;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTrailDir = aTrailDir; vTerrW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTrailDir = aTrailDir; vFeat = aFeat; vTerrW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uT0; uniform sampler2D uT1; uniform sampler2D uT2; uniform sampler2D uT3; uniform sampler2D uT4; uniform sampler2D uT5;
+uniform sampler2D uF0; uniform sampler2D uF1; uniform sampler2D uF2;
 uniform float uTile;
-varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir;
+varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir; varying vec3 vFeat;
 float terrBayer(vec2 p) {   // 4x4 ordered threshold, 0..1
   const float B[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
   ivec2 q = ivec2(mod(floor(p), 4.0));
@@ -66,6 +68,19 @@ float terrNoise(vec2 p) {   // smooth value noise
   for (int i = 0; i < 6; i++) { run += w[i]; if (run > t) { k = i; break; } }
   vec3 s = k == 0 ? texture2D(uT0, uv).rgb : k == 1 ? texture2D(uT1, uv).rgb : k == 2 ? texture2D(uT2, uvG).rgb
     : k == 3 ? texture2D(uT3, uv).rgb : k == 4 ? texture2D(uT4, uv).rgb : texture2D(uT5, uv).rgb;
+  // #384 large features over the woods floor and the meadow, 3-10 m across, each edge a dithered ragged pixel line:
+  // needle carpets under the conifers, root mats round the big trees, moss mats, damp hollows, and rock breaking
+  // through on the slopes. Feature weights come from the map (vFeat); noise shapes the patches so none is a circle.
+  if (k <= 1) {
+    vec2 P = vTerrW.xz;
+    float rag = (terrNoise(P / 1.7 + 31.0) - 0.5) * 0.5 + (th - 0.5) * 0.25;
+    float slopeT = 1.0 - nW.y;                                          // 0 flat; 0.03 ~ a 1:4 slope
+    if (k == 0 && vFeat.z + rag > 0.45) s = mix(texture2D(uT3, uv).rgb, texture2D(uT0, uv).rgb, 0.35) * 0.9;   // a damp hollow: dark wet litter
+    if (k == 0 && terrNoise(P / 8.0 + 61.0) * 0.8 + terrNoise(P / 2.5) * 0.3 + rag * 0.4 > 0.64) s = texture2D(uF1, uv).rgb * vec3(0.78, 0.74, 0.8);   // a moss mat
+    if (vFeat.x + rag > 0.45) s = texture2D(uF0, uv).rgb;              // the needle carpet under a pine or hemlock
+    if (k == 0 && vFeat.y + rag > 0.5) s = texture2D(uF2, uv).rgb;     // the root mat round a big trunk
+    if (slopeT > 0.02 && terrNoise(P / 5.5 + 77.0) + rag * 0.5 + slopeT * 4.0 > 0.85) s = texture2D(uT2, uvG).rgb;   // rock poking through
+  }
   // #383 the trail as a worn line, not a laid path. vTrail is metres outside the tread's edge (#379: the trail wanders
   // and its width varies). The edge itself is ragged; it is trampled out into the litter or grass over 0.3-1.2 m of
   // dithered texels; leaves drift over the tread in the woods; roots cross it now and then; short side braids split off.
