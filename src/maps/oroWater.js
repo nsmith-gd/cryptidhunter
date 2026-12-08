@@ -344,3 +344,61 @@ export function buildCreekStones(groundAt, rand) {
   }
   return g;
 }
+
+// --- #385 white water: foam flecks (fixed-size render pixels, like the game's dust and flies) -------------------------
+const foamSets = [];
+/** Position on the creek at s metres along (beyond the mouth it carries on straight out into the lake). */
+function creekFrame(s) {
+  const P = C.pts, n = P.length;
+  let i = 1; while (i < n - 1 && P[i].s < s) i++;
+  const a = P[i - 1], b = P[i], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / L, dz = (b.z - a.z) / L;
+  const t = (s - a.s) / ((b.s - a.s) || 1);
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx, dz };
+}
+/**
+ * Broken white water: flecks churning down through each riffle (thick at the drop, thinning below it) and a fan of them
+ * running out of the mouth into the lake, fading to the lake's colour as the current slows. Stateless: each fleck's place
+ * is a function of the water clock, so they flow without any per-fleck state. Returns a THREE.Points (call after the
+ * creek is set up); tickWater moves them.
+ */
+export function buildCreekFoam({ perRiffle = 150, mouth = 260 } = {}) {
+  const flecks = [];   // { s0, len, v, speed, phase, size, kind }
+  let seed = 385; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const r of WATER.riffles) if (r < C.mouthS - 6) for (let k = 0; k < perRiffle; k++) flecks.push({ s0: r - 1.5, len: 4 + rnd() * 5, v: rnd() * 2 - 1, speed: 0.8 + rnd() * 0.8, phase: rnd(), kind: 0 });
+  for (let k = 0; k < mouth; k++) flecks.push({ s0: C.mouthS - 10, len: 10 + rnd() * rnd() * 26, v: rnd() * 2 - 1, speed: 0.45 + rnd() * 0.5, phase: rnd(), kind: 1 });
+  const pos = new Float32Array(flecks.length * 3), colr = new Float32Array(flecks.length * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+  const mat = new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, vertexColors: true, fog: true });   // 3 render px: the look bible's biggest fleck
+  const pts = new THREE.Points(geo, mat); pts.name = 'creek-foam'; pts.frustumCulled = false;
+  // posterised fade: foam white -> pale ripple line -> the water itself (3 bands, no smooth gradient)
+  const bands = { 0: ['#e0dcd0', '#b8bca8', '#7f8670'], 1: ['#e0dcd0', '#b8bca8', '#8a8a78'] };
+  const cols = Object.fromEntries(Object.entries(bands).map(([k, v]) => [k, v.map((h) => new THREE.Color(h))]));
+  const place = (t) => {
+    flecks.forEach((f, k) => {
+      const life = (f.phase + t * f.speed / f.len) % 1, s = f.s0 + life * f.len;
+      const fr = creekFrame(Math.min(s, C.len - 0.01)), past = Math.max(0, s - C.len);
+      let x = fr.x + fr.dx * past, z = fr.z + fr.dz * past, y, half;
+      if (f.kind === 0) {
+        half = creekHalfBed(s) + 0.2; y = lerpAt(C.bed, s) + WATER.creekDepth + 0.03 + (life < 0.25 ? 0.12 * Math.abs(Math.sin((t * 9 + k) * 1.7)) * (1 - life * 4) : 0);   // spray at the drop
+      } else {
+        const out = Math.max(0, s - C.mouthS);
+        half = creekHalfBed(Math.min(s, C.mouthS)) * (0.55 + out * 0.07) + 0.4;   // the fan spreads as it slows
+        y = (s >= C.mouthS ? WATER.lakeLevel : lerpAt(C.bed, s) + WATER.creekDepth) + 0.025;
+      }
+      x += -fr.dz * f.v * half; z += fr.dx * f.v * half;
+      pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
+      const band = Math.min(2, Math.floor(life * (f.kind === 0 ? 2.6 : 3.2) + Math.abs(f.v) * 0.6)), c = cols[f.kind][band];
+      colr[k * 3] = c.r; colr[k * 3 + 1] = c.g; colr[k * 3 + 2] = c.b;
+    });
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+  };
+  place(0);
+  // ticks itself whenever it's drawn (the lake's tick only runs while the lake is on screen), once per frame
+  let last = -1;
+  pts.onBeforeRender = () => { const t = performance.now() / 1000; if (t - last > 0.012) { last = t; place(t); } };
+  foamSets.push(place);
+  pts.userData.flecks = flecks.length;
+  return pts;
+}
