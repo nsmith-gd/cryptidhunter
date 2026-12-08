@@ -13,6 +13,8 @@
 // #352 Game paths: 'Show true route' also draws its game paths and their boulder steps; 'Game path junction' teleport;
 //   a 'Game path' readout (which path it's on, which way round, how it fled).
 // #365 ?look=shore|stream|overlook|delta: start at that water look spot (a Creek delta teleport too).
+// #372 'Gouger reveal' (dusk / day) and ?reveal (&day): the gouger staged on an open 25-35 degree slope with sky behind it,
+//   short legs uphill, the cover trampled 3 m round it, a lantern post's pool at its feet, you 6 m downhill looking up.
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
@@ -36,6 +38,7 @@ import { findLedge } from '../mantle.js';
 import { nearestIndex } from '../clues/trailHint.js';
 import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
+import { addYardLight } from '../maps/oroYardLight.js';   // #372
 
 const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
 const L = map.landmarks, H = map.heightAt;
@@ -273,6 +276,60 @@ function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk') 
   }
 }
 G.gym361 = { LOOK_SPOTS, goLook, holdClock, LOOK_TIME };
+// #372 The gouger reveal (look critic, round 5: the in-game reveal was a 30 px smear in the reeds). The open slope
+// near the meadow's ridge that best fits: 25-35 degrees (gradient 0.47-0.72), an even plane, no trunk or rock within
+// 3.5 m, a clear 6 m downhill sightline, and sky (not more hillside) behind the beast as seen from there, so it reads
+// dark against the lit sky. The gouger stands on it along the contour, short (left) legs uphill; the tall cover
+// within 3 m is trampled; a lantern post (the yard light's kit: pole, sodium head, hard banded cone, ringed pool)
+// stands uphill to one side with its pool at the beast's feet, lit at dusk and night; you stand 6 m downhill.
+const REVEAL = (() => {
+  const C = map.colliders, M = L.meadow;
+  const grad = (x, z) => { const gx = (H(x + 1, z) - H(x - 1, z)) / 2, gz = (H(x, z + 1) - H(x, z - 1)) / 2; return { gx, gz, s: Math.hypot(gx, gz) }; };
+  const open = (x, z, r) => !C.some((b) => !b.step && b.max.y > H(x, z) + 1.0 && x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r);
+  let best = null;
+  for (let dx = -170; dx <= 170; dx += 3) for (let dz = -170; dz <= 170; dz += 3) {
+    const x = M.x + dx, z = M.z + dz, G = grad(x, z);
+    if (G.s < 0.47 || G.s > 0.72 || !open(x, z, 3.5)) continue;
+    if ([[2, 0], [-2, 0], [0, 2], [0, -2]].some(([ox, oz]) => Math.abs(grad(x + ox, z + oz).s - G.s) > 0.12)) continue;
+    const ux = G.gx / G.s, uz = G.gz / G.s, cx = x - ux * 6, cz = z - uz * 6;
+    if (!open(cx, cz, 1.5) || [1, 2, 3, 4, 5].some((t) => !open(x - ux * t, z - uz * t, 0.6))) continue;
+    const ey = H(cx, cz) + 1.65, k = (H(x, z) + 1.1 - ey) / 6;
+    let over = -1e9; for (let t = 7; t < 80; t += 2) over = Math.max(over, H(cx + ux * t, cz + uz * t) - (ey + k * t));
+    const score = Math.max(0, over) * 2 + Math.abs(G.s - 0.55) * 4 + Math.hypot(dx, dz) * 0.002;
+    if (!best || score < best.score) best = { x, z, ux, uz, s: G.s, gx: G.gx, gz: G.gz, score, skyBehind: over <= 0 };
+  }
+  return best;
+})();
+let revealLamp = null;
+function gougerReveal({ dusk = true, dist = 6 } = {}) {
+  const R = REVEAL; if (!R || !gouger) return null;
+  holdClock(dusk ? 19 * 60 + 15 : LOOK_TIME.day);
+  G.gymGouger.at(R.x, R.z);
+  const heading = Math.atan2(R.gz, -R.gx);   // its left (-cos h, sin h) points up the slope
+  gouger.agent.heading = heading; gouger.mesh.rotation.y = heading;
+  map.flora?.trample?.(R.x, R.z, 3.2);
+  const sx = -R.uz, sz = R.ux;   // along the contour
+  if (!revealLamp) {
+    const px = R.x + R.ux * 1.4 + sx * 2.9, pz = R.z + R.uz * 1.4 + sz * 2.9;
+    revealLamp = addYardLight(G.scene, map.colliders, H, { x: px, z: pz, toward: { x: R.x, z: R.z }, height: 3.2, radius: 3 });
+    revealLamp.group.name = 'gouger-reveal-lantern';
+  }
+  revealLamp.setNight(dusk ? 1 : 0);
+  const cx = R.x - R.ux * dist, cz = R.z - R.uz * dist;
+  player.position.set(cx, H(cx, cz), cz); player.velocity.set(0, 0, 0);
+  player.yaw = face(cx, cz, R.x, R.z);
+  player.pitch = Math.atan2(H(R.x, R.z) + 0.55 - (H(cx, cz) + 1.65), dist);
+  return { ...R, heading };
+}
+G.gymReveal = { spot: REVEAL, go: gougerReveal, get lamp() { return revealLamp; } };
+{
+  const q = new URLSearchParams(location.search);
+  if (q.has('reveal')) {
+    const go = () => gougerReveal({ dusk: !q.has('day') });
+    setTimeout(go, 60);
+    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(go, 120), { once: true });
+  }
+}
 // ---- panel -----------------------------------------------------------------------------------------------------
 const css = `#oro-gym { position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 30; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
   background: #0c0b1ee8; color: #e0dcd0; font: 12px/1.45 monospace; border-left: 1px solid #f0b040; }
@@ -348,7 +405,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
-<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button>
+<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
 <h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
@@ -391,6 +448,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
+  if (b.id === 'og-reveal' || b.id === 'og-reveal-day') gougerReveal({ dusk: b.id === 'og-reveal' });   // #372
   if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
     const bx = player.position.x + Math.sin(player.yaw) * 50, bz = player.position.z + Math.cos(player.yaw) * 50;
     const s = gouger.agent.grid.sample?.(bx, bz, 12) ?? { x: bx, z: bz };
