@@ -122,6 +122,29 @@ export function oroLeafTexture(species) {
   }, { seed: 3650 + Object.keys(LEAF).indexOf(species) });
 }
 
+/** #381 A conifer branch spray (the old forest-kit pine's card, the character the director liked), 32 x 32 alpha:
+ *  a twig drooping toward the tip, tufts slanting off it, in the species' lifted needle ramp (gap, shade, mid, lit,
+ *  highlight), so the spray tops catch light instead of going black-green. */
+export function oroSprayCard(species) {
+  const P = LEAF[species];
+  return pixelTexture(`oroSpray_${species}`, 32, 32, (g, px, r, w, h) => {
+    const droop = species === 'hemlock' ? 7 : 3;   // hemlock sprays hang; white pine sprays lie flat
+    const mid = (x) => 13 + Math.round((x / w) * (x / w) * droop);
+    for (let x = 0; x < w; x++) {
+      const hw = Math.max(1, Math.round((species === 'hemlock' ? 10 : 12) * (1 - Math.pow(x / w, 1.6)) * (x < 3 ? x / 3 : 1)));
+      const c = mid(x);
+      for (let y = c - hw; y <= c + hw; y++) {
+        const off = (y - c) / hw;                                          // -1 top .. 1 bottom
+        if (r() > (Math.abs(off) > 0.75 ? 0.45 : 0.86)) continue;          // ragged edge, gaps inside
+        const tone = off < -0.45 ? 4 : off < -0.05 ? 3 : off < 0.45 ? 2 : 1;   // lit top, mid, shade below
+        px(x, y, P[tone === 4 && r() < 0.5 ? 3 : tone]);
+      }
+      if (x % 6 === 3) for (let k = 1; k < hw; k++) { px(x + Math.floor(k * 0.5), c - k, P[2]); px(x + Math.floor(k * 0.5), c + k, P[1]); }
+      px(x, c, P[0]);
+    }
+  }, { seed: 3810 + (species === 'hemlock' ? 1 : 0), alpha: true });
+}
+
 /** Stump top / log end, 16 x 16: rings round a dark pith, a radial check crack, the bark ring outlined. */
 export function oroWoodEndTexture() {
   return pixelTexture('oroWoodEnd', 16, 16, (g, px, r, w, h) => {

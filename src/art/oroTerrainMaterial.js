@@ -66,38 +66,30 @@ float terrNoise(vec2 p) {   // smooth value noise
   for (int i = 0; i < 6; i++) { run += w[i]; if (run > t) { k = i; break; } }
   vec3 s = k == 0 ? texture2D(uT0, uv).rgb : k == 1 ? texture2D(uT1, uv).rgb : k == 2 ? texture2D(uT2, uvG).rgb
     : k == 3 ? texture2D(uT3, uv).rgb : k == 4 ? texture2D(uT4, uv).rgb : texture2D(uT5, uv).rgb;
-  // #383 the trail, drawn as a worn line, not a laid path. vTrail is signed metres across the trail's line (the walkable
-  // corridor is unchanged). Inside it the tread wanders up to 0.55 m off the line and is 0.6-1.6 m wide; its edges are
-  // trampled out into the litter or grass over 0.3-1.2 m of dithered texels; leaves drift over it in the woods; roots
-  // cross it now and then; and short side braids split off round rocks. No edging stones: the edges are uneven.
-  if (abs(vTrail) < 3.2 && w[0] + w[1] > 0.5 * sum) {
+  // #383 the trail as a worn line, not a laid path. vTrail is metres outside the tread's edge (#379: the trail wanders
+  // and its width varies). The edge itself is ragged; it is trampled out into the litter or grass over 0.3-1.2 m of
+  // dithered texels; leaves drift over the tread in the woods; roots cross it now and then; short side braids split off.
+  // No edging stones.
+  if (vTrail < 2.5 && w[0] + w[1] > 0.5 * sum) {
     vec2 P = vTerrW.xz;
     bool woods = w[0] >= w[1];
     vec3 off = woods ? texture2D(uT0, uv).rgb : texture2D(uT1, uv).rgb;
     vec3 tread = texture2D(uT5, uv).rgb;
-    float centre = (terrNoise(P / 9.0 + 3.1) - 0.5) * 1.1;              // the worn line wanders
-    float hw = 0.3 + 0.5 * terrNoise(P / 6.5 + 17.0);                  // 0.6-1.6 m wide
-    float rel = vTrail - centre, e = abs(rel) - hw;
-    float fade = 0.3 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled edge, uneven
+    float e = vTrail + (terrNoise(P / 1.9 + 2.0) - 0.5) * 0.45;          // a ragged edge
+    float fade = 0.3 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled out unevenly
     float wear = e < 0.0 ? 1.0 : e < fade ? pow(1.0 - e / fade, 1.6) * 0.75 : 0.0;
-    // a side braid: a narrow second line 0.6-1.2 m out, over short stretches
-    float bn = terrNoise(P / 13.0 + 41.0);
-    if (bn > 0.64) {
-      float side = terrNoise(P / 31.0 + 7.0) > 0.5 ? 1.0 : -1.0;
-      float be = abs(rel - side * (hw + 0.65 + 0.5 * terrNoise(P / 4.0))) - 0.18;
-      wear = max(wear, be < 0.0 ? 0.7 * smoothstep(0.64, 0.72, bn) : 0.0);
-    }
+    float bn = terrNoise(P / 13.0 + 41.0);                               // a side braid over short stretches
+    if (bn > 0.64) { float be = abs(e - 0.55 - 0.45 * terrNoise(P / 4.0)) - 0.16; if (be < 0.0) wear = max(wear, 0.7 * smoothstep(0.64, 0.72, bn)); }
     vec3 g = th < wear ? tread : off * (wear > 0.0 ? 0.88 : 1.0);       // trampled litter a shade darker
-    // leaves drifting over the tread in the woods: patches of litter texels, thicker towards the edges
-    if (woods && th < wear) {
-      float drift = terrNoise(P * 1.3 + 9.0) * 0.7 + clamp(1.0 + e / max(hw, 0.01), 0.0, 1.0) * 0.35;
+    if (woods && th < wear) {                                            // leaves drifting over the tread
+      float drift = terrNoise(P * 1.3 + 9.0) * 0.7 + clamp(1.0 + e / 0.6, 0.0, 1.0) * 0.35;
       if (drift > 0.62 + th * 0.2) g = off;
     }
     // roots across the tread (woods only): every 2.5 m along the trail a cell may hold one, slanted and wiggling
-    vec2 D = normalize(vTrailDir + vec2(1e-4, 0.0));
-    float along = dot(P, D), cell = floor(along / 2.5), h = terrHash(vec2(cell, floor(centre * 3.0 + 50.0)));
-    if (woods && h > 0.55 && abs(rel) < hw + 0.5 + fract(h * 11.0) * 0.7) {
-      float a0 = cell * 2.5 + 0.5 + fract(h * 7.3) * 1.5 + rel * (fract(h * 3.1) - 0.5) * 0.9 + sin(rel * 4.0 + h * 20.0) * 0.06;
+    vec2 D = normalize(vTrailDir + vec2(1e-4, 0.0)), N = vec2(-D.y, D.x);
+    float along = dot(P, D), across = dot(P, N), cell = floor(along / 2.5), h = terrHash(vec2(cell, 17.0));
+    if (woods && h > 0.55 && e < 0.4 + fract(h * 11.0) * 0.7) {
+      float a0 = cell * 2.5 + 0.5 + fract(h * 7.3) * 1.5 + sin(across * 2.3 + h * 20.0) * 0.12 + sin(across * 7.0) * 0.03;
       float r = abs(along - a0), thick = 0.045 + 0.03 * fract(h * 5.7);
       if (r < thick + 0.032) g = r < thick * 0.45 ? vec3(0.36, 0.23, 0.12) : r < thick ? vec3(0.22, 0.13, 0.07) : vec3(0.07, 0.05, 0.08);
     }

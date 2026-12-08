@@ -22,7 +22,8 @@ export const PLAYER = {
   stepDown: 0.42,        // #357 walking off a ledge this low you step down onto what's below (no fall, the eye glides down)
   mouseSens: 0.0022,
   // Stamina (0..1).
-  staminaDrain: 1 / 6,       // full bar lasts 6 s of sprinting
+  staminaDrain: 1 / 6,       // base sprint cost: 6 s of sprinting per full bar before sprintDrainMul
+  sprintDrainMul: 0.625,     // #377 flat-ground sprint cost × this: a full bar lasts 1 / 0.625 = 1.6× as long (9.6 s); slope and load still stack
   staminaRegenMove: 0.12,    // per second while walking/crouch-walking
   staminaRegenRest: 0.3,     // per second while standing still
   staminaRegenDelay: 0.8,    // pause after sprinting before refilling starts
@@ -191,7 +192,10 @@ export class Player {
     const jumpKey = inp.down('Space'), jumpPressed = jumpKey && !this.jumpHeld;
     this.jumpHeld = jumpKey;
     this.jumpDenied = Math.max(0, this.jumpDenied - dt);
-    if (jumpPressed && (typeof this.canJump === 'function' ? this.canJump() : this.canJump !== false) && this.grounded && !this.crouching && this.eyeOverride == null && !this.readingMap) this.jump(wish);
+    this.jumpSprained = Math.max(0, (this.jumpSprained ?? 0) - dt);
+    // #375 A sprained ankle (not yet strapped) can't jump: Space only says so. Climbing down (C at a ledge) still works.
+    if (jumpPressed && this.sprained && this.grounded) { this.jumpSprained = JUMP.flash * 2; this.onJumpBlocked?.("Ankle sprained: can't jump"); }
+    else if (jumpPressed && (typeof this.canJump === 'function' ? this.canJump() : this.canJump !== false) && this.grounded && !this.crouching && this.eyeOverride == null && !this.readingMap) this.jump(wish);
     if (this.airborne && this.jumped && wantCrouch && this.velocity.y > 0) { this.velocity.y = 0; this.velocity.x *= 0.3; this.velocity.z *= 0.3; this.jumped = false; }
 
     const k = 1 - Math.exp(-PLAYER.accel * dt);
@@ -233,11 +237,13 @@ export class Player {
     this.landDip *= Math.exp(-5 * dt);
     if (Math.abs(this.landDip) < 1e-3) this.landDip = 0;
     // #354 Limp: a lurch onto the good foot each step (a dip and a roll of the view), only while walking.
+    // #375 Strong for the first ~4 s after the injury, then it settles into a gentle bob (playable with no kits left).
     let limpY = 0, roll = 0, jp = 0;
+    this.limpT = this.limping ? (this.limpT ?? 0) + dt : 0;
     if (this.limping && this.grounded && (this.gait ?? 0) > 0.3) {
       this.limpPhase += dt * this.gait * 1.9;
-      const s = Math.sin(this.limpPhase * Math.PI);
-      limpY = -0.07 * Math.max(0, s); roll = 0.045 * s;
+      const s = Math.sin(this.limpPhase * Math.PI), k = this.limpT < 4 ? 1 : Math.max(0.3, 1 - (this.limpT - 4) * 0.7);
+      limpY = -0.07 * k * Math.max(0, s); roll = 0.045 * k * s;
     } else this.limpPhase = 0;
     // #354 Jolt: a short decaying shake when you're hurt.
     if (this.joltT > 0) {
@@ -316,23 +322,25 @@ export class Player {
   get staminaCap() { return Math.max(0.5, 1 - (this.fatiguePenalty ?? 0) - this.injuryPenalty); }
 
   updateStamina(dt, moving) {
+    // #377 staminaDraining: which drain is running this frame ('sprint' | 'wade' | 'uphill' | null); fatigue builds faster then
+    this.staminaDraining = null;
     if (this.stamina > this.staminaCap) this.stamina = this.staminaCap;
     // #338 only when you're really making ground (pushing against a tree on a slope isn't climbing)
     const uphill = moving && this.grade > SLOPE.minGrade && Math.hypot(this.velocity.x, this.velocity.z) > 0.3;
     if (this.sprinting) {
-      this.sinceSprint = 0;
+      this.sinceSprint = 0; this.staminaDraining = 'sprint';
       const hill = uphill ? SLOPE.sprintUphillMul : 1;   // #338 sprinting uphill: twice the flat rate
-      this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * this.loadFactor * this.terrainFactor * hill * dt);   // exertion_cost = cost * load * terrain
+      this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * PLAYER.sprintDrainMul * this.loadFactor * this.terrainFactor * hill * dt);   // exertion_cost = cost * load * terrain
       if (this.stamina === 0) { this.exhausted = true; this.sprinting = false; }
     } else if (this.wadeEffort && moving && this.speedFactor < 1 && this.eyeOverride == null && Math.hypot(this.velocity.x, this.velocity.z) > 0.3) {
       // #358 wading: pushing through water drains stamina (more the deeper it is), with no refill until you're out.
-      this.sinceSprint += dt;
+      this.sinceSprint += dt; this.staminaDraining = 'wade';
       this.stamina = Math.max(0, this.stamina - PLAYER.wadeDrain * (1 - this.speedFactor) * this.loadFactor * dt);
       if (this.stamina === 0) this.exhausted = true;
       if (this.exhausted && this.stamina >= PLAYER.staminaRecover) this.exhausted = false;
     } else if (uphill) {
       // #338 walking uphill: a slow drain scaled by the grade and your load; no refill until the ground levels out.
-      this.sinceSprint += dt;
+      this.sinceSprint += dt; this.staminaDraining = 'uphill';
       this.stamina = Math.max(0, this.stamina - SLOPE.uphillDrain * this.grade * this.loadFactor * this.terrainFactor * dt);
       if (this.exhausted && this.stamina >= PLAYER.staminaRecover) this.exhausted = false;
     } else {

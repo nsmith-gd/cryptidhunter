@@ -7,7 +7,8 @@
 // (it weighs on you) but digging it out takes a moment: press its hotkey and it swaps into the
 // active slot after a short rummage. U lightens the pack: pours out a litre of water, or leaves the
 // heaviest packed item on the ground (walk back over it to pick it up again).
-// #355 Hands (Level 2, cameraSlot): 1 takes the camera out / puts it away (right hand), 2 the flashlight (left hand).
+// #355 Hands (Level 2, cameraSlot): #376 the keys follow the hands left to right: 1 takes the flashlight out / puts it
+// away (left hand), 2 the camera (right hand).
 // The wheel and an item's hotkey take gear into whichever hand is free; Q uses the gear in your hand.
 import * as THREE from 'three';
 import { Hands } from './hands.js';
@@ -16,7 +17,7 @@ import { computeLoad, loadSummary, packRefusal, ITEM_SPECS, WATER_MAX } from './
 export const DIG_SECONDS = 1.2;
 
 export const SLOTS = 4;
-export const HANDS_FULL = 'Hands full: put the camera (1) or the flashlight (2) away first';
+export const HANDS_FULL = 'Hands full: put the flashlight (1) or the camera (2) away first';
 
 /**
  * Items: id -> { name, key, count(g), carry(g, n), use(g) }. `g` holds the live gear systems:
@@ -146,12 +147,12 @@ export class Loadout {
     }, { passive: true });
   }
 
-  /** #355 Keys 1 and 2 (hands mode): the camera and the flashlight. True if handled. */
+  /** #355 Keys 1 and 2 (hands mode). #376 left to right like the hands: 1 = left (flashlight), 2 = right (camera). */
   handKey(e) {
-    const tool = { Digit1: 'camera', Digit2: 'flashlight' }[e.code];
+    const tool = { Digit1: 'flashlight', Digit2: 'camera' }[e.code];
     if (!tool) return false;
     const out = this.hands.toggle(tool);
-    this.flash(`${tool === 'camera' ? 'Camera' : 'Flashlight'} ${out ? `in your ${tool === 'camera' ? 'right' : 'left'} hand` : 'put away'}`);
+    this.flash(`${tool === 'flashlight' ? '1 · Left: Flashlight' : '2 · Right: Camera'}${out ? '' : ' (put away)'}`);
     return true;
   }
 
@@ -345,8 +346,8 @@ export class Loadout {
     const cells = [];
     if (this.hands) {   // #355 the two hands first, then the gear in the pack's quick slots
       const h = this.hands, nm = (v) => (!v ? '—' : v === 'camera' ? 'Camera' : v === 'flashlight' ? 'Flashlight' : ITEMS[v]?.name ?? v);
-      cells.push(`<div class="slot hand${h.left ? ' active' : ' empty'}"><span class="k">L</span> ${nm(h.left)}${h.left ? '' : ' <span class="k">2</span>'}</div>`);
-      cells.push(`<div class="slot hand${h.right ? ' active' : ' empty'}"><span class="k">R</span> ${nm(h.right)}${h.right ? '' : ' <span class="k">1</span>'}</div>`);
+      cells.push(`<div class="slot hand${h.left ? ' active' : ' empty'}"><span class="k">1</span> Left: ${nm(h.left)}</div>`);   // #376 key 1 = left hand
+      cells.push(`<div class="slot hand${h.right ? ' active' : ' empty'}"><span class="k">2</span> Right: ${nm(h.right)}</div>`);
     } else if (this.cameraSlot) cells.push(`<div class="slot${this.active === -1 ? ' active' : ''}"><span class="k">0</span> Camera</div>`);
     for (let i = 0; i < SLOTS; i++) {
       const id = this.slots[i];

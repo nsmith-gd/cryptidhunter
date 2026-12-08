@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng, pixelMaterial } from './pixelTex.js';
 import { SaguenayKit } from './saguenayKit.js';
 import { scaleUV, boxUV, jitterVerts } from './forestKit.js';
-import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture } from './oroTreeTex.js';
+import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard } from './oroTreeTex.js';
 
 // #363 The Oro-Medonte tree set: the trees of the Oro Moraine's hardwood hills, ridges and wet margins, low-poly and
 // pixel-textured (look bible v1: 6-10 sided faceted trunks, flat-shaded leaf masses, 32 texels/m, no gloss).
@@ -22,6 +22,17 @@ import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture } from './oroTreeTex.
 // map jitters x and z a little). Everything is instanced through the ForestKit registry: one draw per prototype part.
 
 const TAU = Math.PI * 2;
+function crownSteps(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
+      float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+      float k = up > 0.45 ? 1.3 : up > -0.15 ? 1.0 : 0.8;
+      outgoingLight = max(outgoingLight * k, diffuseColor.rgb * 0.32);
+    }
+    #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'oro-crown-steps-1';
+}
 export const SPECIES = ['maple', 'oak', 'beech', 'whitePine', 'hemlock', 'birch', 'aspen', 'cedar'];
 const TEX = { maple: 'maple', oak: 'oak', beech: 'beech', whitePine: 'pine', hemlock: 'hemlock', aspen: 'aspen', cedar: 'cedar' };
 
@@ -50,6 +61,12 @@ export const TREE_ZONES = {
   edge: { birch: 40, aspen: 16, maple: 16, oak: 10, whitePine: 10, beech: 8 },
 };
 export const SNAG_SHARE = 0.04;
+/** #381 Saplings are planted this tall (m): short enough to see over, so none is a crown you walk through. */
+export const SAPLING_H = [0.9, 1.5];
+/** #381 Species whose foliage comes down near the ground get a collider this wide (radius in m at the nominal height,
+ *  scaled with the tree), so you walk round the crown, never into it. None now: the director's answer on #381 lifts
+ *  the cedar's skirt like every other crown. */
+export const CROWN_COLLIDER = {};
 
 /** Pick a species for a zone with a 0..1 random number. */
 export function pickSpecies(zone, u) {
@@ -88,7 +105,12 @@ export class OroTreeKit extends SaguenayKit {
       m[`bark_${sp}`] = pixelMaterial(oroBarkTexture(t), { flatShading: true, roughness: 0.95 });
       m[`leaf_${sp}`] = new THREE.MeshLambertMaterial({ map: oroLeafTexture(t), flatShading: true });
     }
+    for (const sp of ['whitePine', 'hemlock']) m[`spray_${sp}`] = new THREE.MeshLambertMaterial({ map: oroSprayCard(TEX[sp]), side: THREE.DoubleSide, alphaTest: 0.5 });
     m.leaf_birch = m.canopy1;   // the Saguenay birch crown
+    // #381 (gap 2 in #363: crowns went black-green against the sky) every crown in 2-3 lit value steps: tops facing
+    // the sky a step up, the sides as painted, the undersides a step down but never below a floor of the leaf's own
+    // colour, so from the ground a crown keeps its inner values instead of reading as a black cut-out.
+    for (const [k, mat] of Object.entries(m)) if (/^(leaf_|spray_)/.test(k) || k === 'canopy1') crownSteps(mat);
     m.woodEnd = pixelMaterial(oroWoodEndTexture(), { flatShading: true });
     return m;
   }
@@ -100,15 +122,15 @@ export class OroTreeKit extends SaguenayKit {
       this.define(`oak:${v}`, this.hardwood('oak', v));
       this.define(`beech:${v}`, this.hardwood('beech', v));
       this.define(`aspen:${v}`, this.hardwood('aspen', v));
-      this.define(`whitePine:${v}`, this.whitePine(v));
-      this.define(`hemlock:${v}`, this.hemlock(v));
+      this.define(`whitePine:${v}`, this.conifer('whitePine', v));
+      this.define(`hemlock:${v}`, this.conifer('hemlock', v));
       this.define(`cedar:${v}`, this.cedar(v));
     }
     for (let v = 0; v < 3; v++) this.define(`birch:${v}`, this.hardwood('birch', v));   // replaces the Saguenay kit's birch:0/1 here
     for (const sp of ['maple', 'oak', 'beech', 'aspen']) this.define(`sapling:${sp}`, this.hardwood(sp, 0, { young: true }), { cast: false });
     this.define('sapling:birch', this.hardwood('birch', 0, { young: true }), { cast: false });
-    this.define('sapling:whitePine', this.whitePine(0, { young: true }), { cast: false });
-    this.define('sapling:hemlock', this.hemlock(0, { young: true }), { cast: false });
+    this.define('sapling:whitePine', this.conifer('whitePine', 0, { young: true }), { cast: false });
+    this.define('sapling:hemlock', this.conifer('hemlock', 0, { young: true }), { cast: false });
     this.define('sapling:cedar', this.cedar(0, { young: true }), { cast: false });
     for (let v = 0; v < 2; v++) this.define(`fallenLog:${v}`, this.fallenLog(v, rng(36310 + v)));
     for (let v = 0; v < 2; v++) this.define(`stump:${v}`, this.stump(v, rng(36320 + v)));
@@ -127,7 +149,7 @@ export class OroTreeKit extends SaguenayKit {
     const S = {
       maple: { H: 18, R: 0.32, bole: 0.3, leader: 0.82, y0: 0.27, y1: 1.0, rx: 0.24, clumps: 24, cs: 0.085 },
       oak: { H: 17, R: 0.38, bole: 0.34, leader: 0.5, y0: 0.3, y1: 0.96, rx: 0.33, clumps: 24, cs: 0.095, split: 4 },
-      beech: { H: 15, R: 0.3, bole: 0.18, leader: 0.78, y0: 0.15, y1: 1.0, rx: 0.32, clumps: 26, cs: 0.09 },
+      beech: { H: 15, R: 0.3, bole: 0.26, leader: 0.78, y0: 0.27, y1: 1.0, rx: 0.32, clumps: 26, cs: 0.09 },
       aspen: { H: 15, R: 0.17, bole: 0.55, leader: 0.92, y0: 0.5, y1: 1.0, rx: 0.13, clumps: 14, cs: 0.06 },
       birch: { H: 12, R: 0.17, bole: 0.4, leader: 0.9, y0: 0.38, y1: 1.0, rx: 0.17, clumps: 16, cs: 0.07 },
     }[sp];
@@ -140,7 +162,7 @@ export class OroTreeKit extends SaguenayKit {
     if (v === 2 && !young) {
       if (sp === 'maple') { rx *= 0.78; y0 = 0.36; }
       if (sp === 'oak') { rx *= 1.18; y1 = 0.86; }
-      if (sp === 'beech') { bole = 0.1; y0 = 0.08; rx *= 1.1; }
+      if (sp === 'beech') { bole = 0.2; y0 = 0.25; rx *= 1.1; }   // #381 low-branched, but the crown clears your head
       if (sp === 'aspen') { rx *= 1.3; clumps += 4; y0 = 0.42; }
     }
     if (sp === 'birch' && v === 2 && !young) return this.birchStems(r);
@@ -219,77 +241,106 @@ export class OroTreeKit extends SaguenayKit {
     return out;
   }
 
-  /** Eastern white pine: a tall straight bole, level limbs in irregular tiers, flat blue-green pads, a windswept side. */
-  whitePine(v, { young = false } = {}) {
-    const r = rng(36400 + v * 31 + (young ? 500 : 0));
+  /**
+   * #381 The conifers, rebuilt on the old forest-kit pine (the director: "I liked our previous pine trees"): whorls of
+   * drooping branch-spray cards round a dark needle core, the character the woods had before #363, now in metres and
+   * shaped per species. Nothing hangs below about 2.2 m on a grown tree (the crown base sits high enough that even the
+   * shortest one, its sprays drooping, clears your head; tests/t381TreeClearance.test.js checks it).
+   *   whitePine  a tall bare bole, then 4-6 flat tiers of near-level sprays with sky between them, swept downwind
+   *              (v1 hard windswept, v2 an old pine: a crown only up top, broad and flat)
+   *   hemlock    a drooping cone: dense whorls of hanging sprays, widest low, the leader nodding over (v1 fuller,
+   *              v2 higher-crowned)
+   */
+  conifer(sp, v, { young = false } = {}) {
+    const r = rng((sp === 'whitePine' ? 38100 : 38200) + v * 31 + (young ? 500 : 0));
     const pick = (a, b) => a + r() * (b - a);
-    const H = young ? TREE_H['sapling:whitePine'] : 22, R = young ? 0.06 : 0.36;
-    const bark = [], leaf = [];
-    const wind = r() * TAU, sweep = v === 1 ? 0.65 : v === 2 ? 0.2 : 0.4;   // how much longer the limbs run downwind
-    const top = new THREE.Vector3(Math.cos(wind) * H * 0.03, H * (v === 2 ? 0.93 : 1), Math.sin(wind) * H * 0.03);
-    const mid = new THREE.Vector3(top.x * 0.3, H * 0.5, top.z * 0.3);
-    bark.push(limb(new THREE.Vector3(0, -0.3, 0), mid, R, R * 0.7, young ? 6 : 8), limb(mid, top, R * 0.7, R * 0.15, young ? 6 : 7));
-    if (!young) bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.7, 0), R * 1.5, R, 8));
-    const tiers = young ? 4 : v === 2 ? 5 : 7;
-    const y0 = young ? 0.15 : v === 2 ? 0.5 : 0.36;   // v2: an old pine, bare bole, a crown only up top
-    for (let k = 0; k < tiers; k++) {
-      const t = k / (tiers - 1), y = H * (y0 + (0.95 - y0) * t);
-      const reach = H * (young ? 0.26 : 0.2) * (1 - t * 0.6) * pick(0.8, 1.2);
-      const n = 2 + Math.floor(r() * 3);
-      for (let j = 0; j < n; j++) {
-        if (!young && r() < 0.18 && t < 0.8) continue;   // gaps: the sky shows through a white pine
-        const az = (j / n) * TAU + k * 2.1 + pick(-0.5, 0.5);
-        const L = reach * (1 + sweep * Math.cos(az - wind)) * pick(0.75, 1.15);
-        const base = new THREE.Vector3(top.x * (y / H), y, top.z * (y / H));
-        const end = base.clone().add(new THREE.Vector3(Math.cos(az) * L, L * pick(0.05, 0.25), Math.sin(az) * L));
-        bark.push(limb(base, end, R * 0.25, R * 0.08, 4));
-        // Pads: a flat layered mat at the limb's end and one halfway, stretched along the limb.
-        const pad = (p, s) => {
-          const g = clump(p, s, r, { detail: 0, squash: 0.32, stretch: [1.35, 0.95] });
-          g.translate(-p.x, -p.y, -p.z); g.rotateY(-az); g.translate(p.x, p.y, p.z);
-          leaf.push(g);
-        };
-        pad(end, Math.max(0.5, L * 0.42));
-        if (L > 2.2) pad(base.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.2, 0)), L * 0.3);
+    const pine = sp === 'whitePine';
+    const H = young ? TREE_H[`sapling:${sp}`] : TREE_H[`${sp}:${v}`];
+    const P = pine
+      ? { base: [0.46, 0.44, 0.6][v], r0: [0.2, 0.19, 0.24][v], shape: 0.8, tiers: [6, 5, 4][v], droop: 0.1, asym: [0.35, 0.75, 0.3][v], R: 0.36 }
+      : { base: [0.36, 0.4, 0.44][v], r0: [0.22, 0.25, 0.2][v], shape: 1.0, whorls: 13, droop: 0.32, asym: 0.12, R: 0.33 };
+    if (young) Object.assign(P, { base: 0.08, r0: pine ? 0.26 : 0.3, tiers: 4, whorls: 6, R: 0.05 });
+    const bark = [], spray = [], core = [];
+    const wind = r() * TAU;
+    const top = H * (pine && v === 2 && !young ? 0.94 : 1);
+    // Trunk: straight, tapering, a root flare; bare dead stubs on the bole below the crown.
+    const trunkTop = new THREE.Vector3(Math.cos(wind) * H * 0.012, top, Math.sin(wind) * H * 0.012);
+    const mid = new THREE.Vector3(trunkTop.x * 0.3, top * 0.5, trunkTop.z * 0.3);
+    bark.push(limb(new THREE.Vector3(0, -0.3, 0), mid, P.R, P.R * 0.7, young ? 6 : 8), limb(mid, trunkTop, P.R * 0.7, P.R * 0.12, young ? 6 : 7));
+    if (!young) {
+      bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.7, 0), P.R * 1.5, P.R, 8));
+      for (let i = 0; i < 5; i++) {
+        const y = H * pick(0.2, P.base * 0.95), az = r() * TAU, len = pick(0.4, 1.1);
+        const a = new THREE.Vector3(0, y, 0), b2 = a.clone().add(new THREE.Vector3(Math.cos(az) * len, -len * 0.25, Math.sin(az) * len));
+        bark.push(limb(a, b2, 0.05, 0.015, 4));
       }
     }
-    leaf.push(clump(top.clone().add(new THREE.Vector3(0, -H * 0.02, 0)), H * 0.05, r, { detail: 0, squash: 0.8 }));   // the leader tuft
-    return { bark_whitePine: bark, leaf_whitePine: leaf };
-  }
-
-  /** Eastern hemlock: a dense dark cone of drooping tiers, the leader nodding over. */
-  hemlock(v, { young = false } = {}) {
-    const r = rng(36500 + v * 29 + (young ? 500 : 0));
-    const pick = (a, b) => a + r() * (b - a);
-    const H = young ? TREE_H['sapling:hemlock'] : 16, R = young ? 0.05 : 0.33;
-    const bark = [limb(new THREE.Vector3(0, -0.3, 0), new THREE.Vector3(0, H * 0.9, 0), R, R * 0.2, young ? 6 : 8)];
-    if (!young) bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.6, 0), R * 1.5, R, 8));
-    const leaf = [];
-    const base = young ? 0.05 : v === 2 ? 0.3 : 0.12, tiers = young ? 4 : 8;
-    const width = (v === 1 ? 0.34 : 0.28) * H;
-    for (let k = 0; k < tiers; k++) {
-      const t = k / tiers, y = H * (base + (0.93 - base) * t);
-      const rad = width * Math.pow(1 - t, 0.9) + 0.25, th = H * (1 - base) / tiers * 1.7;
-      const c = new THREE.ConeGeometry(rad, th, 8, 1, false);
-      // Ragged, drooping rim: each rim vertex pushed in or out and down a little (shared seams kept closed).
-      const p = c.attributes.position, seen = new Map();
-      for (let i = 0; i < p.count; i++) {
-        if (p.getY(i) > th / 2 - 1e-3) continue;
-        const key = `${p.getX(i).toFixed(3)},${p.getZ(i).toFixed(3)},${p.getY(i).toFixed(3)}`;
-        if (!seen.has(key)) seen.set(key, [pick(0.78, 1.15), pick(0, 0.3) * th]);
-        const [k2, d] = seen.get(key);
-        p.setXYZ(i, p.getX(i) * k2, p.getY(i) - d, p.getZ(i) * k2);
+    const axis = (y) => trunkTop.clone().multiplyScalar(y / top);
+    // One spray: a card along the branch, drooping toward the tip and cupped up at the sides, plus a smaller
+    // vertical fin across it so it has body from the side.
+    const card = (at, az, L, droop, fin = true) => {
+      const w = Math.max(0.3, L * pick(0.7, 0.9));
+      const mk = (vertical) => {
+        const g = new THREE.PlaneGeometry(L, vertical ? w * 0.5 : w, 2, 1);
+        g.translate(L / 2, 0, 0);
+        if (!vertical) g.rotateX(-Math.PI / 2);
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const u = p.getX(i) / L, side = vertical ? 0 : p.getZ(i), lift = vertical ? p.getY(i) : 0;
+          p.setXYZ(i, p.getX(i), lift * (1 - 0.6 * u) + L * (0.05 * u - droop * u * u) + Math.abs(side) * 0.16, side * (1 - 0.65 * u));
+        }
+        g.computeVertexNormals();
+        g.rotateY(-az); g.translate(at.x, at.y, at.z);
+        return g;
+      };
+      spray.push(mk(false)); if (fin) spray.push(mk(true));
+    };
+    // A branch: the main spray and two side sprays forking off it, so the layer is a mat of twigs, not sticks.
+    const branch = (y, az, L, droop) => {
+      const at = axis(y);
+      card(at, az, L, droop);
+      for (const sgn of [-1, 1]) {
+        if (r() < 0.25) continue;
+        const f = pick(0.35, 0.55), Ls = L * pick(0.45, 0.65);
+        const fork = at.clone().add(new THREE.Vector3(Math.cos(az) * L * f, L * (0.05 * f - droop * f * f) - 0.02, Math.sin(az) * L * f));
+        card(fork, az + sgn * pick(0.55, 0.9), Ls, droop * 1.1, false);
       }
-      c.translate(pick(-0.15, 0.15), y + th * 0.3, pick(-0.15, 0.15));
-      c.computeVertexNormals();
-      boxUV(c, 1);
-      leaf.push(c);
+    };
+    const y0 = H * P.base, y1 = top * 0.97;
+    if (pine) {
+      // Flat tiers: each a whorl of near-level branches in two close layers, the tiers apart so the sky shows.
+      for (let k = 0; k < P.tiers; k++) {
+        const t = k / (P.tiers - 1), y = y0 + (y1 - y0) * Math.pow(t, 0.9) + pick(-0.3, 0.3);
+        const R = H * P.r0 * Math.pow(1 - t * 0.82, P.shape) + 0.4;
+        const per = 5 + Math.floor(r() * 3), az0 = k * 2.39996 + r();
+        for (const dy of young ? [0] : [0, 0.45]) for (let j = 0; j < per; j++) {
+          if (r() < 0.16 && t < 0.85) continue;   // gaps in the layer
+          const az = az0 + (j / per) * TAU + pick(-0.35, 0.35) + dy;
+          const L = R * (1 + P.asym * Math.cos(az - wind)) * pick(0.75, 1.15) * (dy ? 0.8 : 1);
+          branch(y + dy, az, Math.max(0.4, L), P.droop * pick(0.6, 1.4));
+        }
+      }
+    } else {
+      // A drooping cone: close whorls, longest low, the sprays hanging.
+      for (let k = 0; k < P.whorls; k++) {
+        const t = k / (P.whorls - 1), y = y0 + (y1 - y0) * t + pick(-0.15, 0.15);
+        const R = H * P.r0 * Math.pow(1 - t * 0.92, P.shape) + 0.3;
+        const per = 6 + Math.round(pick(-1, 1)), az0 = k * 2.39996 + r();
+        for (let j = 0; j < per; j++) {
+          const az = az0 + (j / per) * TAU + pick(-0.35, 0.35);
+          const L = R * (1 + P.asym * Math.cos(az - wind)) * pick(0.8, 1.15);
+          branch(y, az, Math.max(0.35, L), P.droop * pick(0.8, 1.2) * (1 - 0.3 * t));
+        }
+      }
     }
-    // The nodding leader: a thin cone bent over at the top (hemlock's signature).
-    const tip = new THREE.ConeGeometry(0.2, H * 0.06, 5, 1, false);
-    tip.translate(0, H * 0.03, 0); tip.rotateZ(-1.0); tip.translate(0, H * 0.97, 0); boxUV(tip, 1);
-    leaf.push(tip);
-    return { bark_hemlock: bark, leaf_hemlock: leaf };
+    // The dark core: no daylight straight through the middle of the crown.
+    const ch = (y1 - y0) * 0.85, cone = new THREE.ConeGeometry(H * P.r0 * (pine ? 0.3 : 0.42), ch, 6, 1, true);
+    cone.translate(0, y0 + ch / 2 + (pine ? 0.5 : 0.2), 0); boxUV(cone, 1); core.push(cone);
+    // The top: white pine's leader tuft, hemlock's leader nodding over.
+    const tip = new THREE.ConeGeometry(pine ? 0.35 : 0.22, H * (pine ? 0.05 : 0.07), 5, 1, false);
+    tip.translate(0, H * 0.03, 0); if (!pine) tip.rotateZ(-1.0); tip.translate(trunkTop.x, top - H * 0.02, trunkTop.z); boxUV(tip, 1);
+    core.push(tip);
+    return { [`bark_${sp}`]: bark, [`spray_${sp}`]: spray, [`leaf_${sp}`]: core };
   }
 
   /** Eastern white cedar: a narrow column of fans on a flared, often leaning or forked trunk. */
@@ -308,13 +359,14 @@ export class OroTreeKit extends SaguenayKit {
     if (!young && v === 2) {   // v2: a second stem forked low, a double column
       const az = leanDir + Math.PI, f = at(0.25), tip = f.clone().add(new THREE.Vector3(Math.cos(az) * 1.2, H * 0.6, Math.sin(az) * 1.2));
       bark.push(limb(f, tip, R * 0.55, R * 0.15, 6));
-      for (let k = 0; k < 4; k++) leaf.push(clump(f.clone().lerp(tip, 0.25 + k * 0.22), H * (0.12 - k * 0.02), r, { squash: 1.2, detail: 0 }));
+      for (let k = 0; k < 4; k++) leaf.push(clump(f.clone().lerp(tip, 0.5 + k * 0.16), H * (0.12 - k * 0.02), r, { squash: 1.2, detail: 0 }));
     }
     // The column: overlapping fan masses, widest a third of the way up, narrowing to a blunt point, a few poking
     // out of the outline so it reads as a ragged column, not a stack of balls.
-    const n = young ? 5 : 12;
+    // #381 (director): the grown column starts half way up the bole, so no fan skirt hangs at walking height.
+    const n = young ? 5 : 11, y0 = young ? 0.12 : 0.5;
     for (let k = 0; k < n; k++) {
-      const t = k / (n - 1), y = (young ? 0.12 : 0.18) + (0.97 - (young ? 0.12 : 0.18)) * t;
+      const t = k / (n - 1), y = y0 + (0.97 - y0) * t;
       const wide = t < 0.3 ? 0.11 + 0.03 * (t / 0.3) : 0.14 * (1 - (t - 0.3) / 0.7) + 0.035;
       const s = H * wide * pick(0.85, 1.1), az = r() * TAU, off = H * 0.035 * pick(0.3, 1);
       const p = at(y).add(new THREE.Vector3(Math.cos(az) * off, 0, Math.sin(az) * off));

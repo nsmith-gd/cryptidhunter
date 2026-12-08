@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
-import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, pickSpecies } from '../art/oroTreeKit.js';
+import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
-import { layOroRocks } from './oroRocks.js';
+import { layOroRocks, trailHalfWidth } from './oroRocks.js';
 import { buildTrailSigns } from './trailSigns.js';
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
@@ -15,6 +15,8 @@ import { pathDirtTexture } from '../art/oroTerrainTex.js';   // #372
 import { tentTexture, benchTexture, pyramidGeometry } from '../art/oroCampTex.js';   // #374
 import { oroWoodEndTexture } from '../art/oroTreeTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
+import { wander, PolyIndex } from './wander.js';
+import { pointAtArc } from '../clues/leadSigns.js';   // #383
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, tickWater } from './oroWater.js';   // #365
 
@@ -66,24 +68,15 @@ const MARK_SPOTS = [ORO_MARKS.fork.boulder, ORO_MARKS.fork.snag, ORO_MARKS.junct
 export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
 // #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite; one fork
 // at the junction north of the ridge runs east to the lake shore.
-const TRAIL = [L.car, { x: -28, z: 256 }, { x: -60, z: 208 }, { x: -104, z: 172 }, L.lowerCamp,
+const TRAIL_KEYS = [L.car, { x: -28, z: 256 }, { x: -60, z: 208 }, { x: -104, z: 172 }, L.lowerCamp,
   { x: -88, z: 128 }, { x: -66, z: 100 }, { x: -45, z: 77 }, { x: -34, z: 40 }, L.forkJunction,
   { x: 8, z: -50 }, { x: 40, z: -110 }, { x: 62, z: -170 }, L.upperCamp];
-const FORK = [L.forkJunction, { x: 40, z: 6 }, { x: 100, z: 16 }, { x: 150, z: 18 }, L.shore];
-export const ORO_TRAILS = [TRAIL, FORK];
+const FORK_KEYS = [L.forkJunction, { x: 40, z: 6 }, { x: 100, z: 16 }, { x: 150, z: 18 }, L.shore];
+// #379 The waypoints above stay fixed (stops, the fork, the cliff gap); the trails themselves wander between them,
+// laid below once the ground is known (wander.js): filled in place, so everything holding ORO_TRAILS sees them.
+export const ORO_TRAILS = [];
 const TRAILS = ORO_TRAILS;
 const onTrail = (x, z, w) => TRAILS.some((t) => distToPolyline(x, z, t) < w);
-/** #383 The nearest trail point: signed distance across the trail (negative on its left) and the trail's direction there. */
-function trailNearest(x, z) {
-  let best = { d: Infinity, lat: 99, dx: 1, dz: 0 };
-  for (const pts of TRAILS) for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1], abx = b.x - a.x, abz = b.z - a.z, L2 = abx * abx + abz * abz || 1;
-    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / L2)), px = a.x + abx * t, pz = a.z + abz * t;
-    const d = Math.hypot(x - px, z - pz);
-    if (d < best.d) { const l = Math.sqrt(L2), cr = (abx * (z - a.z) - abz * (x - a.x)) / l; best = { d, lat: cr < 0 ? -d : d, dx: abx / l, dz: abz / l }; }
-  }
-  return best;
-}
 // #337 The rocky bank: the first off-trail climb north of the lower campsite, a 5.5 m step of bare rock (slope 0.5, over
 // the injury threshold) up to a little shelf, so there is one known place to rush down and turn an ankle.
 export const ORO_BANK = { x: -120, foot: 131, top: 120, shelf: 114, back: 100, rise: 5.5, half: 10, edge: 6 };   // #346 moved with the camp
@@ -96,8 +89,8 @@ function bankHeight(x, z) {
 }
 /** #347 Ground steeper than this is bare rock (painted grey, and it takes no prints). */
 export const ORO_ROCK_SLOPE = 0.45;
-/** #362 The worn tread: this far either side of a trail's line the ground is trail dirt (then edging stones and a verge, drawn only). */
-export const ORO_TREAD = 2.2;
+/** #362 The worn tread: the ground is trail dirt out to here (then edging stones and a verge, drawn only). */
+export const ORO_TREAD = 0.25;   // #379 the bare tread runs this far past the trail's half width (was a flat 2.2 m band)
 const onBank = (x, z) => Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 2 && z < ORO_BANK.foot + 2 && z > ORO_BANK.back - 2;
 // #350 The lake overlook: open rocks just north of the shore fork, looking east-south-east over the lake; marshy pools
 // and reeds at the shore below it.
@@ -167,7 +160,6 @@ export const ORO_GAME_PATHS = [
   { name: 'west ridge path', pts: [{ x: -188, z: -234 }, { x: -207, z: -212 }, { x: -200, z: -180 }, { x: -192, z: -130 }, { x: -188, z: -90 },
     { x: -190, z: -40 }, { x: -188, z: 10 }, { x: -186, z: 55 }, { x: -176, z: 80 }] },
 ];
-export const ORO_GAME = new GamePaths(ORO_GAME_PATHS);
 // #352 Boulder steps on the paths (loop arc, height): a low rock across the line you hop (Space) or, the taller ones,
 // scramble (#351). The Gouger hops them (left out of its nav grid).
 export const ORO_PATH_STEPS = [[60, 0.8], [215, 1.4], [470, 0.8], [700, 1.4], [905, 0.8], [1150, 0.9]];
@@ -183,6 +175,10 @@ export function cliffSegments() {
   return out;
 }
 const SEGS = cliffSegments();
+function segCross(a, b, c, d) {   // do segments ab and cd cross?
+  const o = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x));
+  return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
+}
 /** #346/#359 Each stretch of a ledge's face: centre, length along it, angle, the ground at its foot (lo) and its top (hi),
  *  and its solid colliders (two per stretch, so a slanted one's AABBs stay thin) covering the face, tops at the ledge's
  *  top. foot + h is the top; sides { nx, nz } points onto the high side. */
@@ -289,6 +285,17 @@ export function oroWaterAt(x, z) {
 // #365 Bass Creek's bed: always downhill, cut into the ground, reaching the lake in a little delta.
 setupCreek(STREAM, rawHeight);
 
+// #379 Natural routes: the trail and the Gouger's game paths wander between their waypoints (side to side at a few
+// scales, switchbacks on the steep legs), never through a cliff face or into the lake. Seeds fixed: the same map each run.
+const routeOk = (a, b) => !SEGS.some((c) => segCross(a, b, c.a, c.b)) && lakeSD(b.x, b.z) > 1.5;
+ORO_TRAILS.push(
+  wander(TRAIL_KEYS, { seed: 3791, amp: 9, heightAt: oroHeight, ok: routeOk }),
+  wander(FORK_KEYS, { seed: 3792, amp: 9, heightAt: oroHeight, ok: (a, b) => routeOk(a, b) || Math.hypot(b.x - L.shore.x, b.z - L.shore.z) < 6 }),
+);
+ORO_GAME_PATHS.forEach((p, i) => { p.keys = p.pts; p.pts = wander(p.pts, { seed: 3795 + i, amp: 5, step: 2, heightAt: oroHeight, ok: routeOk, switchback: 0.14 }); });
+export const ORO_GAME = new GamePaths(ORO_GAME_PATHS);
+const TRAIL_IDX = ORO_TRAILS.map((t) => new PolyIndex(t, 12));
+
 export function buildOroMedonteMap(scene) {
   const H = ORO.half;
   const colliders = [], climbables = [], unclimbable = [];   // #351 scramble rocks / the cliff bands that refuse
@@ -365,10 +372,13 @@ export function buildOroMedonteMap(scene) {
     // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
     const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
     const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
-    // #383 the nearest trail: signed metres across it (left negative) and its direction, so the shader can draw a worn
-    // line that wanders inside the corridor, with roots laid across it. The corridor itself (ORO_TREAD) is unchanged.
-    const tn = trailNearest(x, z), td = Math.abs(tn.lat), tread = td < ORO_TREAD;
-    trailD[i] = Math.max(-5, Math.min(5, tn.lat)); trailDir.set([tn.dx, tn.dz], i * 2);
+    // #362 metres outside the tread's edge (the edging and verge); #379 the tread is the trail's own varying width
+    let te = Infinity;
+    let tdir = null;
+    TRAIL_IDX.forEach((ix, ti) => { const q = ix.nearest(x, z, 1); if (q.d < 12) { const e = q.d - (trailHalfWidth(ti, q.s) + ORO_TREAD); if (e < te) { te = e; tdir = pointAtArc(TRAILS[ti], q.s); } } });
+    const tread = te < 0;
+    trailD[i] = Math.max(-3, Math.min(4, te));
+    if (tdir) trailDir.set([tdir.dx, tdir.dz], i * 2);   // #383 which way the trail runs here: roots lie across it
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
@@ -481,8 +491,10 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     kit.add(key, x, y, z, rng2() * 6.28, [s * rnd2(0.88, 1.12), s, s * rnd2(0.88, 1.12)], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
       new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
     zoneCount[zone]++;
+    crownR = (CROWN_COLLIDER[sp] ?? 0) * s;   // #381 a low crown (cedar) gets a collider round it
     return h;
   };
+  let crownR = 0;
   const rnd = (a, b) => a + rng() * (b - a);
   const burn = (n) => { for (let i = 0; i < n; i++) rng(); };   // the draws the old pine and snag placement made: same layout as before
   let trees = 0;
@@ -492,8 +504,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     if (clear(x, z)) continue;
     const y = heightAt(x, z); rnd(9, 19); const r = rnd(0.22, 0.5);
     burn(rng() < 0.18 ? 2 : 8);
-    const h = plant(x, z, y, r);
-    solid(x - r, z - r, x + r, z + r, y + h);
+    crownR = 0;
+    const h = plant(x, z, y, r), cr = Math.max(r, crownR);
+    solid(x - cr, z - cr, x + cr, z + cr, y + h);
     trees++;
   }
   // #350 dense trees close behind the trail's rock walls
@@ -501,8 +514,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     if (clear(x, z)) continue;
     const y = heightAt(x, z); rnd(10, 18); const r = rnd(0.25, 0.45);
     burn(rng() < 0.35 ? 2 : 4);
-    const h = plant(x, z, y, r);
-    solid(x - r, z - r, x + r, z + r, y + h);
+    crownR = 0;
+    const h = plant(x, z, y, r), cr = Math.max(r, crownR);
+    solid(x - cr, z - cr, x + cr, z + cr, y + h);
     trees++;
   }
   // Saplings of the zone's species in the understory (where the young pines were).
@@ -512,7 +526,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     const y = heightAt(x, z);
     burn(3);
     const sp = pickSpecies(zoneAt(x, z), rng2());
-    kit.add(`sapling:${sp}`, x, y, z, rng2() * 6.28, rnd2(0.6, 1.4));
+    kit.add(`sapling:${sp}`, x, y, z, rng2() * 6.28, rnd2(SAPLING_H[0], SAPLING_H[1]) / TREE_H[`sapling:${sp}`]);   // #381 short: you see over them
     n++;
   }
   // Fallen logs and stumps on the woods floor, off the trail and the game paths; each is solid (a log is low enough to hop).
@@ -840,7 +854,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
     gamePaths: ORO_GAME, pathSteps,   // #352
-    leadSigns: { cryptid: 'gouger', trail: TRAIL, gamePaths: ORO_GAME, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
+    leadSigns: { cryptid: 'gouger', trail: ORO_TRAILS[0], gamePaths: ORO_GAME, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), colorGrade: true } },

@@ -56,7 +56,7 @@ export class PhotoCamera {
 
     addEventListener('mousedown', (e) => {
       if (!input.locked) return;
-      if (e.button === 2) { if (this.held === false) this.onStowed?.(); else this.wantRaised = true; }   // #355 put away: press 1
+      if (e.button === 2) { if (this.held === false) this.onStowed?.(); else this.wantRaised = true; }   // #355 put away: press 2 (#376)
       if (e.button === 0) this.snap();
     });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.wantRaised = false; });
