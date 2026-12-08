@@ -121,10 +121,24 @@ export function setupCreek(poly, groundAt, { fords = [] } = {}) {
   }
   // into the delta: ease back to the old depth over the last 20 m so the fan meets the lake as before
   for (let i = 0; i < pts.length; i++) { const k = Math.max(0, Math.min(1, (pts[i].s - (mouthS - 20)) / 20)); depth[i] += (WATER.creekDepth - depth[i]) * k; }
-  C = { pts, bed, depth, wide, len: s, box: [x0 - 16, z0 - 16, x1 + 16, z1 + 16], mouthS, pools, fords: fordS };
+  C = { pts, bed, depth, wide, len: s, box: [x0 - 16, z0 - 16, x1 + 16, z1 + 16], mouthS, pools, fords: fordS, cove };
   return C;
 }
 export const creekInfo = () => C;
+export const restoreCreek = (c) => { C = c; cove = c.cove; };   // tests try a made-up creek, then put the real one back
+/** #385 The creek's mouth: where it meets the lake and the way it flows out (unit dx, dz). */
+export function creekMouth() {
+  const P = C.pts; let i = P.findIndex((p) => lakeSD(p.x, p.z) < 0); if (i < 2) i = P.length - 1;   // the shoreline crossing
+  const a = P[Math.max(0, i - 6)], b = P[i], L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: b.x, z: b.z, dx: (b.x - a.x) / L, dz: (b.z - a.z) / L, s: b.s };
+}
+/** #385 Inside the gravel fan the creek spreads into the lake: 0..1 (1 near the mouth's line, 0 outside). */
+export function mouthFan(x, z) {
+  const m = creekMouth(), rx = x - m.x, rz = z - m.z, along = rx * m.dx + rz * m.dz, lat = Math.abs(-rx * m.dz + rz * m.dx);
+  if (along < -4 || along > 20) return 0;
+  const half = 2.5 + Math.max(0, along) * 0.4;
+  return lat > half ? 0 : (1 - lat / half) * (along > 12 ? 1 - (along - 12) / 8 : 1);
+}
 
 /** Nearest point on the creek: { d (m), s (m along), side (+/-), bed, surface, i } or null if far off. */
 export function creekAt(x, z) {
@@ -263,10 +277,13 @@ export function buildLakeMesh(groundAt) {
 
 /** Bass Creek's surface: a strip along the bed at the water line, flowing downhill, with riffles where it drops. */
 export function buildCreekMesh() {
-  const P = C.pts, n = P.length, pos = [], uv = [], riff = [], idx = [];
+  // #385 past the shoreline the creek's water runs on at the lake's level as a tongue of current that narrows to
+  // nothing ~7 m out, so it never ends in a hard edge (or dips under the lake).
+  const mouthAt = creekMouth().s, P = C.pts.filter((p) => p.s <= mouthAt + 7), n = P.length, TONGUE = Math.max(1, P[n - 1].s - mouthAt), pos = [], uv = [], riff = [], idx = [];
   for (let i = 0; i < n; i++) {
     const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / L, dz = (b.z - a.z) / L;
-    const surf = C.bed[i] + WATER.creekDepth, hw = creekWaterHalf(P[i].s);
+    const past = P[i].s - mouthAt, surf = past > 0 ? WATER.lakeLevel : C.bed[i] + WATER.creekDepth;
+    const hw = creekWaterHalf(P[i].s) * (past > 0 ? Math.max(0, 1 - past / TONGUE) ** 0.8 : 1);
     const drop = (C.bed[Math.max(0, i - 2)] - C.bed[Math.min(n - 1, i + 2)]) / 8;   // grade along the bed
     for (const sd of [-1, 0, 1]) { pos.push(P[i].x - dz * hw * sd, surf + 0.01, P[i].z + dx * hw * sd); uv.push(P[i].s, sd * hw); riff.push(riffleAt(P[i].s, drop)); }
     if (i < n - 1) { const k = i * 3; idx.push(k, k + 1, k + 3, k + 1, k + 4, k + 3, k + 1, k + 2, k + 4, k + 2, k + 5, k + 4); }   // facing up
@@ -375,13 +392,13 @@ export function splashTexture(f = 0) {
  */
 export function buildCreekFoam(rand) {
   const g = new THREE.Group(); g.name = 'creek-foam';
-  const P = C.pts, flat = [], cards = [], dummy = new THREE.Object3D();
+  const P = C.pts, flat = [], cards = [], dummy = new THREE.Object3D(), mouthAt = creekMouth().s;
   const along = (i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / L, (b.z - a.z) / L]; };
   for (let i = 1; i < P.length - 1; i++) {
-    const s = P[i].s, drop = (C.bed[i - 1] - C.bed[i]), rf = riffleAt(s, drop), mouthK = Math.exp(-(((s - C.mouthS) / 3.5) ** 2));
+    const s = P[i].s, drop = (C.bed[i - 1] - C.bed[i]), rf = riffleAt(s, drop), mouthK = Math.exp(-(((s - mouthAt) / 3.5) ** 2));
     const k = Math.max(rf, mouthK * 0.9);
     if (k < 0.25) continue;
-    const [dx, dz] = along(i), hb = creekHalfBed(s), surf = s >= C.mouthS - 2 ? WATER.lakeLevel : C.bed[i] + WATER.creekDepth;
+    const [dx, dz] = along(i), hb = creekHalfBed(s), surf = lakeSD(P[i].x, P[i].z) < 0 ? WATER.lakeLevel : C.bed[i] + WATER.creekDepth;
     for (let n = 0, m = Math.round(k * (mouthK > 0.3 ? 5 : 3)); n < m; n++) {
       const off = (rand() * 2 - 1) * hb * 0.9, x = P[i].x - dz * off + dx * (rand() - 0.5), z = P[i].z + dx * off + dz * (rand() - 0.5);
       flat.push({ x, y: surf + 0.012 + rand() * 0.006, z, ang: Math.atan2(dz, dx), len: 0.5 + rand() * 0.9 * k, wid: 0.25 + rand() * 0.35 });
@@ -391,6 +408,15 @@ export function buildCreekFoam(rand) {
       cards.push({ x, y: surf - 0.03, z, ang: Math.atan2(dz, dx) + Math.PI / 2 + (rand() - 0.5) * 0.6, h: 0.14 + rand() * 0.14 });
     }
   }
+  // #385 The current seam: from the mouth two pale lines of drift run out into the lake, spreading and thinning until
+  // the still water takes over (20 m), with a little chop between them near the mouth.
+  { const m = creekMouth();
+    for (let d = 0; d < 20; d += 0.5) for (const side of [-1, 1]) {
+      if (rand() > Math.pow(1 - d / 20, 1.3)) continue;
+      const lat = side * (1.6 + d * 0.3) + (rand() - 0.5) * 0.4, x = m.x + m.dx * d - m.dz * lat, z = m.z + m.dz * d + m.dx * lat;
+      flat.push({ x, y: WATER.lakeLevel + 0.012, z, ang: Math.atan2(m.dz, m.dx) + side * 0.15, len: 1.3 + rand() * 0.8, wid: 0.24 * (1 - d / 28) + rand() * 0.08 });
+      if (d < 7 && rand() < 0.5) { const l2 = (rand() - 0.5) * 2 * (1.4 + d * 0.25); flat.push({ x: m.x + m.dx * d - m.dz * l2, y: WATER.lakeLevel + 0.014, z: m.z + m.dz * d + m.dx * l2, ang: Math.atan2(m.dz, m.dx), len: 0.4 + rand() * 0.4, wid: 0.2 + rand() * 0.2 }); }
+    } }
   const frames = (make) => [make(0), make(1)];
   const mk = (tex, geo, list, place) => {
     const mat = new THREE.MeshBasicMaterial({ map: tex[0], alphaTest: 0.5, side: THREE.DoubleSide, fog: true, toneMapped: true, color: 0xd8d8d0 });

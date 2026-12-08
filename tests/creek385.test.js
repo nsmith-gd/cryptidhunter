@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oroHeight, oroWaterAt, ORO_TRAILS, ORO_GAME } from '../src/maps/oroMedonte.js';
-import { WATER, creekInfo, creekAt, creekDepthAt, creekWaterHalf, setupCreek } from '../src/maps/oroWater.js';
+import { WATER, creekInfo, creekAt, creekDepthAt, creekWaterHalf, setupCreek, restoreCreek } from '../src/maps/oroWater.js';
 
 test('#385 depth profile: riffles shallow, pools knee-deep at the bends, varied in between', () => {
   const C = creekInfo();
@@ -57,10 +57,11 @@ test('#385 no pool where a trail or game path crosses; a ford stays shallow', ()
   // a creek with a ford on its bend: the pool moves off it and the ford stays shallow
   const ground = (x, z) => 20 - z * 0.02;
   const poly = [{ x: 0, z: 0 }, { x: 0, z: 100 }, { x: 40, z: 180 }, { x: 40, z: 300 }];
-  const c = setupCreek(poly, ground, { fords: [{ x: 0, z: 100 }] });
+  const real = creekInfo(), c = setupCreek(poly, ground, { fords: [{ x: 0, z: 100 }] });
   const f = c.fords[0];
   assert.ok(c.pools.every((p) => Math.abs(p - f) >= WATER.poolReach + WATER.fordReach - 2), `pools ${c.pools} vs ford ${f}`);
   for (let s = f - 4; s <= f + 4; s += 1) assert.ok(creekDepthAt(s) <= WATER.fordDepth + 0.01, `ford depth ${creekDepthAt(s).toFixed(2)} at ${s}`);
+  restoreCreek(real);
 });
 
 test('#385 step 2: foam lies on the water at the riffles and the mouth, splash cards stand off the riffle stones', async () => {
@@ -85,4 +86,23 @@ test('the creek shader only reads what it declares (the lake depth "dep" stays i
   const src = (await import('node:fs')).readFileSync(new URL('../src/maps/oroWater.js', import.meta.url), 'utf8');
   const creek = src.slice(src.indexOf('export function buildCreekMesh'), src.indexOf('export function creekWaterHalf'));
   assert.ok(!/\bdep\b/.test(creek), 'the creek shader uses dep, which only the lake shader defines (the creek would not compile)');
+});
+
+test('#385 step 3: the mouth: a gravel fan spreading into the lake, and water all the way across where creek meets lake', async () => {
+  const { creekMouth, mouthFan } = await import('../src/maps/oroWater.js');
+  const m = creekMouth(), C = creekInfo();
+  assert.ok(mouthFan(m.x + m.dx * 6, m.z + m.dz * 6) > 0.5, 'the fan runs out from the mouth');
+  assert.ok(mouthFan(m.x + m.dx * 30, m.z + m.dz * 30) === 0, 'and fades out in the lake');
+  // no dry gap across the water where the creek runs into the lake (from 12 m above the mouth to 6 m out)
+  for (let d = -12; d <= 6; d += 0.5) {
+    for (const l of [-0.5, 0, 0.5]) {   // the channel (the delta's sand bars stand out of the water either side, by design)
+      const x = m.x + m.dx * d - m.dz * l, z = m.z + m.dz * d + m.dx * l;
+      assert.ok(oroWaterAt(x, z), `dry gap at ${d} m from the mouth, ${l.toFixed(1)} m across`);
+    }
+  }
+  // the creek's water runs on past the shoreline at the lake's level and narrows to nothing: no hard end, never under the lake
+  const { buildCreekMesh } = await import('../src/maps/oroWater.js');
+  const p = buildCreekMesh().geometry.attributes.position, k = p.count - 3;
+  assert.ok(Math.hypot(p.getX(k) - p.getX(k + 2), p.getZ(k) - p.getZ(k + 2)) < 0.05, 'the tongue ends in a point');
+  for (let j = k - 3; j < p.count; j++) assert.ok(Math.abs(p.getY(j) - WATER.lakeLevel - 0.01) < 1e-3, 'the tongue lies on the lake');
 });

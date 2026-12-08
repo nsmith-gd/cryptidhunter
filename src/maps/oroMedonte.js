@@ -18,7 +18,7 @@ import { pixelMaterial } from '../art/pixelTex.js';
 import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, tickWater } from './oroWater.js';   // #365
+import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -391,7 +391,7 @@ export function buildOroMedonteMap(scene) {
     const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
     const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
     // #386 the lake bed by depth: sand in the shallows, gravel from 0.9 m, soft dark silt past 2.4 m
-    const bedD = atLake && lakeSD(x, z) < 0 ? WX.lakeLevel - y : -1, bed = bedD > 2.4 ? 'silt' : bedD > 0.9 ? 'gravel' : null;
+    const bedD = atLake && lakeSD(x, z) < 0 ? WX.lakeLevel - y : -1, bed = bedD > 0 && mouthFan(x, z) > 0.15 ? 'gravel' : bedD > 2.4 ? 'silt' : bedD > 0.9 ? 'gravel' : null;   // #385 the creek's gravel fan
     // #362 metres outside the tread's edge (the edging and verge); #379 the tread is the trail's own varying width
     let te = Infinity;
     let tdir = null;
@@ -698,6 +698,14 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       const p = bed(2 + lr() * 22);
       if (deep(p.x, p.z) < 0.5) continue;
       kit.add(`boulder:${Math.floor(lr() * 2)}`, p.x, heightAt(p.x, p.z) - 0.3, p.z, lr() * 6.283, 0.5 + lr() * 0.5); n++;
+    }
+    { // #385 the creek's gravel fan: pebbles and cobbles spread out from the mouth, thinning into the lake
+      const m = creekMouth();
+      for (let i = 0, n = 0; i < 300 && n < 36; i++) {
+        const d = lr() * 16, lat = (lr() - 0.5) * 2 * (2.2 + d * 0.38), x = m.x + m.dx * d - m.dz * lat, z = m.z + m.dz * d + m.dx * lat;
+        if (mouthFan(x, z) < 0.15 || deep(x, z) < 0.03 || lr() < d / 20) continue;
+        kit.add(`cobble:${Math.floor(lr() * 3)}`, x, heightAt(x, z) - 0.05, z, lr() * 6.283, 0.35 + lr() * 0.5); n++;
+      }
     }
     for (let i = 0, n = 0; i < 400 && n < 26; i++) {   // the shallows: patches of river stones, cobbles and dark mussel shells
       const p = bed(0.6 + lr() * 4);
