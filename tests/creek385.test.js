@@ -62,3 +62,27 @@ test('#385 no pool where a trail or game path crosses; a ford stays shallow', ()
   assert.ok(c.pools.every((p) => Math.abs(p - f) >= WATER.poolReach + WATER.fordReach - 2), `pools ${c.pools} vs ford ${f}`);
   for (let s = f - 4; s <= f + 4; s += 1) assert.ok(creekDepthAt(s) <= WATER.fordDepth + 0.01, `ford depth ${creekDepthAt(s).toFixed(2)} at ${s}`);
 });
+
+test('#385 step 2: foam lies on the water at the riffles and the mouth, splash cards stand off the riffle stones', async () => {
+  const { buildCreekFoam, creekInfo, WATER } = await import('../src/maps/oroWater.js');
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ data: new Uint8ClampedArray(4 * 64 * 64) })), set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => ctx }) };   // a canvas stand-in
+  const g = buildCreekFoam(() => 0.5);
+  assert.ok(g.userData.count.foam > 40, `foam patches ${g.userData.count.foam}`);
+  assert.ok(g.userData.count.splash > 5, `splash cards ${g.userData.count.splash}`);
+  // every foam patch floats just on the water line where it is (creek or lake), never in the air or under the bed
+  const C = creekInfo(), im = g.children[0], m = new (await import('three')).Matrix4();
+  for (let k = 0; k < im.count; k++) {
+    im.getMatrixAt(k, m); const x = m.elements[12], y = m.elements[13], z = m.elements[14];
+    const w = oroWaterAt(x, z);
+    if (!w) continue;   // a patch's centre can sit on the bank's wet edge
+    assert.ok(Math.abs(y - w.surface) < 0.05, `foam at (${x.toFixed(1)}, ${z.toFixed(1)}) ${y.toFixed(2)} vs water ${w.surface.toFixed(2)}`);
+  }
+  assert.ok(C.mouthS > 0 && WATER.riffles.length >= 3);
+});
+
+test('the creek shader only reads what it declares (the lake depth "dep" stays in the lake shader)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/maps/oroWater.js', import.meta.url), 'utf8');
+  const creek = src.slice(src.indexOf('export function buildCreekMesh'), src.indexOf('export function creekWaterHalf'));
+  assert.ok(!/\bdep\b/.test(creek), 'the creek shader uses dep, which only the lake shader defines (the creek would not compile)');
+});
