@@ -102,7 +102,7 @@ export class Viewmodel {
     const tc = this.trailCam = new THREE.Group();
     tc.name = 'viewmodel-trailcam';
     tc.add(buildTrailCam(M));
-    tc.visible = false;
+    tc.scale.setScalar(1e-4);   // #355 always drawn (tiny until you place one), so its shaders are built at load, not on the first deploy
     camera.add(tc);
     if (trailCams) {
       const place = trailCams.place.bind(trailCams);
@@ -168,10 +168,11 @@ export class Viewmodel {
     this.lens.material = on ? this.M.lensOn : this.M.lensOff;
     this.rightThumb.position.y = -0.005 * Math.sin(this.click * Math.PI);   // thumb presses the switch
     this.bounce.intensity = on ? 0.55 : 0;
-    const r = this.rightRest;
-    this.right.position.set(r.x + bobX - this.sway.x + shakeX, r.y + breathe - bobY + shakeY, r.z);
-    this.right.rotation.set(0.04 + breathe * 2 + shakeR, -0.06 + this.sway.x * 2 + shakeR * 0.6, 0.55 + bobX * 2);   // rolled so the back of the glove faces you
-    this.right.visible = !this.photo?.raised && !this.nightVision?.on;
+    const r = this.rightRest, m = this.swapHands ? -1 : 1;   // #355 Level 2: the torch in the left hand (mirrored)
+    this.right.position.set(m * r.x + bobX - this.sway.x + shakeX, r.y + breathe - bobY + shakeY, r.z);
+    this.right.rotation.set(0.04 + breathe * 2 + shakeR, m * (-0.06 + shakeR * 0.6) + this.sway.x * 2, m * 0.55 + bobX * 2);   // rolled so the back of the glove faces you
+    this.right.scale.x = m;
+    this.right.visible = !this.photo?.raised && !this.nightVision?.on && this.flashlight.held !== false;
     // The beam comes out of the torch's lens (so it doesn't light up your own glove), aimed ahead.
     this.right.updateMatrix();
     this._lens = (this._lens ?? new THREE.Vector3()).set(0, 0, -0.16).applyMatrix4(this.right.matrix);
@@ -180,6 +181,8 @@ export class Viewmodel {
     // Left hand idles with the same breath and bob (the photo camera moves its parent group).
     this.left.position.set(bobX * 0.8 - this.sway.x * 0.7 - shakeX * 0.9, breathe * 1.2 - bobY * 0.8 + shakeY * 1.1, 0);
     this.left.rotation.z = -shakeR * 0.8;
+    this.left.scale.x = this.swapHands ? -1 : 1;   // #355 the camera in the right hand
+    this.left.visible = this.photo?.held !== false;
 
     // Goggles: down over the eyes while night vision is on.
     const lowering = performance.now() < this.lowerUntil || this.lowering;
@@ -194,7 +197,7 @@ export class Viewmodel {
     // Trail camera: lifted into view, pushed forward, gone.
     this.placeT = Math.max(0, this.placeT - dt * 1.4);
     const pt = this.placeT;
-    this.trailCam.visible = pt > 0;
+    this.trailCam.scale.setScalar(pt > 0 ? 1 : 1e-4);
     if (pt > 0) {
       const push = 1 - pt;                              // 0 -> 1 over the placement
       this.trailCam.position.set(-0.12, -0.2 + 0.08 * Math.sin(push * Math.PI), -0.32 - 0.25 * push);
