@@ -25,6 +25,7 @@ export const SHOP = Object.freeze({
     fireKit: { name: 'Fire kit', price: 12, note: 'Light a small fire for warmth (Q, 6 uses)' },
     canteen: { name: 'Canteen (1 L)', price: 12, note: 'Refill at a stream or the swamp (I)', durable: true },
     purTablets: { name: 'Purification tablets', price: 9, note: 'Make stream water safe to drink (6 uses)' },
+    coffee: { name: 'Thermos of coffee', price: 6, note: 'Knocks fatigue down for a while, costs some water, then a smaller crash (3)' },   // #396
     tent: { name: 'Two-person tent', price: 110, note: 'Pitch a camp, shelter from rain, sleep off fatigue (Q)', durable: true },   // D03 (#104)
   },
   // values[level]: level 0 is the stock gear; prices[level] is the cost of the NEXT level.

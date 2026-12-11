@@ -155,8 +155,9 @@ export class Survival {
     this.el.querySelector('.tn').textContent = `${t.core.toFixed(1)}°C${t.wetness >= 5 ? ` · wet ${Math.round(t.wetness)}%` : ''}${t.nearHeat ? ' · warming' : ''}`;
     const fa = this.fatigue, ff = this.el.querySelector('.fill.f');   // sleep debt: the bar fills as you tire
     ff.style.width = `${fa.value.toFixed(1)}%`;
-    ff.style.background = fa.value > 70 ? '#c0504d' : fa.value >= 40 ? '#e0a040' : '#9ab0d0';
-    this.el.querySelector('.fn').textContent = `${Math.round(fa.value)} (${fa.band})${fa.asleep ? ' · asleep' : ''}`;
+    ff.style.background = fa.value >= 99.5 ? '#ff3a2a' : fa.value > 70 ? '#c0504d' : fa.value >= 40 ? '#e0a040' : '#9ab0d0';
+    const ex = this.exhaustion;   // #396 resting, coffee
+    this.el.querySelector('.fn').textContent = `${Math.round(fa.value)} (${fa.band})${fa.asleep ? ' · asleep' : ''}${ex?.sitting ? ' · resting' : ''}${ex?.caffeine > 0 ? ' · coffee' : ''}${ex?.showCoffee ? ` · ☕${ex.coffee} (3)` : ''}`;
     // The HUD list can be fed by the consolidated status model (GDD 2.11, #71).
     const w = this.warningSource ? this.warningSource() : this.warnings();
     const html = w.map((x) => `<div class="l${x.level}">⚠ ${x.text}</div>`).join('');

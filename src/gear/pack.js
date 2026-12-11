@@ -33,7 +33,8 @@ export const ITEM_SPECS = {
   canteen: { kg: 0.15, L: 1.1 },           // A03, empty; its water is counted below
   canteenWater: { kg: 1.0, L: 0 },         // litres in the canteen (inside its volume)
   purTablets: { kg: 0.005, L: 0.005 },     // A07, per tablet
-  tent: { kg: 2.2, L: 6 },                 // D03 two-person tent (#104)
+  tent: { kg: 2.2, L: 6 },
+  coffee: { kg: 0.6, L: 0.6 },            // #396 a 0.5 L thermos, full                 // D03 two-person tent (#104)
 };
 
 /** Worn kit: always carried, counted once (GDD 13.1 "worn mass included once"). */
