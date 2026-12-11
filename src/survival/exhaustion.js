@@ -12,6 +12,8 @@
 // injury path (one damage path, S08), the clock through the sim loop's time scale.
 import { FATIGUE } from './fatigue.js';
 
+const between = (rand, [lo, hi]) => lo + rand() * (hi - lo);
+
 export const EXHAUST = {
   spentAt: 99.5,            // fatigue at which you are spent (100, allowing for rounding)
   unspentAt: 95,            // ...and stay spent until it is back under this
