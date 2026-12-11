@@ -349,11 +349,14 @@ export function buildCreekStones(groundAt, rand) {
   const put = (mat, x, y, z, sx, sy, sz, rx, ry, rz) => { dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz); dummy.rotation.set(rx, ry, rz); dummy.updateMatrix(); if (!sets.has(mat)) sets.set(mat, []); sets.get(mat).push(dummy.matrix.clone()); };
   for (let i = 2; i < P.length - 2; i += 1) {
     const a = P[i - 1], b = P[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / L, dz = (b.z - a.z) / L;
-    const rf = riffleAt(P[i].s), nStones = 1 + Math.floor(rand() * 3) + Math.round(rf * 4);   // a stony bar at each riffle
+    // #400 a real creek: gravel-sized stones in the channel, a few cobbles, larger stones only in the riffles, none
+    // strewn across the banks; every stone bedded about a third into the bed
+    const rf = riffleAt(P[i].s), nStones = (rand() < 0.45 ? 1 : 0) + Math.round(rf * 3);
     for (let k = 0; k < nStones; k++) {
-      const hb = creekHalfBed(P[i].s), off = (rand() * 2 - 1) * (hb + 1.6), x = P[i].x - dz * off, z = P[i].z + dx * off;
-      const inBed = Math.abs(off) < hb, r = inBed ? 0.12 + rand() * (0.22 + rf * 0.18) : 0.15 + rand() * 0.35;
-      put(inBed ? wet : greys[Math.floor(rand() * greys.length)], x, groundAt(x, z) + r * 0.15, z, r * (1 + rand() * 0.6), r * (0.45 + rand() * 0.3), r * (1 + rand() * 0.4), rand() * 0.4, rand() * 6.3, rand() * 0.4);
+      const hb = creekHalfBed(P[i].s), off = (rand() * 2 - 1) * hb * 0.95, x = P[i].x - dz * off, z = P[i].z + dx * off;
+      const r = 0.06 + rand() * 0.1 + rf * (0.08 + rand() * 0.2);
+      const sy = r * (0.45 + rand() * 0.3);
+      put(r > 0.2 ? greys[Math.floor(rand() * greys.length)] : wet, x, groundAt(x, z) - sy * 0.35, z, r * (1 + rand() * 0.6), sy, r * (1 + rand() * 0.4), rand() * 0.3, rand() * 6.3, rand() * 0.3);
     }
   }
   for (const [mat, ms] of sets) {
