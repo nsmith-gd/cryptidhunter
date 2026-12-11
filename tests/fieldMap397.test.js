@@ -57,6 +57,6 @@ test('every sign you read is pencilled on: numbered in order, joined, the last o
 
 test('the game pencils each read sign and gives the trip-start hint', () => {
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(src, /ev === 'record' && entry\.position\) fieldMap\.pencil/);
+  assert.match(src, /ev === 'record' && entry\.position && !ORDINARY_SIGN\.has\(entry\.type\)\) fieldMap\.pencil/);   // #410 not deer
   assert.match(src, /M: map and compass\. The car is marked; you are not\./);
 });

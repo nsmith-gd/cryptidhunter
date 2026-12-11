@@ -16,7 +16,7 @@ import { pixelTexture } from './pixelTex.js';
 
 export const WILD = {
   range: 90,                  // m: beyond this a creature is hidden and not updated
-  scare: { squirrel: 7, chipmunk: 5, bird: 6, heron: 16, butterfly: 2.2 },   // m: flees inside this (twice it if you run)
+  scare: { squirrel: 6, chipmunk: 5, bird: 6, heron: 16, butterfly: 2.2 },   // m: flees inside this (twice it if you run)
   calm: { squirrel: 22, chipmunk: 14, bird: 16, heron: 0, butterfly: 0 },     // m: comes back once you're this far off
 };
 const C = {
@@ -160,7 +160,7 @@ class Squirrel extends Critter {   // home: { x, z, trunk: { x, z, r, h } }
     const c = this.ctx, tr = this.home.trunk, tail = this.o.getObjectByName('tail');
     this.t += dt;
     if (this.state === 'idle' || this.state === 'hop') {
-      if (this.scared(player, WILD.scare.squirrel)) { this.state = 'run'; this.t = 0; }
+      if (this.scared(player, WILD.scare.squirrel)) { this.state = 'run'; this.t = 0; this.ctx.onEvent?.('bolt', this); }   // #410 heard
       else if (this.state === 'idle' && this.t > this.wait) { this.state = 'hop'; this.t = 0; this.yaw += (this.rand() - 0.5) * 2.4; this.wait = 0.8 + this.rand() * 2.5; }
       else if (this.state === 'hop') {   // a couple of bounds, then sits up
         const step = Math.min(this.t, 0.6), dx = Math.sin(this.yaw) * dt * 0.9, dz = Math.cos(this.yaw) * dt * 0.9;
@@ -225,7 +225,7 @@ class Bird extends Critter {   // home: { x, z, perch: { x, y, z } }; birds in a
     const c = this.ctx;
     this.t += dt;
     if (this.state === 'idle' || this.state === 'hop' || this.state === 'peck') {
-      if (this.scared(player, WILD.scare.bird)) { this.state = 'fly'; this.t = 0; this.from = this.pos.clone(); this.to = new THREE.Vector3(this.home.perch.x + (this.rand() - 0.5) * 1.2, this.home.perch.y + this.rand() * 1.2, this.home.perch.z + (this.rand() - 0.5) * 1.2); this.dur = this.from.distanceTo(this.to) / 6 + 0.3; return; }
+      if (this.scared(player, WILD.scare.bird)) { this.ctx.onEvent?.('flush', this); this.state = 'fly'; this.t = 0; this.from = this.pos.clone(); this.to = new THREE.Vector3(this.home.perch.x + (this.rand() - 0.5) * 1.2, this.home.perch.y + this.rand() * 1.2, this.home.perch.z + (this.rand() - 0.5) * 1.2); this.dur = this.from.distanceTo(this.to) / 6 + 0.3; return; }
       if (this.state === 'idle' && this.t > this.wait) { this.t = 0; this.state = this.rand() < 0.6 ? 'hop' : 'peck'; this.wait = 0.4 + this.rand() * 1.6; if (this.state === 'hop') this.yaw += (this.rand() - 0.5) * 2.5; }
       let lift = 0, dip = 0;
       if (this.state === 'hop') {   // two little two-footed hops
@@ -326,7 +326,7 @@ export function buildWildlife(scene, homes, ctx, rand = Math.random) {
     dt = Math.min(dt, 0.1);
     for (const c of critters) {
       const near = Math.hypot(player.position.x - c.pos.x, player.position.z - c.pos.z) < WILD.range;
-      if (!near) { c.o.visible = false; continue; }
+      if (!near || c.off) { c.o.visible = false; continue; }   // #410 off: thinned out by the density knob
       if (c.state !== 'hidden') c.o.visible = true;
       c.update(dt, player);
     }

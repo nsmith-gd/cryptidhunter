@@ -38,6 +38,7 @@ import { READING, coneContains } from '../clues/trackReading.js';
 import { WEDGE, wedgeContains } from '../clues/signWedge.js';
 import { findLedge } from '../mantle.js';
 import { nearestIndex, storyAge, ageRead, fmtAge } from '../clues/trailHint.js';
+import { WOODS } from '../wildlife/woodsLife.js';   // #410
 import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
 import { addYardLight } from '../maps/oroYardLight.js';   // #372
@@ -406,6 +407,7 @@ const panel = Object.assign(document.createElement('div'), { id: 'oro-gym' });
 // draining' is how many times the walking rate fatigue builds at while stamina is draining (sprint, uphill, wading).
 const sprintLasts = { get v() { return 1 / PLAYER.sprintDrainMul; }, set v(x) { PLAYER.sprintDrainMul = 1 / x; } };
 const SLIDERS = [
+  ['Wildlife density (#410: share of squirrels, birds and deer out)', WOODS, 'density', 0, 1, 0.05],
   ['Sprint bar lasts (× the old 6 s)', sprintLasts, 'v', 0.5, 3, 0.05],
   ['Fatigue while draining (× walking)', FATIGUE, 'drainMul', 1, 6, 0.1],
   ['Uphill drain (stamina/s per grade)', SLOPE, 'uphillDrain', 0, 0.5, 0.01],
@@ -523,6 +525,7 @@ const showVals = () => SLIDERS.forEach(([, o, k, , , st], i) => { panel.querySel
 showVals();
 panel.addEventListener('input', (e) => {
   const i = e.target.dataset.i; if (i == null) return; const [, o, k] = SLIDERS[i]; o[k] = Number(e.target.value); showVals();
+  if (o === WOODS) G.woods?.setDensity(o.density);   // #410
   if (o === C343?.footprint && k === 'visibility') for (const c of G.clues.clues) if (c.type === 'footprint') tintPrintPair(c.object, o.visibility);   // #347 live
 });
 const markClock = () => panel.querySelectorAll('[data-clock]').forEach((b) => b.classList.toggle('on', Number(b.dataset.clock) === clock.scale));
@@ -662,6 +665,7 @@ function readouts() {
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
+    ['Woods (#410)', G.woods ? `${(G.woods.wildlife?.critters ?? []).filter((c) => !c.off).length} small + ${G.woods.deer.filter((d) => d.on).length} deer out · deer ${G.woods.deer.filter((d) => d.on).map((d) => `${d.state} ${Math.hypot(d.x - p.x, d.z - p.z).toFixed(0)} m`).join(', ') || '-'}${G.woods.heard.length ? ` · last heard: ${G.woods.heard.at(-1).kind}` : ''}` : '-'],
     ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],
     ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
     ['Signs found / dropped', gouger ? `${signs.found} / ${gTrail()?.dropped ?? 0}` : '-'],
