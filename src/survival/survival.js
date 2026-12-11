@@ -28,8 +28,9 @@ export class Survival {
     this.health.onInjure((ev) => { if (ev.wound === 'sprain') this.hurtFlash(); });
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyZ' && !e.repeat && input.locked) this.eat();
-      if (e.code === 'KeyB' && !e.repeat && input.locked) this.bandage();
-      if (e.code === 'KeyI' && !e.repeat && input.locked) this.drink();
+      // #394 X: first aid, unless X is bagging evidence you're aiming at (beforeFirstAid, wired in main.js)
+      if (e.code === 'KeyX' && !e.repeat && input.locked && !this.beforeFirstAid?.()) this.bandage();
+      if (e.code === 'KeyQ' && !e.repeat && input.locked) this.drink();
     });
   }
 
@@ -39,7 +40,7 @@ export class Survival {
     return r;
   }
 
-  /** I: drink (or fill the canteen when standing in a stream or swamp). */
+  /** Q (#394): drink (or fill the canteen when standing in a stream or swamp). */
   drink() {
     const r = this.hydration.act();
     this.toast(r.text);
@@ -136,10 +137,10 @@ export class Survival {
     const inj = this.el.querySelector('.injury'), sp = h.sprains.length > 0, limp = sp || this.player.limpFor > 0;
     inj.style.display = limp ? 'block' : 'none';
     if (limp) {
-      const txt = h.bandaging?.sprain ? 'Sprained ankle · strapping…' : sp ? `Sprained ankle · limping · ${h.firstAid ? 'B: first aid' : 'no first aid left'}` : 'Bruised ankle · limping';
+      const txt = h.bandaging?.sprain ? 'Sprained ankle · strapping…' : sp ? `Sprained ankle · limping · ${h.firstAid ? 'X: first aid' : 'no first aid left'}` : 'Bruised ankle · limping';
       if (inj.dataset.t !== txt) { inj.dataset.t = txt; inj.querySelector('.in').textContent = txt; }
     }
-    this.el.querySelector('.hn').textContent = `${Math.ceil(h.value)}${h.bleeding.length ? ' BLEEDING' : ''} · aid ${h.firstAid} (B)`;
+    this.el.querySelector('.hn').textContent = `${Math.ceil(h.value)}${h.bleeding.length ? ' BLEEDING' : ''} · aid ${h.firstAid} (X)`;
     const e = this.el.querySelector('.fill.e'), tf = this.el.querySelector('.fill.t');
     e.style.width = `${n.energy.toFixed(1)}%`;
     e.style.background = n.energy <= 25 ? '#c0504d' : n.energy <= 50 ? '#e0a040' : '#8fd07a';
@@ -148,15 +149,16 @@ export class Survival {
     this.el.querySelector('.row.water').style.display = hy.enabled ? '' : 'none';
     wf.style.width = `${hy.value.toFixed(1)}%`;
     wf.style.background = hy.value <= 25 ? '#c0504d' : hy.value <= 50 ? '#e0a040' : '#6ab0e0';
-    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L (I)${hy.canteen.purifyLeft > 0 ? ' · purifying' : ''}`;
+    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L (Q)${hy.canteen.purifyLeft > 0 ? ' · purifying' : ''}`;
     const frac = (t.core - THERMO.floor) / (THERMO.ceiling - THERMO.floor);
     tf.style.width = `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(1)}%`;
     tf.style.background = t.core < THERMO.coldBelow ? '#6aa8ff' : t.core < THERMO.comfortLow ? '#a8c8ff' : '#f0c070';
     this.el.querySelector('.tn').textContent = `${t.core.toFixed(1)}°C${t.wetness >= 5 ? ` · wet ${Math.round(t.wetness)}%` : ''}${t.nearHeat ? ' · warming' : ''}`;
     const fa = this.fatigue, ff = this.el.querySelector('.fill.f');   // sleep debt: the bar fills as you tire
     ff.style.width = `${fa.value.toFixed(1)}%`;
-    ff.style.background = fa.value > 70 ? '#c0504d' : fa.value >= 40 ? '#e0a040' : '#9ab0d0';
-    this.el.querySelector('.fn').textContent = `${Math.round(fa.value)} (${fa.band})${fa.asleep ? ' · asleep' : ''}`;
+    ff.style.background = fa.value >= 99.5 ? '#ff3a2a' : fa.value > 70 ? '#c0504d' : fa.value >= 40 ? '#e0a040' : '#9ab0d0';
+    const ex = this.exhaustion;   // #396 resting, coffee
+    this.el.querySelector('.fn').textContent = `${Math.round(fa.value)} (${fa.band})${fa.asleep ? ' · asleep' : ''}${ex?.sitting ? ' · resting' : ''}${ex?.caffeine > 0 ? ' · coffee' : ''}${ex?.showCoffee ? ` · ☕${ex.coffee} (3)` : ''}`;
     // The HUD list can be fed by the consolidated status model (GDD 2.11, #71).
     const w = this.warningSource ? this.warningSource() : this.warnings();
     const html = w.map((x) => `<div class="l${x.level}">⚠ ${x.text}</div>`).join('');

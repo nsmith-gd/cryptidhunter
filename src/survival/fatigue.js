@@ -21,9 +21,11 @@ export class Fatigue {
     this.asleep = false;
     this.quality = 0;       // 0..1 sleep quality while asleep (set by the field camp)
     this.rate = 0;          // last per-second change (gym readout)
+    this.resting = 0;       // #396 fatigue per second off while sitting (exhaustion.js sets it)
+    this.hold = false;      // #396 coffee: no build while it lasts
   }
 
-  get band() { return this.value > FATIGUE.impaired ? 'exhausted' : this.value >= FATIGUE.strained ? 'tired' : 'rested'; }
+  get band() { return this.value >= 99.5 ? 'spent' : this.value > FATIGUE.impaired ? 'exhausted' : this.value >= FATIGUE.strained ? 'tired' : 'rested'; }
 
   /** Stamina-capacity penalty (0 .. 0.5): nothing while comfortable, rising past the strained line. */
   get penalty() { return Math.max(0, Math.min(1, (this.value - FATIGUE.strained) / (100 - FATIGUE.strained))) * FATIGUE.maxPenalty; }
@@ -35,6 +37,11 @@ export class Fatigue {
     if (this.asleep) {
       this.rate = -FATIGUE.sleep * this.quality;
       this.value += this.rate * dt;
+    } else if (this.resting) {   // #396 sitting down to rest (exhaustion.js): falls fast while the clock races
+      this.rate = -this.resting;
+      this.value += this.rate * dt;
+    } else if (this.hold) {      // #396 coffee: fatigue holds still while it lasts
+      this.rate = 0;
     } else {
       const p = this.player;
       const moving = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) > 0.3;
@@ -45,7 +52,8 @@ export class Fatigue {
   }
 
   warnings() {
-    if (this.value > FATIGUE.impaired) return [{ id: 'fatigue', level: 2, text: 'Exhausted: drowsy, stamina capped. Sleep in a tent at camp' }];
+    if (this.value >= 99.5) return [{ id: 'fatigue', level: 2, text: 'Spent: no sprint, slow legs, blackouts, rock can turn an ankle. Rest (hold N) or coffee (3)' }];
+    if (this.value > FATIGUE.impaired) return [{ id: 'fatigue', level: 2, text: 'Exhausted: heavy eyes, stamina capped. Rest (hold N), coffee (3) or sleep at camp' }];
     if (this.value >= FATIGUE.strained) return [{ id: 'fatigue', level: 1, text: 'Tired: stamina capped lower. Sleep in a tent at camp' }];
     return [];
   }

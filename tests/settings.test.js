@@ -24,14 +24,14 @@ test('rebinding to a key in use swaps the two actions', () => {
 });
 
 test('a freed default key no longer triggers its old action', () => {
-  const s = rebind(normalizeSettings({}), 'flashlight', 'KeyX');
+  const s = rebind(normalizeSettings({}), 'flashlight', 'KeyI');
   const t = remapTable(s);
-  assert.equal(t.get('KeyX'), 'KeyF');
+  assert.equal(t.get('KeyI'), 'KeyF');
   assert.equal(t.get('KeyF'), null);
 });
 
 test('rebinding back to the default stores nothing', () => {
-  const s = rebind(rebind(normalizeSettings({}), 'flashlight', 'KeyX'), 'flashlight', 'KeyF');
+  const s = rebind(rebind(normalizeSettings({}), 'flashlight', 'KeyI'), 'flashlight', 'KeyF');
   assert.deepEqual(s.bindings, {});
   assert.equal(remapTable(s).size, 0);
 });

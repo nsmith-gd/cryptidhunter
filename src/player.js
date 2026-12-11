@@ -23,7 +23,7 @@ export const PLAYER = {
   mouseSens: 0.0022,
   // Stamina (0..1).
   staminaDrain: 1 / 6,       // base sprint cost: 6 s of sprinting per full bar before sprintDrainMul
-  sprintDrainMul: 0.625,     // #377 flat-ground sprint cost × this: a full bar lasts 1 / 0.625 = 1.6× as long (9.6 s); slope and load still stack
+  sprintDrainMul: 0.446,     // #394 flat-ground sprint cost × this: a full bar lasts 1 / 0.446 = 2.24× (13.4 s, 40% more than #377's 9.6 s); slope and load still stack
   staminaRegenMove: 0.12,    // per second while walking/crouch-walking
   staminaRegenRest: 0.3,     // per second while standing still
   staminaRegenDelay: 0.8,    // pause after sprinting before refilling starts
@@ -143,9 +143,9 @@ export class Player {
     this.yaw -= dx * sens;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens * (this.invertY ? -1 : 1), -PLAYER.maxPitch, PLAYER.maxPitch);
 
-    // Crouch: C, held. Standing up is blocked if something is overhead. #341 not Ctrl: Ctrl+W (crouch-walking forward)
-    // closes the browser tab and loses the hunt.
-    const wantCrouch = inp.down('KeyC');
+    // Crouch: Ctrl, held (#394; either Ctrl). Standing up is blocked if something is overhead. Ctrl+W (crouch-walking
+    // forward) can't be cancelled by a page, so the leave guard asks before the tab closes while Ctrl is down.
+    const wantCrouch = inp.down('ControlLeft', 'ControlRight');
     if (wantCrouch) {
       this.crouching = true;
     } else if (this.crouching && this.canStand()) {
@@ -165,7 +165,7 @@ export class Player {
     // Move direction on the ground plane.
     const f = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
     const r = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
-    const wish = new THREE.Vector3(r, 0, -f);
+    const wish = new THREE.Vector3(this.sitting ? 0 : r, 0, this.sitting ? 0 : -f);   // #396 sitting to rest: you stay put
     if (wish.lengthSq() > 0) wish.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
 
     // Ground under the feet can slow you (water); you can't sprint while slowed.
@@ -178,13 +178,13 @@ export class Player {
     // Sprint only while moving forward, not crouched and not slowed.
     // Stamina gates sprinting; emptying it locks sprint until it partly refills.
     // sprintFloor: the speed factor of ordinary dry ground on this map (L01's tunnel floor is slower than 1, #167).
-    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= (this.sprintFloor ?? 1) && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted && !this.limping;
+    this.sprinting = !this.readingMap && !this.crouching && f > 0 && this.speedFactor >= (this.sprintFloor ?? 1) && inp.down('ShiftLeft', 'ShiftRight') && !this.exhausted && !this.limping && !this.spent && !this.sitting;   // #396 spent: sprint locked
     this.updateStamina(dt, wish.lengthSq() > 0);
     // Carried load (#69, GDD 2.8): movement_speed = action_speed * max(0.45, 1 - load_penalty).
     // GDD 2.8: movement_speed = speed * max(0.45, 1 - load - injury - thermal) (one combined floor).
     this.capability = Math.max(0.45, this.loadSpeed - this.injuryPenalty - this.thermalPenalty);
     this.stumbleFor = Math.max(0, this.stumbleFor - dt); this.limpFor = Math.max(0, this.limpFor - dt);
-    const hurt = (this.stumbleFor > 0 ? 0.35 : 1) * (this.limping ? 0.7 : 1);   // #348 hard landing / limp (#354 sprain)
+    const hurt = (this.stumbleFor > 0 ? 0.35 : 1) * (this.limping ? 0.7 : 1) * (this.spent ? this.spentWalk ?? 0.72 : 1);   // #396 spent: leaden legs   // #348 hard landing / limp (#354 sprain)
     const speed = this.speedFactor * this.slopeFactor * this.capability * hurt * (this.readingMap ? 0.5 : 1) *   // reading the map: slow walk (#70)
       (this.crouching ? PLAYER.crouchSpeed : this.sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed);
 
@@ -230,7 +230,7 @@ export class Player {
   }
 
   updateCamera(dt) {
-    const targetEye = this.eyeOverride ?? (this.height - PLAYER.eyeOffset);   // eyeOverride: swimming / sitting in a boat (#139)
+    const targetEye = this.eyeOverride ?? (this.sitting ? 0.8 : this.height - PLAYER.eyeOffset);   // #396 sitting down to rest   // eyeOverride: swimming / sitting in a boat (#139)
     this.eyeHeight += (targetEye - this.eyeHeight) * (1 - Math.exp(-PLAYER.crouchLerp * dt));
     this.stepLag *= Math.exp(-PLAYER.stepEase * dt);
     if (Math.abs(this.stepLag) < 1e-4) this.stepLag = 0;
@@ -251,8 +251,16 @@ export class Player {
       const a = this.joltT / 0.45;
       jp = -0.09 * a * Math.cos(this.joltT * 40); roll += 0.06 * a * Math.sin(this.joltT * 33);
     }
+    // #396 Spent: the view drifts, a slow sway you didn't ask for (eased in and out)
+    this.driftK = (this.driftK ?? 0) + ((this.drift ? 1 : 0) - (this.driftK ?? 0)) * Math.min(1, dt * 0.8);
+    let dYaw = 0;
+    if (this.driftK > 0.001) {
+      this.driftT = (this.driftT ?? 0) + dt;
+      const t = this.driftT, k = this.driftK;
+      roll += k * (0.035 * Math.sin(t * 0.61) + 0.012 * Math.sin(t * 1.7)); jp += k * 0.03 * Math.sin(t * 0.47 + 1); dYaw = k * 0.04 * Math.sin(t * 0.33 + 2);
+    }
     this.camera.position.set(this.position.x, this.position.y + this.eyeHeight + this.stepLag + this.landDip + limpY, this.position.z);
-    this.camera.rotation.set(this.pitch + jp, this.yaw, roll);
+    this.camera.rotation.set(this.pitch + jp, this.yaw + dYaw, roll);
   }
 
   /** #354 Limping: a sprained ankle (until strapped) or a bad fall's limp. Slower, no sprint, the view sways. */

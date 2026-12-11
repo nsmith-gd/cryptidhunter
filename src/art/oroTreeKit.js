@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { rng, pixelMaterial } from './pixelTex.js';
 import { SaguenayKit } from './saguenayKit.js';
-import { scaleUV, boxUV, jitterVerts } from './forestKit.js';
+import { scaleUV, boxUV, jitterVerts, topFaces } from './forestKit.js';
+import { pathDirtTexture } from './oroTerrainTex.js';
 import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard, oroLeafCard } from './oroTreeTex.js';
 
 // #363 The Oro-Medonte tree set: the trees of the Oro Moraine's hardwood hills, ridges and wet margins, low-poly and
@@ -144,6 +145,10 @@ export class OroTreeKit extends SaguenayKit {
     // colour, so from the ground a crown keeps its inner values instead of reading as a black cut-out.
     for (const [k, mat] of Object.entries(m)) if (/^(leaf_|spray_|card_)/.test(k) || k === 'canopy1') crownSteps(mat);
     m.woodEnd = pixelMaterial(oroWoodEndTexture(), { flatShading: true });
+    // #388 torn soil for windthrow root plates, and the darker damp soil in the pit they left
+    m.soil = pixelMaterial(pathDirtTexture(), { flatShading: true, roughness: 1, color: 0xfff0e0 });
+    m.soilDark = pixelMaterial(pathDirtTexture(), { flatShading: true, roughness: 1, color: 0x6a5a60 });
+    m.rootPale = pixelMaterial(oroBarkTexture(TEX.birch ?? Object.values(TEX)[0]), { flatShading: true, roughness: 0.95, color: 0xc8b090 });   // torn roots: paler than the soil they hold
     return m;
   }
 
@@ -165,6 +170,7 @@ export class OroTreeKit extends SaguenayKit {
     this.define('sapling:hemlock', this.conifer('hemlock', 0, { young: true }), { cast: false });
     this.define('sapling:cedar', this.cedar(0, { young: true }), { cast: false });
     for (let v = 0; v < 2; v++) this.define(`fallenLog:${v}`, this.fallenLog(v, rng(36310 + v)));
+    this.define('windthrowPit', this.windthrowPit(rng(36388)), { cast: false });
     for (let v = 0; v < 2; v++) this.define(`stump:${v}`, this.stump(v, rng(36320 + v)));
   }
 
@@ -444,17 +450,90 @@ export class OroTreeKit extends SaguenayKit {
       const a = new THREE.Vector3(x, rad * 0.8, 0), b = a.clone().add(new THREE.Vector3(r() * 0.4, Math.cos(az) * 0.9, Math.sin(az) * 0.9));
       bark.push(limb(a, b, 0.07, 0.025, 5));
     }
-    // A root plate at the thick end: the tree tipped up out of the ground.
+    // A root plate at the thick end: the tree tipped up out of the ground (#388 modelled: soil, roots, stones, a pit).
     if (v === 0) {
-      const plate = new THREE.CylinderGeometry(1.1, 1.0, 0.35, 8, 1, false);
-      jitterVerts(plate, 0.12, r); plate.rotateZ(Math.PI / 2); plate.translate(-len / 2 - 0.15, 0.8, 0); boxUV(plate, 1);
-      ends.push(plate);
+      return { bark_maple: bark, woodEnd: ends, moss1: moss, ...this.rootPlate(-len / 2, r) };
     } else {
       const m = new THREE.CylinderGeometry(rad * 1.04, rad * 1.04, len * 0.8, 8, 2, true, -0.9, 1.8);
       m.rotateZ(Math.PI / 2); m.translate(0.2, rad * 0.8, 0); scaleUV(m, 2, 3);
       moss.push(m);
     }
     return { bark_maple: bark, woodEnd: ends, moss1: moss };
+  }
+
+  /** #388 Windthrow root plate for a log lying along +x with its foot at x = x0: the torn soil clump stood on edge
+   *  (about 2.3 m across, 0.5 m thick, a ragged rim, moss on the top that was the forest floor), 8 roots fanning out
+   *  of it, thick at the trunk and thin at the tips (3 snapped short, blunt), 4 stones caught in the soil, and the
+   *  shallow pit the plate tore out of the ground beyond it: a dark damp floor inside a raised, crumbling lip. */
+  rootPlate(x0, r) {
+    const soil = [], root = [], granite1 = [], moss = [];
+    const cx = x0 - 0.22, cy = 1.0;   // the plate's centre: just past the trunk's foot, standing up
+    // The soil clump: a flattened, heavily jittered blob, its rim knocked about so it reads torn, not turned.
+    const clod = new THREE.IcosahedronGeometry(1, 1);
+    clod.scale(0.28, 1.05, 1.15); jitterVerts(clod, 0.24, r);
+    const top = topFaces(clod, 0.55, 1.04);   // what was the forest floor: now the plate's top edge, mossy
+    for (const g of [clod, top]) g.translate(cx, cy, 0);
+    boxUV(clod, 1.4); soil.push(clod); moss.push(top);
+    // Roots: out of the plate's underside (the face toward the pit) and its rim, reaching back toward where they went
+    // into the ground and drooping under their own weight; thick at the plate, thin at the tips, some snapped short.
+    // Face roots run across the plate's torn face from near its middle out to the rim, proud of the soil like a
+    // web, then carry on past the edge and droop; rim roots stick out sideways and hang. Some are snapped short.
+    const surf = (rad) => cx - 0.3 * Math.sqrt(Math.max(0, 1 - (rad / 1.15) ** 2)) - 0.03;
+    const N = 16;
+    for (let i = 0; i < N; i++) {
+      const az = (i / N) * Math.PI * 2 + (r() - 0.5) * 0.35, broken = i % 3 === 1, rim = i % 2 === 0;
+      const s = Math.sin(az), c = Math.cos(az) * 1.05;
+      const at = (rad, x) => new THREE.Vector3(x ?? surf(rad), Math.max(0.12, cy + s * rad), c * rad);
+      if (rim) {
+        const r0 = 0.1 + r() * 0.04, L = broken ? 0.3 + r() * 0.2 : 0.9 + r() * 0.6;
+        const a = at(0.92, cx - 0.06), out = new THREE.Vector3(-0.3, s, c).normalize();
+        const m = a.clone().addScaledVector(out, L * 0.45); m.y -= L * 0.1;
+        const b = m.clone().addScaledVector(out, L * 0.55); b.y -= L * (0.3 + r() * 0.2); if (b.y < 0.03) b.y = 0.03;
+        root.push(limb(a, m, r0, r0 * 0.55, 6), limb(m, b, r0 * 0.55, broken ? r0 * 0.45 : 0.02, 5));
+      } else {
+        const r0 = 0.075 + r() * 0.035, ra = 0.12 + r() * 0.15, rb = 0.62 + r() * 0.12;
+        const a = at(ra), m = at(rb);
+        root.push(limb(a, m, r0, r0 * 0.7, 5));
+        if (!broken) {
+          const b = at(1.25 + r() * 0.35, cx - 0.32 - r() * 0.2); b.y -= 0.25 + r() * 0.25; if (b.y < 0.03) b.y = 0.03;
+          root.push(limb(m, b, r0 * 0.7, 0.02, 5));
+        }
+        if (r() < 0.5) {   // a side rootlet branching across the face
+          const t = at(rb * 0.8, undefined); t.z += (r() - 0.5) * 0.35; t.y += (r() - 0.5) * 0.35; t.x = surf(rb * 0.8);
+          root.push(limb(a.clone().lerp(m, 0.5), t, r0 * 0.45, 0.012, 4));
+        }
+      }
+    }
+    // Clods of soil hanging off the face and the rim: the plate is torn, not smooth.
+    for (let i = 0; i < 7; i++) {
+      const az = r() * Math.PI * 2, rad = 0.3 + r() * 0.75, sz = 0.14 + r() * 0.14;
+      const c = new THREE.IcosahedronGeometry(sz, 0); jitterVerts(c, sz * 0.35, r);
+      c.translate(cx - 0.2 - r() * 0.1, cy + Math.sin(az) * rad, Math.cos(az) * rad * 1.05); boxUV(c, 1.4); soil.push(c);
+    }
+    // Stones the roots tore up with the soil, half in it.
+    for (let i = 0; i < 4; i++) {
+      const az = r() * Math.PI * 2, rad = 0.35 + r() * 0.55, sz = 0.07 + r() * 0.08;
+      const st = new THREE.DodecahedronGeometry(sz, 0); st.scale(1.2, 0.8, 1);
+      st.translate(cx - 0.2 - r() * 0.08, cy + Math.sin(az) * rad, Math.cos(az) * rad); boxUV(st, 1);
+      granite1.push(st);
+    }
+    return { soil, rootPale: root, granite1, mossCap0: moss };
+  }
+
+  /** #388 The pit a windthrow's root ball tore out (placed on its own on the ground, beyond the plate): a damp dark
+   *  floor inside a raised, crumbling lip, a few snapped root ends standing in it. Centred on the origin. */
+  windthrowPit(r) {
+    const soil = [], soilDark = [], root = [], x0 = 0.25 + 1.05;
+    const px = x0 - 0.25 - 1.05, R = 1.05;
+    const lip = new THREE.LatheGeometry([[0.72, 0.05], [0.9, 0.18], [1.05, 0.26], [1.22, 0.16], [1.45, -0.08]].map(([a, b]) => new THREE.Vector2(a, b)), 10);
+    jitterVerts(lip, 0.04, r); lip.scale(1, 1, 1.15); lip.translate(px, 0, 0); boxUV(lip, 1.4); soil.push(lip);
+    const floor = new THREE.CircleGeometry(0.8 * R, 10); floor.rotateX(-Math.PI / 2); floor.scale(1, 1, 1.15);
+    jitterVerts(floor, 0.02, r); floor.translate(px, 0.06, 0); boxUV(floor, 1.4); soilDark.push(floor);
+    for (let i = 0; i < 3; i++) {   // a broken root end left standing in the pit
+      const a = new THREE.Vector3(px + (r() - 0.5) * 0.9, 0.01, (r() - 0.5) * 1.0), b = a.clone().add(new THREE.Vector3((r() - 0.5) * 0.3, 0.12 + r() * 0.12, (r() - 0.5) * 0.3));
+      root.push(limb(a, b, 0.04, 0.025, 4));
+    }
+    return { soil, soilDark, rootPale: root };
   }
 
   /** A stump: v0 cut flat at knee height with a ringed top, v1 a broken trunk with splinters, both mossy. */

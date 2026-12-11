@@ -1,6 +1,6 @@
 // #354 Sprains you can see and climbing down a ledge: a jump down a high drop sprains (walking off it only stumbles),
 // a sprain limps (slower, no sprint) until first aid straps it, injuries are announced (the flash / jolt hook), and at
-// an edge the high-drop warning and Hold C to climb down show; holding C lowers you to the foot with no fall.
+// an edge the high-drop warning and Hold C to climb down show; holding Ctrl lowers you to the foot with no fall.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -48,7 +48,7 @@ test('#354 first aid straps a sprain: one kit, then no sprain left', () => {
   const h = new Health();
   assert.equal(h.bandage(), false, 'nothing to treat');
   h.injure({ cause: 'Rough ground', damage: 6, wound: 'sprain' });
-  assert.ok(h.warnings().some((w) => w.id === 'sprain' && /Strap it with first aid \(B\)/.test(w.text)));
+  assert.ok(h.warnings().some((w) => w.id === 'sprain' && /Strap it with first aid \(X\)/.test(w.text)));
   assert.equal(h.bandage(), true); assert.equal(h.firstAid, HEALTH.firstAidUses - 1); assert.equal(h.bandaging.sprain, true);
   h.update(HEALTH.bandageTime + 0.1);
   assert.equal(h.sprains.length, 0); assert.ok(h.conditions.some((c) => c.kind === 'strapped'));
@@ -92,12 +92,12 @@ test('#354 at the edge of a 3 m drop: the high-drop warning and Hold C to climb 
   assert.ok(tall && !tall.climb && tall.warn);
 });
 
-test('#354 holding C lowers you down the face to the foot: no fall, no landing to judge', () => {
+test('#354 holding Ctrl lowers you down the face to the foot: no fall, no landing to judge', () => {
   const { p, keys, ledge, landings, run } = onBlock(3);
-  keys.add('KeyC'); run(LEDGE.hold + 0.1);
+  keys.add('ControlLeft'); run(LEDGE.hold + 0.1);
   assert.ok(ledge.active, 'started after the hold');
   let maxY = 0; for (let i = 0; i < 3 / DT && ledge.active; i++) { p.update(DT); ledge.update(DT); maxY = Math.max(maxY, p.position.y); }
-  keys.delete('KeyC'); run(0.5);
+  keys.delete('ControlLeft'); run(0.5);
   assert.ok(!ledge.active && p.position.y < 0.05 && p.position.x > 0.3, `at ${p.position.x.toFixed(2)}, ${p.position.y.toFixed(2)}`);
   assert.ok(maxY <= 3.01, 'never rises');
   assert.equal(landings.length, 0, 'no fall reported');
@@ -106,7 +106,7 @@ test('#354 holding C lowers you down the face to the foot: no fall, no landing t
 
 test('#354 a tap of C (crouch) at the edge does not start a climb-down', () => {
   const { keys, ledge, run } = onBlock(3);
-  keys.add('KeyC'); run(LEDGE.hold * 0.5); keys.delete('KeyC'); run(0.5);
+  keys.add('ControlLeft'); run(LEDGE.hold * 0.5); keys.delete('ControlLeft'); run(0.5);
   assert.equal(ledge.count, 0);
 });
 

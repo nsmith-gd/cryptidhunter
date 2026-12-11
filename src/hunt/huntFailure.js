@@ -56,7 +56,7 @@ export class HuntFailure {
   injured(name, injury) {
     const ev = this.health.injure({ cause: name, ...injury });
     if (!ev || this.health.dead) return ev;   // absorbed by the grace window, or it killed you (onDeath -> caught)
-    const wound = ev.wound === 'bleeding' ? `${ev.severity === 'heavy' ? 'Heavy bleeding' : 'Bleeding wound'}: bandage it (B)` : 'Bruised';
+    const wound = ev.wound === 'bleeding' ? `${ev.severity === 'heavy' ? 'Heavy bleeding' : 'Bleeding wound'}: bandage it (X)` : 'Bruised';
     this.showHit(`${name} struck you! −${ev.damage} health\n${wound}`);
     return ev;
   }

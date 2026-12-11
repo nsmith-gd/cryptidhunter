@@ -4,7 +4,7 @@
 // (A07). Same bands as nutrition: >50 comfortable, 25-50 strained, <25 impaired.
 //
 //   Drain    slow at rest, faster when you sprint or are warm; a full reserve lasts ~25 min.
-//   Drink    I: a few big swallows (0.25 L) from a bottle first, then the canteen; it absorbs over
+//   Drink    Q: a few big swallows (0.25 L) from a bottle first, then the canteen; it absorbs over
 //            a few seconds, it is not an instant refill.
 //   Refill   I while standing in a stream or swamp with a canteen that isn't full: it fills with
 //            untreated water. If you carry tablets, one goes in and the water is safe after a
@@ -65,7 +65,7 @@ export class Hydration {
 
   get drinkable() { return (this.bottles?.get() ?? 0) + this.canteen.litres; }
 
-  /** I: fill the canteen when standing in water and it isn't full, otherwise drink. */
+  /** Q: fill the canteen when standing in water and it isn't full, otherwise drink. */
   act() {
     if (!this.enabled) return { ok: false, text: 'No need to drink right now' };
     const w = this.getWater();
@@ -78,7 +78,7 @@ export class Hydration {
     let src = null;
     if (b >= HYDRATION.sip - 1e-6) { this.bottles.set(+(b - HYDRATION.sip).toFixed(2)); src = 'bottle'; }
     else if (this.canteen.litres >= HYDRATION.sip - 1e-6) { this.canteen.litres = +(this.canteen.litres - HYDRATION.sip).toFixed(2); src = 'canteen'; }
-    if (!src) return { ok: false, text: this.hasCanteen ? 'Out of water: fill the canteen at a stream (I)' : 'Out of water' };
+    if (!src) return { ok: false, text: this.hasCanteen ? 'Out of water: fill the canteen at a stream (Q)' : 'Out of water' };
     const gain = HYDRATION.sip * HYDRATION.perLitre;
     this.absorbing.push({ left: gain, rate: gain / HYDRATION.absorbTime });
     const unsafe = src === 'canteen' && !this.canteen.safe;
@@ -134,7 +134,7 @@ export class Hydration {
   warnings() {
     if (!this.enabled) return [];
     const w = [];
-    const fix = this.drinkable >= HYDRATION.sip ? ' Drink (I)' : this.hasCanteen ? ' Fill the canteen at a stream (I)' : '';
+    const fix = this.drinkable >= HYDRATION.sip ? ' Drink (Q)' : this.hasCanteen ? ' Fill the canteen at a stream (Q)' : '';
     if (this.value <= 25) w.push({ id: 'thirst', level: 2, text: `Dehydrated: stamina recovers much slower.${fix}` });
     else if (this.value <= 50) w.push({ id: 'thirst', level: 1, text: `Thirsty: stamina recovers slower.${fix}` });
     if (this.ill) w.push({ id: 'illness', level: 2, text: 'Sick from untreated water: losing health until it passes' });

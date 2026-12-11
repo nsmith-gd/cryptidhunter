@@ -71,7 +71,7 @@ test('untreated water can make you ill, and the illness only touches health thro
 test('warnings name the cause and the fix', () => {
   const { h } = make();
   h.value = 40;
-  assert.match(h.warnings()[0].text, /Thirsty: stamina recovers slower\. Drink \(I\)/);
+  assert.match(h.warnings()[0].text, /Thirsty: stamina recovers slower\. Drink \(Q\)/);
   h.value = 20;
   assert.match(h.warnings()[0].text, /Dehydrated: stamina recovers much slower/);
 });

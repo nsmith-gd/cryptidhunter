@@ -105,6 +105,12 @@ const STREAM = [{ x: 200, z: -340 }, { x: 184, z: -240 }, { x: 156, z: -160 }, {
 // north bands: the second way through), and the west ridge's east face.
 const midCrest = (x) => 40 - 24 * Math.sin(x / 58);
 const along = (x0, x1, step, f) => { const pts = []; for (let x = x0; x <= x1 + 1e-6; x += step) pts.push({ x, z: f(x) }); return pts; };
+// #397 The ridges' crests for the paper map (from rawHeight's ridge terms below): north, middle, west.
+export const ORO_RIDGES = [
+  { name: 'NORTH RIDGE', pts: along(-320, 320, 16, () => -250), labelAt: 0.75 },
+  { name: 'MIDDLE RIDGE', pts: along(-320, 200, 8, midCrest), labelAt: 0.2, labelDy: -10 },
+  { name: 'WEST RIDGE', pts: along(-150, 150, 15, () => -240).map((p) => ({ x: p.z, z: p.x })), labelAt: 0.12 },
+];
 export const ORO_CLIFFS = [
   // #351 steps: stretches where the band drops to a climbable ~2.5 m rock step (marked: lighter rock, hand-hold notches)
   // #359 line(u): the face's line (z for an east-west band, x for the north-south one); the high side is north / west.
@@ -555,6 +561,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   }
   // Fallen logs and stumps on the woods floor, off the trail and the game paths; each is solid (a log is low enough to hop).
   const logClear = (x, z) => clear(x, z) || onTrail(x, z, 5) || ORO_GAME.near(x, z, 4);
+  const windthrows = [];   // #388 where the root plates stand (the gym's 'Windthrow (root plate)' teleport)
   for (let i = 0, n = 0; i < 4000 && n < 140; i++) {
     const x = rnd2(-H + 10, H - 10), z = rnd2(-H + 10, H - 10), a = rng2() * 6.28, dx = Math.cos(a) * 3.5, dz = -Math.sin(a) * 3.5;
     if (logClear(x, z) || logClear(x + dx, z + dz) || logClear(x - dx, z - dz)) continue;
@@ -563,6 +570,16 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     for (let k = -2; k <= 2; k++) {   // five short boxes along it, 0.55 m tall
       const px = x + dx * k * 0.4, pz = z + dz * k * 0.4, py = heightAt(px, pz);
       colliders.push(new THREE.Box3(new THREE.Vector3(px - 0.45, py - 1, pz - 0.45), new THREE.Vector3(px + 0.45, py + 0.55, pz + 0.45)));
+    }
+    if (n % 2 === 0) {   // #388 the windthrow root plate standing up at the log's foot: a solid wall 2.3 m across, 2.2 m tall
+      const ux = Math.cos(a), uz = -Math.sin(a), qx = x - ux * 3.75, qz = z - uz * 3.75, qy = heightAt(qx, qz);
+      for (const k of [-0.8, 0, 0.8]) {   // three boxes across the plate (it stands across the log's line)
+        const bx = qx + uz * k, bz = qz - ux * k;
+        colliders.push(new THREE.Box3(new THREE.Vector3(bx - 0.45, qy - 1, bz - 0.45), new THREE.Vector3(bx + 0.45, qy + 2.1, bz + 0.45)));
+      }
+      const pxw = x - ux * 5.1, pzw = z - uz * 5.1;   // the pit it tore out, beyond the plate, sat on the ground itself
+      kit.add('windthrowPit', pxw, heightAt(pxw, pzw) - 0.04, pzw, a, 1);
+      windthrows.push({ x: qx, z: qz, ux, uz });
     }
     n++;
   }
@@ -973,8 +990,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
 
   return {
-    yardLight, colliders, climbables, unclimbable, bounds: H, signs, flora,   // #364 flora: the meadow and ground cover (trample, coverAt)
-    places, trails: TRAILS, cliffs: ORO_CLIFFS, creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
+    yardLight, windthrows, colliders, climbables, unclimbable, bounds: H, signs, flora,   // #364 flora: the meadow and ground cover (trample, coverAt)
+    places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
+    creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
     looseRocks: loose,   // #366
     groundTypeAt, groundTypes: ['soil', 'leaf', 'rock', 'mud'],   // #350
@@ -994,7 +1012,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
     gamePaths: ORO_GAME, pathSteps,   // #352
-    leadSigns: { cryptid: 'gouger', trail: ORO_TRAILS[0], gamePaths: ORO_GAME, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
+    leadSigns: { cryptid: 'gouger', trail: ORO_TRAILS[0], gamePaths: ORO_GAME, tail: [120, 150], outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), colorGrade: true } },

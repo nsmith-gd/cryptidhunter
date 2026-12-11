@@ -12,23 +12,27 @@ export const ACTIONS = [
   { id: 'left', name: 'Move left', code: 'KeyA' },
   { id: 'right', name: 'Move right', code: 'KeyD' },
   { id: 'sprint', name: 'Sprint', code: 'ShiftLeft' },
-  { id: 'crouch', name: 'Crouch', code: 'KeyC' },
+  { id: 'crouch', name: 'Crouch (hold Ctrl at a ledge: climb down)', code: 'ControlLeft' },   // #394 Ctrl again (the leave guard catches Ctrl+W)
   { id: 'flashlight', name: 'Flashlight', code: 'KeyF' },
   { id: 'examine', name: 'Examine', code: 'KeyE' },
   { id: 'journal', name: 'Journal', code: 'KeyJ' },
   { id: 'map', name: 'Map and compass', code: 'KeyM' },
   { id: 'status', name: 'Status', code: 'Tab' },
-  { id: 'useItem', name: 'Use item', code: 'KeyQ' },
+  { id: 'useItem', name: 'Use item (tent, bivy, repair kit…)', code: 'KeyB' },   // #394 off Q (Q drinks now)
   { id: 'battery', name: 'Swap battery', code: 'KeyR' },
   { id: 'nightVision', name: 'Night vision', code: 'KeyV' },
   { id: 'knock', name: 'Wood knock', code: 'KeyK' },
   { id: 'bait', name: 'Bait', code: 'KeyG' },
   { id: 'trailCam', name: 'Trail camera', code: 'KeyT' },
   { id: 'lure', name: 'Audio lure', code: 'KeyL' },
+  // #394 the survival keys sit next to WASD: Q drink, Z eat, X first aid (X also bags evidence you're aiming at)
+  { id: 'drink', name: 'Drink / fill canteen', code: 'KeyQ' },
   { id: 'eat', name: 'Eat', code: 'KeyZ' },
-  { id: 'bandage', name: 'Bandage', code: 'KeyB' },
+  { id: 'bandage', name: 'First aid (bandage / strap a sprain)', code: 'KeyX' },
   { id: 'lighten', name: 'Lighten pack', code: 'KeyU' },
   { id: 'driveHome', name: 'Drive home', code: 'KeyH' },
+  { id: 'rest', name: 'Sit and rest (hold)', code: 'KeyN' },   // #396
+  { id: 'coffee', name: 'Drink coffee', code: 'Digit3' },     // #396
 ];
 
 export const DEFAULT_SETTINGS = Object.freeze({

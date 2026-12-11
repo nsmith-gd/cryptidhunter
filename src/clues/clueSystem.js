@@ -1,11 +1,15 @@
 import { CLUE_TYPES, BUILDERS } from './clueTypes.js';
 import * as THREE from 'three';
 import { groundAt } from '../maps/ground.js';
+import { freshLook, storyAge } from './trailHint.js';
 
 export const MAX_FOOTPRINTS = 900; // oldest prints are culled first past this (#343: the Gouger's pairs are one mesh each)
 
 // Owns every clue in the level: spawning, ageing/fading, removal.
 // Each clue: { id, type, cryptidId, x, y, z, origin:{x,z}, age, lifetime, found, object, data }
+// #398 How far a sign's age moves its look: [oldest, freshest] multipliers on its opacity and its colour.
+export const FRESH = { opacity: [0.45, 1], colour: [0.7, 1.3] };
+
 export class ClueSystem {
   constructor(scene) {
     this.scene = scene;
@@ -72,7 +76,15 @@ export class ClueSystem {
       c.age += dt;
       if (c.age >= c.lifetime) { this.remove(c); continue; }
       const o = ClueSystem.opacity(c);
-      c.object.traverse((m) => { if (m.material) m.material.opacity = o * (m.material.userData.baseOpacity ?? 1); });   // #347 base: a print's blend
+      // #398 A sign the level walked (it has a story age) looks its age: fresh ones crisp and bright, old ones dull and faint.
+      const f = c.head != null ? freshLook(storyAge(c)) : null;
+      const fo = f == null ? 1 : FRESH.opacity[0] + (FRESH.opacity[1] - FRESH.opacity[0]) * f;
+      const fc = f == null ? 1 : FRESH.colour[0] + (FRESH.colour[1] - FRESH.colour[0]) * f;
+      c.object.traverse((m) => {
+        const mat = m.material; if (!mat) return;
+        mat.opacity = o * fo * (mat.userData.baseOpacity ?? 1);   // #347 base: a print's blend
+        if (f != null && mat.color) { mat.userData.baseColour ??= mat.color.clone(); mat.color.copy(mat.userData.baseColour).multiplyScalar(fc); }
+      });
     }
   }
 

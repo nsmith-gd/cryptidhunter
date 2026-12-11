@@ -31,6 +31,7 @@ import { TagTrack } from './research/tagging.js';
 import { DaylightCycle } from './maps/daylight.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
+import { Exhaustion, EXHAUST, buildEyelids } from './survival/exhaustion.js';   // #396
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
 import { Mantle } from './mantle.js';   // #357 pull up onto chest-high rocks
@@ -221,8 +222,9 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
   // Level 2 (#129): a daylight trip from the parked car, back before dusk.
   clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van', ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
   objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before dusk`,
-    'Leave the trail to search. Drink (I) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
-  onStart: () => { expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
+    'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
+  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : 'M: map and compass. The van is marked; you are not.', 8), 1500);   // #397
+    expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
   manifest: () => {
     const carried = evidence.carried;
     const est = carried.length ? `${carried.length} item${carried.length > 1 ? 's' : ''}` : null;
@@ -287,7 +289,9 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
     setTimeout(() => { for (const c of cryptids.cryptids) c.mesh.visible = false; cryptids.clear(); }, 20000);
   } });
 // #341 'Leave the hunt?' while it's running (closing the tab, reloading); the game's own reloads call allow() first.
-const leaveGuard = installLeaveGuard({ running: () => hunt.stage === 'search' || hunt.stage === 'extract' });
+// #394 also while Ctrl is held (crouching): crouch-walking forward is Ctrl+W, which a page can't cancel, so the
+// browser asks before the tab closes, in the field or in a gym.
+const leaveGuard = installLeaveGuard({ running: () => hunt.stage === 'search' || hunt.stage === 'extract' || input.down('ControlLeft', 'ControlRight') });
 { const restart = hunt.onRestart; hunt.onRestart = (...a) => { leaveGuard.allow(); return restart(...a); }; }
 showCampPanel(camp, undefined, evidenceArchive);
 showBountyPanel(camp.bounties);   // #45: offers for specific photos, paid once when you sell a match
@@ -370,6 +374,23 @@ const scramble = map.climbables?.length ? new Scramble({ player, input, climbabl
 // #348 Falls: stumble, sprain, bad fall. A slip off a scramble is judged by the scramble's own landing rule (#351), once.
 if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
 player.onJumpBlocked = (m) => survival.toast(m);   // #375 a sprained ankle can't jump
+// #396 Exhausted and spent: heavy blinks, blackouts, leaden legs, and a spent walk over rock can turn an ankle. Rest (hold N:
+// the clock races while you sit) or drink a coffee (3: from the pack, bought at the HQ shop; Level 2's two-handed keys leave 3 free).
+const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration: survival.hydration,
+  inWater: () => (survival.thermo.inWater ?? 'dry') !== 'dry' || !!map.waterAt?.(player.position.x, player.position.z),
+  onRock: (x, z) => map.groundKind?.(x, z) === 'rock',
+  sprain: (what, advice) => terrainInjury?.sprain(what, advice), canSprain: () => !!terrainInjury && terrainInjury.cooldown <= 0,
+  notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start });
+exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
+survival.exhaustion = exhaustion;
+exhaustion.onCoffee = () => { camp.state.gear.coffee = exhaustion.coffee; camp.save(); };
+const setEyelids = buildEyelids();
+addEventListener('keydown', (e) => {
+  if (e.code === EXHAUST.rest.key && !e.shiftKey && input.locked) exhaustion.restHeld = true;
+  if (e.code === EXHAUST.coffee.key && !e.repeat && input.locked && loadout.hands && hunt.stage !== 'briefing' && exhaustion.drinkCoffee().ok) exhaustion.onCoffee();
+});
+addEventListener('keyup', (e) => { if (e.code === EXHAUST.rest.key) exhaustion.restHeld = false; });
+addEventListener('blur', () => { exhaustion.restHeld = false; });
 // #348 Space jumps, except when it's for climbing: facing a climbable edge holding W, or mid-climb / slip.
 if (scramble) player.canJump = () => !(scramble.active || scramble.falling || scramble.stumble > 0 || (scramble.probe?.climb && input.down('KeyW', 'ArrowUp')));
 // #354 Ledges: the high-drop warning before a jump that would hurt, and Hold C to climb down (maps with hills / rocks).
@@ -515,6 +536,8 @@ if (trackReader) {
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
 const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
+// #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
+journal.on((ev, entry) => { if (ev === 'record' && entry.position) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label }); });
 const journalUI = new JournalUI(journal, clueFinder);
 // Species dossier in the field journal (#101): milestones banked from earlier extracted trips,
 // career credibility, and what the next milestone needs. Tonight's notes count once you get out.
@@ -650,7 +673,9 @@ const photo = new PhotoCamera({
 });
 // Physical evidence (#73): X bags a hair tuft or casts a footprint; a photo of a footprint or
 // scratch marks is kept as evidence too. Drive home to sell it at base camp; caught = lost.
-const evidence = new EvidenceKit({ camera, clues, input, notify: (m) => photo.toast(m) });
+const evidence = new EvidenceKit({ camera, clues, input, notify: (m) => photo.toast(m), collectKey: null });
+// #394 X is first aid, and bags evidence when you're aiming at a clue (or finishing a cast/sample) instead.
+survival.beforeFirstAid = () => { if (!(evidence.casting || evidence.handling || evidence.aimed())) return false; evidence.collect(); return true; };
 evidence.getEffects = () => dread.effects;              // dread (#132): slower casting and sampling with shaking hands
 fieldMap.getUnfoldDelay = () => dread.effects.mapDelay;  // ...and slower to unfold the map
 fieldMap.notify = (m) => photo.toast(m);
@@ -695,7 +720,7 @@ if (lake) power?.attach(lake);
 let knocksHeard = 0;
 // Level 9 (#147): the Jersey Devil patrols the open sky over the Pine Barrens. Sight only: it can't
 // see you under the canopy or behind rock; light and movement in the open draw it; every swoop is
-// signalled. After a swoop it perches on a dead pine: the window to fire a tracking tag (Q).
+// signalled. After a swoop it perches on a dead pine: the window to fire a tracking tag (B).
 const jerseyDevil = mapId === 'pinebarrens' ? new JerseyDevil({ scene, player, flashlight, map,
   lights: () => (fieldKit?.fires ?? []).map((f) => ({ x: f.x, z: f.z, kind: 'fire' })),
   onHit: (injury) => huntFailure.injured('Jersey Devil', injury),
@@ -720,7 +745,7 @@ function devilEvent(type, e) {
   if (type === 'signal') { fear?.scare?.(18, 'shriek'); photo.toast('A shriek right overhead: it\'s hovering over you, eyes burning. Get under the pines NOW!'); }
   if (type === 'swoop-aborted') photo.toast('It wheels away: it lost you under the canopy.');
   if (type === 'swoop-miss') photo.toast('Wings rip past where you were standing.');
-  if (type === 'perch') photo.toast('It has landed on a dead pine and gone still: a chance to tag it (tag launcher, Q).');
+  if (type === 'perch') photo.toast('It has landed on a dead pine and gone still: a chance to tag it (tag launcher, B).');
   if (type === 'tagged') photo.toast('The tag is on. It shrieks and is gone over the pines.');
 }
 const tags = { carried: 0, log: [],
@@ -735,6 +760,7 @@ const tags = { carried: 0, log: [],
 const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: mapId === 'oromedonte',   // #341
   pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? 2,
   gear: { bait, trailCams, audioLures, nightVision, knocks, flashlight, fieldKit, tags, equipment, repairKit: { uses: 0 }, notify: (m) => photo.toast(m) } });
+exhaustion.showCoffee = !!loadout.hands;   // #396 the coffee count shows where 3 drinks it (Level 2)
 if (jerseyDevil && !loadout.slots.includes('tagLauncher')) loadout.setSlots([...loadout.slots.slice(0, 3), 'tagLauncher']);   // the loaned launcher rides in slot 4
 // S07 hydration (#103): the packed bottles are the loadout's water; the canteen and tablets come
 // from camp. The canteen and its water are carried in the pack (mass counts once, in the load).
@@ -1041,10 +1067,10 @@ const hud = document.getElementById('hud');
 const ended = () => huntFailure.isCaught || hunt.stage === 'ended';
 // Sleep (#104) fast-forwards: every world system runs several steps per step while you're asleep.
 function simulate(dt) {
-  const n = fieldCamp?.timeScale ?? 1;
+  const n = fieldCamp?.sleeping ? fieldCamp.timeScale : exhaustion.timeScale;   // #396 sitting to rest fast-forwards too
   for (let i = 0; i < n; i++) {
     simulateOnce(dt, i > 0);
-    if (!fieldCamp?.sleeping) break;     // woke up: back to normal time at once
+    if (!fieldCamp?.sleeping && !exhaustion.sitting) break;     // woke up / stood up: back to normal time at once
   }
 }
 let gymHarness = null;   // gyms G02–G04 (#108), built once the game object exists (below)
@@ -1067,6 +1093,7 @@ function simulateOnce(dt, extra = false) {
   updateCameraWet(dt);   // #358
   updateInterference(dt);
   survival.update(dt);
+  exhaustion.update(dt);   // #396
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
@@ -1133,6 +1160,7 @@ function present(dt) {
   loadout.update(dt);
   fieldMap.update(dt);
   survival.render();
+  setEyelids(exhaustion.blink);   // #396 heavy blinks and blackouts
   lake?.render();
   power?.render();
   weather.update(dt);
@@ -1216,7 +1244,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
