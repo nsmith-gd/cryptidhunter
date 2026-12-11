@@ -1,0 +1,11 @@
+{
+ "frames": 240,
+ "msMedian": 2673.6,
+ "ms90": 2790.1,
+ "fpsMedian": 0.4,
+ "callsMedian": 585,
+ "callsMax": 585,
+ "trianglesMedian": 13769903,
+ "trianglesMax": 13769903,
+ "note": "Headless Chromium on software GL (SwiftShader) at 1280x720: compare before vs after, not with a real GPU."
+}

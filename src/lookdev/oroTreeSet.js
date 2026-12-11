@@ -38,6 +38,27 @@ export function hikerFigure() {
   return g;
 }
 
+/** The Oro-Medonte afternoon the tree subjects are lit by: thin haze, sky fill, a low warm sun with hard shadows. */
+function afternoon({ scene, rig, post }) {
+    const saved = { fog: scene.fog, bg: scene.background, hemi: [rig.hemi.color.clone(), rig.hemi.groundColor.clone(), rig.hemi.intensity], exp: post.material.uniforms.uExposure.value };
+    scene.fog = new THREE.FogExp2('#6a6aa8', 0.006);   // thinner than the woods (0.018), so the far end of the lineup reads
+    scene.background = new THREE.Color('#8090d0');
+    rig.hemi.color.set('#8090d0'); rig.hemi.groundColor.set('#3a2a1a'); rig.hemi.intensity = 1.1;
+    const sun = new THREE.DirectionalLight('#f0d8a8', 3.2);
+    sun.position.set(-30, 40, 30); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 60, bottom: -60, near: 1, far: 200 });
+    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06;
+    scene.add(sun, sun.target);
+    for (const m of [post.material, post.bloomMaterial]) m.uniforms.uExposure.value = 1.0;
+    return () => {
+      scene.fog = saved.fog; scene.background = saved.bg;
+      rig.hemi.color.copy(saved.hemi[0]); rig.hemi.groundColor.copy(saved.hemi[1]); rig.hemi.intensity = saved.hemi[2];
+      scene.remove(sun, sun.target);
+      for (const m of [post.material, post.bloomMaterial]) m.uniforms.uExposure.value = saved.exp;
+    };
+  }
+
 export function buildOroTreeSet() {
   const g = new THREE.Group(); g.name = 'oro-trees';
   g.userData.ownSet = true; g.userData.still = true;
@@ -64,26 +85,27 @@ export function buildOroTreeSet() {
   const hiker2 = hikerFigure(); hiker2.position.set(x0 + spacing * 3 + 1.5, 0, z + 2.5); g.add(hiker2);   // under the white pine
   kit.build(g);
 
-  g.userData.setup = ({ scene, rig, post }) => {
-    const saved = { fog: scene.fog, bg: scene.background, hemi: [rig.hemi.color.clone(), rig.hemi.groundColor.clone(), rig.hemi.intensity], exp: post.material.uniforms.uExposure.value };
-    scene.fog = new THREE.FogExp2('#6a6aa8', 0.006);   // thinner than the woods (0.018), so the far end of the lineup reads
-    scene.background = new THREE.Color('#8090d0');
-    rig.hemi.color.set('#8090d0'); rig.hemi.groundColor.set('#3a2a1a'); rig.hemi.intensity = 1.1;
-    const sun = new THREE.DirectionalLight('#f0d8a8', 3.2);
-    sun.position.set(-30, 40, 30); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 60, bottom: -60, near: 1, far: 200 });
-    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06;
-    scene.add(sun, sun.target);
-    for (const m of [post.material, post.bloomMaterial]) m.uniforms.uExposure.value = 1.0;
-    return () => {
-      scene.fog = saved.fog; scene.background = saved.bg;
-      rig.hemi.color.copy(saved.hemi[0]); rig.hemi.groundColor.copy(saved.hemi[1]); rig.hemi.intensity = saved.hemi[2];
-      scene.remove(sun, sun.target);
-      for (const m of [post.material, post.bloomMaterial]) m.uniforms.uExposure.value = saved.exp;
-    };
-  };
+  g.userData.setup = afternoon;
   g.userData.kit = kit;
   g.userData.treeH = TREE_H;
+  return g;
+}
+
+/**
+ * #392 One tree on its own for a turnaround sheet (lookdev.html?subject=oro-tree-one&tree=maple:0&cam=oro-tree-one&angle=90):
+ * the tree at the origin on leaf litter, a 1.75 m hiker beside it, under the same afternoon. It sits on the turntable,
+ * so ?angle (or setAngle) turns it under the fixed sun: the lit and shaded sides of the crown in turn.
+ */
+export function buildOroTreeOne(key = 'maple:0') {
+  const g = new THREE.Group(); g.name = `oro-tree-one ${key}`;
+  g.userData.ownSet = true;
+  const kit = new OroTreeKit(392);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(16, 24).rotateX(-Math.PI / 2), litterGroundMaterial(32));
+  ground.receiveShadow = true; g.add(ground);
+  kit.add(key, 0, 0, 0, 0);
+  const hiker = hikerFigure(); hiker.position.set(3.2, 0, 1.5); g.add(hiker);
+  kit.build(g);
+  g.userData.setup = afternoon; g.userData.kit = kit;
+  g.rotation.y -= Math.PI;   // (lookdev turns non-still subjects half round; cancel it so angle 0 is the kit's own front)
   return g;
 }

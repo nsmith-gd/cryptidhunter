@@ -14,7 +14,7 @@ const foliage = (key) => {
   const out = [];
   for (const part of kit.protos.get(key).parts) {
     const name = Object.entries(kit.mats).find(([, m]) => m === part.mat)?.[0] ?? '';
-    if (!/^(leaf_|spray_|canopy)/.test(name)) continue;
+    if (!/^(leaf_|spray_|card_|canopy)/.test(name)) continue;   // #392 the leaf cards too
     const p = part.geo.attributes.position;
     for (let i = 0; i < p.count; i++) out.push([p.getX(i), p.getY(i), p.getZ(i)]);
   }
