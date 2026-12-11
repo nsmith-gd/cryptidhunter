@@ -31,7 +31,18 @@ export class Survival {
       if (e.code === 'KeyZ' && !e.repeat && input.locked) this.eat();
       // #394 X: first aid, unless X is bagging evidence you're aiming at (beforeFirstAid, wired in main.js)
       if (e.code === 'KeyX' && !e.repeat && input.locked && !this.beforeFirstAid?.()) this.bandage();
-      if (e.code === 'KeyQ' && !e.repeat && input.locked) { this.qHeld = 0; this.qCupped = false; this.drink(); }
+      // #406 Q drinks what you carry. Crouched at the water it waits for the release: a tap drinks the bottle,
+      // a hold cups your hands instead (holdDrink).
+      if (e.code === 'KeyQ' && !e.repeat && input.locked) {
+        this.qHeld = 0; this.qCupped = false;
+        this.qDeferred = !!(this.player.crouching && this.hydration.enabled && this.hydration.waterHere());
+        if (!this.qDeferred) this.drink();
+      }
+    });
+    addEventListener('keyup', (e) => {
+      if (e.code !== 'KeyQ' || !this.qDeferred) return;
+      this.qDeferred = false;
+      if (!this.qCupped) this.drink();
     });
     this.input = input;
     this.qHeld = 0; this.qCupped = false;
@@ -50,7 +61,7 @@ export class Survival {
     return r;
   }
 
-  /** Q (#394): drink (or fill the canteen when standing in a stream or swamp). */
+  /** Q (#394, #406): drink from what you carry, bottle first, then the canteen. */
   drink() {
     const r = this.hydration.act();
     this.toast(r.text);
@@ -59,12 +70,14 @@ export class Survival {
 
   /** #395 Holding Q at the water cups your hands (called from update while Q is down). */
   holdDrink(dt) {
-    if (!this.input?.down?.('KeyQ') || !this.input.locked) { this.qHeld = 0; this.qCupped = false; return; }
+    if (!this.input?.down?.('KeyQ') || !this.input.locked) {
+      if (this.qDeferred && !this.input?.down?.('KeyQ')) { this.qDeferred = false; if (!this.qCupped) this.drink(); }
+      this.qHeld = 0; this.qCupped = false; return;
+    }
     this.qHeld += dt;
     if (this.qCupped || this.qHeld < HYDRATION_HANDS.holdTime) return;
-    this.qCupped = true;
-    const r = this.hydration.hold();
-    if (r) this.toast(r.text);
+    const r = this.hydration.hold();   // #406 only crouched at the water
+    if (r) { this.qCupped = true; this.toast(r.text); }
   }
 
   bandage() {
@@ -185,7 +198,9 @@ export class Survival {
     this.el.querySelector('.row.water').style.display = hy.enabled ? '' : 'none';
     wf.style.width = `${hy.value.toFixed(1)}%`;
     wf.style.background = hy.value <= 25 ? '#c0504d' : hy.value <= 50 ? '#e0a040' : '#6ab0e0';
-    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L (Q)${hy.canteen.purifyLeft > 0 ? ' · purifying' : ''}`;
+    const cs = hy.canteenState;   // #406 the canteen's state beside the meter
+    const ct = cs === 'none' ? '' : ` · canteen ${cs === 'treating' ? `treating ${Math.ceil(hy.canteen.purifyLeft)} s` : cs}`;
+    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L (Q)${ct}`;
     const frac = (t.core - THERMO.floor) / (THERMO.ceiling - THERMO.floor);
     tf.style.width = `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(1)}%`;
     tf.style.background = t.core < THERMO.coldBelow ? '#6aa8ff' : t.core < THERMO.comfortLow ? '#a8c8ff' : '#f0c070';
