@@ -49,22 +49,32 @@ export function cliffFaceTexture(v = 0) {
   }, { seed: 3660 + v });
 }
 
-const MOSS_D = ['#1a2a1a', '#2f4a1f', '#4c6d2d', '#678838', '#8a8a40', '#a4ad4c'];
+// #399 dull olive-brown (ex5), topping out at the look's swamp moss #8a8a40: was a yellow-green ramp up to lime
+const MOSS_D = ['#28221a', '#383020', '#484026', '#58542c', '#666434', '#74743c'];
 const LICHEN = ['#2c3128', '#454d3b', '#5e6749', '#757e58', '#8c9266', '#a3a479'];   // grey-green crust, a step under the moss
 /** #382 Thick moss (v 0) or lichen crust (v 1) for ledge tops and the crest, 32 x 32: dense cushions, few holes. */
 export function cliffMossTexture(v = 0) {
-  const P = v ? LICHEN : MOSS_D;
-  return pixelTexture(`cliffMoss${v}`, 32, 32, (g, px, r, w, h) => {
-    for (let i = 0; i < 46; i++) {
-      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rad = 3 + Math.floor(r() * 4);
-      for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
-        const d = Math.hypot(x, y);
-        if (d > rad) continue;
-        px(cx + x, cy + y, P[d > rad - 1 ? 2 : y < -rad * 0.3 ? 5 : y < rad * 0.3 ? 4 : 3]);
+  return rockMossTexture(v ? 2 : 0);
+}
+/**
+ * #399 Moss on rock, 32 x 32 with alpha: broken patches, not a blanket. A few cushions of uneven size with ragged
+ * edges and single tufts between them; about half the tile is hole, so the granite shows through. v 0 cliff moss,
+ * v 1 a thinner variant for small rocks, v 2 lichen crust (grey-green, flatter).
+ */
+export function rockMossTexture(v = 0) {
+  const P = v === 2 ? LICHEN : MOSS_D, n = v === 1 ? 7 : v === 2 ? 9 : 10;
+  return pixelTexture(`rockMoss${v}`, 32, 32, (g, px, r, w, h) => {
+    for (let i = 0; i < n; i++) {
+      const cx = Math.floor(r() * w), cy = Math.floor(r() * h), rx = 2 + Math.floor(r() * 5), ry = 2 + Math.floor(r() * 3);
+      for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+        const d = Math.hypot(x / rx, y / ry) + (r() - 0.5) * 0.35;   // ragged rim
+        if (d > 1) continue;
+        const k = d > 0.8 ? 1 : y < -ry * 0.35 ? (v === 2 ? 4 : 5) : y < ry * 0.3 ? (r() < 0.25 ? 2 : 4) : 3;
+        px((cx + x + w) % w, (cy + y + h) % h, P[k]);
       }
     }
-    for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), r() < 0.5 ? P[5] : P[1]);
-  }, { seed: 3820 + v, alpha: true });
+    for (let i = 0; i < 26; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h); px(x, y, P[2]); if (r() < 0.5) px(x, y - 1, P[4]); }   // stray tufts
+  }, { seed: 3990 + v, alpha: true });
 }
 /**
  * #382 Moss (v 0) or lichen (v 1) hanging over a ledge's lip, 32 x 16: solid along the top row (v = 1 in uv), ragged
