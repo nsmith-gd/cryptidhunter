@@ -116,9 +116,13 @@ export class StatusModel {
     if (s?.fatigue) {   // S09 (#104): sleep debt caps stamina; only sleep at camp fixes it
       const fa = s.fatigue, cap = Math.round(Math.max(0.5, 1 - fa.penalty) * 100);
       const fixSleep = 'Pitch your tent somewhere dry and flat (B), step inside and sleep (B). A fire nearby helps';
-      if (fa.value > FATIGUE.impaired) {
+      const fixNow = 'Sit and rest (hold N, standing still out of the water): fast, but the day races by. Or drink a coffee (3). Or sleep at camp';
+      if (fa.value >= 99.5) {   // #396 spent
+        add({ id: 'fatigue', stage: 'now', severity: 2, name: 'Spent', cause: `Pushed past your limit (fatigue ${Math.round(fa.value)})`,
+          effect: `No sprint, slow walk, the view drifts and blacks out; even walking on rock can turn an ankle. Stamina capped at ${cap}%`, fix: fixNow });
+      } else if (fa.value > FATIGUE.impaired) {
         add({ id: 'fatigue', stage: 'now', severity: 2, name: 'Exhausted', cause: `Awake too long (fatigue ${Math.round(fa.value)})`,
-          effect: `Drowsy: stamina capped at ${cap}%`, fix: fixSleep });
+          effect: `Heavy eyes (you blink hard now and then): stamina capped at ${cap}%`, fix: fixNow });
       } else if (fa.value >= FATIGUE.strained) {
         add({ id: 'fatigue', stage: 'now', severity: 1, name: 'Tired', cause: `Sleep debt (fatigue ${Math.round(fa.value)})`,
           effect: `Stamina capped at ${cap}%; it gets worse the longer you stay up`, fix: fixSleep });

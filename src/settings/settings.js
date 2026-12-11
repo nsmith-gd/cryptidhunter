@@ -31,6 +31,8 @@ export const ACTIONS = [
   { id: 'bandage', name: 'First aid (bandage / strap a sprain)', code: 'KeyX' },
   { id: 'lighten', name: 'Lighten pack', code: 'KeyU' },
   { id: 'driveHome', name: 'Drive home', code: 'KeyH' },
+  { id: 'rest', name: 'Sit and rest (hold)', code: 'KeyN' },   // #396
+  { id: 'coffee', name: 'Drink coffee', code: 'Digit3' },     // #396
 ];
 
 export const DEFAULT_SETTINGS = Object.freeze({

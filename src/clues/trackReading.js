@@ -8,7 +8,7 @@
 //   - Ordinary deer prints read as a straight line: the cone runs straight on, ignoring the slope.
 // The last 2 readings stay up; both clear when the trail is lost (no sign examined for 90 s, or you're 40 m away).
 import * as THREE from 'three';
-import { compassName, freshness } from './trailHint.js';
+import { compassName, ageRead, storyAge, gaitRead } from './trailHint.js';
 import { WEDGE, wedgeFor, buildWedgeMesh } from './signWedge.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
 
@@ -223,10 +223,15 @@ export class TrackReader {
     const ahead = this.aheadOf(clue), age = clue.age ?? 0;
     this.last = cur; this.since = 0;
     const w = ahead ? wedgeFor({ id: clue.id, at: cur, ahead, age, earlier: this.wedges, now: this.clock }) : null;
-    const what = isPair(cur) ? 'Lopsided pair, short side uphill' : clue.type === 'baitTaken' ? 'Your bait spot, torn up: crumbs scattered, the litter scraped' : noun(cur);
-    if (!w) { r.hint = ahead ? `${what}. It was here moments ago: it's close.` : `${freshness(age)}: ${what.toLowerCase()}. The trail has gone cold.`; return r; }
+    // #398 A tracker's read: how long ago it really left this (story age), which way the pair says it walks, its gait.
+    const when = ageRead(storyAge(clue));
+    let what = clue.type === 'baitTaken' ? 'your bait spot, torn up: crumbs scattered, the litter scraped' : noun(cur).toLowerCase();
+    if (isPair(cur)) { const t = toeDir(cur); what = `lopsided pair, short side uphill, so it's walking the contour heading ${compassName(t.x, t.z)}`; }
+    const gait = clue.gait ? ` ${gaitRead(clue.gait)}` : '';
+    r.read = { when, gait: clue.gait ?? null, story: storyAge(clue) };
+    if (!w) { r.hint = ahead ? `${when}: ${what}.${gait} It was here moments ago: it's close.` : `${when}: ${what}.${gait} The trail has gone cold.`; return r; }
     const way = compassName(Math.sin(w.heading), Math.cos(w.heading));
-    r.hint = `${freshness(age)}: ${what.charAt(0).toLowerCase()}${what.slice(1)}. It went off roughly ${way}${w.agree ? ', the way your last signs point' : ''}.`;
+    r.hint = `${when}: ${what}.${gait} It went off roughly ${way}${w.agree ? ', the way your last signs point' : ''}.`;
     Object.assign(r, { wedge: w, centre: null, from: null });
     r.mesh = buildWedgeMesh(w, this.heightAt);
     if (this.overlay) { r.mesh.material.depthTest = false; r.mesh.renderOrder = 12; }

@@ -57,6 +57,31 @@ export function freshness(age) {
   return 'Old';
 }
 
+// #398 Tracker's reads. The level fast-forwards the cryptid's walk at FLOW.prerollSpeed, far quicker than it really
+// grazes along; each sign it left on that walk carries `head`, the extra seconds that makes up (TRACKER.scale x the
+// fast-forwarded time), so a sign's story age (storyAge) is how long ago it really walked past. Signs it leaves during
+// play have no head: their age is the real one.
+export const TRACKER = {
+  scale: 20,                              // its real pace is ~1/20 of the fast-forward (4.5 m/s -> a ~0.23 m/s grazing creep)
+  bands: [[900, 'Still damp, very close'], [2700, 'Fresh, minutes'], [7200, 'This afternoon'], [Infinity, 'Old, hours']],   // s: <15 min, <45 min, <2 h
+  crisp: 900, faded: 7200,               // freshness 1 up to 15 min old, down to 0 at 2 h (how bright a sign looks)
+};
+/** #398 Seconds since it really left the sign. */
+export const storyAge = (clue) => (clue?.age ?? 0) + (clue?.head ?? 0);
+/** #398 The read of a sign's age: 'Still damp, very close' / 'Fresh, minutes' / 'This afternoon' / 'Old, hours'. */
+export function ageRead(seconds) { return TRACKER.bands.find(([s]) => seconds < s)[1]; }
+/** #398 0..1, how fresh a sign looks (1 crisp and bright, 0 faded and dull). */
+export function freshLook(seconds) { return Math.max(0, Math.min(1, (TRACKER.faded - seconds) / (TRACKER.faded - TRACKER.crisp))); }
+/** #398 'walking' | 'grazing' | 'fleeing' -> the gait read. */
+export function gaitRead(gait) {
+  return gait === 'fleeing' ? 'Dug in deep and thrown wide: it was running.' : gait === 'grazing' ? 'Trampled round in a small circle: it stood here grazing.' : 'An even, easy stride: it was walking.';
+}
+/** #398 Mm:ss or h:mm for the gym's readout. */
+export function fmtAge(seconds) {
+  const m = Math.floor(seconds / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
+}
+
 const NOUN = { grazed: 'flattened grass', scuff: 'scuffed moss', footprint: 'footprint', hair: 'hair', scratch: 'scratch marks', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' };
 
 /**

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Debug: a ring on the ground showing how far the player's noise carries, plus the HUD noise bar.
-// Toggle with N.
+// Toggle with Shift+N (#396: plain N is now 'sit and rest').
 export class NoiseRing {
   constructor(scene, player) {
     this.player = player;
@@ -11,7 +11,7 @@ export class NoiseRing {
     );
     this.mesh.visible = false;
     scene.add(this.mesh);
-    addEventListener('keydown', (e) => { if (e.code === 'KeyN' && !e.repeat) this.enabled = !this.enabled; });
+    addEventListener('keydown', (e) => { if (e.code === 'KeyN' && e.shiftKey && !e.repeat) this.enabled = !this.enabled; });
     this.enabled = false;
   }
 
