@@ -20,6 +20,7 @@
 import '../main.js';
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
+import { EXHAUST } from '../survival/exhaustion.js';   // #396
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
@@ -49,7 +50,8 @@ if (expedition && !expedition.committed) expedition.commit();
 hunt.start();
 const clock = { scale: 0 };
 const huntUpdate = hunt.update.bind(hunt);
-hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * clock.scale; };
+// #396 sitting down to rest runs the clock (at least 1× per world step, ×12 world steps a second) even while it's paused here
+hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * (clock.scale || (G.exhaustion?.sitting ? 1 : 0)); };
 
 // The Gouger at the meadow, grazing, with a profile of its own the sliders can change.
 const gouger = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
@@ -438,6 +440,19 @@ const CLIMB_SLIDERS = [
 ];
 const CLIMB0 = SLIDERS.length;
 SLIDERS.push(...CLIMB_SLIDERS);
+// #396 fatigue at its limit: set it (95 = one hard uphill sprint from spent), and tune rest and coffee.
+const FAT_SLIDERS = [
+  ['Fatigue (set)', survival.fatigue, 'value', 0, 100, 1],
+  ['Rest: clock speed while sitting (×)', EXHAUST.rest, 'speed', 1, 40, 1],
+  ['Rest: fatigue off per world s', EXHAUST.rest, 'rate', 0.05, 2, 0.05],
+  ['Coffee: fatigue off', EXHAUST.coffee, 'drop', 5, 70, 1],
+  ['Coffee: lasts (world s)', EXHAUST.coffee, 'lasts', 10, 600, 10],
+  ['Coffee: crash after', EXHAUST.coffee, 'crash', 0, 40, 1],
+  ['Spent: walking pace (×)', EXHAUST, 'spentWalk', 0.3, 1, 0.01],
+  ['Spent: ankle chance on rock (per s)', EXHAUST, 'rockSprain', 0, 0.5, 0.01],
+];
+const FAT0 = SLIDERS.length;
+SLIDERS.push(...FAT_SLIDERS);
 panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · C crouch · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
@@ -456,6 +471,9 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>CLIMB (#351)</h3><button data-tp="wall">Scramble wall</button><button id="og-tired">Tire me out</button>
 <div class="hint">Face a marked rock (light stone, dark notches) holding W and press Space or E. Under the slip threshold you can come off part way. Tire me out: stamina to 10%.</div>
 ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><span id="og-v${CLIMB0 + j}"></span><input type="range" min="${SLIDERS[CLIMB0 + j][3]}" max="${SLIDERS[CLIMB0 + j][4]}" step="${SLIDERS[CLIMB0 + j][5]}" value="${SLIDERS[CLIMB0 + j][1][SLIDERS[CLIMB0 + j][2]]}" data-i="${CLIMB0 + j}"></label>`).join('')}
+<h3>FATIGUE (#396)</h3><button data-fat="95">Fatigue 95</button><button data-fat="100">Spent (100)</button><button data-fat="30">Reset (30)</button><button id="og-coffee">+2 coffee</button>
+<div class="hint">Set 95 and sprint uphill until spent. Hold N standing still (out of the water) to sit and rest: watch the clock jump. 3 drinks a coffee.</div>
+${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id="og-v${FAT0 + j}"></span><input type="range" min="${SLIDERS[FAT0 + j][3]}" max="${SLIDERS[FAT0 + j][4]}" step="${SLIDERS[FAT0 + j][5]}" value="${SLIDERS[FAT0 + j][1][SLIDERS[FAT0 + j][2]]}" data-i="${FAT0 + j}"></label>`).join('')}
 <h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
@@ -485,6 +503,8 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); markClock(); }
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
+  if (b.dataset.fat) { survival.fatigue.value = Number(b.dataset.fat); const ex = G.exhaustion; if (ex && b.dataset.fat === '30') { ex.caffeine = 0; ex.crashLeft = 0; ex.spent = false; } showVals(); }   // #396
+  if (b.id === 'og-coffee' && G.exhaustion) G.exhaustion.coffee += 2;
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
   if (b.id === 'og-reveal' || b.id === 'og-reveal-day') gougerReveal({ dusk: b.id === 'og-reveal' });   // #372
   if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
@@ -595,6 +615,8 @@ function readouts() {
     ['Speed factor', `${(player.speedFactor * player.slopeFactor).toFixed(2)} (ground ${player.speedFactor.toFixed(2)} × slope ${player.slopeFactor.toFixed(2)})`],
     ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''} · flat sprint ${(1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul * (player.loadFactor ?? 1))).toFixed(1)} s/bar`],
     ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
+    ['Exhaustion', (() => { const ex = G.exhaustion; if (!ex) return 'off'; const last = ex.log.filter((l) => l.what === 'rest').at(-1);   // #396
+      return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · blinks ${ex.blinks} · blackouts ${ex.blackouts} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band}`],
     ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
     ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
@@ -627,7 +649,9 @@ function fallReadout() {
     + `<span>Sprain risk</span><b${/risk|warning/.test(terrainInjury?.risk ?? '') ? ' class="warn"' : ''}>${{ warning: 'warning (sprinting on steep)', 'at risk': 'at risk (sprinting on steep)' }[terrainInjury?.risk] ?? terrainInjury?.risk ?? '—'}</b>`
     + `<span>Jump</span><b>${player.airborne ? (player.jumped ? 'in the air' : 'falling') : 'grounded'}${player.jumpDenied > 0 ? ' · too tired' : ''}${player.jumpSprained > 0 ? ' · ankle sprained: can\'t jump' : ''}${player.limping ? ` · limping${player.sprained ? ' (sprain)' : ` ${player.limpFor.toFixed(0)} s`}` : ''}</b>`;
 }
-setInterval(() => { readouts(); fallReadout(); }, 100);
+setInterval(() => { readouts(); fallReadout();
+  const fi = panel.querySelector(`input[data-i="${FAT0}"]`);   // #396 the fatigue slider follows the live value
+  if (fi && document.activeElement !== fi) { fi.value = survival.fatigue.value; panel.querySelector(`#og-v${FAT0}`).textContent = survival.fatigue.value.toFixed(0); } }, 100);
 readouts(); fallReadout();
 G.gym351 = { WALL, CLIMB_SLIDERS };
 G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
