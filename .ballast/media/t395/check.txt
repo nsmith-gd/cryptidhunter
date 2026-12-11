@@ -1,0 +1,68 @@
+{
+ "before": {
+  "thirst": 30,
+  "drinkable": 0,
+  "ill": false,
+  "illness": null,
+  "reach": "stream"
+ },
+ "holdToast": "You cup your hands and drink creek water: 3 swallows (untreated…)",
+ "afterDrink": {
+  "thirst": 53.7,
+  "drinkable": 1,
+  "ill": false,
+  "illness": {
+   "incubate": 52.3,
+   "left": 180
+  },
+  "reach": "stream"
+ },
+ "cramps": {
+  "after": 51.9,
+  "staminaCap": 0.7
+ },
+ "crampsToast": "SOON · Long day (fatigue 33): stamina will start to cap at fatigue 40. Pitch your tent somewhere dry and flat (B), step inside and sleep (B). A fire nearby helps",
+ "ill": {
+  "thirst": 47.2,
+  "drinkable": 1,
+  "ill": true,
+  "illness": {
+   "incubate": 0,
+   "left": 179
+  },
+  "reach": null
+ },
+ "toasts": [
+  "NOW · Thirsty (hydration 30): stamina recovers slower (20% slower in all). Fill the canteen at a stream or the swamp (Q)",
+  "SOON · Standing in water: your clothes are soaking through: you will lose heat faster. Get out of the water: use the footbridge or stepping stones",
+  "Filled the canteen. Untreated: it could make you ill",
+  "You cup your hands and drink creek water: 3 swallows (untreated…)",
+  "SOON · Hydration dropping (50): stamina recovery will slow below 50. Drink (Q): 1 L left",
+  "NOW · Wet clothing: losing heat faster (jacket insulates 19% worse). Dry off by a fire, in the cabin or in the van",
+  "NOW · Standing in water: your clothes are soaking through: you will lose heat faster. Get out of the water: use the footbridge or stepping stones",
+  "Your stomach cramps…",
+  "NOW · Drank untreated water (from your hands or an unpurified canteen): stomach cramps: stamina capped, thirsty faster, losing health (3 min left). Wait it out and drink more; next time purify (tablets) or drink bottled water",
+  "NOW · Thirsty (hydration 47): stamina recovers slower (3% slower in all). Drink (Q): 1 L left",
+  "SOON · Long day (fatigue 33): stamina will start to cap at fatigue 40. Pitch your tent somewhere dry and flat (B), step inside and sleep (B). A fire nearby helps"
+ ],
+ "statusLine": "Ill: untreated water · 3 min",
+ "panelIll": [
+  "Thirst: 46.9 / 100 · thirsty · −5.2/min walking",
+  "Ill: ILL: untreated water · 178 s left · stamina cap 70%"
+ ],
+ "sliders": [
+  "Thirst drain (per s)",
+  "Thirst rate (× this trip, #395)",
+  "Thirst sprint multiplier",
+  "Thirst climbing multiplier (#395)",
+  "Illness chance per drink of untreated water (#395)",
+  "Illness delay before cramps (s)",
+  "Illness lasts (s)"
+ ],
+ "lakeEdge": {
+  "walked": 7.25,
+  "feet": "dry",
+  "reach": "lake",
+  "canDrink": true
+ }
+}

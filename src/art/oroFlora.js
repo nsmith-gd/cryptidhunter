@@ -5,7 +5,7 @@ import { prep, boxUV, jitterVerts } from './forestKit.js';
 import { limb } from './oroTreeKit.js';
 import {
   meadowGrassCard, goldenrodCard, asterCard, susanCard, milkweedCard, laceCard, sedgeCard, brackenCard, pondweedCard, eelgrassCard,
-  shrubLeafTexture, shrubStemTexture, sumacFruitTexture,
+  shrubLeafTexture, shrubStemTexture, sumacFruitTexture, lilyPadTexture, waterStemTexture,
 } from './oroFloraTex.js';
 
 // #364 Oro-Medonte meadow fields and ground cover: tall grass with wildflower drifts (goldenrod, New England aster,
@@ -27,7 +27,7 @@ import {
 // never hidden in the meadow. TALL lists the plants that get flattened (all but the shrubs).
 
 const TAU = Math.PI * 2;
-export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], pondweed: [16, 24], eelgrass: [16, 24], dogwood: [70, 95], sumac: [80, 110] };
+export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], pondweed: [18, 26], eelgrass: [18, 26], lily: [45, 65], lakeReed: [40, 60], dogwood: [70, 95], sumac: [80, 110] };
 export const TALL = new Set(['grass', 'goldenrod', 'aster', 'susan', 'milkweed', 'lace', 'sedge', 'bracken']);
 export const TRAMPLE = { r: 0.9, height: 0.12 };   // flattened to 12 cm: below a print's view line (prints are on the ground)
 
@@ -71,6 +71,11 @@ export class OroFlora {
       dogwoodStem: this.fade(pixelMaterial(shrubStemTexture('dogwood'), { flatShading: true }), 'dogwood', 0),
       sumacStem: this.fade(pixelMaterial(shrubStemTexture('sumac'), { flatShading: true }), 'sumac', 0),
       sumacFruit: this.fade(pixelMaterial(sumacFruitTexture(), { flatShading: true }), 'sumac', 0),
+      // #389 lily pads (seen from above and from under the water, so both sides), their stems and the shallow-edge reeds
+      lilyPad: this.fade(new THREE.MeshLambertMaterial({ map: lilyPadTexture(), flatShading: true, side: THREE.DoubleSide }), 'lily', 0),
+      lilyStem: this.fade(pixelMaterial(waterStemTexture('lily'), { flatShading: true }), 'lily', 0.06),
+      lilyFlower: this.fade(new THREE.MeshLambertMaterial({ color: 0xe0dcd0, flatShading: true }), 'lily', 0),
+      lakeReed: this.fade(pixelMaterial(waterStemTexture('reed'), { flatShading: true }), 'lakeReed', 0.05),
     };
   }
 
@@ -117,6 +122,41 @@ export class OroFlora {
     this.define('sumac:0', this.sumac(r));
     this.define('pondweed:0', { pondweed: cards(3, 0.5, 0.9, r, { lean: 0.2, spread: 0.3 }) });   // #386
     this.define('eelgrass:0', { eelgrass: cards(4, 0.45, 1.3, r, { lean: 0.35, spread: 0.35 }) });
+    this.define('lily:0', this.lily(r));        // #389 placed at the lake's surface; the stems hang down into the bed
+    this.define('lakeReed:0', this.lakeReed(r));
+  }
+
+  /** #389 A raft of lily pads on the surface (origin = the water's surface), each a notched disc on a stem that
+   *  wavers 3 m down to the bed (the bed hides what's past it), and a white flower on one pad in three. */
+  lily(r) {
+    const pads = [], stems = [], flowers = [];
+    const n = 6 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      const az = r() * TAU, d = Math.sqrt(r()) * 0.85, x = Math.cos(az) * d, z = Math.sin(az) * d, rad = 0.13 + r() * 0.1;
+      const notch = r() * TAU, pad = new THREE.CircleGeometry(rad, 9, notch + 0.3, TAU - 0.6);
+      pad.rotateX(-Math.PI / 2);
+      const under = pad.clone(); under.translate(x, -0.05, z);   // the pad's underside, just below the surface: what you see from under the water
+      pad.translate(x, 0.015 + i * 0.002, z); pads.push(pad, under);
+      const mid = new THREE.Vector3(x * 0.6 + (r() - 0.5) * 0.3, -0.9 - r() * 0.4, z * 0.6 + (r() - 0.5) * 0.3);
+      stems.push(limb(new THREE.Vector3(x, 0.01, z), mid, 0.014, 0.016, 4), limb(mid, new THREE.Vector3(x * 0.2, -3.2, z * 0.2), 0.016, 0.02, 4));
+      if (i % 3 === 0 && r() < 0.7) {
+        const f = new THREE.IcosahedronGeometry(0.055, 0); f.scale(1, 0.6, 1); f.translate(x + rad * 0.3, 0.05, z); flowers.push(f);
+      }
+    }
+    return { lilyPad: pads, lilyStem: stems, lilyFlower: flowers };
+  }
+
+  /** #389 Reeds standing in the shallows: 14-20 thin stalks from a clump on the bed, 1.6-2.4 m tall, leaning out. */
+  lakeReed(r) {
+    const out = [];
+    const n = 14 + Math.floor(r() * 7);
+    for (let i = 0; i < n; i++) {
+      const az = r() * TAU, d = Math.sqrt(r()) * 0.35, h = 1.6 + r() * 0.8, lean = 0.1 + r() * 0.25;
+      const a = new THREE.Vector3(Math.cos(az) * d, -0.1, Math.sin(az) * d);
+      const b = new THREE.Vector3(a.x + Math.cos(az) * lean, h, a.z + Math.sin(az) * lean);
+      out.push(limb(a, b, 0.022, 0.006, 4));
+    }
+    return { lakeReed: out };
   }
 
   /** A bracken bed: 7-10 fronds rising and arching out from a patch about 1.2 m across. */
@@ -140,30 +180,41 @@ export class OroFlora {
       const az = r() * TAU, out = 0.4 + r() * 0.6, h = 1.1 + r() * 0.5;
       const a = new THREE.Vector3(Math.cos(az) * 0.15, -0.05, Math.sin(az) * 0.15), b = new THREE.Vector3(Math.cos(az) * out, h, Math.sin(az) * out);
       stems.push(limb(a, b, 0.025, 0.012, 4));
-      if (i % 2 === 0) {
-        const c = new THREE.IcosahedronGeometry(1, 0); jitterVerts(c, 0.18, r);
-        c.scale(0.42 + r() * 0.15, 0.32, 0.42 + r() * 0.15); c.translate(b.x * 0.9, h * 0.82, b.z * 0.9); boxUV(c, 1);
+      // #389 small leaf clusters strung along the upper stem and capping its tip (was one big slab the stems poked out of)
+      for (let k = 0, nk = 2 + (i % 2); k < nk; k++) {
+        const t = 0.55 + (k / nk) * 0.45 + r() * 0.05, p = a.clone().lerp(b, Math.min(1, t)), sz = 0.16 + r() * 0.08;
+        const c = new THREE.IcosahedronGeometry(1, 0); jitterVerts(c, 0.22, r);
+        c.scale(sz * 1.3, sz * 0.75, sz * 1.3); c.translate(p.x, p.y + (k === nk - 1 ? 0.04 : 0), p.z); boxUV(c, 1);
         leaves.push(c);
       }
     }
     return { dogwoodStem: stems, dogwoodLeaf: leaves };
   }
 
-  /** Staghorn sumac: forked velvet stems like antlers, long leaf clumps at the tips, upright dark red fruit cones. */
+  /** Staghorn sumac: forked velvet stems like antlers; at each fork tip a spray of long drooping leaflet fronds (the
+   *  compound leaf), and from each fork a short upright leader carrying the dark red fruit cone on its tip (#389: the
+   *  cones used to float 0.6 m over the fork with nothing under them). */
   sumac(r) {
     const stems = [], leaves = [], fruit = [];
     for (let i = 0; i < 4; i++) {
       const az = (i / 4) * TAU + r() * 0.6, lean = 0.15 + r() * 0.2;
       const a = new THREE.Vector3(Math.cos(az) * 0.2, -0.05, Math.sin(az) * 0.2), m = new THREE.Vector3(Math.cos(az) * (0.3 + lean), 1.0 + r() * 0.3, Math.sin(az) * (0.4 + lean));
       stems.push(limb(a, m, 0.05, 0.035, 5));
-      for (const sgn of [-1, 1]) {   // a fork at the top: two arms, a leaf clump on each
-        const t = new THREE.Vector3(m.x + Math.cos(az + sgn * 0.8) * 0.7, m.y + 0.35 + r() * 0.2, m.z + Math.sin(az + sgn * 0.8) * 0.7);
+      for (const sgn of [-1, 1]) {   // a fork at the top: two arms, a spray of leaflet fronds on each
+        const t = new THREE.Vector3(m.x + Math.cos(az + sgn * 0.8) * 0.6, m.y + 0.3 + r() * 0.2, m.z + Math.sin(az + sgn * 0.8) * 0.6);
         stems.push(limb(m, t, 0.035, 0.02, 4));
-        const c = new THREE.IcosahedronGeometry(1, 0); jitterVerts(c, 0.2, r);
-        c.scale(0.75, 0.3, 0.55); c.rotateY(-(az + sgn * 0.8)); c.translate(t.x, t.y - 0.05, t.z); boxUV(c, 1);
-        leaves.push(c);
+        for (let k = 0, nf = 6; k < nf; k++) {   // fronds splay out and droop from the tip, like a palm
+          const fa = az + sgn * 0.8 + ((k / (nf - 1)) - 0.5) * 2.6 + (r() - 0.5) * 0.3, L = 0.42 + r() * 0.16;
+          const f = new THREE.IcosahedronGeometry(1, 0); jitterVerts(f, 0.08, r);
+          f.scale(L / 2, 0.035, 0.085); f.rotateZ(-0.35 - r() * 0.25); f.translate(L / 2 * 0.95, -L * 0.12, 0); f.rotateY(-fa);
+          f.translate(t.x, t.y, t.z); boxUV(f, 1); leaves.push(f);
+        }
       }
-      const cone = new THREE.ConeGeometry(0.07, 0.25, 5, 1); cone.translate(m.x, m.y + 0.6, m.z); boxUV(cone, 4);
+      // the fruit: a short leader straight up out of the fork, the cone sitting on its tip
+      const top = new THREE.Vector3(m.x + (r() - 0.5) * 0.08, m.y + 0.42 + r() * 0.12, m.z + (r() - 0.5) * 0.08);
+      stems.push(limb(m, top, 0.028, 0.022, 4));
+      const cone = new THREE.ConeGeometry(0.085, 0.3, 6, 2); jitterVerts(cone, 0.012, r);
+      cone.translate(top.x, top.y + 0.14, top.z); boxUV(cone, 4);
       fruit.push(cone);
     }
     return { sumacStem: stems, sumacLeaf: leaves, sumacFruit: fruit };

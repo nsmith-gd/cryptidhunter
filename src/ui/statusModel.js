@@ -81,8 +81,9 @@ export class StatusModel {
           add({ id: 'thirst', stage: 'soon', severity: 0, name: 'Getting thirsty', cause: `Hydration dropping (${Math.round(hy.value)})`,
             effect: 'Stamina recovery will slow below 50', fix: water });
         }
-        if (hy.ill) add({ id: 'illness', stage: 'now', severity: 2, name: 'Sick', cause: 'Drank untreated water', effect: 'Losing health until it passes',
-          fix: 'Wait it out; next time purify (tablets) or drink bottled water' });
+        if (hy.ill) add({ id: 'illness', stage: 'now', severity: 2, name: 'Ill: untreated water', cause: 'Drank untreated water (from your hands or an unpurified canteen)',
+          effect: `Stomach cramps: stamina capped, thirsty faster, losing health (${Math.ceil(hy.illness.left / 60)} min left)`,
+          fix: 'Wait it out and drink more; next time purify (tablets) or drink bottled water' });
       }
 
       if (t.inWater !== 'dry') {

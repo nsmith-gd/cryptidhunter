@@ -327,7 +327,7 @@ export class Player {
   }
 
   /** GDD 2.8: stamina_capacity = base * max(0.50, 1 - fatigue - injury) (fatigue: S09, #104). */
-  get staminaCap() { return Math.max(0.5, 1 - (this.fatiguePenalty ?? 0) - this.injuryPenalty); }
+  get staminaCap() { return Math.max(0.5, 1 - (this.fatiguePenalty ?? 0) - this.injuryPenalty - (this.illPenalty ?? 0)); }   // #395 + illness
 
   updateStamina(dt, moving) {
     // #377 staminaDraining: which drain is running this frame ('sprint' | 'wade' | 'uphill' | null); fatigue builds faster then
