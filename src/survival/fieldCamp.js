@@ -6,12 +6,12 @@ import { THERMO } from './thermoregulation.js';
 
 // S10 Shelter & campcraft + sleep (GDD 1.2 S09/S10, 3.2 D03/D06, 6.5, 12.1; task #104).
 //
-//   D03 Two-person tent (Q with the tent in hand): pitch it in front of you. It takes a few seconds
+//   D03 Two-person tent (B with the tent in hand, #394; was Q): pitch it in front of you. It takes a few seconds
 //       standing still, and needs a flat, dry, clear spot (not in water, not against rocks or trees).
 //       Inside it you're out of the rain and wind: it shelters you (thermoregulation warms and dries
-//       you) and it's where you can sleep. Q beside it (outside) packs it away again.
+//       you) and it's where you can sleep. B beside it (outside) packs it away again.
 //   D06 Fire kit (#87): your fire is camp heat. In the rain the kindling only catches by your tent.
-//   Sleep (Q inside your tent): the night fast-forwards (the whole world runs faster, the clock
+//   Sleep (B inside your tent): the night fast-forwards (the whole world runs faster, the clock
 //       too) while fatigue drops. Sleep quality is better with a fire close by and dry clothes.
 //       You wake when you're rested, or at once when something significant happens: a creature
 //       comes close, a loud cue nearby (knock, whoop, whistle), or your condition gets worse
@@ -85,7 +85,7 @@ export class FieldCamp {
     return 'The kindling is soaked: in this rain a fire will only catch in the lee of your tent';
   }
 
-  /** The tent's one action (Q / loadout): pitch, sleep or wake, or pack it away. */
+  /** The tent's one action (B / loadout): pitch, sleep or wake, or pack it away. */
   use() {
     if (this.sleeping) { this.wake('you got up'); return true; }
     if (this.pitching) { this.notify('Still pitching the tent…'); return false; }
@@ -148,7 +148,7 @@ export class FieldCamp {
     this.scene.add(g);
     this.tent = { x, z, yaw, mesh: g };
     this.carried.tent--;
-    this.notify('Tent pitched. Step inside: out of the rain, and Q to sleep');
+    this.notify('Tent pitched. Step inside: out of the rain, and B to sleep');
   }
 
   strike() {
@@ -195,11 +195,11 @@ export class FieldCamp {
     const threat = this.isThreatNear(CAMP_KIT.wakeCreature);
     if (threat) return `${threat} is close`;
     if (this.lastCue && this.time - this.lastCue.t < 2) return `${this.lastCue.what} nearby`;
-    if (h?.bleeding?.length) return 'you\'re bleeding: bandage it (B)';
+    if (h?.bleeding?.length) return 'you\'re bleeding: bandage it (X)';
     if (h && h.value <= 15) return 'you\'re badly hurt';
     if (t.lethal && t.core < THERMO.hypothermiaSoon) return 'you\'re dangerously cold';
     if (s.nutrition.energy <= CAMP_KIT.wakeEnergy) return 'you\'re starving';
-    if (s.hydration?.enabled && s.hydration.value <= CAMP_KIT.wakeThirst) return 'you\'re parched: drink something (I)';   // #137: never sleep into harm (GDD 6.5)
+    if (s.hydration?.enabled && s.hydration.value <= CAMP_KIT.wakeThirst) return 'you\'re parched: drink something (Q)';   // #137: never sleep into harm (GDD 6.5)
     if (!this.insideTent) return 'you\'re not in the tent';
     return null;
   }
@@ -260,7 +260,7 @@ export class FieldCamp {
     const head = c ? `ASLEEP UNTIL DAWN  ·  time passing ×${CAMP_KIT.dawnSpeed}  ·  first light in ${Math.ceil(left / 60)} min\nAnything close, a splash or a call, will wake you`
       : `ASLEEP  ·  time passing ×${CAMP_KIT.sleepSpeed}`;
     const text = `${head}\n\nFatigue ${Math.round(f.value)}   Body ${s.thermo.core.toFixed(1)}°C   Energy ${Math.round(s.nutrition.energy)}\n` +
-      `Sleep quality ${Math.round(f.quality * 100)}%${this.campFire ? ' (fire)' : ''}${s.thermo.wetness >= 30 ? ' (wet clothes)' : ''}\n\nQ to get up`;
+      `Sleep quality ${Math.round(f.quality * 100)}%${this.campFire ? ' (fire)' : ''}${s.thermo.wetness >= 30 ? ' (wet clothes)' : ''}\n\nB to get up`;
     if (this.overlay.textContent !== text) this.overlay.textContent = text;
   }
 }

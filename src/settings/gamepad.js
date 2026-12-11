@@ -26,7 +26,7 @@ export const PAD_LAYOUT = [
   ['A', 'Examine · confirm · start'], ['B', 'Crouch (toggle)'], ['X', 'Flashlight'], ['Y', 'Journal'],
   ['LT (hold)', 'Raise camera'], ['RT', 'Take photo / use item'], ['LB / RB', 'Previous / next item'],
   ['D-pad ↑ ↓ ← →', 'Map · night vision · swap battery · eat'],
-  ['View', 'Status'], ['View + A / X / Y', 'Drive home / bandage / lighten pack'], ['Menu', 'Start · pause'],
+  ['View', 'Status'], ['View + A / X / Y', 'Drive home / first aid / lighten pack'], ['Menu', 'Start · pause'],
 ];
 
 export class GamepadControls {
@@ -115,7 +115,7 @@ export class GamepadControls {
     if (ly >= 0) this.sprintLatch = false;
     this.hold('ShiftLeft', this.sprintLatch);
     if (pressed(B.b)) this.crouch = !this.crouch;
-    this.hold('KeyC', this.crouch);
+    this.hold('ControlLeft', this.crouch);
 
     // Look: right stick, with a curve for fine aim; sent as mouse movement (so sensitivity and
     // invert apply the same way for both devices).
@@ -135,7 +135,7 @@ export class GamepadControls {
     if (released(B.lt) && this.raising) { this.mouse(2, 'mouseup'); this.raising = false; }
     if (pressed(B.rt)) {
       if (this.photo?.wantRaised || this.photo?.raised) { this.mouse(0, 'mousedown'); this.mouse(0, 'mouseup'); }
-      else this.key('KeyQ');
+      else this.key('KeyB');
     }
     if (pressed(B.lb) || pressed(B.rb)) { this.log.push({ action: 'wheel' }); dispatchEvent(new WheelEvent('wheel', { deltaY: pressed(B.rb) ? 100 : -100, bubbles: true })); }
 
@@ -143,7 +143,7 @@ export class GamepadControls {
     const shift = now[B.back];
     if (shift) {
       if (pressed(B.a)) { this.key('KeyH'); this.shiftUsed = true; }
-      if (pressed(B.x)) { this.key('KeyB'); this.shiftUsed = true; }
+      if (pressed(B.x)) { this.key('KeyX'); this.shiftUsed = true; }
       if (pressed(B.y)) { this.key('KeyU'); this.shiftUsed = true; }
     } else {
       if (pressed(B.a)) this.key(this.isEnded() ? 'Enter' : 'KeyE');

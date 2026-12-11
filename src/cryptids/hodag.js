@@ -174,7 +174,7 @@ export class HodagProxy {
           this.lastHit = this.time;
           const ev = health?.injure({ cause: 'Hodag', damage: C.damage, wound: 'bleeding', severity: 'heavy' });
           this.trace('hit', { damage: ev?.damage ?? 0, healthAfter: ev?.healthAfter ?? null, during: this.state });
-          this.notify('It slams into you, horns first. You\'re bleeding badly: get clear and bandage (B).');
+          this.notify('It slams into you, horns first. You\'re bleeding badly: get clear and bandage (X).');
           this.disengage(player, 'made its point');
         } else if (this.state === 'charge' && this.stateTime > C.chargeTime) this.set('pursuit', { playerFromHome: +fromHome.toFixed(1) });
         else if (this.state === 'pursuit' && this.stateTime > C.pursuitTime) this.disengage(player, 'gave up');

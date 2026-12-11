@@ -19,14 +19,14 @@ export const SHOP = Object.freeze({
     // Field kit (#87, GDD 3.2 prices). Durable items are bought once.
     binoculars: { name: 'Binoculars', price: 45, note: 'Look far without walking up (O)', durable: true },
     fieldRecorder: { name: 'Field recorder', price: 75, note: 'Record whoops and knocks as evidence (P)', durable: true },
-    bivy: { name: 'Emergency bivy', price: 22, note: 'Shelter where you stand: warm while still (Q)', durable: true },
+    bivy: { name: 'Emergency bivy', price: 22, note: 'Shelter where you stand: warm while still (B)', durable: true },
     whistle: { name: 'Signal whistle', price: 5, note: 'One blast heard 60 m away (Y)', durable: true },
-    dryClothes: { name: 'Dry clothes', price: 20, note: 'Change out of wet layers (Q)' },
-    fireKit: { name: 'Fire kit', price: 12, note: 'Light a small fire for warmth (Q, 6 uses)' },
-    canteen: { name: 'Canteen (1 L)', price: 12, note: 'Refill at a stream or the swamp (I)', durable: true },
+    dryClothes: { name: 'Dry clothes', price: 20, note: 'Change out of wet layers (B)' },
+    fireKit: { name: 'Fire kit', price: 12, note: 'Light a small fire for warmth (B, 6 uses)' },
+    canteen: { name: 'Canteen (1 L)', price: 12, note: 'Refill at a stream or the swamp (Q)', durable: true },
     purTablets: { name: 'Purification tablets', price: 9, note: 'Make stream water safe to drink (6 uses)' },
     coffee: { name: 'Thermos of coffee', price: 6, note: 'Knocks fatigue down for a while, costs some water, then a smaller crash (3)' },   // #396
-    tent: { name: 'Two-person tent', price: 110, note: 'Pitch a camp, shelter from rain, sleep off fatigue (Q)', durable: true },   // D03 (#104)
+    tent: { name: 'Two-person tent', price: 110, note: 'Pitch a camp, shelter from rain, sleep off fatigue (B)', durable: true },   // D03 (#104)
   },
   // values[level]: level 0 is the stock gear; prices[level] is the cost of the NEXT level.
   upgrades: {

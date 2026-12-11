@@ -222,7 +222,7 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
   // Level 2 (#129): a daylight trip from the parked car, back before dusk.
   clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van', ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
   objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before dusk`,
-    'Leave the trail to search. Drink (I) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
+    'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
   onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : 'M: map and compass. The van is marked; you are not.', 8), 1500);   // #397
     expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
   manifest: () => {
@@ -289,7 +289,9 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
     setTimeout(() => { for (const c of cryptids.cryptids) c.mesh.visible = false; cryptids.clear(); }, 20000);
   } });
 // #341 'Leave the hunt?' while it's running (closing the tab, reloading); the game's own reloads call allow() first.
-const leaveGuard = installLeaveGuard({ running: () => hunt.stage === 'search' || hunt.stage === 'extract' });
+// #394 also while Ctrl is held (crouching): crouch-walking forward is Ctrl+W, which a page can't cancel, so the
+// browser asks before the tab closes, in the field or in a gym.
+const leaveGuard = installLeaveGuard({ running: () => hunt.stage === 'search' || hunt.stage === 'extract' || input.down('ControlLeft', 'ControlRight') });
 { const restart = hunt.onRestart; hunt.onRestart = (...a) => { leaveGuard.allow(); return restart(...a); }; }
 showCampPanel(camp, undefined, evidenceArchive);
 showBountyPanel(camp.bounties);   // #45: offers for specific photos, paid once when you sell a match
@@ -671,7 +673,9 @@ const photo = new PhotoCamera({
 });
 // Physical evidence (#73): X bags a hair tuft or casts a footprint; a photo of a footprint or
 // scratch marks is kept as evidence too. Drive home to sell it at base camp; caught = lost.
-const evidence = new EvidenceKit({ camera, clues, input, notify: (m) => photo.toast(m) });
+const evidence = new EvidenceKit({ camera, clues, input, notify: (m) => photo.toast(m), collectKey: null });
+// #394 X is first aid, and bags evidence when you're aiming at a clue (or finishing a cast/sample) instead.
+survival.beforeFirstAid = () => { if (!(evidence.casting || evidence.handling || evidence.aimed())) return false; evidence.collect(); return true; };
 evidence.getEffects = () => dread.effects;              // dread (#132): slower casting and sampling with shaking hands
 fieldMap.getUnfoldDelay = () => dread.effects.mapDelay;  // ...and slower to unfold the map
 fieldMap.notify = (m) => photo.toast(m);
@@ -716,7 +720,7 @@ if (lake) power?.attach(lake);
 let knocksHeard = 0;
 // Level 9 (#147): the Jersey Devil patrols the open sky over the Pine Barrens. Sight only: it can't
 // see you under the canopy or behind rock; light and movement in the open draw it; every swoop is
-// signalled. After a swoop it perches on a dead pine: the window to fire a tracking tag (Q).
+// signalled. After a swoop it perches on a dead pine: the window to fire a tracking tag (B).
 const jerseyDevil = mapId === 'pinebarrens' ? new JerseyDevil({ scene, player, flashlight, map,
   lights: () => (fieldKit?.fires ?? []).map((f) => ({ x: f.x, z: f.z, kind: 'fire' })),
   onHit: (injury) => huntFailure.injured('Jersey Devil', injury),
@@ -741,7 +745,7 @@ function devilEvent(type, e) {
   if (type === 'signal') { fear?.scare?.(18, 'shriek'); photo.toast('A shriek right overhead: it\'s hovering over you, eyes burning. Get under the pines NOW!'); }
   if (type === 'swoop-aborted') photo.toast('It wheels away: it lost you under the canopy.');
   if (type === 'swoop-miss') photo.toast('Wings rip past where you were standing.');
-  if (type === 'perch') photo.toast('It has landed on a dead pine and gone still: a chance to tag it (tag launcher, Q).');
+  if (type === 'perch') photo.toast('It has landed on a dead pine and gone still: a chance to tag it (tag launcher, B).');
   if (type === 'tagged') photo.toast('The tag is on. It shrieks and is gone over the pines.');
 }
 const tags = { carried: 0, log: [],

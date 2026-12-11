@@ -49,11 +49,11 @@ test('#348 clears a 1 m boulder step and a 2 m gap', () => {
   assert.ok(gap.p.position.y > 0.99 && gap.p.position.z < -8, `landed on the far rock (y ${gap.p.position.y.toFixed(2)}, z ${gap.p.position.z.toFixed(2)})`);
 });
 
-test('#348 no stamina: no jump and the bar flashes; C cancels a jump', () => {
+test('#348 no stamina: no jump and the bar flashes; Ctrl cancels a jump', () => {
   const { p, keys } = rig(); p.stamina = 0.05;
   tap(p, keys); p.update(DT);
   assert.equal(p.position.y, 0); assert.ok(p.jumpDenied > 0, 'flash');
-  const c = rig(); tap(c.p, c.keys); run(c.p, 0.05); c.keys.add('KeyC');
+  const c = rig(); tap(c.p, c.keys); run(c.p, 0.05); c.keys.add('ControlLeft');
   let peak = 0; run(c.p, 1, () => { peak = Math.max(peak, c.p.position.y); });
   assert.ok(peak < 0.6, `cancelled (peak ${peak.toFixed(2)})`);
   const held = rig(); held.keys.add('Space'); run(held.p, 2);

@@ -1,0 +1,32 @@
+{
+ "spawn": {
+  "fromCar": 0
+ },
+ "sprint": {
+  "seconds": 11.5,
+  "metres": 44
+ },
+ "ctrlCrouches": true,
+ "standsAgain": true,
+ "qDrinks": {
+  "before": 3,
+  "after": 2.75,
+  "toast": "Drank from the bottle"
+ },
+ "zEats": {
+  "energy": 41,
+  "toast": "Ate a packed lunch (+40 energy)"
+ },
+ "xStraps": {
+  "strapping": true,
+  "toast": "Strapping your ankle…"
+ },
+ "oldKeys": true,
+ "settingsKeys": [
+  "Crouch (hold Ctrl at a ledge: climb down) L-Ctrl Flashlight F",
+  "Use item (tent, bivy, repair kit…) B Swap battery R",
+  "Drink / fill canteen Q Eat Z",
+  "First aid (bandage / strap a sprain) X Lighten pack U",
+  "Crouch (toggle) X Flashlight"
+ ]
+}
