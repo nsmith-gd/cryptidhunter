@@ -780,16 +780,47 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     // #386 Under the lake: eelgrass beds and pondweed clumps from 0.5 to 2.6 m down (their own random stream).
     {
       const lr = mulberry32(3864);
-      for (let i = 0, n = 0; i < 1500 && n < 90; i++) {
-        const a = lr() * 6.283, d = shoreR(a) - 1.5 - lr() * 16, x = ORO.lake.x + Math.cos(a) * d, z = ORO.lake.z + Math.sin(a) * d;
+      // #389 Five times the beds, bigger and denser (they were too thin to find under the water), plus a few beds
+      // always right off the Lake shore spot, where you wade in.
+      const bed = (x, z) => {
         const g = heightAt(x, z), depth = WX.lakeLevel - g;
-        if (depth < 0.5 || depth > 2.6) continue;
+        if (depth < 0.45 || depth > 2.6) return false;
         const weed = depth > 1.2 ? 'eelgrass:0' : 'pondweed:0';
-        for (let k = 0, m = 2 + Math.floor(lr() * 3); k < m; k++) {   // a bed: a few clumps together
-          const cx = x + (lr() - 0.5) * 2.4, cz = z + (lr() - 0.5) * 2.4, cd = WX.lakeLevel - heightAt(cx, cz);
+        for (let k = 0, m = 4 + Math.floor(lr() * 5); k < m; k++) {   // a bed: clumps close together
+          const cx = x + (lr() - 0.5) * 3, cz = z + (lr() - 0.5) * 3, cd = WX.lakeLevel - heightAt(cx, cz);
           if (cd < 0.4) continue;
-          fl.add(weed, cx, heightAt(cx, cz) - 0.05, cz, lr() * 6.283, Math.min(cd * 0.85, weed === 'eelgrass:0' ? 1.6 : 1.1) / (weed === 'eelgrass:0' ? 1.3 : 0.9));
+          const w2 = cd > 1.2 ? 'eelgrass:0' : weed;
+          fl.add(w2, cx, heightAt(cx, cz) - 0.05, cz, lr() * 6.283, Math.min(cd * 0.85, w2 === 'eelgrass:0' ? 1.6 : 1.1) / (w2 === 'eelgrass:0' ? 1.3 : 0.9));
         }
+        return true;
+      };
+      for (let i = 0, n = 0; i < 8000 && n < 450; i++) {
+        const a = lr() * 6.283, d = shoreR(a) - 1.5 - lr() * 16;
+        if (bed(ORO.lake.x + Math.cos(a) * d, ORO.lake.z + Math.sin(a) * d)) n++;
+      }
+      const S = L.shore, toL = Math.atan2(ORO.lake.z - S.z, ORO.lake.x - S.x);
+      for (let i = 0, n = 0; i < 400 && n < 14; i++) {
+        const a = toL + (lr() - 0.5) * 1.4, d = 3 + lr() * 14;
+        if (bed(S.x + Math.cos(a) * d, S.z + Math.sin(a) * d)) n++;
+      }
+      // #389 Lily pads on the surface over 0.5-1.8 m of water, their stems running down to the bed; and reeds standing
+      // in the shallow edge (0.05-0.7 m), green stalks under the water and straw tips above it.
+      for (let i = 0, n = 0; i < 6000 && n < 160; i++) {
+        const near = n < 12, a = near ? toL + (lr() - 0.5) * 1.6 : lr() * 6.283;
+        const d = near ? 4 + lr() * 14 : shoreR(a) - 2 - lr() * 12;
+        const x = near ? S.x + Math.cos(a) * d : ORO.lake.x + Math.cos(a) * d, z = near ? S.z + Math.sin(a) * d : ORO.lake.z + Math.sin(a) * d;
+        const depth = WX.lakeLevel - heightAt(x, z);
+        if (depth < 0.5 || depth > 1.8) continue;
+        for (let k = 0, m = 1 + Math.floor(lr() * 3); k < m; k++) fl.add('lily:0', x + (lr() - 0.5) * 2.5, WX.lakeLevel, z + (lr() - 0.5) * 2.5, lr() * 6.283, 0.85 + lr() * 0.35);
+        n++;
+      }
+      for (let i = 0, n = 0; i < 9000 && n < 320; i++) {
+        const near = n < 16, a = near ? toL + (lr() - 0.5) * 2.2 : lr() * 6.283;
+        const d = near ? 1 + lr() * 6 : shoreR(a) - lr() * 4;
+        const x = near ? S.x + Math.cos(a) * d : ORO.lake.x + Math.cos(a) * d, z = near ? S.z + Math.sin(a) * d : ORO.lake.z + Math.sin(a) * d;
+        const depth = WX.lakeLevel - heightAt(x, z);
+        if (depth < 0.05 || depth > 0.7 || ORO_GAME.near(x, z, 1.5)) continue;
+        fl.add('lakeReed:0', x, heightAt(x, z), z, lr() * 6.283, 0.8 + lr() * 0.4);
         n++;
       }
     }

@@ -66,11 +66,13 @@ export function asterCard() {
 /** Black-eyed Susan: yellow-orange rays round a dark brown cone (about 0.6 m). */
 export function susanCard() {
   return pixelTexture('oroSusan', 32, 32, (g, px, r, w, h) => {
-    for (let s = 0; s < 7; s++) {
-      const x0 = 2 + s * 4 + Math.floor(r() * 2), top = 8 + Math.floor(r() * 10), x = stem(px, r, x0, top + 2, h);
-      px(x - 2, top, '#b07018'); px(x - 1, top, '#d8a020'); px(x + 1, top, '#d8a020'); px(x + 2, top, '#b07018');
-      px(x, top - 1, '#f0c040'); px(x, top + 1, '#b07018'); px(x - 1, top + 1, '#d8a020'); px(x + 1, top - 1, '#f0c040');
-      px(x, top, '#3a2a1a');
+    for (let s = 0; s < 5; s++) {
+      const x0 = 4 + s * 6 + Math.floor(r() * 2), top = 8 + Math.floor(r() * 10), x = stem(px, r, x0, top + 2, h);
+      // #389 bigger heads that read from 1 m: a ring of drooping yellow rays round a 2 x 2 dark cone
+      for (let dx = -3; dx <= 4; dx++) px(x + dx, top + (Math.abs(dx - 0.5) > 2.5 ? 1 : 0), Math.abs(dx - 0.5) > 2.5 ? '#b07018' : '#e0a828');
+      for (let dx = -2; dx <= 3; dx++) px(x + dx, top - 1, dx === 0 || dx === 1 ? '#e8b830' : '#d8a020');
+      px(x - 1, top + 1, '#b07018'); px(x + 2, top + 1, '#b07018'); px(x, top - 2, '#f0c040'); px(x + 1, top - 2, '#d8a020');
+      px(x, top, '#3a2a1a'); px(x + 1, top, '#2a1a14'); px(x, top - 1, '#4a3424'); px(x + 1, top - 1, '#3a2a1a');
       if (r() < 0.5) { px(x - 1, top + 6, G[3]); px(x - 2, top + 7, G[3]); }
     }
   }, { seed: 3652, alpha: true });
@@ -156,7 +158,7 @@ export function sumacFruitTexture() {
 }
 
 // #386 Under the lake. Olive-brown water plants (the green-brown murk tints them further).
-const WEED = ['#1e2414', '#2e3a1a', '#44522a', '#5e6a34', '#7a7a3c'];
+const WEED = ['#22301a', '#3a4e22', '#5a722c', '#7e9238', '#a8a84a'];   // #389 lifted so the beds read through the murk
 /** Pondweed, 16 x 32: a wavering stem with broad oval leaves alternating up it, lit edge on one side. */
 export function pondweedCard() {
   return pixelTexture('oroPondweed', 16, 32, (g, px, r, w, h) => {
@@ -182,4 +184,24 @@ export function eelgrassCard() {
       }
     }
   }, { seed: 3862, alpha: true });
+}
+
+/** #389 Lily pad, 16 x 16: a green pad mottled darker, a few pale veins from the middle, a rust-red rim in places. */
+export function lilyPadTexture() {
+  return pixelTexture('oroLilyPad', 16, 16, (g, px, r, w, h) => {
+    const P = ['#2a3a1c', '#3e5a24', '#56782c', '#729438', '#9aa84a'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[2]);
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[r() < 0.6 ? 1 : 3]);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; for (let d = 1; d < 8; d += 1) px(8 + Math.round(Math.cos(a) * d), 8 + Math.round(Math.sin(a) * d), P[4]); }
+    for (let i = 0; i < 10; i++) px(Math.floor(r() * w), r() < 0.5 ? 0 : h - 1, '#8a4a2a');
+  }, { seed: 3891 });
+}
+
+/** #389 Stems in the water, 16 x 16: lily stems olive-brown, the shallow-edge reeds green going to straw. */
+export function waterStemTexture(kind) {
+  return pixelTexture(`oroWaterStem_${kind}`, 16, 16, (g, px, r, w, h) => {
+    const P = kind === 'reed' ? ['#3a3e1c', '#5e6a2c', '#8a8a3c', '#c8a868'] : ['#2e2a18', '#4e4a26', '#6e6a30', '#8a8040'];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[x < 5 ? 1 : x > 10 ? 1 : 2]);
+    for (let i = 0; i < 10; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[r() < 0.5 ? 0 : 3]);
+  }, { seed: kind === 'reed' ? 3892 : 3893 });
 }
