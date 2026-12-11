@@ -36,7 +36,7 @@ import { makeRng } from '../core/rng.js';
 import { READING, coneContains } from '../clues/trackReading.js';
 import { WEDGE, wedgeContains } from '../clues/signWedge.js';
 import { findLedge } from '../mantle.js';
-import { nearestIndex } from '../clues/trailHint.js';
+import { nearestIndex, storyAge, ageRead, fmtAge } from '../clues/trailHint.js';
 import { pointAtArc } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
 import { addYardLight } from '../maps/oroYardLight.js';   // #372
@@ -567,6 +567,17 @@ export function gougerState(g) {
   if (g.state === 'roam' || g.state === 'feed') return 'graze/contour';
   return g.state;
 }
+/** #398 (debug overlay only) each sign's real age and how far the Gouger is from it: the last one read, and the nearest few. */
+export function signAges() {
+  if (!G.aiDebug?.visible) return [['Sign ages', 'F4 (debug overlay) to show']];
+  const gx = gouger?.agent.x, gz = gouger?.agent.z, p = player.position;
+  const line = (c) => `${c.type} ${fmtAge(storyAge(c))} (${ageRead(storyAge(c)).split(',')[0].toLowerCase()})${c.gait ? ` ${c.gait}` : ''} · ${gouger ? Math.hypot(c.x - gx, c.z - gz).toFixed(0) : '-'} m to it`;
+  const own = G.clues.clues.filter((c) => c.cryptidId === 'gouger');
+  const last = G.trackReader?.last && own.find((c) => c.id === G.trackReader.last.id);
+  const near = own.map((c) => [Math.hypot(c.x - p.x, c.z - p.z), c]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, c]) => line(c));
+  const tail = G.levelFlow.leadPlan?.zone?.tail;
+  return [['Last sign read', last ? line(last) : '-'], ['Nearest signs', near.join('<br>') || '-'], ['Bed', tail ? `${tail} m on round its path from the car-side lead` : '-']];
+}
 const ro = panel.querySelector('#og-ro');
 function readouts() {
   const p = player.position, hy = survival.hydration, inj = terrainInjury;
@@ -591,6 +602,7 @@ function readouts() {
       return `${t.lastGap.toFixed(0)} m between the last two · avg ${avg.toFixed(0)} m (last ${g.length}) · rate ${(C343?.signRate ?? 1).toFixed(2)}×`; })()],   // #378
     ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
+    ...signAges(),   // #398 behind the F4 debug overlay
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
       return `${r.wedge ? `wedge ${Math.round(r.wedge.angle * 180 / Math.PI)}°${r.wedge.agree ? ` (${r.wedge.agree} agree)` : ''}` : r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, (tr.aheadOf ? WEDGE.lostAfter : READING.lostAfter) - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],
     ['Climbable here', (() => { const sc = G.scramble; if (!sc) return 'no scramble on this map'; if (sc.active) return 'climbing…'; if (sc.falling) return 'slipping!'; const pr = sc.probe;

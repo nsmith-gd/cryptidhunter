@@ -62,7 +62,18 @@ export class ClueTrail {
       this.lastSignAt = this.walked; this.signs++;
     }
     const { cont, ...rest } = o ?? {};
-    return this.clues.spawn(type, { cryptidId: this.cryptid.profile.id, lifetime: this.life, ...rest });
+    const clue = this.clues.spawn(type, { cryptidId: this.cryptid.profile.id, lifetime: this.life, ...rest });
+    if (clue) clue.gait = this.gaitNow(type);   // #398 the tracker reads the gait off the sign
+    if (clue && this.storyTime) clue.head = 0;  // #398 left in play: its age is the real one (and it looks it)
+    return clue;
+  }
+
+  /** #398 How it was moving when it left a sign: 'fleeing', 'grazing' (stood, or just stood, cropping) or 'walking'. */
+  gaitNow(type) {
+    if (this.cryptid.state === 'flee') return 'fleeing';
+    if (type === 'grazed' || this.still > 0) return 'grazing';
+    const g = this.lastGraze, p = this.cryptid.position;
+    return g && Math.hypot(p.x - g.x, p.z - g.z) < 3 ? 'grazing' : 'walking';
   }
 
   nextGap(spec) {

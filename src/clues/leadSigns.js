@@ -70,7 +70,7 @@ export function layLead(trail, lead, heading) {
     const fp = spec.footprint ?? { length: 0.2, width: 0.13, uneven: 0.6, pair: true };
     const e = 0.6, rx = Math.cos(heading), rz = -Math.sin(heading);
     const up = groundAt(at.x + rx * e, at.z + rz * e) >= groundAt(at.x - rx * e, at.z - rz * e) ? 1 : -1;
-    return trail.spawn('footprint', { position: { ...at, y: 0 }, rotationY: heading, origin: at, data: { ...fp, pair: true, up, old: true, ...base } });
+    return trail.spawn('footprint', { position: { ...at, y: 0 }, rotationY: heading, origin: at, data: { ...fp, pair: true, up, old: !lead.last, ...base } });   // #398 the last crossing is fresh
   }
   if (lead.kind === 'hair') {
     // Snagged on a low bush at the trail's edge, at knee height.
@@ -97,14 +97,22 @@ export function planPathLeadRoute(trail, gp, zones, rand, sample = (x, z) => ({ 
   const byLoop = [...leads].sort((a, b) => a.loopS - b.loopS);
   let first = 0, gap = -1;
   byLoop.forEach((l, i) => { const prev = byLoop[(i + byLoop.length - 1) % byLoop.length]; const g = gp.wrap(l.loopS - prev.loopS) || gp.length; if (g > gap) { gap = g; first = i; } });
+  // #398 With cfg.tail the crossing nearest the car (the first sign a hiker comes to) is the last one it crossed, and it
+  // beds down a tail's length on round the loop past it: a trail picked up there is short (~120-150 m to the beast).
+  if (cfg.tail) { const near = leads.reduce((a, b) => (b.s < a.s ? b : a)); near.last = true; first = (byLoop.indexOf(near) + 1) % byLoop.length; }
   const order = byLoop.slice(first).concat(byLoop.slice(0, first));
   const s0 = order[0].loopS - (cfg.startOff + 10 + rand() * 30);
   const span = (s) => gp.wrap(s - s0);
   const lastS = span(order.at(-1).loopS);
-  // The bed zone the loop reaches first after the last crossing.
+  // The bed zone the loop reaches first after the last crossing (#398 or a tail's length past it).
   const zs = zones.map((z, i) => { const n = gp.nearest(z.x, z.z); let d = span(n.s); if (d < lastS) d += gp.length; return { i, d, z }; }).sort((a, b) => a.d - b.d);
-  const zone = zs[0];
+  let zone = zs[0];
+  if (cfg.tail) {
+    const d = lastS + cfg.tail[0] + rand() * (cfg.tail[1] - cfg.tail[0]), p = gp.at(s0 + d);
+    zone = { d, z: { name: 'tail', x: p.x, z: p.z, r: 3, tail: Math.round(d - lastS) } };
+  }
   const via = [], step = 6, grazeAt = new Set(order.slice(0, -1).map((l, i) => Math.round((span(l.loopS) + span(order[i + 1].loopS)) / 2 / step)));
+  if (cfg.tail) grazeAt.add(Math.round((lastS + zone.d) / 2 / step));   // #398 a grazing stop on the tail too
   const pt = (s) => { const p = gp.at(s0 + s); return sample(p.x, p.z, 2) ?? { x: p.x, z: p.z }; };
   via.push({ ...pt(0), start: true });
   let li = 0;
