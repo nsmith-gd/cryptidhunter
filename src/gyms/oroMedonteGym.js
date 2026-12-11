@@ -189,6 +189,19 @@ if (map.windthrows?.length) {
   const C = L.car, w = map.windthrows.reduce((a, b) => (Math.hypot(b.x - C.x, b.z - C.z) < Math.hypot(a.x - C.x, a.z - C.z) ? b : a));
   SPOTS.windthrow = { name: 'Windthrow (root plate)', x: w.x - w.ux * 5.2 + w.uz * 3.2, z: w.z - w.uz * 5.2 - w.ux * 3.2, look: [w.x + w.ux * 1.5, w.z + w.uz * 1.5], pitch: -0.1 };
 }
+// #393 The three new clearings: the glade from the trail beside it, the sedge meadow from its landward side looking
+// out over the sedge to the lake, the ridge opening from its uphill side looking down its cut toward the lake.
+for (const c of map.clearings ?? []) {
+  let x, z, look, pitch = -0.04;
+  if (c.view) { const vx = c.view.tx - c.x, vz = c.view.tz - c.z, vl = Math.hypot(vx, vz); x = c.x - vx / vl * c.r * 0.45; z = c.z - vz / vl * c.r * 0.45; look = [c.view.tx, c.view.tz]; pitch = -0.1; }
+  else if (c.wet) { const dx = c.x - map.lake.x, dz = c.z - map.lake.z, dl = Math.hypot(dx, dz); x = c.x + dx / dl * c.r * 0.8; z = c.z + dz / dl * c.r * 0.8; look = [c.x - dx / dl * c.r * 2, c.z - dz / dl * c.r * 2]; }
+  else {   // a few steps in off the trail where it passes closest, looking across the glade
+    let best = null;
+    for (const t of map.trails) for (let i = 1; i < t.length; i++) for (let k = 0; k <= 20; k++) { const px = t[i - 1].x + (t[i].x - t[i - 1].x) * k / 20, pz = t[i - 1].z + (t[i].z - t[i - 1].z) * k / 20, d = Math.hypot(px - c.x, pz - c.z); if (!best || d < best.d) best = { x: px, z: pz, d }; }
+    x = c.x + (best.x - c.x) * 0.6; z = c.z + (best.z - c.z) * 0.6; look = [c.x - (best.x - c.x) * 1.2, c.z - (best.z - c.z) * 1.2];
+  }
+  SPOTS[`clearing_${c.id}`] = { name: c.name, x, z, look, pitch };
+}
 G.gymTeleport = teleport;
 // #364 ?look=<spot> starts at a look spot (meadow, cameraPost / camera-post, trailhead, or any teleport id), and again
 // on the first click into the game, so the director lands there. #394 With no ?look the gym always starts at the
@@ -266,7 +279,8 @@ SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.
 export const LOOK_SPOTS = {
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
-  shore: { id: 'shore', name: 'Lake shore' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
+  shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
+  ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
 const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 };
 /** Hold the trip clock at a time of day (minutes since midnight). */
