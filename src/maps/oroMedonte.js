@@ -105,6 +105,12 @@ const STREAM = [{ x: 200, z: -340 }, { x: 184, z: -240 }, { x: 156, z: -160 }, {
 // north bands: the second way through), and the west ridge's east face.
 const midCrest = (x) => 40 - 24 * Math.sin(x / 58);
 const along = (x0, x1, step, f) => { const pts = []; for (let x = x0; x <= x1 + 1e-6; x += step) pts.push({ x, z: f(x) }); return pts; };
+// #397 The ridges' crests for the paper map (from rawHeight's ridge terms below): north, middle, west.
+export const ORO_RIDGES = [
+  { name: 'NORTH RIDGE', pts: along(-320, 320, 16, () => -250), labelAt: 0.75 },
+  { name: 'MIDDLE RIDGE', pts: along(-320, 200, 8, midCrest), labelAt: 0.2, labelDy: -10 },
+  { name: 'WEST RIDGE', pts: along(-150, 150, 15, () => -240).map((p) => ({ x: p.z, z: p.x })), labelAt: 0.12 },
+];
 export const ORO_CLIFFS = [
   // #351 steps: stretches where the band drops to a climbable ~2.5 m rock step (marked: lighter rock, hand-hold notches)
   // #359 line(u): the face's line (z for an east-west band, x for the north-south one); the high side is north / west.
@@ -985,7 +991,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   return {
     yardLight, windthrows, colliders, climbables, unclimbable, bounds: H, signs, flora,   // #364 flora: the meadow and ground cover (trample, coverAt)
-    places, trails: TRAILS, cliffs: ORO_CLIFFS, creek: STREAM, creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
+    places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
+    creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
     looseRocks: loose,   // #366
     groundTypeAt, groundTypes: ['soil', 'leaf', 'rock', 'mud'],   // #350

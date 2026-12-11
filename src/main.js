@@ -223,7 +223,8 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
   clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van', ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
   objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before dusk`,
     'Leave the trail to search. Drink (I) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
-  onStart: () => { expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
+  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : 'M: map and compass. The van is marked; you are not.', 8), 1500);   // #397
+    expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
   manifest: () => {
     const carried = evidence.carried;
     const est = carried.length ? `${carried.length} item${carried.length > 1 ? 's' : ''}` : null;
@@ -533,6 +534,8 @@ if (trackReader) {
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
 const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
+// #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
+journal.on((ev, entry) => { if (ev === 'record' && entry.position) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label }); });
 const journalUI = new JournalUI(journal, clueFinder);
 // Species dossier in the field journal (#101): milestones banked from earlier extracted trips,
 // career credibility, and what the next milestone needs. Tonight's notes count once you get out.

@@ -4,6 +4,10 @@
 // parking. It does NOT show where you are: you work that out from the landmarks and signs
 // around you. The compass needle swings to north as you turn. While reading you walk slowly and
 // can't run. Without the map up, there's no heading readout on screen at all.
+// #397 The map is drawn from the level's real layout: its ridges (hachured crests, named), its cliff bands (a toothed line,
+// with the gaps left open) as well as the trail, the stream, the lake, the campsites, the meadow and the car. Every sign
+// you read is pencilled on, numbered, where it lay, joined in order by a faint pencil line, the last one circled: with
+// the compass and the ridges you can work your way back to it, or to the trail. Still never a 'you are here'.
 
 const MAP_PX = 384;          // map canvas (shown at about 2x)
 
@@ -16,6 +20,7 @@ export class FieldMap {
     this.opens = 0;
     this.title = title;
     this.home = home;
+    this.marks = [];           // #397 pencilled signs: { n, x, z, label }
     this.build();
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -53,7 +58,10 @@ export class FieldMap {
     const hint = Object.assign(document.createElement('div'), { className: 'hint', textContent: 'M  put the map away · the map does not show where you are' });
     this.el.append(hint, this.paper, this.compass);
     document.body.append(this.el);
-    this.drawPaper();
+    // #397 the printed map is drawn once onto its own canvas; the pencil goes on top of a copy of it
+    this.base = Object.assign(document.createElement('canvas'), { width: MAP_PX, height: MAP_PX });
+    this.drawPaper(this.base.getContext('2d'));
+    this.redraw();
     this.toggle(false);
   }
 
@@ -63,8 +71,39 @@ export class FieldMap {
     return [pad + (x + H) * s, pad + (z + H) * s];
   }
 
-  drawPaper() {
+  /** #397 Pencil a sign you read onto the map: numbered, joined to the last, the newest circled. */
+  pencil({ x, z, label = '' }) {
+    const last = this.marks.at(-1);
+    if (last && Math.hypot(last.x - x, last.z - z) < 1.5) return last;   // the same spot (a print pair read twice)
+    const m = { n: this.marks.length + 1, x, z, label };
+    this.marks.push(m);
+    this.redraw();
+    return m;
+  }
+
+  /** The printed map, then the pencil marks over it. */
+  redraw() {
     const g = this.paper.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage?.(this.base, 0, 0);
+    if (!this.marks.length) return;
+    const P = this.marks.map((m) => this.project(m.x, m.z));
+    g.strokeStyle = '#5a5866'; g.globalAlpha = 0.55; g.lineWidth = 1; g.setLineDash([2, 2]); g.beginPath();   // a faint pencil line, in order
+    P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    g.setLineDash([]); g.globalAlpha = 1;
+    g.font = 'bold 8px monospace';
+    this.marks.forEach((m, i) => {
+      const [x, y] = P[i];
+      g.fillStyle = '#3a3846'; g.fillRect(x - 2, y - 2, 1, 1); g.fillRect(x + 2, y - 2, 1, 1); g.fillRect(x - 1, y - 1, 3, 3); g.fillRect(x - 2, y + 2, 1, 1); g.fillRect(x + 2, y + 2, 1, 1);   // a pencilled x
+      g.fillText(String(m.n), x + 4, y - 3);
+    });
+    const [lx, ly] = P.at(-1);   // the last one circled, twice round like a hurried pencil
+    g.strokeStyle = '#2a2836'; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(lx, ly, 7, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(lx + 0.5, ly - 0.5, 8.5, 0.4, Math.PI * 1.7); g.stroke();
+  }
+
+  drawPaper(g = this.paper.getContext('2d')) {
     g.imageSmoothingEnabled = false;
     let seed = 7;
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -107,6 +146,34 @@ export class FieldMap {
       }
       g.fillStyle = '#5c4e40'; g.font = '8px monospace'; g.fillText('ROCK RIDGE', MAP_PX - 90, ry - 7);
     }
+    // #397 Ridges: a crest line with hachures down both flanks, named.
+    for (const rd of m.ridges ?? []) {
+      const pts = rd.pts.map(P);
+      g.strokeStyle = '#8a6a48'; g.lineWidth = 1;
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+        for (let t = 0; t < L; t += 3) {
+          const x = x0 + (x1 - x0) * t / L, y = y0 + (y1 - y0) * t / L, k = 3 + ((i * 7 + Math.round(t)) % 3);
+          g.beginPath(); g.moveTo(x + nx * 2, y + ny * 2); g.lineTo(x + nx * (2 + k), y + ny * (2 + k)); g.moveTo(x - nx * 2, y - ny * 2); g.lineTo(x - nx * (2 + k), y - ny * (2 + k)); g.stroke();
+        }
+      }
+      g.strokeStyle = '#6a4a28'; g.lineWidth = 1.5; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+      const [tx, ty] = pts[Math.floor(pts.length * (rd.labelAt ?? 0.5))];
+      g.fillStyle = '#5a3a1a'; g.font = 'bold 8px monospace'; g.fillText(rd.name, Math.max(20, Math.min(MAP_PX - 20 - g.measureText(rd.name).width, tx - 20)), ty + (rd.labelDy ?? -9));
+    }
+    // #397 Cliff bands: a heavy line with teeth on the downhill side; the gaps through them are left open.
+    for (const c of m.cliffs ?? []) {
+      const u = (p) => (c.axis === 'z' ? p.z : p.x), inGap = (a) => (c.gaps ?? []).some(([g0, g1]) => a > g0 && a < g1);
+      g.strokeStyle = '#2e2620'; g.fillStyle = '#2e2620'; g.lineWidth = 2;
+      for (let i = 1; i < c.pts.length; i++) {
+        const a = c.pts[i - 1], b = c.pts[i];
+        if (inGap((u(a) + u(b)) / 2)) continue;
+        const [x0, y0] = P(a), [x1, y1] = P(b);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+        if (i % 2) { const [dx, dy] = c.axis === 'z' ? [3, 0] : [0, 3]; g.fillRect(Math.round((x0 + x1) / 2), Math.round((y0 + y1) / 2), dx || 1, dy || 1); }   // teeth: high side north / west
+      }
+    }
+    if (m.cliffs?.length) { g.fillStyle = '#2e2620'; g.font = '7px monospace'; const c = m.cliffs[0], [cx, cy] = P(c.pts[Math.floor(c.pts.length * 0.2)]); g.fillText('CLIFFS', cx - 12, cy + 11); }
     // Trails: dashed.
     g.strokeStyle = '#7a2e1e'; g.lineWidth = 1.5; g.setLineDash([4, 3]);
     for (const t of m.trails ?? []) { g.beginPath(); t.forEach((p, i) => { const [x, y] = P(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); }
