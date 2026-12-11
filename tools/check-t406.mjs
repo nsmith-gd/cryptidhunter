@@ -26,7 +26,7 @@ await page.addInitScript(() => {
 
 const R = {}, toast = () => page.evaluate(() => document.querySelector('#survival-toast')?.textContent);
 const hud = () => page.evaluate(() => {
-  const hy = __game.survival.hydration, p = document.querySelector('#water-prompt');
+  const hy = __game.survival.hydration, p = document.querySelector('#drink-prompt');
   return { bottles: hy.bottles.get(), canteen: `${hy.canteen.litres} L ${hy.canteenState}`, hands: hy.log.filter((l) => l.what === 'hands').length,
     drinks: hy.log.filter((l) => l.what === 'drink').map((l) => l.src).join(','), prompt: p && p.style.display !== 'none' ? p.innerText : null,
     meter: document.querySelector('#survival .wn')?.textContent, crouch: __game.player.crouching };

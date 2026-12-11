@@ -1103,7 +1103,7 @@ keyRemap.paused = () => !!settingsPanel?.waiting;
 
 const hud = document.getElementById('hud');
 // #406 Looking at the water within reach: what E and crouch + hold Q do there.
-const waterPromptEl = map.waterAt && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'water-prompt' }) : null;
+const waterPromptEl = map.waterAt && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'drink-prompt' }) : null;
 if (waterPromptEl) {
   Object.assign(waterPromptEl.style, { position: 'fixed', left: '50%', top: '58%', transform: 'translateX(-50%)', font: '13px system-ui, sans-serif',
     color: '#e8f2ff', background: 'rgba(10,20,30,0.6)', padding: '6px 10px', borderRadius: '4px', lineHeight: '1.5', textAlign: 'center',
