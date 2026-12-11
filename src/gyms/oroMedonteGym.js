@@ -69,7 +69,7 @@ if (gouger) {
 // yaw 0 faces north (-z). Each spot faces the thing you go there to try.
 const face = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
 const SPOTS = {
-  car: { name: 'Car', x: map.exit.x + 2, z: map.exit.z - 4, look: [map.exit.x, map.exit.z - 40] },
+  car: { name: 'Car', x: map.exit.x + 1, z: map.exit.z - 2.5, look: [map.exit.x, map.exit.z - 40] },   // #405 inside the drive-out ring (H works here)
   trailEnd: { name: 'Trail end (lower camp)', x: L.lowerCamp.x + 3, z: L.lowerCamp.z + 3, look: [ORO_BANK.x, ORO_BANK.top] },
   bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
   // #358 mid-stream, in its channel, facing up it
@@ -202,6 +202,9 @@ for (const c of map.clearings ?? []) {
   }
   SPOTS[`clearing_${c.id}`] = { name: c.name, x, z, look, pitch };
 }
+// #405 H drives out from the car straight away: the gym's trip clock is paused, so the hunt's 'look around for 20 s
+// first' wait would never run out here.
+G.HUNT.giveUpAfter = 0;
 G.gymTeleport = teleport;
 // #364 ?look=<spot> starts at a look spot (meadow, cameraPost / camera-post, trailhead, or any teleport id), and again
 // on the first click into the game, so the director lands there. #394 With no ?look the gym always starts at the
@@ -267,7 +270,7 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
   if (look && SPOTS[look]) { teleport(look); G.gymLook = look; }
 }
 // #361 The 8 Oro-Medonte look spots, for the look-development round: gyms/oro-medonte.html?look=<spot> stands you at a
-// fixed spot framed on a still, the trip clock held at 3:30 PM (&dusk: 7:00 PM), the panel hidden (H toggles it).
+// fixed spot framed on a still, the trip clock held at 3:30 PM (&dusk: 7:00 PM), the panel hidden (F1 toggles it).
 // They reuse the teleports: trailhead = the car, ridgegap = the middle ridge gap, meadow = from the camera post,
 // stream = the bank at a riffle. trail = deep woods on the hiking trail, past the open first stretch.
 {
@@ -478,10 +481,10 @@ const FAT_SLIDERS = [
 ];
 const FAT0 = SLIDERS.length;
 SLIDERS.push(...FAT_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · Ctrl crouch (hold at a ledge: climb down) · Q drink · Z eat · X first aid · Space jump / climb · hold Space into a waist-high rock: mantle</span>
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F1 panel · F9 reset · H drive out (at the car) · Ctrl crouch (hold at a ledge: climb down) · Q drink · Z eat · X first aid · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
-<div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
+<div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
@@ -505,9 +508,9 @@ ${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press Q to refill the canteen.</div>`;
 document.body.append(panel);
-// #361 H toggles the panel (the gym never drives home); with ?look= it starts hidden.
+// #361 F1 toggles the panel (#405: was H, which ate Drive home; H drives out as in the game); with ?look= it starts hidden.
 if (LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) panel.style.display = 'none';
-addEventListener('keydown', (e) => { if (e.code === 'KeyH' && !e.repeat) { e.stopImmediatePropagation(); panel.style.display = panel.style.display === 'none' ? '' : 'none'; } }, { capture: true });
+addEventListener('keydown', (e) => { if (e.code === 'F1' && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); panel.style.display = panel.style.display === 'none' ? '' : 'none'; } }, { capture: true });
 panel.querySelector('#og-dusk').checked = new URLSearchParams(location.search).has('dusk');
 panel.addEventListener('change', (e) => {
   if (e.target.id === 'og-look' && e.target.value) { goLook(e.target.value, { dusk: panel.querySelector('#og-dusk').checked }); markClock(); }
@@ -646,7 +649,7 @@ function readouts() {
     ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''} · flat sprint ${(1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul * (player.loadFactor ?? 1))).toFixed(1)} s/bar`],
     ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
     ['Exhaustion', (() => { const ex = G.exhaustion; if (!ex) return 'off'; const last = ex.log.filter((l) => l.what === 'rest').at(-1);   // #396
-      return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · blinks ${ex.blinks} · blackouts ${ex.blackouts} · stumbles ${ex.stumbles ?? 0} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
+      return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · vignette ${Math.round(ex.vignette * 100)}% · stumbles ${ex.stumbles ?? 0} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band} · −${(HYDRATION.baseDrain * hy.drainMul * 60).toFixed(1)}/min walking${hy.cupping ? ` · DRINKING FROM HANDS (${hy.cupping.left} swallows to go)` : ''}`],
     ['Heard', (() => { const gs = G.gougerSounds; const h = gs?.heard?.at(-1); return !gs ? 'n/a' : !h ? 'nothing yet (grazing ≤35 m, crashing ≤50 m)' : `${h.name ?? h.file} · ${h.mode} · ${Math.round(h.d)} m · ${Math.round(h.bearing * 180 / Math.PI)}° from your view · ${gs.heard.length} sounds`; })()],   // #408
     ['Ill', (() => { const i = hy.illness; return !i ? `no · hands reach: ${hy.waterHere() ?? 'no water'}` : i.incubate > 0 ? `coming on: in ${(i.incubate * hy.minutesPerSecond).toFixed(1)} game min (${Math.ceil(i.incubate)} s)` : `UPSET STOMACH · ${(i.left * hy.minutesPerSecond).toFixed(1)} game min left · cramps ${i.cramps ?? 0} · thirst ×${HYDRATION.illness.thirstMul}${hy.getTired() ? ` ×${HYDRATION.tiredThirstMul} tired` : ''} · stamina cap ${Math.round(player.staminaCap * 100)}%`; })()],   // #395

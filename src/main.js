@@ -32,7 +32,7 @@ import { DaylightCycle } from './maps/daylight.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
-import { Exhaustion, EXHAUST, buildEyelids } from './survival/exhaustion.js';   // #396
+import { Exhaustion, EXHAUST, buildVignette } from './survival/exhaustion.js';   // #396, #405 vignette
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
 import { Mantle } from './mantle.js';   // #357 pull up onto chest-high rocks
@@ -186,6 +186,16 @@ if (spawns?.mothman) MOTHMAN.home.set(spawns.mothman.x, 0, spawns.mothman.z);
 const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId === 'swamp';
 const input = new Input(renderer.domElement);
 const player = new Player(camera, input, colliders);
+// #405 Crouch: toggle (setting): a real Ctrl tap latches crouch on / off, and the held key itself is ignored (so letting
+// go before pressing W is fine). The gamepad and VR layers keep their own crouch toggles (their synthetic keys pass).
+{
+  const isCtrl = (e) => e.code === 'ControlLeft' || e.code === 'ControlRight';
+  addEventListener('keydown', (e) => {
+    if (!player.crouchToggle || !isCtrl(e) || !(e.isTrusted || e.fromKeyboard)) return;
+    if (!e.repeat && input.locked) player.crouchLatched = !player.crouchLatched;
+    input.keys.delete(e.code);
+  });
+}
 // #350 On a map with tens of thousands of collider boxes (Oro-Medonte's rocks and trees) the player collides with the
 // ones near it only, from a spatial grid kept in step with the list.
 const playerGrid = colliders.length > 4000 ? new ColliderGrid(colliders) : null;
@@ -383,7 +393,7 @@ const scramble = map.climbables?.length ? new Scramble({ player, input, climbabl
 // #348 Falls: stumble, sprain, bad fall. A slip off a scramble is judged by the scramble's own landing rule (#351), once.
 if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
 player.onJumpBlocked = (m) => survival.toast(m);   // #375 a sprained ankle can't jump
-// #396 Exhausted and spent: heavy blinks, blackouts, leaden legs, and a spent walk over rock can turn an ankle. Rest (hold N:
+// #396 Exhausted and spent: the edges of your sight close in (#405 vignette), leaden legs, and a spent walk over rock can turn an ankle. Rest (hold N:
 // the clock races while you sit) or drink a coffee (3: from the pack, bought at the HQ shop; Level 2's two-handed keys leave 3 free).
 const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration: survival.hydration,
   inWater: () => (survival.thermo.inWater ?? 'dry') !== 'dry' || !!map.waterAt?.(player.position.x, player.position.z),
@@ -395,7 +405,7 @@ survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
 exhaustion.onCoffee = () => { camp.state.gear.coffee = exhaustion.coffee; camp.save(); };
-const setEyelids = buildEyelids();
+const setVignette = buildVignette();
 addEventListener('keydown', (e) => {
   if (e.code === EXHAUST.rest.key && !e.shiftKey && input.locked) exhaustion.restHeld = true;
   if (e.code === EXHAUST.coffee.key && !e.repeat && input.locked && loadout.hands && hunt.stage !== 'briefing' && exhaustion.drinkCoffee().ok) exhaustion.onCoffee();
@@ -1065,6 +1075,8 @@ settings.onChange((s) => {
   nightVision.nakedFov = s.fov;
   if (!nightVision.on) photo.baseFov = s.fov;
   player.lookScale = s.lookSensitivity; player.invertY = s.invertY;
+  if (player.crouchToggle && !s.crouchToggle) player.crouchLatched = false;
+  player.crouchToggle = s.crouchToggle;   // #405
   gamepad.lookSpeed = s.padLookSpeed;
   if (!renderer.xr?.isPresenting) fear.screenSway = s.reducedShake ? 0 : baseSway;   // VR keeps its own (none)
   viewmodel.bobScale = s.reducedShake ? 0.25 : 1;
@@ -1176,7 +1188,7 @@ function present(dt) {
   fieldMap.update(dt);
   if (hunt.stage === 'search' || hunt.stage === 'extract') gougerSounds?.update(dt);   // #408
   survival.render();
-  setEyelids(exhaustion.blink);   // #396 heavy blinks and blackouts
+  setVignette(exhaustion.vignette);   // #405 tiredness: dark edges closing in from fatigue 60
   lake?.render();
   power?.render();
   weather.update(dt);

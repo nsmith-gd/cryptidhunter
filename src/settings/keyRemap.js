@@ -20,8 +20,10 @@ export class KeyRemap {
       e.preventDefault();
       if (to === null) return;                          // this key no longer does anything
       if (e.type === 'keydown') this.held.set(e.code, to);
-      (e.target ?? window).dispatchEvent(new KeyboardEvent(e.type, { code: to, key: e.key, repeat: e.repeat, bubbles: true, cancelable: true,
-        shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey }));
+      const ev = new KeyboardEvent(e.type, { code: to, key: e.key, repeat: e.repeat, bubbles: true, cancelable: true,
+        shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey });
+      ev.fromKeyboard = true;   // #405 a real key press (remapped), not the gamepad or VR layer
+      (e.target ?? window).dispatchEvent(ev);
     };
     addEventListener('keydown', handle, true);
     addEventListener('keyup', handle, true);
