@@ -94,6 +94,9 @@ export function clearingAt(x, z, pad = 0) {
   }
   return best;
 }
+// #410 Where the deer live: one in the woods west of the trail fork (the walk it took before you came crosses the trail
+// at the fork), one on the slope south of the meadow (among the Gouger's ground: plain prints beside its lopsided ones).
+export const ORO_DEER = [{ x: -42, z: -18, via: { x: -14, z: -4 } }, { x: 10, z: -128 }];
 // #409 the ranger cabin on the lake's far (east) shore, a few metres up from the water, facing the lake
 const CABIN_AT = (() => { const a = ORO_CABIN.angle, d = shoreR(a) + ORO_CABIN.back; return { x: ORO.lake.x + Math.cos(a) * d, z: ORO.lake.z + Math.sin(a) * d, face: Math.atan2(-Math.cos(a), -Math.sin(a)) }; })();
 export const ORO_MAP_MARKS = [{ kind: 'tower', name: ORO_TOWER.name, x: ORO_TOWER.x, z: ORO_TOWER.z }, { kind: 'cabin', name: ORO_CABIN.name, x: CABIN_AT.x, z: CABIN_AT.z }];   // #409 the paper map's symbols
@@ -1266,6 +1269,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   return {
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
+    deerHomes: ORO_DEER,   // #410
     yardLight, windthrows, wildlife, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
     places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },

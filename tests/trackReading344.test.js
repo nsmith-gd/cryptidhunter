@@ -26,7 +26,7 @@ test('#344 deer prints read straight, even on the same slope', () => {
   const r = readTrack(deer(2, 3, 10), deer(1, 0, 10), H);
   assert.equal(r.contour, false);
   assert.ok(turn(r.centre) < 1e-9);
-  assert.match(r.hint, /straight/);
+  assert.match(r.hint, /^Deer: prints even on both sides, not your quarry/);   // #410 the read says what they are
 });
 
 test('#344 the reading takes nothing but the two signs (and the ground): same inputs, same cone', () => {

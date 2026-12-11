@@ -262,11 +262,13 @@ export function buildDeerTrack(data = {}) {
   const g = new THREE.Group();
   if (data.scale) g.scale.setScalar(data.scale);
   const m = mat(0x120c06);
-  for (const side of [-1, 1]) {
+  // #410 data.pair: an even pair, left and right hoof side by side and the same size (a deer's plain sign; the Gouger's
+  // pairs are lopsided, the uphill one short)
+  for (const foot of data.pair ? [-0.11, 0.11] : [0]) for (const side of [-1, 1]) {
     const h = new THREE.Mesh(unitDisc, m);
     h.rotation.x = -Math.PI / 2;
     h.scale.set(0.045, 0.1, 1);
-    h.position.set(side * 0.028, 0.012, 0);
+    h.position.set(foot + side * 0.028, 0.012, 0);
     g.add(h);
   }
   return g;

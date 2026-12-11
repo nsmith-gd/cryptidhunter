@@ -9,6 +9,7 @@
 // The last 2 readings stay up; both clear when the trail is lost (no sign examined for 90 s, or you're 40 m away).
 import * as THREE from 'three';
 import { compassName, ageRead, storyAge, gaitRead } from './trailHint.js';
+import { DEER_READ } from '../wildlife/woodsLife.js';   // #410
 import { WEDGE, wedgeFor, buildWedgeMesh } from './signWedge.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
 
@@ -120,7 +121,7 @@ export function readTrack(cur, prev, heightAt, cfg = READING) {
     if (back) hint += ' The toes point back the way you came: you are following it backwards.';
     else if (!linked) hint += ' Find the next sign to read its line.';
   } else if (cur.type === 'deerTrack') {
-    hint = `Neat split-hoof prints in a straight line: whatever made them walks straight on${where ? `, heading ${where}` : ''}. It pays no mind to the slope.`;
+    hint = DEER_READ;   // #410 an even pair: a deer, not the quarry
   } else if (ordinary) {
     hint = null;   // fox and feather keep their own reading (TrailReader)
   } else if (linked) {
@@ -204,6 +205,7 @@ export class TrackReader {
     const cur = { id: clue.id, type: clue.type, x: clue.x, z: clue.z, data: clue.data, rotationY: clue.rotationY ?? clue.object?.rotation.y ?? 0 };
     const r = readTrack(cur, this.last, this.heightAt, this.cfg);
     if (r.hint == null) return r;   // not a sign we read (fox, feather): leaves the line as it is
+    if (ORDINARY.has(cur.type)) return r;   // #410 a deer's prints: said what they are, no wedge, the line kept as it was
     if (this.aheadOf) return this.readWedge(clue, cur, r);
     if (!r.from) this.clear();      // a new line starts here
     this.last = cur; this.since = 0;

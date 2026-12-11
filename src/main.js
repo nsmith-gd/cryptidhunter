@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
+import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
+import { WoodsLife, makeWoodsSound } from './wildlife/woodsLife.js';   // #410
 import { setSeed, randomSeed, getSeed, stream } from './core/rng.js';
 import { FixedStepLoop } from './core/simLoop.js';
 import { WebXRPresenter, PauseState, mountPauseScreen } from './xr/webxr.js';
@@ -583,7 +585,7 @@ if (trackReader) {
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
 const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
 // #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
-journal.on((ev, entry) => { if (ev === 'record' && entry.position) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label }); });
+journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label }); });   // #410 deer (fox, feather) aren't the quarry's trail
 const journalUI = new JournalUI(journal, clueFinder);
 // Species dossier in the field journal (#101): milestones banked from earlier extracted trips,
 // career credibility, and what the next milestone needs. Tonight's notes count once you get out.
@@ -1082,6 +1084,21 @@ const gamepad = new GamepadControls({ input, player, photo, isEnded: () => ended
   onEngage: () => setInGame(true), onRelease: () => setInGame(false) });
 // Captions for sounds, with a direction cue (#76): knocks, whoops, the lure, thrown rocks.
 const captions = new Captions({ player });
+// #410 The woods are alive: #404's creatures get their flutter and skitter, a density knob, and the map's deer (greybox)
+// that bound off when they hear you and leave ordinary even hoof prints.
+const woodsSound = makeWoodsSound();
+const woods = map.deerHomes || map.wildlife ? (() => {
+  const cell = 10, grid = new Map();
+  for (const b of colliders) { if (b.step) continue; for (let gx = Math.floor(b.min.x / cell); gx <= Math.floor(b.max.x / cell); gx++) for (let gz = Math.floor(b.min.z / cell); gz <= Math.floor(b.max.z / cell); gz++) { const k = gx * 100003 + gz; (grid.get(k) ?? grid.set(k, []).get(k)).push(b); } }
+  const half = map.bounds ?? 150, hAt = map.heightAt ?? groundAt;
+  const walkable = (x, z) => {
+    if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6 || map.waterAt?.(x, z)) return false;
+    const y = hAt(x, z); if (Math.hypot(hAt(x + 1, z) - hAt(x - 1, z), hAt(x, z + 1) - hAt(x, z - 1)) / 2 > 0.7) return false;
+    for (const b of grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell)) ?? []) if (b.max.y > y + 0.6 && x > b.min.x - 0.4 && x < b.max.x + 0.4 && z > b.min.z - 0.4 && z < b.max.z + 0.4) return false;
+    return true;
+  };
+  return new WoodsLife({ scene, wildlife: map.wildlife, deerHomes: map.deerHomes ?? [], ctx: { heightAt: hAt, walkable, clues, rand: stream('woods'), captions, sound: (kind, at) => woodsSound(kind, at, player) } });
+})() : null;
 // #408 Hear the Gouger: grazing and crashing sounds from its side, each with a direction caption and a screen-edge mark.
 const gougerSounds = mapId === 'oromedonte' ? new GougerSounds({ getGouger: () => cryptids.cryptids.find((c) => c.profile.id === 'gouger'), player, captions,
   notify: (t) => trailReader.show(t, 6), rand: stream('gouger-sounds') }) : null;
@@ -1179,6 +1196,7 @@ function simulateOnce(dt, extra = false) {
   if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 the parked car's lamps come on at dusk
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies
+  if (hunt.stage !== 'ended') woods?.update(dt, player);   // #410 the deer
   if (daylight && map.yardLight) map.yardLight.setNight(Math.min(1, Math.max(0, (daylight.progress - 0.85) / 0.2)));   // #368 the sodium strikes at dusk
   if (daylight && dayGradeWeight) {   // #368 the day grade fades out through dusk, then the night's shadow floor fades in
     const p = daylight.progress, past = Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0));
@@ -1327,7 +1345,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
