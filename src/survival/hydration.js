@@ -11,8 +11,8 @@
 //            short wait; drink it before then (or without tablets) and it's unsafe.
 //   Hands    #395 at the water (standing in it, or at its edge facing it): Q with nothing left to drink, or holding Q,
 //            cups your hands: 3-4 quick swallows of untreated water that land fast.
-//   Unsafe   drinking untreated water (hands, or an unpurified canteen) can make you ill 40-60 s later: stomach
-//            cramps for a few minutes: stamina capped, thirst faster, and a slow health loss. Illness is never its
+//   Unsafe   drinking untreated water (hands, or an unpurified canteen) can give you an upset stomach (#407) a few game
+//            minutes later, for about 20: stamina capped, thirst twice as fast, cramp stops, a sway, a slow health loss. Illness is never its
 //            own damage: it is reported to S08 Health as an exposure condition (the one damage path).
 //   Effect   below 50 stamina recovers slower (GDD 2.8 thirst_penalty, inside the shared 0.25
 //            floor); critical sustained dehydration also goes through S08. Off in the tutorial.
@@ -28,9 +28,13 @@ export const HYDRATION = {
   canteenL: 1,                  // A03
   purifyTime: 30,               // seconds a tablet takes (A07 "waiting time")
   tabletsPerPack: 6,
-  // #395 untreated water: chance per drink; cramps after delay..delay+delaySpread s, lasting `seconds`; health/s via S08,
-  // thirst × thirstMul and stamina capped at staminaCap while ill
-  illness: { chance: 0.5, delay: 40, delaySpread: 20, seconds: 180, rate: 0.06, thirstMul: 1.8, staminaCap: 0.7 },
+  // #395 untreated water: chance per drink of an illness; health/s via S08, thirst × thirstMul and stamina capped at
+  // staminaCap while ill. #407 'Upset stomach', timed in game minutes (the trip clock; real minutes where a map has none):
+  // it starts delayMin..delayMin+delaySpreadMin after the drink and lasts lastsMin; a 'cramps' stop (held crouched for
+  // crampTime s) comes crampFirstMin in and then every crampEveryMin; a sway and a green-grey edge tint come in waves.
+  illness: { chance: 0.35, delayMin: 2, delaySpreadMin: 2, lastsMin: 20, rate: 0.02, thirstMul: 2, staminaCap: 0.6,
+    crampFirstMin: 1, crampEveryMin: [4, 7], crampTime: 3, wave: 9 },
+  tiredThirstMul: 1.5,          // #407 exhausted (fatigue above 70): thirst drains this much faster
   hands: { swallows: [3, 4], litres: 0.2, gap: 0.7, holdTime: 0.45 },   // #395 cupped hands: per swallow, seconds apart; hold Q this long
   climbMul: 1,                  // #395 extra drain while walking uphill (a map can raise it: Oro-Medonte)
   critical: 5,                  // below this for `criticalAfter` s (non-tutorial): S08 exposure
@@ -65,6 +69,8 @@ export class Hydration {
     this.illness = null;          // { incubate, left } after drinking unsafe water
     this.cupping = null;          // #395 { left, next, src } while drinking from your hands
     this.criticalFor = 0;
+    this.minutesPerSecond = 1 / 60;   // #407 game minutes per world second (main sets the trip clock's)
+    this.getTired = () => false;      // #407 exhausted? (Survival wires the fatigue in)
     this.log = [];                // { t, what, ... } for checks
     this.time = 0;
   }
@@ -114,9 +120,12 @@ export class Hydration {
   }
 
   catchIllness() {
-    const I = HYDRATION.illness;
-    this.illness = { incubate: I.delay + this.rand() * (I.delaySpread ?? 0), left: I.seconds, started: false };
+    const I = HYDRATION.illness, s = 1 / this.minutesPerSecond;   // world seconds per game minute
+    this.illness = { incubate: (I.delayMin + this.rand() * I.delaySpreadMin) * s, left: I.lastsMin * s, started: false, crampIn: I.crampFirstMin * s, cramps: 0 };
   }
+
+  /** #407 0..1, rising and falling in slow waves while you're ill (the sway and the edge tint). */
+  get sickWave() { return this.ill ? 0.5 - 0.5 * Math.cos((this.time * 2 * Math.PI) / HYDRATION.illness.wave) : 0; }
 
   drink() {
     const b = this.bottles?.get() ?? 0;
@@ -157,7 +166,7 @@ export class Hydration {
     if (!this.enabled) return;
     const climbing = !this.player.sprinting && this.player.staminaDraining === 'uphill';
     const mul = (this.player.sprinting ? this.sprintMul : 1) * (climbing ? this.climbMul : 1) * (this.getWarm() ? HYDRATION.warmMul : 1)
-      * (this.ill ? HYDRATION.illness.thirstMul : 1);
+      * (this.ill ? HYDRATION.illness.thirstMul : 1) * (this.getTired() ? HYDRATION.tiredThirstMul : 1);   // #407
     this.value -= HYDRATION.baseDrain * mul * this.drainMul * dt;
     // #395 cupped hands: a swallow every `gap` seconds, each absorbed within about a second
     const cup = this.cupping;
@@ -179,6 +188,11 @@ export class Hydration {
       else {
         if (!ill.started) { ill.started = true; this.onIllness?.('start'); }   // #395 'Your stomach cramps…'
         this.health?.exposure('Unsafe water', HYDRATION.illness.rate, dt, true);
+        if ((ill.crampIn -= dt) <= 0) {   // #407 a cramps stop
+          const [a, b] = HYDRATION.illness.crampEveryMin;
+          ill.crampIn = (a + this.rand() * (b - a)) / this.minutesPerSecond; ill.cramps++;
+          this.onIllness?.('cramp');
+        }
         if ((ill.left -= dt) <= 0) { this.health?.exposure('Unsafe water', 0, dt, false); this.illness = null; this.onIllness?.('end'); }
       }
     }
@@ -196,7 +210,7 @@ export class Hydration {
     const fix = this.drinkable >= HYDRATION.sip ? ' Drink (Q)' : this.hasCanteen ? ' Fill the canteen at a stream (Q)' : '';
     if (this.value <= 25) w.push({ id: 'thirst', level: 2, text: `Dehydrated: stamina recovers much slower.${fix}` });
     else if (this.value <= 50) w.push({ id: 'thirst', level: 1, text: `Thirsty: stamina recovers slower.${fix}` });
-    if (this.ill) w.push({ id: 'illness', level: 2, text: `Ill: untreated water. Cramps: stamina capped, thirsty faster, losing health (${Math.ceil(this.illness.left / 60)} min)` });
+    if (this.ill) w.push({ id: 'illness', level: 2, text: `Upset stomach (untreated water): thirsty twice as fast, stamina capped at ${Math.round(HYDRATION.illness.staminaCap * 100)}%, cramps (${Math.ceil(this.illness.left * this.minutesPerSecond)} min)` });
     if (this.canteen.purifyLeft > 0) w.push({ id: 'purifying', level: 0, text: `Canteen purifying: safe in ${Math.ceil(this.canteen.purifyLeft)} s` });
     return w;
   }
