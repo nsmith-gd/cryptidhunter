@@ -195,6 +195,29 @@ export class FieldMap {
       const w = g.measureText(p.name).width;
       g.fillText(p.name, Math.min(MAP_PX - 20 - w, Math.max(20, x + 6)), y - 4);
     }
+    // #409 The tower's hydro cut: a thin double line with pylon ticks, labelled.
+    if (m.hydroCut) {
+      const [x0, y0] = P(m.hydroCut.from), [x1, y1] = P(m.hydroCut.to), L = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+      g.strokeStyle = '#4a4440'; g.lineWidth = 1;
+      for (const o of [-1.5, 1.5]) { g.beginPath(); g.moveTo(x0 + nx * o, y0 + ny * o); g.lineTo(x1 + nx * o, y1 + ny * o); g.stroke(); }
+      for (let t = 8; t < L - 8; t += 14) { const x = x0 + (x1 - x0) * t / L, y = y0 + (y1 - y0) * t / L; g.beginPath(); g.moveTo(x - nx * 3, y - ny * 3); g.lineTo(x + nx * 3, y + ny * 3); g.stroke(); }
+      g.save(); g.translate((x0 + x1) / 2 + nx * 6, (y0 + y1) / 2 + ny * 6); g.rotate(Math.atan2(y1 - y0, x1 - x0) + (x1 < x0 ? Math.PI : 0));
+      g.fillStyle = '#4a4440'; g.font = '7px monospace'; g.textAlign = 'center'; g.fillText('HYDRO CUT', 0, 0); g.restore(); g.textAlign = 'left';
+    }
+    // #409 Landmarks you can see from afar: a lattice tower (a tall A with cross bars and a starred top) and a cabin.
+    for (const k of m.mapMarks ?? []) {
+      const [x, y] = P(k); g.fillStyle = '#2a2018'; g.strokeStyle = '#2a2018'; g.lineWidth = 1.2;
+      if (k.kind === 'tower') {
+        g.beginPath(); g.moveTo(x - 5, y + 4); g.lineTo(x, y - 12); g.lineTo(x + 5, y + 4); g.moveTo(x - 3.4, y - 1); g.lineTo(x + 3.4, y - 1); g.moveTo(x - 1.8, y - 6); g.lineTo(x + 1.8, y - 6); g.stroke();
+        g.fillStyle = '#a02018'; g.fillRect(x - 1, y - 15, 3, 3);
+      } else {
+        g.beginPath(); g.moveTo(x - 5, y - 1); g.lineTo(x, y - 6); g.lineTo(x + 5, y - 1); g.closePath(); g.fill(); g.fillRect(x - 4, y - 1, 8, 5);
+      }
+      g.fillStyle = '#2a2018'; g.font = 'bold 8px monospace';
+      const label = k.name.toUpperCase(), w = g.measureText(label).width;
+      if (k.kind === 'tower') g.fillText(label, Math.min(MAP_PX - 20 - w, Math.max(20, x + 8)), y - 6);
+      else g.fillText(label, Math.min(MAP_PX - 20 - w, Math.max(20, x + 6 - w)), y - 10);   // above the cabin: clear of the lake's and the shore's names
+    }
     // North arrow, scale bar, title.
     g.fillStyle = '#2a2018'; g.font = 'bold 10px monospace';
     g.fillText(this.title, 22, 32);
