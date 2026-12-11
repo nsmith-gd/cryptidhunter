@@ -181,6 +181,12 @@ function teleport(id) {
   search: for (let r = 0; r <= 10; r += 1) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 16 * 6.283) * r, z = P.z + Math.sin(a / 16 * 6.283) * r; if (clearView(x, z)) { at = { x, z }; break search; } }
   SPOTS.cameraPost = { name: 'Camera post', ...at, look: [M.x, M.z], pitch: -0.05 };
 }
+// #388 A windthrow: a fallen tree with its root plate standing up and the pit it tore out (the one nearest the car),
+// seen three-quarter from the pit side, so the plate's roots, the pit and the trunk behind it all show.
+if (map.windthrows?.length) {
+  const C = L.car, w = map.windthrows.reduce((a, b) => (Math.hypot(b.x - C.x, b.z - C.z) < Math.hypot(a.x - C.x, a.z - C.z) ? b : a));
+  SPOTS.windthrow = { name: 'Windthrow (root plate)', x: w.x - w.ux * 5.2 + w.uz * 3.2, z: w.z - w.uz * 5.2 - w.ux * 3.2, look: [w.x + w.ux * 1.5, w.z + w.uz * 1.5], pitch: -0.1 };
+}
 G.gymTeleport = teleport;
 // #364 ?look=<spot> starts at a look spot (meadow, cameraPost / camera-post, trailhead, or any teleport id), and again
 // on the first click into the game, so the director lands there.
