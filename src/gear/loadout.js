@@ -9,7 +9,7 @@
 // heaviest packed item on the ground (walk back over it to pick it up again).
 // #355 Hands (Level 2, cameraSlot): #376 the keys follow the hands left to right: 1 takes the flashlight out / puts it
 // away (left hand), 2 the camera (right hand).
-// The wheel and an item's hotkey take gear into whichever hand is free; Q uses the gear in your hand.
+// The wheel and an item's hotkey take gear into whichever hand is free; B uses the gear in your hand (#394; was Q).
 import * as THREE from 'three';
 import { Hands } from './hands.js';
 import { computeLoad, loadSummary, packRefusal, ITEM_SPECS, WATER_MAX } from './pack.js';
@@ -75,7 +75,7 @@ Object.assign(ITEMS, {
   tent: { ...kitItem('tent', 'Tent', null, (k) => !!k.camp?.use()), count: (g) => (g.fieldKit?.carried.tent || g.fieldKit?.camp?.tent ? null : 0) },
 });
 
-// Field repair kit (#106, D10): 5 uses, counted in uses; slot it and press Q to patch the worst
+// Field repair kit (#106, D10): 5 uses, counted in uses; slot it and press B to patch the worst
 // damaged item you carry (see gear/condition.js). No hotkey: every letter is already taken.
 ITEMS.repairKit = {
   name: 'Repair kit', key: null,
@@ -128,7 +128,7 @@ export class Loadout {
       if (this.hands) { if (this.handKey(e)) return; }
       const n = this.hands ? undefined : { ...(this.cameraSlot ? { Digit0: -1, Backquote: -1 } : {}), Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
       if (n !== undefined) { this.select(n); return; }
-      if (e.code === 'KeyQ') { this.use(); return; }
+      if (e.code === 'KeyB') { this.use(); return; }   // #394 use item: B (Q drinks)
       if (e.code === 'KeyU') { this.lighten(); return; }
       const id = Object.keys(ITEMS).find((k) => ITEMS[k].key === e.code);
       if (!id) return;

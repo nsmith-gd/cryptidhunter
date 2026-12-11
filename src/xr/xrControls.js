@@ -28,7 +28,7 @@ const KEY = (code) => ({ type: 'key', code });
 const MOUSE = (button) => ({ type: 'mouse', button });
 export const INTENTS = {
   flashlight: KEY('KeyF'), swapBattery: KEY('KeyR'), examine: KEY('KeyE'), journal: KEY('KeyJ'), status: KEY('Tab'),
-  eat: KEY('KeyZ'), nightVision: KEY('KeyV'), knock: KEY('KeyK'), useItem: KEY('KeyQ'), driveHome: KEY('KeyH'),
+  eat: KEY('KeyZ'), nightVision: KEY('KeyV'), knock: KEY('KeyK'), useItem: KEY('KeyB'), drink: KEY('KeyQ'), firstAid: KEY('KeyX'), driveHome: KEY('KeyH'),
   confirm: KEY('Enter'), nextSlot: { type: 'wheel', deltaY: 100 }, raiseCamera: MOUSE(2), snapPhoto: MOUSE(0),
 };
 
@@ -209,7 +209,7 @@ export class XRControls {
     const sprintToggle = this.sprintOn && (Math.hypot(x, y) > dz);
     if (!sprintToggle) this.sprintOn = false;
     this.holdKey('ShiftLeft', !!this.sprintOn);
-    this.holdKey('KeyC', this.crouchOn && !this.s.seated);   // #341 crouch is C (Ctrl is gone)
+    this.holdKey('ControlLeft', this.crouchOn && !this.s.seated);   // #394 crouch is Ctrl
   }
 
   /** Right stick: x turns (snap or smooth), push up and hold to aim a teleport, pull down to crouch. */

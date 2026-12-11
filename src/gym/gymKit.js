@@ -22,7 +22,7 @@ import { G09World } from './g09.js';
 
 export const GYM_TASKS = {
   G02: ['Walk the same route with the 5 kg and the 20 kg pack: compare stamina', 'Sprint, then walk', 'Eat when hungry',
-    'Wade the crossing, then dry off and warm up at the shelter', 'Take the authored fall injury and bandage it (B)', 'Rest at the shelter with several deficits at once'],
+    'Wade the crossing, then dry off and warm up at the shelter', 'Take the authored fall injury and bandage it (X)', 'Rest at the shelter with several deficits at once'],
   G03: ['Find fresh tracks and follow them toward the den or feeding area', 'Photograph or collect something without seeing the creature',
     'Tell the ordinary-animal trace from the real one', 'Pitch the tent at camp A or B and sleep', 'Head back to the trailhead'],
   G05: ['Board the boat at the dock (E), engine (5), drive out to the sonar buoy', 'Ping the sonar (6) by the buoy and copy its data (7)',
@@ -36,7 +36,7 @@ export const GYM_TASKS = {
     'Secure it and crate it (6)', 'Switch the generator off (0): watch integrity fall, then repair the crate (7)', 'Block the cargo route (L), try to stage (9); clear it and stage',
     'Haul the sled to the truck and deliver (9)', 'Release one (8) and walk out the foot path with your evidence'],
   G04: ['Approach the claw-marked stumps and heed the warning', 'Ignore the warning, then retreat', 'Break line of sight at hide A or B',
-    'Bleed (fixed injury), notice the scent follower, bandage (B) and lose it', 'Recover the camera case in the core (5) or abandon it', 'Reach the extraction point by the safe edge route'],
+    'Bleed (fixed injury), notice the scent follower, bandage (X) and lose it', 'Recover the camera case in the core (5) or abandon it', 'Reach the extraction point by the safe edge route'],
 };
 
 export class GymHarness {

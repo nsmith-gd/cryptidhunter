@@ -47,7 +47,7 @@ export class StatusModel {
 
     if (s?.health) {   // S08 (#72): wounds come first, they're the only thing that can end the hunt
       const h = s.health, bleeding = h.bleeding;
-      const fixWound = h.firstAid ? `Bandage it (B): ${h.firstAid} first-aid kit${h.firstAid === 1 ? '' : 's'} left` : 'No first-aid left: get back to the van';
+      const fixWound = h.firstAid ? `Bandage it (X): ${h.firstAid} first-aid kit${h.firstAid === 1 ? '' : 's'} left` : 'No first-aid left: get back to the van';
       if (bleeding.length) {
         const heavy = bleeding.some((c) => c.severity === 'heavy');
         add({ id: 'bleeding', stage: 'now', severity: 2, name: heavy ? 'Heavy bleeding' : 'Bleeding',
@@ -73,7 +73,7 @@ export class StatusModel {
 
       const hy = s.hydration;
       if (hy?.enabled) {
-        const water = hy.drinkable >= 0.25 ? `Drink (I): ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L left` : hy.hasCanteen ? 'Fill the canteen at a stream or the swamp (I)' : 'No water left: head back to the van';
+        const water = hy.drinkable >= 0.25 ? `Drink (Q): ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L left` : hy.hasCanteen ? 'Fill the canteen at a stream or the swamp (Q)' : 'No water left: head back to the van';
         if (hy.value <= 50) {
           add({ id: 'thirst', stage: 'now', severity: hy.value <= 25 ? 2 : 1, name: hy.value <= 25 ? 'Dehydrated' : 'Thirsty',
             cause: `${hy.value <= 25 ? 'Dehydrated' : 'Thirsty'} (hydration ${Math.round(hy.value)})`, effect: `Stamina recovers slower (${100 - recovery}% slower in all)`, fix: water });
@@ -115,7 +115,7 @@ export class StatusModel {
 
     if (s?.fatigue) {   // S09 (#104): sleep debt caps stamina; only sleep at camp fixes it
       const fa = s.fatigue, cap = Math.round(Math.max(0.5, 1 - fa.penalty) * 100);
-      const fixSleep = 'Pitch your tent somewhere dry and flat (Q), step inside and sleep (Q). A fire nearby helps';
+      const fixSleep = 'Pitch your tent somewhere dry and flat (B), step inside and sleep (B). A fire nearby helps';
       if (fa.value > FATIGUE.impaired) {
         add({ id: 'fatigue', stage: 'now', severity: 2, name: 'Exhausted', cause: `Awake too long (fatigue ${Math.round(fa.value)})`,
           effect: `Drowsy: stamina capped at ${cap}%`, fix: fixSleep });

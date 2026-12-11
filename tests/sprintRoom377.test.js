@@ -4,10 +4,9 @@ import assert from 'node:assert/strict';
 import { PLAYER, SLOPE } from '../src/player.js';
 import { readFileSync } from 'node:fs';
 
-test('flat sprint: a full bar lasts ~1.6× the old 6 s', () => {
+test('flat sprint: a full bar lasts ~40% longer than #377\'s 9.6 s (#394)', () => {
   const secs = 1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul);
-  assert.ok(Math.abs(secs - 9.6) < 0.05, `${secs} s`);
-  assert.ok(Math.abs(secs / 6 - 1.6) < 0.01);
+  assert.ok(Math.abs(secs / 9.6 - 1.4) < 0.01, `${secs} s`);
 });
 
 test('slopes and pack load still cost more than flat ground', () => {

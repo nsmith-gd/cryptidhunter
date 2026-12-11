@@ -116,9 +116,9 @@ export class Health {
     const b = this.bleeding;
     if (b.length) {
       const heavy = b.some((c) => c.severity === 'heavy');
-      w.push({ id: 'bleeding', level: 2, text: `${heavy ? 'Heavy bleeding' : 'Bleeding wound'} (${b[0].cause}): losing health. ${this.firstAid ? 'Bandage it (B)' : 'No first-aid left: get back to the van'}` });
+      w.push({ id: 'bleeding', level: 2, text: `${heavy ? 'Heavy bleeding' : 'Bleeding wound'} (${b[0].cause}): losing health. ${this.firstAid ? 'Bandage it (X)' : 'No first-aid left: get back to the van'}` });
     }
-    if (this.sprains.length && !this.bandaging) w.push({ id: 'sprain', level: 1, text: `Sprained ankle: you're limping. ${this.firstAid ? 'Strap it with first aid (B)' : 'No first-aid left: get back to the van'}` });
+    if (this.sprains.length && !this.bandaging) w.push({ id: 'sprain', level: 1, text: `Sprained ankle: you're limping. ${this.firstAid ? 'Strap it with first aid (X)' : 'No first-aid left: get back to the van'}` });
     if (this.bandaging) w.push({ id: 'bandaging', level: 0, text: this.bandaging.sprain ? 'Strapping your ankle…' : 'Bandaging the wound…' });
     if (this.value <= 15 && !this.dead) w.push({ id: 'critical', level: 2, text: 'Critically hurt: one more hit could end the hunt' });
     return w;

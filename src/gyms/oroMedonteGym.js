@@ -183,11 +183,13 @@ function teleport(id) {
 }
 G.gymTeleport = teleport;
 // #364 ?look=<spot> starts at a look spot (meadow, cameraPost / camera-post, trailhead, or any teleport id), and again
-// on the first click into the game, so the director lands there.
+// on the first click into the game, so the director lands there. #394 With no ?look the gym always starts at the
+// parked car (never wherever the last visit ended).
 {
   const want = new URLSearchParams(location.search).get('look');
-  const id = want && ({ trailhead: 'car', camerapost: 'cameraPost', 'camera-post': 'cameraPost' }[want.toLowerCase()] ?? want);
-  if (id && SPOTS[id]) {
+  let id = want && ({ trailhead: 'car', camerapost: 'cameraPost', 'camera-post': 'cameraPost' }[want.toLowerCase()] ?? want);
+  if (!id || !SPOTS[id]) id = 'car';
+  {
     setTimeout(() => teleport(id), 0);
     document.getElementById('overlay')?.addEventListener('click', () => setTimeout(() => teleport(id), 50), { once: true });
   }
@@ -432,7 +434,7 @@ const CLIMB_SLIDERS = [
 ];
 const CLIMB0 = SLIDERS.length;
 SLIDERS.push(...CLIMB_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · C crouch · Space jump / climb · hold Space into a waist-high rock: mantle</span>
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · Ctrl crouch (hold at a ledge: climb down) · Q drink · Z eat · X first aid · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
@@ -446,13 +448,13 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <div class="hint">G drops bait. Walk ~20 m off and wait: out of sight you hear it taken, and the spot becomes a torn-up sign with fresh prints leading off.</div>
 <h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
 <div class="ro" id="og-fall"></div>
-<div class="hint">Space jump (sprint for distance), C mid-jump cancels it. Walk off a ledge's yellow edge. The grey boxes are beside the car park.</div>
+<div class="hint">Space jump (sprint for distance), Ctrl mid-jump cancels it. Walk off a ledge's yellow edge. The grey boxes are beside the car park.</div>
 <h3>CLIMB (#351)</h3><button data-tp="wall">Scramble wall</button><button id="og-tired">Tire me out</button>
 <div class="hint">Face a marked rock (light stone, dark notches) holding W and press Space or E. Under the slip threshold you can come off part way. Tire me out: stamina to 10%.</div>
 ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><span id="og-v${CLIMB0 + j}"></span><input type="range" min="${SLIDERS[CLIMB0 + j][3]}" max="${SLIDERS[CLIMB0 + j][4]}" step="${SLIDERS[CLIMB0 + j][5]}" value="${SLIDERS[CLIMB0 + j][1][SLIDERS[CLIMB0 + j][2]]}" data-i="${CLIMB0 + j}"></label>`).join('')}
 <h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
-<div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press I to refill the canteen.</div>`;
+<div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press Q to refill the canteen.</div>`;
 document.body.append(panel);
 // #361 H toggles the panel (the gym never drives home); with ?look= it starts hidden.
 if (LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) panel.style.display = 'none';

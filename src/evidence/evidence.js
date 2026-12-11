@@ -53,7 +53,7 @@ export function sourceTag(c) {
 }
 
 export class EvidenceKit {
-  constructor({ camera, clues, input, notify = () => {} }) {
+  constructor({ camera, clues, input, notify = () => {}, collectKey = 'KeyX' }) {
     this.camera = camera;
     this.clues = clues;               // ClueSystem
     this.notify = notify;
@@ -68,7 +68,7 @@ export class EvidenceKit {
     this._fwd = new THREE.Vector3(); this._to = new THREE.Vector3();
     this.buildPrompt();
     addEventListener('keydown', (e) => {
-      if (e.code === 'KeyX' && !e.repeat && input.locked) this.collect();
+      if (collectKey && e.code === collectKey && !e.repeat && input.locked) this.collect();
     });
   }
 

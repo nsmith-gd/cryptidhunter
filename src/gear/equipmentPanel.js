@@ -33,7 +33,7 @@ export function showEquipmentPanel(equipment, { canAct = () => true, onChange = 
       }).join('') +
       `<div style="margin-top:4px">Field repair kit: ${kitUses} use${kitUses === 1 ? '' : 's'} owned ` +
       `<button data-buykit="1" style="font:11px monospace;cursor:pointer">Buy kit ${formatCAD(cents(REPAIR_KIT.price))} (5 uses)</button>` +
-      ` <span style="color:#888">slot it and press Q in the field: +25% to your worst item, up to 75%</span></div>` +
+      ` <span style="color:#888">slot it and press B in the field: +25% to your worst item, up to 75%</span></div>` +
       (note ? `<div style="color:#ffd88a">${note}</div>` : '');
   };
   el.addEventListener('click', (e) => {

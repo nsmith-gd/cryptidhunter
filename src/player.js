@@ -23,7 +23,7 @@ export const PLAYER = {
   mouseSens: 0.0022,
   // Stamina (0..1).
   staminaDrain: 1 / 6,       // base sprint cost: 6 s of sprinting per full bar before sprintDrainMul
-  sprintDrainMul: 0.625,     // #377 flat-ground sprint cost × this: a full bar lasts 1 / 0.625 = 1.6× as long (9.6 s); slope and load still stack
+  sprintDrainMul: 0.446,     // #394 flat-ground sprint cost × this: a full bar lasts 1 / 0.446 = 2.24× (13.4 s, 40% more than #377's 9.6 s); slope and load still stack
   staminaRegenMove: 0.12,    // per second while walking/crouch-walking
   staminaRegenRest: 0.3,     // per second while standing still
   staminaRegenDelay: 0.8,    // pause after sprinting before refilling starts
@@ -143,9 +143,9 @@ export class Player {
     this.yaw -= dx * sens;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens * (this.invertY ? -1 : 1), -PLAYER.maxPitch, PLAYER.maxPitch);
 
-    // Crouch: C, held. Standing up is blocked if something is overhead. #341 not Ctrl: Ctrl+W (crouch-walking forward)
-    // closes the browser tab and loses the hunt.
-    const wantCrouch = inp.down('KeyC');
+    // Crouch: Ctrl, held (#394; either Ctrl). Standing up is blocked if something is overhead. Ctrl+W (crouch-walking
+    // forward) can't be cancelled by a page, so the leave guard asks before the tab closes while Ctrl is down.
+    const wantCrouch = inp.down('ControlLeft', 'ControlRight');
     if (wantCrouch) {
       this.crouching = true;
     } else if (this.crouching && this.canStand()) {
