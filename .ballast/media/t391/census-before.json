@@ -1,0 +1,21 @@
+{
+ "features": null,
+ "stats": {
+  "slabs": 40,
+  "edge": 251,
+  "steps": 201,
+  "wall": 164,
+  "field": 3884,
+  "rockSteps": 371,
+  "stairs": 113,
+  "overlook": 1
+ },
+ "loose": {
+  "erratics": 26,
+  "slabs": 43,
+  "cobbles": 380,
+  "riverStones": 60,
+  "scree": 2396
+ },
+ "colliders": 32169
+}

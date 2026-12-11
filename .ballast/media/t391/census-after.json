@@ -1,0 +1,61 @@
+{
+ "features": [
+  {
+   "kind": "outcrop",
+   "ridge": "middle ridge",
+   "x": -136,
+   "z": 44.1623650100404,
+   "look": {
+    "x": -130.32403588905245,
+    "z": 27.08069555382988
+   }
+  },
+  {
+   "kind": "outcrop",
+   "ridge": "north ridge",
+   "x": 124,
+   "z": -276,
+   "look": {
+    "x": 121.72833672799524,
+    "z": -293.85607868426393
+   }
+  },
+  {
+   "kind": "outcrop",
+   "ridge": "north ridge",
+   "x": -164,
+   "z": -276,
+   "look": {
+    "x": -150.57654953112836,
+    "z": -287.9921214766091
+   }
+  },
+  {
+   "kind": "stream ledge",
+   "x": 153.82457584390565,
+   "z": -145.56852295358922,
+   "look": {
+    "x": 164.7534352431261,
+    "z": -146.81753545635726
+   }
+  }
+ ],
+ "stats": {
+  "slabs": 40,
+  "edge": 251,
+  "steps": 201,
+  "wall": 6,
+  "field": 116,
+  "rockSteps": 8,
+  "stairs": 0,
+  "overlook": 1
+ },
+ "loose": {
+  "erratics": 26,
+  "slabs": 33,
+  "cobbles": 387,
+  "riverStones": 57,
+  "scree": 2396
+ },
+ "colliders": 11319
+}

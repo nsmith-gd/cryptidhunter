@@ -217,9 +217,12 @@ export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}
     for (const k of cols) {
       if (!heightAt || !k.high) { k.topF = k.topB = k.top; continue; }
       const back = heightAt(k.x + k.nx * k.high * (k.half + 0.4), k.z + k.nz * k.high * (k.half + 0.4));
-      const lip = Math.min(k.top + 0.4, back + 0.12);
-      k.topLow = lip + 0.12 * (1 + Math.sin(k.s / 1.9) * Math.sin(k.s / 4.7 + 1));
-      k.topHigh = Math.min(lip, back) - 0.3;
+      // #391 (director: a "too high to climb" seam at the cliff tops) the low side's crest is flush with the top you
+      // stand on (the collider's top, at most the turf behind it), no rim standing proud of it; the face rolls over
+      // into it (below) and the high side dives under the turf
+      const lip = Math.min(k.top, back);
+      k.topLow = lip - 0.02;
+      k.topHigh = lip - 0.35;
     }
     const topOf = (k, sgn) => (k.topLow === undefined ? k.top : sgn === k.high ? k.topHigh : k.topLow);
     const isLow = (k, sgn) => !k.high || sgn !== k.high;
@@ -262,9 +265,14 @@ export function graniteFaceGeometry(blocks, { seed = 366, heightAt = null } = {}
         rows.push([y, inset]);
       }
       // an overhanging top tier (only where it is tall enough to read as a block, not a lip): it leans out past the face below
+      // #391 no overhanging top tier: the face's top rolls back over a rounded shoulder into the crest (a worn edge
+      // that meets the ground on top, not a lip): four rows over the last 0.9 m, stepping in 0.05 -> 0.85 m
       const lastY = rows[rows.length - 1][0];
-      const over = active && ktop - lastY > 2.2 && Math.sin(k.s / 13 + sgn * 2) > 0.55 ? 0.3 + 0.2 * (1 + Math.sin(k.s / 5)) : 0;
-      rows.push([lastY + 0.5, inset - over * 0.6], [ktop - 0.4, inset - over], [ktop, inset - over + 0.25]);
+      const y1 = Math.max(lastY, Math.min(lastY + 0.5, ktop - 0.9)), y2 = Math.max(y1, ktop - 0.45), y3 = Math.max(y2, ktop - 0.15);
+      const roll = low && k.topLow !== undefined ? 1 : 0.4;
+      const reach = Math.max(ground, heightAt ? heightAt(k.x + k.nx * sgn * (k.half - 0.9), k.z + k.nz * sgn * (k.half - 0.9)) : -Infinity) + 1.8;
+      const rr = (y, d) => inset + Math.min(d * roll, y < reach ? 0.12 : Infinity);   // within reach it stays on the collider's face
+      rows.push([y1, rr(y1, 0.05)], [y2, rr(y2, 0.22)], [y3, rr(y3, 0.5)], [ktop, rr(ktop, 0.85)]);
       // subdivide every span into 4 (the same count in every column, so the grid stays regular; flat spans collapse)
       // so the faces break into facets that the wobble shapes. #382 Spans above reach swell into rounded pillows
       // (the granite's exfoliation bulges), each casting a shadow line onto the ledge under it.
