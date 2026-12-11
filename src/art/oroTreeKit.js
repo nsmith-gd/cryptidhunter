@@ -3,10 +3,11 @@ import { rng, pixelMaterial } from './pixelTex.js';
 import { SaguenayKit } from './saguenayKit.js';
 import { scaleUV, boxUV, jitterVerts, topFaces } from './forestKit.js';
 import { pathDirtTexture } from './oroTerrainTex.js';
-import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard } from './oroTreeTex.js';
+import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard, oroLeafCard } from './oroTreeTex.js';
 
 // #363 The Oro-Medonte tree set: the trees of the Oro Moraine's hardwood hills, ridges and wet margins, low-poly and
 // pixel-textured (look bible v1: 6-10 sided faceted trunks, flat-shaded leaf masses, 32 texels/m, no gloss).
+// #392 The broadleaf crowns are clusters of leaf masses (alpha-cut leaf cards over a small core) with sky between.
 //
 //   maple:0..2      sugar maple, 18 m: a dense upright oval crown on steep limbs
 //   oak:0..2        red oak, 17 m: a broad, spreading, lumpy crown on long near-level limbs, dark olive
@@ -35,6 +36,35 @@ function crownSteps(mat) {
   mat.customProgramCacheKey = () => 'oro-crown-steps-1';
 }
 export const SPECIES = ['maple', 'oak', 'beech', 'whitePine', 'hemlock', 'birch', 'aspen', 'cedar'];
+/** #392 The broad-leaved species: their crowns are clustered leaf masses (cards over a small core), not one blob. */
+export const BROADLEAF = ['maple', 'oak', 'beech', 'aspen', 'birch'];
+
+/**
+ * #392 One leaf mass: a small faceted core (the dark body, so no daylight straight through its middle) wrapped in
+ * alpha-cut leaf-cluster cards set round its shell, each facing out at its own angle. The cards' normals point out
+ * from the mass's centre, so the mass shades like a lumpy ball (lit on the sun side and on top, darker beneath and
+ * away) while its outline breaks into single leaves with sky between. Returns { core, cards } geometries.
+ */
+export function leafMass(p, mr, r, { cards = 12, squash = 0.8, coreK = 0.55 } = {}) {
+  const core = clump(p, mr * coreK, r, { detail: 0, squash });
+  const out = [];
+  for (let k = 0; k < cards; k++) {
+    // directions spread over the sphere (a golden spiral), jittered, favouring the upper and outer sides
+    const u = (k + 0.5) / cards, y = 1 - 2 * u * 0.92, rad = Math.sqrt(1 - y * y), az = k * 2.39996 + (r() - 0.5) * 0.9;
+    const d = new THREE.Vector3(Math.cos(az) * rad, y * squash, Math.sin(az) * rad).normalize();
+    const c = p.clone().add(new THREE.Vector3(d.x * mr * 0.5, d.y * mr * 0.5, d.z * mr * 0.5));
+    const sz = mr * (1.45 + r() * 0.4);
+    const g = new THREE.PlaneGeometry(sz, sz * (0.8 + r() * 0.25));
+    g.rotateZ(r() * TAU);
+    const n = d.clone().add(new THREE.Vector3((r() - 0.5) * 0.7, (r() - 0.5) * 0.5, (r() - 0.5) * 0.7)).normalize();
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n));
+    g.translate(c.x, c.y, c.z);
+    const nm = g.attributes.normal;
+    for (let i = 0; i < nm.count; i++) nm.setXYZ(i, d.x, d.y, d.z);
+    out.push(g);
+  }
+  return { core, cards: out };
+}
 const TEX = { maple: 'maple', oak: 'oak', beech: 'beech', whitePine: 'pine', hemlock: 'hemlock', aspen: 'aspen', cedar: 'cedar' };
 
 /** Nominal heights (m) the prototypes are built at. */
@@ -108,10 +138,12 @@ export class OroTreeKit extends SaguenayKit {
     }
     for (const sp of ['whitePine', 'hemlock']) m[`spray_${sp}`] = new THREE.MeshLambertMaterial({ map: oroSprayCard(TEX[sp]), side: THREE.DoubleSide, alphaTest: 0.5 });
     m.leaf_birch = m.canopy1;   // the Saguenay birch crown
+    // #392 the broadleaf crowns' leaf-cluster cards (alpha-cut, both sides, nothing blended)
+    for (const sp of BROADLEAF) m[`card_${sp}`] = new THREE.MeshLambertMaterial({ map: oroLeafCard(sp), side: THREE.DoubleSide, alphaTest: 0.5 });
     // #381 (gap 2 in #363: crowns went black-green against the sky) every crown in 2-3 lit value steps: tops facing
     // the sky a step up, the sides as painted, the undersides a step down but never below a floor of the leaf's own
     // colour, so from the ground a crown keeps its inner values instead of reading as a black cut-out.
-    for (const [k, mat] of Object.entries(m)) if (/^(leaf_|spray_)/.test(k) || k === 'canopy1') crownSteps(mat);
+    for (const [k, mat] of Object.entries(m)) if (/^(leaf_|spray_|card_)/.test(k) || k === 'canopy1') crownSteps(mat);
     m.woodEnd = pixelMaterial(oroWoodEndTexture(), { flatShading: true });
     // #388 torn soil for windthrow root plates, and the darker damp soil in the pit they left
     m.soil = pixelMaterial(pathDirtTexture(), { flatShading: true, roughness: 1, color: 0xfff0e0 });
@@ -144,8 +176,8 @@ export class OroTreeKit extends SaguenayKit {
 
   /**
    * Broad-leaved trees: a bole up to the first limbs, the trunk carrying on as a leader (or splitting, for oak) with
-   * limbs off it at several heights, and a crown filled with overlapping faceted clumps: an ellipsoid envelope that
-   * reads as one mass with a ragged outline, not a few separate balls.
+   * limbs off it at several heights, and (#392) a crown of separate leaf masses round an ellipsoid envelope that
+   * leave sky between them, each outline breaking into single leaves.
    */
   hardwood(sp, v, { young = false, seed = 0 } = {}) {
     const r = rng(36300 + SPECIES.indexOf(sp) * 97 + v * 13 + (young ? 500 : 0) + seed * 7919);
@@ -153,15 +185,15 @@ export class OroTreeKit extends SaguenayKit {
     // bole: first limbs (fraction of H); leader: the trunk goes on to here; y0..y1 crown band; rx crown half-width
     // (fraction of H); clumps and cs (clump radius, fraction of H); split: the trunk divides into big limbs (oak)
     const S = {
-      maple: { H: 18, R: 0.32, bole: 0.3, leader: 0.82, y0: 0.27, y1: 1.0, rx: 0.24, clumps: 24, cs: 0.085 },
-      oak: { H: 17, R: 0.38, bole: 0.34, leader: 0.5, y0: 0.3, y1: 0.96, rx: 0.33, clumps: 24, cs: 0.095, split: 4 },
-      beech: { H: 15, R: 0.3, bole: 0.26, leader: 0.78, y0: 0.27, y1: 1.0, rx: 0.32, clumps: 26, cs: 0.09 },
-      aspen: { H: 15, R: 0.17, bole: 0.55, leader: 0.92, y0: 0.5, y1: 1.0, rx: 0.13, clumps: 14, cs: 0.06 },
-      birch: { H: 12, R: 0.17, bole: 0.4, leader: 0.9, y0: 0.38, y1: 1.0, rx: 0.17, clumps: 16, cs: 0.07 },
+      maple: { H: 18, R: 0.32, bole: 0.3, leader: 0.82, y0: 0.27, y1: 1.0, rx: 0.24 },
+      oak: { H: 17, R: 0.38, bole: 0.34, leader: 0.5, y0: 0.3, y1: 0.96, rx: 0.33, split: 4 },
+      beech: { H: 15, R: 0.3, bole: 0.26, leader: 0.78, y0: 0.27, y1: 1.0, rx: 0.32 },
+      aspen: { H: 15, R: 0.17, bole: 0.55, leader: 0.92, y0: 0.5, y1: 1.0, rx: 0.13 },
+      birch: { H: 12, R: 0.17, bole: 0.4, leader: 0.9, y0: 0.38, y1: 1.0, rx: 0.17 },
     }[sp];
     const H = young ? TREE_H[`sapling:${sp}`] : sp === 'birch' ? TREE_H[`birch:${v}`] : S.H;
-    let { R, bole, leader, y0, y1, rx, clumps, cs } = S;
-    if (young) { R = Math.max(0.04, R * 0.18); clumps = 7; cs *= 1.6; rx *= 1.15; bole *= 0.7; y0 *= 0.7; }
+    let { R, bole, leader, y0, y1, rx } = S;
+    if (young) { R = Math.max(0.04, R * 0.18); rx *= 1.15; bole *= 0.7; y0 *= 0.7; }
     // Variants: 0 typical; 1 lopsided (reaching to a gap in the canopy, leaning); 2 another habit (maple narrow and
     // tall, oak broader and flatter with a dead limb, beech low-branched and wide, aspen fuller, birch three stems).
     const lop = v === 1 ? 0.32 : 0.08, lopDir = r() * TAU;
@@ -169,10 +201,10 @@ export class OroTreeKit extends SaguenayKit {
       if (sp === 'maple') { rx *= 0.78; y0 = 0.36; }
       if (sp === 'oak') { rx *= 1.18; y1 = 0.86; }
       if (sp === 'beech') { bole = 0.2; y0 = 0.25; rx *= 1.1; }   // #381 low-branched, but the crown clears your head
-      if (sp === 'aspen') { rx *= 1.3; clumps += 4; y0 = 0.42; }
+      if (sp === 'aspen') { rx *= 1.3; y0 = 0.42; }
     }
     if (sp === 'birch' && v === 2 && !young) return this.birchStems(r);
-    const bark = [], leaf = [], dead = [];
+    const bark = [], leaf = [], dead = [], cards = [];
     const leanDir = r() * TAU, lean = (v === 1 ? 0.07 : 0.025) * H;
     const at = (t) => new THREE.Vector3(Math.cos(leanDir) * lean * t * t, t * H, Math.sin(leanDir) * lean * t * t);
     const sides = young ? 6 : 8;
@@ -183,18 +215,7 @@ export class OroTreeKit extends SaguenayKit {
     // The crown envelope: an ellipsoid over the leader, pushed to one side on a lopsided tree.
     const cy = (y0 + y1) / 2, ry = (y1 - y0) / 2 * H, RX = rx * H;
     const centre = at(cy).add(new THREE.Vector3(Math.cos(lopDir) * RX * lop, 0, Math.sin(lopDir) * RX * lop));
-    const C = cs * H;
-    // Clump positions: points on and inside the envelope (a golden spiral, jittered), the shell fuller than the core.
-    const pts = [];
-    for (let i = 0; i < clumps; i++) {
-      const u = (i + 0.5) / clumps, el = Math.asin(1 - 2 * u) * 0.95, az = i * 2.39996 + pick(-0.4, 0.4);
-      const rr = pick(0.55, 0.92), side = 1 + lop * Math.cos(az - lopDir);
-      // Upright crowns (maple, aspen, birch) narrow toward the top; spreading ones (oak, beech) stay broad and flat-topped.
-      const taper = sp === 'oak' || sp === 'beech' ? 1 : 1 - 0.35 * Math.max(0, Math.sin(el));
-      pts.push(centre.clone().add(new THREE.Vector3(Math.cos(az) * Math.cos(el) * RX * rr * side * taper, Math.sin(el) * ry * rr * (sp === 'oak' ? 0.85 : 1), Math.sin(az) * Math.cos(el) * RX * rr * taper)));
-    }
-    // Limbs: from the trunk (between the bole and the leader top) out to the lower half of the clumps, so the
-    // branching shows in the gaps and under the crown. Oak splits into a few big limbs first.
+    // Oak splits into a few big limbs first.
     let hubs = [b2];
     if (S.split && !young) {
       hubs = [];
@@ -205,19 +226,48 @@ export class OroTreeKit extends SaguenayKit {
         hubs.push(hub);
       }
     }
-    pts.forEach((p, i) => {
-      if (young && i % 2) return;
-      const from = S.split && !young ? hubs.reduce((a, h) => (h.distanceTo(p) < a.distanceTo(p) ? h : a))
-        : at(Math.min(leader, Math.max(bole, (p.y / H) - 0.12)));
-      if (from.distanceTo(p) < C * 0.6) return;
-      bark.push(limb(from, p, Math.max(0.03, R * (young ? 0.5 : 0.28)), Math.max(0.015, R * 0.08), 4));
-    });
-    // The clumps themselves: bigger low on the crown, smaller on top; detail 1 for the big ones (rounder), 0 else.
-    pts.forEach((p, i) => {
+    // #392 The crown as several separate leaf masses with sky between them (was 14-26 overlapping faceted clumps that
+    // merged into one textured blob): one mass over the leader's top, the rest round the envelope's shell. Each is a
+    // small core under alpha-cut leaf-cluster cards; limbs run from the trunk into every mass, and twigs into its cards.
+    const flat = sp === 'oak' || sp === 'beech';
+    const nM = young ? 3 : ({ maple: 8, oak: 7, beech: 7, aspen: 5, birch: 5 }[sp] + (v === 2 && (sp === 'aspen' || sp === 'oak') ? 1 : 0));
+    const masses = [];
+    for (let i = 0; i < nM; i++) {
+      let p;
+      if (i === 0) p = centre.clone().add(new THREE.Vector3(0, ry * (flat ? 0.35 : 0.5), 0));
+      else {
+        const u = (i - 0.5) / (nM - 1), el = (flat ? 0.55 : 0.75) * Math.asin(1 - 2 * u), az = i * 2.39996 + pick(-0.35, 0.35);
+        const rr = pick(0.62, 0.8), side = 1 + lop * Math.cos(az - lopDir);
+        const taper = flat ? 1 : 1 - 0.3 * Math.max(0, Math.sin(el));
+        p = centre.clone().add(new THREE.Vector3(Math.cos(az) * Math.cos(el) * RX * rr * side * taper, Math.sin(el) * ry * rr * (sp === 'oak' ? 0.85 : 1), Math.sin(az) * Math.cos(el) * RX * rr * taper));
+      }
       const hi = (p.y - centre.y) / Math.max(1, ry);
-      const s = C * pick(0.9, 1.3) * (1 - 0.25 * Math.max(0, hi));
-      leaf.push(clump(p, s, r, { detail: !young && i % 3 === 0 ? 1 : 0, squash: sp === 'beech' || sp === 'oak' ? 0.68 : 0.82 }));
-    });
+      const mr = RX * (young ? 0.62 : pick(0.44, 0.54)) * (1 - 0.18 * Math.max(0, hi)) * (sp === 'aspen' || sp === 'birch' ? 1.12 : 1);
+      masses.push({ p, mr });
+    }
+    // Limbs: from the trunk (between the bole and the leader top), or from oak's split hubs, into each mass; and a
+    // pair of twigs on into its shell, so the branching shows in the gaps and under the crown.
+    for (const { p, mr } of masses) {
+      const from = S.split && !young ? hubs.reduce((a, h) => (h.distanceTo(p) < a.distanceTo(p) ? h : a))
+        : at(Math.min(leader, Math.max(bole, (p.y / H) - 0.14)));
+      if (from.distanceTo(p) > mr * 0.3) bark.push(limb(from, p, Math.max(0.035, R * (young ? 0.5 : 0.32)), Math.max(0.02, R * 0.12), young ? 4 : 5));
+      if (!young) for (let k = 0; k < 2; k++) {
+        const az = r() * TAU, tip = p.clone().add(new THREE.Vector3(Math.cos(az) * mr * 0.75, pick(-0.1, 0.35) * mr, Math.sin(az) * mr * 0.75));
+        bark.push(limb(p.clone().lerp(from, 0.25), tip, Math.max(0.02, R * 0.1), 0.012, 4));
+      }
+    }
+    // (#381's head clearance, cards included: a mass whose lowest leaves would hang into your head on the shortest tree
+    // of its kind, standing uphill on a slope, is lifted clear)
+    const sMin = young ? 0 : (GROWN[sp][0] / H) * 0.97;
+    for (const { p, mr } of masses) {
+      const m = leafMass(p, mr, r, { cards: young ? 7 : 14, squash: flat ? 0.66 : 0.8 });
+      if (sMin) {
+        let worst = Infinity;
+        for (const g of [m.core, ...m.cards]) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) worst = Math.min(worst, q.getY(i) * sMin - 0.2 * Math.hypot(q.getX(i), q.getZ(i)) * sMin * 1.12); }
+        if (worst < 2.3) for (const g of [m.core, ...m.cards]) g.translate(0, (2.3 - worst) / sMin, 0);
+      }
+      leaf.push(m.core); cards.push(...m.cards);
+    }
     // A dead, bare limb out of the old oak's crown (variant 2).
     if (!young && sp === 'oak' && v === 2) {
       const a = hubs[0], tip = a.clone().add(new THREE.Vector3(RX * 0.9, ry * 0.9, RX * 0.3));
@@ -230,12 +280,12 @@ export class OroTreeKit extends SaguenayKit {
       dead.push(limb(a, b, 0.05, 0.015, 4));
     }
     const barkMat = sp === 'birch' ? 'birchBark' : `bark_${sp}`;
-    return { [barkMat]: [...bark, ...dead], [`leaf_${sp}`]: leaf };
+    return { [barkMat]: [...bark, ...dead], [`leaf_${sp}`]: leaf, [`card_${sp}`]: cards };
   }
 
   /** A three-stem white birch (a stool that sprouted after a cut or a fire): three leaning trunks, one crown each. */
   birchStems(r) {
-    const out = { birchBark: [], leaf_birch: [] };
+    const out = { birchBark: [], leaf_birch: [], card_birch: [] };
     for (let i = 0; i < 3; i++) {
       const sub = this.hardwood('birch', 0, { seed: i + 1 });
       const az = (i / 3) * TAU + r() * 0.5, k = 0.8 + r() * 0.2, lean = 0.1 + r() * 0.06;

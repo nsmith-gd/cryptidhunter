@@ -158,3 +158,51 @@ export function oroWoodEndTexture() {
     for (let i = 0; i < 6; i++) px(4 + Math.floor(r() * 8), 4 + Math.floor(r() * 8), pal[4]);
   }, { seed: 3670 });
 }
+
+/**
+ * #392 A broadleaf leaf-cluster card, 64 x 64 alpha (2 m across at the crown's size: 32 texels/m): a ragged mass of
+ * single leaves in the species' ramp, lit on top (warm) and shaded below (violet-olive), a dense dark middle so the
+ * cards read as a body of leaves, and a broken edge where the sky shows through between leaves.
+ *   maple: 3-lobed leaves; oak: long lobed leaves; beech: pointed ovals in flat sprays; aspen: small round, many
+ *   gaps; birch: small toothed, loose.
+ */
+export function oroLeafCard(species) {
+  const P = LEAF[species];
+  const S = {
+    maple: { n: 210, fill: 0.62 }, oak: { n: 170, fill: 0.6 }, beech: { n: 200, fill: 0.64 },
+    aspen: { n: 240, fill: 0.55 }, birch: { n: 220, fill: 0.52 },
+  }[species] ?? { n: 110, fill: 0.45 };
+  return pixelTexture(`oroLeafCard_${species}`, 64, 64, (g, px0, r, w, h) => {
+    const px = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) px0(x, y, c); };
+    const cx = w / 2, cy = h / 2;
+    // a lobed outline (5-7 bumps) so each card is a cluster shape, not a disc
+    const lobes = 5 + Math.floor(r() * 3), ph = r() * 6.28, amp = 0.16 + r() * 0.08;
+    const rad = (a) => 30 * (1 - amp + amp * Math.cos(lobes * a + ph)) * (0.92 + 0.08 * Math.sin(3 * a + ph * 2));
+    const inside = (x, y) => { const dx = x - cx, dy = y - cy; return Math.hypot(dx, dy) / rad(Math.atan2(dy, dx)); };
+    const tone = (y, k) => { const t = (y / h) + (r() - 0.5) * 0.18; return t < 0.3 ? P[k ? 4 : 3] : t < 0.55 ? P[k ? 3 : 2] : t < 0.8 ? P[2] : P[1]; };
+    // the dense middle: shade with dark gaps
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const q = inside(x, y);
+      if (q < S.fill) px(x, y, r() < 0.2 ? P[0] : y > cy + 4 ? P[1] : P[2]);
+    }
+    // single leaves, painted outside-in so the rim leaves sit on top
+    const leaf = (x, y, lit) => {
+      const c = tone(y, 0), hi = tone(y, 1), dk = P[1];
+      if (species === 'maple') { px(x, y, c); px(x - 1, y, c); px(x + 1, y, c); px(x, y - 1, hi); px(x - 1, y - 1, lit ? hi : c); px(x + 1, y - 1, c); px(x - 2, y - 1, c); px(x + 2, y - 1, c); px(x, y - 2, hi); px(x, y + 1, dk); }
+      else if (species === 'oak') { for (let k = 0; k < 4; k++) { px(x + k, y - (k >> 1), k === 1 ? hi : c); if (k % 2 === 0) px(x + k, y - 1 - (k >> 1), c); } px(x - 1, y + 1, dk); }
+      else if (species === 'beech') { px(x, y, c); px(x + 1, y, c); px(x + 2, y - 1, hi); px(x + 1, y - 1, lit ? hi : c); px(x - 1, y + 1, dk); px(x + 3, y - 1, c); }
+      else if (species === 'aspen') { px(x, y, c); px(x + 1, y, lit ? hi : c); px(x, y - 1, hi); px(x + 1, y - 1, c); }
+      else { px(x, y, c); px(x + 1, y - 1, hi); px(x - 1, y + 1, c); if (lit) px(x + 1, y, hi); }
+    };
+    const L = [];
+    for (let i = 0; i < S.n * 3 && L.length < S.n; i++) {
+      const x = Math.floor(r() * w), y = Math.floor(r() * h), q = inside(x, y);
+      if (q > 1 || (q > 0.8 && r() < 0.45)) continue;   // ragged rim: some leaves missing at the edge
+      L.push([x, y, q]);
+    }
+    L.sort((a, b) => a[2] - b[2]);
+    for (const [x, y] of L) leaf(x, y, r() < 0.5);
+    // a few sky holes punched through the middle band (the card is drawn on an empty canvas: clearRect is transparent)
+    for (let i = 0; i < 6; i++) { const x = Math.floor(cx + (r() - 0.5) * 36), y = Math.floor(cy + (r() - 0.5) * 30); if (inside(x, y) > 0.55) g.clearRect(x, y, 2, 2); }
+  }, { seed: 3920 + Object.keys(LEAF).indexOf(species), alpha: true, mips: false });   // no mips: averaged alpha would cut far crowns away
+}
