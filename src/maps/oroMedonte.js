@@ -393,18 +393,30 @@ export function buildOroMedonteMap(scene) {
     for (let i = 0; i < 3000 && loose.slabs + loose.cobbles < 420; i++) {
       const x = rr(-H + 8, H - 8), z = rr(-H + 8, H - 8);
       if (keepOut(x, z, 0) || onTrail(x, z, 2.6) || nearCliff(x, z, 2) || mask.at(x, z) === 1 || mask.at(x, z) === MASK_HELD || ORO_GAME.near(x, z, 1.5)) continue;
+      if (distToPolyline(x, z, STREAM) < 12) continue;   // #400 none strewn over the creek banks
       if (lr() < 0.25) { kit.add(`slab:${Math.floor(lr() * 3)}`, x, heightAt(x, z) - 0.08, z, lr() * 6.28, rr(0.7, 1.2), { x: (lr() - 0.5) * 0.12, z: (lr() - 0.5) * 0.12 }); loose.slabs++; }
       else {   // a little cluster of cobbles
         for (let k = 0; k < 2 + Math.floor(lr() * 4); k++) { const cx = x + rr(-0.9, 0.9), cz = z + rr(-0.9, 0.9); kit.add(`cobble:${Math.floor(lr() * 3)}`, cx, heightAt(cx, cz) - 0.04, cz, lr() * 6.28, rr(0.8, 1.4)); loose.cobbles++; }
       }
     }
     const C = creekInfo();
+    // #400 river stones in the water only (they ran up the banks), fewer and bedded deeper
     for (let i = 4; C && i < C.pts.length - 4; i++) {
-      if (lr() > 0.4) continue;
+      if (lr() > 0.22) continue;
       const p = C.pts[i], a = C.pts[i - 1], b = C.pts[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
-      const o = (lr() < 0.5 ? -1 : 1) * rr(0.3, creekWaterHalf(p.s) + 0.8), x = p.x + nx * o, z = p.z + nz * o;
-      kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, x, heightAt(x, z) - 0.02, z, lr() * 6.28, rr(0.7, 1.5));
+      const o = (lr() < 0.5 ? -1 : 1) * rr(0.2, creekWaterHalf(p.s) * 0.9), x = p.x + nx * o, z = p.z + nz * o;
+      kit.add(`riverStone:${lr() < 0.5 ? 0 : 1}`, x, heightAt(x, z) - 0.06, z, lr() * 6.28, rr(0.6, 1.2));
       loose.riverStones++;
+    }
+    // #400 ferns on the creek banks, among the sedges: sod and green, not stone
+    for (let i = 3; C && i < C.pts.length - 3; i += 2) {
+      const p = C.pts[i], a = C.pts[i - 1], b = C.pts[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+      for (const sd of [-1, 1]) {
+        if (lr() > 0.55) continue;
+        const o = sd * rr(creekWaterHalf(p.s) + 0.9, creekWaterHalf(p.s) + 4.5), x = p.x + nx * o, z = p.z + nz * o;
+        if (lakeSD(x, z) < 3 || onTrail(x, z, 1.6) || ORO_GAME.near(x, z, 1.5)) continue;
+        kit.add(`fern:${Math.floor(lr() * 3)}`, x, heightAt(x, z), z, lr() * 6.28, rr(0.7, 1.2));
+      }
     }
   }
 
@@ -416,6 +428,7 @@ export function buildOroMedonteMap(scene) {
   const splatA = new Float32Array(pos.count * 3), splatB = new Float32Array(pos.count * 3), trailD = new Float32Array(pos.count), trailDir = new Float32Array(pos.count * 2);
   // #384 large ground features per vertex: x needle carpet (under pines and hemlocks), y root mat (round big trees), z damp
   // hollow (ground lying below its surroundings). x and y are filled once the trees stand (below).
+  const bankW = new Float32Array(pos.count);   // #400 the creek banks (sod, moss mats, no rock poking through)
   const feat = new Float32Array(pos.count * 3), cellM = (H * 2) / seg, vAt = new Int32Array((seg + 1) * (seg + 1)).fill(-1);
   const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4), silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5), faceRock = [ramp('rock', 2), ramp('rock', 3), ramp('rock', 4)];
@@ -430,8 +443,13 @@ export function buildOroMedonteMap(scene) {
       feat[i * 3 + 2] = Math.max(0, Math.min(1, (around - y - 0.12) / 0.5)); }   // #384 a damp hollow
     const slope = Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
     // #365 sand (lake) or gravel (creek) down to the water line, with a darker wet band just above it
-    const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 1.4;
-    const wet = atLake ? y < WX.lakeLevel + 0.25 : atCreek ? y < ck.surface + 0.2 : false;
+    // #400 gravel only in the channel (it ran 1.4 m up the banks); the carved banks above it are sod and moss, not rock
+    const ck = creekAt(x, z), atLake = lakeSD(x, z) < 4, atCreek = ck && ck.d < ck.halfBed + 0.35;
+    const wet = atLake ? y < WX.lakeLevel + 0.25 : ck ? y < ck.surface + 0.2 : false;
+    // #400 the creek's banks, including where it cuts through the ridge's cliff band: sod and moss up to 14 m out, rock
+    // only on the near-vertical faces (the gorge's steep sides read as a giant field of rock)
+    const dStream = distToPolyline(x, z, STREAM), creekBank = !atLake && !atCreek && !wet && dStream < 14 && slope < 1.3;
+    bankW[i] = slope < 1.3 && !atLake ? Math.max(0, Math.min(1, (15 - dStream) / 4)) : 0;
     // #386 the lake bed by depth: sand in the shallows, gravel from 0.9 m, soft dark silt past 2.4 m
     const bedD = atLake && lakeSD(x, z) < 0 ? WX.lakeLevel - y : -1, bed = bedD > 0 && mouthFan(x, z) > 0.15 ? 'gravel' : bedD > 2.4 ? 'silt' : bedD > 0.9 ? 'gravel' : null;   // #385 the creek's gravel fan
     // #362 metres outside the tread's edge (the edging and verge); #379 the tread is the trail's own varying width
@@ -446,9 +464,9 @@ export function buildOroMedonteMap(scene) {
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || ORO_CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
     // #359 steep faces (the ledges) in bands of darker and lighter rock, with moss on the gentler bits, not one flat grey
     const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : slope > ORO_ROCK_SLOPE && (i * 7919) % 5 === 0 ? ramp('moss', 2) : rock;
-    c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
+    c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : creekBank ? ((i * 7919) % 3 === 0 ? ramp('moss', 2) : grass[(Math.floor(x / 3) + Math.floor(z / 4) + i) % 3]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
       : meadow ? grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3] : litter[(Math.floor(x / 5) * 3 + Math.floor(z / 7) + i) % 4]);
-    const k = bed === 'silt' ? SPLAT.mud : bed === 'gravel' ? SPLAT.granite : wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
+    const k = bed === 'silt' ? SPLAT.mud : bed === 'gravel' ? SPLAT.granite : wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : creekBank ? SPLAT.sod : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
       : meadow ? SPLAT.sod : SPLAT.litter;
     setSplat(splatA, splatB, i, k);
     const ref = SPLAT_REF[k];
@@ -460,6 +478,7 @@ export function buildOroMedonteMap(scene) {
   geo.setAttribute('aTrail', new THREE.BufferAttribute(trailD, 1));
   geo.setAttribute('aTrailDir', new THREE.BufferAttribute(trailDir, 2));
   geo.setAttribute('aFeat', new THREE.BufferAttribute(feat, 3));   // #384
+  geo.setAttribute('aBank', new THREE.BufferAttribute(bankW, 1));   // #400
   geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, oroTerrainMaterial());   // #362 pixel ground textures
   ground.receiveShadow = true;
@@ -820,7 +839,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   }
   // #366 scree and part-buried boulders at the cliff feet (visual only), kept off the trail, the gaps and the game paths
   const CLIFF_BLOCKS = cliffBlocks();
-  loose.scree = layCliffScree(kit, CLIFF_BLOCKS, heightAt, { keepOut: (x, z) => onTrail(x, z, 2.5) || ORO_GAME.near(x, z, 2) || lakeSD(x, z) < 2 });
+  loose.scree = layCliffScree(kit, CLIFF_BLOCKS, heightAt, { keepOut: (x, z) => onTrail(x, z, 2.5) || ORO_GAME.near(x, z, 2) || lakeSD(x, z) < 2 || distToPolyline(x, z, STREAM) < 16 });   // #400 no scree on the creek banks
   // #386 The lake bed: a couple of drowned logs and old stumps near the shore, scattered boulders, and stones and
   // freshwater mussels in the shallows (visual only, few instances; their own random stream).
   {
@@ -1121,6 +1140,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     const ck = creekAt(x, z);
     if (lakeSD(x, z) < 6 || (ck && ck.d < ck.halfBed + 1.6) || MARSH.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 1.5)) return 'mud';
     if (m || (outcrops.length && onOutcrop(x, z))) return 'rock';   // #347 the outcrops across the Gouger's route too
+    if (distToPolyline(x, z, STREAM) < 14 && slopeAt(x, z) < 1.3) return 'leaf';   // #400 the creek banks are sod, not rock
     if (nearCliff(x, z, 4) || (onBank(x, z) && slopeAt(x, z) > 0.3) || slopeAt(x, z) > 0.45) return 'rock';
     if (onTrail(x, z, 2.2) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24) return 'soil';
     return 'leaf';
