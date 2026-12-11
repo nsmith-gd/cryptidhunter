@@ -32,7 +32,7 @@ import { DaylightCycle } from './maps/daylight.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
-import { Exhaustion, EXHAUST, buildEyelids } from './survival/exhaustion.js';   // #396
+import { Exhaustion, EXHAUST, buildVignette } from './survival/exhaustion.js';   // #396, #405 vignette
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
 import { Mantle } from './mantle.js';   // #357 pull up onto chest-high rocks
@@ -97,6 +97,7 @@ import { Fear } from './hunt/fear.js';
 import { Dread, buildDreadAudio } from './hunt/dread.js';
 import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
+import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
 import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
 import { polylineLength, pointAtArc } from './clues/leadSigns.js';
@@ -186,6 +187,16 @@ if (spawns?.mothman) MOTHMAN.home.set(spawns.mothman.x, 0, spawns.mothman.z);
 const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId === 'swamp';
 const input = new Input(renderer.domElement);
 const player = new Player(camera, input, colliders);
+// #405 Crouch: toggle (setting): a real Ctrl tap latches crouch on / off, and the held key itself is ignored (so letting
+// go before pressing W is fine). The gamepad and VR layers keep their own crouch toggles (their synthetic keys pass).
+{
+  const isCtrl = (e) => e.code === 'ControlLeft' || e.code === 'ControlRight';
+  addEventListener('keydown', (e) => {
+    if (!player.crouchToggle || !isCtrl(e) || !(e.isTrusted || e.fromKeyboard)) return;
+    if (!e.repeat && input.locked) player.crouchLatched = !player.crouchLatched;
+    input.keys.delete(e.code);
+  });
+}
 // #350 On a map with tens of thousands of collider boxes (Oro-Medonte's rocks and trees) the player collides with the
 // ones near it only, from a spatial grid kept in step with the list.
 const playerGrid = colliders.length > 4000 ? new ColliderGrid(colliders) : null;
@@ -356,13 +367,36 @@ const rainParam = new URLSearchParams(location.search).get('rain');
 const weather = new Weather({ scene, camera, rain: rainParam != null ? (rainParam === '' ? 1 : Math.max(0, Math.min(1, +rainParam || 1))) : (map.environment?.rain ?? 0),
   sheltered: (p) => fieldCamp?.shelterAt(p) ?? (map.safeZones ?? []).find((z) => Math.hypot(p.x - z.x, p.z - z.z) < z.r)?.name
     ?? (Math.hypot(p.x - HUNT.exit.x, p.z - HUNT.exit.z) < 3 ? 'the van' : null) });
-// #395 water you can drink from with your hands: where you stand, or just in front of you at the edge (stream / lake).
-const nearWater = () => {
+// #406 The water you're looking at: the view ray meets stream or lake water within ~2 m, while you're crouched at it or
+// standing in it. Q never takes from it; E fills the canteen, crouch + hold Q cups your hands (a prompt says so).
+const _lookDir = new THREE.Vector3();
+const lookWater = () => {
   if (!map.waterAt) return null;
-  const p = player.position, fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
-  for (const d of [0, 0.7, 1.4]) { const w = map.waterAt(p.x + fx * d, p.z + fz * d); if (w && w.depth > 0.04) return w.kind === 'lake' ? 'lake' : 'stream'; }
-  return null;
+  let waterLook = null;
+  const p = player.position, under = map.waterAt(p.x, p.z);
+  if (!player.crouching && !(under && under.depth > 0.04)) return null;
+  camera.updateMatrixWorld(); camera.getWorldDirection(_lookDir);
+  const eye = camera.position;
+  // the view's first hit (water surface, or the bank) within 5 m; it counts when it's water, and the water passes
+  // within ~2 m of you on the way (a crouched look meets the surface further out than the creek's near edge)
+  const hl = Math.hypot(_lookDir.x, _lookDir.z) || 1;
+  let near = false;
+  for (let d = 0.3; d <= 5; d += 0.1) {
+    const x = eye.x + _lookDir.x * d, y = eye.y + _lookDir.y * d, z = eye.z + _lookDir.z * d;
+    const w = map.waterAt(x, z), wet = !!w && w.depth > 0.04;
+    if (wet && Math.hypot(x - p.x, z - p.z) <= 2.2) near = true;
+    if (wet && y <= w.surface + 0.05) { if (near) waterLook = w.kind === 'lake' ? 'lake' : 'stream'; break; }
+    if (!w && map.heightAt && y < map.heightAt(x, z)) {   // the view meets the bank: water just beyond its lip still counts
+      for (const e of [0.3, 0.6]) {
+        const v = map.waterAt(x + _lookDir.x / hl * e, z + _lookDir.z / hl * e);
+        if (v && v.depth > 0.04 && Math.hypot(x - p.x, z - p.z) <= 2.2 + e) { waterLook = v.kind === 'lake' ? 'lake' : 'stream'; break; }
+      }
+      break;
+    }
+  }
+  return waterLook;
 };
+const nearWater = lookWater;
 const survival = new Survival({ player, input, lethalCold: true,   // past the tutorial, critical cold can kill (#89, GDD 9.1)
   hydration: { ...(map.hydration ?? {}), getNearWater: nearWater },
   rain: () => weather.exposure(player.position),
@@ -383,7 +417,7 @@ const scramble = map.climbables?.length ? new Scramble({ player, input, climbabl
 // #348 Falls: stumble, sprain, bad fall. A slip off a scramble is judged by the scramble's own landing rule (#351), once.
 if (terrainInjury) player.onLand = (landing) => { if (!scramble?.falling) terrainInjury.land(landing); };
 player.onJumpBlocked = (m) => survival.toast(m);   // #375 a sprained ankle can't jump
-// #396 Exhausted and spent: heavy blinks, blackouts, leaden legs, and a spent walk over rock can turn an ankle. Rest (hold N:
+// #396 Exhausted and spent: the edges of your sight close in (#405 vignette), leaden legs, and a spent walk over rock can turn an ankle. Rest (hold N:
 // the clock races while you sit) or drink a coffee (3: from the pack, bought at the HQ shop; Level 2's two-handed keys leave 3 free).
 const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration: survival.hydration,
   inWater: () => (survival.thermo.inWater ?? 'dry') !== 'dry' || !!map.waterAt?.(player.position.x, player.position.z),
@@ -395,7 +429,7 @@ survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
 exhaustion.onCoffee = () => { camp.state.gear.coffee = exhaustion.coffee; camp.save(); };
-const setEyelids = buildEyelids();
+const setVignette = buildVignette();
 addEventListener('keydown', (e) => {
   if (e.code === EXHAUST.rest.key && !e.shiftKey && input.locked) exhaustion.restHeld = true;
   if (e.code === EXHAUST.coffee.key && !e.repeat && input.locked && loadout.hands && hunt.stage !== 'briefing' && exhaustion.drinkCoffee().ok) exhaustion.onCoffee();
@@ -1065,6 +1099,8 @@ settings.onChange((s) => {
   nightVision.nakedFov = s.fov;
   if (!nightVision.on) photo.baseFov = s.fov;
   player.lookScale = s.lookSensitivity; player.invertY = s.invertY;
+  if (player.crouchToggle && !s.crouchToggle) player.crouchLatched = false;
+  player.crouchToggle = s.crouchToggle;   // #405
   gamepad.lookSpeed = s.padLookSpeed;
   if (!renderer.xr?.isPresenting) fear.screenSway = s.reducedShake ? 0 : baseSway;   // VR keeps its own (none)
   viewmodel.bobScale = s.reducedShake ? 0.25 : 1;
@@ -1076,6 +1112,33 @@ const settingsPanel = showSettingsPanel(settings);
 keyRemap.paused = () => !!settingsPanel?.waiting;
 
 const hud = document.getElementById('hud');
+// #406 Looking at the water within reach: what E and crouch + hold Q do there.
+const waterPromptEl = map.waterAt && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'drink-prompt' }) : null;
+if (waterPromptEl) {
+  Object.assign(waterPromptEl.style, { position: 'fixed', left: '50%', top: '58%', transform: 'translateX(-50%)', font: '13px system-ui, sans-serif',
+    color: '#e8f2ff', background: 'rgba(10,20,30,0.6)', padding: '6px 10px', borderRadius: '4px', lineHeight: '1.5', textAlign: 'center',
+    pointerEvents: 'none', display: 'none', zIndex: 20 });
+  document.body.appendChild(waterPromptEl);
+}
+function waterPromptText() {
+  const hy = survival.hydration;
+  if (!hy.enabled || !input.locked) return '';
+  const src = lookWater(); if (!src) return '';
+  const name = src === 'lake' ? 'lake' : 'creek', lines = [];
+  if (hy.hasCanteen) lines.push(hy.canteen.litres >= HYDRATION.canteenL - 1e-6 ? 'Canteen full' : `[E] Fill canteen: untreated ${name} water`);
+  lines.push('[Hold Q + crouch] Cup hands and drink: untreated');
+  return lines.join('\n');
+}
+function updateWaterPrompt() {
+  if (!waterPromptEl) return;
+  const t = waterPromptText();
+  if (waterPromptEl.dataset.t !== t) { waterPromptEl.dataset.t = t; waterPromptEl.innerText = t; waterPromptEl.style.display = t ? '' : 'none'; }
+}
+if (map.waterAt) addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyE' || e.repeat || !input.locked || !survival.hydration.enabled || !survival.hydration.hasCanteen || !lookWater()) return;
+  const r = survival.hydration.fill();
+  survival.toast(r.text);
+});
 // Fixed-step loop (#66): the world simulates in exact 1/60 s steps whatever the frame rate;
 // rendering, HUD and post effects run once per drawn frame with positions interpolated.
 const ended = () => huntFailure.isCaught || hunt.stage === 'ended';
@@ -1177,7 +1240,7 @@ function present(dt) {
   fieldMap.update(dt);
   if (hunt.stage === 'search' || hunt.stage === 'extract') gougerSounds?.update(dt);   // #408
   survival.render();
-  setEyelids(exhaustion.blink);   // #396 heavy blinks and blackouts
+  setVignette(exhaustion.vignette);   // #405 tiredness: dark edges closing in from fatigue 60
   lake?.render();
   power?.render();
   weather.update(dt);
@@ -1199,6 +1262,7 @@ function present(dt) {
   torchBadge.update();
   noiseRing.update();
   clueFinder.update();
+  updateWaterPrompt();   // #406
   journalUI.update(dt);
   dread.render();
   if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } }

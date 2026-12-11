@@ -4,18 +4,20 @@
 // (A07). Same bands as nutrition: >50 comfortable, 25-50 strained, <25 impaired.
 //
 //   Drain    slow at rest, faster when you sprint or are warm; a full reserve lasts ~25 min.
-//   Drink    Q: a few big swallows (0.25 L) from a bottle first, then the canteen; it absorbs over
-//            a few seconds, it is not an instant refill.
-//   Refill   Q while standing in a stream or swamp with a canteen that isn't full: it fills with
-//            untreated water. If you carry tablets, one goes in and the water is safe after a
-//            short wait; drink it before then (or without tablets) and it's unsafe.
-//   Hands    #395 at the water (standing in it, or at its edge facing it): Q with nothing left to drink, or holding Q,
-//            cups your hands: 3-4 quick swallows of untreated water that land fast.
+//   Drink    Q (#406: always, wherever you are): a few big swallows (0.25 L) from a bottle first, then the canteen;
+//            it absorbs over a few seconds, it is not an instant refill. Q never takes from a stream.
+//   Fill     #406 E looking at stream or lake water within ~2 m (crouched, or standing in it), with a canteen that
+//            isn't full: it fills with untreated water. If you carry tablets, one goes in and the water is safe after
+//            a short wait; drink it before then (or without tablets) and it's unsafe.
+//   Hands    #395/#406 crouched at that water, HOLD Q: cup your hands: 3-4 quick swallows of untreated water.
 //   Unsafe   drinking untreated water (hands, or an unpurified canteen) can give you an upset stomach (#407) a few game
 //            minutes later, for about 20: stamina capped, thirst twice as fast, cramp stops, a sway, a slow health loss. Illness is never its
 //            own damage: it is reported to S08 Health as an exposure condition (the one damage path).
 //   Effect   below 50 stamina recovers slower (GDD 2.8 thirst_penalty, inside the shared 0.25
 //            floor); critical sustained dehydration also goes through S08. Off in the tutorial.
+
+/** #406 The HUD line when the bottles (and canteen) are empty. */
+export const OUT_OF_WATER = 'Out of water: crouch at the stream and hold Q, or fill canteen (E)';
 
 export const HYDRATION = {
   start: 80,
@@ -82,27 +84,36 @@ export class Hydration {
 
   get drinkable() { return (this.bottles?.get() ?? 0) + this.canteen.litres; }
 
-  /** #395 The water you can drink from with your hands: standing in it, or at its edge. */
-  waterHere() {
-    const w = this.getWater();
-    return this.getNearWater() ?? (w !== 'dry' ? 'water' : null);
+  /** #406 The stream or lake water you're looking at within reach ('stream' | 'lake'), or null. */
+  waterHere() { return this.getNearWater() ?? null; }
+
+  /** #406 What's in the canteen: 'none' (you don't own one) | 'empty' | 'untreated' | 'treating' | 'treated'. */
+  get canteenState() {
+    const c = this.canteen;
+    if (!this.hasCanteen) return 'none';
+    if (c.litres < 0.01) return 'empty';
+    return c.safe ? 'treated' : c.purifyLeft > 0 ? 'treating' : 'untreated';
   }
 
-  /**
-   * Q: fill the canteen when standing in water and it isn't full, otherwise drink. #395 At the water with nothing left
-   * to drink, cup your hands.
-   */
+  /** #406 Q: always drinks from what you carry (bottle first, then the canteen). Never from the stream. */
   act() {
     if (!this.enabled) return { ok: false, text: 'No need to drink right now' };
-    const w = this.getWater();
-    if (this.hasCanteen && w !== 'dry' && this.canteen.litres < HYDRATION.canteenL - 1e-6) return this.refill();
-    if (this.drinkable < HYDRATION.sip - 1e-6 && this.waterHere()) return this.cupHands();
     return this.drink();
   }
 
-  /** #395 Holding Q at the water: cup your hands (whatever you carry). */
+  /** #406 E at the water: fill the canteen (untreated; a tablet goes in if you carry one). */
+  fill() {
+    if (!this.enabled) return { ok: false, text: 'No need to fill up right now' };
+    const src = this.waterHere();
+    if (!src) return { ok: false, text: 'No water within reach' };
+    if (!this.hasCanteen) return { ok: false, text: 'No canteen to fill' };
+    if (this.canteen.litres >= HYDRATION.canteenL - 1e-6) return { ok: false, text: 'The canteen is already full' };
+    return this.refill(src);
+  }
+
+  /** #406 Holding Q crouched at the water: cup your hands. Standing up, or away from water, it does nothing. */
   hold() {
-    if (!this.enabled || this.cupping) return null;
+    if (!this.enabled || this.cupping || !this.player.crouching) return null;
     return this.waterHere() ? this.cupHands() : null;
   }
 
@@ -132,7 +143,7 @@ export class Hydration {
     let src = null;
     if (b >= HYDRATION.sip - 1e-6) { this.bottles.set(+(b - HYDRATION.sip).toFixed(2)); src = 'bottle'; }
     else if (this.canteen.litres >= HYDRATION.sip - 1e-6) { this.canteen.litres = +(this.canteen.litres - HYDRATION.sip).toFixed(2); src = 'canteen'; }
-    if (!src) return { ok: false, text: this.hasCanteen ? 'Out of water: fill the canteen at a stream (Q)' : 'Out of water' };
+    if (!src) return { ok: false, text: OUT_OF_WATER };
     const gain = HYDRATION.sip * HYDRATION.perLitre;
     this.absorbing.push({ left: gain, rate: gain / HYDRATION.absorbTime });
     const unsafe = src === 'canteen' && !this.canteen.safe;
@@ -150,15 +161,15 @@ export class Hydration {
     return { ok: true, gain };
   }
 
-  refill() {
-    const c = this.canteen;
+  refill(src = 'stream') {
+    const c = this.canteen, name = src === 'lake' ? 'lake' : 'creek';
     c.litres = HYDRATION.canteenL;
     c.safe = false;
     if (this.tablets > 0) { this.tablets--; this.onTablet?.(); c.purifyLeft = HYDRATION.purifyTime; }
     else c.purifyLeft = 0;
     this.log.push({ t: +this.time.toFixed(1), what: 'refill', tablet: c.purifyLeft > 0 });
     return { ok: true, text: c.purifyLeft > 0 ? `Filled the canteen and dropped in a tablet: safe to drink in ${HYDRATION.purifyTime} s`
-      : 'Filled the canteen. Untreated: it could make you ill' };
+      : `Filled the canteen: untreated ${name} water. It could make you ill` };
   }
 
   update(dt) {
@@ -207,7 +218,7 @@ export class Hydration {
   warnings() {
     if (!this.enabled) return [];
     const w = [];
-    const fix = this.drinkable >= HYDRATION.sip ? ' Drink (Q)' : this.hasCanteen ? ' Fill the canteen at a stream (Q)' : '';
+    const fix = this.drinkable >= HYDRATION.sip ? ' Drink (Q)' : ' Crouch at the stream and hold Q, or fill the canteen (E)';
     if (this.value <= 25) w.push({ id: 'thirst', level: 2, text: `Dehydrated: stamina recovers much slower.${fix}` });
     else if (this.value <= 50) w.push({ id: 'thirst', level: 1, text: `Thirsty: stamina recovers slower.${fix}` });
     if (this.ill) w.push({ id: 'illness', level: 2, text: `Upset stomach (untreated water): thirsty twice as fast, stamina capped at ${Math.round(HYDRATION.illness.staminaCap * 100)}%, cramps (${Math.ceil(this.illness.left * this.minutesPerSecond)} min)` });

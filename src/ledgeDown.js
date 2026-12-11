@@ -67,7 +67,7 @@ export class LedgeDown {
     const free = p.grounded && !p.airborne && !this.isBusy();
     this.probeResult = free ? this.look() : null;
     const L = this.probeResult;
-    if (L?.climb && this.input.down('ControlLeft', 'ControlRight')) {
+    if (L?.climb && (this.input.down('ControlLeft', 'ControlRight') || p.crouchLatched)) {
       this.held += dt;
       if (this.held >= LEDGE.hold) { this.start(L); this.held = 0; }
     } else this.held = 0;

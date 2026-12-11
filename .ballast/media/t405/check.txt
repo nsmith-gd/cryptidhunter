@@ -1,0 +1,60 @@
+{
+ "keyboardLock": {
+  "request": "requested",
+  "fullscreen": true,
+  "api": true
+ },
+ "f1": {
+  "start": true,
+  "afterF1": false,
+  "afterF1again": true
+ },
+ "elapsed": 0,
+ "firstH": {
+  "stage": "search",
+  "review": true,
+  "inZone": true
+ },
+ "secondH": {
+  "stage": "ended",
+  "outcome": "abandoned"
+ },
+ "ctrlW": {
+  "seconds": 10,
+  "crouchedAll": true,
+  "metres": 3.7,
+  "pageOpen": true,
+  "pages": 1
+ },
+ "vignette": {
+  "at80": [
+   0.092,
+   0.167,
+   0.228,
+   0.278,
+   0.319,
+   0.352,
+   0.379,
+   0.402,
+   0.42,
+   0.435,
+   0.447,
+   0.457,
+   0.465,
+   0.472,
+   0.478,
+   0.482,
+   0.486,
+   0.489,
+   0.492,
+   0.494,
+   0.496,
+   0.497,
+   0.498,
+   0.499
+  ],
+  "steady": true,
+  "at100": 0.95,
+  "fatigue": 100
+ }
+}

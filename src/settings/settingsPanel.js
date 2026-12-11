@@ -31,6 +31,7 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
       slider('effectsVolume', 'Effects volume', 0.05, (v) => `${Math.round(v * 100)}%`) +
       slider('musicVolume', 'Music volume', 0.05, (v) => `${Math.round(v * 100)}%`) +
       check('invertY', 'Invert vertical look', '') +
+      check('crouchToggle', 'Crouch: toggle', '(tap Ctrl to crouch, tap again to stand; off = hold Ctrl. Handy if your browser closes the tab on Ctrl+W)') +
       check('reducedShake', 'Reduce camera shake', '(on-screen sway and bob only; a shaking hand still blurs photos)') +
       check('captions', 'Captions for sounds', '(with a direction arrow)') +
       `<div style="color:#888">Brightness changes the picture only: what the creatures can see doesn't change.</div>` +
@@ -60,6 +61,7 @@ export function showSettingsPanel(settings, { root = document.querySelector('#ov
       check('captions', 'Captions for sounds', '(with a direction arrow)') +
       check('reducedShake', 'Reduce camera shake', '(on-screen sway and bob only; a shaking hand still blurs photos)') +
       check('invertY', 'Invert vertical look', '') +
+      check('crouchToggle', 'Crouch: toggle', '(tap Ctrl to crouch, tap again to stand; off = hold Ctrl. Handy if your browser closes the tab on Ctrl+W)') +
       slider('padLookSpeed', 'Gamepad look', 0.05, (v) => `×${(+v).toFixed(2)}`) +
       `<div style="margin-top:10px">KEYS <span style="color:#8a88a8">click one, then press the new key (Esc cancels)</span></div>` + keysHtml(s) +
       `<div style="margin-top:14px"><button data-act="reset-all" id="settings-reset" style="font:bold 13px monospace;cursor:pointer;padding:6px 14px;background:#141a40;color:#d8e4ff;border:1px solid #8090d0">Reset to defaults</button></div>`;

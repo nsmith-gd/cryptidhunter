@@ -146,7 +146,8 @@ export class Player {
     // Crouch: Ctrl, held (#394; either Ctrl). Standing up is blocked if something is overhead. Ctrl+W (crouch-walking
     // forward) can't be cancelled by a page, so the leave guard asks before the tab closes while Ctrl is down.
     this.crampFor = Math.max(0, (this.crampFor ?? 0) - dt);   // #407 a cramps stop: held crouched, not moving
-    const wantCrouch = inp.down('ControlLeft', 'ControlRight') || this.crampFor > 0;
+    // #405 or toggled: with the Crouch: toggle setting a tap of Ctrl latches it (crouchLatched, set in main.js).
+    const wantCrouch = inp.down('ControlLeft', 'ControlRight') || !!this.crouchLatched || this.crampFor > 0;
     if (wantCrouch) {
       this.crouching = true;
     } else if (this.crouching && this.canStand()) {

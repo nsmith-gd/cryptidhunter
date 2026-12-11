@@ -8,7 +8,7 @@ import { Health } from '../src/survival/health.js';
 
 const make = (o = {}) => {
   let bottles = o.bottles ?? 0, water = o.water ?? 'dry', near = o.near ?? null, rolls = [...(o.rolls ?? [])];
-  const player = { sprinting: false, staminaDraining: null };
+  const player = { sprinting: false, staminaDraining: null, crouching: o.crouching ?? true };   // #406 cupping needs a crouch
   const health = new Health();
   const h = new Hydration({ player, health, bottles: { get: () => bottles, set: (n) => { bottles = n; } }, canteen: o.canteen ?? true,
     getWater: () => water, getNearWater: () => near, rand: () => (rolls.length ? rolls.shift() : (o.roll ?? 0)), ...o.opts });
@@ -22,24 +22,24 @@ test('#395 at the stream with nothing left, Q cups your hands: 3-4 quick swallow
   h.canteen.litres = 1;   // a full canteen is never refilled, and it's not "nothing left"…
   h.canteen.litres = 0; h.hasCanteen = false;   // …so: no canteen, no bottles
   h.value = 30;
-  const r = h.act();
+  const r = h.hold();   // #406 crouch + hold Q
   assert.equal(r.src, 'hands'); assert.ok(r.swallows >= 3 && r.swallows <= 4); assert.equal(r.unsafe, true);
   run(4);
   assert.ok(h.value > 30 + 20, `quick: ${h.value.toFixed(1)} after 4 s`);
   assert.equal(h.cupping, null);
 });
 
-test('#395 a canteen that is not full is still filled first; holding Q at the water cups your hands whatever you carry', () => {
+test('#395/#406 at the water Q drinks the bottle, E fills the canteen, crouch + hold Q cups your hands whatever you carry', () => {
   const { h } = make({ water: 'shallow', near: 'stream', bottles: 1 });
   h.canteen.litres = 0.25;
-  assert.match(h.act().text, /Filled the canteen/);
   assert.equal(h.act().src, 'bottle', 'with water to drink, a tap drinks it');
+  assert.match(h.fill().text, /Filled the canteen/);
   assert.equal(h.hold().src, 'hands');
 });
 
 test('#395 at the lake edge (facing the water, feet dry) counts; away from water a hold does nothing', () => {
   const a = make({ water: 'dry', near: 'lake' }); a.h.hasCanteen = false; a.h.canteen.litres = 0;
-  assert.equal(a.h.act().src, 'hands');
+  assert.equal(a.h.hold().src, 'hands');
   const b = make({ water: 'dry', near: null }); b.h.hasCanteen = false; b.h.canteen.litres = 0;
   assert.equal(b.h.hold(), null);
   assert.equal(b.h.act().ok, false);
@@ -48,7 +48,7 @@ test('#395 at the lake edge (facing the water, feet dry) counts; away from water
 test('#395/#407 untreated water: an upset stomach 2-4 game min later, ~20 game min of faster thirst, cramps and a slow health loss', () => {
   const { h, run, events, health, player } = make({ water: 'shallow', near: 'stream', rolls: [0.5, 0, 0.5] });   // swallows, ill roll, delay
   h.hasCanteen = false; h.canteen.litres = 0;
-  h.act();
+  h.hold();
   const I = HYDRATION.illness, inc = h.illness.incubate;
   assert.ok(inc >= I.delayMin * 60 && inc <= (I.delayMin + I.delaySpreadMin) * 60, `starts after ${inc} s`);
   run(inc - 1); assert.ok(!h.ill && events.length === 0, 'nothing yet');
@@ -69,14 +69,14 @@ test('#395/#407 untreated water: an upset stomach 2-4 game min later, ~20 game m
 test('#395 the illness chance is a dial: 0 never, 1 always', () => {
   const c = HYDRATION.illness.chance;
   try {
-    HYDRATION.illness.chance = 0; const a = make({ water: 'shallow', near: 'stream', roll: 0.01 }); a.h.hasCanteen = false; a.h.canteen.litres = 0; a.h.act(); assert.equal(a.h.illness, null);
-    HYDRATION.illness.chance = 1; const b = make({ water: 'shallow', near: 'stream', roll: 0.99 }); b.h.hasCanteen = false; b.h.canteen.litres = 0; b.h.act(); assert.ok(b.h.illness);
+    HYDRATION.illness.chance = 0; const a = make({ water: 'shallow', near: 'stream', roll: 0.01 }); a.h.hasCanteen = false; a.h.canteen.litres = 0; a.h.hold(); assert.equal(a.h.illness, null);
+    HYDRATION.illness.chance = 1; const b = make({ water: 'shallow', near: 'stream', roll: 0.99 }); b.h.hasCanteen = false; b.h.canteen.litres = 0; b.h.hold(); assert.ok(b.h.illness);
   } finally { HYDRATION.illness.chance = c; }
 });
 
 test('#395 a purification tablet still makes canteen water safe after its wait', () => {
   const { h, run, set } = make({ water: 'shallow', near: 'stream', opts: { tablets: 1 } });
-  h.canteen.litres = 0; h.act(); set('dry', null); run(HYDRATION.purifyTime + 0.5);
+  h.canteen.litres = 0; h.fill(); set('dry', null); run(HYDRATION.purifyTime + 0.5);
   assert.equal(h.canteen.safe, true); assert.equal(h.drink().unsafe, false);
 });
 
