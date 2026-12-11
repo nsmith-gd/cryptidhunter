@@ -30,17 +30,14 @@ test('spent at 100: sprint locked, a slower walk and the view drifts; the toast 
   assert.equal(r.fatigue.band, 'spent');
 });
 
-test('exhausted (above 70) blinks heavily now and then; spent also blacks out', () => {
-  const a = rig(80, { rand: Math.random });
-  a.step(30);
-  assert.ok(a.ex.blinks >= 2, `blinks ${a.ex.blinks}`);
-  assert.equal(a.ex.blackouts, 0);
-  const b = rig(100, { rand: Math.random });
-  b.step(40);
-  assert.ok(b.ex.blackouts >= 2, `blackouts ${b.ex.blackouts}`);
-  const c = rig(50, { rand: Math.random });
-  c.step(30);
-  assert.equal(c.ex.blinks, 0);
+test('#405 tiredness is a steady vignette from fatigue 60 to 100: no blinks, no blackouts', () => {
+  const at = (f) => { const r = rig(f, { rand: Math.random }); const ks = []; for (let i = 0; i < 300; i++) { r.step(0.1); ks.push(r.ex.vignette); } return ks; };
+  const v50 = at(50), v80 = at(80), v100 = at(100);
+  assert.ok(v50.every((k) => k === 0), 'nothing below 60');
+  const steady = (ks) => ks.every((k, i) => i === 0 || k >= ks[i - 1] - 1e-9);   // only ever closes in, never flashes open/shut
+  assert.ok(steady(v80) && steady(v100));
+  assert.ok(Math.abs(v80.at(-1) - 0.5) < 0.05 && v100.at(-1) > 0.95, `80: ${v80.at(-1).toFixed(2)}, 100: ${v100.at(-1).toFixed(2)}`);
+  assert.equal(rig(80).ex.blink, undefined, 'the blink is gone');
 });
 
 test('spent and walking on rock can turn an ankle; on soil, or not spent, it cannot', () => {

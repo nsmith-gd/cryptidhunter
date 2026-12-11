@@ -123,7 +123,7 @@ export class StatusModel {
           effect: `No sprint, slow walk, the view drifts and blacks out; even walking on rock can turn an ankle. Stamina capped at ${cap}%`, fix: fixNow });
       } else if (fa.value > FATIGUE.impaired) {
         add({ id: 'fatigue', stage: 'now', severity: 2, name: 'Exhausted', cause: `Awake too long (fatigue ${Math.round(fa.value)})`,
-          effect: `Heavy eyes (you blink hard now and then): stamina capped at ${cap}%`, fix: fixNow });
+          effect: `The edges of your sight are closing in: stamina capped at ${cap}%`, fix: fixNow });
       } else if (fa.value >= FATIGUE.strained) {
         add({ id: 'fatigue', stage: 'now', severity: 1, name: 'Tired', cause: `Sleep debt (fatigue ${Math.round(fa.value)})`,
           effect: `Stamina capped at ${cap}%; it gets worse the longer you stay up`, fix: fixSleep });

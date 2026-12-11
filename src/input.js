@@ -22,6 +22,22 @@ export function isMouseSpike(dx, dy, recent, settling = false, G = MOUSE_GUARD) 
   return m > recent * G.spikeRatio + G.spikeFloor / 2;
 }
 
+// #405 Ctrl+W while crouch-walking: a page can't cancel it, but in fullscreen the Keyboard Lock API hands these keys to
+// the game first (Chrome / Edge). Asked for on the same click that starts play; leaveGuard's 'Leave site?' stays the
+// backstop where the browser has no Keyboard Lock (and the Crouch: toggle setting lets you let go of Ctrl before W).
+export const KEYBOARD_LOCK_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft'];
+export function requestKeyboardLock(doc = globalThis.document, nav = globalThis.navigator) {
+  const kb = nav?.keyboard;
+  if (!kb?.lock) return 'unsupported';
+  const lock = () => Promise.resolve(kb.lock(KEYBOARD_LOCK_KEYS)).catch(() => {});
+  try {
+    if (doc?.fullscreenElement) { lock(); return 'locked'; }
+    const p = doc?.documentElement?.requestFullscreen?.();
+    if (p && typeof p.then === 'function') p.then(lock).catch(() => {});
+    return 'requested';
+  } catch { return 'refused'; }
+}
+
 export class Input {
   constructor(element) {
     this.keys = new Set();
@@ -72,7 +88,7 @@ export class Input {
   }
 
   // The browser can refuse the mouse just after Esc: say "click again" instead of throwing (#112).
-  requestLock() { requestLockSafely(this.element); }
+  requestLock() { requestLockSafely(this.element); this.keyboardLock = requestKeyboardLock(); }   // #405 + fullscreen keyboard lock
 
   down(...codes) { return codes.some((c) => this.keys.has(c)); }
 

@@ -1,8 +1,8 @@
 // #396 Fatigue at its limit: what it costs, and two ways to manage it, each with its own price.
-//   Exhausted (fatigue above 70): every so often the eyes close heavily (a slow, dark blink), and each time you run the
-//   stamina bar flat you pay `emptyBar` fatigue for it.
-//   Spent (fatigue 100): sprint is locked, walking pace drops, the view drifts, and now and then everything goes black for
-//   a second. While spent, even a walk over rock can turn an ankle: the one exception to "walking is safe" (#375).
+//   Tired (#405): from fatigue 60 a dark vignette closes in steadily from the screen edges, strongest at 100. No blinks,
+//   no flashes: it only follows the fatigue number.
+//   Exhausted (fatigue above 70): each time you run the stamina bar flat you pay `emptyBar` fatigue for it.
+//   Spent (fatigue 100): sprint is locked, walking pace drops and the view drifts. While spent, even a walk over rock can turn an ankle: the one exception to "walking is safe" (#375).
 //   Rest (hold N, standing still, out of the water): you sit down and fatigue falls fast, but the trip clock races while
 //   you sit (the whole world runs `rest.speed` times faster, like sleep), so daylight goes, the Gouger walks on and its
 //   signs age. A sit only gets you down to `rest.floor`: below that takes a night's sleep.
@@ -15,10 +15,8 @@ import { FATIGUE } from './fatigue.js';
 export const EXHAUST = {
   spentAt: 99.5,            // fatigue at which you are spent (100, allowing for rounding)
   unspentAt: 95,            // ...and stay spent until it is back under this
-  blinkEvery: [5, 11],      // seconds between heavy blinks while exhausted (above FATIGUE.impaired)
-  blinkTime: 0.55,
-  blackoutEvery: [10, 18],  // seconds between blackouts while spent
-  blackoutTime: 1.1,
+  vignetteFrom: 60,         // #405 fatigue where the vignette starts closing in
+  vignetteTo: 100,          // ...and where it is at its strongest
   emptyBar: 2,              // fatigue added each time you run the stamina bar flat while exhausted (pushing past it)
   spentWalk: 0.72,          // walking pace while spent (× normal)
   rockSprain: 0.06,         // chance per second of turning an ankle while spent and walking on rock
@@ -40,7 +38,6 @@ export const EXHAUST = {
   },
 };
 
-const between = (rand, [lo, hi]) => lo + rand() * (hi - lo);
 
 export class Exhaustion {
   /**
@@ -59,11 +56,8 @@ export class Exhaustion {
     this.restClock = 0;         // world seconds spent sitting this sit
     this.caffeine = 0;          // world seconds of coffee left
     this.crashLeft = 0;         // fatigue still to come back from the last coffee
-    this.blinkIn = between(rand, EXHAUST.blinkEvery);
-    this.blackoutIn = between(rand, EXHAUST.blackoutEvery);
-    this.blink = 0;             // 0..1 how far the eyes are shut (the overlay reads it)
-    this.blinkT = 0; this.blackoutT = 0;
-    this.blinks = 0; this.blackouts = 0; this.sprains = 0; this.coffees = 0;   // checks and the gym
+    this.vignette = 0;          // #405 0..1 how far the dark edges have closed in (the overlay reads it)
+    this.sprains = 0; this.coffees = 0;   // checks and the gym
     this.log = [];
   }
 
@@ -123,20 +117,13 @@ export class Exhaustion {
     const wasSpent = this.spent;
     if (f.value >= E.spentAt) this.spent = true;
     else if (f.value < E.unspentAt) this.spent = false;
-    if (this.spent && !wasSpent) this.notify('Spent: you can\'t sprint, your legs are lead and your eyes keep closing. Even walking on rock can turn an ankle now. Rest (hold N) or drink a coffee (3).');
+    if (this.spent && !wasSpent) this.notify('Spent: you can\'t sprint, your legs are lead and your sight is closing in. Even walking on rock can turn an ankle now. Rest (hold N) or drink a coffee (3).');
     if (!this.spent && wasSpent) this.notify('You\'re no longer spent');
     if (p) { p.spent = this.spent; p.sitting = this.sitting; p.spentWalk = E.spentWalk; }
 
-    // Heavy blinks (exhausted) and blackouts (spent); not while sitting with your eyes shut anyway.
-    const exhausted = f.value > FATIGUE.impaired && !this.sitting;
-    if (exhausted && (this.blinkIn -= dt) <= 0) { this.blinkIn = between(this.rand, E.blinkEvery); this.blinkT = E.blinkTime; this.blinks++; }
-    if (this.spent && !this.sitting && (this.blackoutIn -= dt) <= 0) { this.blackoutIn = between(this.rand, E.blackoutEvery); this.blackoutT = E.blackoutTime; this.blackouts++; }
-    if (!exhausted) this.blinkT = 0;
-    if (!this.spent) this.blackoutT = 0;
-    this.blinkT = Math.max(0, this.blinkT - dt); this.blackoutT = Math.max(0, this.blackoutT - dt);
-    const bl = this.blinkT > 0 ? Math.sin((1 - this.blinkT / E.blinkTime) * Math.PI) * 0.92 : 0;
-    const bo = this.blackoutT > 0 ? Math.min(1, Math.min(this.blackoutT, E.blackoutTime - this.blackoutT) / 0.15) : 0;
-    this.blink = Math.max(bl, bo);
+    // #405 the vignette: a steady function of fatigue, eased so it never jumps (coffee or a rest lift it smoothly)
+    const want = Math.max(0, Math.min(1, (f.value - E.vignetteFrom) / (E.vignetteTo - E.vignetteFrom)));
+    this.vignette += (want - this.vignette) * Math.min(1, dt * 1.5);
     if (p) p.drift = this.spent && !this.sitting ? 1 : 0;
 
     // Spent on rock: a walk can turn an ankle.
@@ -157,16 +144,16 @@ export class Exhaustion {
 }
 
 /** The overlay: heavy eyelids closing from top and bottom, and the blackout (#0c0b1e, never pure black). */
-export function buildEyelids() {
+/** #405 The tiredness vignette: k 0..1 closes dark edges in toward the centre (never a full black). */
+export function vignetteStyle(k) {
+  const c = Math.max(0, Math.min(1, k)), clear = 68 - 42 * c, dark = (0.62 + 0.3 * c).toFixed(3);
+  return { opacity: c <= 0 ? '0' : Math.min(1, c * 2).toFixed(3), background: `radial-gradient(ellipse at center, rgba(8,7,18,0) ${clear.toFixed(1)}%, rgba(8,7,18,${dark}) 100%)` };
+}
+export function buildVignette() {
   const el = document.createElement('div');
-  el.id = 'fatigue-eyes';
-  el.innerHTML = '<div class="lid top"></div><div class="lid bottom"></div>';
-  const css = document.createElement('style');
-  css.textContent = `#fatigue-eyes { position: fixed; inset: 0; pointer-events: none; z-index: 14; }
-#fatigue-eyes .lid { position: absolute; left: 0; right: 0; height: 50%; background: #0c0b1e; transform: scaleY(0); }
-#fatigue-eyes .top { top: 0; transform-origin: top; } #fatigue-eyes .bottom { bottom: 0; transform-origin: bottom; }`;
-  document.head.append(css);
+  el.id = 'fatigue-vignette';
+  Object.assign(el.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '14', opacity: '0' });
   document.body.append(el);
-  const [top, bottom] = el.querySelectorAll('.lid');
-  return (k) => { const s = `scaleY(${Math.min(1, k * 1.02).toFixed(3)})`; if (top.style.transform !== s) { top.style.transform = s; bottom.style.transform = s; } };
+  let last = -1;
+  return (k) => { const q = Math.round(k * 200) / 200; if (q === last) return; last = q; Object.assign(el.style, vignetteStyle(q)); };
 }
