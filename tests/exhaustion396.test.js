@@ -61,8 +61,9 @@ test('rest: hold N standing still and out of the water, fatigue falls fast while
   r.step(20);   // 20 world seconds: about 11 fatigue off
   assert.ok(r.fatigue.value < 95 - 8, `${r.fatigue.value}`);
   r.step(300);
-  assert.ok(Math.abs(r.fatigue.value - EXHAUST.rest.floor) < 1, `${r.fatigue.value}`);
-  assert.equal(r.ex.sitting, false);   // stood up at the floor
+  const rest = r.ex.log.find((l) => l.what === 'rest');
+  assert.ok(Math.abs(rest.to - EXHAUST.rest.floor) < 1, `${rest.to}`);
+  assert.equal(r.ex.sitting, false);   // stood up at the floor, and #407 stays up until N is let go
   // moving, or in the water: no sitting
   const w = rig(95, { inWater: () => true }); w.ex.restHeld = true; w.step(1); assert.equal(w.ex.sitting, false);
   const m = rig(95); m.player.velocity.x = 2; m.ex.restHeld = true; m.step(1); assert.equal(m.ex.sitting, false);

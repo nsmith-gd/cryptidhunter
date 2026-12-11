@@ -413,8 +413,8 @@ const SLIDERS = [
   ['Thirst sprint multiplier', survival.hydration, 'sprintMul', 1, 8, 0.1],
   ['Thirst climbing multiplier (#395)', survival.hydration, 'climbMul', 1, 6, 0.1],
   ['Illness chance per drink of untreated water (#395)', HYDRATION.illness, 'chance', 0, 1, 0.05],
-  ['Illness delay before cramps (s)', HYDRATION.illness, 'delay', 0, 120, 5],
-  ['Illness lasts (s)', HYDRATION.illness, 'seconds', 10, 600, 10],
+  ['Upset stomach starts after (game min, +0-2)', HYDRATION.illness, 'delayMin', 0, 10, 0.5],   // #407
+  ['Upset stomach lasts (game min)', HYDRATION.illness, 'lastsMin', 1, 60, 1],   // #407
   ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
   ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
   ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5],
@@ -470,9 +470,11 @@ SLIDERS.push(...CLIMB_SLIDERS);
 const FAT_SLIDERS = [
   ['Fatigue (set)', survival.fatigue, 'value', 0, 100, 1],
   ['Rest: clock speed while sitting (×)', EXHAUST.rest, 'speed', 1, 40, 1],
-  ['Rest: fatigue off per world s', EXHAUST.rest, 'rate', 0.05, 2, 0.05],
+  ['Rest: a full sit burns (game min)', EXHAUST.rest, 'gameMinutes', 2, 60, 1],   // #407
+  ['Coffee count (in the pack)', G.exhaustion ?? { coffee: 0 }, 'coffee', 0, 10, 1],   // #407
   ['Coffee: fatigue off', EXHAUST.coffee, 'drop', 5, 70, 1],
-  ['Coffee: lasts (world s)', EXHAUST.coffee, 'lasts', 10, 600, 10],
+  ['Coffee: crash after (game min)', EXHAUST.coffee, 'crashAfterMin', 1, 60, 1],   // #407
+  ['Coffee: thirst it brings back', EXHAUST.coffee, 'water', 0, 40, 1],
   ['Coffee: crash after', EXHAUST.coffee, 'crash', 0, 40, 1],
   ['Spent: walking pace (×)', EXHAUST, 'spentWalk', 0.3, 1, 0.01],
   ['Spent: ankle chance on rock (per s)', EXHAUST, 'rockSprain', 0, 0.5, 0.01],
@@ -647,9 +649,10 @@ function readouts() {
     ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''} · flat sprint ${(1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul * (player.loadFactor ?? 1))).toFixed(1)} s/bar`],
     ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
     ['Exhaustion', (() => { const ex = G.exhaustion; if (!ex) return 'off'; const last = ex.log.filter((l) => l.what === 'rest').at(-1);   // #396
-      return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · vignette ${Math.round(ex.vignette * 100)}% · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
+      return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · vignette ${Math.round(ex.vignette * 100)}% · stumbles ${ex.stumbles ?? 0} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band} · −${(HYDRATION.baseDrain * hy.drainMul * 60).toFixed(1)}/min walking${hy.cupping ? ` · DRINKING FROM HANDS (${hy.cupping.left} swallows to go)` : ''}`],
-    ['Ill', (() => { const i = hy.illness; return !i ? `no · hands reach: ${hy.waterHere() ?? 'no water'}` : i.incubate > 0 ? `incubating: cramps in ${Math.ceil(i.incubate)} s` : `ILL: untreated water · ${Math.ceil(i.left)} s left · stamina cap ${Math.round(player.staminaCap * 100)}%`; })()],   // #395
+    ['Heard', (() => { const gs = G.gougerSounds; const h = gs?.heard?.at(-1); return !gs ? 'n/a' : !h ? 'nothing yet (grazing ≤35 m, crashing ≤50 m)' : `${h.name ?? h.file} · ${h.mode} · ${Math.round(h.d)} m · ${Math.round(h.bearing * 180 / Math.PI)}° from your view · ${gs.heard.length} sounds`; })()],   // #408
+    ['Ill', (() => { const i = hy.illness; return !i ? `no · hands reach: ${hy.waterHere() ?? 'no water'}` : i.incubate > 0 ? `coming on: in ${(i.incubate * hy.minutesPerSecond).toFixed(1)} game min (${Math.ceil(i.incubate)} s)` : `UPSET STOMACH · ${(i.left * hy.minutesPerSecond).toFixed(1)} game min left · cramps ${i.cramps ?? 0} · thirst ×${HYDRATION.illness.thirstMul}${hy.getTired() ? ` ×${HYDRATION.tiredThirstMul} tired` : ''} · stamina cap ${Math.round(player.staminaCap * 100)}%`; })()],   // #395
     ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
     ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
     ['Health', `${survival.health.value.toFixed(0)}`],

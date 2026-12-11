@@ -20,10 +20,15 @@ export const EXHAUST = {
   emptyBar: 2,              // fatigue added each time you run the stamina bar flat while exhausted (pushing past it)
   spentWalk: 0.72,          // walking pace while spent (× normal)
   rockSprain: 0.06,         // chance per second of turning an ankle while spent and walking on rock
+  stumbleEvery: [30, 60],   // #407 spent: a stumble every so often while you walk (slowed for stumbleTime s)...
+  stumbleTime: 1.5,
+  stumbleSprain: 0.35,      // ...and on a slope steeper than the injury threshold, this chance it turns an ankle
+  steep: 0.35,
   rest: {
     key: 'KeyN',
     sitAfter: 0.3,          // seconds N is held (standing still) before you sit
-    rate: 0.55,             // fatigue per world second sitting (× speed: ~6.6 a real second)
+    rate: 0.55,             // fatigue per world second sitting (where the trip has no clock)
+    gameMinutes: 20,        // #407 a full sit (100 down to the floor) burns this many minutes of daylight
     speed: 12,              // the world runs this many times faster while you sit (12 s of trip clock a second)
     floor: 25,              // a sit gets you this far; lower needs sleep
   },
@@ -31,10 +36,11 @@ export const EXHAUST = {
     key: 'Digit3',
     start: 2,               // thermoses in the pack by default (the HQ shop sells more)
     drop: 35,               // fatigue off at once
-    lasts: 180,             // world seconds it holds fatigue still
+    lasts: 180,             // world seconds it holds fatigue still (where the trip has no clock)
+    crashAfterMin: 15,      // #407 ...or this many game minutes on the trip clock, then the crash
     crash: 12,              // fatigue that comes back when it wears off...
     crashTime: 40,          // ...over this many seconds
-    water: 6,               // hydration it costs (a hot, strong drink dries you out)
+    water: 15,              // #407 thirst it brings back (a hot, strong drink dries you out)
   },
 };
 
@@ -45,8 +51,8 @@ export class Exhaustion {
    * groundKind). sprain(what, advice): the terrain-injury path. notify(text): a toast. coffee: thermoses carried.
    */
   constructor({ fatigue, player, hydration = null, inWater = () => false, onRock = () => false, sprain = () => null, notify = () => {},
-    rand = Math.random, coffee = EXHAUST.coffee.start, canSprain = () => true } = {}) {
-    Object.assign(this, { fatigue, player, hydration, inWater, onRock, sprain, notify, rand, canSprain });
+    rand = Math.random, coffee = EXHAUST.coffee.start, canSprain = () => true, slopeAt = null } = {}) {
+    Object.assign(this, { fatigue, player, hydration, inWater, onRock, sprain, notify, rand, canSprain, slopeAt });
     this.coffee = coffee;
     this.spent = false;
     this.restHeld = false;      // N is down (set by the key listener or a test)
@@ -74,11 +80,11 @@ export class Exhaustion {
     this.coffee--; this.coffees++;
     const before = f.value;
     f.value = Math.max(0, f.value - C.drop);
-    this.caffeine = C.lasts;
+    this.caffeine = this.minutesPerSecond ? C.crashAfterMin / this.minutesPerSecond : C.lasts;   // #407 the crash 15 game minutes on
     if (this.hydration) this.hydration.value = Math.max(0, this.hydration.value - C.water);
     if (this.spent && f.value < EXHAUST.unspentAt) this.spent = false;
     this.log.push({ what: 'coffee', from: before, to: f.value });
-    return this.say({ ok: true, text: `Coffee: fatigue ${Math.round(before)} → ${Math.round(f.value)} for a while (some water gone). A smaller crash comes when it wears off. ${this.coffee} left` });
+    return this.say({ ok: true, text: `Coffee: fatigue ${Math.round(before)} → ${Math.round(f.value)}, but thirst +${C.water}, and a crash in ${this.minutesPerSecond ? `${C.crashAfterMin} min` : 'a while'}. ${this.coffee} left` });
   }
 
   say(r) { this.notify(r.text); return r; }
@@ -89,7 +95,7 @@ export class Exhaustion {
     // Rest: hold N standing still, out of the water.
     const still = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) < 0.4 && !p?.airborne;
     const canSit = still && !this.inWater() && !f.asleep;
-    if (this.restHeld && !this.sitting) {
+    if (this.restHeld && !this.sitting && !this.needRelease) {
       this.heldFor += dt / this.timeScale;
       if (!canSit) { if (!this.toldWhy) { this.toldWhy = true; this.notify(this.inWater() ? 'You can\'t sit down in the water' : 'Stop walking to sit and rest'); } }
       else if (this.heldFor >= R.sitAfter) {
@@ -97,10 +103,10 @@ export class Exhaustion {
         else { this.sitting = true; this.restedFrom = f.value; this.restClock = 0; this.notify('Sitting down to rest (hold N). The day goes by fast while you sit.'); }
       }
     }
-    if (!this.restHeld) { this.heldFor = 0; this.toldWhy = false; }
-    if (this.sitting && (!this.restHeld || this.inWater() || f.value <= R.floor)) this.standUp(f.value <= R.floor ? 'rested as far as a sit can take you' : null);
+    if (!this.restHeld) { this.heldFor = 0; this.toldWhy = false; this.needRelease = false; }
+    if (this.sitting && (!this.restHeld || this.inWater() || f.value <= R.floor)) { if (f.value <= R.floor) this.needRelease = true; this.standUp(f.value <= R.floor ? 'rested as far as a sit can take you' : null); }
     if (this.sitting) this.restClock += dt;
-    f.resting = this.sitting ? R.rate : 0;
+    f.resting = this.sitting ? this.restRate : 0;
 
     // Coffee holds fatigue still, then a smaller crash comes back.
     if (this.caffeine > 0) {
@@ -128,10 +134,21 @@ export class Exhaustion {
 
     // Spent on rock: a walk can turn an ankle.
     const moving = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) > 1;
+    // #407 Spent: a stumble every 30-60 s on the move (slowed a moment); on a steep slope it can turn an ankle.
+    if (this.spent && !this.sitting && moving && (this.stumbleIn = (this.stumbleIn ?? between(this.rand, E.stumbleEvery)) - dt) <= 0) {
+      this.stumbleIn = between(this.rand, E.stumbleEvery); this.stumbles = (this.stumbles ?? 0) + 1;
+      if (p) { if (p.stumble) p.stumble(E.stumbleTime); else p.stumbleFor = Math.max(p.stumbleFor ?? 0, E.stumbleTime); }
+      const steep = (this.slopeAt?.(p.position.x, p.position.z) ?? 0) > E.steep;
+      if (steep && !p?.sprained && this.canSprain() && this.rand() < E.stumbleSprain) { if (this.sprain('Spent, you stumbled on the slope and turned your ankle', 'Rest (hold N) or drink a coffee (3).')) this.sprains++; }
+      else this.notify(steep ? 'You stumble on the slope: careful, spent legs turn ankles' : 'You stumble: your legs are spent');
+    }
     if (this.spent && moving && !p?.sprained && this.canSprain() && this.onRock(p.position.x, p.position.z) && this.rand() < E.rockSprain * dt) {
       if (this.sprain('Spent, you stumbled on the rock and turned your ankle', 'When you\'re spent even walking on rock is risky: rest (hold N) or drink a coffee (3).')) this.sprains++;
     }
   }
+
+  /** #407 Fatigue off per world second sitting: a full sit (100 to the floor) burns `rest.gameMinutes` of daylight. */
+  get restRate() { const R = EXHAUST.rest; return this.minutesPerSecond ? (100 - R.floor) / (R.gameMinutes / this.minutesPerSecond) : R.rate; }
 
   standUp(why) {
     if (!this.sitting) return;
@@ -143,7 +160,6 @@ export class Exhaustion {
   }
 }
 
-/** The overlay: heavy eyelids closing from top and bottom, and the blackout (#0c0b1e, never pure black). */
 /** #405 The tiredness vignette: k 0..1 closes dark edges in toward the centre (never a full black). */
 export function vignetteStyle(k) {
   const c = Math.max(0, Math.min(1, k)), clear = 68 - 42 * c, dark = (0.62 + 0.3 * c).toFixed(3);

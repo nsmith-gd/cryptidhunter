@@ -31,6 +31,7 @@ import { TagTrack } from './research/tagging.js';
 import { DaylightCycle } from './maps/daylight.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
+import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
 import { Exhaustion, EXHAUST, buildVignette } from './survival/exhaustion.js';   // #396, #405 vignette
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
@@ -400,6 +401,8 @@ const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration
   sprain: (what, advice) => terrainInjury?.sprain(what, advice), canSprain: () => !!terrainInjury && terrainInjury.cooldown <= 0,
   notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start });
 exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
+survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the upset stomach runs on the trip clock
+exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
 exhaustion.onCoffee = () => { camp.state.gear.coffee = exhaustion.coffee; camp.save(); };
 const setVignette = buildVignette();
@@ -1054,6 +1057,9 @@ const gamepad = new GamepadControls({ input, player, photo, isEnded: () => ended
   onEngage: () => setInGame(true), onRelease: () => setInGame(false) });
 // Captions for sounds, with a direction cue (#76): knocks, whoops, the lure, thrown rocks.
 const captions = new Captions({ player });
+// #408 Hear the Gouger: grazing and crashing sounds from its side, each with a direction caption and a screen-edge mark.
+const gougerSounds = mapId === 'oromedonte' ? new GougerSounds({ getGouger: () => cryptids.cryptids.find((c) => c.profile.id === 'gouger'), player, captions,
+  notify: (t) => trailReader.show(t, 6), rand: stream('gouger-sounds') }) : null;
 knocks.showCaption = (text) => {
   const last = knocks.log[knocks.log.length - 1];
   captions.say(text.replace(/\s*\([^)]*\)\s*$/, ''), last && last.who !== 'player' ? { x: last.x, z: last.z } : null);
@@ -1180,6 +1186,7 @@ function present(dt) {
   loadout.render();
   loadout.update(dt);
   fieldMap.update(dt);
+  if (hunt.stage === 'search' || hunt.stage === 'extract') gougerSounds?.update(dt);   // #408
   survival.render();
   setVignette(exhaustion.vignette);   // #405 tiredness: dark edges closing in from fatigue 60
   lake?.render();
@@ -1265,7 +1272,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

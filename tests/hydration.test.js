@@ -59,13 +59,14 @@ test('untreated water can make you ill, and the illness only touches health thro
   setWater('shallow'); h.act(); setWater('dry');
   const d = h.drink();
   assert.equal(d.unsafe, true);
-  run(HYDRATION.illness.delay + 10);
+  h.drainMul = 0;   // #407 the illness is long now: keep thirst out of this test
+  run((HYDRATION.illness.delayMin + HYDRATION.illness.delaySpreadMin) * 60 + 10);
   assert.ok(h.ill);
   assert.ok(health.value < 100);
   assert.ok(health.conditions.some((c) => c.kind === 'exposure' && c.cause === 'Unsafe water'));
-  run(HYDRATION.illness.seconds + 5);
+  run(HYDRATION.illness.lastsMin * 60 + 5);
   assert.ok(!h.ill && !health.conditions.some((c) => c.cause === 'Unsafe water'), 'it passes');
-  assert.ok(health.value > 70, `bounded: ${health.value}`);
+  assert.ok(health.value > 50, `bounded: ${health.value}`);
 });
 
 test('warnings name the cause and the fix', () => {
