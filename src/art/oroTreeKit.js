@@ -4,6 +4,8 @@ import { SaguenayKit } from './saguenayKit.js';
 import { scaleUV, boxUV, jitterVerts, topFaces } from './forestKit.js';
 import { pathDirtTexture } from './oroTerrainTex.js';
 import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard, oroLeafCard } from './oroTreeTex.js';
+import { roundGraniteGeometry, outcropShelfGeometry, mossTop, lichenPatches } from './oroRockKit.js';   // #391
+import { graniteFaceMaterials } from './graniteFaceKit.js';
 
 // #363 The Oro-Medonte tree set: the trees of the Oro Moraine's hardwood hills, ridges and wet margins, low-poly and
 // pixel-textured (look bible v1: 6-10 sided faceted trunks, flat-shaded leaf masses, 32 texels/m, no gloss).
@@ -148,6 +150,9 @@ export class OroTreeKit extends SaguenayKit {
     // #388 torn soil for windthrow root plates, and the darker damp soil in the pit they left
     m.soil = pixelMaterial(pathDirtTexture(), { flatShading: true, roughness: 1, color: 0xfff0e0 });
     m.soilDark = pixelMaterial(pathDirtTexture(), { flatShading: true, roughness: 1, color: 0x6a5a60 });
+    // #391 the rocks' moss toward the look's swamp moss (#8a8a40), not lime
+    for (const k of ['mossCap0', 'mossCap1']) if (m[k]) m[k].color.set(0xb8b088);
+    m.lichen = graniteFaceMaterials().lichen;   // #391 lichen patches on the rounded rocks' shoulders (the cliffs' own)
     m.rootPale = pixelMaterial(oroBarkTexture(TEX.birch ?? Object.values(TEX)[0]), { flatShading: true, roughness: 0.95, color: 0xc8b090 });   // torn roots: paler than the soil they hold
     return m;
   }
@@ -172,6 +177,21 @@ export class OroTreeKit extends SaguenayKit {
     for (let v = 0; v < 2; v++) this.define(`fallenLog:${v}`, this.fallenLog(v, rng(36310 + v)));
     this.define('windthrowPit', this.windthrowPit(rng(36388)), { cast: false });
     for (let v = 0; v < 2; v++) this.define(`stump:${v}`, this.stump(v, rng(36320 + v)));
+    // #391 Rocks as the ice left them: the boulders, erratics, banks and edge stones redefined as rounded, ice-worn
+    // granite with chipped faces (no flat-cut blocks), moss on top, lichen on the shoulders; plus the outcrop shelves
+    // (whalebacks breaking through the hillsides) and a mossy ledge boulder for the stream.
+    const rockPiece = (dims, seed, opts = {}, moss = 'mossCap1', mossNy = 0.62) => {
+      const g = opts.shelf ? outcropShelfGeometry(dims, seed) : roundGraniteGeometry(dims, { seed, ...opts });
+      const out = { [opts.mat ?? 'granite0']: [g] };
+      for (const [k, c] of [[moss, mossTop(g, mossNy)], ['lichen', lichenPatches(g, seed)]]) if (c.attributes.position.count) out[k] = [c];
+      return out;
+    };
+    [[1.15, 0.72, 0.87], [1.6, 1.3, 2.5], [3.5, 2.3, 3.5]].forEach((d, v) => this.define(`boulder:${v}`, rockPiece(d, 3910 + v, { detail: v ? 2 : 1 }, v === 2 ? 'mossCap0' : 'mossCap1')));
+    [[3.75, 2.1, 2.4], [4.8, 2.6, 4.0]].forEach((d, v) => this.define(`erratic:${v}`, rockPiece(d, 3920 + v, { mat: 'granite1', bump: 0.08 }, `mossCap${v}`, 0.55)));
+    [[4.2, 1.5, 2.4], [4.4, 2.0, 2.6]].forEach((d, v) => this.define(`rockBank:${v}`, rockPiece(d, 3930 + v, { mat: v ? 'granite1' : 'granite0', pluck: [0.34, 0.2] }, 'mossCap0', 0.5)));
+    [0.28, 0.38, 0.45].forEach((sz, v) => this.define(`edgeRock:${v}`, { granite0: [roundGraniteGeometry([sz * (1 + v * 0.15), sz * 0.7, sz / (1 + v * 0.15)], { seed: 3940 + v, detail: 1, chips: 1 })] }));
+    [7, 9, 5.5].forEach((len, v) => this.define(`outcropShelf:${v}`, rockPiece(len, 3950 + v, { shelf: true, mat: v === 1 ? 'granite1' : 'granite0' }, 'mossCap0', 0.5)));
+    this.define('ledgeBoulder:0', rockPiece([3.2, 1.6, 2.4], 3960, { bump: 0.06, base: 0.3 }, 'mossCap0', 0.42));
   }
 
   /**

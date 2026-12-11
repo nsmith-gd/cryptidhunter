@@ -1,4 +1,5 @@
-// #350 Oro-Medonte's rocky trail: rock steps you can walk up, openings every 40-80 m, the collider grid.
+// #350 Oro-Medonte's rocky trail: rock steps you can walk up, openings every 40-80 m, the collider grid. #391 sparse,
+// bedded rocks (no walls or fields of piled boulders).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -7,6 +8,7 @@ import { ColliderGrid } from '../src/core/colliderGrid.js';
 import { oroHeight, ORO_TRAILS, ORO_OVERLOOK } from '../src/maps/oroMedonte.js';
 import { polylineLength, pointAtArc } from '../src/clues/leadSigns.js';
 import { distToPolyline } from '../src/maps/forest.js';
+import { ROCK_HEIGHT } from '../src/art/oroRockKit.js';
 
 // A stand-in kit: records placements; colliders are a box round each piece (size by kind), steps a flat-topped box.
 function fakeKit() {
@@ -47,13 +49,24 @@ test('each side of the trail has an opening every 40-80 m past the car stretch',
   assert.deepEqual([...new Set(R.openings.map((o) => o.type))].sort(), ['gully', 'hop', 'path']);
 });
 
-test('rock walls line the trail beyond the car stretch, the first 100 m stay open woods (the #343 lead signs)', () => {
-  const banks = kit.placed.filter((p) => /^(rockBank|boulder|rootedBoulder)/.test(p.key));
+test('#391 no walls or fields of piled boulders: lone rocks and pairs, the first 100 m stay open woods', () => {
+  const big = kit.placed.filter((p) => /^(rockBank|boulder|rootedBoulder|outcropShelf)/.test(p.key));
   const first = []; for (let s0 = 0; s0 <= 85; s0 += 5) first.push(pointAtArc(ORO_TRAILS[0], s0));   // the leads sit 12-92 m along
-  const nearCar = banks.filter((p) => distToPolyline(p.x, p.z, first) < 34);   // its route wanders up to 34 m off the trail there
-  assert.ok(banks.length > 1000, `${banks.length} rocks`);
-  assert.equal(nearCar.length, 0, 'no walls on the walk in from the car');
-  assert.ok(R.stats.wall > 150 && R.stats.field > 1000 && R.overlook, JSON.stringify(R.stats));
+  const nearCar = big.filter((p) => distToPolyline(p.x, p.z, first) < 34);   // its route wanders up to 34 m off the trail there
+  assert.ok(big.length > 30 && big.length < 400, `${big.length} boulders (was over 4000 in walls and fields)`);
+  assert.equal(nearCar.length, 0, 'no rocks on the walk in from the car');
+  const crowd = big.filter((p) => big.filter((q) => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 8).length > 1);
+  assert.equal(crowd.length, 0, `${crowd.length} boulders with two or more others within 8 m (a pile): ${JSON.stringify(crowd.map((p) => [p.key, +p.x.toFixed(1), +p.z.toFixed(1)]))}`);
+  assert.ok(R.stats.wall > 5 && R.stats.field > 20 && R.overlook, JSON.stringify(R.stats));
+});
+
+test('#391 every rounded rock is sunk 20-40% of its height (more on a slope), so none sits on top of a hillside', () => {
+  const rounded = kit.placed.filter((p) => ROCK_HEIGHT[p.key] && !Array.isArray(p.s));
+  assert.ok(rounded.length > 100, `${rounded.length} rounded rocks`);
+  for (const p of rounded) {
+    const H = ROCK_HEIGHT[p.key] * p.s, sunk = oroHeight(p.x, p.z) - p.y;
+    assert.ok(sunk >= 0.2 * H - 1e-6, `${p.key} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) sunk ${sunk.toFixed(2)} of ${H.toFixed(2)} m`);
+  }
 });
 
 test('the ground mask marks rock and trail stone', () => {

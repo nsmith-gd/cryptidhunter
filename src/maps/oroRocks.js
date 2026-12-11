@@ -1,5 +1,6 @@
 import { distToPolyline } from './forest.js';
 import { polylineLength, pointAtArc } from '../clues/leadSigns.js';
+import { ROCK_HEIGHT } from '../art/oroRockKit.js';
 
 // #350 Oro-Medonte becomes rocky hiking paths through deep woods (the director: "rocky forested hiking paths", "not a
 // lot to navigate because of the rocks", the chase "a series of paths up and down rocky terrain through the deep
@@ -56,6 +57,24 @@ function vnoise(x, z, seed) {
   const a = hash(i, j, seed), b = hash(i + 1, j, seed), c = hash(i, j + 1, seed), d = hash(i + 1, j + 1, seed);
   return (a + (b - a) * s(u)) * (1 - s(v)) + (c + (d - c) * s(u)) * s(v);
 }
+/**
+ * #391 Bed a rounded rock into the ground: tilted to follow the local slope (most of the way), and sunk 20-40% of its
+ * height (more on a slope, so its downhill side never floats). Returns { y, slope }; tiltFor(rot, slope) gives the tilt.
+ */
+export function groundRock(key, x, z, s, heightAt, { dy = 0 } = {}) {
+  const H = (ROCK_HEIGHT[key] ?? 1) * (Array.isArray(s) ? s[1] : s), e = Math.max(0.6, H * 0.6);
+  const sx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), sz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e), slope = Math.hypot(sx, sz);
+  const sink = (0.2 + 0.2 * hash(Math.round(x * 7), Math.round(z * 7), 3912)) * H + Math.min(0.6, slope * 0.5) * H * 0.5;
+  return { y: heightAt(x, z) + Math.min(dy, -sink), slope: [sx, sz] };   // slope: world [d/dx, d/dz] (see tiltFor)
+}
+/** The kit tilt (Euler x, z after yaw rot, order YXZ) that lays a rock's base along world slopes [sx, sz]. */
+export function tiltFor(rot, [sx, sz], follow = 0.8) {
+  const c = Math.cos(rot), sn = Math.sin(rot);
+  const along = sx * sn + sz * c, across = sx * c - sz * sn;   // slope along the rock's local z and local x
+  return { x: -Math.atan(along) * follow, z: Math.atan(across) * follow };
+}
+const ROUNDED = /^(boulder|erratic|rockBank|edgeRock|outcropShelf|ledgeBoulder|rootedBoulder)/;
+
 export const rockNoise = (x, z, scale = ORO_ROCKS.field.scale) => 0.65 * vnoise(x / scale, z / scale, 350) + 0.35 * vnoise(x / (scale * 0.45), z / (scale * 0.45), 351) - 0.5;
 
 /**
@@ -79,8 +98,13 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
       if (solid) for (const b of kit.collidersFor(key, x, heightAt(x, z) + dy, z, rot, s, tilt, ccfg)) { grow(b, heightAt((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2)); mask.box(b, MASK_HELD); }
       return [];
     }
-    const y = heightAt(x, z) + dy;
     if (key === 'rootedBoulder:0' && noBirch?.(x, z)) { key = 'boulder:1'; s *= 1.2; }   // #359 (a map can keep birches for its landmarks)
+    let y = heightAt(x, z) + dy;
+    if (ROUNDED.test(key)) {   // #391 sunk 20-40% and laid along the slope (the birch on a rooted boulder stays upright)
+      const gr = groundRock(key, x, z, s, heightAt, { dy });
+      y = gr.y;
+      if (!tilt && key !== 'rootedBoulder:0') tilt = tiltFor(rot, gr.slope);
+    }
     kit.add(key, x, y, z, rot, s, tilt);
     if (!solid) return [];
     const boxes = kit.collidersFor(key, x, y, z, rot, s, tilt, ccfg);
@@ -88,6 +112,9 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     return boxes;
   };
   const plant = (key, x, z, s = R(0.8, 1.3)) => kit.add(key, x, heightAt(x, z), z, rand() * 6.283, s);
+  // #391 lone boulders and pairs kept well apart (none of the old piles and fields)
+  const kept = [], apart = (x, z, d) => kept.every((k) => Math.hypot(k.x - x, k.z - z) >= d);
+  const shelves = [];
 
   // ---- 1 the trail: steps on the climbs, slabs and packed dirt elsewhere, edge rocks --------------------------------
   trails.forEach((trail, ti) => {
@@ -197,9 +224,9 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
           if (keepOut(ox, oz, 2)) continue;
           openings.push({ trail: ti, side, s: opens[k], x: ox, z: oz, type });
           if (type === 'gully') {   // a dry gully: a channel of rocks running away from the trail
-            for (let d = 2.5; d < 14; d += 1.6) for (const w of [-1.4, 1.4]) { const x = q.x + qx * d + q.dx * w, z = q.z + qz * d + q.dz * w; if (!keepOut(x, z, 0.5)) rock(`edgeRock:${Math.floor(rand() * 3)}`, x, z, undefined, R(1.2, 1.9), { dy: -0.05 }); }
+            for (let d = 2.5; d < 14; d += 1.6) for (const w of [-1.4, 1.4]) { const x = q.x + qx * d + q.dx * w, z = q.z + qz * d + q.dz * w; if (!keepOut(x, z, 0.5)) rock(`edgeRock:${Math.floor(rand() * 3)}`, x, z, undefined, R(1.2, 1.9), { dy: -0.05, skip: hash(Math.round(x * 3), Math.round(z * 3), 3915) < 0.45 }); }   // #391 a stony bed, not a lined channel
           } else if (type === 'hop') {   // a low rock spot: knee-high rocks across the gap, under a step's height to cross
-            for (let w = -2; w <= 2; w += 1) { const x = q.x + qx * 3.8 + q.dx * w, z = q.z + qz * 3.8 + q.dz * w; rock(`edgeRock:${Math.floor(rand() * 3)}`, x, z, undefined, 0.75, { dy: -0.05 }); }
+            for (let w = -2; w <= 2; w += 1) { const x = q.x + qx * 3.8 + q.dx * w, z = q.z + qz * 3.8 + q.dz * w; rock(`edgeRock:${Math.floor(rand() * 3)}`, x, z, undefined, 0.75, { dy: -0.05, skip: w % 2 === 0 }); }   // #391 two, not a row of five
           } else {                       // a game path: a trodden line of litter, ferns pushed to its sides
             for (let d = 2.5; d < 10; d += 2.5) for (const w of [-1.6, 1.6]) plant(rand() < 0.5 ? 'fernClump:0' : 'broadLeaf:0', q.x + qx * d + q.dx * w, q.z + qz * d + q.dz * w, R(0.6, 0.9));
           }
@@ -208,11 +235,14 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
         const off = R(...W.offset), x = p.x + nx * off, z = p.z + nz * off;
         if (keepOut(x, z, 2.5) || onAnyTrail(x, z, 3.0)) continue;
         const g = gradeAt(s0), along = Math.atan2(-p.dz, p.dx), pick = rand();
-        if (pick < 0.5) rock(`rockBank:${rand() < 0.5 ? 0 : 1}`, x, z, along, R(0.9, 1.1), { dy: -0.35, tilt: { x: 0, z: Math.atan(g) } });
-        else if (pick < 0.75) { rock('boulder:2', x + nx * 0.6, z + nz * 0.6, undefined, R(0.85, 1.1), { dy: -0.2 }); rock('boulder:1', x + p.dx * 1.7, z + p.dz * 1.7, undefined, R(0.9, 1.2), { dy: -0.1 }); }
-        else if (pick < 0.88) rock('rootedBoulder:0', x + nx * 1.0, z + nz * 1.0, rand() * 6.283, R(0.85, 1), { dy: -0.2 });
-        else { rock('boulder:1', x - p.dx * 0.8, z - p.dz * 0.8, undefined, R(1, 1.25), { dy: -0.1 }); rock('boulder:1', x + p.dx * 1.0, z + p.dz * 1.0, undefined, R(1, 1.25), { dy: -0.1 }); rock('boulder:0', x - nx * 0.9, z - nz * 0.9, undefined, R(1, 1.3)); }
-        stats.wall++;
+        // #391 no more walls of piled boulders: now and then a lone boulder (or a pair) well clear of the last one kept;
+        // the rest are left out (their rand draws still made, their footprints held, so the trees stay where they were)
+        const keep = hash(Math.round(x), Math.round(z), 3913) < 0.14 && apart(x, z, 26), pair = keep && hash(Math.round(x), Math.round(z), 3914) < 0.4;
+        if (pick < 0.5) rock(`rockBank:${rand() < 0.5 ? 0 : 1}`, x, z, along, R(0.9, 1.1), { dy: -0.35, tilt: { x: 0, z: Math.atan(g) }, skip: true });
+        else if (pick < 0.75) { rock('boulder:2', x + nx * 0.6, z + nz * 0.6, undefined, R(0.85, 1.1), { dy: -0.2, skip: !keep }); rock('boulder:1', x + p.dx * 2.6, z + p.dz * 2.6, undefined, R(0.9, 1.2), { dy: -0.1, skip: !pair }); }
+        else if (pick < 0.88) rock('rootedBoulder:0', x + nx * 1.0, z + nz * 1.0, rand() * 6.283, R(0.85, 1), { dy: -0.2, skip: !keep });
+        else { rock('boulder:1', x - p.dx * 0.8, z - p.dz * 0.8, undefined, R(1, 1.25), { dy: -0.1, skip: !keep }); rock('boulder:1', x + p.dx * 1.0, z + p.dz * 1.0, undefined, R(1, 1.25), { dy: -0.1, skip: true }); rock('boulder:0', x - nx * 0.9, z - nz * 0.9, undefined, R(1, 1.3), { skip: true }); }
+        if (keep && pick >= 0.5) { kept.push({ x, z }); stats.wall++; }
         // understory in front, dense trees behind
         if (rand() < 0.6) plant(rand() < 0.5 ? 'fernClump:0' : `broadLeaf:${rand() < 0.5 ? 0 : 1}`, p.x + nx * (off - 1.6), p.z + nz * (off - 1.6), R(0.6, 1));
         for (let t = 0; t < W.piece; t += W.trees) { const d = R(6.5, 9), tx = p.x + nx * d + p.dx * t, tz = p.z + nz * d + p.dz * t; if (!keepOut(tx, tz, 1) && !onAnyTrail(tx, tz, 4) && !mask.at(tx, tz)) addTree(tx, tz); }
@@ -236,28 +266,29 @@ export function layOroRocks({ kit, heightAt, trails, keepOut, addTree, overlook,
     if (slope > F.stairsGrade && n > F.threshold - 0.15 && rand() < 0.25) {
       // Boulder stairs: a line of boulders straight up the slope, gaps between them, each a bit higher.
       const ux = -gxx / slope, uz = -gzz / slope;   // uphill
-      for (let k = 0; k < 6; k++) { const bx = x - ux * 6 + ux * k * 2.4 + R(-0.4, 0.4), bz = z - uz * 6 + uz * k * 2.4 + R(-0.4, 0.4); if (!keepOut(bx, bz, 1) && !onAnyTrail(bx, bz, F.trailClear - 3)) rock(k % 2 ? 'boulder:1' : 'boulder:0', bx, bz, undefined, R(0.8, 1.1), { dy: -0.1 }); }
-      stats.stairs++;
+      for (let k = 0; k < 6; k++) { const bx = x - ux * 6 + ux * k * 2.4 + R(-0.4, 0.4), bz = z - uz * 6 + uz * k * 2.4 + R(-0.4, 0.4); if (!keepOut(bx, bz, 1) && !onAnyTrail(bx, bz, F.trailClear - 3)) rock(k % 2 ? 'boulder:1' : 'boulder:0', bx, bz, undefined, R(0.8, 1.1), { dy: -0.1, skip: true }); }   // #391 gone
       continue;
     }
     if (n < F.threshold) continue;
     if (slope > F.stepGrade && rand() < 0.55) {
       // A rock step across the slope: the bank's top near the uphill ground, a 1.5-3 m face downhill.
-      rock(`rockBank:${rand() < 0.5 ? 0 : 1}`, x, z, contour, R(1, 1.25), { dy: -0.6 + slope * 1.2 });
-      rock(`rockBank:${rand() < 0.5 ? 0 : 1}`, x + Math.cos(contour) * 3.6, z - Math.sin(contour) * 3.6, contour, R(0.9, 1.15), { dy: -0.6 + slope * 1.2 });
-      stats.rockSteps++;
+      // #391 now and then (well apart) a low granite outcrop shelf breaking through the slope, its plucked face downhill
+      const v = rand() < 0.5 ? 0 : 1, sc = R(1, 1.25), shelf = shelves.length < 8 && hash(Math.round(x), Math.round(z), 3916) < 0.3 && shelves.every((q) => Math.hypot(q.x - x, q.z - z) > 90) && apart(x, z, 30);
+      rock(shelf ? `outcropShelf:${v ? 1 : 0}` : `rockBank:${v}`, x, z, shelf ? Math.atan2(-gxx, -gzz) : contour, shelf ? sc * 0.8 : sc, { dy: -0.6 + slope * 1.2, skip: !shelf });
+      rock(`rockBank:${rand() < 0.5 ? 0 : 1}`, x + Math.cos(contour) * 3.6, z - Math.sin(contour) * 3.6, contour, R(0.9, 1.15), { dy: -0.6 + slope * 1.2, skip: true });
+      if (shelf) { shelves.push({ x, z }); kept.push({ x, z }); stats.rockSteps++; }
     } else if (n > F.wallThreshold) {
       // a rock wall: big banks along the contour, so the fields' cores are solid rock you go round
-      rock(`rockBank:${rand() < 0.5 ? 0 : 1}`, x, z, contour + R(-0.25, 0.25), R(1.5, 1.9), { dy: -0.5 });
-      stats.field++;
+      rock(`rockBank:${rand() < 0.5 ? 0 : 1}`, x, z, contour + R(-0.25, 0.25), R(1.5, 1.9), { dy: -0.5, skip: true });   // #391 gone
     } else {
-      const pick = rand();
-      if (pick < 0.45) rock('boulder:2', x, z, undefined, R(0.75, 1.05), { dy: -0.35 });   // #359 not giant (was 1.2-1.6: 4-5.6 m)
-      else if (pick < 0.75) { rock('boulder:1', x, z, undefined, R(0.9, 1.3), { dy: -0.1 }); rock('boulder:1', x + R(1.5, 2.5), z + R(-2, 2), undefined, R(0.8, 1.1), { dy: -0.1 }); }
-      else if (pick < 0.88) rock('rootedBoulder:0', x, z, undefined, R(0.8, 1), { dy: -0.2 });
-      else rock('rockBank:0', x, z, contour, R(0.9, 1.1), { dy: -0.3 });
+      // #391 the boulder fields thin to lone erratics and the odd pair, at least 30 m apart
+      const pick = rand(), keep = hash(Math.round(x), Math.round(z), 3917) < 0.12 && apart(x, z, 30);
+      if (pick < 0.45) rock('boulder:2', x, z, undefined, R(0.75, 1.05), { dy: -0.35, skip: !keep });   // #359 not giant (was 1.2-1.6: 4-5.6 m)
+      else if (pick < 0.75) { rock('boulder:1', x, z, undefined, R(0.9, 1.3), { dy: -0.1, skip: !keep }); rock('boulder:1', x + R(2.5, 3.5), z + R(-2, 2), undefined, R(0.8, 1.1), { dy: -0.1, skip: !keep }); }
+      else if (pick < 0.88) rock('rootedBoulder:0', x, z, undefined, R(0.8, 1), { dy: -0.2, skip: !keep });
+      else rock('rockBank:0', x, z, contour, R(0.9, 1.1), { dy: -0.3, skip: true });
       if (rand() < 0.5) plant(rand() < 0.5 ? 'fernClump:0' : 'broadLeaf:1', x + R(-3, 3), z + R(-3, 3));
-      stats.field++;
+      if (keep && pick < 0.88) { kept.push({ x, z }); stats.field++; }
     }
   }
 
