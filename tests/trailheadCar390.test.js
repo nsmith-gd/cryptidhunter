@@ -37,3 +37,22 @@ test('lamps and the dusk cones come on with setNight and go off by day', () => {
   assert.equal(head.material.color.getHexString(), new THREE.Color('#fff2c0').getHexString());
   assert.equal(beacon.children.length, 4);
 });
+
+// #403 The cabin: open from the floor up (no body cap under the windows), and nothing inside the near plane round the
+// seated eye: the driver's head clears the roof lining, the wheel, the headrest and the door.
+test('#403 the seated eye has clear space round it, and the body leaves the cabin open', async () => {
+  const { group, seat } = buildTrailheadCar();
+  group.updateMatrixWorld(true);
+  const eye = new THREE.Vector3(seat.x, seat.eye, seat.z);
+  const near = 0.12;   // a little more than the camera's near plane
+  const ray = new THREE.Raycaster(); ray.far = near;
+  const dirs = [];
+  for (let a = 0; a < 16; a++) for (const e of [-0.6, -0.3, 0, 0.3, 0.6, 1.2]) dirs.push(new THREE.Vector3(Math.cos(a / 16 * 6.283) * Math.cos(e), Math.sin(e), Math.sin(a / 16 * 6.283) * Math.cos(e)));
+  dirs.push(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0));
+  const meshes = []; group.traverse((o) => { if (o.isMesh && o.parent?.name !== 'car-night') { o.material.side = THREE.DoubleSide; meshes.push(o); } });
+  for (const d of dirs) { ray.set(eye, d); const hit = ray.intersectObjects(meshes, false)[0]; assert.ok(!hit, `${hit?.object.name} at ${hit?.distance.toFixed(3)} m toward ${d.toArray().map((v) => v.toFixed(2))}`); }
+  // looking down from outside through the side glass at eye height, the seat cushion is the first thing hit (no cap over it)
+  ray.far = 10; ray.set(new THREE.Vector3(-1.3, 1.65, seat.z - 0.1), new THREE.Vector3(0.92, -0.91, 0).normalize());
+  const first = ray.intersectObjects(meshes.filter((m) => m.name !== 'car-glass'), false)[0];
+  assert.ok(first && ['car-fabric', 'car-trim', 'car-cabin', 'car-plastic', 'car-cup', 'car-chrome'].includes(first.object.name), `first hit ${first?.object.name}`);
+});
