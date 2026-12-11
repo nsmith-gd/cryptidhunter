@@ -390,6 +390,8 @@ const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration
   sprain: (what, advice) => terrainInjury?.sprain(what, advice), canSprain: () => !!terrainInjury && terrainInjury.cooldown <= 0,
   notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start });
 exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
+survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the upset stomach runs on the trip clock
+exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
 exhaustion.onCoffee = () => { camp.state.gear.coffee = exhaustion.coffee; camp.save(); };
 const setEyelids = buildEyelids();

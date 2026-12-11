@@ -45,23 +45,23 @@ test('#395 at the lake edge (facing the water, feet dry) counts; away from water
   assert.equal(b.h.act().ok, false);
 });
 
-test('#395 untreated water: cramps 40-60 s later, then a few minutes of faster thirst and a slow health loss through S08', () => {
+test('#395/#407 untreated water: an upset stomach 2-4 game min later, ~20 game min of faster thirst, cramps and a slow health loss', () => {
   const { h, run, events, health, player } = make({ water: 'shallow', near: 'stream', rolls: [0.5, 0, 0.5] });   // swallows, ill roll, delay
   h.hasCanteen = false; h.canteen.litres = 0;
   h.act();
-  const inc = h.illness.incubate;
-  assert.ok(inc >= 40 && inc <= 60, `cramps after ${inc} s`);
+  const I = HYDRATION.illness, inc = h.illness.incubate;
+  assert.ok(inc >= I.delayMin * 60 && inc <= (I.delayMin + I.delaySpreadMin) * 60, `starts after ${inc} s`);
   run(inc - 1); assert.ok(!h.ill && events.length === 0, 'nothing yet');
   run(2); assert.ok(h.ill); assert.deepEqual(events.map((e) => e[0]), ['start']);
   assert.ok(health.conditions.some((c) => c.kind === 'exposure' && c.cause === 'Unsafe water'));
-  // thirst faster while ill
   const v0 = h.value; h.absorbing = []; run(10); const illDrop = v0 - h.value;
   assert.ok(illDrop > HYDRATION.baseDrain * 10 * 1.5, `ill drain ${illDrop.toFixed(2)}`);
-  run(HYDRATION.illness.seconds);
-  assert.ok(!h.ill); assert.deepEqual(events.map((e) => e[0]), ['start', 'end']);
-  assert.ok(HYDRATION.illness.seconds >= 120, 'a few minutes');
-  assert.ok(health.value > 70 && health.value < 95, `slow but real: health ${health.value.toFixed(1)}`);
-  assert.ok(HYDRATION.illness.staminaCap < 1 && HYDRATION.illness.staminaCap >= 0.5);
+  h.drainMul = 0;
+  run(I.lastsMin * 60);
+  assert.ok(!h.ill); assert.ok(events.map((e) => e[0]).includes('end'));
+  assert.ok(events.some((e) => e[0] === 'cramp'), 'cramps');
+  assert.ok(health.value > 50 && health.value < 95, `slow but real: health ${health.value.toFixed(1)}`);
+  assert.ok(I.staminaCap === 0.6 && I.thirstMul === 2 && I.chance === 0.35);
   assert.match(readFileSync(new URL('../src/survival/survival.js', import.meta.url), 'utf8'), /Your stomach cramps…/);
   void player;
 });
