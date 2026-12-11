@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
-import { planLeadRoute, planPathLeadRoute, layLead } from '../clues/leadSigns.js';
+import { planLeadRoute, planPathLeadRoute, layLead, LEADS } from '../clues/leadSigns.js';
+import { TRACKER } from '../clues/trailHint.js';
 
 // Level flow (L1): at the start of a hunt, pick where the cryptid beds down and where its fresh
 // trail starts from the map's spawn zones, then let it actually walk that route (fast-forwarded)
@@ -79,6 +80,7 @@ export class LevelFlow {
   walkRoute(c, waypoints, { clueTrails, clues, profile }) {
     const bed = waypoints[waypoints.length - 1];
     const before = clues.clues.length;
+    const firstId = clues.nextId;
     c.agent.speed = FLOW.prerollSpeed;
     let t = 0, metres = 0, last = { x: c.agent.x, z: c.agent.z }, stuck = 0;
     const step = () => { clueTrails.update(FLOW.prerollStep); clues.update(FLOW.prerollStep); t += FLOW.prerollStep; };
@@ -124,6 +126,9 @@ export class LevelFlow {
     c.home = { x: c.agent.x, z: c.agent.z };
     c.home0 = { ...c.home };   // #344 its range is round its bed, not where its walk began (else it heads straight back)
     c.enterRoam?.('bedded down');
+    // #398 The fast-forward ran at prerollSpeed; it really crept along at ~1/TRACKER.scale of that, so each sign it left
+    // on the walk is that much older in the story (its `head`): the reads and the look go by that age.
+    if (this.leadPlan) { if (trail) trail.storyTime = true; for (const k of clues.clues) if (k.id >= firstId) k.head = k.age * (TRACKER.scale - 1); }
     this.preroll = { from: waypoints[0], to: { x: c.agent.x, z: c.agent.z }, metres: Math.round(metres), seconds: Math.round(t), clues: clues.clues.length - before, unstuck: stuck };
     return c;
   }
@@ -131,7 +136,8 @@ export class LevelFlow {
   /** #343 The lead route; #352 along the game paths where the map has them. */
   planLeads(grid, zones) {
     const sample = (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z }, gp = this.map.leadSigns.gamePaths;
-    return gp ? planPathLeadRoute(this.map.leadSigns.trail, gp, zones, this.rand, sample) : planLeadRoute(this.map.leadSigns.trail, this.rand, sample);
+    const cfg = this.map.leadSigns.tail ? { ...LEADS, tail: this.map.leadSigns.tail } : LEADS;   // #398 bed a short tail past the car-side lead
+    return gp ? planPathLeadRoute(this.map.leadSigns.trail, gp, zones, this.rand, sample, cfg) : planLeadRoute(this.map.leadSigns.trail, this.rand, sample);
   }
 
   /** #343 (gym) A new set of lead spots: clear its sign, take it back to a new start and walk the route again. */
