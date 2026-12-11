@@ -17,6 +17,7 @@ import { oroWoodEndTexture } from '../art/oroTreeTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
+import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater } from './oroWater.js';   // #365
 
@@ -617,12 +618,14 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   }
   // Fallen logs and stumps on the woods floor, off the trail and the game paths; each is solid (a log is low enough to hop).
   const logClear = (x, z) => clear(x, z) || onTrail(x, z, 5) || ORO_GAME.near(x, z, 4);
+  const logs = [];   // #404
   const windthrows = [];   // #388 where the root plates stand (the gym's 'Windthrow (root plate)' teleport)
   for (let i = 0, n = 0; i < 4000 && n < 140; i++) {
     const x = rnd2(-H + 10, H - 10), z = rnd2(-H + 10, H - 10), a = rng2() * 6.28, dx = Math.cos(a) * 3.5, dz = -Math.sin(a) * 3.5;
     if (logClear(x, z) || logClear(x + dx, z + dz) || logClear(x - dx, z - dz)) continue;
     const y0 = heightAt(x - dx, z - dz), y1 = heightAt(x + dx, z + dz);
     kit.add(`fallenLog:${n % 2}`, x, (y0 + y1) / 2 - 0.08, z, a, 1, { x: 0, z: Math.atan2(y1 - y0, 7) });
+    logs.push({ x, z, y: (y0 + y1) / 2 + 0.38 });   // #404 where a chipmunk can sit up
     for (let k = -2; k <= 2; k++) {   // five short boxes along it, 0.55 m tall
       const px = x + dx * k * 0.4, pz = z + dz * k * 0.4, py = heightAt(px, pz);
       colliders.push(new THREE.Box3(new THREE.Vector3(px - 0.45, py - 1, pz - 0.45), new THREE.Vector3(px + 0.45, py + 0.55, pz + 0.45)));
@@ -884,6 +887,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   }
   kit.build(scene);
   const flora = layFlora();
+  const wildlife = layWildlife();
 
   // --- #364 Meadow fields and ground cover ---------------------------------------------------------------------------
   //   the meadow   tall grass to the edge of the woods, wildflowers in drifts (goldenrod, aster, black-eyed Susan,
@@ -892,6 +896,47 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   //   wet margins  sedge tussocks along the stream banks, the lake rim and the marsh (the reeds are already there)
   // The Gouger's game paths through the meadow keep only low cover (black-eyed Susan and short grass), so the beast
   // and its signs stay findable; every sign it drops also tramples the cover round it (main.js -> flora.trample).
+  // --- #404 Small harmless wildlife, by habitat (their own random stream): along the trailhead woods, a squirrel or two
+  // by a trunk, a chipmunk on a fallen log and chickadees hopping by the trail; robins and butterflies at the meadow and
+  // the clearings; at the lake, a heron wading the shallows between the shore and the creek mouth, a squirrel and a
+  // chipmunk in the shore woods. A few at a time, scenery only (oroWildlife.js).
+  function layWildlife() {
+    const wr = mulberry32(404), homes = [];
+    const liveLogs = logs.filter((l) => !(clearingAt(l.x, l.z, 4) > 0));
+    const nearest = (list, x, z, max = Infinity) => { let b = null, bd = max; for (const t of list) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; b = t; } } return b; };
+    const trunk = (x, z) => { const t = nearest(standing, x, z, 14); return t && { x: t.x, z: t.z, r: 0.18 + t.h * 0.012, h: t.h }; };
+    const off = (s, side, d) => { const q = pointAtArc(TRAILS[0], s); return { x: q.x - q.dz * d * side, z: q.z + q.dx * d * side }; };
+    const squirrel = (x, z) => { const t = trunk(x, z); if (!t) return; const a = Math.atan2(x - t.x, z - t.z); homes.push({ kind: 'squirrel', x: t.x + Math.sin(a) * (t.r + 1.2), z: t.z + Math.cos(a) * (t.r + 1.2), trunk: t }); };
+    const chipmunk = (x, z) => { const l = nearest(liveLogs, x, z, 30); if (!l) return; const a = Math.atan2(l.x - x, l.z - z); homes.push({ kind: 'chipmunk', x: l.x, z: l.z, y: l.y, burrow: { x: l.x + Math.sin(a) * 3.5, z: l.z + Math.cos(a) * 3.5 } }); };
+    const birds = (kind, x, z, n) => {
+      const t = trunk(x, z); if (!t) return;
+      const perch = { x: t.x + 0.9, y: heightAt(t.x, t.z) + Math.min(7, t.h * 0.45), z: t.z };
+      for (let i = 0; i < n; i++) homes.push({ kind, x: x + (wr() - 0.5) * 2.5, z: z + (wr() - 0.5) * 2.5, perch: { ...perch, x: perch.x + (wr() - 0.5) * 1.5, z: perch.z + (wr() - 0.5) * 1.5 } });
+    };
+    const flies = (x, z, r, n) => { for (let i = 0; i < n; i++) { const a = wr() * 6.283, d = Math.sqrt(wr()) * r * 0.6; homes.push({ kind: 'butterfly', x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r: Math.max(3, r * 0.35) }); } };
+    // the trailhead woods: the first 130 m of the trail from the car
+    squirrel(...Object.values(off(30, 1, 7))); squirrel(...Object.values(off(92, -1, 8)));
+    chipmunk(...Object.values(off(58, 1, 6)));
+    birds('chickadee', ...Object.values(off(44, -1, 5)), 3); birds('chickadee', ...Object.values(off(118, 1, 5)), 2);
+    // the meadow and the clearings
+    flies(L.meadow.x, L.meadow.z, 20, 6);
+    birds('robin', L.meadow.x + 16, L.meadow.z + 10, 2);
+    for (const c of ORO_CLEARINGS) flies(c.x, c.z, c.r, c.id === 'sedge' ? 2 : 3);
+    // the lake: shallows (10-40 cm) along the shore from 20 m past the shore spot toward the creek mouth, for the heron
+    const m = creekMouth(), aS = Math.atan2(L.shore.z - ORO.lake.z, L.shore.x - ORO.lake.x), aM = Math.atan2(m.z - ORO.lake.z, m.x - ORO.lake.x), spots = [];
+    for (let k = 0; k <= 40; k++) {
+      const a = aS + Math.atan2(Math.sin(aM - aS), Math.cos(aM - aS)) * (k / 40);
+      for (let d = 0.5; d < 6; d += 0.5) {
+        const x = ORO.lake.x + Math.cos(a) * (shoreR(a) - d), z = ORO.lake.z + Math.sin(a) * (shoreR(a) - d), dp = WX.lakeLevel - heightAt(x, z);
+        if (dp > 0.1 && dp < 0.4 && Math.hypot(x - L.shore.x, z - L.shore.z) > 22) { spots.push({ x, z }); break; }
+      }
+    }
+    if (spots.length) { const h0 = spots[Math.floor(spots.length * 0.3)]; homes.push({ kind: 'heron', x: h0.x, z: h0.z, spots }); }
+    squirrel(L.shore.x - 14, L.shore.z + 6); chipmunk(L.shore.x - 10, L.shore.z - 4);
+    birds('robin', L.shore.x - 12, L.shore.z + 14, 2);
+    return buildWildlife(scene, homes, { heightAt, waterY: WX.lakeLevel }, wr);
+  }
+
   function layFlora() {
     const fl = new OroFlora(364), fr = mulberry32(364), u = (a, b) => a + fr() * (b - a);
     const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8);
@@ -1202,7 +1247,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
 
   return {
-    yardLight, windthrows, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
+    yardLight, windthrows, wildlife, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
     places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
