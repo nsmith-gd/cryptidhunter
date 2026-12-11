@@ -4,8 +4,9 @@ import { SaguenayKit } from './saguenayKit.js';
 import { scaleUV, boxUV, jitterVerts, topFaces } from './forestKit.js';
 import { pathDirtTexture } from './oroTerrainTex.js';
 import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard, oroLeafCard } from './oroTreeTex.js';
-import { roundGraniteGeometry, outcropShelfGeometry, mossTop, lichenPatches } from './oroRockKit.js';   // #391
-import { graniteFaceMaterials } from './graniteFaceKit.js';
+import { roundGraniteGeometry, outcropShelfGeometry, mossTop, lichenPatches, capFaces } from './oroRockKit.js';   // #391
+import { graniteFaceMaterials, rockMossTexture } from './graniteFaceKit.js';
+import { graniteTexture } from './saguenayTex.js';
 
 // #363 The Oro-Medonte tree set: the trees of the Oro Moraine's hardwood hills, ridges and wet margins, low-poly and
 // pixel-textured (look bible v1: 6-10 sided faceted trunks, flat-shaded leaf masses, 32 texels/m, no gloss).
@@ -151,7 +152,13 @@ export class OroTreeKit extends SaguenayKit {
     m.soil = pixelMaterial(pathDirtTexture(), { flatShading: true, roughness: 1, color: 0xfff0e0 });
     m.soilDark = pixelMaterial(pathDirtTexture(), { flatShading: true, roughness: 1, color: 0x6a5a60 });
     // #391 the rocks' moss toward the look's swamp moss (#8a8a40), not lime
-    for (const k of ['mossCap0', 'mossCap1']) if (m[k]) m[k].color.set(0xb8b088);
+    // #399 dull olive-brown patches that let the granite show through (was a yellow-green blanket)
+    m.mossCap0 = new THREE.MeshLambertMaterial({ map: rockMossTexture(0), alphaTest: 0.5, flatShading: true });
+    m.mossCap1 = new THREE.MeshLambertMaterial({ map: rockMossTexture(1), alphaTest: 0.5, flatShading: true });
+    // #399 the outcrop shelves' sunlit top plane: the same granite a few steps lighter and warmer, so the shelves read
+    // against the hillside instead of as dark bands
+    m.graniteLit = pixelMaterial(graniteTexture(0), { flatShading: true });
+    m.graniteLit.color.setRGB(1.5, 1.42, 1.28);
     m.lichen = graniteFaceMaterials().lichen;   // #391 lichen patches on the rounded rocks' shoulders (the cliffs' own)
     m.rootPale = pixelMaterial(oroBarkTexture(TEX.birch ?? Object.values(TEX)[0]), { flatShading: true, roughness: 0.95, color: 0xc8b090 });   // torn roots: paler than the soil they hold
     return m;
@@ -183,6 +190,7 @@ export class OroTreeKit extends SaguenayKit {
     const rockPiece = (dims, seed, opts = {}, moss = 'mossCap1', mossNy = 0.62) => {
       const g = opts.shelf ? outcropShelfGeometry(dims, seed) : roundGraniteGeometry(dims, { seed, ...opts });
       const out = { [opts.mat ?? 'granite0']: [g] };
+      if (opts.shelf) out.graniteLit = [capFaces(g, (n) => n.y > 0.3, 1.004)];   // #399 the lit top
       for (const [k, c] of [[moss, mossTop(g, mossNy)], ['lichen', lichenPatches(g, seed)]]) if (c.attributes.position.count) out[k] = [c];
       return out;
     };
