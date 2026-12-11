@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
 import { verificationLines } from './camp.js';
+import { buildTrailheadCar } from '../art/trailheadCar.js';
 
 // A Night's Hunt: briefing -> search & track -> photograph the target -> return to the van and
 // choose to leave (H) -> results. A 15-minute night clock runs: at dawn the cryptid leaves the
@@ -168,6 +169,8 @@ export class HuntLoop {
   // lights blink, which you only see once you're close (the fog swallows them).
   buildVan(scene, colliders) {
     const g = new THREE.Group();
+    const car = this.vehicle === 'car' ? buildTrailheadCar() : null;   // #390 (see below)
+    const addVan = (...o) => { if (!car) g.add(...o); };
     const paint = (c, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
     const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.75, 4.9), paint(0x5a5f58));       // boxy panel van
     body.position.y = 0.4 + 1.75 / 2;
@@ -179,13 +182,13 @@ export class HuntLoop {
     for (const sx of [-1.01, 1.01]) {
       const w = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 1.0), glass);
       w.position.set(sx, 1.75, -1.85);
-      g.add(w);
+      addVan(w);
     }
     const tyre = paint(0x111111, 1);
     for (const [x, z] of [[-0.9, -1.8], [0.9, -1.8], [-0.9, 1.6], [0.9, 1.6]]) {
       const t = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 10).rotateZ(Math.PI / 2), tyre);
       t.position.set(x, 0.38, z);
-      g.add(t);
+      addVan(t);
     }
     // Lights so it reads in the dark: warm headlights forward, red tail lights back.
     const head = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
@@ -195,13 +198,16 @@ export class HuntLoop {
       h.position.set(x, 0.95, -3.16);
       const t = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.05), tail);
       t.position.set(x * 1.25, 1.1, 2.46);
-      g.add(h, t);
+      addVan(h, t);
     }
     for (const m of [body, nose]) { m.castShadow = m.receiveShadow = true; }
-    this.beacon = new THREE.Group();
+    // #390 Oro-Medonte's parked car: a modelled older SUV in place of the grey van boxes. Same spot, same colliders
+    // (the van's two boxes, kept as invisible blockers) and the same ring, so the E zone does not move.
+    if (car) { body.visible = nose.visible = false; this.carNight = car.setNight; }
+    this.beacon = car ? car.beacon : new THREE.Group();
     this.beacon.name = 'hazard-lights';
     const amber = new THREE.MeshBasicMaterial({ color: 0xffa020 });
-    for (const x of [-0.98, 0.98]) for (const z of [-3.12, 2.46]) {
+    if (!car) for (const x of [-0.98, 0.98]) for (const z of [-3.12, 2.46]) {
       const h = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.06), amber);
       h.position.set(x, z < 0 ? 0.95 : 1.4, z);
       this.beacon.add(h);
@@ -213,7 +219,8 @@ export class HuntLoop {
         polygonOffset: true, polygonOffsetFactor: DECAL_OFFSET.factor, polygonOffsetUnits: DECAL_OFFSET.units }),
     );
     ring.position.y = 0.01;
-    g.add(body, nose, windscreen, this.beacon, ring);
+    if (car) g.add(body, nose, car.group, ring);
+    else g.add(body, nose, windscreen, this.beacon, ring);
     // Van sits just behind the exit point (nose toward it); the ring is centred on the point itself.
     g.position.copy(HUNT.exit);
     g.position.z += 4.2;
