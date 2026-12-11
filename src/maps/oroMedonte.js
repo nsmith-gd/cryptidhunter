@@ -64,6 +64,34 @@ export const ORO_MARKS = {
   fork: { boulder: { x: -6, z: -11 }, snag: { x: -1, z: -17 } },
   junction: { slab: { x: -32.5, z: 20 }, birches: [{ x: -36.5, z: 22.5 }, { x: -39.5, z: 18.5 }, { x: -33.5, z: 25 }] },
 };
+// #393 Three more natural clearings with the meadow's grass and wildflowers (mixed per site), soft-edged with shrubs and
+// saplings where they meet the woods: a sunlit glade beside the trail between the fork and the ridge gap, a wet sedge
+// meadow where the creek meets the lake, and a hillside opening on the north ridge whose cut runs downhill (view) so you
+// see out over the treetops to the lake. Trees, snags, logs and stumps inside are taken out after placement (so the rest
+// of the woods keeps its layout); the trail tread and the Gouger's game paths are left as they were.
+export const ORO_CLEARINGS = [
+  { id: 'glade', name: 'Glade (trail)', x: -17, z: 35, r: 10,
+    drifts: [['susan:0', 3, 3.5], ['aster:0', 2, 3], ['lace:0', 2, 4], ['goldenrod:0', 1, 3]] },
+  { id: 'sedge', name: 'Sedge meadow (creek mouth)', x: 177, z: -46, r: 12, wet: true,
+    drifts: [['aster:0', 3, 3], ['milkweed:0', 2, 2.5], ['goldenrod:0', 1, 3], ['lace:0', 1, 2.5]] },
+  { id: 'ridge', name: 'Ridge opening', x: 60, z: -264, r: 13, view: { tx: 240, tz: -20, len: 48, half: 0.42 },
+    drifts: [['goldenrod:0', 3, 5], ['lace:0', 2, 4], ['susan:0', 2, 3.5], ['milkweed:0', 1, 3]] },
+];
+/** #393 How far inside a clearing (x, z) is: > 0 inside (1 at the middle, 0 at the rim), with `pad` m added to the rim;
+ *  the ridge opening's downhill view cut counts as inside out to its length. -Infinity outside every clearing. */
+export function clearingAt(x, z, pad = 0) {
+  let best = -Infinity;
+  for (const c of ORO_CLEARINGS) {
+    const d = Math.hypot(x - c.x, z - c.z);
+    best = Math.max(best, 1 - d / (c.r + pad));
+    if (c.view && d > 0) {
+      const vx = c.view.tx - c.x, vz = c.view.tz - c.z, vl = Math.hypot(vx, vz), along = ((x - c.x) * vx + (z - c.z) * vz) / vl;
+      const across = Math.abs(((x - c.x) * vz - (z - c.z) * vx) / vl), w = c.r * 0.6 + along * c.view.half;
+      if (along > 0 && along < c.view.len + pad && across < w + pad) best = Math.max(best, 0.05);
+    }
+  }
+  return best;
+}
 const MARK_SPOTS = [ORO_MARKS.fork.boulder, ORO_MARKS.fork.snag, ORO_MARKS.junction.slab, ...ORO_MARKS.junction.birches];
 export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
 // #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite; one fork
@@ -407,7 +435,7 @@ export function buildOroMedonteMap(scene) {
     if (tdir) trailDir.set([tdir.dx, tdir.dz], i * 2);   // #383 which way the trail runs here: roots lie across it
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
-    const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
+    const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || ORO_CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
     // #359 steep faces (the ledges) in bands of darker and lighter rock, with moss on the gentler bits, not one flat grey
     const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : slope > ORO_ROCK_SLOPE && (i * 7919) % 5 === 0 ? ramp('moss', 2) : rock;
     c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
@@ -494,7 +522,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
-    if (onTrail(x, z, 9) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 32 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 9)) return 'edge';
+    if (onTrail(x, z, 9) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 32 || clearingAt(x, z, 9) > 0 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 9)) return 'edge';
     const y = heightAt(x, z), north = (heightAt(x, z + 3) - heightAt(x, z - 3)) / 6;   // north is -z: ground rising to the south faces north
     if (y > 8 || nearCliff(x, z, 16) || north > 0.12) return 'ridge';
     return 'hills';
@@ -528,6 +556,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const rnd = (a, b) => a + rng() * (b - a);
   const burn = (n) => { for (let i = 0; i < n; i++) rng(); };   // the draws the old pine and snag placement made: same layout as before
   let trees = 0;
+  const woodsC0 = colliders.length;   // #393 the trees', logs' and stumps' colliders start here (cleared out of the new clearings below)
   const SP = 7;   // #346 a bigger map: a little sparser (still dense off-trail), so the tree and collider counts stay sane
   for (let gx = -H + 4; gx < H - 4; gx += SP) for (let gz = -H + 4; gz < H - 4; gz += SP) {
     const x = gx + (rng() - 0.5) * SP * 0.85, z = gz + (rng() - 0.5) * SP * 0.85;
@@ -592,6 +621,32 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     n++;
   }
   ORO.treeZones = zoneCount;
+  // #393 Open the new clearings: take out the trees, snags, logs, stumps and woods cover inside each (and the downhill
+  // view cut at the ridge opening), with their colliders. Saplings stay in the rim's last 2 m (the soft edge).
+  {
+    const WOODY = /^(maple|oak|beech|aspen|birch|whitePine|hemlock|cedar|snag|fallenLog|stump|windthrowPit|fern|fernClump|bush)(:|$)/;
+    const inside = (x, z, pad = 0) => lakeSD(x, z) > 0 && clearingAt(x, z, pad) > 0;
+    let cut = 0;
+    for (const [key, list] of kit.instances) {
+      const woody = WOODY.test(key), sapling = key.startsWith('sapling:');
+      if (!woody && !sapling) continue;
+      const keep = list.filter((e) => { const x = e.m.elements[12], z = e.m.elements[14]; return !(woody ? inside(x, z, key.startsWith('fallenLog') ? 4 : 2) : inside(x, z, -2)); });
+      cut += list.length - keep.length;
+      kit.instances.set(key, keep);
+    }
+    const kept = colliders.slice(woodsC0).filter((b) => !inside((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, 2.5));
+    colliders.length = woodsC0; colliders.push(...kept);
+    for (let i = standing.length - 1; i >= 0; i--) if (inside(standing[i].x, standing[i].z, 2)) standing.splice(i, 1);
+    for (let i = windthrows.length - 1; i >= 0; i--) if (inside(windthrows[i].x, windthrows[i].z, 4)) windthrows.splice(i, 1);
+    ORO.clearingCut = cut;
+    const r3 = mulberry32(3931);   // saplings of the rim's species round each one (and along the view cut), between the shrubs
+    for (const c of ORO_CLEARINGS) for (let i = 0, m = Math.round(c.r * 1.6); i < m; i++) {
+      const a = r3() * 6.283, d = c.r + (r3() - 0.3) * 4, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
+      if (onTrail(x, z, 3) || ORO_GAME.near(x, z, 3) || lakeSD(x, z) < 1 || nearCliff(x, z, 2) || mask.at(x, z)) continue;
+      const sp = pickSpecies(c.wet ? 'wet' : 'edge', r3());
+      kit.add(`sapling:${sp}`, x, heightAt(x, z), z, r3() * 6.28, (SAPLING_H[0] + r3() * (SAPLING_H[1] - SAPLING_H[0])) / TREE_H[`sapling:${sp}`]);
+    }
+  }
   // #384 needle carpets under the pines and hemlocks (4-6 m round, by height) and root mats round the big trees (2-3 m)
   for (const t of standing) {
     const conifer = t.sp === 'whitePine' || t.sp === 'hemlock' || t.sp === 'cedar', Rn = conifer ? 3 + t.h * 0.12 : 0, Rr = t.h > 14 ? 1.6 + t.h * 0.05 : 0, R = Math.max(Rn, Rr);
@@ -794,6 +849,41 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       if (tread(x, z) || lakeSD(x, z) < 0.3) continue;
       at(fr() < 0.93 ? 'sedge:0' : 'dogwood:0', x, z, u(0.8, 1.3)); n++;
     }
+    // #393 The new clearings: the woods' bracken and shrubs out of them, then each one's field on its own random stream
+    // (the meadow's grass with its own wildflower drifts; sedge and aster in the wet one), dogwood, sumac and saplings
+    // round the rim where it meets the woods. Game paths through them keep low cover, as in the meadow.
+    {
+      for (const key of ['bracken:0', 'bracken:1', 'dogwood:0', 'sumac:0']) fl.instances.set(key, fl.instances.get(key).filter((e) => !(clearingAt(e.x, e.z) > 0)));
+      const r3 = mulberry32(393), v = (a, b) => a + r3() * (b - a);
+      const put = (key, x, z, s) => fl.add(key, x, heightAt(x, z), z, r3() * 6.283, s);
+      ORO.clearingFlora = {};
+      for (const c of ORO_CLEARINGS) {
+        let n = 0;
+        const cd = [];
+        for (const [key, k, r] of c.drifts) for (let i = 0; i < k; i++) { const a = r3() * 6.283, d = Math.sqrt(r3()) * c.r * 0.75; cd.push({ key, x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d, r, w: v(0.8, 1) }); }
+        const R = c.r + 2, step = c.wet ? 0.8 : 0.75;
+        for (let gx = -R; gx <= R; gx += step) for (let gz = -R; gz <= R; gz += step) {
+          const x = c.x + gx + v(-0.35, 0.35), z = c.z + gz + v(-0.35, 0.35), d = Math.hypot(x - c.x, z - c.z), q = r3();
+          if (d > R || (d > c.r - 1 && q < (d - c.r + 1) / 3) || tread(x, z) || lakeSD(x, z) < 0.4) continue;
+          if (ORO_GAME.near(x, z, 2.5)) { if (q < 0.5) put(q < 0.15 ? 'susan:0' : `grass:${q < 0.33 ? 0 : 1}`, x, z, v(0.5, 0.65)), n++; continue; }
+          if (c.wet && r3() < 0.75 - lakeSD(x, z) * 0.04) { put('sedge:0', x, z, v(0.8, 1.3)); n++; continue; }   // the wet edge: sedge thickest by the water
+          const [k, sc] = meadowPlant(x, z, cd, r3()); put(k, x, z, sc); n++;
+        }
+        // where the view cut runs downhill off the ridge: low grass and goldenrod among the saplings, thinning out
+        if (c.view) for (let i = 0; i < 900; i++) {
+          const x = v(c.x - 60, c.x + 60), z = v(c.z - 60, c.z + 60), ci = clearingAt(x, z);
+          if (!(ci > 0) || Math.hypot(x - c.x, z - c.z) < c.r || tread(x, z) || r3() < 0.4) continue;
+          put(r3() < 0.2 ? 'goldenrod:0' : `grass:${r3() < 0.6 ? 0 : 2}`, x, z, v(0.6, 0.95)); n++;
+        }
+        // the soft edge: shrubs and saplings in a ring from the rim out into the trees, kept off the trail and game paths
+        for (let i = 0, m = Math.round(c.r * 2.4); i < m; i++) {
+          const a = (i / m) * 6.283 + v(-0.12, 0.12), d = c.r + v(-1, 3.5), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
+          if (tread(x, z) || onTrail(x, z, 2.8) || ORO_GAME.near(x, z, 3) || lakeSD(x, z) < 1) continue;
+          put(r3() < (c.wet ? 0.6 : 0.4) ? 'dogwood:0' : 'sumac:0', x, z, v(0.75, 1.2)); n++;
+        }
+        ORO.clearingFlora[c.id] = n;
+      }
+    }
     // #386 Under the lake: eelgrass beds and pondweed clumps from 0.5 to 2.6 m down (their own random stream).
     {
       const lr = mulberry32(3864);
@@ -990,7 +1080,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
 
   return {
-    yardLight, windthrows, colliders, climbables, unclimbable, bounds: H, signs, flora,   // #364 flora: the meadow and ground cover (trample, coverAt)
+    yardLight, windthrows, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
     places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
