@@ -261,8 +261,10 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
   const tr = map.trails[0], a = pointAtArc(tr, 175), b = pointAtArc(tr, 200);
   SPOTS.trailWoods = { name: 'Trail (deep woods)', ...openGround(a.x, a.z), look: [b.x, b.z], pitch: -0.04 };
 }
+// #390 the trailhead look frames the parked car itself (3/4 from the front, about 8 m off), not the trail ahead of it.
+SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.exit.z - 2.65, look: [map.exit.x, map.exit.z + 3.85], pitch: -0.1 };
 export const LOOK_SPOTS = {
-  trailhead: { id: 'car', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
+  trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
