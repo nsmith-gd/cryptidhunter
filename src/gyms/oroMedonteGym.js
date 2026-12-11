@@ -392,7 +392,12 @@ const SLIDERS = [
   ['Uphill drain (stamina/s per grade)', SLOPE, 'uphillDrain', 0, 0.5, 0.01],
   ['Min slope speed', SLOPE, 'minSpeed', 0.2, 1, 0.01],
   ['Thirst drain (per s)', HYDRATION, 'baseDrain', 0, 0.5, 0.005],
-  ['Thirst sprint multiplier', HYDRATION, 'sprintMul', 1, 8, 0.1],
+  ['Thirst rate (× this trip, #395)', survival.hydration, 'drainMul', 0, 6, 0.1],
+  ['Thirst sprint multiplier', survival.hydration, 'sprintMul', 1, 8, 0.1],
+  ['Thirst climbing multiplier (#395)', survival.hydration, 'climbMul', 1, 6, 0.1],
+  ['Illness chance per drink of untreated water (#395)', HYDRATION.illness, 'chance', 0, 1, 0.05],
+  ['Illness delay before cramps (s)', HYDRATION.illness, 'delay', 0, 120, 5],
+  ['Illness lasts (s)', HYDRATION.illness, 'seconds', 10, 600, 10],
   ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
   ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
   ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5],
@@ -475,6 +480,8 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>CLIMB (#351)</h3><button data-tp="wall">Scramble wall</button><button id="og-tired">Tire me out</button>
 <div class="hint">Face a marked rock (light stone, dark notches) holding W and press Space or E. Under the slip threshold you can come off part way. Tire me out: stamina to 10%.</div>
 ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><span id="og-v${CLIMB0 + j}"></span><input type="range" min="${SLIDERS[CLIMB0 + j][3]}" max="${SLIDERS[CLIMB0 + j][4]}" step="${SLIDERS[CLIMB0 + j][5]}" value="${SLIDERS[CLIMB0 + j][1][SLIDERS[CLIMB0 + j][2]]}" data-i="${CLIMB0 + j}"></label>`).join('')}
+<h3>WATER (#395)</h3><button data-tp="stream">Stream</button><button data-tp="shore">Lake shore</button><button id="og-dry">Empty my water</button><button data-thirst="30">Start thirsty (30)</button><button data-thirst="80">Thirst 80</button><button id="og-cure">Cure illness</button>
+<div class="hint">In the water (or facing it at the edge): Q with no water left, or hold Q, cups your hands: 3-4 quick swallows, untreated. A while later you may get cramps (Ill: untreated water). A full canteen is still filled first.</div>
 <h3>FATIGUE (#396)</h3><button data-fat="95">Fatigue 95</button><button data-fat="100">Spent (100)</button><button data-fat="30">Reset (30)</button><button id="og-coffee">+2 coffee</button>
 <div class="hint">Set 95 and sprint uphill until spent. Hold N standing still (out of the water) to sit and rest: watch the clock jump. 3 drinks a coffee.</div>
 ${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id="og-v${FAT0 + j}"></span><input type="range" min="${SLIDERS[FAT0 + j][3]}" max="${SLIDERS[FAT0 + j][4]}" step="${SLIDERS[FAT0 + j][5]}" value="${SLIDERS[FAT0 + j][1][SLIDERS[FAT0 + j][2]]}" data-i="${FAT0 + j}"></label>`).join('')}
@@ -509,6 +516,9 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
   if (b.dataset.fat) { survival.fatigue.value = Number(b.dataset.fat); const ex = G.exhaustion; if (ex && b.dataset.fat === '30') { ex.caffeine = 0; ex.crashLeft = 0; ex.spent = false; } showVals(); }   // #396
   if (b.id === 'og-coffee' && G.exhaustion) G.exhaustion.coffee += 2;
+  if (b.id === 'og-dry') { const hy = survival.hydration; hy.bottles?.set(0); hy.canteen.litres = 0; }   // #395
+  if (b.dataset.thirst) { survival.hydration.value = Number(b.dataset.thirst); survival.hydration.absorbing = []; }
+  if (b.id === 'og-cure') { const hy = survival.hydration; if (hy.illness) { hy.illness = null; survival.health.exposure('Unsafe water', 0, 0, false); } }
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
   if (b.id === 'og-reveal' || b.id === 'og-reveal-day') gougerReveal({ dusk: b.id === 'og-reveal' });   // #372
   if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
@@ -621,7 +631,8 @@ function readouts() {
     ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
     ['Exhaustion', (() => { const ex = G.exhaustion; if (!ex) return 'off'; const last = ex.log.filter((l) => l.what === 'rest').at(-1);   // #396
       return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · blinks ${ex.blinks} · blackouts ${ex.blackouts} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
-    ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band}`],
+    ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band} · −${(HYDRATION.baseDrain * hy.drainMul * 60).toFixed(1)}/min walking${hy.cupping ? ` · DRINKING FROM HANDS (${hy.cupping.left} swallows to go)` : ''}`],
+    ['Ill', (() => { const i = hy.illness; return !i ? `no · hands reach: ${hy.waterHere() ?? 'no water'}` : i.incubate > 0 ? `incubating: cramps in ${Math.ceil(i.incubate)} s` : `ILL: untreated water · ${Math.ceil(i.left)} s left · stamina cap ${Math.round(player.staminaCap * 100)}%`; })()],   // #395
     ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
     ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
     ['Health', `${survival.health.value.toFixed(0)}`],
@@ -643,7 +654,7 @@ function readouts() {
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
   ];
-  ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');
+  ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated|ILL/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');
 }
 const fallRo = panel.querySelector('#og-fall');
 function fallReadout() {

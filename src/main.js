@@ -355,7 +355,15 @@ const rainParam = new URLSearchParams(location.search).get('rain');
 const weather = new Weather({ scene, camera, rain: rainParam != null ? (rainParam === '' ? 1 : Math.max(0, Math.min(1, +rainParam || 1))) : (map.environment?.rain ?? 0),
   sheltered: (p) => fieldCamp?.shelterAt(p) ?? (map.safeZones ?? []).find((z) => Math.hypot(p.x - z.x, p.z - z.z) < z.r)?.name
     ?? (Math.hypot(p.x - HUNT.exit.x, p.z - HUNT.exit.z) < 3 ? 'the van' : null) });
+// #395 water you can drink from with your hands: where you stand, or just in front of you at the edge (stream / lake).
+const nearWater = () => {
+  if (!map.waterAt) return null;
+  const p = player.position, fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  for (const d of [0, 0.7, 1.4]) { const w = map.waterAt(p.x + fx * d, p.z + fz * d); if (w && w.depth > 0.04) return w.kind === 'lake' ? 'lake' : 'stream'; }
+  return null;
+};
 const survival = new Survival({ player, input, lethalCold: true,   // past the tutorial, critical cold can kill (#89, GDD 9.1)
+  hydration: { ...(map.hydration ?? {}), getNearWater: nearWater },
   rain: () => weather.exposure(player.position),
   map: { ...map, environment: { ...map.environment, airTemp: map.environment?.airTemp ?? ({ forest: 6, swamp: 13 }[mapId] ?? 10) } },
   heatSources: () => [
@@ -758,7 +766,7 @@ const tags = { carried: 0, log: [],
     return true;
   } };
 const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: mapId === 'oromedonte',   // #341
-  pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? 2,
+  pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? map.packWater ?? 2,
   gear: { bait, trailCams, audioLures, nightVision, knocks, flashlight, fieldKit, tags, equipment, repairKit: { uses: 0 }, notify: (m) => photo.toast(m) } });
 exhaustion.showCoffee = !!loadout.hands;   // #396 the coffee count shows where 3 drinks it (Level 2)
 if (jerseyDevil && !loadout.slots.includes('tagLauncher')) loadout.setSlots([...loadout.slots.slice(0, 3), 'tagLauncher']);   // the loaned launcher rides in slot 4
