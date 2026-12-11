@@ -382,7 +382,11 @@ const lookWater = () => {
     if (Math.hypot(x - p.x, z - p.z) > 2.2) break;
     const w = map.waterAt(x, z);
     if (w && w.depth > 0.04 && y <= w.surface + 0.05) { waterLook = w.kind === 'lake' ? 'lake' : 'stream'; break; }
-    if (!w && map.heightAt && y < map.heightAt(x, z)) break;   // the bank is in the way
+    if (!w && map.heightAt && y < map.heightAt(x, z)) {   // the view meets the bank: water just beyond its lip still counts
+      const hl = Math.hypot(_lookDir.x, _lookDir.z) || 1;
+      for (const e of [0.3, 0.6]) { const v = map.waterAt(x + _lookDir.x / hl * e, z + _lookDir.z / hl * e); if (v && v.depth > 0.04) { waterLook = v.kind === 'lake' ? 'lake' : 'stream'; break; } }
+      break;
+    }
   }
   return waterLook;
 };

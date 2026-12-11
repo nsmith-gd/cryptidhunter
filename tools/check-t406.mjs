@@ -35,7 +35,8 @@ await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html`);
 await page.waitForFunction(() => window.__game?.gym350);
 await page.waitForTimeout(1500);
 await page.click('#overlay'); await page.waitForFunction(() => __game.input.locked); await page.waitForTimeout(800);
-await page.evaluate(() => { document.querySelector('#oro-gym').style.display = 'none'; __game.survival.hydration.value = 60; });
+await page.evaluate(() => { document.querySelector('#oro-gym').style.display = 'none'; __game.survival.hydration.value = 60;
+  window.__toasts = []; const s = __game.survival, t0 = s.toast.bind(s); s.toast = (m) => { window.__toasts.push(m); return t0(m); }; });
 R.start = await hud();
 // 1. Stream bank, standing: no prompt; crouched, facing the creek, look down at it
 R.bank = await page.evaluate(() => {
@@ -77,13 +78,13 @@ await page.evaluate(() => { __game.player.pitch = -1.0; });
 await page.waitForTimeout(500);
 R.lookDown = await hud();
 await page.screenshot({ path: `${out}/3-look-down-fill-prompt.png` });
-await page.keyboard.press('KeyE'); await page.waitForTimeout(400);
+await page.keyboard.press('KeyE'); await page.waitForTimeout(120);
 R.pressE = { toast: await toast(), ...(await hud()) };
 await page.screenshot({ path: `${out}/4-e-canteen-untreated.png` });
 // 4. crouch + hold Q: cupped hands
 await page.keyboard.down('ControlLeft'); await page.waitForTimeout(600);
 const b0 = (await hud()).bottles;
-await page.keyboard.down('KeyQ'); await page.waitForTimeout(900);
+await page.keyboard.down('KeyQ'); await page.waitForFunction(() => __game.survival.hydration.log.some((l) => l.what === 'hands')); await page.waitForTimeout(100);
 R.holdQ = { toast: await toast(), ...(await hud()) };
 await page.screenshot({ path: `${out}/5-crouch-hold-q-hands.png` });
 await page.keyboard.up('KeyQ'); await page.waitForTimeout(400);
@@ -98,6 +99,7 @@ await page.evaluate(() => { const hy = __game.survival.hydration; hy.bottles.set
 await page.keyboard.press('KeyQ'); await page.waitForTimeout(300);
 R.empty = { toast: await toast() };
 await page.screenshot({ path: `${out}/6-out-of-water.png` });
+R.toasts = await page.evaluate(() => window.__toasts.filter((t) => !/^NOW/.test(t)));
 console.log(JSON.stringify(R, null, 1));
 if (errors.length) console.log('ERRORS', errors);
 await browser.close(); server.kill();
