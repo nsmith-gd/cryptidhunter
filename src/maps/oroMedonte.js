@@ -1000,6 +1000,10 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     keepClear: (x, z) => clear(x, z),
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
     clock: ORO.dusk,              // daylight to dusk: be back at the car by 7:40 PM
+    // #395 thirst bites inside the 2:30-7:40 day: you set off a little dry with one litre packed, and the hills and
+    // sprints dry you out; the creek and lake are there to drink from (cupped hands: untreated).
+    hydration: { start: 70, drainMul: 1.3, sprintMul: 4, climbMul: 2.2 },
+    packWater: 1,                 // litres packed by default (the loadout picker can still change it)
     daylight: true,
     level: 2,
     playerStart: { x: L.car.x + 3, z: L.car.z - 6, yaw: 0 },

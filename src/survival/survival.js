@@ -2,7 +2,8 @@ import { Thermoregulation, THERMO } from './thermoregulation.js';
 import { Nutrition } from './nutrition.js';
 import { Health, HEALTH } from './health.js';
 import { Fatigue } from './fatigue.js';
-import { Hydration } from './hydration.js';
+import { Hydration, HYDRATION } from './hydration.js';
+const HYDRATION_HANDS = HYDRATION.hands, HYDRATION_ILL = HYDRATION.illness;
 
 // Survival systems for the tutorial tier (GDD 1.2 S01 Nutrition, S02 Thermoregulation).
 // Each system owns its own state; this module steps them in the GDD order (environment first,
@@ -30,8 +31,12 @@ export class Survival {
       if (e.code === 'KeyZ' && !e.repeat && input.locked) this.eat();
       // #394 X: first aid, unless X is bagging evidence you're aiming at (beforeFirstAid, wired in main.js)
       if (e.code === 'KeyX' && !e.repeat && input.locked && !this.beforeFirstAid?.()) this.bandage();
-      if (e.code === 'KeyQ' && !e.repeat && input.locked) this.drink();
+      if (e.code === 'KeyQ' && !e.repeat && input.locked) { this.qHeld = 0; this.qCupped = false; this.drink(); }
     });
+    this.input = input;
+    this.qHeld = 0; this.qCupped = false;
+    // #395 untreated water: the cramps arrive a while after you drank, and pass
+    this.hydration.onIllness = (what) => this.toast(what === 'start' ? 'Your stomach cramps…' : 'The cramps ease off');
   }
 
   eat() {
@@ -47,6 +52,16 @@ export class Survival {
     return r;
   }
 
+  /** #395 Holding Q at the water cups your hands (called from update while Q is down). */
+  holdDrink(dt) {
+    if (!this.input?.down?.('KeyQ') || !this.input.locked) { this.qHeld = 0; this.qCupped = false; return; }
+    this.qHeld += dt;
+    if (this.qCupped || this.qHeld < HYDRATION_HANDS.holdTime) return;
+    this.qCupped = true;
+    const r = this.hydration.hold();
+    if (r) this.toast(r.text);
+  }
+
   bandage() {
     const h = this.health;
     const ok = h.bandage();
@@ -60,6 +75,7 @@ export class Survival {
     // Asleep you're at rest (#137): hunger and thirst run at 40% (a night's sleep shouldn't dry you out).
     const rest = this.fatigue.asleep ? 0.4 : 1;
     this.nutrition.update(dt * rest);
+    this.holdDrink(dt);
     this.hydration.update(dt * rest);
     this.fatigue.update(dt);
     // Critical cold (ordinary expeditions): the shared health path, after the warnings (#89).
@@ -76,7 +92,9 @@ export class Survival {
     // #354 A sprained ankle limps until strapped; strapping it also ends a bad fall's limp.
     const sprained = h.sprains.length > 0;
     if (this.player.sprained && !sprained) { this.player.limpFor = 0; this.toast('Ankle strapped: you can walk properly again'); }
-    this.player.sprained = sprained;   // stamina_capacity = base × max(0.50, 1 − fatigue − injury)
+    this.player.sprained = sprained;
+    // #395 ill from untreated water: stamina capped (with fatigue and injury, inside the 0.5 floor)
+    this.player.illPenalty = this.hydration.ill ? 1 - HYDRATION_ILL.staminaCap : 0;   // stamina_capacity = base × max(0.50, 1 − fatigue − injury)
   }
 
   /** #354 Hurt: the screen flashes red and the view jolts. */
@@ -107,6 +125,7 @@ export class Survival {
 #survival .warn { margin-top: 4px; max-width: 250px; }
 #survival .warn div { padding: 1px 0; }
 #survival .warn .l1 { color: #ffd88a; } #survival .warn .l2 { color: #ff8a7a; } #survival .warn .l0 { color: #bbb; }
+#survival .sick { display: none; margin: 4px 0 2px; padding: 2px 6px; border: 1px solid #a0b040; background: #3a400ccc; color: #f0f0c0; width: max-content; }
 #survival .injury { display: none; margin: 4px 0 2px; padding: 2px 6px; border: 1px solid #e05040; background: #5a120ccc; color: #ffd0c0; width: max-content; }
 #survival .injury b { color: #ff7060; margin-right: 4px; }
 #hurt-flash { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, #c0000030 30%, #d00000b0 100%);
@@ -120,6 +139,7 @@ export class Survival {
       <div class="injury"><b>✚</b><span class="in"></span></div>
       <div class="row"><span>ENERGY</span><div class="track"><div class="fill e"></div></div><span class="en"></span></div>
       <div class="row water"><span>WATER</span><div class="track"><div class="fill w"></div></div><span class="wn"></span></div>
+      <div class="sick"></div>
       <div class="row"><span>BODY</span><div class="track"><div class="fill t"></div></div><span class="tn"></span></div>
       <div class="row"><span>FATIGUE</span><div class="track"><div class="fill f"></div></div><span class="fn"></span></div>
       <div class="warn"></div>`;
@@ -136,6 +156,10 @@ export class Survival {
     // #354 The injury icon: there while an ankle is sprained (or a bad fall's limp lasts).
     const inj = this.el.querySelector('.injury'), sp = h.sprains.length > 0, limp = sp || this.player.limpFor > 0;
     inj.style.display = limp ? 'block' : 'none';
+    // #395 the illness status line
+    const sick = this.el.querySelector('.sick'), hy0 = this.hydration;
+    sick.style.display = hy0.ill ? 'block' : 'none';
+    if (hy0.ill) { const t = `Ill: untreated water · ${Math.ceil(hy0.illness.left / 60)} min`; if (sick.textContent !== t) sick.textContent = t; }
     if (limp) {
       const txt = h.bandaging?.sprain ? 'Sprained ankle · strapping…' : sp ? `Sprained ankle · limping · ${h.firstAid ? 'X: first aid' : 'no first aid left'}` : 'Bruised ankle · limping';
       if (inj.dataset.t !== txt) { inj.dataset.t = txt; inj.querySelector('.in').textContent = txt; }
