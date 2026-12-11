@@ -46,6 +46,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   effectsVolume: 1,       // #228 footsteps, interactions and the creature (not the ambience), x the mix
   musicVolume: 1,         // #254 the title and story-card sound bed, x the mix
   captions: true,         // captions + direction cue for sounds
+  crouchToggle: false,    // #405 crouch: false = hold Ctrl, true = tap Ctrl to crouch / stand (for browsers without Keyboard Lock)
   bindings: {},           // action id -> physical key code (only the changed ones)
 });
 
@@ -58,7 +59,7 @@ export function normalizeSettings(raw) {
   const s = { ...DEFAULT_SETTINGS, bindings: {} };
   if (!raw || typeof raw !== 'object') return s;
   for (const k of Object.keys(LIMITS)) { const v = Number(raw[k]); if (Number.isFinite(v)) s[k] = clamp(v, LIMITS[k]); }
-  for (const k of ['invertY', 'reducedShake', 'captions']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+  for (const k of ['invertY', 'reducedShake', 'captions', 'crouchToggle']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
   if (raw.bindings && typeof raw.bindings === 'object') {
     for (const a of ACTIONS) if (typeof raw.bindings[a.id] === 'string' && /^[A-Za-z0-9]+$/.test(raw.bindings[a.id])) s.bindings[a.id] = raw.bindings[a.id];
   }

@@ -43,6 +43,8 @@ import { tintPrintPair } from '../clues/clueTypes.js';
 import { addYardLight } from '../maps/oroYardLight.js';   // #372
 
 const G = window.__game, { player, map, hunt, survival, terrainInjury, expedition, cryptids } = G;
+// #406 the gym carries an empty canteen, so E at the water has something to fill
+Object.assign(survival.hydration, { hasCanteen: true }); Object.assign(survival.hydration.canteen, { litres: 0, safe: true, purifyLeft: 0 });
 const L = map.landmarks, H = map.heightAt;
 
 // Straight into play: no briefing, the trip committed on the throwaway career, the clock not running until asked.
@@ -69,7 +71,7 @@ if (gouger) {
 // yaw 0 faces north (-z). Each spot faces the thing you go there to try.
 const face = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
 const SPOTS = {
-  car: { name: 'Car', x: map.exit.x + 2, z: map.exit.z - 4, look: [map.exit.x, map.exit.z - 40] },
+  car: { name: 'Car', x: map.exit.x + 1, z: map.exit.z - 2.5, look: [map.exit.x, map.exit.z - 40] },   // #405 inside the drive-out ring (H works here)
   trailEnd: { name: 'Trail end (lower camp)', x: L.lowerCamp.x + 3, z: L.lowerCamp.z + 3, look: [ORO_BANK.x, ORO_BANK.top] },
   bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
   // #358 mid-stream, in its channel, facing up it
@@ -202,6 +204,9 @@ for (const c of map.clearings ?? []) {
   }
   SPOTS[`clearing_${c.id}`] = { name: c.name, x, z, look, pitch };
 }
+// #405 H drives out from the car straight away: the gym's trip clock is paused, so the hunt's 'look around for 20 s
+// first' wait would never run out here.
+G.HUNT.giveUpAfter = 0;
 G.gymTeleport = teleport;
 // #364 ?look=<spot> starts at a look spot (meadow, cameraPost / camera-post, trailhead, or any teleport id), and again
 // on the first click into the game, so the director lands there. #394 With no ?look the gym always starts at the
@@ -267,7 +272,7 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
   if (look && SPOTS[look]) { teleport(look); G.gymLook = look; }
 }
 // #361 The 8 Oro-Medonte look spots, for the look-development round: gyms/oro-medonte.html?look=<spot> stands you at a
-// fixed spot framed on a still, the trip clock held at 3:30 PM (&dusk: 7:00 PM), the panel hidden (H toggles it).
+// fixed spot framed on a still, the trip clock held at 3:30 PM (&dusk: 7:00 PM), the panel hidden (F1 toggles it).
 // They reuse the teleports: trailhead = the car, ridgegap = the middle ridge gap, meadow = from the camera post,
 // stream = the bank at a riffle. trail = deep woods on the hiking trail, past the open first stretch.
 {
@@ -410,8 +415,8 @@ const SLIDERS = [
   ['Thirst sprint multiplier', survival.hydration, 'sprintMul', 1, 8, 0.1],
   ['Thirst climbing multiplier (#395)', survival.hydration, 'climbMul', 1, 6, 0.1],
   ['Illness chance per drink of untreated water (#395)', HYDRATION.illness, 'chance', 0, 1, 0.05],
-  ['Illness delay before cramps (s)', HYDRATION.illness, 'delay', 0, 120, 5],
-  ['Illness lasts (s)', HYDRATION.illness, 'seconds', 10, 600, 10],
+  ['Upset stomach starts after (game min, +0-2)', HYDRATION.illness, 'delayMin', 0, 10, 0.5],   // #407
+  ['Upset stomach lasts (game min)', HYDRATION.illness, 'lastsMin', 1, 60, 1],   // #407
   ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
   ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
   ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5],
@@ -467,19 +472,21 @@ SLIDERS.push(...CLIMB_SLIDERS);
 const FAT_SLIDERS = [
   ['Fatigue (set)', survival.fatigue, 'value', 0, 100, 1],
   ['Rest: clock speed while sitting (×)', EXHAUST.rest, 'speed', 1, 40, 1],
-  ['Rest: fatigue off per world s', EXHAUST.rest, 'rate', 0.05, 2, 0.05],
+  ['Rest: a full sit burns (game min)', EXHAUST.rest, 'gameMinutes', 2, 60, 1],   // #407
+  ['Coffee count (in the pack)', G.exhaustion ?? { coffee: 0 }, 'coffee', 0, 10, 1],   // #407
   ['Coffee: fatigue off', EXHAUST.coffee, 'drop', 5, 70, 1],
-  ['Coffee: lasts (world s)', EXHAUST.coffee, 'lasts', 10, 600, 10],
+  ['Coffee: crash after (game min)', EXHAUST.coffee, 'crashAfterMin', 1, 60, 1],   // #407
+  ['Coffee: thirst it brings back', EXHAUST.coffee, 'water', 0, 40, 1],
   ['Coffee: crash after', EXHAUST.coffee, 'crash', 0, 40, 1],
   ['Spent: walking pace (×)', EXHAUST, 'spentWalk', 0.3, 1, 0.01],
   ['Spent: ankle chance on rock (per s)', EXHAUST, 'rockSprain', 0, 0.5, 0.01],
 ];
 const FAT0 = SLIDERS.length;
 SLIDERS.push(...FAT_SLIDERS);
-panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F9 reset · Ctrl crouch (hold at a ledge: climb down) · Q drink · Z eat · X first aid · Space jump / climb · hold Space into a waist-high rock: mantle</span>
+panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F1 panel · F9 reset · H drive out (at the car) · Ctrl crouch (hold at a ledge: climb down) · Q drink · Z eat · X first aid · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
-<div class="hint">Day spots hold 3:30 PM. H hides / shows this panel.</div>
+<div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
@@ -495,17 +502,18 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <div class="hint">Face a marked rock (light stone, dark notches) holding W and press Space or E. Under the slip threshold you can come off part way. Tire me out: stamina to 10%.</div>
 ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><span id="og-v${CLIMB0 + j}"></span><input type="range" min="${SLIDERS[CLIMB0 + j][3]}" max="${SLIDERS[CLIMB0 + j][4]}" step="${SLIDERS[CLIMB0 + j][5]}" value="${SLIDERS[CLIMB0 + j][1][SLIDERS[CLIMB0 + j][2]]}" data-i="${CLIMB0 + j}"></label>`).join('')}
 <h3>WATER (#395)</h3><button data-tp="stream">Stream</button><button data-tp="shore">Lake shore</button><button id="og-dry">Empty my water</button><button data-thirst="30">Start thirsty (30)</button><button data-thirst="80">Thirst 80</button><button id="og-cure">Cure illness</button>
-<div class="hint">In the water (or facing it at the edge): Q with no water left, or hold Q, cups your hands: 3-4 quick swallows, untreated. A while later you may get cramps (Ill: untreated water). A full canteen is still filled first.</div>
+<button id="og-canteen">Empty canteen</button>
+<div class="hint">#406 Q always drinks what you carry (bottle, then canteen), even in the water. Crouch (or stand in it) and look at the water within ~2 m: E fills the canteen (untreated), crouch + hold Q cups your hands: 3-4 quick swallows, untreated. A while later you may get cramps (Ill: untreated water). The gym starts you with an empty canteen.</div>
 <h3>FATIGUE (#396)</h3><button data-fat="95">Fatigue 95</button><button data-fat="100">Spent (100)</button><button data-fat="30">Reset (30)</button><button id="og-coffee">+2 coffee</button>
 <div class="hint">Set 95 and sprint uphill until spent. Hold N standing still (out of the water) to sit and rest: watch the clock jump. 3 drinks a coffee.</div>
 ${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id="og-v${FAT0 + j}"></span><input type="range" min="${SLIDERS[FAT0 + j][3]}" max="${SLIDERS[FAT0 + j][4]}" step="${SLIDERS[FAT0 + j][5]}" value="${SLIDERS[FAT0 + j][1][SLIDERS[FAT0 + j][2]]}" data-i="${FAT0 + j}"></label>`).join('')}
 <h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
-<div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: press Q to refill the canteen.</div>`;
+<div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: look at the water and press E to fill the canteen.</div>`;
 document.body.append(panel);
-// #361 H toggles the panel (the gym never drives home); with ?look= it starts hidden.
+// #361 F1 toggles the panel (#405: was H, which ate Drive home; H drives out as in the game); with ?look= it starts hidden.
 if (LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) panel.style.display = 'none';
-addEventListener('keydown', (e) => { if (e.code === 'KeyH' && !e.repeat) { e.stopImmediatePropagation(); panel.style.display = panel.style.display === 'none' ? '' : 'none'; } }, { capture: true });
+addEventListener('keydown', (e) => { if (e.code === 'F1' && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); panel.style.display = panel.style.display === 'none' ? '' : 'none'; } }, { capture: true });
 panel.querySelector('#og-dusk').checked = new URLSearchParams(location.search).has('dusk');
 panel.addEventListener('change', (e) => {
   if (e.target.id === 'og-look' && e.target.value) { goLook(e.target.value, { dusk: panel.querySelector('#og-dusk').checked }); markClock(); }
@@ -530,6 +538,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
   if (b.dataset.fat) { survival.fatigue.value = Number(b.dataset.fat); const ex = G.exhaustion; if (ex && b.dataset.fat === '30') { ex.caffeine = 0; ex.crashLeft = 0; ex.spent = false; } showVals(); }   // #396
   if (b.id === 'og-coffee' && G.exhaustion) G.exhaustion.coffee += 2;
+  if (b.id === 'og-canteen') { const c = survival.hydration.canteen; survival.hydration.hasCanteen = true; c.litres = 0; c.safe = true; c.purifyLeft = 0; }   // #406
   if (b.id === 'og-dry') { const hy = survival.hydration; hy.bottles?.set(0); hy.canteen.litres = 0; }   // #395
   if (b.dataset.thirst) { survival.hydration.value = Number(b.dataset.thirst); survival.hydration.absorbing = []; }
   if (b.id === 'og-cure') { const hy = survival.hydration; if (hy.illness) { hy.illness = null; survival.health.exposure('Unsafe water', 0, 0, false); } }
@@ -644,11 +653,12 @@ function readouts() {
     ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''} · flat sprint ${(1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul * (player.loadFactor ?? 1))).toFixed(1)} s/bar`],
     ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
     ['Exhaustion', (() => { const ex = G.exhaustion; if (!ex) return 'off'; const last = ex.log.filter((l) => l.what === 'rest').at(-1);   // #396
-      return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · blinks ${ex.blinks} · blackouts ${ex.blackouts} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
+      return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · vignette ${Math.round(ex.vignette * 100)}% · stumbles ${ex.stumbles ?? 0} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band} · −${(HYDRATION.baseDrain * hy.drainMul * 60).toFixed(1)}/min walking${hy.cupping ? ` · DRINKING FROM HANDS (${hy.cupping.left} swallows to go)` : ''}`],
-    ['Ill', (() => { const i = hy.illness; return !i ? `no · hands reach: ${hy.waterHere() ?? 'no water'}` : i.incubate > 0 ? `incubating: cramps in ${Math.ceil(i.incubate)} s` : `ILL: untreated water · ${Math.ceil(i.left)} s left · stamina cap ${Math.round(player.staminaCap * 100)}%`; })()],   // #395
+    ['Heard', (() => { const gs = G.gougerSounds; const h = gs?.heard?.at(-1); return !gs ? 'n/a' : !h ? 'nothing yet (grazing ≤35 m, crashing ≤50 m)' : `${h.name ?? h.file} · ${h.mode} · ${Math.round(h.d)} m · ${Math.round(h.bearing * 180 / Math.PI)}° from your view · ${gs.heard.length} sounds`; })()],   // #408
+    ['Ill', (() => { const i = hy.illness; return !i ? `no · hands reach: ${hy.waterHere() ?? 'no water'}` : i.incubate > 0 ? `coming on: in ${(i.incubate * hy.minutesPerSecond).toFixed(1)} game min (${Math.ceil(i.incubate)} s)` : `UPSET STOMACH · ${(i.left * hy.minutesPerSecond).toFixed(1)} game min left · cramps ${i.cramps ?? 0} · thirst ×${HYDRATION.illness.thirstMul}${hy.getTired() ? ` ×${HYDRATION.tiredThirstMul} tired` : ''} · stamina cap ${Math.round(player.staminaCap * 100)}%`; })()],   // #395
     ['Water', (() => { const w = map.waterAt?.(p.x, p.z); return w ? `${w.kind} · ${w.depth.toFixed(2)} m deep · ${map.surfaceAt(p.x, p.z) === 'deep' ? 'swimming' : 'wading'}${G.lake?.aquatic ? ` (${G.lake.aquatic.mode})` : ''}` : 'dry land'; })()],   // #358
-    ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L` : 'none'],
+    ['Canteen', hy.hasCanteen ? `${hy.canteen.litres.toFixed(2)} L · ${hy.canteenState}` : 'none'],
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],

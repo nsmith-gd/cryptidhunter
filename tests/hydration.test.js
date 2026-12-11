@@ -9,7 +9,7 @@ const make = (o = {}) => {
   const health = new Health();
   let water = 'dry';
   const h = new Hydration({ player, health, bottles: { get: () => bottles, set: (n) => { bottles = n; } }, canteen: true, tablets: o.tablets ?? 0,
-    getWater: () => water, rand: () => (o.roll ?? 0), ...o.opts });
+    getWater: () => water, getNearWater: () => (water !== 'dry' ? 'stream' : null), rand: () => (o.roll ?? 0), ...o.opts });
   const run = (s) => { for (let t = 0; t < s; t += 0.1) { h.update(0.1); health.update(0.1); } };
   return { h, player, health, run, setWater: (w) => { water = w; }, bottles: () => bottles };
 };
@@ -44,7 +44,7 @@ test('filling the canteen at a stream: untreated unless a tablet goes in, safe a
   const { h, setWater, run } = make({ tablets: 1, bottles: 0 });
   h.canteen.litres = 0;
   setWater('shallow');
-  const r = h.act();
+  const r = h.fill();   // #406 E at the water
   assert.equal(r.ok, true); assert.match(r.text, /tablet/);
   assert.equal(h.canteen.safe, false); assert.equal(h.tablets, 0);
   run(HYDRATION.purifyTime + 0.5);
@@ -56,16 +56,17 @@ test('filling the canteen at a stream: untreated unless a tablet goes in, safe a
 test('untreated water can make you ill, and the illness only touches health through S08 (one exposure condition)', () => {
   const { h, setWater, run, health } = make({ bottles: 0, roll: 0 });
   h.canteen.litres = 0;
-  setWater('shallow'); h.act(); setWater('dry');
+  setWater('shallow'); h.fill(); setWater('dry');
   const d = h.drink();
   assert.equal(d.unsafe, true);
-  run(HYDRATION.illness.delay + 10);
+  h.drainMul = 0;   // #407 the illness is long now: keep thirst out of this test
+  run((HYDRATION.illness.delayMin + HYDRATION.illness.delaySpreadMin) * 60 + 10);
   assert.ok(h.ill);
   assert.ok(health.value < 100);
   assert.ok(health.conditions.some((c) => c.kind === 'exposure' && c.cause === 'Unsafe water'));
-  run(HYDRATION.illness.seconds + 5);
+  run(HYDRATION.illness.lastsMin * 60 + 5);
   assert.ok(!h.ill && !health.conditions.some((c) => c.cause === 'Unsafe water'), 'it passes');
-  assert.ok(health.value > 70, `bounded: ${health.value}`);
+  assert.ok(health.value > 50, `bounded: ${health.value}`);
 });
 
 test('warnings name the cause and the fix', () => {

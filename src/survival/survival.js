@@ -1,7 +1,7 @@
 import { Thermoregulation, THERMO } from './thermoregulation.js';
 import { Nutrition } from './nutrition.js';
 import { Health, HEALTH } from './health.js';
-import { Fatigue } from './fatigue.js';
+import { Fatigue, FATIGUE } from './fatigue.js';
 import { Hydration, HYDRATION } from './hydration.js';
 const HYDRATION_HANDS = HYDRATION.hands, HYDRATION_ILL = HYDRATION.illness;
 
@@ -31,12 +31,28 @@ export class Survival {
       if (e.code === 'KeyZ' && !e.repeat && input.locked) this.eat();
       // #394 X: first aid, unless X is bagging evidence you're aiming at (beforeFirstAid, wired in main.js)
       if (e.code === 'KeyX' && !e.repeat && input.locked && !this.beforeFirstAid?.()) this.bandage();
-      if (e.code === 'KeyQ' && !e.repeat && input.locked) { this.qHeld = 0; this.qCupped = false; this.drink(); }
+      // #406 Q drinks what you carry. Crouched at the water it waits for the release: a tap drinks the bottle,
+      // a hold cups your hands instead (holdDrink).
+      if (e.code === 'KeyQ' && !e.repeat && input.locked) {
+        this.qHeld = 0; this.qCupped = false;
+        this.qDeferred = !!(this.player.crouching && this.hydration.enabled && this.hydration.waterHere());
+        if (!this.qDeferred) this.drink();
+      }
+    });
+    addEventListener('keyup', (e) => {
+      if (e.code !== 'KeyQ' || !this.qDeferred) return;
+      this.qDeferred = false;
+      if (!this.qCupped) this.drink();
     });
     this.input = input;
     this.qHeld = 0; this.qCupped = false;
     // #395 untreated water: the cramps arrive a while after you drank, and pass
-    this.hydration.onIllness = (what) => this.toast(what === 'start' ? 'Your stomach cramps…' : 'The cramps ease off');
+    // #407 Upset stomach: a toast as it starts and ends, and a cramps stop (held crouched) now and then
+    this.hydration.onIllness = (what) => {
+      if (what === 'cramp') { this.player.crampFor = HYDRATION_ILL.crampTime; this.toast('Your stomach cramps… you double over'); return; }
+      this.toast(what === 'start' ? 'Upset stomach: the untreated water. Thirsty twice as fast, weaker, cramps' : 'Your stomach settles: the upset is over');
+    };
+    this.hydration.getTired = () => this.fatigue.value > FATIGUE.impaired;   // #407 thirst drains faster while exhausted
   }
 
   eat() {
@@ -45,7 +61,7 @@ export class Survival {
     return r;
   }
 
-  /** Q (#394): drink (or fill the canteen when standing in a stream or swamp). */
+  /** Q (#394, #406): drink from what you carry, bottle first, then the canteen. */
   drink() {
     const r = this.hydration.act();
     this.toast(r.text);
@@ -54,12 +70,14 @@ export class Survival {
 
   /** #395 Holding Q at the water cups your hands (called from update while Q is down). */
   holdDrink(dt) {
-    if (!this.input?.down?.('KeyQ') || !this.input.locked) { this.qHeld = 0; this.qCupped = false; return; }
+    if (!this.input?.down?.('KeyQ') || !this.input.locked) {
+      if (this.qDeferred && !this.input?.down?.('KeyQ')) { this.qDeferred = false; if (!this.qCupped) this.drink(); }
+      this.qHeld = 0; this.qCupped = false; return;
+    }
     this.qHeld += dt;
     if (this.qCupped || this.qHeld < HYDRATION_HANDS.holdTime) return;
-    this.qCupped = true;
-    const r = this.hydration.hold();
-    if (r) this.toast(r.text);
+    const r = this.hydration.hold();   // #406 only crouched at the water
+    if (r) { this.qCupped = true; this.toast(r.text); }
   }
 
   bandage() {
@@ -94,7 +112,8 @@ export class Survival {
     if (this.player.sprained && !sprained) { this.player.limpFor = 0; this.toast('Ankle strapped: you can walk properly again'); }
     this.player.sprained = sprained;
     // #395 ill from untreated water: stamina capped (with fatigue and injury, inside the 0.5 floor)
-    this.player.illPenalty = this.hydration.ill ? 1 - HYDRATION_ILL.staminaCap : 0;   // stamina_capacity = base × max(0.50, 1 − fatigue − injury)
+    this.player.illPenalty = this.hydration.ill ? 1 - HYDRATION_ILL.staminaCap : 0;
+    this.player.sickSway = this.hydration.sickWave;   // #407 the sway comes in waves   // stamina_capacity = base × max(0.50, 1 − fatigue − injury)
   }
 
   /** #354 Hurt: the screen flashes red and the view jolts. */
@@ -145,6 +164,10 @@ export class Survival {
       <div class="warn"></div>`;
     this.toastEl = Object.assign(document.createElement('div'), { id: 'survival-toast' });
     this.flashEl = Object.assign(document.createElement('div'), { id: 'hurt-flash' });
+    this.sickTint = Object.assign(document.createElement('div'), { id: 'sick-tint' });   // #407
+    Object.assign(this.sickTint.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '13', opacity: '0', transition: 'opacity .4s',
+      background: 'radial-gradient(ellipse at center, #00000000 45%, #5a6a4060 75%, #4a5a38c0 100%)' });
+    document.body.append(this.sickTint);
     document.body.append(this.el, this.toastEl, this.flashEl);
   }
 
@@ -159,7 +182,9 @@ export class Survival {
     // #395 the illness status line
     const sick = this.el.querySelector('.sick'), hy0 = this.hydration;
     sick.style.display = hy0.ill ? 'block' : 'none';
-    if (hy0.ill) { const t = `Ill: untreated water · ${Math.ceil(hy0.illness.left / 60)} min`; if (sick.textContent !== t) sick.textContent = t; }
+    if (hy0.ill) { const t = `Upset stomach · ${Math.ceil(hy0.illness.left * hy0.minutesPerSecond)} min`; if (sick.textContent !== t) sick.textContent = t; }
+    const tint = this.sickTint, k = hy0.sickWave;   // #407 the green-grey edge tint, in waves
+    if (tint) { const o = (0.25 + 0.5 * k).toFixed(2); if (!hy0.ill) tint.style.opacity = '0'; else if (tint.style.opacity !== o) tint.style.opacity = o; }
     if (limp) {
       const txt = h.bandaging?.sprain ? 'Sprained ankle · strapping…' : sp ? `Sprained ankle · limping · ${h.firstAid ? 'X: first aid' : 'no first aid left'}` : 'Bruised ankle · limping';
       if (inj.dataset.t !== txt) { inj.dataset.t = txt; inj.querySelector('.in').textContent = txt; }
@@ -173,7 +198,9 @@ export class Survival {
     this.el.querySelector('.row.water').style.display = hy.enabled ? '' : 'none';
     wf.style.width = `${hy.value.toFixed(1)}%`;
     wf.style.background = hy.value <= 25 ? '#c0504d' : hy.value <= 50 ? '#e0a040' : '#6ab0e0';
-    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L (Q)${hy.canteen.purifyLeft > 0 ? ' · purifying' : ''}`;
+    const cs = hy.canteenState;   // #406 the canteen's state beside the meter
+    const ct = cs === 'none' ? '' : ` · canteen ${cs === 'treating' ? `treating ${Math.ceil(hy.canteen.purifyLeft)} s` : cs}`;
+    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L (Q)${ct}`;
     const frac = (t.core - THERMO.floor) / (THERMO.ceiling - THERMO.floor);
     tf.style.width = `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(1)}%`;
     tf.style.background = t.core < THERMO.coldBelow ? '#6aa8ff' : t.core < THERMO.comfortLow ? '#a8c8ff' : '#f0c070';

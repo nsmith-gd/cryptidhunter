@@ -55,17 +55,43 @@ export class HuntLoop {
         else if (this.manifest) this.openReview(outcome);
         else this.end(outcome);
       }
-      if (e.code === 'KeyC' && this.review) this.closeReview();
+      if (e.code === 'KeyC' && (this.review || this.seated)) { this.closeReview(); this.standUp(); }
       // E at the vehicle (#129): get in. Same as H there (opens the manifest, E/H again drives off).
+      // #403 At the car, E also sits you in the driver's seat (look round the cabin); too early to leave, E again gets out.
       if (e.code === 'KeyE' && !e.repeat && this.inZone && (this.stage === 'search' || this.stage === 'extract')) {
         const outcome = this.canLeaveWithPhoto() ? 'complete' : this.canGiveUp() ? 'abandoned' : null;
-        if (!outcome) { this.explainNoLeave(); return; }
+        if (!outcome) { if (this.seated) this.standUp(); else { this.sitDown(); this.explainNoLeave(); } return; }
+        this.sitDown();
         if (this.review && this.manifest) this.end(this.review.outcome);
         else if (this.manifest) this.openReview(outcome);
         else this.end(outcome);
       }
       if ((e.code === 'Space' || e.code === 'Enter') && this.stage === 'ended' && this.outcome !== 'caught') this.restart();
     });
+  }
+
+  /** #403 In the car: the driver's seat (the body held there, eyes at seated height), facing out of the windscreen. */
+  sitDown() {
+    if (!this.car || this.seated) return;
+    const p = this.player, s = this.car.seat, g = this.car.group;
+    g.updateMatrixWorld(true);
+    const at = g.localToWorld(new THREE.Vector3(s.x, 0, s.z)), o = g.localToWorld(new THREE.Vector3(0, 0, 0)), f = g.localToWorld(new THREE.Vector3(0, 0, -1)).sub(o);
+    if (!this.seatHooked) {   // chained in front of whatever already moves the body (scramble, ledges, mantles)
+      const before = p.motionOverride;
+      p.motionOverride = (dt) => { if (this.seated) { p.position.copy(this.seated); p.velocity.set(0, 0, 0); return true; } return !!before?.(dt); };
+      this.seatHooked = true;
+    }
+    this.seated = at;
+    p.position.copy(at); p.velocity.set(0, 0, 0);
+    p.eyeOverride = s.eye; p.eyeHeight = s.eye; p.seatedIn = true; this.car.setInside?.(true);
+    p.yaw = Math.atan2(-f.x, -f.z); p.pitch = -0.1;
+  }
+  /** Out of the car, standing by the driver's door. */
+  standUp() {
+    if (!this.seated) return;
+    const p = this.player, out = this.car.group.localToWorld(new THREE.Vector3(this.car.seat.out.x, 0, this.car.seat.out.z));
+    this.seated = null;
+    p.position.copy(out); p.velocity.set(0, 0, 0); p.eyeOverride = null; p.seatedIn = false; this.car.setInside?.(false);
   }
 
   /** H pressed but you can't drive out yet: say why instead of doing nothing (#90). */
@@ -96,6 +122,8 @@ export class HuntLoop {
         whiteSpace: 'pre', pointerEvents: 'none' });
       document.body.appendChild(this.reviewEl);
     }
+    // #403 seated in the car, the manifest sits to the right so the cabin and the windscreen stay in view
+    Object.assign(this.reviewEl.style, this.seated ? { left: 'auto', right: '24px', transform: 'translateY(-50%)' } : { left: '50%', right: 'auto', transform: 'translate(-50%,-50%)' });
     this.reviewEl.textContent = this.manifest();
     this.reviewEl.style.display = 'block';
   }
@@ -132,7 +160,7 @@ export class HuntLoop {
   update(dt) {
     this.beacon.visible = Math.floor(performance.now() / 600) % 2 === 0;   // hazard lights blinking
     const p = this.player.position;
-    this.inZone = Math.hypot(p.x - HUNT.exit.x, p.z - HUNT.exit.z) < HUNT.extractRadius;
+    this.inZone = !!this.seated || Math.hypot(p.x - HUNT.exit.x, p.z - HUNT.exit.z) < HUNT.extractRadius;
     if (this.review && !this.inZone) this.closeReview();   // walked away from the van: keep investigating
     if (this.stage === 'search' || this.stage === 'extract') {
       this.elapsed += dt;
@@ -203,7 +231,7 @@ export class HuntLoop {
     for (const m of [body, nose]) { m.castShadow = m.receiveShadow = true; }
     // #390 Oro-Medonte's parked car: a modelled older SUV in place of the grey van boxes. Same spot, same colliders
     // (the van's two boxes, kept as invisible blockers) and the same ring, so the E zone does not move.
-    if (car) { body.visible = nose.visible = false; this.carNight = car.setNight; }
+    if (car) { body.visible = nose.visible = false; this.carNight = car.setNight; this.car = car; }
     this.beacon = car ? car.beacon : new THREE.Group();
     this.beacon.name = 'hazard-lights';
     const amber = new THREE.MeshBasicMaterial({ color: 0xffa020 });

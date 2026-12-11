@@ -73,7 +73,7 @@ export class StatusModel {
 
       const hy = s.hydration;
       if (hy?.enabled) {
-        const water = hy.drinkable >= 0.25 ? `Drink (Q): ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L left` : hy.hasCanteen ? 'Fill the canteen at a stream or the swamp (Q)' : 'No water left: head back to the van';
+        const water = hy.drinkable >= 0.25 ? `Drink (Q): ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L left` : 'Out of water: crouch at the stream and hold Q, or fill canteen (E)';
         if (hy.value <= 50) {
           add({ id: 'thirst', stage: 'now', severity: hy.value <= 25 ? 2 : 1, name: hy.value <= 25 ? 'Dehydrated' : 'Thirsty',
             cause: `${hy.value <= 25 ? 'Dehydrated' : 'Thirsty'} (hydration ${Math.round(hy.value)})`, effect: `Stamina recovers slower (${100 - recovery}% slower in all)`, fix: water });
@@ -81,8 +81,8 @@ export class StatusModel {
           add({ id: 'thirst', stage: 'soon', severity: 0, name: 'Getting thirsty', cause: `Hydration dropping (${Math.round(hy.value)})`,
             effect: 'Stamina recovery will slow below 50', fix: water });
         }
-        if (hy.ill) add({ id: 'illness', stage: 'now', severity: 2, name: 'Ill: untreated water', cause: 'Drank untreated water (from your hands or an unpurified canteen)',
-          effect: `Stomach cramps: stamina capped, thirsty faster, losing health (${Math.ceil(hy.illness.left / 60)} min left)`,
+        if (hy.ill) add({ id: 'illness', stage: 'now', severity: 2, name: 'Upset stomach', cause: 'Drank untreated water (from your hands or an unpurified canteen)',
+          effect: `Thirsty twice as fast, stamina capped at 60%, cramps that double you over, a slow health loss (${Math.ceil(hy.illness.left * (hy.minutesPerSecond ?? 1 / 60))} min left)`,   // #407
           fix: 'Wait it out and drink more; next time purify (tablets) or drink bottled water' });
       }
 
@@ -123,7 +123,7 @@ export class StatusModel {
           effect: `No sprint, slow walk, the view drifts and blacks out; even walking on rock can turn an ankle. Stamina capped at ${cap}%`, fix: fixNow });
       } else if (fa.value > FATIGUE.impaired) {
         add({ id: 'fatigue', stage: 'now', severity: 2, name: 'Exhausted', cause: `Awake too long (fatigue ${Math.round(fa.value)})`,
-          effect: `Heavy eyes (you blink hard now and then): stamina capped at ${cap}%`, fix: fixNow });
+          effect: `The edges of your sight are closing in: stamina capped at ${cap}%`, fix: fixNow });
       } else if (fa.value >= FATIGUE.strained) {
         add({ id: 'fatigue', stage: 'now', severity: 1, name: 'Tired', cause: `Sleep debt (fatigue ${Math.round(fa.value)})`,
           effect: `Stamina capped at ${cap}%; it gets worse the longer you stay up`, fix: fixSleep });
