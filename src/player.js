@@ -145,7 +145,8 @@ export class Player {
 
     // Crouch: Ctrl, held (#394; either Ctrl). Standing up is blocked if something is overhead. Ctrl+W (crouch-walking
     // forward) can't be cancelled by a page, so the leave guard asks before the tab closes while Ctrl is down.
-    const wantCrouch = inp.down('ControlLeft', 'ControlRight');
+    this.crampFor = Math.max(0, (this.crampFor ?? 0) - dt);   // #407 a cramps stop: held crouched, not moving
+    const wantCrouch = inp.down('ControlLeft', 'ControlRight') || this.crampFor > 0;
     if (wantCrouch) {
       this.crouching = true;
     } else if (this.crouching && this.canStand()) {
@@ -165,7 +166,8 @@ export class Player {
     // Move direction on the ground plane.
     const f = (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
     const r = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
-    const wish = new THREE.Vector3(this.sitting ? 0 : r, 0, this.sitting ? 0 : -f);   // #396 sitting to rest: you stay put
+    const stop = this.sitting || this.crampFor > 0;   // #396 sitting to rest, #407 doubled over with cramps
+    const wish = new THREE.Vector3(stop ? 0 : r, 0, stop ? 0 : -f);   // #396 sitting to rest: you stay put
     if (wish.lengthSq() > 0) wish.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
 
     // Ground under the feet can slow you (water); you can't sprint while slowed.
@@ -258,6 +260,11 @@ export class Player {
       this.driftT = (this.driftT ?? 0) + dt;
       const t = this.driftT, k = this.driftK;
       roll += k * (0.035 * Math.sin(t * 0.61) + 0.012 * Math.sin(t * 1.7)); jp += k * 0.03 * Math.sin(t * 0.47 + 1); dYaw = k * 0.04 * Math.sin(t * 0.33 + 2);
+    }
+    if (this.sickSway > 0.01) {   // #407 upset stomach: a gentle, slow sway in waves
+      this.sickT = (this.sickT ?? 0) + dt;
+      const k = this.sickSway, t = this.sickT;
+      roll += k * 0.03 * Math.sin(t * 0.9); jp += k * 0.018 * Math.sin(t * 0.7 + 0.5);
     }
     this.camera.position.set(this.position.x, this.position.y + this.eyeHeight + this.stepLag + this.landDip + limpY, this.position.z);
     this.camera.rotation.set(this.pitch + jp, this.yaw + dYaw, roll);
