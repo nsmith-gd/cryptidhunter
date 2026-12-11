@@ -377,14 +377,20 @@ const lookWater = () => {
   if (!player.crouching && !(under && under.depth > 0.04)) return null;
   camera.updateMatrixWorld(); camera.getWorldDirection(_lookDir);
   const eye = camera.position;
-  for (let d = 0.3; d <= 2.6; d += 0.1) {
+  // the view's first hit (water surface, or the bank) within 5 m; it counts when it's water, and the water passes
+  // within ~2 m of you on the way (a crouched look meets the surface further out than the creek's near edge)
+  const hl = Math.hypot(_lookDir.x, _lookDir.z) || 1;
+  let near = false;
+  for (let d = 0.3; d <= 5; d += 0.1) {
     const x = eye.x + _lookDir.x * d, y = eye.y + _lookDir.y * d, z = eye.z + _lookDir.z * d;
-    if (Math.hypot(x - p.x, z - p.z) > 2.2) break;
-    const w = map.waterAt(x, z);
-    if (w && w.depth > 0.04 && y <= w.surface + 0.05) { waterLook = w.kind === 'lake' ? 'lake' : 'stream'; break; }
+    const w = map.waterAt(x, z), wet = !!w && w.depth > 0.04;
+    if (wet && Math.hypot(x - p.x, z - p.z) <= 2.2) near = true;
+    if (wet && y <= w.surface + 0.05) { if (near) waterLook = w.kind === 'lake' ? 'lake' : 'stream'; break; }
     if (!w && map.heightAt && y < map.heightAt(x, z)) {   // the view meets the bank: water just beyond its lip still counts
-      const hl = Math.hypot(_lookDir.x, _lookDir.z) || 1;
-      for (const e of [0.3, 0.6]) { const v = map.waterAt(x + _lookDir.x / hl * e, z + _lookDir.z / hl * e); if (v && v.depth > 0.04) { waterLook = v.kind === 'lake' ? 'lake' : 'stream'; break; } }
+      for (const e of [0.3, 0.6]) {
+        const v = map.waterAt(x + _lookDir.x / hl * e, z + _lookDir.z / hl * e);
+        if (v && v.depth > 0.04 && Math.hypot(x - p.x, z - p.z) <= 2.2 + e) { waterLook = v.kind === 'lake' ? 'lake' : 'stream'; break; }
+      }
       break;
     }
   }
