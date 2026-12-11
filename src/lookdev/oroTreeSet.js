@@ -39,7 +39,7 @@ export function hikerFigure() {
 }
 
 /** The Oro-Medonte afternoon the tree subjects are lit by: thin haze, sky fill, a low warm sun with hard shadows. */
-function afternoon({ scene, rig, post }) {
+export function afternoon({ scene, rig, post }) {
     const saved = { fog: scene.fog, bg: scene.background, hemi: [rig.hemi.color.clone(), rig.hemi.groundColor.clone(), rig.hemi.intensity], exp: post.material.uniforms.uExposure.value };
     scene.fog = new THREE.FogExp2('#6a6aa8', 0.006);   // thinner than the woods (0.018), so the far end of the lineup reads
     scene.background = new THREE.Color('#8090d0');

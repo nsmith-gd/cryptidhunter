@@ -107,6 +107,7 @@ const SUBJECTS = {
   'oro-kit': async () => (await import('./oroKitSet.js')).buildOroKitSet(),   // #349 the Saguenay rock-and-woods kit for Oro-Medonte
   'oro-trees': async () => (await import('./oroTreeSet.js')).buildOroTreeSet(),   // #363 the Oro-Medonte tree set
   'oro-tree-one': async () => (await import('./oroTreeSet.js')).buildOroTreeOne(q.get('tree') ?? 'maple:0'),   // #392 one tree, for turnarounds
+  'oro-wildlife': async () => (await import('./oroWildlifeSet.js')).buildOroWildlifeOne(q.get('critter') ?? 'squirrel'),   // #404 one creature, for stills and clips
   'oro-flora': async () => (await import('./oroFloraSet.js')).buildOroFloraSet(),   // #364 the meadow and ground cover
   'oro-terrain': async () => (await import('./oroTerrainSet.js')).buildOroTerrainSet(),   // #362 the ground textures, a swatch each
   // #360 the Sidehill Gouger: on its hillside (tilted so the short-legged side is uphill and it stands level), and on flat ground
@@ -157,7 +158,11 @@ const PRESETS = {
   'oro-trees': { pos: [0, 7.5, 58], look: [0, 8, 0], far: 200 },                       // #363 the tree lineup, a hiker for scale
   'oro-trees-sky': { pos: [-6, 1.65, 26], look: [-6, 11, 0], far: 200 },             // #363 the lineup's silhouettes against the sky
   'oro-trees-variants': { pos: [0, 26, -26], look: [0, 6, -88], far: 220 },          // #363 every variant, a column per species
-  'oro-tree-one': { pos: [0, 6, 23], look: [0, 8.5, 0], far: 160 },                       // #392 one tree, full height, for turnarounds
+  'oro-tree-one': { pos: [0, 6, 23], look: [0, 8.5, 0], far: 160 },
+  'wild-small': { pos: [2.5, 0.8, 2.3], look: [1.0, 0.35, 0.2], fov: 40 },      // #404 the chipmunk on its log, birds on the ground
+  'wild-meadow': { pos: [3.6, 1.3, 3.8], look: [0.4, 0.8, 0.1], fov: 50 },       // butterflies
+  'wild-tree': { pos: [1.2, 1.5, 0.9], look: [-1.0, 1.5, -2.3], fov: 62 },       // the squirrel and its trunk
+  'wild-heron': { pos: [4.5, 1.4, 0.5], look: [0, 0.8, -6], fov: 45 },           // the heron in the shallows
   'oro-flora': { pos: [0, 1.5, 9.5], look: [0, 0.8, -1.5], fov: 55 },                      // #364 every plant, a hiker for scale
   'oro-terrain': { pos: [0, 12.5, 4.2], look: [0, 0, -4.4], fov: 60 },                    // #362 the ground swatches from above (#384: three rows)
   'oro-flora-meadow': { pos: [-2.5, 1.65, -6.5], look: [-3, 0.4, -20] },              // #364 into the meadow along the print line
@@ -193,6 +198,7 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   if (spin) turntable.rotation.y += dt * THREE.MathUtils.degToRad(20);
+  if (!q.has('manual')) subject?.userData.tick?.(dt);   // #404 animated subjects (?manual: the capture steps them)
   post.render(scene, camera);
 });
-window.__lookdev = { THREE, turntable, setCam, setSubject, setAngle, presets: Object.keys(PRESETS), subjects: Object.keys(SUBJECTS), ready, post, scene, camera, rig, get lamp() { return lamp; } };
+window.__lookdev = { tick: (dt) => subject?.userData.tick?.(dt), get subject() { return subject; }, THREE, turntable, setCam, setSubject, setAngle, presets: Object.keys(PRESETS), subjects: Object.keys(SUBJECTS), ready, post, scene, camera, rig, get lamp() { return lamp; } };
