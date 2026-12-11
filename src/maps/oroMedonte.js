@@ -19,6 +19,7 @@ import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
+import { ORO_TOWER, ORO_CABIN, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
@@ -93,7 +94,14 @@ export function clearingAt(x, z, pad = 0) {
   }
   return best;
 }
-const MARK_SPOTS = [ORO_MARKS.fork.boulder, ORO_MARKS.fork.snag, ORO_MARKS.junction.slab, ...ORO_MARKS.junction.birches];
+// #409 the ranger cabin on the lake's far (east) shore, a few metres up from the water, facing the lake
+const CABIN_AT = (() => { const a = ORO_CABIN.angle, d = shoreR(a) + ORO_CABIN.back; return { x: ORO.lake.x + Math.cos(a) * d, z: ORO.lake.z + Math.sin(a) * d, face: Math.atan2(-Math.cos(a), -Math.sin(a)) }; })();
+export const ORO_MAP_MARKS = [{ kind: 'tower', name: ORO_TOWER.name, x: ORO_TOWER.x, z: ORO_TOWER.z }, { kind: 'cabin', name: ORO_CABIN.name, x: CABIN_AT.x, z: CABIN_AT.z }];   // #409 the paper map's symbols
+// #409 The tower's hydro cut: a straight strip kept free of trees from the lake shore up to the tower (its power line's
+// right-of-way). It is the shore's sight line to the tower over the woods, and a line on the map you can follow.
+export const ORO_HYDRO_CUT = { from: { x: L.shore.x, z: L.shore.z }, to: { x: ORO_TOWER.x, z: ORO_TOWER.z }, half: 6 };
+const inHydroCut = (x, z, pad = 0) => distToPolyline(x, z, [ORO_HYDRO_CUT.from, ORO_HYDRO_CUT.to]) < ORO_HYDRO_CUT.half + pad;
+const MARK_SPOTS = [ORO_MARKS.fork.boulder, ORO_MARKS.fork.snag, ORO_MARKS.junction.slab, ...ORO_MARKS.junction.birches, ORO_TOWER, CABIN_AT, { x: CABIN_AT.x - Math.sin(CABIN_AT.face) * 5, z: CABIN_AT.z - Math.cos(CABIN_AT.face) * 5 }];   // #409 the tower and the cabin stand clear
 export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
 // #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite; one fork
 // at the junction north of the ridge runs east to the lake shore.
@@ -546,7 +554,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22 || onBank(x, z)   // #337 the bank stays bare rock
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
-    || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5);   // #359 the fork's and the junction's landmarks stand clear
+    || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
+    || inHydroCut(x, z);   // #409 no trees in the tower's hydro cut
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
@@ -1245,8 +1254,18 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   // #368 the farm yard light over the meadow's south slope: the warm practical a night sighting happens in
   const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
+  // #409 Wayfinding: the radio tower on the north ridge (its stand-in placement and blinking light tick in main.js) and
+  // the ranger cabin on the lake's far shore.
+  const tower = buildRadioTower();
+  tower.world = new THREE.Vector3(ORO_TOWER.x, heightAt(ORO_TOWER.x, ORO_TOWER.z) - 0.3, ORO_TOWER.z);
+  tower.group.position.copy(tower.world); scene.add(tower.group);
+  solid(ORO_TOWER.x - 2.4, ORO_TOWER.z - 2.4, ORO_TOWER.x + 2.4, ORO_TOWER.z + 2.4, tower.world.y + ORO_TOWER.height);
+  const cabin = buildRangerCabin({ face: CABIN_AT.face });
+  cabin.group.position.set(CABIN_AT.x, heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, CABIN_AT.z); scene.add(cabin.group);
+  solid(CABIN_AT.x - 4.4, CABIN_AT.z - 4.4, CABIN_AT.x + 4.4, CABIN_AT.z + 4.4, cabin.group.position.y + 5.5);
 
   return {
+    tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
     yardLight, windthrows, wildlife, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
     places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
