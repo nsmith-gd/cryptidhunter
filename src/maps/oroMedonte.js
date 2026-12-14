@@ -10,7 +10,8 @@ import { distToPolyline } from './forest.js';
 import { scrambleRock, markClimbFace } from './scrambleRocks.js';
 import { topFaces } from '../art/forestKit.js';
 import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';   // #366
-import { oroTerrainMaterial, setSplat, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
+import { oroTerrainMaterial, setSplat, setSplatMix, rockShare, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
+import { SHIELD } from '../art/oroTerrainTex.js';   // #401
 import { pathDirtTexture } from '../art/oroTerrainTex.js';   // #372
 import { tentTexture, benchTexture, pyramidGeometry } from '../art/oroCampTex.js';   // #374
 import { oroWoodEndTexture } from '../art/oroTreeTex.js';
@@ -452,8 +453,8 @@ export function buildOroMedonteMap(scene) {
   // hollow (ground lying below its surroundings). x and y are filled once the trees stand (below).
   const bankW = new Float32Array(pos.count);   // #400 the creek banks (sod, moss mats, no rock poking through)
   const feat = new Float32Array(pos.count * 3), cellM = (H * 2) / seg, vAt = new Int32Array((seg + 1) * (seg + 1)).fill(-1);
-  const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4), silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
-  const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5), faceRock = [ramp('rock', 2), ramp('rock', 3), ramp('rock', 4)];
+  const wetBank = ramp('dirt', 3), gravel = SHIELD[4], silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
+  const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = SHIELD[3], sand = ramp('dirt', 5), faceRock = [SHIELD[2], SHIELD[3], SHIELD[4]];   // #401 warm Shield granite, not blue-grey
   const litter = [ramp('litter', 2), ramp('litter', 3), ramp('dirt', 3), ramp('moss', 2)];   // #350 red-brown leaf litter, soil and moss under the woods
   // #362 each material's reference colour: a vertex's tint is its colour over this (1 where the rules give the plain colour)
   const SPLAT_REF = [litter[0], grass[1], rock, wetBank, sand, dirt].map((h) => new THREE.Color(h));
@@ -484,13 +485,21 @@ export function buildOroMedonteMap(scene) {
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || ORO_CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
-    // #359 steep faces (the ledges) in bands of darker and lighter rock, with moss on the gentler bits, not one flat grey
-    const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : slope > ORO_ROCK_SLOPE && (i * 7919) % 5 === 0 ? ramp('moss', 2) : rock;
-    c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : creekBank ? ((i * 7919) % 3 === 0 ? ramp('moss', 2) : grass[(Math.floor(x / 3) + Math.floor(z / 4) + i) % 3]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
-      : meadow ? grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3] : litter[(Math.floor(x / 5) * 3 + Math.floor(z / 7) + i) % 4]);
-    const k = bed === 'silt' ? SPLAT.mud : bed === 'gravel' ? SPLAT.granite : wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : creekBank ? SPLAT.sod : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
-      : meadow ? SPLAT.sod : SPLAT.litter;
-    setSplat(splatA, splatB, i, k);
+    // #359 steep faces (the ledges) in bands of darker and lighter rock
+    // #401 no hard switch at ORO_ROCK_SLOPE and no per-vertex picks: bare rock only on real faces, the bank, scree and the
+    // rock mask; moderate slopes keep their litter or sod and break into rock across a soft band (rockShare)
+    const faceRockHere = slope > 0.9 || bankFace || scree || mask.at(x, z) === 1;
+    const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : rock;
+    const kBase = meadow ? SPLAT.sod : SPLAT.litter;
+    const baseCol = meadow ? grass[1] : litter[0];   // #401 the plain colour of the base texture (a neutral tint)
+    const special = bed || wet || atLake || atCreek || tread || creekBank;
+    c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : creekBank ? grass[1] : faceRockHere ? strata
+      : baseCol);
+    const k = bed === 'silt' ? SPLAT.mud : bed === 'gravel' ? SPLAT.granite : wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : creekBank ? SPLAT.sod : faceRockHere ? SPLAT.granite
+      : kBase;
+    const rw = special || faceRockHere ? 0 : rockShare(slope);
+    if (rw > 0) setSplatMix(splatA, splatB, i, kBase, SPLAT.granite, rw);
+    else setSplat(splatA, splatB, i, k);
     const ref = SPLAT_REF[k];
     col.set([c.r / ref.r, c.g / ref.g, c.b / ref.b], i * 3);
   }
@@ -532,7 +541,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   ivec2 q = ivec2(mod(floor(vRunW * 32.0), 4.0)); float th = (B[q.x + q.y * 4] + 0.5) / 16.0;
   float centre = 1.0 - smoothstep(0.15, 1.0, abs(vAcross));                       // thins out to its edges
   float run = smoothstep(0.32, 0.6, runNoise(vRunW / 5.0 + 13.0));               // stretches and gaps
-  if (th > centre * run * 0.8) discard;
+  if (th > centre * run * 0.6) discard;   // #401 fainter (was 0.8): an animal run you notice, not a drawn line
 }`);
     };
   } else gameRibbon.material.color.set(ramp('dirt', 4));

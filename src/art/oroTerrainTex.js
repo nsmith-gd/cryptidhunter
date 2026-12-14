@@ -23,6 +23,11 @@ export const SAND = ['#4a3a30', '#706254', '#968670', '#b4a488', '#ccbea0', '#e0
 export const TREAD = ['#2a2220', '#3a2e26', '#4e4234', '#5e5040', '#6c5e4c', '#8a7c68'];   // #384 grey-brown (was #54422e..#76604a, too yellow in frame)   // #372 packed umber dirt, toned down (was reading #a07046 in frame)
 // #372 the meadow's worn game path: a dirt ramp from umber #3a2a1a to #8a6a48 (in frame), desaturated, not orange
 export const PATH_DIRT = ['#2e2218', '#3a2a1a', '#4c3a28', '#5e4a34', '#6e5a40', '#8a7458'];
+// #401 Calm Shield granite: warm pink-grey, violet-brown in shadow, rosy-beige in the light. No blue, no red, no cold grey
+// (the Saguenay GRANITE ramp it replaced read as blue-lavender blotches on the Oro hillsides). Lichen is muted olive and
+// warm grey, a step off the stone, not lavender.
+export const SHIELD = ['#241e22', '#362e30', '#4a4040', '#605654', '#786c68', '#90847e', '#a89e96'];   // greyer: the in-game grade pushed the first pass toward brick
+export const SHIELD_LICHEN = ['#6e6a50', '#857a6a'];
 
 const S = TERRAIN_TEX.size;
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
@@ -88,16 +93,18 @@ export function terrainSodTexture() {
   }, { seed: 3622 });
 }
 
-export function terrainGraniteTexture() {
-  return pixelTexture('oroGranite', S, S, (g, px, r) => {
-    bandField(px, GRANITE, [2, 3, 3, 4], 2.1, 0.8);
-    for (let i = 0; i < 380; i++) px(Math.floor(r() * S), Math.floor(r() * S), r() < 0.55 ? GRANITE[1] : GRANITE[5]);   // grain
-    for (let i = 0; i < 40; i++) px(Math.floor(r() * S), Math.floor(r() * S), '#c8a888');   // feldspar glints, warm
+/** #401 crack: false paints the same stone without the joint crack, for rock showing through thin soil on open ground
+ *  (cracks only show on real rock faces, not as squiggles across the hillsides). */
+export function terrainGraniteTexture({ crack = true } = {}) {
+  return pixelTexture(crack ? 'oroGranite' : 'oroGraniteNoCrack', S, S, (g, px, r) => {
+    bandField(px, SHIELD, [2, 3, 3, 4], 2.1, 0.8);
+    for (let i = 0; i < 380; i++) px(Math.floor(r() * S), Math.floor(r() * S), r() < 0.55 ? SHIELD[2] : SHIELD[5]);   // grain
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * S), Math.floor(r() * S), SHIELD[6]);   // feldspar glints, warm
     let x = 10 + Math.floor(r() * 40), y = 0;                // a joint crack, top to bottom: the focal detail
-    for (; y < S; y++) { px(x, y, GRANITE[0]); px(x + 1, y, GRANITE[5]); if (r() < 0.3) x += r() < 0.5 ? -1 : 1; }
-    patches(px, r, 6, GRANITE[2], 2, 5);                     // weathered patches
+    for (; y < S; y++) { if (crack) { px(x, y, SHIELD[1]); px(x + 1, y, SHIELD[5]); } if (r() < 0.3) x += r() < 0.5 ? -1 : 1; }
+    patches(px, r, 6, SHIELD[2], 2, 5);                     // weathered patches
     for (let i = 0; i < 5; i++) {                            // lichen rosettes
-      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), col = i % 2 ? '#8a8a40' : '#b0a8e0';
+      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), col = SHIELD_LICHEN[i % 2];   // #401 muted, low contrast (was olive and lavender)
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) px(cx + dx, cy + dy, col);
     }
   }, { seed: 3623 });
@@ -142,17 +149,18 @@ export function terrainTreadTexture() {
   return pixelTexture('oroTread', S, S, (g, px, r) => {
     bandField(px, TREAD, [2, 3, 3, 4], 4.1, 0.8);
     patches(px, r, 18, TREAD[2], 2, 6);                      // scuffed, packed patches
-    for (let i = 0; i < 6; i++) {                            // boot-worn ruts along the trail (the v axis)
-      const x = Math.floor(r() * S), y0 = Math.floor(r() * S), n = 6 + Math.floor(r() * 10);
-      for (let k = 0; k < n; k++) { px(x, y0 + k, TREAD[1]); px(x + 1, y0 + k, TREAD[3]); }
-    }
+    // #401 no boot-rut lines: the tile is world-projected, so they ran north-south whichever way the trail went and read
+    // as stray squiggles; scuffs (above) carry the wear
     for (let i = 0; i < 18; i++) {                           // small stones in the tread
       const x = Math.floor(r() * S), y = Math.floor(r() * S);
       px(x, y, GRANITE[5]); px(x + 1, y, GRANITE[4]); px(x, y + 1, TREAD[0]); px(x + 1, y + 1, TREAD[0]);
     }
     for (let i = 0; i < 70; i++) px(Math.floor(r() * S), Math.floor(r() * S), TREAD[5]);   // dry dust grains
-    let x = Math.floor(r() * S), y = Math.floor(r() * S);   // a root crossing, the focal detail
-    for (let k = 0; k < 14; k++) { px(x, y, '#3a2814'); px(x, y - 1, '#a07a48'); x++; if (r() < 0.35) y += r() < 0.5 ? 1 : -1; }
+    // #401 no root squiggle in the tile either (it repeated every 2 m at one angle); the trail shader lays roots across
+    // the trail. The focal detail is a flat pale stone instead.
+    const fx = Math.floor(r() * S), fy = Math.floor(r() * S);
+    for (const [dx, dy] of [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]]) px(fx + dx, fy + dy, dy ? TREAD[3] : TREAD[5]);
+    px(fx, fy + 2, TREAD[0]); px(fx + 1, fy + 2, TREAD[0]); px(fx + 2, fy + 2, TREAD[0]);
   }, { seed: 3626 });
 }
 
@@ -223,7 +231,7 @@ export const TERRAIN_NAMES = ['litter', 'sod', 'granite', 'mud', 'sand', 'tread'
 export function terrainTextures() {
   return [terrainLitterTexture(), terrainSodTexture(), terrainGraniteTexture(), terrainMudTexture(), terrainSandTexture(), terrainTreadTexture()];
 }
-/** #384 the feature textures: 6 needles, 7 moss, 8 roots. */
+/** #384 the feature textures: 6 needles, 7 moss, 8 roots; #401 9 granite without its joint crack (thin-soil rock). */
 export function terrainFeatureTextures() {
-  return [terrainNeedlesTexture(), terrainMossTexture(), terrainRootsTexture()];
+  return [terrainNeedlesTexture(), terrainMossTexture(), terrainRootsTexture(), terrainGraniteTexture({ crack: false })];
 }

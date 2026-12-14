@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pixelTexture, pixelMaterial, rng } from './pixelTex.js';
-import { GRANITE } from './saguenayTex.js';
+// #401 the Oro cliffs, ledges and boulders in warm pink-grey Shield granite (was the Saguenay's blue-lavender ramp)
+import { SHIELD as GRANITE } from './oroTerrainTex.js';
 import { topFaces } from './forestKit.js';
 
 // #366 Granite face kit: the Oro-Medonte cliff bands as stepped Canadian Shield granite instead of grey boxes.
