@@ -426,7 +426,8 @@ const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration
   inWater: () => (survival.thermo.inWater ?? 'dry') !== 'dry' || !!map.waterAt?.(player.position.x, player.position.z),
   onRock: (x, z) => map.groundKind?.(x, z) === 'rock',
   sprain: (what, advice) => terrainInjury?.sprain(what, advice), canSprain: () => !!terrainInjury && terrainInjury.cooldown <= 0,
-  notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start });
+  notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start,
+  carAt: () => HUNT.exit });   // #417 near the parked car (or van) exhaustion never stops you reaching it
 exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
 survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the upset stomach runs on the trip clock
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
@@ -695,6 +696,7 @@ levelFlow.setDebug(clueTrails.debug);
 
 // Camera: hold right mouse to raise it, left-click to snap. A shot is a HIT if a cryptid is
 // inside the viewfinder's frustum and not completely blocked.
+let tiredHidden = null;   // #417 the share of the tired camera sway the screen doesn't show (the photo adds it back)
 const photo = new PhotoCamera({
   canvas: renderer.domElement,              // album thumbnails come from the rendered view
   camera, scene, input,
@@ -713,8 +715,10 @@ const photo = new PhotoCamera({
     ] : []),
   ],
   onPhoto: (r) => { if (r.subject === 'Mothman') mothman.onPhotographed(); hunt.onPhoto(r); },
-  getShake: () => fear.swaySpeed + (dread?.effects.photoShake ?? 0),   // dread (#132): shaking hands blur photos
-  getAimOffset: () => fear.hiddenSway,      // evidence sees the full hand shake whatever the screen shows (#77)
+  getShake: () => fear.swaySpeed + (dread?.effects.photoShake ?? 0) + (exhaustion?.photoShake ?? 0),   // dread (#132): shaking hands blur photos; #417 so do tired ones
+  // evidence sees the full hand shake whatever the screen shows (#77): fear's and #417 the tired sway's hidden share
+  getAimOffset: () => { const a = fear.hiddenSway, b = tiredHidden; return a || b ? { yaw: (a?.yaw ?? 0) + (b?.yaw ?? 0), pitch: (a?.pitch ?? 0) + (b?.pitch ?? 0) } : null; },
+  getTired: () => ({ spent: !!exhaustion?.spent, tilt: EXHAUST.spentTiltDeg }),   // #417 a spent photo comes out blurred and tilted
   // What each evidence record needs (#85): attempt, field clock, the map's ambient light, goggles on.
   evidenceContext: () => ({ attemptId: expedition?.attemptId ?? null, time: hunt.elapsed, ambient: map.environment?.lightLevel ?? 0.05,
     nightVision: !!nightVision?.on, committed: hunt.stage === 'search' || hunt.stage === 'extract' }),
@@ -1207,6 +1211,8 @@ function simulateOnce(dt, extra = false) {
   dread.update(dt, { active: hunt.stage === 'search' || hunt.stage === 'extract' });
   if (!vr?.presenting) fear.applySway(dt);    // after the player sets the view (never in VR: no forced camera motion)
   photo.update(dt);
+  // #417 tired hands: the raised camera sways from fatigue 85 (the comfort share as fear's, none in VR)
+  tiredHidden = exhaustion.applySway(dt, vr?.presenting ? null : camera, photo.raise, vr?.presenting ? 0 : (fear.screenSway ?? 1));
   flashlight.update(dt);
   batteries.update(dt);
   bait.update(dt);
