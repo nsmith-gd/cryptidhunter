@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
-import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY } from '../art/oroTreeKit.js';
+import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './oroRocks.js';
 import { roundGraniteGeometry } from '../art/oroRockKit.js';   // #391
@@ -21,7 +21,7 @@ import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { ORO_TOWER, ORO_CABIN, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
-import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater } from './oroWater.js';   // #365
+import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater, setLakeSky } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
 // G03 gym space; #129). A short daylight trip from the parked car into rolling hardwood-and-pine
@@ -1424,6 +1424,13 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     hydration: { start: 70, drainMul: 1.3, sprintMul: 4, climbMul: 2.2 },
     packWater: 1,                 // litres packed by default (the loadout picker can still change it)
     daylight: true,
+    eveningU,                     // #415 the clock -> the evening grade
+    // #415 each frame from the daylight cycle: the lake shows the evening sky; the crowns' shade floor follows the ambient
+    onGrade: (d, horizon) => {
+      setLakeSky(horizon, d.skyReflect ?? 0);
+      const day = DAY_HEMI, h = d.hemi, k = 0.32 * Math.min(1, h.intensity / day.i);
+      CROWN_FLOOR.value.setRGB(k * Math.min(1.4, h.color.r / day.c.r), k * Math.min(1.4, h.color.g / day.c.g), k * Math.min(1.4, h.color.b / day.c.b));
+    },
     level: 2,
     playerStart: { x: L.car.x + 3, z: L.car.z - 6, yaw: 0 },
     exit: { x: L.car.x - 5, z: L.car.z, name: 'the car at the trailhead' },
@@ -1438,7 +1445,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     leadSigns: { cryptid: 'gouger', trail: ORO_TRAILS[0], gamePaths: ORO_GAME, tail: [120, 150], outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
-    environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), colorGrade: true } },
+    environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), keys: eveningKeys(), colorGrade: true } },
   };
 }
 
@@ -1466,6 +1473,42 @@ export function duskGrade() {
     ambientSky: 0x5a4a98, ambientGround: 0x2a2030, ambientIntensity: 0.8,
     fogColor: 0x5a4070, fogDensity: 0.014, skyHorizon: 0xd08a50, skyZenith: 0x2a2a70, moonGlow: 0xc89a60,
   };
+}
+// #415 The evening, keyed to the clock (eveningU: 6 PM golden hour, 7 PM sunset light, 7:40 PM last light, full night
+// by 8:25 PM). Golden hour first: a low warm sun rakes through the trunks and the open ground
+// glows while the ambient cools; at sunset the sun reddens and the shade under the canopy and on the cliff faces
+// goes violet-blue first; at 7:40 the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
+// then night (the bible's ultramarine). Nothing is flat grey: the fog follows the sky's colour at every stop.
+// #415 (after #421 moved the trip to 5:30-9:40 PM) the grade is keyed to the clock itself: u = 0 at 3:30 PM (the look
+// spots' day), 0.7 at 6:00 PM, 1 at 7:40 PM (last light), 2 at 8:25 PM (full night). Pure.
+export function eveningU(mins) {
+  const a = 15 * 60 + 30, g = 18 * 60, l = 19 * 60 + 40;
+  if (mins < g) return 0.7 * Math.max(0, (mins - a) / (g - a));
+  if (mins < l) return 0.7 + 0.3 * (mins - g) / (l - g);
+  return 1 + Math.min(1.5, (mins - l) / 45);
+}
+const clockU = (h, m) => eveningU(h * 60 + m);
+const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
+export function eveningKeys() {
+  const day = dayGrade();
+  return [
+    [0, day],
+    [clockU(16, 45), { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
+    // 6:00 PM golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
+    [clockU(18, 0), { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
+      ambientSky: 0x9a88b8, ambientGround: 0x6a4a70, ambientIntensity: 3.2,
+      fogColor: 0xd0a080, fogDensity: 0.0105, skyHorizon: 0xf0c080, skyZenith: 0x5a78c0, moonGlow: 0xffb050, skyBand: 0x302010, skyReflect: 0.3 }],
+    // 7:00 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
+    [clockU(19, 0), { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
+      ambientSky: 0x6a5ab0, ambientGround: 0x3a2a60, ambientIntensity: 2.3,
+      fogColor: 0xa07088, fogDensity: 0.014, skyHorizon: 0xe8906a, skyZenith: 0x2f3c92, moonGlow: 0xf08848, skyBand: 0x603020, skyReflect: 0.5 }],
+    // 7:40 PM last light: the sun under the ridge (a faint red kiss on the high ground), the sky's ember band and pink,
+    // the woods ultramarine
+    [1, { moonColor: 0xe06048, moonIntensity: 0.9, moonDir: [-0.86, 0.06, -0.48],
+      ambientSky: 0x4a3c98, ambientGround: 0x1c1c50, ambientIntensity: 1.5,
+      fogColor: 0x3c3270, fogDensity: 0.019, skyHorizon: 0xc06a88, skyZenith: 0x16206a, moonGlow: 0xe07050, skyBand: 0x5a2418, skyReflect: 0.7 }],
+    [2, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.3 }],
+  ];
 }
 /** Night, in bible hex (the sky dome shows these exactly). */
 export function nightGrade() {

@@ -187,6 +187,9 @@ export function carveCreek(x, z, h) {
 // --- water surfaces --------------------------------------------------------------------------------
 const uni = { uTime: { value: 0 } };
 export function tickWater(t) { uni.uTime.value = t; }
+// #415 The sky the lake reflects: its horizon colour times how much shows (low by day, most at last light).
+const skyUni = { uSky: { value: new THREE.Color(0, 0, 0) } };
+export function setLakeSky(color, k) { skyUni.uSky.value.copy(color).multiplyScalar(k); }
 
 const col = (k) => new THREE.Color(k);
 // Day colours (palette ramps): the lake goes from warm sandy shallows through olive-grey (ex5's still water) to a deep
@@ -241,8 +244,8 @@ export function buildLakeMesh(groundAt) {
   const half = Math.ceil(maxR + 8), tex = depthTexture(groundAt, LAKE.x, LAKE.z, half);
   const mat = waterMaterial('lake', {
     uniforms: { uDepth: { value: tex }, uBox: { value: new THREE.Vector3(LAKE.x - half, LAKE.z - half, half * 2) }, uCols: { value: LAKE_COLS },
-      uFoam: { value: col('#e0dcd0') }, uLine: { value: col('#b8bca8') } },
-    fHead: `uniform sampler2D uDepth; uniform vec3 uBox; uniform vec3 uCols[6]; uniform vec3 uFoam; uniform vec3 uLine;
+      uFoam: { value: col('#e0dcd0') }, uLine: { value: col('#b8bca8') }, ...skyUni },
+    fHead: `uniform sampler2D uDepth; uniform vec3 uBox; uniform vec3 uCols[6]; uniform vec3 uFoam; uniform vec3 uLine; uniform vec3 uSky;
       float lakeDepth(vec2 p) { return texture2D(uDepth, (p - uBox.xy) / uBox.z).r; }`,
     fColor: `
       float dep = lakeDepth(vWPos.xz);
@@ -267,6 +270,12 @@ export function buildLakeMesh(groundAt) {
       float w1 = sin(rp.x * 1.3 + rp.y * 0.7 + uTime * 1.1), w2 = sin(rp.x * -0.6 + rp.y * 1.7 - uTime * 0.8);
       vec3 rn = normalize(vec3(0.07 * w1 + 0.05 * w2, 1.0, 0.05 * w1 - 0.07 * w2));
       normal = normalize((viewMatrix * vec4(rn, 0.0)).xyz);`,
+    // #415 the last of the sky on the open water: more at a grazing angle, in two hard steps (no soft sheen)
+    fEmissive: `
+      if (gl_FrontFacing) {
+        float fr = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
+        totalEmissiveRadiance += uSky * (fr > 0.82 ? 1.0 : fr > 0.6 ? 0.7 : 0.45);
+      }`,
   });
   const geo = new THREE.CircleGeometry(maxR + 4, 96).rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(geo, mat);

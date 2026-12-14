@@ -72,16 +72,20 @@ export class NightLighting {
           zenith: { value: new THREE.Color(c.skyZenith) },
           glow: { value: new THREE.Color(c.moonGlow) },
           moonDir: { value: this.moonDir },
+          band: { value: new THREE.Color(c.skyBand ?? 0x000000) },   // #415 the dusk ember band at the horizon (black: none)
         },
         vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `
-          uniform vec3 horizon, zenith, glow, moonDir; varying vec3 vDir;
+          uniform vec3 horizon, zenith, glow, moonDir, band; varying vec3 vDir;
           void main() {
             float h = max(vDir.y, 0.0);
             vec3 col = mix(horizon, zenith, pow(h, 0.45));
             float m = max(dot(vDir, moonDir), 0.0);
             col += glow * (pow(m, 6.0) * 0.55 + pow(m, 60.0) * 0.6);   // haze glow around the moon
             col += vec3(0.85, 0.9, 1.0) * smoothstep(0.99955, 0.9997, m); // the moon disc
+            // #415 a thin ember band along the horizon, strongest under the sun (the dither bands it)
+            vec2 az = normalize(vDir.xz + 1e-5), saz = normalize(moonDir.xz + 1e-5);
+            col += band * (1.0 - smoothstep(0.0, 0.08, h)) * (0.25 + 0.75 * pow(max(dot(az, saz), 0.0), 2.0));
             gl_FragColor = vec4(col, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
