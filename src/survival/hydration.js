@@ -4,7 +4,8 @@
 // (A07). Same bands as nutrition: >50 comfortable, 25-50 strained, <25 impaired.
 //
 //   Drain    slow at rest, faster when you sprint or are warm; a full reserve lasts ~25 min.
-//   Drink    Q (#406: always, wherever you are): a few big swallows (0.25 L) from a bottle first, then the canteen;
+//   Drink    Q (#406: always, wherever you are): a few big swallows (0.25 L) from a bottle first, then the canteen (#417: the
+//            last drops of either count too, and the message says what's left in every container);
 //            it absorbs over a few seconds, it is not an instant refill. Q never takes from a stream.
 //   Fill     #406 E looking at stream or lake water within ~2 m (crouched, or standing in it), with a canteen that
 //            isn't full: it fills with untreated water. If you carry tablets, one goes in and the water is safe after
@@ -139,17 +140,35 @@ export class Hydration {
   get sickWave() { return this.ill ? 0.5 - 0.5 * Math.cos((this.time * 2 * Math.PI) / HYDRATION.illness.wave) : 0; }
 
   drink() {
-    const b = this.bottles?.get() ?? 0;
-    let src = null;
-    if (b >= HYDRATION.sip - 1e-6) { this.bottles.set(+(b - HYDRATION.sip).toFixed(2)); src = 'bottle'; }
-    else if (this.canteen.litres >= HYDRATION.sip - 1e-6) { this.canteen.litres = +(this.canteen.litres - HYDRATION.sip).toFixed(2); src = 'canteen'; }
-    if (!src) return { ok: false, text: OUT_OF_WATER };
-    const gain = HYDRATION.sip * HYDRATION.perLitre;
+    // #417 a swallow comes out of whatever holds water: the bottle first, then the canteen, and the last few drops
+    // (under a full 0.25 L swallow) still count, so Q never says "out of water" while you carry any.
+    const b = this.bottles?.get() ?? 0, c = this.canteen.litres;
+    if (b + c < 0.005) return { ok: false, text: OUT_OF_WATER };
+    const fromB = Math.min(b, HYDRATION.sip), fromC = Math.min(c, HYDRATION.sip - fromB);
+    if (fromB > 0) this.bottles.set(Math.max(0, +(b - fromB).toFixed(2)));
+    if (fromC > 0) this.canteen.litres = Math.max(0, +(c - fromC).toFixed(2));
+    const src = fromB >= 0.005 && fromC >= 0.005 ? 'bottle and canteen' : fromB >= 0.005 ? 'bottle' : 'canteen';
+    const gain = (fromB + fromC) * HYDRATION.perLitre;
     this.absorbing.push({ left: gain, rate: gain / HYDRATION.absorbTime });
-    const unsafe = src === 'canteen' && !this.canteen.safe;
+    const unsafe = fromC >= 0.005 && !this.canteen.safe;
     if (unsafe && !this.illness && this.rand() < HYDRATION.illness.chance) this.catchIllness();
-    this.log.push({ t: +this.time.toFixed(1), what: 'drink', src, unsafe });
-    return { ok: true, src, unsafe, text: `Drank from the ${src}${unsafe ? ' (untreated water…)' : ''}` };
+    this.log.push({ t: +this.time.toFixed(1), what: 'drink', src, unsafe, litres: +(fromB + fromC).toFixed(2) });
+    return { ok: true, src, unsafe, text: `Drank from the ${src}${unsafe ? ' (untreated water…)' : ''}. ${this.waterSummary()}` };
+  }
+
+  /**
+   * #417 What you carry, every container: 'Canteen empty, 1.0 L left in bottle', '0.5 L in bottle, canteen 1.0 L (treated)',
+   * 'Bottle empty, canteen 0.75 L (untreated)', 'Out of water'. Litres to the nearest 0.05 (1.0 L, 0.75 L).
+   */
+  waterSummary() {
+    const L = (v) => { const n = Math.max(0.05, Math.round(v * 20)) / 20; return `${n.toFixed(Math.round(n * 20) % 2 ? 2 : 1)} L`; };
+    const b = this.bottles?.get() ?? 0, c = this.canteen.litres, cs = this.canteenState;
+    const hasB = b >= 0.005, hasC = cs !== 'none' && cs !== 'empty';
+    if (!hasB && !hasC) return 'Out of water';
+    const can = cs === 'treating' ? `canteen ${L(c)} (treating, ${Math.ceil(this.canteen.purifyLeft)} s)` : `canteen ${L(c)} (${cs})`;
+    if (hasB && !hasC) return cs === 'none' ? `${L(b)} left in bottle` : `Canteen empty, ${L(b)} left in bottle`;
+    if (!hasB) return `Bottle empty, ${can}`;
+    return `${L(b)} in bottle, ${can}`;
   }
 
   /** Drink from a source you don't carry (a tap, a spring, #167): `litres` absorbed like a swallow. */
@@ -218,7 +237,7 @@ export class Hydration {
   warnings() {
     if (!this.enabled) return [];
     const w = [];
-    const fix = this.drinkable >= HYDRATION.sip ? ' Drink (Q)' : ' Crouch at the stream and hold Q, or fill the canteen (E)';
+    const fix = this.drinkable >= 0.005 ? ' Drink (Q)' : ' Crouch at the stream and hold Q, or fill the canteen (E)';
     if (this.value <= 25) w.push({ id: 'thirst', level: 2, text: `Dehydrated: stamina recovers much slower.${fix}` });
     else if (this.value <= 50) w.push({ id: 'thirst', level: 1, text: `Thirsty: stamina recovers slower.${fix}` });
     if (this.ill) w.push({ id: 'illness', level: 2, text: `Upset stomach (untreated water): thirsty twice as fast, stamina capped at ${Math.round(HYDRATION.illness.staminaCap * 100)}%, cramps (${Math.ceil(this.illness.left * this.minutesPerSecond)} min)` });

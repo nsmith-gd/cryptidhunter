@@ -128,7 +128,7 @@ export class LevelFlow {
     c.enterRoam?.('bedded down');
     // #398 The fast-forward ran at prerollSpeed; it really crept along at ~1/TRACKER.scale of that, so each sign it left
     // on the walk is that much older in the story (its `head`): the reads and the look go by that age.
-    if (this.leadPlan) { if (trail) trail.storyTime = true; for (const k of clues.clues) if (k.id >= firstId) k.head = k.age * (TRACKER.scale - 1); }
+    if (this.leadPlan) { if (trail) trail.storyTime = true; for (const k of clues.clues) if (k.id >= firstId) k.head = k.age * (TRACKER.scale - 1) + (profile.nocturnal?.oldHead ?? 0); }   // #421 a nocturnal one walked in last night
     this.preroll = { from: waypoints[0], to: { x: c.agent.x, z: c.agent.z }, metres: Math.round(metres), seconds: Math.round(t), clues: clues.clues.length - before, unstuck: stuck };
     return c;
   }

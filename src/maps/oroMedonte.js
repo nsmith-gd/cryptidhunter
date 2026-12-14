@@ -45,7 +45,9 @@ export const ORO = {
   hillHeight: 20,          // #346 16 -> 20 (the ridges are twice as wide, so their slopes stay walkable)
   lake: { x: 240, z: -20, r: 60, level: -1.2 },
   flatAround: [],          // filled below: spots kept level for props
-  dusk: { startMin: 14 * 60 + 30, endMin: 19 * 60 + 40, seconds: 20 * 60, label: 'dusk' },   // 2:30 PM -> 7:40 PM
+  // #421 late afternoon into dark: 5:30 PM -> 9:40 PM over 20 real minutes. The sun sets at 8:50 PM; from about 8:30
+  // the light fails (the Gouger wakes, fear can rise, the torch matters) and by 9:40 it is night.
+  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 20 * 60 + 50 },
 };
 
 const L = {   // #346 every place twice as far from the middle as before
@@ -1315,7 +1317,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     rocks: { mask, openings: rocks.openings, steps: rocks.steps, stats: rocks.stats }, overlook: rocks.overlook,   // #350
     keepClear: (x, z) => clear(x, z),
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
-    clock: ORO.dusk,              // daylight to dusk: be back at the car by 7:40 PM
+    clock: ORO.dusk,              // #421 late afternoon into dark: be back at the car by 9:40 PM
     // #395 thirst bites inside the 2:30-7:40 day: you set off a little dry with one litre packed, and the hills and
     // sprints dry you out; the creek and lake are there to drink from (cupped hands: untreated).
     hydration: { start: 70, drainMul: 1.3, sprintMul: 4, climbMul: 2.2 },

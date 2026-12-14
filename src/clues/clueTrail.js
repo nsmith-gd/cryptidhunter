@@ -49,7 +49,7 @@ export class ClueTrail {
   get life() { return this.spec.life; }
 
   /** #378 Sign rate: 1 = the spacing in the specs, 0.5 = half as many signs (every gap twice as long). */
-  get rate() { return Math.max(0.05, this.spec.signRate ?? 1); }
+  get rate() { return Math.max(0.05, (this.spec.signRate ?? 1) * (this.cryptid.lyingUp ? this.cryptid.profile.nocturnal.daySignRate : 1)); }   // #421 sparse by day
   /** #378 metres of route between the last two signs (null until two are down). */
   get lastGap() { return this.gaps.at(-1) ?? null; }
 
