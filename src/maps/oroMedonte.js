@@ -11,6 +11,7 @@ import { scrambleRock, markClimbFace } from './scrambleRocks.js';
 import { topFaces } from '../art/forestKit.js';
 import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';   // #366
 import { oroTerrainMaterial, setSplat, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
+import { SHIELD } from '../art/oroTerrainTex.js';   // #401
 import { pathDirtTexture } from '../art/oroTerrainTex.js';   // #372
 import { tentTexture, benchTexture, pyramidGeometry } from '../art/oroCampTex.js';   // #374
 import { oroWoodEndTexture } from '../art/oroTreeTex.js';
@@ -442,8 +443,8 @@ export function buildOroMedonteMap(scene) {
   // hollow (ground lying below its surroundings). x and y are filled once the trees stand (below).
   const bankW = new Float32Array(pos.count);   // #400 the creek banks (sod, moss mats, no rock poking through)
   const feat = new Float32Array(pos.count * 3), cellM = (H * 2) / seg, vAt = new Int32Array((seg + 1) * (seg + 1)).fill(-1);
-  const wetBank = ramp('dirt', 3), gravel = ramp('rock', 4), silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
-  const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = ramp('rock', 3), sand = ramp('dirt', 5), faceRock = [ramp('rock', 2), ramp('rock', 3), ramp('rock', 4)];
+  const wetBank = ramp('dirt', 3), gravel = SHIELD[4], silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
+  const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = SHIELD[3], sand = ramp('dirt', 5), faceRock = [SHIELD[2], SHIELD[3], SHIELD[4]];   // #401 warm Shield granite, not blue-grey
   const litter = [ramp('litter', 2), ramp('litter', 3), ramp('dirt', 3), ramp('moss', 2)];   // #350 red-brown leaf litter, soil and moss under the woods
   // #362 each material's reference colour: a vertex's tint is its colour over this (1 where the rules give the plain colour)
   const SPLAT_REF = [litter[0], grass[1], rock, wetBank, sand, dirt].map((h) => new THREE.Color(h));

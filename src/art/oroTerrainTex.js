@@ -23,6 +23,11 @@ export const SAND = ['#4a3a30', '#706254', '#968670', '#b4a488', '#ccbea0', '#e0
 export const TREAD = ['#2a2220', '#3a2e26', '#4e4234', '#5e5040', '#6c5e4c', '#8a7c68'];   // #384 grey-brown (was #54422e..#76604a, too yellow in frame)   // #372 packed umber dirt, toned down (was reading #a07046 in frame)
 // #372 the meadow's worn game path: a dirt ramp from umber #3a2a1a to #8a6a48 (in frame), desaturated, not orange
 export const PATH_DIRT = ['#2e2218', '#3a2a1a', '#4c3a28', '#5e4a34', '#6e5a40', '#8a7458'];
+// #401 Calm Shield granite: warm pink-grey, violet-brown in shadow, rosy-beige in the light. No blue, no red, no cold grey
+// (the Saguenay GRANITE ramp it replaced read as blue-lavender blotches on the Oro hillsides). Lichen is muted olive and
+// warm grey, a step off the stone, not lavender.
+export const SHIELD = ['#241c22', '#382a30', '#4e3c40', '#665250', '#7e6862', '#988078', '#b09a90'];
+export const SHIELD_LICHEN = ['#6e6a50', '#857a6a'];
 
 const S = TERRAIN_TEX.size;
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
@@ -90,14 +95,14 @@ export function terrainSodTexture() {
 
 export function terrainGraniteTexture() {
   return pixelTexture('oroGranite', S, S, (g, px, r) => {
-    bandField(px, GRANITE, [2, 3, 3, 4], 2.1, 0.8);
-    for (let i = 0; i < 380; i++) px(Math.floor(r() * S), Math.floor(r() * S), r() < 0.55 ? GRANITE[1] : GRANITE[5]);   // grain
-    for (let i = 0; i < 40; i++) px(Math.floor(r() * S), Math.floor(r() * S), '#c8a888');   // feldspar glints, warm
+    bandField(px, SHIELD, [2, 3, 3, 4], 2.1, 0.8);
+    for (let i = 0; i < 380; i++) px(Math.floor(r() * S), Math.floor(r() * S), r() < 0.55 ? SHIELD[2] : SHIELD[5]);   // grain
+    for (let i = 0; i < 40; i++) px(Math.floor(r() * S), Math.floor(r() * S), SHIELD[6]);   // feldspar glints, warm
     let x = 10 + Math.floor(r() * 40), y = 0;                // a joint crack, top to bottom: the focal detail
-    for (; y < S; y++) { px(x, y, GRANITE[0]); px(x + 1, y, GRANITE[5]); if (r() < 0.3) x += r() < 0.5 ? -1 : 1; }
-    patches(px, r, 6, GRANITE[2], 2, 5);                     // weathered patches
+    for (; y < S; y++) { px(x, y, SHIELD[1]); px(x + 1, y, SHIELD[5]); if (r() < 0.3) x += r() < 0.5 ? -1 : 1; }
+    patches(px, r, 6, SHIELD[2], 2, 5);                     // weathered patches
     for (let i = 0; i < 5; i++) {                            // lichen rosettes
-      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), col = i % 2 ? '#8a8a40' : '#b0a8e0';
+      const cx = Math.floor(r() * S), cy = Math.floor(r() * S), col = SHIELD_LICHEN[i % 2];   // #401 muted, low contrast (was olive and lavender)
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) px(cx + dx, cy + dy, col);
     }
   }, { seed: 3623 });
