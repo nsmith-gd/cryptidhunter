@@ -16,6 +16,29 @@ export const PHOTO = {
   lookBlur: 6,         // turning the view this many deg/s blurs a photo as much as 1 deg/s of fear shake       // seconds between shots (shutter + wind-on)
 };
 
+// #417 A photo taken spent (fatigue 100): a share off its grade, and the frame comes out smeared and crooked.
+export const TIRED_PHOTO = { scoreMul: 0.6, blurPx: 0.8, problem: 'Blurred and tilted: you were too exhausted to hold the camera steady' };
+
+/** #417 The spent photo's look: canvas c redrawn tilted (zoomed to cover the corners), blurred, with a smeared double. */
+export function spoilFrame(c, tired) {
+  if (!tired || typeof document === 'undefined') return c;
+  try {
+    const w = c.width, h = c.height, a = (tired.tilt ?? 0) * Math.PI / 180;
+    const out = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const g = out.getContext('2d');
+    const cover = Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * Math.max(w / h, h / w);
+    const draw = (dx, alpha) => {
+      g.save(); g.globalAlpha = alpha; g.translate(w / 2 + dx, h / 2); g.rotate(a); g.scale(cover, cover);
+      g.drawImage(c, -w / 2, -h / 2, w, h); g.restore();
+    };
+    g.filter = `blur(${TIRED_PHOTO.blurPx}px)`;
+    draw(0, 1);
+    draw(w * 0.025, 0.45);   // the hand slipped while the shutter was open
+    g.filter = 'none';
+    return out;
+  } catch { return c; }
+}
+
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -27,7 +50,7 @@ export class PhotoCamera {
    *   With base + height the subject is sampled as a standing column (feet to head);
    *   otherwise as a sphere around center.
    */
-  constructor({ camera, scene, input, getSubjects, onPhoto, getShake = () => 0, getAimOffset = null, canvas = null, film = PHOTO.filmRoll, evidenceContext = null, liveCheck = false }) {
+  constructor({ camera, scene, input, getSubjects, onPhoto, getShake = () => 0, getAimOffset = null, getTired = null, canvas = null, film = PHOTO.filmRoll, evidenceContext = null, liveCheck = false }) {
     // #287: while raised with a creature in frame, name the problem live under the viewfinder (L01 opts in).
     this.liveCheckOn = liveCheck; this.liveEvery = 0; this.live = null;
     // () => { attemptId, time, ambient, nightVision, committed }: what an evidence record needs (#85).
@@ -39,6 +62,7 @@ export class PhotoCamera {
     this.film = film;           // shots left on the roll
     this.raisedFov = PHOTO.raisedFov;   // zoom lens (base-camp shop upgrade)
     this.getShake = getShake;   // () => degrees/second the view is shaking (fear sway)
+    this.getTired = getTired;   // #417 () => { spent, tilt }: a spent photographer's shot comes out blurred and tilted
     this.getAimOffset = getAimOffset;   // () => { yaw, pitch } of shake the screen hides (comfort share); evidence adds it back
     this.scene = scene;
     this.input = input;
@@ -149,11 +173,19 @@ export class PhotoCamera {
     // Camera motion: how fast the view is turning (your mouse) plus fear shake.
     const motion = shake + this.lookSpeed / PHOTO.lookBlur;
     const entry = { result: r.subject ? 'HIT' : 'MISS', ...r, shake, motion, ...photoScore(r, motion), at: performance.now() };
+    // #417 Taken spent (fatigue 100): the frame comes out blurred and tilted, and it grades lower (the shake above
+    // already cost steadiness; the crooked, smeared frame costs a share more).
+    const tired = this.getTired?.();
+    if (tired?.spent) {
+      entry.tired = { tilt: +((Math.random() < 0.5 ? -1 : 1) * (0.6 + 0.4 * Math.random()) * (tired.tilt ?? 7)).toFixed(1) };
+      if (r.subject) entry.score = Math.round(entry.score * TIRED_PHOTO.scoreMul);
+    }
     // Equipment condition (#106): a worn camera loses low-light clarity (night photos score lower).
     if (r.subject && (this.clarity ?? 1) < 1) { entry.score = Math.round(entry.score * this.clarity); entry.clarity = +this.clarity.toFixed(2); }
     // Grabbed before the flash: what the lens saw. #284 Copied off the canvas asynchronously and filled in a frame or
     // two later (on the photo, its evidence record and any clue record made from it): the synchronous read of the
     // drawn canvas held the frame up by a GPU round trip (over 100 ms on a software GPU).
+    this.lastTired = entry.tired ?? null;
     const later = this.thumbnailLater((url) => { entry.thumb = url; for (const r of [entry.evidence, entry.clueEvidence]) if (r) r.thumb = url; this.onThumb?.(entry); });
     entry.thumb = later ? null : this.thumbnail();
     entry.frame = this.filmTotal - this.film;
@@ -229,6 +261,11 @@ export class PhotoCamera {
     const ctx = this.evidenceContext?.() ?? {};
     const light = lightAt(this.scene, r.subjectPoint, { ambient: ctx.ambient ?? 0.05, nightVision: !!ctx.nightVision });
     const quality = creatureQuality({ shot: r, light, steadiness: entry.steadiness, committed: ctx.committed !== false, beamOn: !!ctx.beamOn?.(r), rangeRule: !!ctx.rangeRule, fear: ctx.fear ?? 0 });   // #292 #332
+    if (entry.tired) {   // #417 spent: blurred and tilted, a lower grade
+      quality.Q = Math.round(quality.Q * TIRED_PHOTO.scoreMul);
+      quality.problems = [TIRED_PHOTO.problem, ...quality.problems.filter((p) => !/^Blurred/.test(p))];
+      quality.tired = true;
+    }
     const time = ctx.time ?? 0;
     // One sighting is one event: frames of the same creature within a short gap document the same event.
     const last = [...this.records].reverse().find((x) => x.kind === 'creature' && x.source.id === r.subjectId);
@@ -245,14 +282,14 @@ export class PhotoCamera {
    *  can't (then thumbnail(), as before). */
   thumbnailLater(done) {
     if (!this.canvas || !this.grabFrame) return false;
-    const w = PHOTO.thumbWidth, h = Math.round(w * this.canvas.height / this.canvas.width);
+    const w = PHOTO.thumbWidth, h = Math.round(w * this.canvas.height / this.canvas.width), tired = this.lastTired;
     let pending = null;
     try { pending = this.grabFrame(w, h); } catch { pending = null; }
     if (!pending) return false;
     pending.then(({ data, width, height }) => {
       const c = Object.assign(document.createElement('canvas'), { width, height });
       c.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
-      done(c.toDataURL('image/jpeg', 0.8));
+      done(spoilFrame(c, tired).toDataURL('image/jpeg', 0.8));
     }).catch(() => done(null));
     return true;
   }
@@ -266,7 +303,7 @@ export class PhotoCamera {
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;          // keep the pixels crisp
       g.drawImage(this.canvas, 0, 0, w, h);
-      return c.toDataURL('image/jpeg', 0.8);
+      return spoilFrame(c, this.lastTired).toDataURL('image/jpeg', 0.8);
     } catch { return null; }
   }
 
@@ -370,6 +407,7 @@ export class PhotoCamera {
   previewText(entry) {
     const frame = `Frame ${entry.frame}/${this.filmTotal}`;
     if (!entry.subject) {
+      if (entry.tired) return `${frame} — ${TIRED_PHOTO.problem.toLowerCase()}`;
       const why = /blocked/.test(entry.reason) ? 'something in the way' : /too far/.test(entry.reason) ? 'whatever it was is too far off' : 'nothing much in the frame';
       return `${frame} — ${why}`;
     }
