@@ -498,7 +498,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
-<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
+<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
 <h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
@@ -559,6 +559,8 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.thirst) { survival.hydration.value = Number(b.dataset.thirst); survival.hydration.absorbing = []; }
   if (b.id === 'og-cure') { const hy = survival.hydration; if (hy.illness) { hy.illness = null; survival.health.exposure('Unsafe water', 0, 0, false); } }
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
+  if (b.id === 'og-gnear' && gouger) gougerAhead(15);
+  if (b.id === 'og-gnear7' && gouger) gougerAhead(7);
   if (b.id === 'og-reveal' || b.id === 'og-reveal-day') gougerReveal({ dusk: b.id === 'og-reveal' });   // #372
   if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
     const bx = player.position.x + Math.sin(player.yaw) * 50, bz = player.position.z + Math.cos(player.yaw) * 50;
@@ -642,6 +644,7 @@ export function gougerState(g) {
   if (!g) return '-';
   if (g.state === 'flee') return 'flee';
   if (g.state === 'display') return 'huff + stamp (personal space)';   // #345
+  if (g.state === 'bluff') return g.bluffPhase === 'rear' ? 'BLUFF: rearing up' : 'BLUFF: charging';   // #422
   if (g.state === 'stalk') return g.perception?.observed ? 'watched-freeze' : 'stalk (shadowing)';
   if (g.state === 'roam' && g.lyingUp) return 'lying up (day, by its bed)';   // #421
   if (g.state === 'return' && g.lyingUp) return 'back to its bed (day)';
@@ -659,6 +662,24 @@ export function signAges() {
   const tail = G.levelFlow.leadPlan?.zone?.tail;
   return [['Last sign read', last ? line(last) : '-'], ['Nearest signs', near.join('<br>') || '-'], ['Bed', tail ? `${tail} m on round its path from the car-side lead` : '-']];
 }
+// #422 Stealth check: put it 15 m ahead of you, then see how close you get before it bolts (or huffs, or bluffs).
+const approach = { closest: Infinity, hiddenAt: null, last: null };
+function gougerAhead(d = 15) {
+  if (!gouger) return;
+  const x = player.position.x - Math.sin(player.yaw) * d, z = player.position.z - Math.cos(player.yaw) * d, s = gouger.agent.grid.sample?.(x, z, 6) ?? { x, z };
+  gouger.brain?.reset?.(); G.gymGouger.at(s.x, s.z); gouger.lastBluff = -1e9; gouger.rear = 0;
+  Object.assign(approach, { closest: Infinity, hiddenAt: null, last: null });
+}
+G.gougerAhead = gougerAhead; G.approach = approach;
+setInterval(() => {
+  if (!gouger || approach.last) return;
+  const d = Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z);
+  if (['flee', 'display', 'bluff'].includes(gouger.state) || gouger.perception?.detected) {
+    if (approach.closest < Infinity) approach.last = { closest: approach.closest, hidden: !!approach.hiddenAt, how: gouger.state };
+    return;
+  }
+  if (d < approach.closest) { approach.closest = d; approach.hiddenAt = player.inCover ? d : null; }
+}, 100);
 const ro = panel.querySelector('#og-ro');
 function readouts() {
   const p = player.position, hy = survival.hydration, inj = terrainInjury;
@@ -698,6 +719,7 @@ function readouts() {
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
+    ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'display' ? 'huffed' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · bluffs ${gouger?.bluffs ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
   ];
   ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated|ILL/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');

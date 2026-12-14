@@ -1,0 +1,235 @@
+{
+ "spots": {
+  "grass": {
+   "x": -42,
+   "z": -182,
+   "a": 3.9269908169872414,
+   "lc": 0.4716204774986572
+  },
+  "open": {
+   "x": -56,
+   "z": -206,
+   "a": 0,
+   "lc": 0
+  },
+  "tallShare": 0.32724616508400295,
+  "meadow": {
+   "x": -20,
+   "z": -170
+  }
+ },
+ "rush": [
+  {
+   "t": 137180,
+   "d": 6.49,
+   "state": "investigate",
+   "rear": 0,
+   "fear": 0,
+   "v": 0
+  },
+  {
+   "t": 144375,
+   "d": 5.34,
+   "state": "BLUFF: rearing up",
+   "rear": 0.93,
+   "fear": 20,
+   "v": 5.36
+  },
+  {
+   "t": 151738,
+   "d": 3.9,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 5.4
+  },
+  {
+   "t": 158687,
+   "d": 3.56,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 0.13
+  },
+  {
+   "t": 165890,
+   "d": 3.56,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 172908,
+   "d": 3.56,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 180218,
+   "d": 3.56,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 186988,
+   "d": 3.56,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 193953,
+   "d": 3.56,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 201165,
+   "d": 3.56,
+   "state": "BLUFF: rearing up",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 208149,
+   "d": 3.56,
+   "state": "BLUFF: charging",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 215308,
+   "d": 3.56,
+   "state": "BLUFF: charging",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 222385,
+   "d": 3.56,
+   "state": "BLUFF: charging",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 230051,
+   "d": 3.56,
+   "state": "BLUFF: charging",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 237386,
+   "d": 3.56,
+   "state": "BLUFF: charging",
+   "rear": 1,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 244908,
+   "d": 2.36,
+   "state": "BLUFF: charging",
+   "rear": 0.47,
+   "fear": 20,
+   "v": 0
+  },
+  {
+   "t": 252025,
+   "d": 2.25,
+   "state": "flee",
+   "rear": 0,
+   "fear": 55,
+   "v": 0.3
+  },
+  {
+   "t": 259374,
+   "d": 2.27,
+   "state": "flee",
+   "rear": 0,
+   "fear": 55,
+   "v": 0.01
+  },
+  {
+   "t": 266752,
+   "d": 2.27,
+   "state": "flee",
+   "rear": 0,
+   "fear": 55,
+   "v": 0
+  },
+  {
+   "t": 274137,
+   "d": 2.27,
+   "state": "flee",
+   "rear": 0,
+   "fear": 55,
+   "v": 0
+  },
+  {
+   "t": 281672,
+   "d": 2.27,
+   "state": "flee",
+   "rear": 0,
+   "fear": 55,
+   "v": 0
+  },
+  {
+   "t": 288660,
+   "d": 2.27,
+   "state": "flee",
+   "rear": 0,
+   "fear": 55,
+   "v": 0
+  },
+  {
+   "t": 292234,
+   "d": 2.25,
+   "state": "flee",
+   "rear": 0,
+   "fear": 55,
+   "v": 0
+  }
+ ],
+ "grass": {
+  "d": 1.88,
+  "state": "huff + stamp (personal space)",
+  "rear": 0,
+  "fear": 55,
+  "hidden": false,
+  "v": 1.53,
+  "stumble": 0,
+  "approach": {
+   "closest": 2.4912345175369457,
+   "hidden": false,
+   "how": "display"
+  }
+ },
+ "open": {
+  "d": 4.85,
+  "state": "huff + stamp (personal space)",
+  "rear": 0,
+  "fear": 55,
+  "hidden": false,
+  "v": 1.43,
+  "stumble": 0,
+  "approach": {
+   "closest": 5.411777339278744,
+   "hidden": false,
+   "how": "display"
+  }
+ }
+}

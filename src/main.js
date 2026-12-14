@@ -308,6 +308,11 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
     for (const c of cryptids.cryptids) { c.leavingAtDawn = true; c.enterFlee?.(player.position, 'dawn: leaving'); }
     setTimeout(() => { for (const c of cryptids.cryptids) c.mesh.visible = false; cryptids.clear(); }, 20000);
   } });
+// #422 After a bluff charge on steep ground (slope above `slope`, rise over run) you go down this often, for `time` s.
+const BLUFF_FALL = { slope: 0.35, chance: 0.25, time: 2.2 };
+// #422 Hidden: crouched where a plant at least coverHeight m tall stands within r m (the meadow's tall grass, a bush).
+const STEALTH = { coverHeight: 0.4, r: 1.0 };
+let bluffFalls = 0;
 // #421 How far the light has failed on a trip clock with a sunset (0 by day .. 1 in the dark); null otherwise.
 const nightFalls = () => (map.daylight ? nightAt(hunt.clockMinutes, hunt.clockCfg) : null);
 // #341 'Leave the hunt?' while it's running (closing the tab, reloading); the game's own reloads call allow() first.
@@ -546,6 +551,23 @@ function cryptidEvent(type, e) {
     if (d < 90) displayAudio.rustle({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d });
     if (!seen && d < 90) photo.toast(`A scrabble and a crunch, ${Math.round(d)} m away${d < 40 ? ', where you left the bait' : ''}. Something has taken it.`);
     clueTrails.trailFor(e.cryptid)?.spawn('baitTaken', { position: { x: e.x, y: 0, z: e.z }, rotationY: e.heading ?? 0, origin: { x: e.x, z: e.z } });
+  }
+  // #422 You sprinted at it: it rears up and bellows, bluff-charges to ~2 m and peels off downslope. Never a touch, but
+  // a big fright: a fear spike, the view jolts, you're knocked back a step, and on steep ground you may go down.
+  if (type === 'bluff-rear' || type === 'bluff-charge' || type === 'bluff-peel') {
+    const dx = e.cryptid.agent.x - player.position.x, dz = e.cryptid.agent.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    const pan = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d;
+    if (type === 'bluff-rear') { displayAudio.play({ pan, distance: Math.max(1, d * 0.5) }); fear.scare(20, 'it reared up'); photo?.toast(`${e.name} wheels round and REARS UP on its long downhill legs, bellowing.`); }
+    if (type === 'bluff-charge') { displayAudio.play({ pan, distance: 1 }); captions.say('hooves drumming straight at you', { x: e.x, z: e.z }, 2); }
+    if (type === 'bluff-peel') {
+      fear.scare(35, 'bluff charge'); player.jolt?.();
+      player.velocity.x -= dx / d * 5; player.velocity.z -= dz / d * 5;   // knocked back a step
+      const h = map.heightAt ?? groundAt, p = player.position, slope = Math.hypot(h(p.x + 1, p.z) - h(p.x - 1, p.z), h(p.x, p.z + 1) - h(p.x, p.z - 1)) / 2;
+      const down = slope > BLUFF_FALL.slope && Math.random() < BLUFF_FALL.chance;
+      if (down) { player.stumble?.(BLUFF_FALL.time); bluffFalls++; }
+      photo?.toast(down ? `It pulls up a stride short and veers off downhill. You stagger back and go down on the slope.`
+        : `It pulls up a stride short and veers off downhill. You stagger back a step, heart pounding.`);
+    }
   }
   // #345 You stepped inside its personal space: side-on, a huff and a stamp, then gone along the slope. Not an attack.
   if (type === 'huff') {
@@ -1320,6 +1342,9 @@ function present(dt) {
     (aiDebug.visible ? cryptids.cryptids : []).map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
       (c.perception ? `  hear ${c.perception.hearLevel.toFixed(2)} see ${Math.max(c.perception.sightLevel, c.perception.beamLevel).toFixed(2)} aware ${c.perception.awareness.toFixed(2)}${c.perception.detected ? ' DETECTED' : ''}` : '')).join('') +
     (clueTrails.debug ? `\nDEBUG PATH ON (F3)  clues: ${clues.clues.length}` : '');
+  { const p = player.position;   // #422 crouched in tall grass or a bush: hidden (it sees and hears you far less)
+    player.inCover = !!(player.crouching && map.flora?.coverAt && map.flora.coverAt(p.x, p.z, STEALTH.r) >= STEALTH.coverHeight);
+    noisePip.setHidden(player.inCover && hunt.stage !== 'ended'); }
   noisePip.update(cryptids.cryptids);   // #345
   syncDebugPath();
   // #341 on a daylight trip the greybox awareness meter over the creature is a debug aid too: only with F4 open.
