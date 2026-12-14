@@ -57,3 +57,21 @@ export class DaylightCycle {
     if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) { (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99; }
   }
 }
+
+// #421 A trip clock with a sunset (Oro-Medonte: 5:30 PM -> 9:40 PM, sun down at 8:50): the light follows the clock in
+// minutes rather than the share of the trip, so the evening reads right. Afternoon until 75 min before sunset, then the
+// warm dusk grade down to the sunset, then night falls over what's left of the trip (fully dark at the deadline).
+export const NIGHTFALL = { golden: 75, failsBefore: 20, darkAfter: 40 };   // min before sunset / min round it
+/** The DaylightCycle inputs for a time of day: { progress, past } (past: seconds into its night fade). Pure. */
+export function lightAt(mins, C, after = 180) {
+  const sun = C.sunsetMin, gold = sun - NIGHTFALL.golden;
+  if (mins < gold) return { progress: 0.7 * Math.max(0, (mins - C.startMin) / (gold - C.startMin)), past: 0 };
+  if (mins < sun) return { progress: 0.7 + 0.3 * (mins - gold) / NIGHTFALL.golden, past: 0 };
+  return { progress: 1, past: Math.min(after, (mins - sun) / Math.max(1, C.endMin - sun) * after) };
+}
+/** 0 while there's daylight, rising as the light fails (20 min before sunset) to 1 by 40 min after it. Pure. */
+export function nightAt(mins, C) {
+  if (C?.sunsetMin == null) return null;
+  const a = C.sunsetMin - NIGHTFALL.failsBefore, b = C.sunsetMin + NIGHTFALL.darkAfter;
+  return Math.max(0, Math.min(1, (mins - a) / (b - a)));
+}

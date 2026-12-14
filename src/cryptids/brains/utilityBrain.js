@@ -27,6 +27,12 @@ export const UTILITY = Object.freeze({
 });
 
 /** Traits for a profile: explicit ones, else derived from its older behaviour block. */
+/** #130 How hard it shadows you (0 far .. 1 near): dusk and depth; #421 for a nocturnal one, how dark it is (and depth). */
+function stalkPull(c, ctx) {
+  if (c.profile.nocturnal && ctx.night != null) return Math.min(1, ctx.night * (0.75 + 0.25 * (ctx.depth ?? 0)));
+  return Math.min(1, Math.max(ctx.dusk ?? 0, ctx.depth ?? 0));
+}
+
 export function traitsFor(profile) {
   const b = profile.behavior ?? {};
   const derived = b.onDetect === 'aggress' ? { fear: 0.1, aggression: 0.9 } : {};
@@ -155,14 +161,15 @@ export function utilityBrain(c) {
     // watched too long or approached, it bolts. Species tune it with profile.stalk.
     stalk: {
       eligible: () => !!c.profile.stalk && !pc().detected && c.playerDistance < c.profile.stalk.range && (c.state === 'stalk' || !pc().observed)
-        && (c.context?.()?.depth ?? 1) >= (c.profile.stalk.minDepth ?? 0),   // only once you're into its woods
+        && (c.context?.()?.depth ?? 1) >= (c.profile.stalk.minDepth ?? 0)   // only once you're into its woods
+        && !c.lyingUp,   // #421 a nocturnal one doesn't come out after you by day
       score: () => {
-        const ctx = c.context?.() ?? {}, pull = Math.min(1, Math.max(ctx.dusk ?? 0, ctx.depth ?? 0));
+        const ctx = c.context?.() ?? {}, pull = stalkPull(c, ctx);
         return 0.3 + 0.3 * pull + T.curiosity * 0.2 + (c.state === 'stalk' ? 0.1 : 0);
       },
       start: () => { c.releaseLure(); c.setState('stalk', 'shadowing you'); c.stalkReplan = 0; c.watchedFor = 0; },
       tick: () => {
-        const S = c.profile.stalk, ctx = c.context?.() ?? {}, pull = Math.min(1, Math.max(ctx.dusk ?? 0, ctx.depth ?? 0));
+        const S = c.profile.stalk, ctx = c.context?.() ?? {}, pull = stalkPull(c, ctx);
         const want = S.far + (S.near - S.far) * pull;
         c.stalkWant = want;
         if (pc().observed) {             // you're looking right at it: it freezes, then decides
@@ -190,7 +197,7 @@ export function utilityBrain(c) {
       },
     },
     return: {
-      eligible: () => awayFromHome() > c.profile.roamRadius * (T.territoriality > 0 ? 1.3 : 1.8) && !pc().detected,
+      eligible: () => awayFromHome() > (c.lyingUp ? c.profile.nocturnal.dayRange * 2.5 : c.profile.roamRadius * (T.territoriality > 0 ? 1.3 : 1.8)) && !pc().detected,   // #421 by day it keeps to its bed
       score: () => 0.3 + T.territoriality * 0.4,
       start: () => {
         c.releaseLure();
