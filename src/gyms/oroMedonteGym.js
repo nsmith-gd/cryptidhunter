@@ -758,7 +758,7 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       const k = G.kitCull?.stats, crit = (G.map.wildlife?.critters ?? []).filter((c) => c.o.visible).length + (G.woods?.deer ?? []).filter((d) => d.on && d.o.visible).length;
       const signs = G.clues?.clues ?? [], drawn = signs.filter((c) => c.object.visible).length;
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
-        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances}` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}`;
+        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}`;
     }
     requestAnimationFrame(tick);
   };

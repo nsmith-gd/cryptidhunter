@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { capsule, ellipsoid, surfaceNets, facetUV } from '../art/sdfMesh.js';
 import { pixelTexture, pixelMaterial } from '../art/pixelTex.js';
 import { buildQuadruped } from './species.js';
@@ -618,6 +619,26 @@ function sweptHorn(points, r0, r1, sides = 6, segs = 10) {
   return flat;
 }
 
+/** #416 A bone's rigid mesh children that share a material (and attribute layout) merged into one mesh in the bone's
+ * space: they move with the bone exactly as before, but cost one draw instead of one each. Named parts merge too. */
+function mergeRigidParts(bone) {
+  const groups = new Map();
+  for (const m of bone.children) {
+    if (!m.isMesh || m.isSkinnedMesh || m.children.length || Array.isArray(m.material)) continue;
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const key = `${m.material.uuid}|${Object.keys(g.attributes).sort().join(',')}`;
+    if (!groups.has(key)) groups.set(key, { mat: m.material, parts: [], geos: [] });
+    m.updateMatrix(); g.applyMatrix4(m.matrix);
+    const e = groups.get(key); e.parts.push(m); e.geos.push(g);
+  }
+  for (const { mat, parts, geos } of groups.values()) {
+    if (parts.length < 2) continue;
+    const geo = mergeGeometries(geos); if (!geo) continue;
+    for (const p of parts) bone.remove(p);
+    const m = new THREE.Mesh(geo, mat); m.name = `${parts[0].name || 'gouger-part'}~merged`; bone.add(m);
+  }
+}
+
 /** The Sidehill Gouger body for a profile (legs.left / legs.right give the lopsided stance). */
 export function buildGougerModel(profile = {}) {
   if (typeof document === 'undefined') return buildQuadruped(profile);   // node tests: no canvas for pixel textures
@@ -783,6 +804,7 @@ export function buildGougerModel(profile = {}) {
     m.position.set(...at('jaw', [(rr() - 0.5) * 0.07, J.jaw[1] - 0.05, J.jaw[2] + 0.06 + rr() * 0.08])); m.rotation.set(Math.PI - 0.3, 0, (rr() - 0.5) * 0.6);
     bones.jaw.add(m);
   }
+  for (const b of list) mergeRigidParts(b);   // #416 ~220 draws (bristles, teeth, claws, cards) down to one per bone and material
   body.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   trackGougerKey(root);   // #372 the light pass follows the nearest warm practical (else the sun or moon)
   // Invisible proxy for the AI debug tint, like Bigfoot and the Chupacabra.

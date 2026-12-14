@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // #409 Wayfinding landmarks on Oro-Medonte (greybox: the art goal dresses them later).
 //   tower   (#402: a fire lookout, steel legs, cab and a short radio mast) a ~46 m tower on the north ridge's crest above the meadow (sited by sight lines: seen from the
@@ -32,6 +33,19 @@ export function farMaterial(color, k = FAR.fog, opts = {}) {
   };
   m.customProgramCacheKey = () => `far-fog-${k}`;
   return m;
+}
+
+/** #416 Static parts (direct children of one group, same attributes) merged into one mesh per material, no shadows. */
+function mergeByMaterial(parts) {
+  const byMat = new Map();
+  for (const p of parts) {
+    p.updateMatrix();
+    const geo = (p.geometry.index ? p.geometry.toNonIndexed() : p.geometry.clone()).applyMatrix4(p.matrix);
+    for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(n)) geo.deleteAttribute(n);
+    if (!byMat.has(p.material)) byMat.set(p.material, []);
+    byMat.get(p.material).push(geo);
+  }
+  return [...byMat].map(([mat, list]) => { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = false; return m; });
 }
 
 /** Thin box from a to b (Vector3s), w thick. */
@@ -98,7 +112,7 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   const mastY = cy + cabH + roofH;
   parts.push(strut(new THREE.Vector3(0, mastY - 0.2, 0), new THREE.Vector3(0, height, 0), 0.16, steelMat));   // radio mast
   parts.push(strut(new THREE.Vector3(-0.6, mastY + 1.2, 0), new THREE.Vector3(0.6, mastY + 1.2, 0), 0.06, steelMat));   // whip crossbar
-  for (const p of parts) { p.castShadow = false; p.receiveShadow = false; g.add(p); }
+  for (const m of mergeByMaterial(parts)) g.add(m);   // #416 one draw per material (was ~140 draws for the struts)
   // The far read: past FAR.coreFrom m the thin struts drop below a pixel, so a stand-in silhouette of four thick legs,
   // a cross brace, the cab and roof keeps the lookout's outline. Its width eases up with distance (FAR.widen).
   const core = new THREE.Group(); core.name = 'fire-lookout-core';
@@ -107,6 +121,7 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   const cCab = new THREE.Mesh(new THREE.BoxGeometry(deckW, cabH + 0.3, deckW), cabMat); cCab.position.y = deckY + (cabH + 0.3) / 2; core.add(cCab);
   const cRoof = roof.clone(); core.add(cRoof);
   core.add(strut(new THREE.Vector3(0, mastY, 0), new THREE.Vector3(0, height, 0), 0.4, steelMat));
+  const coreParts = [...core.children]; core.clear(); for (const m of mergeByMaterial(coreParts)) core.add(m);   // #416
   core.visible = false; g.add(core);
   // The red aircraft light on the mast: a small red ball (never fogged) and a glow sprite that blinks at dusk.
   const lampMat = new THREE.MeshBasicMaterial({ color: 0x5a1410, fog: false });
