@@ -54,7 +54,7 @@ vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTrailDir = aTrailDir; vF
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uT0; uniform sampler2D uT1; uniform sampler2D uT2; uniform sampler2D uT3; uniform sampler2D uT4; uniform sampler2D uT5;
-uniform sampler2D uF0; uniform sampler2D uF1; uniform sampler2D uF2;
+uniform sampler2D uF0; uniform sampler2D uF1; uniform sampler2D uF2; uniform sampler2D uF3;
 uniform float uTile;
 varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir; varying vec3 vFeat; varying float vBank;
 float terrBayer(vec2 p) {   // 4x4 ordered threshold, 0..1
@@ -88,7 +88,8 @@ float terrNoise(vec2 p) {   // smooth value noise
     float pn = terrNoise(vTerrW.xz / 1.8 + 5.0) * 0.7 + terrNoise(vTerrW.xz / 0.6 + 9.0) * 0.3 + (th - 0.5) * 0.12;
     k = pn < gShare ? 2 : (w[0] >= w[1] ? 0 : 1);
   }
-  vec3 s = k == 0 ? texture2D(uT0, uv).rgb : k == 1 ? texture2D(uT1, uv).rgb : k == 2 ? texture2D(uT2, uvG).rgb
+  bool thinRock = gShare < 0.999;   // #401 rock through thin soil: the crack-free stone (cracks only on real faces)
+  vec3 s = k == 0 ? texture2D(uT0, uv).rgb : k == 1 ? texture2D(uT1, uv).rgb : k == 2 ? (thinRock ? texture2D(uF3, uvG).rgb : texture2D(uT2, uvG).rgb)
     : k == 3 ? texture2D(uT3, uv).rgb : k == 4 ? texture2D(uT4, uv).rgb : texture2D(uT5, uv).rgb;
   // #384 large features over the woods floor and the meadow, 3-10 m across, each edge a dithered ragged pixel line:
   // needle carpets under the conifers, root mats round the big trees, moss mats, damp hollows, and rock breaking
@@ -101,13 +102,13 @@ float terrNoise(vec2 p) {   // smooth value noise
     if (k == 0 && terrNoise(P / 8.0 + 61.0) * 0.8 + terrNoise(P / 2.5) * 0.3 + rag * 0.4 > 0.64) s = texture2D(uF1, uv).rgb * vec3(0.78, 0.74, 0.8);   // a moss mat
     if (vFeat.x + rag > 0.45) s = texture2D(uF0, uv).rgb;              // the needle carpet under a pine or hemlock
     if (k == 0 && vFeat.y + rag > 0.5) s = texture2D(uF2, uv).rgb;     // the root mat round a big trunk
-    if (vBank + rag * 0.4 < 0.5 && slopeT > 0.055 && terrNoise(P / 5.5 + 77.0) + rag * 0.5 + slopeT * 4.0 > 0.85) s = texture2D(uT2, uvG).rgb;   // rock poking through (#401 from slope 0.35, where the rock band starts)
+    if (vBank + rag * 0.4 < 0.5 && slopeT > 0.055 && terrNoise(P / 5.5 + 77.0) + rag * 0.5 + slopeT * 4.0 > 0.85) s = texture2D(uF3, uvG).rgb;   // rock poking through (#401 from slope 0.35, where the rock band starts)
     // #400 the creek banks: sod with moss mats, no rock through it
     else if (vBank + rag * 0.4 > 0.5 && terrNoise(P / 4.0 + 13.0) * 0.8 + terrNoise(P / 1.6) * 0.3 + rag * 0.4 > 0.55) s = texture2D(uF1, uv).rgb * vec3(0.8, 0.78, 0.78);
   }
   // #383 the trail as a worn line, not a laid path. vTrail is metres outside the tread's edge (#379: the trail wanders
   // and its width varies). The edge itself is ragged; it is trampled out into the litter or grass over 0.3-1.2 m of
-  // dithered texels; leaves drift over the tread in the woods; roots cross it now and then; short side braids split off.
+  // dithered texels; leaves drift over the tread in the woods; roots cross it now and then. (#401 the side braids are gone.)
   // No edging stones.
   if (vTrail < 2.5 && w[0] + w[1] > 0.5 * sum) {
     vec2 P = vTerrW.xz;
@@ -117,8 +118,7 @@ float terrNoise(vec2 p) {   // smooth value noise
     float e = vTrail + (terrNoise(P / 1.9 + 2.0) - 0.5) * 0.45;          // a ragged edge
     float fade = 0.3 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled out unevenly
     float wear = e < 0.0 ? 1.0 : e < fade ? pow(1.0 - e / fade, 1.6) * 0.75 : 0.0;
-    float bn = terrNoise(P / 13.0 + 41.0);                               // a side braid over short stretches
-    if (bn > 0.64) { float be = abs(e - 0.55 - 0.45 * terrNoise(P / 4.0)) - 0.16; if (be < 0.0) wear = max(wear, 0.7 * smoothstep(0.64, 0.72, bn)); }
+    // #401 no side braids: a wobbly worn band 0.5-1 m off the trail read as a squiggle across open ground
     vec3 g = th < wear ? tread : off * (wear > 0.0 ? 0.88 : 1.0);       // trampled litter a shade darker
     if (woods && th < wear) {                                            // leaves drifting over the tread
       float drift = terrNoise(P * 1.3 + 9.0) * 0.7 + clamp(1.0 + e / 0.6, 0.0, 1.0) * 0.35;
