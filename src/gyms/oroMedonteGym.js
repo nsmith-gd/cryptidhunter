@@ -18,6 +18,7 @@
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
+import { CULL } from '../render/instanceCull.js';   // #420
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { EXHAUST } from '../survival/exhaustion.js';   // #396
@@ -407,7 +408,7 @@ const panel = Object.assign(document.createElement('div'), { id: 'oro-gym' });
 // draining' is how many times the walking rate fatigue builds at while stamina is draining (sprint, uphill, wading).
 const sprintLasts = { get v() { return 1 / PLAYER.sprintDrainMul; }, set v(x) { PLAYER.sprintDrainMul = 1 / x; } };
 const SLIDERS = [
-  ['Wildlife density (#410: share of squirrels, birds and deer out)', WOODS, 'density', 0, 1, 0.05],
+  ['Critter density (#410, #420: share of squirrels, birds and deer out; 0 = none)', WOODS, 'density', 0, 1, 0.05],
   ['Sprint bar lasts (× the old 6 s)', sprintLasts, 'v', 0.5, 3, 0.05],
   ['Fatigue while draining (× walking)', FATIGUE, 'drainMul', 1, 6, 0.1],
   ['Uphill drain (stamina/s per grade)', SLOPE, 'uphillDrain', 0, 0.5, 0.01],
@@ -489,6 +490,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
+<h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
@@ -536,6 +538,7 @@ panel.addEventListener('click', (e) => {
   if (b.dataset.tp) teleport(b.dataset.tp);
   if (b.dataset.drop) dropTest(Number(b.dataset.drop));
   if (b.id === 'og-hop') rockHop();
+  if (b.id === 'og-cull' && G.kitCull) { const on = !b.classList.contains('on'); G.kitCull.setEnabled(on); b.classList.toggle('on', on); b.textContent = `Draw near only: ${on ? 'on' : 'off'}`; }   // #420
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); markClock(); }
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
@@ -698,3 +701,28 @@ setInterval(() => { readouts(); fallReadout();
 readouts(); fallReadout();
 G.gym351 = { WALL, CLIMB_SLIDERS };
 G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
+
+// #420 Frame rate: an always-on corner readout (also with the panel hidden, F1): fps and frame time (average and worst
+// over the last 2 s), draw calls and triangles for the whole frame (every pass), the kit instances drawn of all, the
+// critters out and the signs drawn. Draw calls count every pass, so the renderer's info isn't reset per pass here.
+{
+  const box = Object.assign(document.createElement('div'), { id: 'og-fps' });
+  Object.assign(box.style, { position: 'fixed', left: '8px', bottom: '64px', zIndex: 61, padding: '3px 6px', background: '#0c0b1ed0', color: '#d8e4ff', font: '12px/1.35 monospace', whiteSpace: 'pre', pointerEvents: 'none' });
+  document.body.append(box);
+  const info = G.renderer.info; info.autoReset = false;
+  const ts = []; let last = 0, shown = 0, calls = 0, tris = 0;
+  const tick = (t) => {
+    if (last) { ts.push([t, t - last]); while (ts.length && t - ts[0][0] > 2000) ts.shift(); }
+    last = t; calls = info.render.calls; tris = info.render.triangles; info.reset();
+    if (t - shown > 250 && ts.length) {
+      shown = t;
+      const ms = ts.map((x) => x[1]), avg = ms.reduce((a, b) => a + b, 0) / ms.length, worst = Math.max(...ms);
+      const k = G.kitCull?.stats, crit = (G.map.wildlife?.critters ?? []).filter((c) => c.o.visible).length + (G.woods?.deer ?? []).filter((d) => d.on && d.o.visible).length;
+      const signs = G.clues?.clues ?? [], drawn = signs.filter((c) => c.object.visible).length;
+      box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
+        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances}` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}`;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
