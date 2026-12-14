@@ -90,7 +90,7 @@ export class Dread {
     this.effects = dreadEffects(this.value);
     if (!active) return;
     const mins = this.daylight ? this.daylight.clock() : null;
-    const afternoon = mins != null && mins < DREAD.daylight.calmUntil, daylit = mins != null && mins < this.daylight.dusk;
+    const afternoon = mins != null && mins < (this.daylight.calmUntil ?? DREAD.daylight.calmUntil), daylit = mins != null && mins < this.daylight.dusk;
     if (!afternoon) this.value = Math.min(100, this.value + this.pending);
     this.pending = 0;
     const safe = this.isSafe();

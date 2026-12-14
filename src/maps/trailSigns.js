@@ -49,7 +49,7 @@ export function dijkstra(nodes, from) {
  * branch naming the nearest place that branch leads to (and whether it leads to the parking).
  * places: [{ id, name, x, z }], home: id of the place you leave from (the parking).
  */
-export function layoutSigns(trails, places, home) {
+export function layoutSigns(trails, places, home, { ends = false } = {}) {
   const nodes = trailGraph(trails);
   const at = (p) => nodes.get(key(p));
   const named = places.map((pl) => ({ ...pl, node: at(pl) })).filter((pl) => pl.node);
@@ -57,7 +57,7 @@ export function layoutSigns(trails, places, home) {
   const signs = [];
   for (const n of nodes.values()) {
     const here = named.find((pl) => pl.node === n);
-    if (n.edges.length < 3 && !(here && n.edges.length === 2)) continue;
+    if (n.edges.length < 3 && !(here && (n.edges.length === 2 || (ends && n.edges.length === 1)))) continue;   // #413 ends: a sign where a trail ends at a place too
     const boards = [];
     for (const e of n.edges) {
       // Places whose shortest trail from here starts down this branch.
@@ -121,81 +121,107 @@ const GLYPHS = {
   "'": ['010', '010', '000', '000', '000'],
 };
 
-const TEX_W = 88;          // texels across a 2.2 m board (about the screen density at reading distance)
+// #413 Readable at a glance: one destination per board, its name on the top row and the distance with a big arrow
+// under it, the 3x5 glyphs doubled (10 texels tall, ~16 cm at 64 texels a metre) in pale routed letters on dark wood,
+// so a board reads from about 4 m by day and in the flashlight at dusk. (Was 3x5 at 40 texels/m, both rows on one line.)
+const TEX_PER_M = 64, SCALE = 2, ADV = 4 * SCALE, MARGIN = 6, ROW = 5 * SCALE, PAD = 3;
+const textW = (t) => t.length * ADV - SCALE;
+export const SIGN_INK = { wood: '#2a1f17', woodHome: '#33251a', grain: '#221911', edge: '#17110c', letter: '#eadfc4', home: '#f2d688', shadow: '#120d09' };
 
-/** Board face: carved pale letters on dark stained wood, arrow on the end that points the way. */
-function boardTexture(rows, arrowRight, home) {
+/** Board size in texels for a name and distance (with the arrow). */
+function boardSize(name, dist) {
+  const w = Math.max(textW(name), textW(dist) + 4 + 3 * SCALE + 2) + MARGIN * 2;
+  return { w, h: PAD + ROW + 3 + ROW + PAD };
+}
+
+/** Board face: the name, then the distance and an arrow on the end that points the way. */
+function boardTexture(name, dist, arrowRight, home) {
+  const { w: W, h: Hh } = boardSize(name, dist);
   const c = document.createElement('canvas');
-  c.width = TEX_W; c.height = 8 * rows.length;
+  c.width = W; c.height = Hh;
   const g = c.getContext('2d');
-  g.fillStyle = home ? '#3b2a1a' : '#33281d'; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = '#251c14'; g.fillRect(0, 0, c.width, 1); g.fillRect(0, c.height - 1, c.width, 1);   // board edges
-  for (let x = 3; x < c.width; x += 17) g.fillRect(x, 1 + (x % 3), 3, 1);                          // grain
-  rows.forEach((r, i) => {
-    const y0 = i * 8 + 2, text = r.text.toUpperCase();
-    const w = text.length * 4 - 1;
-    let x = arrowRight ? TEX_W - 9 - w : 9;
-    for (const ch of text) {
+  g.fillStyle = home ? SIGN_INK.woodHome : SIGN_INK.wood; g.fillRect(0, 0, W, Hh);
+  g.fillStyle = SIGN_INK.grain;
+  for (let y = 2; y < Hh - 2; y += 5) for (let x = (y * 7) % 13; x < W; x += 19) g.fillRect(x, y, 6, 1);   // grain
+  g.fillStyle = SIGN_INK.edge; g.fillRect(0, 0, W, 1); g.fillRect(0, Hh - 1, W, 1); g.fillRect(0, 0, 1, Hh); g.fillRect(W - 1, 0, 1, Hh);
+  const ink = home ? SIGN_INK.home : SIGN_INK.letter;
+  const put = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, SCALE, SCALE); };
+  const write = (text, x, y0) => {
+    for (const ch of text.toUpperCase()) {
       const gl = GLYPHS[ch] ?? GLYPHS[' '];
-      for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 3; xx++) if (gl[yy][xx] === '1') {
-        g.fillStyle = '#1a130d'; g.fillRect(x + xx, y0 + yy + 1, 1, 1);                     // carved shadow
-        g.fillStyle = r.home ? '#f0d68a' : '#d8cfb8'; g.fillRect(x + xx, y0 + yy, 1, 1);
-      }
-      x += 4;
+      for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 3; xx++) if (gl[yy][xx] === '1') put(x + xx * SCALE + 1, y0 + yy * SCALE + 1, SIGN_INK.shadow);   // routed: the cut's shadow
+      for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 3; xx++) if (gl[yy][xx] === '1') put(x + xx * SCALE, y0 + yy * SCALE, ink);
+      x += ADV;
     }
-    g.fillStyle = r.home ? '#f0d68a' : '#d8cfb8';
-    for (let k = 0; k < 3; k++) {                                                             // arrow
-      const ax = arrowRight ? TEX_W - 6 + k : 5 - k;
-      g.fillRect(ax, y0 + 2 - (2 - k), 1, (2 - k) * 2 + 1);
-    }
-  });
+  };
+  // the name, against the arrow's end; the distance under it, then the arrow
+  const y1 = PAD, y2 = PAD + ROW + 3;
+  write(name, arrowRight ? W - MARGIN - textW(name) : MARGIN, y1);
+  const dw = textW(dist), aw = 3 * SCALE;
+  if (arrowRight) {
+    write(dist, W - MARGIN - aw - 4 - dw, y2);
+    g.fillStyle = ink;
+    for (let k = 0; k < 3; k++) g.fillRect(W - MARGIN - aw + k * SCALE, y2 + k * SCALE, SCALE, ROW - 2 * k * SCALE);   // a solid arrowhead
+  } else {
+    write(dist, MARGIN + aw + 4, y2);
+    g.fillStyle = ink;
+    for (let k = 0; k < 3; k++) g.fillRect(MARGIN + (2 - k) * SCALE, y2 + k * SCALE, SCALE, ROW - 2 * k * SCALE);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return { tex, w: W / TEX_PER_M, h: Hh / TEX_PER_M };
 }
 
 /** Build the posts in the scene. Returns the layout (for the paper map and checks). */
-export function buildTrailSigns(scene, colliders, { trails, places, home, heightAt = () => 0 }) {
-  const signs = layoutSigns(trails, places, home);
+export function buildTrailSigns(scene, colliders, { trails, places, home, heightAt = () => 0, ends = false, avoid = [] }) {
+  const signs = layoutSigns(trails, places, home, { ends });
   const wood = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95, flatShading: true });
   const group = new THREE.Group();
   group.name = 'trail-signs';
   for (const s of signs) {
-    // Stand the post just off the tread, in the widest gap between the trails.
+    // Stand the post just off the tread, in the widest gap between the trails. #413 ...and clear of anything listed in
+    // avoid (a camp's fire ring): the sign marks where the trail comes in, beside the tread, not among the camp.
     const dirs = s.boards.map((b) => b.dir).sort((a, b) => a - b);
-    let gap = 0, mid = 0;
-    dirs.forEach((d, i) => { const nx = i + 1 < dirs.length ? dirs[i + 1] : dirs[0] + Math.PI * 2; if (nx - d > gap) { gap = nx - d; mid = d + (nx - d) / 2; } });
+    const cands = [];
+    dirs.forEach((d, i) => { const nx = i + 1 < dirs.length ? dirs[i + 1] : dirs[0] + Math.PI * 2; cands.push({ gap: nx - d, mid: d + (nx - d) / 2 }); });
+    if (dirs.length === 1) cands.push({ gap: Math.PI, mid: dirs[0] + Math.PI / 2 }, { gap: Math.PI, mid: dirs[0] - Math.PI / 2 });
+    const clearOf = (c) => Math.min(Infinity, ...avoid.map((a) => Math.hypot(s.x + Math.sin(c.mid) * 2.4 - a.x, s.z + Math.cos(c.mid) * 2.4 - a.z)));
+    cands.sort((a, b) => b.gap - a.gap);
+    const pick = cands.find((c) => clearOf(c) >= 5) ?? cands.reduce((a, b) => (clearOf(b) > clearOf(a) ? b : a));
+    const mid = pick.mid;
     const px = s.x + Math.sin(mid) * 2.4, pz = s.z + Math.cos(mid) * 2.4, y0 = heightAt(px, pz);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.5, 0.14), wood);
-    post.position.set(px, y0 + 1.25, pz);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.8, 0.14), wood);   // #413 taller: one board per destination
+    post.position.set(px, y0 + 1.4, pz);
     post.castShadow = true; post.name = 'trail-sign-post';
     group.add(post);
     colliders.push(new THREE.Box3().setFromObject(post));
     s.post = { x: px, z: pz };
-    let y = y0 + 2.3;
-    s.boards.forEach((b) => {
-      const rows = b.lines.map((l) => ({ text: `${l.name.toUpperCase()} ${fmt(l.m)}`, home: l.home }));
-      const len = 2.2, h = 0.2 * rows.length;
+    let y = y0 + 2.7;
+    // #413 one destination per board (fewer words on each), same text and arrow direction
+    s.boards.forEach((b) => b.lines.forEach((l) => {
+      const name = l.name.toUpperCase(), dist = fmt(l.m).toUpperCase();
+      const faces = [1, -1].map((side) => boardTexture(name, dist, side === 1, l.home));
+      const len = faces[0].w, h = faces[0].h;
       y -= h / 2;
       const board = new THREE.Group();
       board.position.set(px, y, pz);
-      y -= h / 2 + 0.06;
+      y -= h / 2 + 0.05;
       board.rotation.y = b.dir - Math.PI / 2;              // local +x points down the branch
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(len, h + 0.04, 0.04), wood);
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(len + 0.04, h + 0.04, 0.045), wood);
       plank.position.x = len / 2 - 0.05;
       board.add(plank);
-      for (const side of [1, -1]) {
-        const face = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.04, h),
-          new THREE.MeshStandardMaterial({ map: boardTexture(rows, side === 1, b.home), roughness: 0.9 }));
-        face.position.set(len / 2 - 0.05, 0, side * 0.021);
+      faces.forEach((f, i) => {
+        const side = i ? -1 : 1;
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshStandardMaterial({ map: f.tex, roughness: 0.9 }));
+        face.position.set(len / 2 - 0.05, 0, side * 0.0235);
         if (side === -1) face.rotation.y = Math.PI;
         board.add(face);
-      }
+      });
       board.name = 'trail-sign-board';
-      board.userData = { text: rows.map((r) => r.text).join(' / '), dir: b.dir, home: b.home };
+      board.userData = { text: `${name} ${fmt(l.m)}`, dir: b.dir, home: l.home };
       group.add(board);
-    });
+    }));
   }
   scene.add(group);
   return signs;

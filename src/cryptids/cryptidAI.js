@@ -573,7 +573,22 @@ export class CryptidAI {
     return false;
   }
 
+  /** #421 0..1 how far the light has failed (the level's context), or null on a map without a sunset. */
+  get night() { return this.context?.()?.night ?? null; }
+  /** #421 A nocturnal creature by day: lying up round its bed (the den, the meadow edge) until the light starts to go. */
+  get lyingUp() { const N = this.profile.nocturnal, n = this.night; return !!N && n != null && n < N.wakes; }
+
   pickRoamPoint() {
+    if (this.lyingUp) {   // #421 by day: a slow few steps round its bed, no grazing out along the contours
+      const N = this.profile.nocturnal, h = this.home0 ?? this.home;
+      this.agent.speed = this.profile.roamSpeed * N.daySpeed;
+      for (let i = 0; i < 6; i++) {
+        const p = this.agent.grid.randomPoint(h.x, h.z, N.dayRange, this.rand);
+        if (p && Math.hypot(p.x - this.agent.x, p.z - this.agent.z) > 1.5 && this.agent.setDestination(p.x, p.z)) return;
+      }
+      return;
+    }
+    if (this.state === 'roam') this.agent.speed = this.profile.roamSpeed;
     if (this.gamePaths && this.pathStep(this.profile.contourLeg ?? 8)) return;
     // roamStyle 'directional': keeps travelling the same general way (a route, a contour line)
     // instead of milling about its home; it turns back only when the way ahead is blocked.

@@ -1,0 +1,132 @@
+[
+ {
+  "at": "1730",
+  "time": "5:30 PM",
+  "clock": "5:30 PM  ·  dark in 19:59",
+  "night": 0,
+  "lyingUp": true,
+  "state": "lying up (day, by its bed)",
+  "fromBed": "0",
+  "toYou": "19",
+  "fear": "0.0",
+  "reasons": [],
+  "woodsOut": 1,
+  "objective": "OBJECTIVE: Find signs of the Sidehill Gouger and get back to the car before dark"
+ },
+ {
+  "at": "1900",
+  "time": "7:00 PM",
+  "clock": "7:00 PM  ·  dark in 12:47",
+  "night": 0,
+  "lyingUp": true,
+  "state": "lying up (day, by its bed)",
+  "fromBed": "1",
+  "toYou": "20",
+  "fear": "0.0",
+  "reasons": [],
+  "woodsOut": 1,
+  "objective": "OBJECTIVE: Find signs of the Sidehill Gouger and get back to the car before dark"
+ },
+ {
+  "at": "2030",
+  "time": "8:30 PM",
+  "clock": "8:30 PM  ·  dark in 5:35",
+  "night": 0,
+  "lyingUp": true,
+  "state": "lying up (day, by its bed)",
+  "fromBed": "2",
+  "toYou": "21",
+  "fear": "0.0",
+  "reasons": [],
+  "woodsOut": 1,
+  "objective": "OBJECTIVE: Find signs of the Sidehill Gouger and get back to the car before dark"
+ },
+ {
+  "at": "2100",
+  "time": "9:00 PM",
+  "clock": "9:00 PM  ·  dark in 3:11",
+  "night": 0.5,
+  "lyingUp": false,
+  "state": "graze/contour",
+  "fromBed": "3",
+  "toYou": "22",
+  "fear": "0.5",
+  "reasons": [
+   "dark"
+  ],
+  "woodsOut": 0.65,
+  "objective": "OBJECTIVE: Find signs of the Sidehill Gouger and get back to the car before dark"
+ },
+ {
+  "at": "2140",
+  "time": "9:40 PM",
+  "clock": "9:40 PM  ·  DARK: night has fallen",
+  "night": 1,
+  "lyingUp": false,
+  "state": "graze/contour",
+  "fromBed": "4",
+  "toYou": "23",
+  "fear": "4.0",
+  "reasons": [
+   "dark"
+  ],
+  "woodsOut": 0.30000000000000004,
+  "objective": "OBJECTIVE: Find signs of the Sidehill Gouger and get back to the car before dark"
+ },
+ {
+  "run": 0,
+  "time": "8:25 PM",
+  "state": "lying up (day, by its bed)",
+  "night": "0.00",
+  "fromBed": "5",
+  "fear": "8.8"
+ },
+ {
+  "run": 1,
+  "time": "8:28 PM",
+  "state": "lying up (day, by its bed)",
+  "night": "0.00",
+  "fromBed": "5",
+  "fear": "8.8"
+ },
+ {
+  "run": 2,
+  "time": "8:31 PM",
+  "state": "lying up (day, by its bed)",
+  "night": "0.03",
+  "fromBed": "6",
+  "fear": "8.9"
+ },
+ {
+  "run": 3,
+  "time": "8:35 PM",
+  "state": "lying up (day, by its bed)",
+  "night": "0.08",
+  "fromBed": "6",
+  "fear": "9.1"
+ },
+ {
+  "run": 4,
+  "time": "8:36 PM",
+  "state": "lying up (day, by its bed)",
+  "night": "0.14",
+  "fromBed": "6",
+  "fear": "9.2"
+ },
+ {
+  "run": 5,
+  "time": "8:40 PM",
+  "state": "graze/contour",
+  "night": "0.19",
+  "fromBed": "6",
+  "fear": "9.4"
+ },
+ {
+  "run": 6,
+  "time": "8:43 PM",
+  "state": "graze/contour",
+  "night": "0.25",
+  "fromBed": "6",
+  "fear": "9.6"
+ }
+]

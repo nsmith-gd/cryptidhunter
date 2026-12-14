@@ -21,7 +21,7 @@ export const MAP_CHOICES = [
   // #339 it opens once Level 1 (the Cabbagetown tunnels) is cleared: the editor's lead on the accepted debrief
   { id: 'oromedonte', name: 'Oro-Medonte Woods', target: 'Sidehill Gouger', level: 2, tripCents: 7500,
     after: { l01: true, mapName: 'Level 1' },
-    blurb: 'Rolling hills, a lake and one trail from the car. Back before dusk, or find your way in the dark.' },
+    blurb: 'Rolling hills, a lake and one trail from the car. You arrive at 5:30 PM; the Gouger comes out after sunset. Back by dark, or find your way by flashlight.' },   // #421
   // Trip cost $40 is a placeholder until the economy defines L02's operating cost (assumption).
   { id: 'swamp', name: 'Blackwater Swamp', target: 'Mothman', level: 2, tripCents: 4000,
     after: { map: 'forest', mapName: 'Pine Hollow', species: 'bigfoot', speciesName: 'Bigfoot' },

@@ -57,7 +57,8 @@ export class Survival {
 
   eat() {
     const r = this.nutrition.eat();
-    this.toast(r ? `Ate a ${r.name.toLowerCase()} (+${r.energy} energy)` : 'No food left');
+    const tired = r ? this.exhaustion?.eatAdvice?.() : null;   // #417 very tired: food is not the fix
+    this.toast(r ? `Ate a ${r.name.toLowerCase()} (+${r.energy} energy)${tired ? `. ${tired}` : ''}` : 'No food left');
     return r;
   }
 
@@ -198,9 +199,9 @@ export class Survival {
     this.el.querySelector('.row.water').style.display = hy.enabled ? '' : 'none';
     wf.style.width = `${hy.value.toFixed(1)}%`;
     wf.style.background = hy.value <= 25 ? '#c0504d' : hy.value <= 50 ? '#e0a040' : '#6ab0e0';
-    const cs = hy.canteenState;   // #406 the canteen's state beside the meter
-    const ct = cs === 'none' ? '' : ` · canteen ${cs === 'treating' ? `treating ${Math.ceil(hy.canteen.purifyLeft)} s` : cs}`;
-    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L (Q)${ct}`;
+    // #417 every container counted: total litres carried, then what's in each (never just 'canteen empty' with a full bottle)
+    const total = hy.drinkable, sum = hy.waterSummary();
+    this.el.querySelector('.wn').textContent = `${Math.round(hy.value)} · ${total >= 0.005 ? `${(Math.round(total * 20) / 20).toFixed(2).replace(/0$/, '')} L carried (Q) · ${sum}` : sum}`;
     const frac = (t.core - THERMO.floor) / (THERMO.ceiling - THERMO.floor);
     tf.style.width = `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(1)}%`;
     tf.style.background = t.core < THERMO.coldBelow ? '#6aa8ff' : t.core < THERMO.comfortLow ? '#a8c8ff' : '#f0c070';

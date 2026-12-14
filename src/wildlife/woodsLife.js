@@ -18,7 +18,10 @@ export const WOODS = {
   farFrom: 120, farEvery: 0.25,     // #420 a deer further than farFrom m thinks only every farEvery s
   home: 32,                         // m it wanders round its home
   prewalk: 60,                      // m it walked before you arrived (its prints are already down)
-  sounds: { flush: 'leaves stirring, wings', bolt: 'something scurrying through the leaves', bound: 'hooves thumping away' },   // #419
+  sounds: { flush: 'leaves stirring, wings', bolt: 'something scurrying through the leaves', bound: 'hooves thumping away', burst: 'something bursts out of the brush!' },   // #419
+  // #421 Dusk: as the light fails (night 0..1) the creatures thin out to `thin` of the daytime share, and now and then
+  // (every `every` s) something bursts out of the brush 2.5-4.5 m from you, a grouse-sized flurry, as a startle.
+  dusk: { thin: 0.3, every: [40, 80], near: [2.5, 4.5], scare: 12 },
 };
 export const DEER_READ = 'Deer: prints even on both sides, not your quarry.';
 
@@ -149,6 +152,15 @@ export class Deer {
  * The woods' life on a map: wraps #404's creatures (wildlife: { critters, update }) and adds the deer and the sounds.
  * deerHomes [{ x, z }]; ctx { heightAt, walkable, clues, rand, captions, sound(kind, at) }.
  */
+/** #421 A grouse-sized flurry for the dusk startle: a brown body, two wings (greybox). */
+function burstModel() {
+  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x6a5238 });
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.34), m));
+  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.2), m); w.geometry.translate(s * 0.17, 0, 0); w.position.x = s * 0.08; g.add(w); }
+  g.name = 'dusk-burst';
+  return g;
+}
+
 export class WoodsLife {
   constructor({ scene, wildlife, deerHomes = [], ctx }) {
     this.wildlife = wildlife; this.ctx = ctx;
@@ -157,14 +169,29 @@ export class WoodsLife {
     if (wildlife) for (const c of wildlife.critters) { c.rank = ctx.rand(); c.ctx.onEvent = onEvent; }   // #404's creatures share one ctx
     this.deer = deerHomes.map((h) => { const d = new Deer(h, { ...ctx, onEvent }); d.rank = ctx.rand(); scene.add(d.o); return d; });
     for (const d of this.deer) d.prewalk();
+    this.night = 0; this.burstIn = WOODS.dusk.every[0]; this.bursts = [];
+    this.scene = scene;
     this.setDensity(WOODS.density);
+  }
+
+  /** #421 The share out right now: the knob, thinned as the light fails. */
+  get out() { return WOODS.density * (1 - (1 - WOODS.dusk.thin) * this.night); }
+  /** #421 0..1 how far the light has failed: fewer creatures about (the same ones go first, by rank). */
+  setNight(n) {
+    n = Math.max(0, Math.min(1, n ?? 0));
+    if (Math.abs(n - this.night) < 0.02) return;
+    this.night = n; this.applyOut();
+  }
+  applyOut() {
+    const out = this.out;
+    for (const c of this.wildlife?.critters ?? []) { c.off = c.rank > out; if (c.off) c.o.visible = false; }
+    for (const d of this.deer) { d.on = d.rank <= out; d.o.visible = d.on; }
   }
 
   /** 0..1: the share of creatures out in the woods (each has a fixed rank, so turning it up brings the same ones back). */
   setDensity(v) {
     WOODS.density = Math.max(0, Math.min(1, v));
-    for (const c of this.wildlife?.critters ?? []) { c.off = c.rank > WOODS.density; if (c.off) c.o.visible = false; }
-    for (const d of this.deer) { d.on = d.rank <= WOODS.density; d.o.visible = d.on; }
+    this.applyOut();
   }
 
   event(kind, at) {
@@ -186,6 +213,39 @@ export class WoodsLife {
       if (d.acc < WOODS.farEvery && Math.hypot(p.x - d.pos.x, p.z - d.pos.z) > WOODS.farFrom) continue;   // #420 far: throttled
       d.update(Math.min(d.acc, 0.3), player); d.acc = 0;
     }
+    this.tickBursts(dt, player);
+  }
+
+  /** #421 At dusk, now and then a bird bursts out of the brush close by as you walk (never by day, never standing still). */
+  tickBursts(dt, player) {
+    for (const b of this.bursts) {   // the flurry: up and away, wings going, gone in about a second
+      b.t += dt; b.o.position.addScaledVector(b.v, dt); b.v.y -= 2 * dt;
+      b.o.children.forEach((w, i) => { if (i) w.rotation.z = (i === 1 ? 1 : -1) * Math.sin(b.t * 60) * 0.9; });
+      if (b.t > 1.4) { this.scene.remove(b.o); b.done = true; }
+    }
+    this.bursts = this.bursts.filter((b) => !b.done);
+    if (this.night <= 0.05 || !player) return;
+    const moving = Math.hypot(player.velocity?.x ?? 0, player.velocity?.z ?? 0) > 0.8;
+    if (moving) this.burstIn -= dt;
+    if (this.burstIn > 0) return;
+    const [lo, hi] = WOODS.dusk.every, r = this.ctx.rand;
+    this.burstIn = lo + r() * (hi - lo);
+    this.burstAt(player);
+  }
+  burstAt(player) {
+    const p = player.position, r = this.ctx.rand, [n0, n1] = WOODS.dusk.near;
+    for (let i = 0; i < 8; i++) {
+      const a = r() * Math.PI * 2, d = n0 + r() * (n1 - n0), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+      if (this.ctx.walkable && !this.ctx.walkable(x, z)) continue;
+      const y = this.ctx.heightAt(x, z) + 0.3, o = burstModel(); o.position.set(x, y, z);
+      const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), v = out.multiplyScalar(6).add(new THREE.Vector3(0, 4.5, 0));
+      o.rotation.y = Math.atan2(v.x, v.z);
+      this.scene.add(o); this.bursts.push({ o, v, t: 0 });
+      this.event('burst', { x, z });
+      this.ctx.startle?.(WOODS.dusk.scare, { x, z });
+      return true;
+    }
+    return false;
   }
 }
 
@@ -208,7 +268,11 @@ export function makeWoodsSound() {
         out.connect(pn).connect(ctx.destination);
       } else out.connect(ctx.destination);
       const t0 = ctx.currentTime + 0.02, R = Math.random;
-      if (kind === 'flush') {
+      if (kind === 'burst') {   // #421 the dusk startle: a loud burst of leaves and fast wingbeats close by
+        out.gain.value = Math.min(1, gain * 1.6);
+        rustle(ctx, dull, t0, { dur: 0.6, bright: 0.6, crackle: 0.8, vol: 0.6 });
+        for (let i = 0, t = t0 + 0.03; i < 12; i++, t += 0.04 + R() * 0.02) litterThud(ctx, dull, t, { vol: 0.16, weight: 0 });
+      } else if (kind === 'flush') {
         rustle(ctx, dull, t0, { dur: 0.5 + R() * 0.3, bright: 0.5, crackle: 0.6, vol: 0.35 });
         for (let i = 0, t = t0 + 0.05; i < 4 + Math.floor(R() * 3); i++, t += 0.07 + R() * 0.05) litterThud(ctx, dull, t, { vol: 0.08, weight: 0 });   // soft wingbeats
       } else if (kind === 'bolt') {
