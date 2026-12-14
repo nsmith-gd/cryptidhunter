@@ -95,7 +95,7 @@ await page.evaluate(() => {
   const L = map.landmarks;
   window.__spots = {
     car: { x: map.exit?.x ?? L.car.x, z: map.exit?.z ?? L.car.z },
-    middleRidgeTop: crest(fine(R['MIDDLE RIDGE'].pts).filter((p) => p.x > -180)),
+    middleRidgeTop: crest(fine(R['MIDDLE RIDGE'].pts).filter((p) => p.x > -180)),   // (-174.4, 43.2): the lane ORO_SIGHT_LANES opens
     westRidgeTop: crest(fine(R['WEST RIDGE'].pts).filter((p) => Math.abs(p.z - 20) > 60)),
     lakeShore: { x: L.shore.x, z: L.shore.z },
   };
