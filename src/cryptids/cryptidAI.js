@@ -93,8 +93,11 @@ export class CryptidAI {
       else this.tickFlee(dt, p);
     } else if (this.perception) this.think(dt, p);
     else this.thinkL0(dt, p);
-    this.agent.update(dt);
+    if (this.state !== 'bluff' || this.bluffPhase !== 'rush') this.agent.update(dt);   // #422 the rush moves it itself
     this.syncMesh();
+    if (this.rear > 0 || this.mesh.rotation.x) {   // #422 rearing up on its long downhill legs: nose up, front lifted
+      this.mesh.rotation.order = 'YXZ'; this.mesh.rotation.x = (this.rear ?? 0) * 0.6; this.mesh.position.y += (this.rear ?? 0) * 0.35;
+    }
     // What it's looking at (#78 targeting): you when it's watching, stalking, warning or charging;
     // the noise it's checking out; you, a little, as it becomes aware of you.
     if (this.mesh.userData.body3) {
@@ -493,6 +496,7 @@ export class CryptidAI {
   }
 
   enterRoam(why = '') {
+    this.peelDown = false; this.rear = 0;   // #422
     this.setState('roam', why);
     this.target = null;
     this.agent.speed = this.profile.roamSpeed;
@@ -565,7 +569,7 @@ export class CryptidAI {
     const sl = this.slopeHere(), ax = (a.x - player.x) / (here || 1), az = (a.z - player.z) / (here || 1);
     let dx = ax - sl.ux * 1.2, dz = az - sl.uz * 1.2; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
     const dt = { x: a.x + dx * step, z: a.z + dz * step }, dgain = Math.hypot(dt.x - player.x, dt.z - player.z) - here;
-    if (dgain > 1) opts.push({ t: dt, score: dgain + 1.5 * (groundAt(a.x, a.z) - groundAt(dt.x, dt.z)) - 6, how: 'downslope' });   // the path first
+    if (dgain > 1) opts.push({ t: dt, score: dgain + 1.5 * (groundAt(a.x, a.z) - groundAt(dt.x, dt.z)) + (this.peelDown ? 12 : -6), how: 'downslope' });   // the path first (#422 after a bluff: downslope)
     for (const o of opts.sort((p, q) => q.score - p.score)) {
       const p = a.grid.sample(o.t.x, o.t.z, 3);
       if (p && a.setDestination(p.x, p.z)) { this.fleeHow = o.how; return true; }

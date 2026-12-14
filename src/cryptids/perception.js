@@ -27,6 +27,9 @@ export const DEFAULT_SENSES = Object.freeze({
   // Player visibility (multiplies sightRange):
   darkVisibility: 0.22,    // standing in the dark, light off
   crouchFactor: 0.6,       // crouching shrinks your silhouette
+  coverSight: 0.35,        // #422 crouched in tall grass or a bush (player.inCover): this much more of your shape is hidden
+  coverHearing: 0.5,       // #422 ...and the stems and leaves muffle you: hearing range x this
+  coverSpace: 0.5,         // #422 ...and its personal space (the huff and bolt) only goes off at this share of its range
   flashlightVisibility: 1.0, // with the flashlight on you're lit up
   beamNotice: 0.6,         // shining the beam on it is noticed from any direction (stimulus strength)
   // Awareness meter:
@@ -161,6 +164,7 @@ export class Perception {
     const ambient = Math.min(1, c.darkVisibility + this.lightLevel);
     let v = this.flashlight?.on ? Math.max(ambient, c.flashlightVisibility) : ambient;
     if (p.crouching) v *= c.crouchFactor;
+    if (p.inCover) v *= c.coverSight;   // #422 hidden in tall grass or a bush
     return v;
   }
 
@@ -171,7 +175,7 @@ export class Perception {
     const dist = Math.hypot(dx, dz);
 
     // Hearing: the player's noise at this spot, scaled by how keen its ears are.
-    const noise = this.player.noise ?? 0, radius = (this.player.noiseRadius ?? 0) * c.hearing * (this.player.crouching ? c.crouchHearing : 1);
+    const noise = this.player.noise ?? 0, radius = (this.player.noiseRadius ?? 0) * c.hearing * (this.player.crouching ? c.crouchHearing : 1) * (this.player.inCover ? c.coverHearing : 1);   // #422
     this.hearLevel = radius > 0 ? Math.max(0, noise * (1 - dist / radius)) : 0;
     this.heard = this.hearLevel > c.hearThreshold;
     if (this.heard) {
