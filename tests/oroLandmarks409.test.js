@@ -1,4 +1,4 @@
-// #409 Wayfinding landmarks: the radio tower on the north ridge, the ranger cabin across the lake, the hydro cut.
+// #409 Wayfinding landmarks: the tower on the north ridge (#402: a fire lookout), the ranger cabin across the lake, the hydro cut.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ORO_MAP_MARKS, ORO_HYDRO_CUT, ORO, oroHeight, ORO_TRAILS } from '../src/maps/oroMedonte.js';
@@ -35,4 +35,22 @@ test('far off, the tower is drawn nearer and smaller in the same line of sight (
   assert.ok(Math.abs(Math.hypot(group.position.x, group.position.y, group.position.z) - FAR.keepWithin) < 1e-6);
   assert.ok(Math.abs(group.position.y / group.position.x - 20 / 300) < 1e-9, 'same direction');
   assert.ok(FAR.keepWithin < 200 && core.visible);
+});
+
+test('#402 the tower is a fire lookout: four legs, a cab with a railing, a radio mast and the red light on top', async () => {
+  const { buildRadioTower } = await import('../src/maps/oroLandmarks.js');
+  const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+  const t = buildRadioTower();
+  assert.equal(t.group.name, 'fire-lookout');
+  assert.ok(t.deckY > 30 && t.deckY < ORO_TOWER.height - 5, 'the cab sits up on the deck, the mast above it');
+  assert.ok(Math.abs(t.top - (ORO_TOWER.height + 0.3)) < 1e-9 && Math.abs(t.lamp.position.y - t.top) < 1e-9, 'the red light tops the mast');
+  assert.equal(ORO_TOWER.name, 'Fire lookout');
+  // dusk: the cab glows and the steel catches a warm rim
+  const cam = { position: { x: ORO_TOWER.x, y: 0, z: ORO_TOWER.z + 50 } };
+  t.world = { x: ORO_TOWER.x, y: 20, z: ORO_TOWER.z };
+  tickTower(t, cam, 0, 0); const day = t.glassMat.emissiveIntensity;
+  tickTower(t, cam, 1, 0);
+  assert.ok(t.glassMat.emissiveIntensity > day + 0.5 && t.steelMat.emissiveIntensity > 0.05);
+  assert.ok(t.steelMat.emissive.getHex() !== 0 && t.steelMat.color.getHSL({}).l < 0.2, 'dark steel, warm catch');
 });
