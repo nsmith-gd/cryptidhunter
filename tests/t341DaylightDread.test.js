@@ -61,16 +61,16 @@ function fakeAudio() {
   return ctx;
 }
 
-test('daylight soundscape: no cricket chorus in the afternoon, birds at irregular gaps, crickets after 7:00 PM', () => {
+test('daylight soundscape: no cricket chorus in the afternoon, undergrowth rustles at irregular gaps, crickets after 7:00 PM', () => {
   const ctx = fakeAudio();
   let seed = 3; const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const a = buildDreadAudio(ctx, ctx.destination, { daylight: true, random });
   a.setTime(15 * 60); a.set(0);
   assert.equal(a.crickets, 0);
   a.scheduleUntil(600);
-  const calls = a.birdCalls, gaps = calls.slice(1).map((t, i) => t - calls[i]);
-  assert.ok(calls.length >= 20, `${calls.length} bird calls in 10 minutes`);
-  assert.ok(Math.min(...gaps) >= DAY_SOUND.birdGap[0] - 1e-6 && Math.max(...gaps) - Math.min(...gaps) > 4, `gaps ${gaps.map((g) => g.toFixed(1))}`);
+  const calls = a.rustles, gaps = calls.slice(1).map((t, i) => t - calls[i]);
+  assert.ok(calls.length >= 20, `${calls.length} rustles in 10 minutes`);
+  assert.ok(Math.min(...gaps) >= DAY_SOUND.rustleGap[0] - 1e-6 && Math.max(...gaps) - Math.min(...gaps) > 4, `gaps ${gaps.map((g) => g.toFixed(1))}`);
   a.setTime(19 * 60 + 15); a.set(0); assert.ok(a.crickets > 0 && a.crickets < 0.5, `crickets at 7:15 ${a.crickets}`);
   a.setTime(19 * 60 + 40); a.set(0); assert.equal(a.crickets, 0.5);
   const night = buildDreadAudio(fakeAudio()); night.set(0);
@@ -84,4 +84,13 @@ test('leave guard: asks while the hunt runs, not before or after, and never for 
   let e = ev(); g.onBeforeUnload(e); assert.equal(e.prevented, false);
   stage = 'search'; e = ev(); g.onBeforeUnload(e); assert.equal(e.prevented, true); assert.ok(e.returnValue);
   g.allow(); e = ev(); g.onBeforeUnload(e); assert.equal(e.prevented, false);
+});
+
+test('#419 the day bed has no made-up bird calls: nothing tonal is scheduled, and the wind sits low between gusts', () => {
+  const ctx = fakeAudio(); let osc = 0; const mk = ctx.createOscillator; ctx.createOscillator = () => { osc++; return mk(); };
+  let seed = 5; const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const a = buildDreadAudio(ctx, ctx.destination, { daylight: true, random });
+  const built = osc; a.setTime(15 * 60); a.set(0); a.scheduleUntil(600);
+  assert.equal(osc, built, `${osc - built} oscillators scheduled in 10 calm minutes`);
+  assert.ok(DAY_SOUND.windBed <= 0.08 && DAY_SOUND.gustPeak[0] >= 2, 'a low bed, gusts well above it');
 });

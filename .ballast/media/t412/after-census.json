@@ -1,0 +1,12 @@
+{
+ "total": 40,
+ "by": {
+  "squirrel": 6,
+  "chipmunk": 4,
+  "chickadee": 9,
+  "butterfly": 14,
+  "robin": 6,
+  "heron": 1
+ },
+ "smallNearTrail": 21
+}

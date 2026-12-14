@@ -82,7 +82,7 @@ function birdModel(kind) {
     B(0.04, 0.012, 0.06, P.wing, 0, 0.07, -0.075, -0.3),                                                  // the tail
     B(0.006, 0.03, 0.006, C.umber, -0.012, 0.015, 0.005), B(0.006, 0.03, 0.006, C.umber, 0.012, 0.015, 0.005),
   ], `${kind}-body`));
-  for (const s of [-1, 1]) {   // wings: hinged at the shoulder, folded along the flank at rest
+  for (const s of [-1, 1]) {   // wings: hinged at the shoulder, folded down along the flank at rest (#412), spread to fly
     const w = mesh([B(0.07, 0.008, 0.07, P.wing, s * 0.035, 0, -0.01)], `${kind}-wing`);
     const p = pivot(s * 0.03, 0.075, 0.0, w); p.name = s < 0 ? 'wingL' : 'wingR'; p.userData.side = s; body.add(p);
   }
@@ -138,6 +138,14 @@ const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3
 /** Point the model: forward f, up u (both unit). */
 function orient(o, f, u) { _x.crossVectors(u, f).normalize(); _y.crossVectors(f, _x).normalize(); o.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z.copy(f))); }
 const flap = (o, a) => { for (const n of ['wingL', 'wingR']) { const w = o.getObjectByName(n); if (w) w.rotation.z = w.userData.side * a; } };
+// #412 a songbird's wings folded down along its flanks (on the ground and perched); they open only to fly
+//   folded: stood on edge against the flank (its flat face outward) and swung back so the tips lie over the tail;
+//   spread: flat out from the shoulder, flapping (flap()).
+export const BIRD_FOLD = { x: -Math.PI / 2, y: Math.PI / 2, droop: 0.12, out: 0.038 };
+const fold = (o) => { for (const n of ['wingL', 'wingR']) { const w = o.getObjectByName(n); if (!w) continue; const s = w.userData.side;
+  w.rotation.set(BIRD_FOLD.x, s * BIRD_FOLD.y, -s * BIRD_FOLD.droop, 'YXZ'); w.position.x = s * BIRD_FOLD.out; w.userData.folded = true; } };
+const spread = (o, a) => { for (const n of ['wingL', 'wingR']) { const w = o.getObjectByName(n); if (!w) continue; const s = w.userData.side;
+  w.rotation.set(0, 0, s * a, 'YXZ'); w.position.x = s * 0.03; w.userData.folded = false; } };
 
 class Critter {
   constructor(kind, model, home, ctx, rand) {
@@ -225,7 +233,7 @@ class Bird extends Critter {   // home: { x, z, perch: { x, y, z } }; birds in a
     const c = this.ctx;
     this.t += dt;
     if (this.state === 'idle' || this.state === 'hop' || this.state === 'peck') {
-      if (this.scared(player, WILD.scare.bird)) { this.ctx.onEvent?.('flush', this); this.state = 'fly'; this.t = 0; this.from = this.pos.clone(); this.to = new THREE.Vector3(this.home.perch.x + (this.rand() - 0.5) * 1.2, this.home.perch.y + this.rand() * 1.2, this.home.perch.z + (this.rand() - 0.5) * 1.2); this.dur = this.from.distanceTo(this.to) / 6 + 0.3; return; }
+      if (this.scared(player, WILD.scare.bird)) { this.ctx.onEvent?.('flush', this); spread(this.o, 1.1); this.state = 'fly'; this.t = 0; this.from = this.pos.clone(); this.to = new THREE.Vector3(this.home.perch.x + (this.rand() - 0.5) * 1.2, this.home.perch.y + this.rand() * 1.2, this.home.perch.z + (this.rand() - 0.5) * 1.2); this.dur = this.from.distanceTo(this.to) / 6 + 0.3; return; }
       if (this.state === 'idle' && this.t > this.wait) { this.t = 0; this.state = this.rand() < 0.6 ? 'hop' : 'peck'; this.wait = 0.4 + this.rand() * 1.6; if (this.state === 'hop') this.yaw += (this.rand() - 0.5) * 2.5; }
       let lift = 0, dip = 0;
       if (this.state === 'hop') {   // two little two-footed hops
@@ -235,7 +243,7 @@ class Bird extends Critter {   // home: { x, z, perch: { x, y, z } }; birds in a
       } else if (this.state === 'peck') { dip = Math.max(0, Math.sin(this.t * 14)) * 0.5; if (this.t > 0.7) { this.state = 'idle'; this.t = 0; } }
       this.pos.y = c.heightAt(this.pos.x, this.pos.z);
       this.o.position.set(this.pos.x, this.pos.y + lift, this.pos.z); this.o.rotation.set(dip, this.yaw, 0, 'YXZ');
-      flap(this.o, 0.05);
+      fold(this.o);   // #412 hopping and pecking: wings folded
       return;
     }
     if (this.state === 'fly' || this.state === 'land') {   // an arc up to the branch, or back down to the ground
@@ -243,12 +251,13 @@ class Bird extends Critter {   // home: { x, z, perch: { x, y, z } }; birds in a
       p.y += Math.sin(k * Math.PI) * (this.state === 'fly' ? 1.2 : 0.6);
       const dir = this.to.clone().sub(this.from); this.yaw = Math.atan2(dir.x, dir.z);
       this.pos.copy(p); this.o.position.copy(p); this.o.rotation.set(-Math.atan2(dir.y, Math.hypot(dir.x, dir.z)) * 0.6, this.yaw, 0, 'YXZ');
-      flap(this.o, Math.sin(this.t * 55) * 1.1);
+      if (this.state === 'land' && k > 0.85) fold(this.o);   // #412 wings in as it touches down
+      else spread(this.o, Math.sin(this.t * 55) * 1.1);
       if (k >= 1) { this.state = this.state === 'fly' ? 'perch' : 'idle'; this.t = 0; }
       return;
     }
     // perched on the branch: a head turn now and then, wings folded; back down once you've gone
-    this.o.rotation.set(0, this.yaw + Math.sin(this.t * 1.7) * 0.6, 0); flap(this.o, 0.05);
+    this.o.rotation.set(0, this.yaw + Math.sin(this.t * 1.7) * 0.6, 0); fold(this.o);
     if (this.t > 8 && this.far(player, WILD.calm.bird)) {
       const a = this.rand() * 6.283, r = 0.5 + this.rand() * 2, x = this.home.x + Math.cos(a) * r, z = this.home.z + Math.sin(a) * r;
       this.state = 'land'; this.t = 0; this.from = this.pos.clone(); this.to = new THREE.Vector3(x, this.ctx.heightAt(x, z), z); this.dur = this.from.distanceTo(this.to) / 5 + 0.3;

@@ -115,6 +115,17 @@ export function pickSpecies(zone, u) {
   return Object.keys(mix)[0];
 }
 
+/** #411 Windthrow shape: the butt is held up at the root plate's centre (buttY, metres above the ground), the trunk
+ *  slopes down to rest on the ground `bendAt` m along and lies flat from there; the plate is scaled by ky/kz (its foot
+ *  sits a little into the ground) and tipped by the trunk's slope so it stands square to it. */
+export const WINDTHROW = { buttY: 0.62, bendAt: 3, ky: 0.78, kz: 0.9 };
+WINDTHROW.tilt = Math.atan2(WINDTHROW.buttY - 0.24, WINDTHROW.bendAt);
+/** #411 Height of a windthrow trunk's axis above its ground line, `u` m from the butt (rad: the trunk's radius). */
+export function windthrowAxisY(u, rad = 0.3) {
+  const flat = rad * 0.8;
+  return u >= WINDTHROW.bendAt ? flat : WINDTHROW.buttY + (flat - WINDTHROW.buttY) * Math.max(0, u) / WINDTHROW.bendAt;
+}
+
 /** A cylinder from a to b, radii r0 (at a) and r1 (at b), `sides` facets; UVs at 32 texels/m on a 16 x 32 tile. */
 export function limb(a, b, r0, r1, sides = 6) {
   const len = a.distanceTo(b);
@@ -463,28 +474,42 @@ export class OroTreeKit extends SaguenayKit {
     return { bark_cedar: bark, leaf_cedar: leaf };
   }
 
-  /** A fallen hardwood, 7 m along x (unit-free: real size), lying on the ground; v1 is mossy and broken. */
+  /** A fallen hardwood, 7 m along x (unit-free: real size), lying on the ground; v1 is mossy and broken.
+   *  #411 v0 is a windthrow: the trunk grows out of the middle of its root plate. Its butt is held up at the plate's
+   *  centre and it slopes down to rest on the ground WINDTHROW.bendAt m along, then lies along the ground to the tip. */
   fallenLog(v, r) {
-    const len = 7, rad = 0.3;
-    const body = new THREE.CylinderGeometry(rad * 0.8, rad, len, 8, 4, true);
-    jitterVerts(body, 0.03, r);
-    body.rotateZ(Math.PI / 2); body.translate(0, rad * 0.8, 0);
-    scaleUV(body, len, Math.round((2 * Math.PI * rad) / 0.5));
-    const bark = [body], ends = [], moss = [];
+    const len = 7, rad = 0.3, x0 = -len / 2;
+    const axisY = v === 0 ? (x) => windthrowAxisY(x - x0, rad) : () => rad * 0.8;
+    const rAt = (x) => rad + (rad * 0.8 - rad) * ((x - x0) / len);
+    const bark = [], ends = [], moss = [];
+    const seg = (xa, xb, rings) => {   // a straight trunk piece between xa and xb along the axis
+      const a = new THREE.Vector3(xa, axisY(xa), 0), b = new THREE.Vector3(xb, axisY(xb), 0), l = a.distanceTo(b);
+      const g = new THREE.CylinderGeometry(rAt(xb), rAt(xa), l, 8, rings, true);
+      jitterVerts(g, 0.03, r);
+      g.translate(0, l / 2, 0);
+      scaleUV(g, l, Math.round((2 * Math.PI * rad) / 0.5));
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+      g.translate(a.x, a.y, a.z);
+      return g;
+    };
+    if (v === 0) bark.push(seg(x0, x0 + WINDTHROW.bendAt, 2), seg(x0 + WINDTHROW.bendAt, len / 2, 3));
+    else bark.push(seg(x0, len / 2, 4));
     for (const sx of [-1, 1]) {
-      const cap = new THREE.CircleGeometry(sx < 0 ? rad : rad * 0.8, 8);
-      cap.rotateY(sx * Math.PI / 2); cap.translate(sx * len / 2, rad * 0.8, 0);
+      const x = sx < 0 ? x0 : len / 2, cap = new THREE.CircleGeometry(rAt(x), 8);
+      cap.rotateY(sx * Math.PI / 2);
+      if (sx < 0 && v === 0) cap.rotateZ(-WINDTHROW.tilt);   // square to the raised butt (inside the plate)
+      cap.translate(x, axisY(x), 0);
       ends.push(cap);
     }
     // Broken branch stubs along the top and sides.
     for (let i = 0; i < 4; i++) {
       const x = -len / 2 + 1 + r() * (len - 2), az = (r() - 0.5) * 2.2;
-      const a = new THREE.Vector3(x, rad * 0.8, 0), b = a.clone().add(new THREE.Vector3(r() * 0.4, Math.cos(az) * 0.9, Math.sin(az) * 0.9));
+      const a = new THREE.Vector3(x, axisY(x), 0), b = a.clone().add(new THREE.Vector3(r() * 0.4, Math.cos(az) * 0.9, Math.sin(az) * 0.9));
       bark.push(limb(a, b, 0.07, 0.025, 5));
     }
     // A root plate at the thick end: the tree tipped up out of the ground (#388 modelled: soil, roots, stones, a pit).
     if (v === 0) {
-      return { bark_maple: bark, woodEnd: ends, moss1: moss, ...this.rootPlate(-len / 2, r) };
+      return { bark_maple: bark, woodEnd: ends, moss1: moss, ...this.rootPlate(x0, r) };
     } else {
       const m = new THREE.CylinderGeometry(rad * 1.04, rad * 1.04, len * 0.8, 8, 2, true, -0.9, 1.8);
       m.rotateZ(Math.PI / 2); m.translate(0.2, rad * 0.8, 0); scaleUV(m, 2, 3);
@@ -548,6 +573,11 @@ export class OroTreeKit extends SaguenayKit {
       const st = new THREE.DodecahedronGeometry(sz, 0); st.scale(1.2, 0.8, 1);
       st.translate(cx - 0.2 - r() * 0.08, cy + Math.sin(az) * rad, Math.cos(az) * rad); boxUV(st, 1);
       granite1.push(st);
+    }
+    // #411 The plate as built stands at cy, 1 m up; put its centre on the trunk's butt (the trunk grows out of its middle),
+    // a little smaller so its foot sits in the ground, and tip it with the trunk: square to the raised butt.
+    for (const g of [...soil, ...root, ...granite1, ...moss]) {
+      g.translate(-x0, -cy, 0); g.scale(1, WINDTHROW.ky, WINDTHROW.kz); g.rotateZ(-WINDTHROW.tilt); g.translate(x0, WINDTHROW.buttY, 0);
     }
     return { soil, rootPale: root, granite1, mossCap0: moss };
   }

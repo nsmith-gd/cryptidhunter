@@ -31,16 +31,25 @@ export class DaylightCycle {
   /** elapsed / limit (0..1 and beyond), and seconds since the limit when past it. */
   update(progress, pastSeconds = 0) {
     this.progress = progress;
-    let a, b, k;
-    if (this.keys) {
-      const u = progress < 1 ? progress : 1 + Math.min(1, pastSeconds / this.after), K = this.keys;
-      let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
+    if (this.keys) { this.updateU(progress < 1 ? progress : 1 + Math.min(1, pastSeconds / this.after)); return; }
+    this.applyStops(progress, pastSeconds);
+  }
+
+  /** #415 Keyed grades on their own axis u (the map maps its clock to u; progress follows u up to 1). */
+  updateU(u) {
+    this.progress = Math.min(1, u);
+    {
+      const K = this.keys;
+      let k, i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
       const [u0, g0] = K[i], [u1, g1] = K[i + 1];
       k = Math.min(1, Math.max(0, (u - u0) / (u1 - u0)));
       this.u = u;
       this.apply(g0, g1, k * k * (3 - 2 * k));
-      return;
     }
+  }
+
+  applyStops(progress, pastSeconds) {
+    let a, b, k;
     if (progress < 0.7) { a = this.stops[0][1]; b = this.stops[1][1]; k = progress / 0.7; }
     else if (progress < 1) { a = this.stops[1][1]; b = this.stops[2][1]; k = (progress - 0.7) / 0.3; }
     else { a = this.stops[2][1]; b = this.night3; k = Math.min(1, pastSeconds / this.after); }
@@ -70,4 +79,22 @@ export class DaylightCycle {
     // re-rendered the whole forest's shadow map every frame, a full extra scene pass on the daylight map.
     if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) { (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99; }
   }
+}
+
+// #421 A trip clock with a sunset (Oro-Medonte: 5:30 PM -> 9:40 PM, sun down at 8:50): the light follows the clock in
+// minutes rather than the share of the trip, so the evening reads right. Afternoon until 75 min before sunset, then the
+// warm dusk grade down to the sunset, then night falls over what's left of the trip (fully dark at the deadline).
+export const NIGHTFALL = { golden: 75, failsBefore: 20, darkAfter: 40 };   // min before sunset / min round it
+/** The DaylightCycle inputs for a time of day: { progress, past } (past: seconds into its night fade). Pure. */
+export function lightAt(mins, C, after = 180) {
+  const sun = C.sunsetMin, gold = sun - NIGHTFALL.golden;
+  if (mins < gold) return { progress: 0.7 * Math.max(0, (mins - C.startMin) / (gold - C.startMin)), past: 0 };
+  if (mins < sun) return { progress: 0.7 + 0.3 * (mins - gold) / NIGHTFALL.golden, past: 0 };
+  return { progress: 1, past: Math.min(after, (mins - sun) / Math.max(1, C.endMin - sun) * after) };
+}
+/** 0 while there's daylight, rising as the light fails (20 min before sunset) to 1 by 40 min after it. Pure. */
+export function nightAt(mins, C) {
+  if (C?.sunsetMin == null) return null;
+  const a = C.sunsetMin - NIGHTFALL.failsBefore, b = C.sunsetMin + NIGHTFALL.darkAfter;
+  return Math.max(0, Math.min(1, (mins - a) / (b - a)));
 }

@@ -2,10 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { eveningKeys, ORO, dayGrade } from '../src/maps/oroMedonte.js';
+import { eveningKeys, eveningU, dayGrade } from '../src/maps/oroMedonte.js';
 import { DaylightCycle } from '../src/maps/daylight.js';
 
-const u = (h, m) => (h * 60 + m - ORO.dusk.startMin) / (ORO.dusk.endMin - ORO.dusk.startMin);
 function rig() {
   const mat = { uniforms: { horizon: { value: new THREE.Color() }, zenith: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, band: { value: new THREE.Color() } } };
   const night = { moon: new THREE.DirectionalLight(), moonDir: new THREE.Vector3(0, 1, 0), sky: { children: [{ material: mat }, { material: { opacity: 0 } }] }, cfg: {} };
@@ -13,10 +12,11 @@ function rig() {
   const hemi = new THREE.HemisphereLight();
   return { d: new DaylightCycle({ night, hemi, scene, day: dayGrade(), grades: { keys: eveningKeys() } }), night, scene, hemi, mat };
 }
-const at = (r, h, m) => { const p = u(h, m); r.d.update(Math.min(p, 1), p > 1 ? (p - 1) * ORO.dusk.seconds : 0); };
+const at = (r, h, m) => r.d.updateU(eveningU(h * 60 + m));
 const sat = (c) => { const hsl = {}; c.getHSL(hsl); return hsl.s; };
 
-test('the keys run in clock order, with the deadline at 1 and full night at 2', () => {
+test('the keys run in clock order: 7:40 PM last light at 1, full night at 2 (8:25 PM)', () => {
+  assert.equal(eveningU(19 * 60 + 40), 1); assert.equal(eveningU(20 * 60 + 25), 2); assert.equal(eveningU(18 * 60), 0.7);
   const K = eveningKeys();
   for (let i = 1; i < K.length; i++) assert.ok(K[i][0] > K[i - 1][0]);
   assert.ok(K.some(([k]) => k === 1)); assert.equal(K.at(-1)[0], 2);
@@ -25,7 +25,7 @@ test('the keys run in clock order, with the deadline at 1 and full night at 2', 
 test('the evening darkens step by step: 6 PM golden, 7 PM sunset, 7:40 last light, then night', () => {
   const r = rig(), sun = [], amb = [], sunY = [];
   for (const [h, m] of [[15, 30], [18, 0], [19, 0], [19, 40]]) { at(r, h, m); sun.push(r.night.moon.intensity); amb.push(r.hemi.intensity); sunY.push(r.night.moonDir.y); }
-  r.d.update(1, 999); const nightAmb = r.hemi.intensity;
+  r.d.updateU(eveningU(21 * 60 + 40)); const nightAmb = r.hemi.intensity;
   for (let i = 1; i < 4; i++) assert.ok(amb[i] < amb[i - 1], `ambient falls (${amb})`);
   assert.ok(sunY[1] < sunY[0] && sunY[2] < sunY[1] && sunY[3] < sunY[2], 'the sun lowers');
   assert.ok(sun[1] > 2.5, 'golden hour keeps a strong low sun');

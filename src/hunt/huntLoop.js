@@ -281,7 +281,8 @@ export class HuntLoop {
         const lines = [this.objectiveLines?.[0] ?? `OBJECTIVE: Photograph ${this.target}`,
           n === 0 ? (this.objectiveLines?.[1] ?? 'Search for tracks with your flashlight. Aim at one and press E to examine it.')
             : `Clues logged: ${n}. Follow the trail; when you see ${this.target}, hold right mouse to raise your camera and left-click to snap.`];
-        if (this.dawned) lines[1] = this.clockCfg.label === 'dusk' ? `Dusk: it's getting dark. Find your way back to the ${this.vehicle} with your map and compass (M).`
+        if (this.dawned) lines[1] = this.clockCfg.label === 'dark' ? `Dark: night has fallen. Turn on your flashlight (F) and find your way back to the ${this.vehicle} with your map and compass (M).`
+          : this.clockCfg.label === 'dusk' ? `Dusk: it's getting dark. Find your way back to the ${this.vehicle} with your map and compass (M).`
           : `Dawn: ${this.target} has left the area. Head back to the ${this.vehicle} and drive home.`;
         if (this.canGiveUp()) lines.push('[H] Head home without a photo');
         return lines.join('\n');
@@ -292,7 +293,8 @@ export class HuntLoop {
         return this.inZone
           ? `At the ${this.vehicle} with your photo${best}.\n[H] Drive home and end the hunt — or keep hunting for a better shot.`
           : this.dawned
-            ? `${this.clockCfg.label === 'dusk' ? 'Dusk' : 'Dawn'}: ${this.target} is gone. Bring your photo${best} back to the ${this.vehicle} at the trailhead and press H.\nFind the way with your map and compass (M) and the trail signs.`
+            ? this.clockCfg.label === 'dark' ? `Dark: night has fallen. Bring your photo${best} back to the ${this.vehicle} at the trailhead and press H.\nTurn on your flashlight (F); find the way with your map and compass (M) and the trail signs.`
+            : `${this.clockCfg.label === 'dusk' ? 'Dusk' : 'Dawn'}: ${this.target} is gone. Bring your photo${best} back to the ${this.vehicle} at the trailhead and press H.\nFind the way with your map and compass (M) and the trail signs.`
             : `GOT THE SHOT${best}! Back to the ${this.vehicle} at the trailhead before ${this.clockCfg.label} for a +${Math.round(HUNT.dawnBonus * 100)}% bonus.\nFind the way with your map and compass (M) and the trail signs, then press H at the ${this.vehicle}.`;
       }
       case 'ended': return '';
@@ -310,7 +312,7 @@ export class HuntLoop {
     const fmt = (mins) => { const h = Math.floor(mins / 60) % 24, m = Math.floor(mins % 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
     const mins = C.startMin + Math.min(1, this.elapsed / C.seconds) * (C.endMin - C.startMin);
     if (this.dawned) {
-      this.clock.textContent = C.label === 'dusk' ? `${fmt(C.endMin)}  ·  DUSK: it's getting dark` : `${fmt(C.endMin)}  ·  DAWN: the trail has gone cold`;
+      this.clock.textContent = C.label === 'dark' ? `${fmt(C.endMin)}  ·  DARK: night has fallen` : C.label === 'dusk' ? `${fmt(C.endMin)}  ·  DUSK: it's getting dark` : `${fmt(C.endMin)}  ·  DAWN: the trail has gone cold`;
       this.clock.style.color = '#ffb070';
       return;
     }
