@@ -27,16 +27,20 @@ import { graniteTexture } from './saguenayTex.js';
 // map jitters x and z a little). Everything is instanced through the ForestKit registry: one draw per prototype part.
 
 const TAU = Math.PI * 2;
+// #415 The crowns' floor (so a shaded crown never goes black by day) follows the ambient light: the day's 0.32 of the
+// leaf colour, scaled and tinted by the sky's ambient as the evening dims (else the canopy glowed green at night).
+export const CROWN_FLOOR = { value: new THREE.Color(0.32, 0.32, 0.32) };
 function crownSteps(mat) {
   mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
+    sh.uniforms.uCrownFloor = CROWN_FLOOR;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCrownFloor;').replace('#include <opaque_fragment>', `{
       float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
       float k = up > 0.45 ? 1.3 : up > -0.15 ? 1.0 : 0.8;
-      outgoingLight = max(outgoingLight * k, diffuseColor.rgb * 0.32);
+      outgoingLight = max(outgoingLight * k, diffuseColor.rgb * uCrownFloor);
     }
     #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'oro-crown-steps-1';
+  mat.customProgramCacheKey = () => 'oro-crown-steps-2';
 }
 export const SPECIES = ['maple', 'oak', 'beech', 'whitePine', 'hemlock', 'birch', 'aspen', 'cedar'];
 /** #392 The broad-leaved species: their crowns are clustered leaf masses (cards over a small core), not one blob. */

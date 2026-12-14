@@ -10,6 +10,9 @@ export const MAX_FOOTPRINTS = 900; // oldest prints are culled first past this (
 // #398 How far a sign's age moves its look: [oldest, freshest] multipliers on its opacity and its colour.
 export const FRESH = { opacity: [0.45, 1], colour: [0.7, 1.3] };
 
+/** #420 signs further than this (m) from the viewer aren't drawn. */
+export const CLUE_DRAW = { dist: 70 };
+
 export class ClueSystem {
   constructor(scene) {
     this.scene = scene;
@@ -70,16 +73,27 @@ export class ClueSystem {
     return Math.max(0, 1 - (clue.age - fadeStart) / (clue.lifetime - fadeStart));
   }
 
-  update(dt) {
+  update(dt) {   // set this.viewer (the player's position) to hide far signs (#420)
     for (let i = this.clues.length - 1; i >= 0; i--) {
       const c = this.clues[i];
       c.age += dt;
       if (c.age >= c.lifetime) { this.remove(c); continue; }
+      // #420 far signs aren't drawn (a 5 cm print is a sub-pixel speck past CLUE_DRAW.dist): hidden under their own flag,
+      // so a sign you took (evidence hides it) never comes back
+      const ob = c.object;
+      if (this.viewer) {
+        const far = (ob.position.x - this.viewer.x) ** 2 + (ob.position.z - this.viewer.z) ** 2 > CLUE_DRAW.dist ** 2;
+        if (far) { if (ob.visible) { ob.visible = false; ob.userData.farHidden = true; } continue; }
+        if (ob.userData.farHidden) { ob.visible = true; ob.userData.farHidden = false; c.look = null; }
+      }
       const o = ClueSystem.opacity(c);
       // #398 A sign the level walked (it has a story age) looks its age: fresh ones crisp and bright, old ones dull and faint.
       const f = c.head != null ? freshLook(storyAge(c)) : null;
       const fo = f == null ? 1 : FRESH.opacity[0] + (FRESH.opacity[1] - FRESH.opacity[0]) * f;
       const fc = f == null ? 1 : FRESH.colour[0] + (FRESH.colour[1] - FRESH.colour[0]) * f;
+      // #420 only touch the materials when the look actually changed (it drifts slowly with age)
+      if (c.look && Math.abs(c.look[0] - o * fo) < 0.004 && Math.abs(c.look[1] - fc) < 0.004) continue;
+      c.look = [o * fo, fc];
       c.object.traverse((m) => {
         const mat = m.material; if (!mat) return;
         mat.opacity = o * fo * (mat.userData.baseOpacity ?? 1);   // #347 base: a print's blend

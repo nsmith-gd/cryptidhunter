@@ -1,3 +1,5 @@
+import { cullOroKits } from './render/instanceCull.js';   // #420
+import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
 import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
@@ -32,6 +34,7 @@ import { buildPineBarrensMap } from './maps/pineBarrens.js';
 import { JerseyDevil } from './cryptids/jerseyDevil.js';
 import { TagTrack } from './research/tagging.js';
 import { DaylightCycle, lightAt, nightAt } from './maps/daylight.js';
+import { lightVolume } from './art/look.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
@@ -339,7 +342,19 @@ const todConfig = timeOfDay ? timeOfDayConfig(mapId === 'swamp' ? 'swamp' : 'for
 const night = map.environment?.night ? new NightLighting({ scene, camera, hemi, moon, flashlight, config: { ...map.environment.night, ...(todConfig ?? {}) } }) : null;
 // Daylight maps (#129): the light eases from afternoon through dusk to night as the trip clock runs out.
 const daylight = map.daylight && night && !todConfig ? new DaylightCycle({ night, hemi, scene, day: map.environment.night, grades: map.environment.grades }) : null;
-const dayGradeWeight = daylight && map.environment.grades?.colorGrade ? installColorGrade(renderer) : null;   // #368 Oro-Medonte's in-frame day grade
+const dayGradeWeight = daylight && map.environment.grades?.colorGrade ? installColorGrade(renderer) : null;
+// #415 At last light the flashlight's beam reads in the haze: a faint additive cone from the torch, depth-tested so it
+// ends where the light lands, fading in with the dark (look bible: light volumes; 0.10 at the source fading to 0).
+const torchBeam = daylight?.keys ? lightVolume({ color: 0xfff2c0, length: 10, radiusTop: 0.03, radiusBottom: 1.3, opacity: 0.1, sides: 10 }) : null;
+if (torchBeam) {
+  torchBeam.material.side = THREE.BackSide;   // one layer: the inside of its far wall
+  // along the spotlight's own axis (hand -> its target), not straight ahead
+  const axis = flashlight.light.target.position.clone().sub(flashlight.light.position).normalize();
+  torchBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), axis);
+  torchBeam.position.copy(flashlight.light.position);   // from the torch: seen from the side, a shaft to the pool
+  torchBeam.renderOrder = 5; torchBeam.frustumCulled = false;
+  camera.add(torchBeam); torchBeam.visible = false;
+}   // #368 Oro-Medonte's in-frame day grade
 // Forest atmosphere: ground mist + midground and background fog curtains (?noatmos turns it off).
 const atmosphere = mapId === 'forest' && !new URLSearchParams(location.search).has('noatmos')
   ? new Atmosphere({ scene, camera, half: bounds, keepClear: map.keepClear, hazeColor: night?.cfg.skyHorizon, glowColor: night?.cfg.moonGlow }) : null;
@@ -436,7 +451,8 @@ const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration
   inWater: () => (survival.thermo.inWater ?? 'dry') !== 'dry' || !!map.waterAt?.(player.position.x, player.position.z),
   onRock: (x, z) => map.groundKind?.(x, z) === 'rock',
   sprain: (what, advice) => terrainInjury?.sprain(what, advice), canSprain: () => !!terrainInjury && terrainInjury.cooldown <= 0,
-  notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start });
+  notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start,
+  carAt: () => HUNT.exit });   // #417 near the parked car (or van) exhaustion never stops you reaching it
 exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
 survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the upset stomach runs on the trip clock
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
@@ -586,6 +602,7 @@ const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].som
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
 const clues = new ClueSystem(scene);
+clues.viewer = player.position;   // #420 far signs aren't drawn
 if (map.flora) clues.on((ev, c) => { if (ev === 'spawn') map.flora.trample(c.x, c.z); });   // #364 signs flatten the tall cover round them: never hidden in the meadow
 const clueTrails = new ClueTrails(scene, cryptids, clues, colliders);
 clueTrails.groundKind = map.groundKind ?? null;   // #347 prints only take on soft ground: the trail breaks on rock
@@ -724,6 +741,7 @@ levelFlow.setDebug(clueTrails.debug);
 
 // Camera: hold right mouse to raise it, left-click to snap. A shot is a HIT if a cryptid is
 // inside the viewfinder's frustum and not completely blocked.
+let tiredHidden = null;   // #417 the share of the tired camera sway the screen doesn't show (the photo adds it back)
 const photo = new PhotoCamera({
   canvas: renderer.domElement,              // album thumbnails come from the rendered view
   camera, scene, input,
@@ -742,8 +760,10 @@ const photo = new PhotoCamera({
     ] : []),
   ],
   onPhoto: (r) => { if (r.subject === 'Mothman') mothman.onPhotographed(); hunt.onPhoto(r); },
-  getShake: () => fear.swaySpeed + (dread?.effects.photoShake ?? 0),   // dread (#132): shaking hands blur photos
-  getAimOffset: () => fear.hiddenSway,      // evidence sees the full hand shake whatever the screen shows (#77)
+  getShake: () => fear.swaySpeed + (dread?.effects.photoShake ?? 0) + (exhaustion?.photoShake ?? 0),   // dread (#132): shaking hands blur photos; #417 so do tired ones
+  // evidence sees the full hand shake whatever the screen shows (#77): fear's and #417 the tired sway's hidden share
+  getAimOffset: () => { const a = fear.hiddenSway, b = tiredHidden; return a || b ? { yaw: (a?.yaw ?? 0) + (b?.yaw ?? 0), pitch: (a?.pitch ?? 0) + (b?.pitch ?? 0) } : null; },
+  getTired: () => ({ spent: !!exhaustion?.spent, tilt: EXHAUST.spentTiltDeg }),   // #417 a spent photo comes out blurred and tilted
   // What each evidence record needs (#85): attempt, field clock, the map's ambient light, goggles on.
   evidenceContext: () => ({ attemptId: expedition?.attemptId ?? null, time: hunt.elapsed, ambient: map.environment?.lightLevel ?? 0.05,
     nightVision: !!nightVision?.on, committed: hunt.stage === 'search' || hunt.stage === 'extract' }),
@@ -1058,7 +1078,11 @@ water?.applyToScene();
 // In VR (#74) the headset gives the view: the rig sits at the player's feet (floor-relative space adds
 // real head height), turned by the player's yaw only (no pitch, roll or sway: GDD 16.3), drawn
 // straight to the headset (no desktop pixel pass, night-vision post or water mirror pass).
+// #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
+// every instance on the map; ?nocull turns it off for comparison.
+const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE }) : null;
 const drawFrame = () => {
+  kitCull?.update();
   lake?.view(camera);   // #386 the underwater view from where the camera is this frame
   if (vr?.presenting) {
     // 'local' space starts at the user's eyes, so lift it to standing eye height; 'local-floor' starts at the floor.
@@ -1222,8 +1246,17 @@ function simulateOnce(dt, extra = false) {
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
-  if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
+  if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes));   // #415 the evening graded on the clock
+  else if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
   else daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
+  if (torchBeam) {   // #415 the beam shows from about 7:30 PM, fully once it's dark
+    const dark = Math.min(1, Math.max(0, ((daylight.u ?? daylight.progress) - 0.95) / 0.45));
+    // the torch itself gets the night maps' boost as the dark comes (a daylight start leaves it at 1x: a weak pool at night)
+    torchBeam.base0 ??= flashlight.baseIntensity; flashlight.baseIntensity = torchBeam.base0 * (1 + 1.5 * dark);
+    torchBeam.visible = flashlight.lit && dark > 0 && flashlight.light.intensity > 0;
+    torchBeam.material.uniforms.uOpacity.value = 0.1 * dark * Math.min(1, flashlight.light.intensity / flashlight.baseIntensity);
+  }
+  if (daylight && map.onGrade) map.onGrade(daylight, night.sky.children[0].material.uniforms.horizon.value);   // #415
   if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 the parked car's lamps come on at dusk
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies
@@ -1231,13 +1264,18 @@ function simulateOnce(dt, extra = false) {
   if (daylight && map.yardLight) map.yardLight.setNight(Math.min(1, Math.max(0, (daylight.progress - 0.85) / 0.2)));   // #368 the sodium strikes at dusk
   if (daylight && dayGradeWeight) {   // #368 the day grade fades out through dusk, then the night's shadow floor fades in
     const p = daylight.progress, past = Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0));
-    dayGradeWeight(p < 1 ? 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.4)) : -Math.min(1, past / daylight.after));
+    // #415 keyed evenings hold the day grade (olive, straw light) through golden hour, let it go by 7:40 PM, then the
+    // night's shadow floor comes in with the dark
+    if (daylight.keys) { const u = daylight.u ?? 0; dayGradeWeight(u < 1 ? 1 - Math.min(1, Math.max(0, (u - 0.72) / 0.28)) : -Math.min(1, u - 1)); }
+    else dayGradeWeight(p < 1 ? 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.4)) : -Math.min(1, past / daylight.after));
   }
   updateScent(dt);
   fear.update(dt);
   dread.update(dt, { active: hunt.stage === 'search' || hunt.stage === 'extract' });
   if (!vr?.presenting) fear.applySway(dt);    // after the player sets the view (never in VR: no forced camera motion)
   photo.update(dt);
+  // #417 tired hands: the raised camera sways from fatigue 85 (the comfort share as fear's, none in VR)
+  tiredHidden = exhaustion.applySway(dt, vr?.presenting ? null : camera, photo.raise, vr?.presenting ? 0 : (fear.screenSway ?? 1));
   flashlight.update(dt);
   batteries.update(dt);
   bait.update(dt);
@@ -1319,7 +1357,8 @@ function present(dt) {
   updateWaterPrompt();   // #406
   journalUI.update(dt);
   dread.render();
-  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } }
+  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level);
+    const wn = map.waterNear?.(player.position.x, player.position.z); if (wn) dreadAudio.setWater?.(wn.creek <= wn.lake ? wn.creek : wn.lake, { lake: wn.lake < wn.creek }); } }   // #414 the creek near water
   aiDebug.update(camera);
   night?.update(player.position, dt);
   water?.update(dt);
@@ -1379,7 +1418,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { kitCull, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

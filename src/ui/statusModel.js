@@ -73,7 +73,7 @@ export class StatusModel {
 
       const hy = s.hydration;
       if (hy?.enabled) {
-        const water = hy.drinkable >= 0.25 ? `Drink (Q): ${hy.drinkable.toFixed(2).replace(/\.?0+$/, '')} L left` : 'Out of water: crouch at the stream and hold Q, or fill canteen (E)';
+        const water = hy.drinkable >= 0.005 ? `Drink (Q): ${hy.waterSummary?.() ?? `${hy.drinkable.toFixed(2)} L left`}` : 'Out of water: crouch at the stream and hold Q, or fill canteen (E)';
         if (hy.value <= 50) {
           add({ id: 'thirst', stage: 'now', severity: hy.value <= 25 ? 2 : 1, name: hy.value <= 25 ? 'Dehydrated' : 'Thirsty',
             cause: `${hy.value <= 25 ? 'Dehydrated' : 'Thirsty'} (hydration ${Math.round(hy.value)})`, effect: `Stamina recovers slower (${100 - recovery}% slower in all)`, fix: water });
@@ -119,8 +119,11 @@ export class StatusModel {
       const fixSleep = 'Pitch your tent somewhere dry and flat (B), step inside and sleep (B). A fire nearby helps';
       const fixNow = 'Sit and rest (hold N, standing still out of the water): fast, but the day races by. Or drink a coffee (3). Or sleep at camp';
       if (fa.value >= 99.5) {   // #396 spent
+        // #417 there is no blackout: near the car nothing stops you reaching it, so say that instead
+        const atCar = !!s.exhaustion?.nearCar;
         add({ id: 'fatigue', stage: 'now', severity: 2, name: 'Spent', cause: `Pushed past your limit (fatigue ${Math.round(fa.value)})`,
-          effect: `No sprint, slow walk, the view drifts and blacks out; even walking on rock can turn an ankle. Stamina capped at ${cap}%`, fix: fixNow });
+          effect: atCar ? `No sprint and a slow walk, but the car is right here: you can make it` : `No sprint, slow walk, the view drifts and your camera hand shakes; even walking on rock can turn an ankle. Stamina capped at ${cap}%`,
+          fix: atCar ? 'Walk to the car and press H to drive home. Or rest (hold N) or drink a coffee (3)' : fixNow });
       } else if (fa.value > FATIGUE.impaired) {
         add({ id: 'fatigue', stage: 'now', severity: 2, name: 'Exhausted', cause: `Awake too long (fatigue ${Math.round(fa.value)})`,
           effect: `The edges of your sight are closing in: stamina capped at ${cap}%`, fix: fixNow });
@@ -200,7 +203,7 @@ export class StatusModel {
     if (s) {
       const n = s.nutrition, t = s.thermo;
       a.push({ id: 'energy', name: 'Energy', value: n.energy / 100, text: `${Math.round(n.energy)} (${n.band})` });
-      if (s.hydration?.enabled) a.push({ id: 'hydration', name: 'Hydration', value: s.hydration.value / 100, text: `${Math.round(s.hydration.value)} (${s.hydration.band}) · ${s.hydration.drinkable.toFixed(2).replace(/\.?0+$/, '')} L to drink` });
+      if (s.hydration?.enabled) a.push({ id: 'hydration', name: 'Hydration', value: s.hydration.value / 100, text: `${Math.round(s.hydration.value)} (${s.hydration.band}) · ${s.hydration.drinkable.toFixed(2).replace(/\.?0+$/, '')} L carried${s.hydration.waterSummary ? ` (${s.hydration.waterSummary()})` : ''}` });
       const trend = (t.equilibrium ?? t.core) < t.core - 0.02 ? ', cooling' : (t.equilibrium ?? t.core) > t.core + 0.02 ? ', warming' : '';
       a.push({ id: 'temperature', name: 'Body temperature', value: (t.core - THERMO.floor) / (THERMO.ceiling - THERMO.floor), text: `${t.core.toFixed(1)}°C (${t.band}${trend})` });
       a.push({ id: 'wetness', name: 'Wetness', value: t.wetness / 100, text: `${Math.round(t.wetness)}%${t.wetness < 5 ? ' (dry)' : ''}` });

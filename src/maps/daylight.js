@@ -23,11 +23,32 @@ export class DaylightCycle {
     this.night3 = late;
     this.c = { a: new THREE.Color(), b: new THREE.Color() };
     this.progress = 0;
+    // #415 Keyed grades: [[u, grade], ...] on one axis, u = progress up to the deadline (1), then 1 + seconds past it /
+    // after (2 = full night). A map with keys grades golden hour, sunset, last light and night separately.
+    this.keys = grades?.keys ? grades.keys.map(([u, g]) => [u, { ...day, ...g }]) : null;
   }
 
   /** elapsed / limit (0..1 and beyond), and seconds since the limit when past it. */
   update(progress, pastSeconds = 0) {
     this.progress = progress;
+    if (this.keys) { this.updateU(progress < 1 ? progress : 1 + Math.min(1, pastSeconds / this.after)); return; }
+    this.applyStops(progress, pastSeconds);
+  }
+
+  /** #415 Keyed grades on their own axis u (the map maps its clock to u; progress follows u up to 1). */
+  updateU(u) {
+    this.progress = Math.min(1, u);
+    {
+      const K = this.keys;
+      let k, i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
+      const [u0, g0] = K[i], [u1, g1] = K[i + 1];
+      k = Math.min(1, Math.max(0, (u - u0) / (u1 - u0)));
+      this.u = u;
+      this.apply(g0, g1, k * k * (3 - 2 * k));
+    }
+  }
+
+  applyStops(progress, pastSeconds) {
     let a, b, k;
     if (progress < 0.7) { a = this.stops[0][1]; b = this.stops[1][1]; k = progress / 0.7; }
     else if (progress < 1) { a = this.stops[1][1]; b = this.stops[2][1]; k = (progress - 0.7) / 0.3; }
@@ -49,9 +70,11 @@ export class DaylightCycle {
     if (this.scene.fog) { this.scene.fog.color.copy(col(A.fogColor, B.fogColor)); this.scene.fog.density = num(A.fogDensity, B.fogDensity); }
     this.scene.background?.copy?.(this.scene.fog.color);
     const u = n.sky.children[0]?.material?.uniforms;
-    if (u) { u.horizon.value.copy(col(A.skyHorizon, B.skyHorizon)); u.zenith.value.copy(col(A.skyZenith, B.skyZenith)); u.glow.value.copy(col(A.moonGlow, B.moonGlow)); }
+    if (u) { u.horizon.value.copy(col(A.skyHorizon, B.skyHorizon)); u.zenith.value.copy(col(A.skyZenith, B.skyZenith)); u.glow.value.copy(col(A.moonGlow, B.moonGlow));
+      u.band?.value.copy(col(A.skyBand ?? 0, B.skyBand ?? 0)); }
+    this.skyReflect = num(A.skyReflect ?? 0, B.skyReflect ?? 0);   // #415 how much of the sky the lake shows
     const stars = n.sky.children[1];
-    if (stars) stars.material.opacity = (n.cfg?.starOpacity ?? 0.7) * Math.min(1, Math.max(0, (this.progress - 0.95) * 4));
+    if (stars) stars.material.opacity = (n.cfg?.starOpacity ?? 0.7) * (this.keys ? Math.min(1, Math.max(0, ((this.u ?? 0) - 0.97) * 2)) : Math.min(1, Math.max(0, (this.progress - 0.95) * 4)));
     // #342 Re-aim the sun's shadow only once the sun has really moved (about half a degree): forcing it every frame
     // re-rendered the whole forest's shadow map every frame, a full extra scene pass on the daylight map.
     if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) { (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99; }
