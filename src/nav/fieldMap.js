@@ -204,18 +204,30 @@ export class FieldMap {
       g.save(); g.translate((x0 + x1) / 2 + nx * 6, (y0 + y1) / 2 + ny * 6); g.rotate(Math.atan2(y1 - y0, x1 - x0) + (x1 < x0 ? Math.PI : 0));
       g.fillStyle = '#4a4440'; g.font = '7px monospace'; g.textAlign = 'center'; g.fillText('HYDRO CUT', 0, 0); g.restore(); g.textAlign = 'left';
     }
-    // #409 Landmarks you can see from afar: a lattice tower (a tall A with cross bars and a starred top) and a cabin.
+    // #409 Landmarks you can see from afar: the fire lookout (#402) and a cabin.
     for (const k of m.mapMarks ?? []) {
       const [x, y] = P(k); g.fillStyle = '#2a2018'; g.strokeStyle = '#2a2018'; g.lineWidth = 1.2;
-      if (k.kind === 'tower') {
-        g.beginPath(); g.moveTo(x - 5, y + 4); g.lineTo(x, y - 12); g.lineTo(x + 5, y + 4); g.moveTo(x - 3.4, y - 1); g.lineTo(x + 3.4, y - 1); g.moveTo(x - 1.8, y - 6); g.lineTo(x + 1.8, y - 6); g.stroke();
-        g.fillStyle = '#a02018'; g.fillRect(x - 1, y - 15, 3, 3);
+      if (k.kind === 'tower') {   // #402 an inked fire lookout: splayed braced legs, the cab and its roof, a mast and red light; the ringed dot at its foot is the exact spot to take a bearing to
+        const X = Math.round(x), Y = Math.round(y);
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(X - 6.5, Y + 0.5); g.lineTo(X - 3.5, Y - 11.5); g.moveTo(X + 6.5, Y + 0.5); g.lineTo(X + 3.5, Y - 11.5);   // legs
+        g.moveTo(X - 6, Y - 1.5); g.lineTo(X + 4, Y - 6.5); g.moveTo(X + 6, Y - 1.5); g.lineTo(X - 4, Y - 6.5);             // X brace
+        g.moveTo(X - 4.8, Y - 6.5); g.lineTo(X + 4.8, Y - 6.5);                                                                // girt
+        g.moveTo(X - 4, Y - 11.5); g.lineTo(X - 4, Y - 6.5); g.moveTo(X + 4, Y - 11.5); g.lineTo(X + 4, Y - 6.5);           // railing posts
+        g.stroke();
+        g.fillRect(X - 6, Y - 12, 12, 1);                                                                                       // deck
+        g.fillRect(X - 3, Y - 16, 6, 4); g.fillStyle = '#e8dcbc'; g.fillRect(X - 2, Y - 15, 4, 2); g.fillStyle = '#2a2018';   // cab and its window band
+        g.beginPath(); g.moveTo(X - 4.5, Y - 16); g.lineTo(X, Y - 19); g.lineTo(X + 4.5, Y - 16); g.closePath(); g.fill();      // roof
+        g.fillRect(X, Y - 23, 1, 4);                                                                                            // radio mast
+        g.fillStyle = '#a02018'; g.fillRect(X - 1, Y - 25, 3, 2);                                                              // red light
+        g.fillStyle = '#2a2018'; g.beginPath(); g.arc(X + 0.5, Y + 0.5, 2.6, 0, Math.PI * 2); g.stroke(); g.fillRect(X, Y, 1, 1);   // the foot: a ringed dot
       } else {
         g.beginPath(); g.moveTo(x - 5, y - 1); g.lineTo(x, y - 6); g.lineTo(x + 5, y - 1); g.closePath(); g.fill(); g.fillRect(x - 4, y - 1, 8, 5);
       }
       g.fillStyle = '#2a2018'; g.font = 'bold 8px monospace';
       const label = k.name.toUpperCase(), w = g.measureText(label).width;
-      if (k.kind === 'tower') g.fillText(label, Math.min(MAP_PX - 20 - w, Math.max(20, x + 8)), y - 6);
+      if (k.kind === 'tower') g.fillText(label, Math.min(MAP_PX - 20 - w, Math.max(20, x + 9)), y - 12);
       else g.fillText(label, Math.min(MAP_PX - 20 - w, Math.max(20, x + 6 - w)), y - 10);   // above the cabin: clear of the lake's and the shore's names
     }
     // North arrow, scale bar, title.

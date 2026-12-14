@@ -1,0 +1,1255 @@
+{
+ "spots": {
+  "car": {
+   "x": -25,
+   "z": 300,
+   "dist": 541,
+   "tower": 73,
+   "cab": 142,
+   "alone": 217,
+   "sees": true
+  },
+  "middleRidgeTop": {
+   "x": -174.4,
+   "z": 43.2,
+   "dist": 338,
+   "tower": 93,
+   "cab": 243,
+   "alone": 541,
+   "sees": true
+  },
+  "westRidgeTop": {
+   "x": -240,
+   "z": -51,
+   "dist": 313,
+   "tower": 168,
+   "cab": 361,
+   "alone": 585,
+   "sees": true
+  },
+  "lakeShore": {
+   "x": 190,
+   "z": 14,
+   "dist": 311,
+   "tower": 166,
+   "cab": 311,
+   "alone": 611,
+   "sees": true
+  }
+ },
+ "trail": {
+  "samples": 114,
+  "seeing": 39,
+  "gaps": [
+   {
+    "ti": 0,
+    "x": 61.1,
+    "z": -178.1,
+    "dist": 80,
+    "tower": 1553,
+    "cab": 3693,
+    "alone": 5476,
+    "sees": true
+   },
+   {
+    "ti": 0,
+    "x": -34.6,
+    "z": 42.5,
+    "dist": 286,
+    "tower": 96,
+    "cab": 198,
+    "alone": 531,
+    "sees": true
+   },
+   {
+    "ti": 1,
+    "x": 35.6,
+    "z": 8.4,
+    "dist": 250,
+    "tower": 112,
+    "cab": 123,
+    "alone": 533,
+    "sees": true
+   },
+   {
+    "ti": 0,
+    "x": -22.2,
+    "z": 284.6,
+    "dist": 526,
+    "tower": 65,
+    "cab": 147,
+    "alone": 228,
+    "sees": true
+   },
+   {
+    "ti": 0,
+    "x": 10.7,
+    "z": -52.4,
+    "dist": 188,
+    "tower": 51,
+    "cab": 145,
+    "alone": 664,
+    "sees": true
+   },
+   {
+    "ti": 1,
+    "x": 137.8,
+    "z": 17,
+    "dist": 287,
+    "tower": 4,
+    "cab": 17,
+    "alone": 644,
+    "sees": true
+   }
+  ]
+ },
+ "pass": {
+  "car": true,
+  "middleRidgeTop": true,
+  "westRidgeTop": true,
+  "lakeShore": true,
+  "trailGaps3": true
+ },
+ "scan": [
+  {
+   "ti": 0,
+   "x": -20,
+   "z": 300,
+   "dist": 541,
+   "tower": 34,
+   "cab": 43,
+   "alone": 211,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -22.5,
+   "z": 292.4,
+   "dist": 533,
+   "tower": 59,
+   "cab": 126,
+   "alone": 223,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -22.2,
+   "z": 284.6,
+   "dist": 526,
+   "tower": 65,
+   "cab": 147,
+   "alone": 228,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -18.3,
+   "z": 277.6,
+   "dist": 518,
+   "tower": 9,
+   "cab": 41,
+   "alone": 227,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -16.3,
+   "z": 270.1,
+   "dist": 511,
+   "tower": 8,
+   "cab": 0,
+   "alone": 240,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -21.3,
+   "z": 264.1,
+   "dist": 505,
+   "tower": 60,
+   "cab": 128,
+   "alone": 252,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -26.9,
+   "z": 258.5,
+   "dist": 500,
+   "tower": 66,
+   "cab": 138,
+   "alone": 255,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -30.5,
+   "z": 251.4,
+   "dist": 493,
+   "tower": 18,
+   "cab": 41,
+   "alone": 252,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -33.4,
+   "z": 243.9,
+   "dist": 486,
+   "tower": 0,
+   "cab": 5,
+   "alone": 276,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -37.9,
+   "z": 237.4,
+   "dist": 480,
+   "tower": 8,
+   "cab": 15,
+   "alone": 283,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -44.1,
+   "z": 232.3,
+   "dist": 475,
+   "tower": 0,
+   "cab": 0,
+   "alone": 298,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -48.6,
+   "z": 225.8,
+   "dist": 469,
+   "tower": 0,
+   "cab": 0,
+   "alone": 312,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -52,
+   "z": 218.6,
+   "dist": 463,
+   "tower": 0,
+   "cab": 0,
+   "alone": 326,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -56.7,
+   "z": 212.2,
+   "dist": 457,
+   "tower": 0,
+   "cab": 0,
+   "alone": 341,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -61.8,
+   "z": 206,
+   "dist": 452,
+   "tower": 0,
+   "cab": 0,
+   "alone": 349,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -66.8,
+   "z": 199.8,
+   "dist": 446,
+   "tower": 0,
+   "cab": 0,
+   "alone": 361,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -73,
+   "z": 195,
+   "dist": 443,
+   "tower": 0,
+   "cab": 0,
+   "alone": 363,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -80.9,
+   "z": 193.8,
+   "dist": 443,
+   "tower": 0,
+   "cab": 0,
+   "alone": 369,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -87.9,
+   "z": 190.2,
+   "dist": 441,
+   "tower": 0,
+   "cab": 0,
+   "alone": 372,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -93.5,
+   "z": 184.5,
+   "dist": 437,
+   "tower": 0,
+   "cab": 0,
+   "alone": 372,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -99.1,
+   "z": 178.9,
+   "dist": 433,
+   "tower": 0,
+   "cab": 0,
+   "alone": 373,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -103.7,
+   "z": 172.4,
+   "dist": 428,
+   "tower": 0,
+   "cab": 0,
+   "alone": 390,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -109.2,
+   "z": 166.6,
+   "dist": 424,
+   "tower": 0,
+   "cab": 0,
+   "alone": 392,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -112.6,
+   "z": 159.5,
+   "dist": 418,
+   "tower": 0,
+   "cab": 0,
+   "alone": 393,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -114.5,
+   "z": 151.7,
+   "dist": 411,
+   "tower": 0,
+   "cab": 0,
+   "alone": 412,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -118.2,
+   "z": 144.6,
+   "dist": 405,
+   "tower": 0,
+   "cab": 0,
+   "alone": 401,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -117.1,
+   "z": 139.2,
+   "dist": 400,
+   "tower": 0,
+   "cab": 0,
+   "alone": 416,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -111.5,
+   "z": 133.8,
+   "dist": 393,
+   "tower": 0,
+   "cab": 0,
+   "alone": 416,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -106.9,
+   "z": 127.3,
+   "dist": 385,
+   "tower": 0,
+   "cab": 0,
+   "alone": 433,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -99.3,
+   "z": 126.6,
+   "dist": 383,
+   "tower": 0,
+   "cab": 0,
+   "alone": 428,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -91.5,
+   "z": 128.4,
+   "dist": 382,
+   "tower": 0,
+   "cab": 0,
+   "alone": 433,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -85.9,
+   "z": 124.1,
+   "dist": 377,
+   "tower": 0,
+   "cab": 0,
+   "alone": 439,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -80.6,
+   "z": 118.3,
+   "dist": 370,
+   "tower": 0,
+   "cab": 0,
+   "alone": 443,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -73.2,
+   "z": 115.2,
+   "dist": 365,
+   "tower": 0,
+   "cab": 0,
+   "alone": 452,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -67.9,
+   "z": 109.7,
+   "dist": 358,
+   "tower": 0,
+   "cab": 0,
+   "alone": 451,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -66.6,
+   "z": 101.9,
+   "dist": 350,
+   "tower": 0,
+   "cab": 0,
+   "alone": 452,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -62.9,
+   "z": 95,
+   "dist": 343,
+   "tower": 0,
+   "cab": 0,
+   "alone": 459,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -55.1,
+   "z": 94.3,
+   "dist": 341,
+   "tower": 0,
+   "cab": 0,
+   "alone": 450,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -48.8,
+   "z": 90.3,
+   "dist": 336,
+   "tower": 0,
+   "cab": 0,
+   "alone": 472,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -46,
+   "z": 83.1,
+   "dist": 328,
+   "tower": 0,
+   "cab": 0,
+   "alone": 470,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -44.8,
+   "z": 75.2,
+   "dist": 320,
+   "tower": 0,
+   "cab": 0,
+   "alone": 482,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -43.3,
+   "z": 67.5,
+   "dist": 312,
+   "tower": 4,
+   "cab": 6,
+   "alone": 498,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -42.6,
+   "z": 60,
+   "dist": 305,
+   "tower": 8,
+   "cab": 19,
+   "alone": 515,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -46,
+   "z": 52.8,
+   "dist": 298,
+   "tower": 5,
+   "cab": 3,
+   "alone": 525,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -40.3,
+   "z": 47.8,
+   "dist": 292,
+   "tower": 54,
+   "cab": 57,
+   "alone": 529,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -34.6,
+   "z": 42.5,
+   "dist": 286,
+   "tower": 96,
+   "cab": 198,
+   "alone": 531,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -33.1,
+   "z": 34.6,
+   "dist": 278,
+   "tower": 7,
+   "cab": 29,
+   "alone": 532,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -27.4,
+   "z": 29.4,
+   "dist": 272,
+   "tower": 0,
+   "cab": 0,
+   "alone": 509,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -20,
+   "z": 26.4,
+   "dist": 268,
+   "tower": 86,
+   "cab": 156,
+   "alone": 518,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -15,
+   "z": 20.7,
+   "dist": 262,
+   "tower": 0,
+   "cab": 0,
+   "alone": 494,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -16.5,
+   "z": 12.9,
+   "dist": 254,
+   "tower": 0,
+   "cab": 0,
+   "alone": 514,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -19.7,
+   "z": 5.6,
+   "dist": 247,
+   "tower": 1,
+   "cab": 9,
+   "alone": 559,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -19.8,
+   "z": -2.3,
+   "dist": 240,
+   "tower": 0,
+   "cab": 0,
+   "alone": 560,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -19.4,
+   "z": -10.3,
+   "dist": 232,
+   "tower": 0,
+   "cab": 0,
+   "alone": 599,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -15.3,
+   "z": -17,
+   "dist": 224,
+   "tower": 2,
+   "cab": 0,
+   "alone": 609,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -10.8,
+   "z": -23.5,
+   "dist": 218,
+   "tower": 0,
+   "cab": 6,
+   "alone": 596,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -10.9,
+   "z": -31.4,
+   "dist": 210,
+   "tower": 6,
+   "cab": 19,
+   "alone": 662,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": -8.1,
+   "z": -38.5,
+   "dist": 202,
+   "tower": 1,
+   "cab": 1,
+   "alone": 676,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": -0.8,
+   "z": -41.9,
+   "dist": 198,
+   "tower": 0,
+   "cab": 0,
+   "alone": 662,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 5.8,
+   "z": -46.2,
+   "dist": 194,
+   "tower": 3,
+   "cab": 66,
+   "alone": 630,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 10.7,
+   "z": -52.4,
+   "dist": 188,
+   "tower": 51,
+   "cab": 145,
+   "alone": 664,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 17.6,
+   "z": -56.5,
+   "dist": 184,
+   "tower": 0,
+   "cab": 11,
+   "alone": 752,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 24.1,
+   "z": -61,
+   "dist": 180,
+   "tower": 47,
+   "cab": 104,
+   "alone": 863,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 28.2,
+   "z": -67.8,
+   "dist": 173,
+   "tower": 51,
+   "cab": 133,
+   "alone": 921,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 31.6,
+   "z": -75,
+   "dist": 166,
+   "tower": 3,
+   "cab": 5,
+   "alone": 1067,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 36,
+   "z": -81.7,
+   "dist": 160,
+   "tower": 0,
+   "cab": 1,
+   "alone": 1232,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 38,
+   "z": -89.3,
+   "dist": 153,
+   "tower": 0,
+   "cab": 0,
+   "alone": 1394,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 37.4,
+   "z": -97.3,
+   "dist": 145,
+   "tower": 0,
+   "cab": 0,
+   "alone": 1537,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 37.8,
+   "z": -105.2,
+   "dist": 138,
+   "tower": 0,
+   "cab": 0,
+   "alone": 1752,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 41.2,
+   "z": -112.4,
+   "dist": 131,
+   "tower": 1,
+   "cab": 1,
+   "alone": 1986,
+   "sees": false
+  },
+  {
+   "ti": 0,
+   "x": 44.2,
+   "z": -119.8,
+   "dist": 125,
+   "tower": 14,
+   "cab": 8,
+   "alone": 2232,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 46.9,
+   "z": -127.3,
+   "dist": 119,
+   "tower": 6,
+   "cab": 24,
+   "alone": 2537,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 48.8,
+   "z": -135,
+   "dist": 112,
+   "tower": 89,
+   "cab": 247,
+   "alone": 2866,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 47.3,
+   "z": -142.9,
+   "dist": 104,
+   "tower": 621,
+   "cab": 1490,
+   "alone": 3319,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 48.2,
+   "z": -150.6,
+   "dist": 97,
+   "tower": 277,
+   "cab": 419,
+   "alone": 3829,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 52.7,
+   "z": -157.2,
+   "dist": 93,
+   "tower": 617,
+   "cab": 1353,
+   "alone": 4194,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 57.1,
+   "z": -163.9,
+   "dist": 90,
+   "tower": 1206,
+   "cab": 2924,
+   "alone": 4483,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 62,
+   "z": -170.2,
+   "dist": 87,
+   "tower": 1301,
+   "cab": 3236,
+   "alone": 4722,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 61.1,
+   "z": -178.1,
+   "dist": 80,
+   "tower": 1553,
+   "cab": 3693,
+   "alone": 5476,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 65,
+   "z": -184.6,
+   "dist": 78,
+   "tower": 1333,
+   "cab": 2044,
+   "alone": 5584,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 67.5,
+   "z": -191.7,
+   "dist": 75,
+   "tower": 823,
+   "cab": 1567,
+   "alone": 6310,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 71.4,
+   "z": -197.9,
+   "dist": 74,
+   "tower": 815,
+   "cab": 1677,
+   "alone": 6783,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 78.1,
+   "z": -202.1,
+   "dist": 78,
+   "tower": 1322,
+   "cab": 3167,
+   "alone": 6467,
+   "sees": true
+  },
+  {
+   "ti": 0,
+   "x": 79.9,
+   "z": -209.8,
+   "dist": 76,
+   "tower": 623,
+   "cab": 2185,
+   "alone": 6619,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": -20,
+   "z": 0,
+   "dist": 242,
+   "tower": 0,
+   "cab": 0,
+   "alone": 545,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": -12.2,
+   "z": -1.6,
+   "dist": 239,
+   "tower": 18,
+   "cab": 97,
+   "alone": 530,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": -5.9,
+   "z": 2.9,
+   "dist": 243,
+   "tower": 5,
+   "cab": 6,
+   "alone": 491,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": -1.7,
+   "z": 9.8,
+   "dist": 250,
+   "tower": 0,
+   "cab": 0,
+   "alone": 468,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 3.5,
+   "z": 15.2,
+   "dist": 255,
+   "tower": 0,
+   "cab": 2,
+   "alone": 441,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 10.1,
+   "z": 11.2,
+   "dist": 251,
+   "tower": 0,
+   "cab": 0,
+   "alone": 424,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 16.3,
+   "z": 6.3,
+   "dist": 246,
+   "tower": 0,
+   "cab": 0,
+   "alone": 452,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 22.5,
+   "z": 10.2,
+   "dist": 251,
+   "tower": 7,
+   "cab": 14,
+   "alone": 475,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": 29.3,
+   "z": 13.1,
+   "dist": 254,
+   "tower": 16,
+   "cab": 60,
+   "alone": 478,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": 35.6,
+   "z": 8.4,
+   "dist": 250,
+   "tower": 112,
+   "cab": 123,
+   "alone": 533,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": 42.9,
+   "z": 5.3,
+   "dist": 247,
+   "tower": 2,
+   "cab": 6,
+   "alone": 549,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 49.9,
+   "z": 1.4,
+   "dist": 245,
+   "tower": 0,
+   "cab": 0,
+   "alone": 585,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 57.1,
+   "z": -1.9,
+   "dist": 243,
+   "tower": 0,
+   "cab": 0,
+   "alone": 633,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 64.1,
+   "z": 1.3,
+   "dist": 247,
+   "tower": 0,
+   "cab": 0,
+   "alone": 641,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 69.7,
+   "z": 7,
+   "dist": 254,
+   "tower": 0,
+   "cab": 0,
+   "alone": 636,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 77,
+   "z": 10,
+   "dist": 259,
+   "tower": 6,
+   "cab": 10,
+   "alone": 631,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": 84.9,
+   "z": 11.3,
+   "dist": 262,
+   "tower": 0,
+   "cab": 0,
+   "alone": 660,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 92.3,
+   "z": 14.4,
+   "dist": 267,
+   "tower": 0,
+   "cab": 0,
+   "alone": 656,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 100,
+   "z": 16,
+   "dist": 271,
+   "tower": 0,
+   "cab": 0,
+   "alone": 655,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 108,
+   "z": 16.1,
+   "dist": 274,
+   "tower": 0,
+   "cab": 18,
+   "alone": 668,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": 115.8,
+   "z": 17.8,
+   "dist": 279,
+   "tower": 0,
+   "cab": 2,
+   "alone": 662,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 122.8,
+   "z": 21.4,
+   "dist": 285,
+   "tower": 1,
+   "cab": 2,
+   "alone": 653,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 130.5,
+   "z": 20.2,
+   "dist": 287,
+   "tower": 2,
+   "cab": 0,
+   "alone": 640,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 137.8,
+   "z": 17,
+   "dist": 287,
+   "tower": 4,
+   "cab": 17,
+   "alone": 644,
+   "sees": true
+  },
+  {
+   "ti": 1,
+   "x": 145.7,
+   "z": 17.7,
+   "dist": 291,
+   "tower": 0,
+   "cab": 0,
+   "alone": 654,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 153.4,
+   "z": 16.5,
+   "dist": 294,
+   "tower": 0,
+   "cab": 0,
+   "alone": 634,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 159.9,
+   "z": 11.9,
+   "dist": 293,
+   "tower": 0,
+   "cab": 0,
+   "alone": 635,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 167.6,
+   "z": 10.6,
+   "dist": 296,
+   "tower": 0,
+   "cab": 0,
+   "alone": 641,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 174.8,
+   "z": 14,
+   "dist": 303,
+   "tower": 0,
+   "cab": 0,
+   "alone": 634,
+   "sees": false
+  },
+  {
+   "ti": 1,
+   "x": 182.4,
+   "z": 16,
+   "dist": 309,
+   "tower": 0,
+   "cab": 0,
+   "alone": 609,
+   "sees": false
+  }
+ ]
+}

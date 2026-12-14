@@ -105,6 +105,16 @@ export const ORO_MAP_MARKS = [{ kind: 'tower', name: ORO_TOWER.name, x: ORO_TOWE
 // right-of-way). It is the shore's sight line to the tower over the woods, and a line on the map you can follow.
 export const ORO_HYDRO_CUT = { from: { x: L.shore.x, z: L.shore.z }, to: { x: ORO_TOWER.x, z: ORO_TOWER.z }, half: 6 };
 const inHydroCut = (x, z, pad = 0) => distToPolyline(x, z, [ORO_HYDRO_CUT.from, ORO_HYDRO_CUT.to]) < ORO_HYDRO_CUT.half + pad;
+// #402 Sight lanes to the lookout: tree-free strips starting at a viewpoint and running `len` m toward the lookout, so its
+// cab shows over the canopy beyond (tools/check-t402.mjs found the car and the middle ridge's crest hidden by near trees).
+//   car          the old fire road from the car park: the sight line climbs ~1 m per 10 m, so only trees within ~200 m
+//                can reach it.
+//   middle ridge the crest's high point: a short opening in the white pines.
+export const ORO_SIGHT_LANES = [
+  { name: 'car', from: { x: L.car.x - 5, z: L.car.z }, len: 230, half: 5 },
+  { name: 'middle ridge', from: { x: -174.4, z: 43.2 }, len: 45, half: 5 },
+].map((l) => { const dx = ORO_TOWER.x - l.from.x, dz = ORO_TOWER.z - l.from.z, d = Math.hypot(dx, dz); return { ...l, to: { x: l.from.x + dx / d * l.len, z: l.from.z + dz / d * l.len } }; });
+const inSightLane = (x, z) => ORO_SIGHT_LANES.some((l) => distToPolyline(x, z, [l.from, l.to]) < l.half);
 const MARK_SPOTS = [ORO_MARKS.fork.boulder, ORO_MARKS.fork.snag, ORO_MARKS.junction.slab, ...ORO_MARKS.junction.birches, ORO_TOWER, CABIN_AT, { x: CABIN_AT.x - Math.sin(CABIN_AT.face) * 5, z: CABIN_AT.z - Math.cos(CABIN_AT.face) * 5 }];   // #409 the tower and the cabin stand clear
 export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
 // #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite; one fork
@@ -567,7 +577,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
     || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
-    || inHydroCut(x, z);   // #409 no trees in the tower's hydro cut
+    || inHydroCut(x, z) || inSightLane(x, z);   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
