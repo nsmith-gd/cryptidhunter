@@ -1,5 +1,7 @@
 // #419 Soft leaf and undergrowth sounds (WebAudio), shared by the forest bed, the critters and the Gouger.
-// Generic sounds, synthesised: the CC0 libraries (freesound, OpenGameArt, Kenney, Pixabay) can't be reached from the
+// #414 The critters, canopy gusts, birds and creek now use recorded CC0 clips (woodsClips.js); these stay for the wind
+// bed, the undergrowth stirs, the thuds, and as the fallback until the clips load.
+// #419 Generic sounds, synthesised: the CC0 libraries (freesound, OpenGameArt, Kenney, Pixabay) can't be reached from the
 // build machine's agent session, so no recorded clips are used yet (see CREDITS.md). Nothing here is a call or a tone:
 // filtered noise shaped like dry leaves being stirred, with sparse crackles (single leaves snapping), always rolled
 // off at the top so it sits back in the woods instead of hissing.

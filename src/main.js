@@ -1307,7 +1307,8 @@ function present(dt) {
   updateWaterPrompt();   // #406
   journalUI.update(dt);
   dread.render();
-  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } }
+  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level);
+    const wn = map.waterNear?.(player.position.x, player.position.z); if (wn) dreadAudio.setWater?.(wn.creek <= wn.lake ? wn.creek : wn.lake, { lake: wn.lake < wn.creek }); } }   // #414 the creek near water
   aiDebug.update(camera);
   night?.update(player.position, dt);
   water?.update(dt);

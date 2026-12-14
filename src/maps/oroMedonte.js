@@ -363,6 +363,11 @@ export function oroWaterAt(x, z) {
   if (ck && ck.d < creekWaterHalf(ck.s) - 0.3 && ck.surface - g > 0.03) return { surface: ck.surface, depth: ck.surface - g, kind: 'stream' };
   return null;
 }
+/** #414 How far (m) to the nearest water's edge, for the creek sound: { creek, lake } (Infinity when well away). */
+export function oroWaterNear(x, z) {
+  const dc = STREAM?.length ? distToPolyline(x, z, STREAM) - 2 : Infinity;
+  return { creek: dc < 60 ? Math.max(0, dc) : Infinity, lake: Math.max(0, lakeSD(x, z)) };
+}
 // #365 Bass Creek's bed: always downhill, cut into the ground, reaching the lake in a little delta.
 // #385 fords: where the trail (its waypoints; the wander stays within ~9 m, inside the ford's reach) crosses the creek
 // it stays shallow, never a pool.
@@ -1406,7 +1411,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     yardLight, windthrows, wildlife, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
     places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
-    surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
+    surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, waterNear: oroWaterNear, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
     looseRocks: loose,   // #366
     rockFeatures,   // #391 the outcrop shelves and the stream ledge { kind, x, z, look }
     groundTypeAt, groundTypes: ['soil', 'leaf', 'rock', 'mud'],   // #350
