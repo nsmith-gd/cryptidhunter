@@ -15,7 +15,8 @@ export const WOODS = {
   walk: 0.9, bound: 7.5,            // m/s
   boundFor: [35, 55],               // m it bounds before stopping to look back
   stride: 1.6, boundStride: 3.2,    // m between paired prints walking / bounding
-  keepPrints: 140,                  // prints kept per deer (oldest go first)
+  keepPrints: 60,                   // prints kept per deer (oldest go first); #420 was 140
+  farFrom: 120, farEvery: 0.25,     // #420 a deer further than farFrom m thinks only every farEvery s
   home: 32,                         // m it wanders round its home
   prewalk: 60,                      // m it walked before you arrived (its prints are already down)
   sounds: { flush: 'leaves stirring, wings', bolt: 'something scurrying through the leaves', bound: 'hooves thumping away', burst: 'something bursts out of the brush!' },   // #419
@@ -206,7 +207,13 @@ export class WoodsLife {
 
   update(dt, player) {
     dt = Math.min(dt, 0.1);
-    for (const d of this.deer) if (d.on) d.update(dt, player);
+    const p = player.position;
+    for (const d of this.deer) {
+      if (!d.on) continue;
+      d.acc = (d.acc ?? 0) + dt;
+      if (d.acc < WOODS.farEvery && Math.hypot(p.x - d.pos.x, p.z - d.pos.z) > WOODS.farFrom) continue;   // #420 far: throttled
+      d.update(Math.min(d.acc, 0.3), player); d.acc = 0;
+    }
     this.tickBursts(dt, player);
   }
 
