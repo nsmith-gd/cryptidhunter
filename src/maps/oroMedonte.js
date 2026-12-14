@@ -284,7 +284,29 @@ function cliffDistSmooth(x, z) {
 }
 
 // Each spot kept level (radius, flat to ground height there): car park at 0.
-const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5]];
+// #413 The campsites laid out the way people set one up, off the trail on its flatter side (sides checked on the
+// ground): the fire ring in a cleared spot 4 m off the tread with log seats round it at 1.75 m, the tent 7 m beyond
+// the fire on a flat pad at the tree line with its door to the fire, and a line strung beside the tent. The sign stays
+// where the trail comes in. t: along the trail (from the waypoints, which the wandered trail keeps); m: the camp side.
+function campLayout(p, a, b, side) {
+  const u = (q, r) => { const l = Math.hypot(r.x - q.x, r.z - q.z); return { x: (r.x - q.x) / l, z: (r.z - q.z) / l }; };
+  let t = u(a, p);
+  if (b) { const t2 = u(p, b), l = Math.hypot(t.x + t2.x, t.z + t2.z); t = { x: (t.x + t2.x) / l, z: (t.z + t2.z) / l }; }
+  const m = { x: -t.z * side, z: t.x * side };
+  const P = (am, at) => ({ x: p.x + m.x * am + t.x * at, z: p.z + m.z * am + t.z * at });
+  return { at: p, t, m, fire: P(4, 0), tent: P(11, 0), line: [P(10, 3.2), P(13, 3.2)] };
+}
+/** #413 Room to walk in a camp: the fire clearing, the tent pad and the line beside it stay free of shrubs and trees. */
+export function inCamp(x, z) {
+  return Object.values(ORO_CAMPS).some((C) => Math.hypot(x - C.fire.x, z - C.fire.z) < 4.5 || Math.hypot(x - C.tent.x, z - C.tent.z) < 3.4
+    || distToPolyline(x, z, C.line) < 1.5 || distToPolyline(x, z, [C.fire, C.tent]) < 1.6);
+}
+export const ORO_CAMPS = {
+  lower: campLayout(L.lowerCamp, { x: -104, z: 172 }, { x: -88, z: 128 }, -1),
+  upper: campLayout(L.upperCamp, { x: 62, z: -170 }, null, -1),
+};
+const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5],
+  [ORO_CAMPS.lower.tent, 2.8], [ORO_CAMPS.upper.tent, 2.8]];   // #413 the tent pads
 
 /** Raw hills: two east-west ridges, a valley, random knolls, sloping down to the lake in the east. */
 function rawHeight(x, z) {
@@ -571,7 +593,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   //   ridge  the ridge crests and their cliff lines, and north-facing slopes: white pine and hemlock
   //   hills  everywhere else: the hardwood hills, sugar maple, red oak and beech
   // A few dead snags stay (SNAG_SHARE). Each tree keeps its collider (a column the trunk's size, as before).
-  const clear = (x, z) => onTrail(x, z, 3.5) || nearCliff(x, z, 3.5) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2)
+  const clear = (x, z) => onTrail(x, z, 3.5) || nearCliff(x, z, 3.5) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 2) || inCamp(x, z)
     || lakeSD(x, z) < 3 || distToPolyline(x, z, STREAM) < 4.5
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 22 || onBank(x, z)   // #337 the bank stays bare rock
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
@@ -970,7 +992,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   function layFlora() {
     const fl = new OroFlora(364), fr = mulberry32(364), u = (a, b) => a + fr() * (b - a);
-    const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8);
+    const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z);   // #413 not in a camp
     const at = (key, x, z, s = u(0.8, 1.2)) => fl.add(key, x, heightAt(x, z), z, fr() * 6.283, s);
     const drifts = [];
     for (const [key, n, r] of [['goldenrod:0', 4, 6], ['aster:0', 3, 4.5], ['susan:0', 4, 4], ['milkweed:0', 2, 3.5], ['lace:0', 3, 5]]) {
@@ -1152,19 +1174,92 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     bench: pixelMaterial(benchTexture(), { color: campTint, roughness: 0.92, metalness: 0, flatShading: true }),
     woodEnd: pixelMaterial(oroWoodEndTexture(), { color: campTint, roughness: 0.9, metalness: 0, flatShading: true }),
     tent: pixelMaterial(tentTexture(), { color: campTint, roughness: 0.85, metalness: 0, flatShading: true }),
+    tentFlap: pixelMaterial(tentTexture(), { color: campTint, roughness: 0.85, metalness: 0, flatShading: true, side: THREE.DoubleSide }),   // #413
   };
-  const campsite = (p, name) => {
-    const ring = at(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.18, 5, 10).rotateX(Math.PI / 2), mat(ramp('rock', 3))), p.x, p.z, 0.12);
-    ring.name = `${name}-firering`;
-    // #374 painted props: a bark-textured log bench (sawn wood ends) and a signal-red tent with bevelled edges
-    const bench = at(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 3, 7).rotateZ(Math.PI / 2), [campMats.bench, campMats.woodEnd, campMats.woodEnd]), p.x + 2.4, p.z + 0.5, 0.3);
-    bench.name = `${name}-bench`;
-    const tent = at(new THREE.Mesh(pyramidGeometry(1.6, 1.7), campMats.tent), p.x - 3, p.z - 2.5, 0.85);
-    tent.name = `${name}-tent`;
-    tent.rotation.y = Math.PI / 4;
-    solid(p.x - 4.3, p.z - 3.8, p.x - 1.7, p.z - 1.2, heightAt(p.x, p.z) + 1.7);
+  // #413 each camp laid out like a lived-in site (ORO_CAMPS): a cleared fire spot with its ring and log seats, the tent
+  // pitched at the tree line with its door open to the fire (a sleeping bag and a pack inside), and a line strung beside
+  // it with a jacket and a tarp. Dressing only: nothing new to use.
+  const flatMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, flatShading: true });
+  const campFlat = { ash: flatMat('#2a2228'), char: flatMat('#1c1418'), ember: flatMat('#5a2414'), stone: flatMat(SHIELD[3]), floor: flatMat('#2a1c22'),
+    inner: new THREE.MeshStandardMaterial({ color: '#3a1418', roughness: 1, side: THREE.BackSide, flatShading: true }),
+    bag: flatMat('#2a3456'), bagLit: flatMat('#3a466a'), pack: flatMat('#4a3420'), strap: flatMat('#2a1e14'), pole: flatMat('#3a2a1c'),
+    rope: flatMat('#8a8270'), jacket: flatMat('#4a4a26'), tarp: new THREE.MeshStandardMaterial({ color: '#3a4656', roughness: 0.9, side: THREE.DoubleSide, flatShading: true }) };
+  campFlat.cleared = typeof document !== 'undefined' ? pixelMaterial(pathDirtTexture(), { repeat: [2.6, 2.6], color: campTint, roughness: 1, metalness: 0 }) : flatMat(ramp('dirt', 3));
+  const place = (m, x, z, dy = 0, name) => { const o = at(m, x, z, dy); if (name) o.name = name; return o; };
+  const tentGroup = () => {
+    const R = 1.6, Ht = 1.7, c = (k) => new THREE.Vector3(R * Math.sin(k * Math.PI / 2), -Ht / 2, R * Math.cos(k * Math.PI / 2)), apex = new THREE.Vector3(0, Ht / 2, 0);
+    const pos = [], uv = [], tri = (a, b, cc, ua, ub) => { pos.push(...a.toArray(), ...b.toArray(), ...cc.toArray()); uv.push(ua, 0, ub, 0, 0.5, 1); };
+    for (let k = 1; k < 4; k++) tri(c(k), c(k + 1), apex, 0, 1);
+    const d0 = c(0).lerp(c(1), 0.3), d1 = c(0).lerp(c(1), 0.7);   // the door: face 0 (toward +x+z) opened between d0 and d1
+    tri(c(0), d0, apex, 0, 0.3); tri(d1, c(1), apex, 0.7, 1);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(geo, campMats.tent); shell.castShadow = shell.receiveShadow = true; g.add(shell);
+    g.add(new THREE.Mesh(geo, campFlat.inner));   // the inside of the fabric, dim
+    // the flap, rolled back and tied: a triangle folded out from the doorway's left edge
+    const out = new THREE.Vector3(1, 0, 1).normalize(), fp = c(0).lerp(apex, 0.45).addScaledVector(out, 0.12);
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute([...d0.toArray(), ...fp.toArray(), ...d0.clone().lerp(apex, 0.8).addScaledVector(out, 0.03).toArray()], 3));
+    fg.setAttribute('uv', new THREE.Float32BufferAttribute([0.3, 0, 0, 0.5, 0.45, 0.8], 2)); fg.computeVertexNormals();
+    const flap = new THREE.Mesh(fg, campMats.tentFlap); flap.castShadow = true; g.add(flap);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 1.36, R * 1.36).rotateX(-Math.PI / 2).rotateY(Math.PI / 4), campFlat.floor); floor.position.y = -Ht / 2 + 0.02; g.add(floor);
+    // a sleeping bag laid along the tent, its foot toward the door, and a pack sat just inside the door
+    const along = Math.PI / 4;   // the door's direction (+x+z)
+    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 1.55), campFlat.bag); bag.rotation.y = along; bag.position.set(-0.12, -Ht / 2 + 0.1, -0.12); g.add(bag);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 7).rotateZ(Math.PI / 2), campFlat.bagLit); roll.rotation.y = along; roll.position.set(-0.62, -Ht / 2 + 0.13, -0.62); g.add(roll);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), campFlat.pack); pack.rotation.y = along + 0.3; pack.position.set(0.62, -Ht / 2 + 0.27, 0.22); g.add(pack);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.26), campFlat.strap); lid.position.y = 0.26; pack.add(lid);
+    return g;
   };
-  campsite(L.lowerCamp, 'lower-camp'); campsite(L.upperCamp, 'upper-camp');
+  const campFires = [];
+  const campsite = (C, name) => {
+    const F = C.fire, T = C.tent, yF = heightAt(F.x, F.z);
+    campFires.push({ x: F.x, z: F.z, name });
+    // the cleared spot: bare trodden dirt round the fire
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(2.7, 12).rotateX(-Math.PI / 2), campFlat.cleared); pad.receiveShadow = true;
+    pad.position.set(F.x, yF + 0.03, F.z); pad.name = `${name}-cleared`; scene.add(pad);
+    // the fire ring: a ring of stones round ash and charred ends
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2, st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17, 0), campFlat.stone);
+      st.scale.set(1.2, 0.8, 1); st.rotation.y = a * 3;
+      place(st, F.x + Math.sin(a) * 0.78, F.z + Math.cos(a) * 0.78, 0.1, i ? null : `${name}-firering`);
+    }
+    place(new THREE.Mesh(new THREE.CircleGeometry(0.62, 9).rotateX(-Math.PI / 2), campFlat.ash), F.x, F.z, 0.05);
+    for (let i = 0; i < 3; i++) {
+      const brand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.7, 6).rotateZ(Math.PI / 2), i === 1 ? campFlat.ember : campFlat.char);
+      brand.rotation.y = i * 2.1 + 0.4; place(brand, F.x, F.z, 0.1 + i * 0.03);
+    }
+    // log seats round the fire at 1.75 m, one on the trail side and one to the side, both turned to the fire
+    [[-1, 0], [0.35, 0.94]].forEach(([a, b], i) => {
+      const rx = C.m.x * a + C.t.x * b, rz = C.m.z * a + C.t.z * b;
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.9, 7).rotateZ(Math.PI / 2), [campMats.bench, campMats.woodEnd, campMats.woodEnd]);
+      log.rotation.y = Math.atan2(-rx, -rz);   // lying across the line to the fire
+      place(log, F.x + rx * 1.75, F.z + rz * 1.75, 0.2, i ? `${name}-bench-2` : `${name}-bench`);
+    });
+    // the tent at the tree line, its door turned to the fire
+    const tent = tentGroup();
+    tent.position.set(T.x, Math.min(heightAt(T.x, T.z), heightAt(T.x + 1.2, T.z), heightAt(T.x - 1.2, T.z), heightAt(T.x, T.z + 1.2), heightAt(T.x, T.z - 1.2)) + 0.84, T.z);
+    tent.rotation.y = Math.atan2(F.x - T.x, F.z - T.z) - Math.PI / 4;
+    tent.name = `${name}-tent`; scene.add(tent);
+    solid(T.x - 1.2, T.z - 1.2, T.x + 1.2, T.z + 1.2, heightAt(T.x, T.z) + 1.6);
+    // a line strung between two poles beside the tent: a jacket and a tarp hung over it to dry
+    const [A, B] = C.line, yA = heightAt(A.x, A.z), yB = heightAt(B.x, B.z), top = Math.max(yA, yB) + 1.8;
+    for (const [Q, yQ] of [[A, yA], [B, yB]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, top - yQ + 0.1, 6), campFlat.pole); pole.castShadow = true;
+      pole.position.set(Q.x, (top + yQ) / 2, Q.z); pole.name = `${name}-line-pole`; scene.add(pole);
+    }
+    const len = Math.hypot(B.x - A.x, B.z - A.z), ang = Math.atan2(B.x - A.x, B.z - A.z);
+    const line = new THREE.Group(); line.position.set((A.x + B.x) / 2, top, (A.z + B.z) / 2); line.rotation.y = ang; line.name = `${name}-line`; scene.add(line);
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, len, 4).rotateX(Math.PI / 2), campFlat.rope); line.add(rope);
+    const jacket = new THREE.Group(); jacket.position.set(0, -0.34, -len * 0.22); line.add(jacket);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.6, 0.5), campFlat.jacket); body.castShadow = true; jacket.add(body);
+    for (const s2 of [-1, 1]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.13), campFlat.jacket); sl.position.set(0, -0.02, s2 * 0.3); sl.rotation.x = s2 * 0.25; jacket.add(sl); }
+    for (const s2 of [-1, 1]) {   // the tarp folded over the line, its two halves hanging either side
+      const half = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), campFlat.tarp); half.castShadow = true;
+      half.rotation.y = Math.PI / 2; half.rotation.z = 0; half.rotateX(s2 * 0.18);
+      half.position.set(s2 * 0.07, -0.34, len * 0.2); line.add(half);
+    }
+  };
+  campsite(ORO_CAMPS.lower, 'lower-camp'); campsite(ORO_CAMPS.upper, 'upper-camp');
   // The car: a parked hatchback at the trailhead (the hunt's extraction van sits beside it).
   // Den: a rock overhang with a flattened bed of grass.
   // #359 Two standing stones and a capstone leaning back onto a third make the overhang over its bed (no block).
@@ -1195,7 +1290,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   at(new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 0.6, 8), mat(ramp('rock', 4))), L.shore.x, L.shore.z, 0.2).name = 'shore-slab';
 
   const places = Object.entries(ORO_PLACES).map(([id, name]) => ({ id, name, ...L[id] }));
-  const signs = buildTrailSigns(scene, colliders, { trails: TRAILS, places: places.filter((p) => ['car', 'lowerCamp', 'upperCamp', 'shore'].includes(p.id)), home: 'car', heightAt });
+  const signs = buildTrailSigns(scene, colliders, { trails: TRAILS, places: places.filter((p) => ['car', 'lowerCamp', 'upperCamp', 'shore'].includes(p.id)), home: 'car', heightAt,
+    ends: true, avoid: campFires });   // #413 a sign where the trail comes into each camp, clear of the fire
 
   const lk = ORO.lake;
   // #358 Water by depth: wading up to WATER.swim, swimming deeper. The marsh pools stay ankle-deep shallows.
@@ -1308,7 +1404,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     level: 2,
     playerStart: { x: L.car.x + 3, z: L.car.z - 6, yaw: 0 },
     exit: { x: L.car.x - 5, z: L.car.z, name: 'the car at the trailhead' },
-    campsites: [{ ...L.lowerCamp, r: 4, name: 'campfire (lower campsite)' }, { ...L.upperCamp, r: 4, name: 'campfire (upper campsite)' }],
+    campsites: [{ ...ORO_CAMPS.lower.fire, r: 4, name: 'campfire (lower campsite)' }, { ...ORO_CAMPS.upper.fire, r: 4, name: 'campfire (upper campsite)' }],   // #413 at the fire rings
     spawnZones: {
       gouger: [{ name: 'the rock den', x: L.den.x, z: L.den.z + 5, r: 6 }, { name: 'the feeding meadow', x: L.meadow.x, z: L.meadow.z, r: 12 }],
       clues: [{ name: 'the middle ridge', x: -60, z: 50, r: 10 }, { name: 'above the lower campsite', x: -120, z: 80, r: 8 }],
