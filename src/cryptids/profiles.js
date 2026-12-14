@@ -137,6 +137,10 @@ export const GOUGER = makeProfile({
   // of its bed (the den, or the meadow edge), creeping about slowly, and leaves few signs (daySignRate); the signs from
   // its walk in (last night's) read oldHead seconds older. Once night >= wakes it grazes the contours and shadows you.
   nocturnal: Object.freeze({ wakes: 0.15, dayRange: 16, daySpeed: 0.6, daySignRate: 0.3, oldHead: 5400 }),
+  // #422 Rushed: sprint at it inside `within` m and it stops fleeing, rears up on its long downhill legs (rearTime s),
+  // then bluff-charges at `speed` m/s to `stopAt` m from you (or for `maxRush` s) and peels off downslope. It never
+  // touches you. Not again for `cooldown` s.
+  bluff: Object.freeze({ within: 8, closing: 2, rearTime: 0.8, speed: 9, stopAt: 2, maxRush: 1.4, cooldown: 25 }),
   personalSpace: 5,                        // #345 inside 5 m: side-on, huff, stamp, then off along the slope. Never attacks.
   fleeSafeDistance: 28, fleeSpeed: 6.8, fleeStep: 16, acceleration: 9, turnRate: 5,
   catchHits: 99, threatening: false,       // harmless
@@ -144,7 +148,7 @@ export const GOUGER = makeProfile({
   // range (crouchHearing 0.75 on top of the quieter crouch gait). Crouched you're a low shape it barely sees (crouchFactor).
   senses: Object.freeze({ hearing: 3.0, crouchHearing: 0.75, gain: 9, sightRange: 20, viewAngle: 70, crouchFactor: 0.3 }),   // gain: a quick listener
   traits: Object.freeze({ fear: 0.85, curiosity: 0.35, aggression: 0, territoriality: 0, alertness: 0.8, habituation: 0.3 }),
-  actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'display', 'flee', 'return']),
+  actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'display', 'bluff', 'flee', 'return']),
   // #356 Bait in reach beats shadowing you (feed scores over stalk) unless it has already made you out; it smells it 70 m off.
   behavior: { onDetect: 'flee', observeAt: 0.25, observeTime: 2.5, lookAround: 3, investigateSpeed: 0.9, baitPull: 0.4 },
   lureRange: 70,

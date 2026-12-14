@@ -40,8 +40,17 @@ export function traitsFor(profile) {
 }
 
 const DEFAULT_ACTIONS = ['roam', 'feed', 'investigate', 'observe', 'display', 'flee', 'pursue', 'return'];
+/** #422 Is the player sprinting at it, inside its bluff range and closing (and the last bluff long enough ago)? */
+export function rushedBy(c) {
+  const Bf = c.profile.bluff, pl = c.perception?.player; if (!Bf || !pl?.sprinting || !(c.playerDistance < Bf.within)) return false;
+  if (c.clock - (c.lastBluff ?? -1e9) < Bf.cooldown) return false;
+  const dx = c.agent.x - pl.position.x, dz = c.agent.z - pl.position.z, d = Math.hypot(dx, dz) || 1;
+  const closing = ((pl.velocity?.x ?? 0) * dx + (pl.velocity?.z ?? 0) * dz) / d;   // m/s straight at it
+  return closing >= Bf.closing;
+}
 /** #345 Is the player inside this cryptid's personal space (profile.personalSpace, 0 = none)? */
-export const inPersonalSpace = (c) => (c.profile.personalSpace ?? 0) > 0 && c.playerDistance < c.profile.personalSpace;
+export const inPersonalSpace = (c) => (c.profile.personalSpace ?? 0) > 0
+  && c.playerDistance < c.profile.personalSpace * (c.perception?.player?.inCover ? (c.perception.cfg?.coverSpace ?? 0.5) : 1);   // #422 hidden in cover: it only startles at half the range
 
 export function utilityBrain(c) {
   const T = traitsFor(c.profile);
@@ -121,6 +130,42 @@ export function utilityBrain(c) {
       tick: () => {
         if (c.playerDistance > c.profile.fleeSafeDistance && !pc().detected) { c.enterRoam('lost you'); return OK; }
         c.tickFlee(c.dt, c.p); return RUN;
+      },
+    },
+    // Bluff (#422): rushed by a sprinting player it stops fleeing, rears up, charges to ~2 m and peels off downslope.
+    // Loud, never a touch: the level turns the events into the fear spike, the camera jolt and the knock-back.
+    bluff: {
+      eligible: () => rushedBy(c),
+      score: () => 5,
+      start: () => {
+        c.releaseLure(); c.agent.stop(); c.lastBluff = c.clock; c.bluffPhase = 'rear'; c.bluffs = (c.bluffs ?? 0) + 1;
+        c.setState('bluff', 'rushed: rears up'); c.emit('bluff-rear', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z });
+      },
+      tick: () => {
+        const Bf = c.profile.bluff;
+        if (c.bluffPhase === 'rear') {
+          c.faceToward(c.p.x, c.p.z, c.dt, 10);
+          c.rear = Math.min(1, c.stateTime / 0.25);
+          if (c.stateTime >= Bf.rearTime) { c.bluffPhase = 'rush'; c.rushT = 0; c.setState('bluff', 'bluff charge'); c.emit('bluff-charge', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z }); }
+          return RUN;
+        }
+        c.rear = Math.max(0, (c.rear ?? 0) - c.dt * 4);
+        c.rushT += c.dt;
+        const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z, d = Math.hypot(dx, dz) || 1;
+        if (d <= Bf.stopAt || c.rushT > Bf.maxRush) {
+          c.rear = 0; c.peelDown = true; c.flees++;
+          // it pulls up and swings off to the side (never on through you): its run picks up from a standstill
+          const side = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
+          c.agent.heading = Math.atan2(-dx, -dz) + side * Math.PI * 0.6; c.agent.currentSpeed = 0;
+          c.emit('bluff-peel', { distance: d, x: c.agent.x, z: c.agent.z });
+          c.enterFlee(c.p, 'bluff charge: peels off downslope');
+          return OK;
+        }
+        const step = Math.min(d - Bf.stopAt + 0.05, Bf.speed * c.dt), nx = c.agent.x + dx / d * step, nz = c.agent.z + dz / d * step;
+        c.agent.heading = Math.atan2(-dx, -dz); c.agent.currentSpeed = Bf.speed;
+        if (c.agent.grid.isWalkable(nx, nz)) { c.agent.x = nx; c.agent.z = nz; }
+        else c.rushT = Bf.maxRush + 1;   // something in the way: it breaks off there
+        return RUN;
       },
     },
     // Display (#345, shared): you stepped inside its personal space. It stops, turns side-on to you (showing its size),
@@ -219,6 +264,8 @@ export function utilityBrain(c) {
     path: [], scores,
     get pathText() { return this.path.join(' › '); },
     get current() { return current; },
+    /** #422 Drop whatever it was doing (the gym moving it somewhere new). */
+    reset() { current = null; since = 0; },
     tick() {
       since += c.dt;
       for (const k of Object.keys(scores)) delete scores[k];
@@ -232,11 +279,12 @@ export function utilityBrain(c) {
       }
       const curS = current != null ? scores[current] : undefined;
       // Urgent safety interrupt: detected and close, and it's the fearful kind.
-      const crowded = enabled.has('display') && inPersonalSpace(c) && current !== 'display' && current !== 'flee' && c.state !== 'flee';   // #345
-      const urgent = crowded || (pc().detected && c.playerDistance < UTILITY.urgentDistance && T.fear > T.aggression && enabled.has('flee') && current !== 'flee');
+      const rushed = enabled.has('bluff') && current !== 'bluff' && rushedBy(c);   // #422 sprinting at it: rear and charge, even mid-flight
+      const crowded = !rushed && current !== 'bluff' && enabled.has('display') && inPersonalSpace(c) && current !== 'display' && current !== 'flee' && c.state !== 'flee';   // #345
+      const urgent = rushed || crowded || (current !== 'bluff' && pc().detected && c.playerDistance < UTILITY.urgentDistance && T.fear > T.aggression && enabled.has('flee') && current !== 'flee');
       const voluntary = curS === undefined || since >= UTILITY.minCommit;
       if (best && best !== current && (urgent || curS === undefined || (voluntary && bestS > curS + UTILITY.hysteresis))) {
-        if (urgent) best = crowded ? 'display' : 'flee';
+        if (urgent) best = rushed ? 'bluff' : crowded ? 'display' : 'flee';
         current = best; since = 0;
         A[current].start();
       }
