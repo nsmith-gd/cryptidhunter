@@ -969,6 +969,18 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     if (spots.length) { const h0 = spots[Math.floor(spots.length * 0.3)]; homes.push({ kind: 'heron', x: h0.x, z: h0.z, spots }); }
     squirrel(L.shore.x - 14, L.shore.z + 6); chipmunk(L.shore.x - 10, L.shore.z - 4);
     birds('robin', L.shore.x - 12, L.shore.z + 14, 2);
+    // #412 a few more along the rest of both trails and at the campsites: one small sighting every ~150 m, never a crowd
+    const offOn = (pts, s, side, d) => { const q = pointAtArc(pts, s); return [q.x - q.dz * d * side, q.z + q.dx * d * side]; };
+    TRAILS.forEach((pts, ti) => {
+      const len = polylineLength(pts);
+      for (let s0 = ti ? 60 : 190, k = ti; s0 < len - 30; s0 += 150, k++) {
+        const side = k % 2 ? 1 : -1, pick = k % 3;
+        if (pick === 0) squirrel(...offOn(pts, s0, side, 7));
+        else if (pick === 1) chipmunk(...offOn(pts, s0, side, 6));
+        else birds(k % 2 ? 'chickadee' : 'robin', ...offOn(pts, s0, side, 5), 2);
+      }
+    });
+    for (const c of [L.lowerCamp, L.upperCamp]) { squirrel(c.x + 9, c.z - 5); chipmunk(c.x - 8, c.z + 6); birds('chickadee', c.x + 4, c.z + 9, 2); }
     return buildWildlife(scene, homes, { heightAt, waterY: WX.lakeLevel }, wr);
   }
 
