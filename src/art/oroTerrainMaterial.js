@@ -3,7 +3,8 @@ import { terrainTextures, terrainFeatureTextures, TERRAIN_TEX } from './oroTerra
 
 // #362 The Oro-Medonte ground material: a splat of the six ground textures (oroTerrainTex.js), driven by per-vertex
 // weights that the map's colour rules set (oroMedonte.js decides each vertex: litter, sod, granite, mud, sand, tread).
-//   aSplatA  (litter, sod, granite)   aSplatB  (mud, sand, tread)   one-hot per vertex, interpolated across each cell
+//   aSplatA  (litter, sod, granite)   aSplatB  (mud, sand, tread)   one-hot per vertex, interpolated across each cell;
+//            #401 a vertex on a moderate slope carries a fractional granite weight (setSplatMix / rockShare)
 //   color    a tint: the old vertex colour over its material's reference colour (keeps the strata bands, the moss
 //            speckle, the litter's soil and moss spots), so the texture carries the look and the rules still show
 //   aTrail   (#362 step 3) metres from the trail's edge: negative on the tread. Drives the edging and the verges.
@@ -19,6 +20,20 @@ export const SPLAT = { litter: 0, sod: 1, granite: 2, mud: 3, sand: 4, tread: 5 
 export function setSplat(a, b, i, k) {
   a[i * 3] = k === 0 ? 1 : 0; a[i * 3 + 1] = k === 1 ? 1 : 0; a[i * 3 + 2] = k === 2 ? 1 : 0;
   b[i * 3] = k === 3 ? 1 : 0; b[i * 3 + 1] = k === 4 ? 1 : 0; b[i * 3 + 2] = k === 5 ? 1 : 0;
+}
+
+/** #401 A two-material blend at vertex i: k0 with weight 1 - w, k1 with weight w (continuous, not one-hot). */
+export function setSplatMix(a, b, i, k0, k1, w) {
+  setSplat(a, b, i, k0);
+  const arr = (k) => (k < 3 ? a : b), j = (k) => i * 3 + (k % 3);
+  arr(k0)[j(k0)] = 1 - w; arr(k1)[j(k1)] += w;
+}
+
+/** #401 How much bare rock shows at a slope (rise per metre): none below 0.35, a soft band of thin soil breaking into
+ *  rock to 0.6 (half rock), and full rock only on real faces (0.9+). */
+export function rockShare(slope) {
+  const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return 0.5 * ss(0.35, 0.6, slope) + 0.5 * ss(0.6, 0.9, slope);
 }
 
 export function oroTerrainMaterial() {
@@ -66,6 +81,13 @@ float terrNoise(vec2 p) {   // smooth value noise
   // one material per texel: the first whose running weight passes the dither threshold
   float sum = w[0] + w[1] + w[2] + w[3] + w[4] + w[5], t = th * max(sum, 1e-4), run = 0.0; int k = 5;
   for (int i = 0; i < 6; i++) { run += w[i]; if (run > t) { k = i; break; } }
+  // #401 thin soil over rock on moderate slopes: a partial granite weight picks rock in noise-shaped patches with a
+  // ragged dithered edge (not an all-over Bayer mesh of single texels)
+  float gShare = w[2] / max(sum, 1e-4);
+  if (gShare > 0.0 && gShare < 0.999 && w[0] + w[1] > 0.0) {
+    float pn = terrNoise(vTerrW.xz / 1.8 + 5.0) * 0.7 + terrNoise(vTerrW.xz / 0.6 + 9.0) * 0.3 + (th - 0.5) * 0.12;
+    k = pn < gShare ? 2 : (w[0] >= w[1] ? 0 : 1);
+  }
   vec3 s = k == 0 ? texture2D(uT0, uv).rgb : k == 1 ? texture2D(uT1, uv).rgb : k == 2 ? texture2D(uT2, uvG).rgb
     : k == 3 ? texture2D(uT3, uv).rgb : k == 4 ? texture2D(uT4, uv).rgb : texture2D(uT5, uv).rgb;
   // #384 large features over the woods floor and the meadow, 3-10 m across, each edge a dithered ragged pixel line:
@@ -79,7 +101,7 @@ float terrNoise(vec2 p) {   // smooth value noise
     if (k == 0 && terrNoise(P / 8.0 + 61.0) * 0.8 + terrNoise(P / 2.5) * 0.3 + rag * 0.4 > 0.64) s = texture2D(uF1, uv).rgb * vec3(0.78, 0.74, 0.8);   // a moss mat
     if (vFeat.x + rag > 0.45) s = texture2D(uF0, uv).rgb;              // the needle carpet under a pine or hemlock
     if (k == 0 && vFeat.y + rag > 0.5) s = texture2D(uF2, uv).rgb;     // the root mat round a big trunk
-    if (vBank + rag * 0.4 < 0.5 && slopeT > 0.02 && terrNoise(P / 5.5 + 77.0) + rag * 0.5 + slopeT * 4.0 > 0.85) s = texture2D(uT2, uvG).rgb;   // rock poking through
+    if (vBank + rag * 0.4 < 0.5 && slopeT > 0.055 && terrNoise(P / 5.5 + 77.0) + rag * 0.5 + slopeT * 4.0 > 0.85) s = texture2D(uT2, uvG).rgb;   // rock poking through (#401 from slope 0.35, where the rock band starts)
     // #400 the creek banks: sod with moss mats, no rock through it
     else if (vBank + rag * 0.4 > 0.5 && terrNoise(P / 4.0 + 13.0) * 0.8 + terrNoise(P / 1.6) * 0.3 + rag * 0.4 > 0.55) s = texture2D(uF1, uv).rgb * vec3(0.8, 0.78, 0.78);
   }

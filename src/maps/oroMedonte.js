@@ -10,7 +10,7 @@ import { distToPolyline } from './forest.js';
 import { scrambleRock, markClimbFace } from './scrambleRocks.js';
 import { topFaces } from '../art/forestKit.js';
 import { buildGraniteFaces, layCliffScree } from '../art/graniteFaceKit.js';   // #366
-import { oroTerrainMaterial, setSplat, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
+import { oroTerrainMaterial, setSplat, setSplatMix, rockShare, SPLAT } from '../art/oroTerrainMaterial.js';   // #362
 import { SHIELD } from '../art/oroTerrainTex.js';   // #401
 import { pathDirtTexture } from '../art/oroTerrainTex.js';   // #372
 import { tentTexture, benchTexture, pyramidGeometry } from '../art/oroCampTex.js';   // #374
@@ -475,13 +475,21 @@ export function buildOroMedonteMap(scene) {
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
     const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || ORO_CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
-    // #359 steep faces (the ledges) in bands of darker and lighter rock, with moss on the gentler bits, not one flat grey
-    const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : slope > ORO_ROCK_SLOPE && (i * 7919) % 5 === 0 ? ramp('moss', 2) : rock;
-    c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : creekBank ? ((i * 7919) % 3 === 0 ? ramp('moss', 2) : grass[(Math.floor(x / 3) + Math.floor(z / 4) + i) % 3]) : slope > ORO_ROCK_SLOPE ? strata : bankFace || scree || mask.at(x, z) === 1 ? rock
-      : meadow ? grass[(Math.floor(x / 7) + Math.floor(z / 9) + i) % 3] : litter[(Math.floor(x / 5) * 3 + Math.floor(z / 7) + i) % 4]);
-    const k = bed === 'silt' ? SPLAT.mud : bed === 'gravel' ? SPLAT.granite : wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : creekBank ? SPLAT.sod : slope > ORO_ROCK_SLOPE || bankFace || scree || mask.at(x, z) === 1 ? SPLAT.granite
-      : meadow ? SPLAT.sod : SPLAT.litter;
-    setSplat(splatA, splatB, i, k);
+    // #359 steep faces (the ledges) in bands of darker and lighter rock
+    // #401 no hard switch at ORO_ROCK_SLOPE and no per-vertex picks: bare rock only on real faces, the bank, scree and the
+    // rock mask; moderate slopes keep their litter or sod and break into rock across a soft band (rockShare)
+    const faceRockHere = slope > 0.9 || bankFace || scree || mask.at(x, z) === 1;
+    const strata = slope > 0.9 ? faceRock[(Math.floor(y / 1.3 + Math.sin(x / 9 + z / 7) * 1.5) % 3 + 3) % 3] : rock;
+    const kBase = meadow ? SPLAT.sod : SPLAT.litter;
+    const baseCol = meadow ? grass[1] : litter[0];   // #401 the plain colour of the base texture (a neutral tint)
+    const special = bed || wet || atLake || atCreek || tread || creekBank;
+    c.set(bed === 'silt' ? silt : bed === 'gravel' ? gravel : wet ? wetBank : atLake ? sand : atCreek ? gravel : tread ? (meadow ? grass[1] : litter[0]) : creekBank ? grass[1] : faceRockHere ? strata
+      : baseCol);
+    const k = bed === 'silt' ? SPLAT.mud : bed === 'gravel' ? SPLAT.granite : wet ? SPLAT.mud : atLake ? SPLAT.sand : atCreek ? SPLAT.granite : tread ? (meadow ? SPLAT.sod : SPLAT.litter) : creekBank ? SPLAT.sod : faceRockHere ? SPLAT.granite
+      : kBase;
+    const rw = special || faceRockHere ? 0 : rockShare(slope);
+    if (rw > 0) setSplatMix(splatA, splatB, i, kBase, SPLAT.granite, rw);
+    else setSplat(splatA, splatB, i, k);
     const ref = SPLAT_REF[k];
     col.set([c.r / ref.r, c.g / ref.g, c.b / ref.b], i * 3);
   }
