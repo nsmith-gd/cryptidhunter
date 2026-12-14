@@ -11,7 +11,7 @@ export const MAX_FOOTPRINTS = 900; // oldest prints are culled first past this (
 export const FRESH = { opacity: [0.45, 1], colour: [0.7, 1.3] };
 
 /** #420 signs further than this (m) from the viewer aren't drawn. */
-export const CLUE_DRAW = { dist: 70 };
+export const CLUE_DRAW = { dist: 45 };   // #416 was 70: a 5 cm print is already under a pixel at 45 m
 
 export class ClueSystem {
   constructor(scene) {
