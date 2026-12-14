@@ -26,7 +26,7 @@ export const PATH_DIRT = ['#2e2218', '#3a2a1a', '#4c3a28', '#5e4a34', '#6e5a40',
 // #401 Calm Shield granite: warm pink-grey, violet-brown in shadow, rosy-beige in the light. No blue, no red, no cold grey
 // (the Saguenay GRANITE ramp it replaced read as blue-lavender blotches on the Oro hillsides). Lichen is muted olive and
 // warm grey, a step off the stone, not lavender.
-export const SHIELD = ['#241c22', '#382a30', '#4e3c40', '#665250', '#7e6862', '#988078', '#b09a90'];
+export const SHIELD = ['#241e22', '#362e30', '#4a4040', '#605654', '#786c68', '#90847e', '#a89e96'];   // greyer: the in-game grade pushed the first pass toward brick
 export const SHIELD_LICHEN = ['#6e6a50', '#857a6a'];
 
 const S = TERRAIN_TEX.size;

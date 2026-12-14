@@ -127,10 +127,11 @@ float terrNoise(vec2 p) {   // smooth value noise
     // roots across the tread (woods only): every 2.5 m along the trail a cell may hold one, slanted and wiggling
     vec2 D = normalize(vTrailDir + vec2(1e-4, 0.0)), N = vec2(-D.y, D.x);
     float along = dot(P, D), across = dot(P, N), cell = floor(along / 2.5), h = terrHash(vec2(cell, 17.0));
-    if (woods && h > 0.55 && e < 0.4 + fract(h * 11.0) * 0.7) {
+    // #401 fewer, on the tread only, and dark (the lit orange core read as long scratch lines across open ground)
+    if (woods && h > 0.78 && e < -0.1 + fract(h * 11.0) * 0.25) {
       float a0 = cell * 2.5 + 0.5 + fract(h * 7.3) * 1.5 + sin(across * 2.3 + h * 20.0) * 0.12 + sin(across * 7.0) * 0.03;
       float r = abs(along - a0), thick = 0.045 + 0.03 * fract(h * 5.7);
-      if (r < thick + 0.032) g = r < thick * 0.45 ? vec3(0.36, 0.23, 0.12) : r < thick ? vec3(0.22, 0.13, 0.07) : vec3(0.07, 0.05, 0.08);
+      if (r < thick + 0.032) g = r < thick * 0.45 ? vec3(0.26, 0.17, 0.10) : r < thick ? vec3(0.18, 0.11, 0.07) : vec3(0.09, 0.06, 0.08);
     }
     s = g;
   }
