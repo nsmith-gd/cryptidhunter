@@ -1,15 +1,17 @@
+import { litterThud } from '../wildlife/rustle.js';   // #419
 // #408 Hear the Gouger. Within `graze.reach` m while it grazes or walks its contour it chews, tears grass and steps with
 // its lopsided thump-thump; within `crash.reach` m a fleeing Gouger crashes through the brush. Each sound plays from its
 // side (panned and quieter with distance) and shows the same kind of direction cue as Level 1's creature presence
 // (#267): a caption with a direction arrow, plus a short mark at the screen edge pointing to it that fades over 2 s.
 // A mark appears only when a sound actually plays: never a constant pointer. The sounds don't change what it hears of
 // you, so crouching still lets you sneak in closer. The first one brings one line of advice.
-// Placeholder audio: synthesised clicks, noise and thumps (WebAudio).
+// Placeholder audio: synthesised clicks, noise and thumps (WebAudio). #419 its flight is soft, uneven thuds on leaf
+// litter (rustle.js): it is lopsided, so each stride is a heavy long-leg landing and a lighter, early short-leg one.
 
 export const GOUGER_SOUNDS = {
   graze: { reach: 35, every: [2.2, 4.5], mix: { chew: 3, tear: 2, step: 2 } },
-  crash: { reach: 50, every: [0.5, 0.9], mix: { crash: 4, step: 1 } },
-  names: { chew: 'chewing', tear: 'grass tearing', step: 'a lopsided thump-thump', crash: 'something crashing through brush' },
+  crash: { reach: 50, every: [1.0, 1.3], mix: { crash: 1 } },   // #419 one sound: its lopsided run on the leaves
+  names: { chew: 'chewing', tear: 'grass tearing', step: 'a lopsided thump-thump', crash: 'heavy, uneven thuds running off through the leaves' },
   markSecs: 2,
   firstLine: 'You hear something grazing. Sounds point the way, like signs do.',
 };
@@ -141,7 +143,13 @@ export class GougerSounds {
       if (file === 'chew') { const k = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < k; i++) noise(t0 + i * (0.13 + Math.random() * 0.05), 0.03, 1700, 1300, 4, 0.9); }
       else if (file === 'tear') noise(t0, 0.28, 2600, 700, 1.5, 1.2);
       else if (file === 'step') { thump(t0, 0.9); thump(t0 + 0.2, 0.55); thump(t0 + 0.55, 0.9); thump(t0 + 0.75, 0.55); }   // short leg, long leg: lopsided
-      else if (file === 'crash') { for (let i = 0; i < 5; i++) noise(t0 + i * 0.11 + Math.random() * 0.05, 0.12 + Math.random() * 0.1, 3000, 900, 0.8, 1.1); thump(t0 + 0.1, 1); thump(t0 + 0.32, 0.6); }
+      else if (file === 'crash') {   // #419 two lopsided strides: heavy long leg, then the short leg early and lighter, never quite even
+        for (let i = 0, t = t0; i < 2; i++) {
+          litterThud(c, lp, t, { vol: 0.85 + Math.random() * 0.15, weight: 1 });
+          litterThud(c, lp, t + 0.13 + Math.random() * 0.07, { vol: 0.4 + Math.random() * 0.15, weight: 0.4 });
+          t += 0.42 + Math.random() * 0.12;
+        }
+      }
     } catch { /* no audio */ }
   }
 }

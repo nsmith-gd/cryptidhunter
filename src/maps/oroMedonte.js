@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
-import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies } from '../art/oroTreeKit.js';
+import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './oroRocks.js';
 import { roundGraniteGeometry } from '../art/oroRockKit.js';   // #391
@@ -657,17 +657,21 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     const x = rnd2(-H + 10, H - 10), z = rnd2(-H + 10, H - 10), a = rng2() * 6.28, dx = Math.cos(a) * 3.5, dz = -Math.sin(a) * 3.5;
     if (logClear(x, z) || logClear(x + dx, z + dz) || logClear(x - dx, z - dz)) continue;
     const y0 = heightAt(x - dx, z - dz), y1 = heightAt(x + dx, z + dz);
+    // #411 the log lies along the ground: only where the ground under it is near a straight line (not floating over a dip
+    // or sunk into a hump), tilted with that line
+    if ([-0.6, -0.3, 0, 0.3, 0.6].some((t) => Math.abs(heightAt(x + dx * t * 2, z + dz * t * 2) - (y0 + (y1 - y0) * (t + 0.5))) > 0.16)) continue;
     kit.add(`fallenLog:${n % 2}`, x, (y0 + y1) / 2 - 0.08, z, a, 1, { x: 0, z: Math.atan2(y1 - y0, 7) });
     logs.push({ x, z, y: (y0 + y1) / 2 + 0.38 });   // #404 where a chipmunk can sit up
-    for (let k = -2; k <= 2; k++) {   // five short boxes along it, 0.55 m tall
+    for (let k = -2; k <= 2; k++) {   // five short boxes along it, 0.55 m tall (#411 taller where a windthrow's butt is held up)
       const px = x + dx * k * 0.4, pz = z + dz * k * 0.4, py = heightAt(px, pz);
-      colliders.push(new THREE.Box3(new THREE.Vector3(px - 0.45, py - 1, pz - 0.45), new THREE.Vector3(px + 0.45, py + 0.55, pz + 0.45)));
+      const top = n % 2 === 0 ? Math.max(0.55, windthrowAxisY(3.5 + k * 1.4) + 0.3) : 0.55;
+      colliders.push(new THREE.Box3(new THREE.Vector3(px - 0.45, py - 1, pz - 0.45), new THREE.Vector3(px + 0.45, py + top, pz + 0.45)));
     }
-    if (n % 2 === 0) {   // #388 the windthrow root plate standing up at the log's foot: a solid wall 2.3 m across, 2.2 m tall
+    if (n % 2 === 0) {   // #388 the windthrow root plate standing up at the log's foot: a solid wall 2.3 m across (#411 ~1.5 m tall)
       const ux = Math.cos(a), uz = -Math.sin(a), qx = x - ux * 3.75, qz = z - uz * 3.75, qy = heightAt(qx, qz);
       for (const k of [-0.8, 0, 0.8]) {   // three boxes across the plate (it stands across the log's line)
         const bx = qx + uz * k, bz = qz - ux * k;
-        colliders.push(new THREE.Box3(new THREE.Vector3(bx - 0.45, qy - 1, bz - 0.45), new THREE.Vector3(bx + 0.45, qy + 2.1, bz + 0.45)));
+        colliders.push(new THREE.Box3(new THREE.Vector3(bx - 0.45, qy - 1, bz - 0.45), new THREE.Vector3(bx + 0.45, qy + WINDTHROW.buttY + 1.05 * WINDTHROW.ky, bz + 0.45)));
       }
       const pxw = x - ux * 5.1, pzw = z - uz * 5.1;   // the pit it tore out, beyond the plate, sat on the ground itself
       kit.add('windthrowPit', pxw, heightAt(pxw, pzw) - 0.04, pzw, a, 1);

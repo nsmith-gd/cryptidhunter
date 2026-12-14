@@ -1,3 +1,4 @@
+import { rustle, litterThud } from './rustle.js';   // #419
 import * as THREE from 'three';
 
 // #410 The woods are alive (greybox): on top of #404's small wildlife (squirrels that scamper up a trunk, birds that
@@ -16,7 +17,7 @@ export const WOODS = {
   keepPrints: 140,                  // prints kept per deer (oldest go first)
   home: 32,                         // m it wanders round its home
   prewalk: 60,                      // m it walked before you arrived (its prints are already down)
-  sounds: { flush: 'wings fluttering', bolt: 'a squirrel skittering', bound: 'hooves thumping away', burst: 'something bursts out of the brush!' },
+  sounds: { flush: 'leaves stirring, wings', bolt: 'something scurrying through the leaves', bound: 'hooves thumping away', burst: 'something bursts out of the brush!' },   // #419
   // #421 Dusk: as the light fails (night 0..1) the creatures thin out to `thin` of the daytime share, and now and then
   // (every `every` s) something bursts out of the brush 2.5-4.5 m from you, a grouse-sized flurry, as a startle.
   dusk: { thin: 0.3, every: [40, 80], near: [2.5, 4.5], scare: 12 },
@@ -241,7 +242,9 @@ export class WoodsLife {
   }
 }
 
-/** Placeholder audio (WebAudio): a burst of wing beats, a scrabble of claws, a few heavy hoof thumps. */
+/** #419 Soft woods audio (WebAudio, see rustle.js): a bird lifting off is a stir of leaves and a few muffled wingbeats
+ *  (no calls), a squirrel or chipmunk bolting is a quick uneven scurry through the litter (no squeaks or clicks), and
+ *  a deer bounding off is a few heavy, soft thuds in the leaves. Panned to its side, quieter and duller with distance. */
 export function makeWoodsSound() {
   let c = null;
   const ensure = () => { if (c) return c; const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; try { c = AC ? new AC() : null; } catch { c = null; } return c; };
@@ -249,19 +252,25 @@ export function makeWoodsSound() {
   return (kind, at, player) => {
     const ctx = ensure(); if (!ctx || !player) return;
     try {
-      const d = Math.hypot(at.x - player.position.x, at.z - player.position.z), gain = Math.max(0.05, 1 - d / 60) * 0.5;
-      const out = ctx.createGain(); out.gain.value = gain; out.connect(ctx.destination);
-      const burst = (t, dur, f, q) => {
-        const n = Math.ceil(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), ch = buf.getChannelData(0);
-        for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
-        const s = ctx.createBufferSource(); s.buffer = buf; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-        s.connect(bp); bp.connect(out); s.start(t);
-      };
-      const t0 = ctx.currentTime + 0.02;
-      if (kind === 'flush') for (let i = 0; i < 9; i++) burst(t0 + i * 0.045, 0.04, 1400 + Math.random() * 600, 1.2);
-      else if (kind === 'burst') { out.gain.value = Math.min(0.9, gain * 1.8); for (let i = 0; i < 18; i++) burst(t0 + i * 0.035, 0.05, 700 + Math.random() * 500, 0.9); }   // #421 a loud whirr of wings
-      else if (kind === 'bolt') for (let i = 0; i < 6; i++) burst(t0 + i * 0.06, 0.025, 3200, 3);
-      else for (let i = 0; i < 4; i++) burst(t0 + i * 0.33, 0.09, 180, 1.5);
+      const dx = at.x - player.position.x, dz = at.z - player.position.z, d = Math.hypot(dx, dz), gain = Math.max(0.05, 1 - d / 50) * 0.7;
+      const out = ctx.createGain(); out.gain.value = gain;
+      const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 7000 * Math.max(0.2, 1 - d / 50);
+      dull.connect(out);
+      if (ctx.createStereoPanner) {   // which side: the bearing against where you face (yaw 0 looks down -z)
+        const yaw = player.yaw ?? 0, b = Math.atan2(dx, -dz) + yaw, pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, Math.sin(b)));
+        out.connect(pn).connect(ctx.destination);
+      } else out.connect(ctx.destination);
+      const t0 = ctx.currentTime + 0.02, R = Math.random;
+      if (kind === 'burst') {   // #421 the dusk startle: a loud burst of leaves and fast wingbeats close by
+        out.gain.value = Math.min(1, gain * 1.6);
+        rustle(ctx, dull, t0, { dur: 0.6, bright: 0.6, crackle: 0.8, vol: 0.6 });
+        for (let i = 0, t = t0 + 0.03; i < 12; i++, t += 0.04 + R() * 0.02) litterThud(ctx, dull, t, { vol: 0.16, weight: 0 });
+      } else if (kind === 'flush') {
+        rustle(ctx, dull, t0, { dur: 0.5 + R() * 0.3, bright: 0.5, crackle: 0.6, vol: 0.35 });
+        for (let i = 0, t = t0 + 0.05; i < 4 + Math.floor(R() * 3); i++, t += 0.07 + R() * 0.05) litterThud(ctx, dull, t, { vol: 0.08, weight: 0 });   // soft wingbeats
+      } else if (kind === 'bolt') {
+        for (let i = 0, t = t0; i < 3 + Math.floor(R() * 3); i++, t += 0.12 + R() * 0.16) rustle(ctx, dull, t, { dur: 0.12 + R() * 0.12, bright: 0.55, crackle: 0.9, vol: 0.28 + R() * 0.12 });
+      } else for (let i = 0, t = t0; i < 4; i++, t += 0.3 + R() * 0.08) litterThud(ctx, dull, t, { vol: 0.5, weight: 0.8 });
     } catch { /* no audio */ }
   };
 }
