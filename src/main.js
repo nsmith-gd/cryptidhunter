@@ -1,3 +1,5 @@
+import { cullOroKits } from './render/instanceCull.js';   // #420
+import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
 import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
@@ -565,6 +567,7 @@ const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].som
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
 const clues = new ClueSystem(scene);
+clues.viewer = player.position;   // #420 far signs aren't drawn
 if (map.flora) clues.on((ev, c) => { if (ev === 'spawn') map.flora.trample(c.x, c.z); });   // #364 signs flatten the tall cover round them: never hidden in the meadow
 const clueTrails = new ClueTrails(scene, cryptids, clues, colliders);
 clueTrails.groundKind = map.groundKind ?? null;   // #347 prints only take on soft ground: the trail breaks on rock
@@ -1040,7 +1043,11 @@ water?.applyToScene();
 // In VR (#74) the headset gives the view: the rig sits at the player's feet (floor-relative space adds
 // real head height), turned by the player's yaw only (no pitch, roll or sway: GDD 16.3), drawn
 // straight to the headset (no desktop pixel pass, night-vision post or water mirror pass).
+// #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
+// every instance on the map; ?nocull turns it off for comparison.
+const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE }) : null;
 const drawFrame = () => {
+  kitCull?.update();
   lake?.view(camera);   // #386 the underwater view from where the camera is this frame
   if (vr?.presenting) {
     // 'local' space starts at the user's eyes, so lift it to standing eye height; 'local-floor' starts at the floor.
@@ -1360,7 +1367,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { kitCull, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
