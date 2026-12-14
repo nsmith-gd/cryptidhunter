@@ -306,7 +306,7 @@ export const ORO_CAMPS = {
   upper: campLayout(L.upperCamp, { x: 62, z: -170 }, null, -1),
 };
 const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5],
-  [ORO_CAMPS.lower.tent, 2.8], [ORO_CAMPS.upper.tent, 2.8]];   // #413 the tent pads
+  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }]];   // #413 the tent pads, level with their camp
 
 /** Raw hills: two east-west ridges, a valley, random knolls, sloping down to the lake in the east. */
 function rawHeight(x, z) {
@@ -338,7 +338,7 @@ export const WATER = {
 let FLAT_H = null;
 export function oroHeight(x, z) {
   let h = rawHeight(x, z);
-  FLAT_H ??= FLAT.map(([p, , level]) => level ?? rawHeight(p.x, p.z));   // (each spot's level, worked out once)
+  FLAT_H ??= FLAT.map(([p, , level]) => (level?.at ? rawHeight(level.at.x, level.at.z) : level ?? rawHeight(p.x, p.z)));   // #413 level may name another spot   // (each spot's level, worked out once)
   for (let f = 0; f < FLAT.length; f++) {
     const [p, r] = FLAT[f], d = Math.hypot(x - p.x, z - p.z);
     if (d >= r * 1.8) continue;
