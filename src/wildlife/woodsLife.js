@@ -1,3 +1,4 @@
+import { clipBank, playClip } from './woodsClips.js';   // #414
 import { rustle, litterThud } from './rustle.js';   // #419
 import * as THREE from 'three';
 
@@ -242,35 +243,52 @@ export class WoodsLife {
   }
 }
 
-/** #419 Soft woods audio (WebAudio, see rustle.js): a bird lifting off is a stir of leaves and a few muffled wingbeats
- *  (no calls), a squirrel or chipmunk bolting is a quick uneven scurry through the litter (no squeaks or clicks), and
- *  a deer bounding off is a few heavy, soft thuds in the leaves. Panned to its side, quieter and duller with distance. */
+/** #419 Soft woods audio, #414 from recorded CC0 clips (woodsClips.js): a bird lifting off is its wingbeats and a stir of
+ *  leaves, often with a short call as it goes; a squirrel or chipmunk bolting is a skitter through the litter, often
+ *  with a squirrel's chatter from up the tree once it's there; a deer bounding off is a heavier, slower skitter with
+ *  soft thuds. Until the clips load the #419 synthesised rustles stand in (never a made-up call). Panned to its side,
+ *  quieter and duller with distance. */
 export function makeWoodsSound() {
   let c = null;
-  const ensure = () => { if (c) return c; const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; try { c = AC ? new AC() : null; } catch { c = null; } return c; };
+  const ensure = () => { if (c) return c; const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; try { c = AC ? new AC() : null; } catch { c = null; } if (c) clipBank(c); return c; };
   if (typeof addEventListener === 'function') { const u = () => ensure()?.resume?.(); addEventListener('pointerdown', u); addEventListener('keydown', u); }
   return (kind, at, player) => {
     const ctx = ensure(); if (!ctx || !player) return;
-    try {
-      const dx = at.x - player.position.x, dz = at.z - player.position.z, d = Math.hypot(dx, dz), gain = Math.max(0.05, 1 - d / 50) * 0.7;
-      const out = ctx.createGain(); out.gain.value = gain;
-      const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 7000 * Math.max(0.2, 1 - d / 50);
-      dull.connect(out);
-      if (ctx.createStereoPanner) {   // which side: the bearing against where you face (yaw 0 looks down -z)
-        const yaw = player.yaw ?? 0, b = Math.atan2(dx, -dz) + yaw, pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, Math.sin(b)));
-        out.connect(pn).connect(ctx.destination);
-      } else out.connect(ctx.destination);
-      const t0 = ctx.currentTime + 0.02, R = Math.random;
-      if (kind === 'burst') {   // #421 the dusk startle: a loud burst of leaves and fast wingbeats close by
-        out.gain.value = Math.min(1, gain * 1.6);
-        rustle(ctx, dull, t0, { dur: 0.6, bright: 0.6, crackle: 0.8, vol: 0.6 });
-        for (let i = 0, t = t0 + 0.03; i < 12; i++, t += 0.04 + R() * 0.02) litterThud(ctx, dull, t, { vol: 0.16, weight: 0 });
-      } else if (kind === 'flush') {
-        rustle(ctx, dull, t0, { dur: 0.5 + R() * 0.3, bright: 0.5, crackle: 0.6, vol: 0.35 });
-        for (let i = 0, t = t0 + 0.05; i < 4 + Math.floor(R() * 3); i++, t += 0.07 + R() * 0.05) litterThud(ctx, dull, t, { vol: 0.08, weight: 0 });   // soft wingbeats
-      } else if (kind === 'bolt') {
-        for (let i = 0, t = t0; i < 3 + Math.floor(R() * 3); i++, t += 0.12 + R() * 0.16) rustle(ctx, dull, t, { dur: 0.12 + R() * 0.12, bright: 0.55, crackle: 0.9, vol: 0.28 + R() * 0.12 });
-      } else for (let i = 0, t = t0; i < 4; i++, t += 0.3 + R() * 0.08) litterThud(ctx, dull, t, { vol: 0.5, weight: 0.8 });
-    } catch { /* no audio */ }
+    try { woodsSoundInto(ctx, ctx.destination, kind, at, player); } catch { /* no audio */ }
   };
 }
+
+/** One critter sound into dest (also used offline to record the listening page). Returns what it played. */
+export function woodsSoundInto(ctx, dest, kind, at, player, { random = Math.random, bank = clipBank(ctx), t0 = ctx.currentTime + 0.02 } = {}) {
+  const dx = at.x - player.position.x, dz = at.z - player.position.z, d = Math.hypot(dx, dz), gain = Math.max(0.05, 1 - d / 50) * 0.7;
+  const out = ctx.createGain(); out.gain.value = gain;
+  const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 7000 * Math.max(0.2, 1 - d / 50);
+  dull.connect(out);
+  if (ctx.createStereoPanner) {   // which side: the bearing against where you face (yaw 0 looks down -z)
+    const yaw = player.yaw ?? 0, b = Math.atan2(dx, -dz) + yaw, pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, Math.sin(b)));
+    out.connect(pn).connect(dest);
+  } else out.connect(dest);
+  const R = random, clip = (g) => bank.pick(g, R), played = [];
+  const play = (g, t, o) => { const b = clip(g); if (b && playClip(ctx, dull, b, t, o)) { played.push(g); return true; } return false; };
+  if (kind === 'burst') {   // #421 the dusk startle: a loud burst of leaves and fast wingbeats close by
+    out.gain.value = Math.min(1, gain * 1.6);
+    const w = play('wings', t0, { vol: 1, rate: 1.1 }), l = play('rustle', t0, { vol: 0.8, rate: 1.15, dur: 0.9 });
+    if (!l) rustle(ctx, dull, t0, { dur: 0.6, bright: 0.6, crackle: 0.8, vol: 0.6 });
+    if (!w) for (let i = 0, t = t0 + 0.03; i < 12; i++, t += 0.04 + R() * 0.02) litterThud(ctx, dull, t, { vol: 0.16, weight: 0 });
+  } else if (kind === 'flush') {
+    const w = play('wings', t0, { vol: 0.8, rate: 0.95 + R() * 0.15 }), l = play('rustle', t0, { vol: 0.45, dur: 0.6 + R() * 0.4 });
+    if (!l) rustle(ctx, dull, t0, { dur: 0.5 + R() * 0.3, bright: 0.5, crackle: 0.6, vol: 0.35 });
+    if (!w) for (let i = 0, t = t0 + 0.05; i < 4 + Math.floor(R() * 3); i++, t += 0.07 + R() * 0.05) litterThud(ctx, dull, t, { vol: 0.08, weight: 0 });
+    if (R() < WOODS_CALLS.flushCall) play('alarm', t0 + 0.5 + R() * 0.6, { vol: 0.5 });   // a short call as it goes
+  } else if (kind === 'bolt') {
+    if (!play('skitter', t0, { vol: 1.2, rate: 1.05 + R() * 0.2, dur: 0.9 + R() * 0.6 }))
+      for (let i = 0, t = t0; i < 3 + Math.floor(R() * 3); i++, t += 0.12 + R() * 0.16) rustle(ctx, dull, t, { dur: 0.12 + R() * 0.12, bright: 0.55, crackle: 0.9, vol: 0.28 + R() * 0.12 });
+    if (R() < WOODS_CALLS.boltChatter) play('squirrel', t0 + 1.4 + R() * 1.2, { vol: 0.8, dur: 1.5 + R() * 1.5 });   // scolding from up the tree
+  } else {
+    play('skitter', t0, { vol: 0.9, rate: 0.7, dur: 1.4 });
+    for (let i = 0, t = t0; i < 4; i++, t += 0.3 + R() * 0.08) litterThud(ctx, dull, t, { vol: played.length ? 0.3 : 0.5, weight: 0.8 });
+  }
+  return played;
+}
+/** #414 How often a flushed bird calls as it goes, and a bolting squirrel scolds once it's up the tree. */
+export const WOODS_CALLS = { flushCall: 0.5, boltChatter: 0.6 };
