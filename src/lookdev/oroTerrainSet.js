@@ -20,7 +20,7 @@ export function buildOroTerrainSet() {
   const g = new THREE.Group(); g.name = 'oro-terrain';
   g.userData.still = true; g.userData.ownSet = true;
   const W = 4, tiles = W / TERRAIN_TEX.metres;
-  const names = [...TERRAIN_NAMES, 'needles', 'moss', 'roots'];
+  const names = [...TERRAIN_NAMES, 'needles', 'moss', 'roots', 'granite thin soil'];   // #401
   [...terrainTextures(), ...terrainFeatureTextures()].forEach((tex, i) => {
     const t = tex.clone(); t.repeat.set(tiles, tiles); t.needsUpdate = true;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W).rotateX(-Math.PI / 2), pixelMaterial(t, { roughness: 1 }));
