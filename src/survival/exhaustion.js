@@ -6,6 +6,10 @@
 //   Rest (hold N, standing still, out of the water): you sit down and fatigue falls fast, but the trip clock races while
 //   you sit (the whole world runs `rest.speed` times faster, like sleep), so daylight goes, the Gouger walks on and its
 //   signs age. A sit only gets you down to `rest.floor`: below that takes a night's sleep.
+//   #417 Within `carSafe` m of the parked car exhaustion never stops you: no stumbles, no turned ankles, no drift, and the
+//   vignette holds back so you can see the car. Stagger over and press H. From fatigue `swayFrom` the raised camera and
+//   viewfinder sway, more and more toward 100; at 100 (spent) a photo comes out blurred and tilted and grades lower.
+//   Eating while that tired says food is no fix (rest or coffee is).
 //   Coffee (3, a thermos from the pack; 2 by default, more from the HQ shop): fatigue drops at once and stops building
 //   for a while, it costs some water, and when it wears off a smaller crash comes back.
 // It writes only its own state and the flags the player reads (spent, sitting, drift); sprains go through the terrain
@@ -26,6 +30,13 @@ export const EXHAUST = {
   stumbleTime: 1.5,
   stumbleSprain: 0.35,      // ...and on a slope steeper than the injury threshold, this chance it turns an ankle
   steep: 0.35,
+  carSafe: 20,              // #417 m from the parked car where exhaustion never stops you reaching it
+  carVignette: 0.5,         // ...and the vignette's cap there
+  swayFrom: 85,             // #417 fatigue where the raised camera starts to sway
+  swayMaxDeg: 3,            // ...its amplitude at 100 (degrees)
+  spentShake: 1,            // ...plus this much blur (deg/s of shake) on a photo taken spent: blurred, graded lower
+  spentTiltDeg: 7,          // ...and a spent photo comes out tilted up to this far
+  tiredEat: 85,             // #417 eating at or above this fatigue says food won't fix it
   rest: {
     key: 'KeyN',
     sitAfter: 0.3,          // seconds N is held (standing still) before you sit
@@ -53,8 +64,10 @@ export class Exhaustion {
    * groundKind). sprain(what, advice): the terrain-injury path. notify(text): a toast. coffee: thermoses carried.
    */
   constructor({ fatigue, player, hydration = null, inWater = () => false, onRock = () => false, sprain = () => null, notify = () => {},
-    rand = Math.random, coffee = EXHAUST.coffee.start, canSprain = () => true, slopeAt = null } = {}) {
-    Object.assign(this, { fatigue, player, hydration, inWater, onRock, sprain, notify, rand, canSprain, slopeAt });
+    rand = Math.random, coffee = EXHAUST.coffee.start, canSprain = () => true, slopeAt = null, carAt = null } = {}) {
+    // carAt(): { x, z } of the parked car (#417), or null where there's none
+    Object.assign(this, { fatigue, player, hydration, inWater, onRock, sprain, notify, rand, canSprain, slopeAt, carAt });
+    this.sway = { yaw: 0, pitch: 0, roll: 0, speed: 0, t: 0 };   // #417 the tired camera sway (applySway)
     this.coffee = coffee;
     this.spent = false;
     this.restHeld = false;      // N is down (set by the key listener or a test)
@@ -90,6 +103,39 @@ export class Exhaustion {
   }
 
   say(r) { this.notify(r.text); return r; }
+
+  /** #417 Within `carSafe` m of the parked car: exhaustion won't stop you getting to it. */
+  get nearCar() {
+    const c = this.carAt?.(), p = this.player?.position;
+    return !!(c && p) && Math.hypot(p.x - c.x, p.z - c.z) < EXHAUST.carSafe;
+  }
+
+  /** #417 0..1 how hard the raised camera sways: 0 below `swayFrom`, 1 at 100. */
+  get swayK() { const k = (this.fatigue.value - EXHAUST.swayFrom) / (100 - EXHAUST.swayFrom); return Math.max(0, Math.min(1, k)); }
+
+  /** #417 Extra photo blur (deg/s of shake, as fear's): the sway itself, and a spent hand on top. */
+  get photoShake() { return this.sway.speed + (this.spent ? EXHAUST.spentShake : 0); }
+
+  /** #417 Eating while very tired: a reminder that food isn't the fix (null when it's not that tired). */
+  eatAdvice() { return this.fatigue.value >= EXHAUST.tiredEat ? 'Food won\'t fix this. Rest (hold N) or coffee (3) will.' : null; }
+
+  /**
+   * #417 The tired camera sway: while the camera is raised (`raise` 0..1) from fatigue `swayFrom`, a slow heavy drift
+   * that grows toward 100. `screen` of it moves the view (fear's comfort share, none in VR); the rest is returned so
+   * the photo's evidence pose still sees all of it (#77). Call after the player sets the view.
+   */
+  applySway(dt, camera, raise = 1, screen = 1) {
+    const s = this.sway, k = this.swayK * Math.max(0, Math.min(1, raise));
+    const amp = (EXHAUST.swayMaxDeg * Math.PI / 180) * k * k * (3 - 2 * k);
+    const t = (s.t += dt);
+    const yaw = amp * (0.75 * Math.sin(t * 0.9) + 0.25 * Math.sin(t * 2.7 + 1.1));
+    const pitch = amp * (0.55 * Math.sin(t * 1.3 + 0.6) + 0.3 * Math.sin(t * 3.1) * Math.sin(t * 0.7 + 2));
+    const roll = amp * 0.8 * Math.sin(t * 0.6 + 0.3);
+    if (dt > 0) s.speed = (180 / Math.PI) * Math.hypot(yaw - s.yaw, pitch - s.pitch) / dt;
+    Object.assign(s, { yaw, pitch, roll });
+    if (camera) { camera.rotation.y += yaw * screen; camera.rotation.x += pitch * screen; camera.rotation.z += roll * screen; }
+    return { yaw: yaw * (1 - screen), pitch: pitch * (1 - screen) };
+  }
 
   /** One world step. dt in world seconds. */
   update(dt) {
@@ -130,21 +176,25 @@ export class Exhaustion {
     if (p) { p.spent = this.spent; p.sitting = this.sitting; p.spentWalk = E.spentWalk; }
 
     // #405 the vignette: a steady function of fatigue, eased so it never jumps (coffee or a rest lift it smoothly)
-    const want = Math.max(0, Math.min(1, (f.value - E.vignetteFrom) / (E.vignetteTo - E.vignetteFrom)));
+    const near = this.nearCar;
+    const want = Math.min(near ? E.carVignette : 1, Math.max(0, Math.min(1, (f.value - E.vignetteFrom) / (E.vignetteTo - E.vignetteFrom))));
     this.vignette += (want - this.vignette) * Math.min(1, dt * 1.5);
-    if (p) p.drift = this.spent && !this.sitting ? 1 : 0;
+    if (p) p.drift = this.spent && !this.sitting && !near ? 1 : 0;
+    // #417 spent at the car: say you can make it (once each time you come in)
+    if (this.spent && near && !this.toldCar) { this.toldCar = true; this.notify('The car is right here: you can make it. Press H at the car to drive home.'); }
+    if (!near || !this.spent) this.toldCar = false;
 
     // Spent on rock: a walk can turn an ankle.
     const moving = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) > 1;
     // #407 Spent: a stumble every 30-60 s on the move (slowed a moment); on a steep slope it can turn an ankle.
-    if (this.spent && !this.sitting && moving && (this.stumbleIn = (this.stumbleIn ?? between(this.rand, E.stumbleEvery)) - dt) <= 0) {
+    if (this.spent && !this.sitting && moving && !near && (this.stumbleIn = (this.stumbleIn ?? between(this.rand, E.stumbleEvery)) - dt) <= 0) {
       this.stumbleIn = between(this.rand, E.stumbleEvery); this.stumbles = (this.stumbles ?? 0) + 1;
       if (p) { if (p.stumble) p.stumble(E.stumbleTime); else p.stumbleFor = Math.max(p.stumbleFor ?? 0, E.stumbleTime); }
       const steep = (this.slopeAt?.(p.position.x, p.position.z) ?? 0) > E.steep;
       if (steep && !p?.sprained && this.canSprain() && this.rand() < E.stumbleSprain) { if (this.sprain('Spent, you stumbled on the slope and turned your ankle', 'Rest (hold N) or drink a coffee (3).')) this.sprains++; }
       else this.notify(steep ? 'You stumble on the slope: careful, spent legs turn ankles' : 'You stumble: your legs are spent');
     }
-    if (this.spent && moving && !p?.sprained && this.canSprain() && this.onRock(p.position.x, p.position.z) && this.rand() < E.rockSprain * dt) {
+    if (this.spent && moving && !near && !p?.sprained && this.canSprain() && this.onRock(p.position.x, p.position.z) && this.rand() < E.rockSprain * dt) {
       if (this.sprain('Spent, you stumbled on the rock and turned your ankle', 'When you\'re spent even walking on rock is risky: rest (hold N) or drink a coffee (3).')) this.sprains++;
     }
   }

@@ -52,7 +52,7 @@ export class Fatigue {
   }
 
   warnings() {
-    if (this.value >= 99.5) return [{ id: 'fatigue', level: 2, text: 'Spent: no sprint, slow legs, blackouts, rock can turn an ankle. Rest (hold N) or coffee (3)' }];
+    if (this.value >= 99.5) return [{ id: 'fatigue', level: 2, text: 'Spent: no sprint, slow legs, shaky camera, rock can turn an ankle. Rest (hold N) or coffee (3)' }];
     if (this.value > FATIGUE.impaired) return [{ id: 'fatigue', level: 2, text: 'Exhausted: heavy eyes, stamina capped. Rest (hold N), coffee (3) or sleep at camp' }];
     if (this.value >= FATIGUE.strained) return [{ id: 'fatigue', level: 1, text: 'Tired: stamina capped lower. Sleep in a tent at camp' }];
     return [];

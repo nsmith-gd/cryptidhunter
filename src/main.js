@@ -31,7 +31,7 @@ import { buildOroMedonteMap } from './maps/oroMedonte.js';
 import { buildPineBarrensMap } from './maps/pineBarrens.js';
 import { JerseyDevil } from './cryptids/jerseyDevil.js';
 import { TagTrack } from './research/tagging.js';
-import { DaylightCycle } from './maps/daylight.js';
+import { DaylightCycle, lightAt, nightAt } from './maps/daylight.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
@@ -236,8 +236,9 @@ const evidenceArchive = new EvidenceArchive(camp.saveService);
 const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: huntTarget,
   // Level 2 (#129): a daylight trip from the parked car, back before dusk.
   clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van', ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
-  objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before dusk`,
-    'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
+  objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before ${map.clock?.label === 'dark' ? 'dark' : 'dusk'}`,
+    map.clock?.label === 'dark' ? 'It lies up by day and comes out after sunset (about 8:50 PM): its signs are old until then. Drink (Q) before you are thirsty, keep your map and compass (M) handy, and your flashlight (F) for the dark.'   // #421
+      : 'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
   onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : 'M: map and compass. The van is marked; you are not.', 8), 1500);   // #397
     expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
   manifest: () => {
@@ -300,9 +301,12 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
   },
   // First light: every cryptid bolts for cover and is gone from the area a little later.
   onDawn: () => {
+    if (map.clock?.label === 'dark') return;   // #421 night has fallen: the Gouger is out now, not gone
     for (const c of cryptids.cryptids) { c.leavingAtDawn = true; c.enterFlee?.(player.position, 'dawn: leaving'); }
     setTimeout(() => { for (const c of cryptids.cryptids) c.mesh.visible = false; cryptids.clear(); }, 20000);
   } });
+// #421 How far the light has failed on a trip clock with a sunset (0 by day .. 1 in the dark); null otherwise.
+const nightFalls = () => (map.daylight ? nightAt(hunt.clockMinutes, hunt.clockCfg) : null);
 // #341 'Leave the hunt?' while it's running (closing the tab, reloading); the game's own reloads call allow() first.
 // #394 also while Ctrl is held (crouching): crouch-walking forward is Ctrl+W, which a page can't cancel, so the
 // browser asks before the tab closes, in the field or in a gym.
@@ -348,7 +352,8 @@ const audioLures = new AudioLures({ scene, player, input, notify: (m) => photo?.
 // Fear: rises in the dark, near cryptids and on scares; light and the van calm you; high fear sways your aim.
 const fear = new Fear({
   scene, player, flashlight, camera, safeZone: HUNT.exit, safeZones: map.safeZones ?? [],
-  daylit: () => !!map.daylight && hunt.clockMinutes < hunt.clockCfg.endMin,   // #341 before dusk no torch isn't darkness
+  daylit: () => !!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0),   // #341 before dusk no torch isn't darkness
+  gloom: () => nightFalls() ?? 1,   // #421 the dark frightens you more as the light fails
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
   getThreats: () => [
     // Only threatening cryptids frighten you (#52): a harmless one can wander right past.
@@ -426,7 +431,8 @@ const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration
   inWater: () => (survival.thermo.inWater ?? 'dry') !== 'dry' || !!map.waterAt?.(player.position.x, player.position.z),
   onRock: (x, z) => map.groundKind?.(x, z) === 'rock',
   sprain: (what, advice) => terrainInjury?.sprain(what, advice), canSprain: () => !!terrainInjury && terrainInjury.cooldown <= 0,
-  notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start });
+  notify: (m) => survival.toast(m), rand: stream('exhaustion'), coffee: packed.coffee ?? EXHAUST.coffee.start,
+  carAt: () => HUNT.exit });   // #417 near the parked car (or van) exhaustion never stops you reaching it
 exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
 survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the upset stomach runs on the trip clock
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
@@ -544,8 +550,9 @@ const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPla
   // ?nosenses falls back to the L0 fixed flee distance (used by older mechanic checks).
   senses: new URLSearchParams(location.search).has('nosenses') ? null
     : { player, flashlight, camera, lightLevel: map.environment?.lightLevel ?? 0 } });
-// Level context for the AI (#130): on a daylight trip, how close dusk is and how deep you are.
-if (map.daylight) cryptids.context = () => ({ dusk: Math.min(1, hunt.elapsed / (map.clock?.seconds ?? 1)),
+// Level context for the AI (#130): on a daylight trip, how close dusk is and how deep you are. #421 night: how far the
+// light has failed (0 by day, 1 in the dark), for a creature that comes out at night.
+if (map.daylight) cryptids.context = () => ({ dusk: Math.min(1, hunt.elapsed / (map.clock?.seconds ?? 1)), night: nightFalls(),
   depth: Math.min(1, Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250) });
 // Bigfoot knocks on trees now and then; K knocks back with your stick and can draw it closer.
 const knocks = new WoodKnocks({ cryptids, player, camera, fear, input });
@@ -622,7 +629,8 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
   },
   notify: (m) => m && photo.toast(m),
   vr: () => !!renderer.xr?.isPresenting,
-  daylight: map.daylight ? { clock: () => hunt.clockMinutes, dusk: hunt.clockCfg.endMin } : null });   // #341
+  daylight: map.daylight ? { clock: () => hunt.clockMinutes, dusk: hunt.clockCfg.sunsetMin ?? hunt.clockCfg.endMin,   // #341 (#421 the sunset when the trip has one)
+    calmUntil: hunt.clockCfg.sunsetMin != null ? hunt.clockCfg.sunsetMin - 80 : undefined } : null });
 { const scare = fear.scare.bind(fear); fear.scare = (amount, why) => { dread.onScare(amount); return scare(amount, why); }; }
 { const record = journal.record.bind(journal);
   journal.record = (clue) => { const e = record(clue); if (e && !['deerTrack', 'foxTrack', 'owlFeather'].includes(clue.type)) dread.onClue(); return e; }; }
@@ -695,6 +703,7 @@ levelFlow.setDebug(clueTrails.debug);
 
 // Camera: hold right mouse to raise it, left-click to snap. A shot is a HIT if a cryptid is
 // inside the viewfinder's frustum and not completely blocked.
+let tiredHidden = null;   // #417 the share of the tired camera sway the screen doesn't show (the photo adds it back)
 const photo = new PhotoCamera({
   canvas: renderer.domElement,              // album thumbnails come from the rendered view
   camera, scene, input,
@@ -713,8 +722,10 @@ const photo = new PhotoCamera({
     ] : []),
   ],
   onPhoto: (r) => { if (r.subject === 'Mothman') mothman.onPhotographed(); hunt.onPhoto(r); },
-  getShake: () => fear.swaySpeed + (dread?.effects.photoShake ?? 0),   // dread (#132): shaking hands blur photos
-  getAimOffset: () => fear.hiddenSway,      // evidence sees the full hand shake whatever the screen shows (#77)
+  getShake: () => fear.swaySpeed + (dread?.effects.photoShake ?? 0) + (exhaustion?.photoShake ?? 0),   // dread (#132): shaking hands blur photos; #417 so do tired ones
+  // evidence sees the full hand shake whatever the screen shows (#77): fear's and #417 the tired sway's hidden share
+  getAimOffset: () => { const a = fear.hiddenSway, b = tiredHidden; return a || b ? { yaw: (a?.yaw ?? 0) + (b?.yaw ?? 0), pitch: (a?.pitch ?? 0) + (b?.pitch ?? 0) } : null; },
+  getTired: () => ({ spent: !!exhaustion?.spent, tilt: EXHAUST.spentTiltDeg }),   // #417 a spent photo comes out blurred and tilted
   // What each evidence record needs (#85): attempt, field clock, the map's ambient light, goggles on.
   evidenceContext: () => ({ attemptId: expedition?.attemptId ?? null, time: hunt.elapsed, ambient: map.environment?.lightLevel ?? 0.05,
     nightVision: !!nightVision?.on, committed: hunt.stage === 'search' || hunt.stage === 'extract' }),
@@ -1097,7 +1108,8 @@ const woods = map.deerHomes || map.wildlife ? (() => {
     for (const b of grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell)) ?? []) if (b.max.y > y + 0.6 && x > b.min.x - 0.4 && x < b.max.x + 0.4 && z > b.min.z - 0.4 && z < b.max.z + 0.4) return false;
     return true;
   };
-  return new WoodsLife({ scene, wildlife: map.wildlife, deerHomes: map.deerHomes ?? [], ctx: { heightAt: hAt, walkable, clues, rand: stream('woods'), captions, sound: (kind, at) => woodsSound(kind, at, player) } });
+  return new WoodsLife({ scene, wildlife: map.wildlife, deerHomes: map.deerHomes ?? [], ctx: { heightAt: hAt, walkable, clues, rand: stream('woods'), captions, sound: (kind, at) => woodsSound(kind, at, player),
+    startle: (amount) => fear.scare(amount, 'something burst out of the brush') } });   // #421 the dusk startle
 })() : null;
 // #408 Hear the Gouger: grazing and crashing sounds from its side, each with a direction caption and a screen-edge mark.
 const gougerSounds = mapId === 'oromedonte' ? new GougerSounds({ getGouger: () => cryptids.cryptids.find((c) => c.profile.id === 'gouger'), player, captions,
@@ -1192,11 +1204,12 @@ function simulateOnce(dt, extra = false) {
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
-  daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
+  if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
+  else daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
   if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 the parked car's lamps come on at dusk
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies
-  if (hunt.stage !== 'ended') woods?.update(dt, player);   // #410 the deer
+  if (hunt.stage !== 'ended') { woods?.setNight(nightFalls() ?? 0); woods?.update(dt, player); }   // #410 the deer; #421 fewer at dusk, and the odd startle
   if (daylight && map.yardLight) map.yardLight.setNight(Math.min(1, Math.max(0, (daylight.progress - 0.85) / 0.2)));   // #368 the sodium strikes at dusk
   if (daylight && dayGradeWeight) {   // #368 the day grade fades out through dusk, then the night's shadow floor fades in
     const p = daylight.progress, past = Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0));
@@ -1207,6 +1220,8 @@ function simulateOnce(dt, extra = false) {
   dread.update(dt, { active: hunt.stage === 'search' || hunt.stage === 'extract' });
   if (!vr?.presenting) fear.applySway(dt);    // after the player sets the view (never in VR: no forced camera motion)
   photo.update(dt);
+  // #417 tired hands: the raised camera sways from fatigue 85 (the comfort share as fear's, none in VR)
+  tiredHidden = exhaustion.applySway(dt, vr?.presenting ? null : camera, photo.raise, vr?.presenting ? 0 : (fear.screenSway ?? 1));
   flashlight.update(dt);
   batteries.update(dt);
   bait.update(dt);

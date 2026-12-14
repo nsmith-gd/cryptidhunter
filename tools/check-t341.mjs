@@ -87,10 +87,10 @@ const D = await page.evaluate(async () => {
   const a = __game.dread.audio();
   if (!a) return { audio: false };
   a.scheduleUntil(a.master.context.currentTime + 120);
-  const calls = a.birdCalls, gaps = calls.slice(1).map((t, i) => +(t - calls[i]).toFixed(2));
-  return { audio: true, daylight: a.daylight, crickets: a.crickets, birdCalls: calls.length, gaps };
+  const calls = a.rustles, gaps = calls.slice(1).map((t, i) => +(t - calls[i]).toFixed(2));
+  return { audio: true, daylight: a.daylight, crickets: a.crickets, rustles: calls.length, gaps };
 });
-check('D no cricket chorus in daylight; bird calls at irregular gaps', D.audio && D.daylight && D.crickets === 0 && D.birdCalls >= 5 && new Set(D.gaps.map((g) => Math.round(g))).size >= 3, D);
+check('D no cricket chorus in daylight; undergrowth rustles at irregular gaps', D.audio && D.daylight && D.crickets === 0 && D.rustles >= 5 && new Set(D.gaps.map((g) => Math.round(g))).size >= 3, D);
 
 // Left click with the camera lowered: no bait. Then bait selected (2): a click sets one, as before.
 const E1 = await page.evaluate(() => ({ bait: __game.bait.carried, lures: __game.bait.lures().length }));

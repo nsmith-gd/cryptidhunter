@@ -133,6 +133,10 @@ export const GOUGER = makeProfile({
   // #345 holdStareCrouched: watched by a crouching player (low, behind cover) it holds its freeze far longer, and the
   // standing `startle` distance gives way to personalSpace.
   stalk: Object.freeze({ range: 110, far: 42, near: 15, startle: 11, holdStare: 4, holdStareCrouched: 30, minDepth: 0.3 }),
+  // #421 Mostly nocturnal: until the light starts to fail (night 0..1 from the level's clock) it lies up within dayRange
+  // of its bed (the den, or the meadow edge), creeping about slowly, and leaves few signs (daySignRate); the signs from
+  // its walk in (last night's) read oldHead seconds older. Once night >= wakes it grazes the contours and shadows you.
+  nocturnal: Object.freeze({ wakes: 0.15, dayRange: 16, daySpeed: 0.6, daySignRate: 0.3, oldHead: 5400 }),
   personalSpace: 5,                        // #345 inside 5 m: side-on, huff, stamp, then off along the slope. Never attacks.
   fleeSafeDistance: 28, fleeSpeed: 6.8, fleeStep: 16, acceleration: 9, turnRate: 5,
   catchHits: 99, threatening: false,       // harmless
