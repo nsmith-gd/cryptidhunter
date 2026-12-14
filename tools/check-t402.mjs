@@ -117,7 +117,7 @@ const spots = await page.evaluate(() => window.__spots);
 for (const [id, s] of Object.entries(spots)) R.spots[id] = { ...(await page.evaluate(([x, z]) => window.__see(x, z), [s.x, s.z])) };
 const pts = await page.evaluate(() => window.__trailPts());
 const scan = [];
-for (let i = 0; i < pts.length; i += 1) { const p = pts[i]; scan.push({ ti: p.ti, ...(await page.evaluate(([x, z]) => window.__see(x, z), [p.x, p.z])) }); }
+for (let i = 0; i < (process.env.SCAN === '0' ? 0 : pts.length); i += 1) { const p = pts[i]; scan.push({ ti: p.ti, ...(await page.evaluate(([x, z]) => window.__see(x, z), [p.x, p.z])) }); }
 // trail gaps: runs of seeing samples; keep the best sample of each run, runs >= 60 m apart count as separate gaps
 const gaps = [];
 for (const s of scan) {
@@ -127,7 +127,7 @@ for (const s of scan) {
 }
 R.trail = { samples: scan.length, seeing: scan.filter((s) => s.sees).length, gaps: gaps.sort((a, b) => b.tower + b.cab - (a.tower + a.cab)) };
 R.pass = { ...Object.fromEntries(Object.entries(R.spots).map(([k, v]) => [k, v.sees])), trailGaps3: gaps.length >= 3 };
-writeFileSync(`${out}/visibility.json`, JSON.stringify({ ...R, scan }, null, 1));
+if (process.env.SCAN !== '0') writeFileSync(`${out}/visibility.json`, JSON.stringify({ ...R, scan }, null, 1));
 console.log(JSON.stringify({ spots: R.spots, trail: { samples: R.trail.samples, seeing: R.trail.seeing, gaps: R.trail.gaps.slice(0, 8) }, pass: R.pass }, null, 1));
 // stills from the spots (the game's own frame, the player turned to the lookout)
 if (STILLS) {
@@ -142,8 +142,20 @@ if (STILLS) {
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${out}/${name}.png` });
   };
-  for (const [id, s] of Object.entries(spots)) await shoot(`from-${id}`, s.x, s.z);
-  for (const [i, g] of R.trail.gaps.slice(0, 3).entries()) await shoot(`from-trail-gap-${i + 1}`, g.x, g.z);
+  if (process.env.SCAN !== '0') {
+    for (const [id, s] of Object.entries(spots)) await shoot(`from-${id}`, s.x, s.z);
+    for (const [i, g] of R.trail.gaps.slice(0, 3).entries()) await shoot(`from-trail-gap-${i + 1}`, g.x, g.z);
+  }
+  // the paper map from the car, turned to the lookout: its bearing on the compass and the inked symbol
+  await shoot('map-from-car', spots.car.x, spots.car.z);
+  R.carBearing = await page.evaluate(() => { const y = window.__game.player.yaw; return Math.round(((-y * 180 / Math.PI) % 360 + 360) % 360); });
+  await page.keyboard.press('KeyM'); await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${out}/map-from-car.png` });
+  await page.keyboard.press('KeyM'); await page.waitForTimeout(800);
+  // dusk from the upper trail gap: the cab glows, the steel catches warm, the red light blinks
+  await page.evaluate(() => { const G = window.__game; G.hunt.elapsed = G.map.clock.seconds * 0.97; });
+  await shoot('dusk-lookout', 61, -178, 0.3);
+  console.log('car bearing to the lookout on the compass:', R.carBearing);
 }
 if (errors.length) console.log('ERRORS', errors.slice(0, 5));
 await browser.close(); server.kill();
