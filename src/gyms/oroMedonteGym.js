@@ -289,14 +289,17 @@ export const LOOK_SPOTS = {
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
 const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 };
+// #415 &t=HH:MM holds any time of day (18:00, 19:00, 19:40 the deadline, 20:15 just after dark), on a look spot or anywhere.
+const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const LOOK_T = parseT(new URLSearchParams(location.search).get('t'));
 /** Hold the trip clock at a time of day (minutes since midnight). */
 function holdClock(min) {
   const C = hunt.clockCfg; clock.scale = 0;
   hunt.elapsed = Math.max(0, (min - C.startMin) / (C.endMin - C.startMin) * C.seconds);
 }
-function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk') } = {}) {
+function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'), t = LOOK_T } = {}) {
   const L0 = LOOK_SPOTS[spot]; if (!L0 || !SPOTS[L0.id]) return false;
-  holdClock(dusk ? LOOK_TIME.dusk : LOOK_TIME.day);
+  holdClock(t ?? (dusk ? LOOK_TIME.dusk : LOOK_TIME.day));
   teleport(L0.id); player.velocity.set(0, 0, 0);
   G.gymLook = spot;
   return true;
@@ -308,7 +311,8 @@ function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk') 
     document.getElementById('overlay')?.addEventListener('click', () => setTimeout(() => goLook(want), 120), { once: true });
   }
 }
-G.gym361 = { LOOK_SPOTS, goLook, holdClock, LOOK_TIME };
+if (LOOK_T != null && !LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) { holdClock(LOOK_T); setTimeout(() => holdClock(LOOK_T), 60); }
+G.gym361 = { LOOK_SPOTS, goLook, holdClock, LOOK_TIME, parseT };
 // #372 The gouger reveal (look critic, round 5: the in-game reveal was a 30 px smear in the reeds). The open slope
 // near the meadow's ridge that best fits: 25-35 degrees (gradient 0.47-0.72), an even plane, no trunk or rock within
 // 3.5 m, a clear 6 m downhill sightline, and sky (not more hillside) behind the beast as seen from there, so it reads

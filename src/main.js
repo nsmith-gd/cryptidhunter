@@ -32,6 +32,7 @@ import { buildPineBarrensMap } from './maps/pineBarrens.js';
 import { JerseyDevil } from './cryptids/jerseyDevil.js';
 import { TagTrack } from './research/tagging.js';
 import { DaylightCycle } from './maps/daylight.js';
+import { lightVolume } from './art/look.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
@@ -330,7 +331,19 @@ const todConfig = timeOfDay ? timeOfDayConfig(mapId === 'swamp' ? 'swamp' : 'for
 const night = map.environment?.night ? new NightLighting({ scene, camera, hemi, moon, flashlight, config: { ...map.environment.night, ...(todConfig ?? {}) } }) : null;
 // Daylight maps (#129): the light eases from afternoon through dusk to night as the trip clock runs out.
 const daylight = map.daylight && night && !todConfig ? new DaylightCycle({ night, hemi, scene, day: map.environment.night, grades: map.environment.grades }) : null;
-const dayGradeWeight = daylight && map.environment.grades?.colorGrade ? installColorGrade(renderer) : null;   // #368 Oro-Medonte's in-frame day grade
+const dayGradeWeight = daylight && map.environment.grades?.colorGrade ? installColorGrade(renderer) : null;
+// #415 At last light the flashlight's beam reads in the haze: a faint additive cone from the torch, depth-tested so it
+// ends where the light lands, fading in with the dark (look bible: light volumes; 0.10 at the source fading to 0).
+const torchBeam = daylight?.keys ? lightVolume({ color: 0xfff2c0, length: 10, radiusTop: 0.03, radiusBottom: 1.3, opacity: 0.1, sides: 10 }) : null;
+if (torchBeam) {
+  torchBeam.material.side = THREE.BackSide;   // one layer: the inside of its far wall
+  // along the spotlight's own axis (hand -> its target), not straight ahead
+  const axis = flashlight.light.target.position.clone().sub(flashlight.light.position).normalize();
+  torchBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), axis);
+  torchBeam.position.copy(flashlight.light.position);   // from the torch: seen from the side, a shaft to the pool
+  torchBeam.renderOrder = 5; torchBeam.frustumCulled = false;
+  camera.add(torchBeam); torchBeam.visible = false;
+}   // #368 Oro-Medonte's in-frame day grade
 // Forest atmosphere: ground mist + midground and background fog curtains (?noatmos turns it off).
 const atmosphere = mapId === 'forest' && !new URLSearchParams(location.search).has('noatmos')
   ? new Atmosphere({ scene, camera, half: bounds, keepClear: map.keepClear, hazeColor: night?.cfg.skyHorizon, glowColor: night?.cfg.moonGlow }) : null;
@@ -1193,6 +1206,14 @@ function simulateOnce(dt, extra = false) {
   terrainInjury?.update(dt);
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
   daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
+  if (torchBeam) {   // #415 the beam shows from about 7:30 PM, fully once it's dark
+    const dark = Math.min(1, Math.max(0, ((daylight.u ?? daylight.progress) - 0.95) / 0.45));
+    // the torch itself gets the night maps' boost as the dark comes (a daylight start leaves it at 1x: a weak pool at night)
+    torchBeam.base0 ??= flashlight.baseIntensity; flashlight.baseIntensity = torchBeam.base0 * (1 + 1.5 * dark);
+    torchBeam.visible = flashlight.lit && dark > 0 && flashlight.light.intensity > 0;
+    torchBeam.material.uniforms.uOpacity.value = 0.1 * dark * Math.min(1, flashlight.light.intensity / flashlight.baseIntensity);
+  }
+  if (daylight && map.onGrade) map.onGrade(daylight, night.sky.children[0].material.uniforms.horizon.value);   // #415
   if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 the parked car's lamps come on at dusk
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies
@@ -1200,7 +1221,9 @@ function simulateOnce(dt, extra = false) {
   if (daylight && map.yardLight) map.yardLight.setNight(Math.min(1, Math.max(0, (daylight.progress - 0.85) / 0.2)));   // #368 the sodium strikes at dusk
   if (daylight && dayGradeWeight) {   // #368 the day grade fades out through dusk, then the night's shadow floor fades in
     const p = daylight.progress, past = Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0));
-    dayGradeWeight(p < 1 ? 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.4)) : -Math.min(1, past / daylight.after));
+    // #415 keyed evenings hold the day grade (olive, straw light) through golden hour and let it go by 7:40 PM
+    const [g0, g1] = daylight.keys ? [0.72, 1] : [0.6, 1];
+    dayGradeWeight(p < 1 ? 1 - Math.min(1, Math.max(0, (p - g0) / (g1 - g0))) : -Math.min(1, past / daylight.after));
   }
   updateScent(dt);
   fear.update(dt);
