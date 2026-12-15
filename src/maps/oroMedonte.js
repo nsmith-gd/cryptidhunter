@@ -1,3 +1,4 @@
+import { phaseU } from './cinematicLighting.js';   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
@@ -1519,29 +1520,23 @@ export function duskGrade() {
 // #415 The evening, keyed to the clock (eveningU: golden at the 5:30 PM start, sunset light 6:15, last light 6:45, full
 // night by 7:30 PM). Golden hour first: a low warm sun rakes through the trunks and the open ground
 // glows while the ambient cools; at sunset the sun reddens and the shade under the canopy and on the cliff faces
-// goes violet-blue first; at 7:40 the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
+// goes violet-blue first; at last light the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
 // then night (the bible's ultramarine). Nothing is flat grey: the fog follows the sky's colour at every stop.
-// The grade is keyed to the clock: u = 0 at 3:30 PM (the look spots' day), 0.7 golden at 5:30 PM (the trip's start),
-// 0.88 sunset at 6:15, 1 last light at 6:45, 2 full night at 7:30 PM. Pure.
-export function eveningU(mins) {
-  // director (#415 follow-up): dusk from the first minute, then a steady fall into real night, sooner: the trip starts
-  // in golden light (5:30 PM), the sun sets about 6:15, last light is 6:45 and it is full night by 7:30 PM.
-  const a = 15 * 60 + 30, g = 17 * 60 + 30, l = 18 * 60 + 45;
-  if (mins < g) return 0.7 * Math.max(0, (mins - a) / (g - a));
-  if (mins < l) return 0.7 + 0.3 * (mins - g) / (l - g);
-  return 1 + Math.min(1.5, (mins - l) / 45);
-}
+// #426 (with the director's #415 follow-up timings) the grade runs on the trip's light phase, not clock times: u = 0.7
+// golden at the start (5:30 PM), 0.88 sunset (6:15), 1 last light (6:45), 2 full night (7:30 PM), deepening to 2.5 by the
+// last third (8:15 PM). Before the start (the look spots' 3:30 PM day) it eases back to the day grade. Pure.
+export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();
   return [
     [0, day],
     [0.35, { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
-    // 6:00 PM golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
+    // the trip's start (5:30 PM), golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
     [0.7, { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
       ambientSky: 0x9a88b8, ambientGround: 0x6a4a70, ambientIntensity: 3.2,
       fogColor: 0xd0a080, fogDensity: 0.0105, skyHorizon: 0xf0c080, skyZenith: 0x5a78c0, moonGlow: 0xffb050, skyBand: 0x302010, skyReflect: 0.3 }],
-    // 7:00 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
+    // 6:15 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
     [0.88, { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
       ambientSky: 0x6a5ab0, ambientGround: 0x3a2a60, ambientIntensity: 2.3,
       fogColor: 0xa07088, fogDensity: 0.014, skyHorizon: 0xe8906a, skyZenith: 0x2f3c92, moonGlow: 0xf08848, skyBand: 0x603020, skyReflect: 0.5 }],
@@ -1550,16 +1545,24 @@ export function eveningKeys() {
     [1, { moonColor: 0xe06048, moonIntensity: 0.9, moonDir: [-0.86, 0.06, -0.48],
       ambientSky: 0x4a3c98, ambientGround: 0x1c1c50, ambientIntensity: 1.5,
       fogColor: 0x3c3270, fogDensity: 0.019, skyHorizon: 0xc06a88, skyZenith: 0x16206a, moonGlow: 0xe07050, skyBand: 0x5a2418, skyReflect: 0.7 }],
-    // director: the night proper is darker than the old night stop (still ultramarine, never black)
-    [2, { ...nightGrade(), moonIntensity: 0.35, ambientIntensity: 0.7, skyBand: 0x000000, skyReflect: 0.3 }],
+    // #426 the blue hour (about 7:05 PM): the ember gone, the sky deep blue, the haze closing in blue-grey, the ambient well down
+    [1.5, { moonColor: 0x6a70c0, moonIntensity: 0.55, moonDir: [-0.5, 0.42, -0.75],
+      ambientSky: 0x2a2a78, ambientGround: 0x141a40, ambientIntensity: 0.95,
+      fogColor: 0x1e2850, fogDensity: 0.024, skyHorizon: 0x24398a, skyZenith: 0x0e1748, moonGlow: 0x2a4aa0, skyBand: 0x140c18, skyReflect: 0.45 }],
+    // director: the night proper (7:30 PM) is darker than the old night stop (still ultramarine, never black)
+    [2, { ...nightGrade(), ambientIntensity: 0.7, fogDensity: 0.027, skyBand: 0x000000, skyReflect: 0.3 }],
+    // #426 deep night by the last third of the trip (8:15 PM): the ambient down until the torch matters
+    [2.5, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.25 }],
   ];
 }
 /** Night, in bible hex (the sky dome shows these exactly). */
 export function nightGrade() {
+  // #426 real night: a weak cool moon low enough that trunks still silhouette, the ambient down until the torch matters,
+  // the sky near the night floor and a blue-grey haze closing in
   return {
-    moonColor: 0x5a5ab0, moonIntensity: 1.1, moonDir: [-0.4, 0.55, -0.8],
-    ambientSky: 0x2a1a6a, ambientGround: 0x141a40, ambientIntensity: 1.1,
-    fogColor: 0x141a40, fogDensity: 0.022, skyHorizon: 0x1f3590, skyZenith: 0x0d1a4a, moonGlow: 0x2a4aa0,
+    moonColor: 0x5a5ab0, moonIntensity: 0.35, moonDir: [-0.4, 0.45, -0.8],
+    ambientSky: 0x2a1a6a, ambientGround: 0x0c0b1e, ambientIntensity: 0.42,
+    fogColor: 0x161c3a, fogDensity: 0.032, skyHorizon: 0x182a70, skyZenith: 0x0c0d26, moonGlow: 0x22388a,
   };
 }
 

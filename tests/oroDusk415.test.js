@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { eveningKeys, eveningU, dayGrade } from '../src/maps/oroMedonte.js';
+import { eveningKeys, eveningU, dayGrade, ORO } from '../src/maps/oroMedonte.js';
+import { DUSK_NIGHT, lightPhase, phaseU } from '../src/maps/cinematicLighting.js';
 import { DaylightCycle } from '../src/maps/daylight.js';
 
 function rig() {
@@ -15,25 +16,31 @@ function rig() {
 const at = (r, h, m) => r.d.updateU(eveningU(h * 60 + m));
 const sat = (c) => { const hsl = {}; c.getHSL(hsl); return hsl.s; };
 
-test('the keys run in clock order: golden at the 5:30 PM start, 6:45 PM last light at 1, full night at 2 (7:30 PM)', () => {
-  assert.equal(eveningU(18 * 60 + 45), 1); assert.equal(eveningU(19 * 60 + 30), 2); assert.equal(eveningU(17 * 60 + 30), 0.7);
+test('#426 the keys run in order on the light phase: golden at the start, last light 6:45, night 7:30, deepest by the last third', () => {
+  const C = ORO.dusk, at = (p) => C.startMin + p * (C.endMin - C.startMin);
+  assert.equal(eveningU(C.startMin), 0.7); assert.equal(eveningU(at(DUSK_NIGHT.lastLight)), 1); assert.equal(eveningU(at(DUSK_NIGHT.nightBy)), 2);
+  assert.ok(Math.abs(eveningU(18 * 60 + 45) - 1) < 1e-9 && Math.abs(eveningU(19 * 60 + 30) - 2) < 1e-9, 'the director\'s times: last light 6:45, night 7:30 PM');
+  assert.equal(eveningU(at(2 / 3)), 2.5); assert.equal(eveningU(C.endMin), 2.5); assert.equal(eveningU(15 * 60 + 30), 0);
   const K = eveningKeys();
   for (let i = 1; i < K.length; i++) assert.ok(K[i][0] > K[i - 1][0]);
-  assert.ok(K.some(([k]) => k === 1)); assert.equal(K.at(-1)[0], 2);
+  assert.ok(K.some(([k]) => k === 1) && K.some(([k]) => k === 2)); assert.equal(K.at(-1)[0], 2.5);
 });
 
-test('the evening darkens step by step: 5:30 PM golden, 6:15 sunset, 6:45 last light, then night', () => {
-  const r = rig(), sun = [], amb = [], sunY = [];
-  for (const [h, m] of [[15, 30], [17, 30], [18, 15], [18, 45]]) { at(r, h, m); sun.push(r.night.moon.intensity); amb.push(r.hemi.intensity); sunY.push(r.night.moonDir.y); }
-  r.d.updateU(eveningU(21 * 60 + 40)); const nightAmb = r.hemi.intensity;
-  for (let i = 1; i < 4; i++) assert.ok(amb[i] < amb[i - 1], `ambient falls (${amb})`);
-  assert.ok(sunY[1] < sunY[0] && sunY[2] < sunY[1] && sunY[3] < sunY[2], 'the sun lowers');
-  assert.ok(sun[1] > 2.5, 'golden hour keeps a strong low sun');
-  assert.ok(nightAmb <= amb[3] + 1e-6);
-  // golden-hour sun is warm (red over blue), the 7:00 PM and 7:40 PM horizons carry the ember band
-  at(r, 17, 30); assert.ok(r.night.moon.color.r > r.night.moon.color.b * 1.5);
-  at(r, 18, 15); assert.ok(r.mat.uniforms.band.value.r > 0.01);
-  at(r, 18, 45); assert.ok(r.mat.uniforms.band.value.r > 0.01);
+test('#426 the evening darkens at every check: 6:00, 7:00, 7:40, 8:15 PM; the start is a low warm sun', () => {
+  const r = rig(), sun = [], amb = [], sky = [];
+  for (const [h, m] of [[18, 0], [19, 0], [19, 40], [20, 15]]) { at(r, h, m); sun.push(r.night.moon.intensity); amb.push(r.hemi.intensity); sky.push(r.mat.uniforms.zenith.value.getHSL({}).l); }
+  for (let i = 1; i < 4; i++) { assert.ok(amb[i] < amb[i - 1], `ambient falls (${amb})`); assert.ok(sun[i] < sun[i - 1] + 0.4, `the key fades (${sun})`); assert.ok(sky[i] <= sky[i - 1], `the sky darkens (${sky})`); }
+  assert.ok(amb[3] < 0.5 && sun[3] < 0.5, `8:15 PM is deep night: the torch matters (ambient ${amb[3]}, moon ${sun[3]})`);
+  at(r, 17, 30); assert.ok(r.night.moon.intensity > 2.5 && r.night.moonDir.y < 0.3 && r.night.moon.color.r > r.night.moon.color.b * 1.5, 'the start: a strong, low, warm sun');
+  at(r, 18, 15); assert.ok(r.mat.uniforms.band.value.r > 0.01, 'the sunset ember band');
+  at(r, 20, 15); assert.ok(r.night.moon.color.b > r.night.moon.color.r, 'a cool moon at night'); assert.ok(r.scene.fog.density > 0.025, 'the haze closes in');
+});
+
+test('#426 a different trip clock still ends in darkness (the curve follows the phase, not clock times)', () => {
+  const C = { startMin: 16 * 60, endMin: 19 * 60 };
+  assert.equal(lightPhase(17 * 60 + 30, C), 0.5);
+  assert.equal(phaseU(C.startMin, C), 0.7); assert.equal(phaseU(C.endMin, C), 2.5); assert.ok(phaseU(C.startMin + 0.5 * 180, C) >= 2);
+  let prev = -1; for (let m = C.startMin; m <= C.endMin; m += 5) { const u = phaseU(m, C); assert.ok(u >= prev); prev = u; }
 });
 
 test('nothing goes flat grey or black: the fog keeps a hue at every stop', () => {
