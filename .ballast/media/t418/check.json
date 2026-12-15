@@ -1,0 +1,670 @@
+{
+ "errors": [],
+ "marker": {
+  "signs": 73,
+  "withMarker": 73,
+  "onRockOrOutcrop": 4,
+  "worstClearance": 0.1,
+  "pass": true,
+  "below": [],
+  "rows": [
+   {
+    "id": 1,
+    "type": "scuff",
+    "x": 0.8,
+    "z": 21.6,
+    "terrain": 17.21,
+    "floor": 17.21,
+    "clearance": 0.1
+   },
+   {
+    "id": 2,
+    "type": "footprint",
+    "x": -14.9,
+    "z": 20,
+    "terrain": 10.8,
+    "floor": 10.8,
+    "clearance": 0.1
+   },
+   {
+    "id": 6,
+    "type": "footprint",
+    "x": -26.5,
+    "z": -66.5,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 7,
+    "type": "footprint",
+    "x": -26.1,
+    "z": -67.6,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 8,
+    "type": "footprint",
+    "x": -25.7,
+    "z": -68.4,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 9,
+    "type": "hair",
+    "x": -21.7,
+    "z": -80.7,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 10,
+    "type": "grazed",
+    "x": -29.5,
+    "z": -106,
+    "terrain": 1.27,
+    "floor": 1.27,
+    "clearance": 0.1
+   },
+   {
+    "id": 11,
+    "type": "footprint",
+    "x": -22.3,
+    "z": -132.9,
+    "terrain": 1.32,
+    "floor": 1.32,
+    "clearance": 0.1
+   },
+   {
+    "id": 12,
+    "type": "footprint",
+    "x": -22.6,
+    "z": -134,
+    "terrain": 1.16,
+    "floor": 1.16,
+    "clearance": 0.1
+   },
+   {
+    "id": 13,
+    "type": "footprint",
+    "x": -22.8,
+    "z": -134.9,
+    "terrain": 1.04,
+    "floor": 1.04,
+    "clearance": 0.1
+   },
+   {
+    "id": 14,
+    "type": "footprint",
+    "x": 15.4,
+    "z": -143.1,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 15,
+    "type": "footprint",
+    "x": 15.9,
+    "z": -142,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 16,
+    "type": "footprint",
+    "x": 16.2,
+    "z": -141.2,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 17,
+    "type": "scat",
+    "x": 48.4,
+    "z": -138,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 18,
+    "type": "scat",
+    "x": 66.9,
+    "z": -143.3,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 19,
+    "type": "hair",
+    "x": 74.4,
+    "z": -150.1,
+    "terrain": 0.85,
+    "floor": 0.85,
+    "clearance": 0.1
+   },
+   {
+    "id": 20,
+    "type": "footprint",
+    "x": 76,
+    "z": -151.1,
+    "terrain": 1.1,
+    "floor": 1.1,
+    "clearance": 0.1
+   },
+   {
+    "id": 21,
+    "type": "footprint",
+    "x": 76.8,
+    "z": -151.7,
+    "terrain": 1.25,
+    "floor": 1.25,
+    "clearance": 0.1
+   },
+   {
+    "id": 22,
+    "type": "footprint",
+    "x": 77.5,
+    "z": -152.4,
+    "terrain": 1.36,
+    "floor": 1.36,
+    "clearance": 0.1
+   },
+   {
+    "id": 23,
+    "type": "hair",
+    "x": 91,
+    "z": -221.3,
+    "terrain": 11.62,
+    "floor": 11.62,
+    "clearance": 0.1
+   },
+   {
+    "id": 24,
+    "type": "footprint",
+    "x": 85.3,
+    "z": -220.3,
+    "terrain": 9.82,
+    "floor": 9.82,
+    "clearance": 0.1
+   },
+   {
+    "id": 25,
+    "type": "footprint",
+    "x": 84.2,
+    "z": -220.1,
+    "terrain": 9.56,
+    "floor": 9.56,
+    "clearance": 0.1
+   },
+   {
+    "id": 26,
+    "type": "footprint",
+    "x": 83.2,
+    "z": -220.2,
+    "terrain": 9.47,
+    "floor": 9.47,
+    "clearance": 0.1
+   },
+   {
+    "id": 27,
+    "type": "scuff",
+    "x": 75.8,
+    "z": -223.1,
+    "terrain": 10.82,
+    "floor": 10.82,
+    "clearance": 0.1
+   },
+   {
+    "id": 28,
+    "type": "hair",
+    "x": 33.2,
+    "z": -224.9,
+    "terrain": 11.75,
+    "floor": 11.75,
+    "clearance": 0.1
+   },
+   {
+    "id": 29,
+    "type": "footprint",
+    "x": 15.3,
+    "z": -221.4,
+    "terrain": 11.57,
+    "floor": 11.57,
+    "clearance": 0.1
+   },
+   {
+    "id": 30,
+    "type": "footprint",
+    "x": 14.2,
+    "z": -221.4,
+    "terrain": 11.64,
+    "floor": 11.64,
+    "clearance": 0.1
+   },
+   {
+    "id": 31,
+    "type": "footprint",
+    "x": 13.3,
+    "z": -221.4,
+    "terrain": 11.71,
+    "floor": 11.71,
+    "clearance": 0.1
+   },
+   {
+    "id": 32,
+    "type": "hair",
+    "x": -25.1,
+    "z": -211.9,
+    "terrain": 8.97,
+    "floor": 8.97,
+    "clearance": 0.1
+   },
+   {
+    "id": 33,
+    "type": "footprint",
+    "x": -66.2,
+    "z": -207.7,
+    "terrain": 5.54,
+    "floor": 5.54,
+    "clearance": 0.1
+   },
+   {
+    "id": 34,
+    "type": "footprint",
+    "x": -67.3,
+    "z": -207.7,
+    "terrain": 5.57,
+    "floor": 5.57,
+    "clearance": 0.1
+   },
+   {
+    "id": 35,
+    "type": "footprint",
+    "x": -68.4,
+    "z": -207.7,
+    "terrain": 5.61,
+    "floor": 5.61,
+    "clearance": 0.1
+   },
+   {
+    "id": 36,
+    "type": "scuff",
+    "x": -82.9,
+    "z": -209.8,
+    "terrain": 7.88,
+    "floor": 7.88,
+    "clearance": 0.1
+   },
+   {
+    "id": 37,
+    "type": "hair",
+    "x": -89.9,
+    "z": -216.4,
+    "terrain": 11.08,
+    "floor": 11.08,
+    "clearance": 0.1
+   },
+   {
+    "id": 38,
+    "type": "footprint",
+    "x": -122.6,
+    "z": -241.4,
+    "terrain": 15.86,
+    "floor": 15.86,
+    "clearance": 0.1
+   },
+   {
+    "id": 39,
+    "type": "footprint",
+    "x": -123.6,
+    "z": -241.6,
+    "terrain": 15.77,
+    "floor": 15.77,
+    "clearance": 0.1
+   },
+   {
+    "id": 40,
+    "type": "footprint",
+    "x": -124.7,
+    "z": -241.7,
+    "terrain": 15.57,
+    "floor": 15.57,
+    "clearance": 0.1
+   },
+   {
+    "id": 41,
+    "type": "footprint",
+    "x": -194.6,
+    "z": -224.6,
+    "terrain": 11.89,
+    "floor": 11.89,
+    "clearance": 0.1
+   },
+   {
+    "id": 42,
+    "type": "footprint",
+    "x": -195.6,
+    "z": -224.4,
+    "terrain": 11.67,
+    "floor": 11.67,
+    "clearance": 0.1
+   },
+   {
+    "id": 43,
+    "type": "grazed",
+    "x": -196.4,
+    "z": -224.2,
+    "terrain": 11.5,
+    "floor": 11.5,
+    "clearance": 0.1
+   },
+   {
+    "id": 44,
+    "type": "footprint",
+    "x": -196.6,
+    "z": -224.1,
+    "terrain": 11.45,
+    "floor": 11.45,
+    "clearance": 0.1
+   },
+   {
+    "id": 45,
+    "type": "hair",
+    "x": -196.7,
+    "z": -224.2,
+    "terrain": 11.45,
+    "floor": 11.45,
+    "clearance": 0.1
+   },
+   {
+    "id": 46,
+    "type": "scat",
+    "x": -201.8,
+    "z": -222.7,
+    "terrain": 9.98,
+    "floor": 9.98,
+    "clearance": 0.1
+   },
+   {
+    "id": 47,
+    "type": "footprint",
+    "x": -188.7,
+    "z": -154.3,
+    "terrain": 1.07,
+    "floor": 1.07,
+    "clearance": 0.1
+   },
+   {
+    "id": 48,
+    "type": "footprint",
+    "x": -188.9,
+    "z": -153.1,
+    "terrain": 1.03,
+    "floor": 1.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 49,
+    "type": "footprint",
+    "x": -189.1,
+    "z": -152.2,
+    "terrain": 1,
+    "floor": 1,
+    "clearance": 0.1
+   },
+   {
+    "id": 50,
+    "type": "footprint",
+    "x": -192.1,
+    "z": -73.2,
+    "terrain": 3.8,
+    "floor": 3.8,
+    "clearance": 0.1
+   },
+   {
+    "id": 51,
+    "type": "footprint",
+    "x": -192.1,
+    "z": -72,
+    "terrain": 3.9,
+    "floor": 3.9,
+    "clearance": 0.1
+   },
+   {
+    "id": 52,
+    "type": "footprint",
+    "x": -192,
+    "z": -71.1,
+    "terrain": 3.98,
+    "floor": 3.98,
+    "clearance": 0.1
+   },
+   {
+    "id": 53,
+    "type": "hair",
+    "x": -190.8,
+    "z": -29.8,
+    "terrain": 8.57,
+    "floor": 8.57,
+    "clearance": 0.1
+   },
+   {
+    "id": 54,
+    "type": "footprint",
+    "x": -185.8,
+    "z": -2.5,
+    "terrain": 8.53,
+    "floor": 8.53,
+    "clearance": 0.1
+   },
+   {
+    "id": 55,
+    "type": "footprint",
+    "x": -185.8,
+    "z": -1.4,
+    "terrain": 8.76,
+    "floor": 8.76,
+    "clearance": 0.1
+   },
+   {
+    "id": 56,
+    "type": "footprint",
+    "x": -185.9,
+    "z": -0.5,
+    "terrain": 8.97,
+    "floor": 8.97,
+    "clearance": 0.1
+   },
+   {
+    "id": 57,
+    "type": "footprint",
+    "x": -175.8,
+    "z": 66.4,
+    "terrain": 13.33,
+    "floor": 13.33,
+    "clearance": 0.1
+   },
+   {
+    "id": 58,
+    "type": "footprint",
+    "x": -176.2,
+    "z": 67.5,
+    "terrain": 12.83,
+    "floor": 12.83,
+    "clearance": 0.1
+   },
+   {
+    "id": 59,
+    "type": "footprint",
+    "x": -176.5,
+    "z": 68.4,
+    "terrain": 12.43,
+    "floor": 12.43,
+    "clearance": 0.1
+   },
+   {
+    "id": 60,
+    "type": "scuff",
+    "x": -140.8,
+    "z": 79.8,
+    "terrain": 9.85,
+    "floor": 9.85,
+    "clearance": 0.1
+   },
+   {
+    "id": 61,
+    "type": "footprint",
+    "x": -105.5,
+    "z": 95.3,
+    "terrain": 8.57,
+    "floor": 8.57,
+    "clearance": 0.1
+   },
+   {
+    "id": 62,
+    "type": "footprint",
+    "x": -104.4,
+    "z": 95.4,
+    "terrain": 8.62,
+    "floor": 8.62,
+    "clearance": 0.1
+   },
+   {
+    "id": 63,
+    "type": "footprint",
+    "x": -103.5,
+    "z": 95.6,
+    "terrain": 8.66,
+    "floor": 8.66,
+    "clearance": 0.1
+   },
+   {
+    "id": 64,
+    "type": "scat",
+    "x": -92.7,
+    "z": 99.3,
+    "terrain": 9.04,
+    "floor": 9.04,
+    "clearance": 0.1
+   },
+   {
+    "id": 65,
+    "type": "hair",
+    "x": -86.9,
+    "z": 101.8,
+    "terrain": 8.95,
+    "floor": 8.95,
+    "clearance": 0.1
+   },
+   {
+    "id": 66,
+    "type": "hair",
+    "x": -70.7,
+    "z": 115.8,
+    "terrain": 3.3,
+    "floor": 3.3,
+    "clearance": 0.1
+   },
+   {
+    "id": 67,
+    "type": "footprint",
+    "x": -48.7,
+    "z": 101.1,
+    "terrain": 5.3,
+    "floor": 5.3,
+    "clearance": 0.1
+   },
+   {
+    "id": 68,
+    "type": "footprint",
+    "x": -47.7,
+    "z": 100.5,
+    "terrain": 5.33,
+    "floor": 5.33,
+    "clearance": 0.1
+   },
+   {
+    "id": 69,
+    "type": "footprint",
+    "x": -46.9,
+    "z": 100.1,
+    "terrain": 5.36,
+    "floor": 5.36,
+    "clearance": 0.1
+   },
+   {
+    "id": 70,
+    "type": "hair",
+    "x": -34.1,
+    "z": 88.4,
+    "terrain": 6.75,
+    "floor": 6.75,
+    "clearance": 0.1
+   },
+   {
+    "id": 71,
+    "type": "grazed",
+    "x": -23.8,
+    "z": 82.1,
+    "terrain": 6.35,
+    "floor": 6.35,
+    "clearance": 0.1
+   },
+   {
+    "id": 72,
+    "type": "footprint",
+    "x": 10.4,
+    "z": 67.2,
+    "terrain": 5.29,
+    "floor": 5.29,
+    "clearance": 0.1
+   },
+   {
+    "id": 73,
+    "type": "footprint",
+    "x": 11.4,
+    "z": 66.6,
+    "terrain": 5.37,
+    "floor": 7.01,
+    "clearance": 0.1
+   },
+   {
+    "id": 74,
+    "type": "footprint",
+    "x": 12.2,
+    "z": 66.1,
+    "terrain": 5.43,
+    "floor": 7.01,
+    "clearance": 0.1
+   },
+   {
+    "id": 75,
+    "type": "scuff",
+    "x": -60.7,
+    "z": 106.5,
+    "terrain": 5.16,
+    "floor": 5.3,
+    "clearance": 0.1
+   },
+   {
+    "id": 76,
+    "type": "hair",
+    "x": -28.9,
+    "z": 17.9,
+    "terrain": 6.88,
+    "floor": 7.02,
+    "clearance": 0.1
+   }
+  ]
+ }
+}

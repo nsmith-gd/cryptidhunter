@@ -620,7 +620,7 @@ const trailReader = new TrailReader({ clues, clueTrails, journal, player });
 // #344 Predictive track reading (Oro-Medonte): each sign you examine is read against the last one you found; a faint
 // line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
 // #356 Now a wide, faint wedge from each sign roughly toward where it really went (20 m on along its walked route).
-const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt,
+const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt, floorAt: map.markerFloorAt,   // #418
   aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead) }) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
