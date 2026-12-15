@@ -13,9 +13,9 @@ test('the cliff colliders are exactly where they were (same blocks, boxes, steps
   let sum = 0, n = 0;
   for (const c of B) for (const b of c.boxes) { sum += b.min.x + 2 * b.min.y + 3 * b.min.z + 5 * b.max.x + 7 * b.max.y + 11 * b.max.z; n++; }
   assert.equal(B.length, 162);
-  assert.equal(n, 324);
+  assert.equal(n, 535);   // #429 four thin walls per stretch, only where the face needs hands (was two per stretch, 324)
   assert.equal(B.filter((c) => c.step).length, 7);
-  assert.ok(Math.abs(sum - -432106.759) < 0.01, `collider checksum ${sum.toFixed(3)}`);
+  assert.ok(Math.abs(sum - -708027.642) < 0.01, `collider checksum ${sum.toFixed(3)}`);
   assert.deepEqual(ORO_CLIFFS.map((c) => c.gaps), [[[-53, -37], [24, 38]], [[-100, -86]], [], []]);
 });
 

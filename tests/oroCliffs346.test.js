@@ -1,7 +1,7 @@
 // #346 Bigger Oro-Medonte with cliff faces that funnel the walk.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ORO, ORO_CLIFFS, ORO_BANK, ORO_TRAILS, ORO_ROCK_SLOPE, LEDGE, cliffSegments, cliffBlocks, oroHeight } from '../src/maps/oroMedonte.js';
+import { ORO, ORO_CLIFFS, ORO_BANK, ORO_TRAILS, ORO_ROCK_SLOPE, LEDGE, cliffSegments, cliffBlocks, oroHeight, faceProfile, needsHands } from '../src/maps/oroMedonte.js';
 import { NavGrid } from '../src/nav/navGrid.js';
 import { TERRAIN_INJURY } from '../src/survival/terrainInjury.js';
 
@@ -43,9 +43,14 @@ test('nav grid over the cliffs: car -> meadow and meadow -> den are walkable, bu
     const path = g.findPath(P[a].x, P[a].z, P[b].x, P[b].z);
     assert.ok(path && path.length > 1, `${a} -> ${b} reachable`);
   }
-  // The meadow -> den beeline is cut: the way round goes through a gap and is clearly longer.
+  // The meadow -> den beeline is cut: the way round goes through a gap or up a band's end ramp (#429: walkable ground,
+  // no wall), never over a face that needs hands.
   const md = g.findPath(P.meadow.x, P.meadow.z, P.den.x, P.den.z), beeline = Math.hypot(P.meadow.x - P.den.x, P.meadow.z - P.den.z);
-  assert.ok(pathLen(md) > beeline * 1.05, `meadow -> den ${pathLen(md).toFixed(0)} m vs beeline ${beeline.toFixed(0)} m`);
+  assert.ok(pathLen(md) > beeline * 1.02, `meadow -> den ${pathLen(md).toFixed(0)} m vs beeline ${beeline.toFixed(0)} m`);
+  for (let i = 1; i < md.length; i++) for (const sg of cliffSegments()) if (cross(md[i - 1], md[i], sg.a, sg.b)) {
+    const m = { x: (sg.a.x + sg.b.x) / 2, z: (sg.a.z + sg.b.z) / 2 }, c = cliffBlocks().find((b) => Math.hypot(b.x - m.x, b.z - m.z) < 0.1);
+    assert.ok(!needsHands(faceProfile(oroHeight, m.x, m.z, c.sides.nx, c.sides.nz, LEDGE.collide)), `the way round climbs a face at ${m.x.toFixed(0)},${m.z.toFixed(0)}`);
+  }
 });
 
 // #359 The cliffs are ledges in the ground now: the face is steep, the ground at its foot and on its top is not (away

@@ -12,7 +12,7 @@
 //   aboard    in a boat: dry, the boat moves you
 //
 // #380 How deep you are is continuous: your eyes ride at the waterline while you swim; hold crouch to dive (you sink as
-// long as you hold it), hold Space to kick back up and stay at the surface; let go of Space and your head slowly goes under (director, on #380). "Under" means your eyes are below the
+// long as you hold it), hold Space to kick back up (#429: Space wins over crouch, and works spent, slower) and stay at the surface; let go of Space and your head slowly goes under (director, on #380). "Under" means your eyes are below the
 // surface, and the view, the breath bar and the air drain switch on that same tick. Run out of stamina without a
 // flotation device and you're spent: you sink slowly and stay spent until you reach water you can stand in. A PFD keeps
 // your head up (it does nothing for the cold). Breath exists only while your head is under: no oxygen meter on land.
@@ -32,6 +32,7 @@ export const AQUA = {
   floatRate: 2,               // m/s back up with a flotation vest on
   driftRate: 0.2,             // m/s down while you don't hold Space (director: hold Space to stay up)
   kickRate: 3,                // m/s up with Space
+  spentKickRate: 1.2,         // #429 m/s up with Space even when you're spent: you can always fight your way up for air
   sinkRate: 0.25,             // m/s down when you're spent (no PFD)
   maxDepth: 2.5,              // how far below the surface your eyes can go where the map doesn't say how deep it is
 };
@@ -106,9 +107,13 @@ export class Aquatic {
       pl.stamina = Math.max(0, Math.min(1, st));
       if (pl.stamina <= 0 && !this.spent) { this.spent = true; this.trace('spent', {}); this.notify(pfd ? 'Exhausted. Your vest keeps your head up: swim for the shallows.' : 'Too tired to stay up: you\'re sinking. Swim for the shallows!'); }
     }
-    const dive = !!pl.crouching && !this.spent;
+    // #429 Space always kicks you up, even from the bed past the weed line: it beats crouch (a latched crouch, the toggle
+    // setting, is let go) and it works when you're spent, only slower.
+    if (kick && pl.crouchLatched) pl.crouchLatched = false;
+    const dive = !!pl.crouching && !this.spent && !kick;
     const floor = Math.max(0.3, this.depthAt?.(p.x, p.z) ?? AQUA.maxDepth);   // eyes no lower than the bed
     if (dive) this.sink += AQUA.diveRate * dt;
+    else if (kick && this.spent && !pfd) this.sink -= AQUA.spentKickRate * dt;
     else if (this.spent && !pfd) this.sink += AQUA.sinkRate * dt;
     else if (pfd) this.sink -= (kick ? AQUA.kickRate : AQUA.floatRate) * dt;   // the vest floats you
     else if (kick) this.sink -= AQUA.kickRate * dt;   // #mmxf9ax2k hold Space to stay at the surface (director)
