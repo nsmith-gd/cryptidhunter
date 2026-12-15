@@ -78,6 +78,8 @@ const SPOTS = {
   car: { name: 'Car', x: map.exit.x + 1, z: map.exit.z - 2.5, look: [map.exit.x, map.exit.z - 40] },   // #405 inside the drive-out ring (H works here)
   trailEnd: campSpot(ORO_CAMPS.lower, 'Lower campsite'),   // #413 at the trail's way in, looking over the fire to the tent
   bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
+  // #430 at its foot, facing up it: sprint up for the footing warning (stop and it clears; keep going ~1.5 s and you sprain)
+  bankFoot: { name: 'Rocky bank (foot, facing up)', x: ORO_BANK.x, z: ORO_BANK.foot + 3, look: [ORO_BANK.x, ORO_BANK.back] },
   // #358 mid-stream, in its channel, facing up it
   stream: { name: 'Stream', x: (map.creek[1].x + map.creek[2].x) / 2, z: (map.creek[1].z + map.creek[2].z) / 2, look: [map.creek[1].x, map.creek[1].z] },
   shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
@@ -446,7 +448,7 @@ const SLIDERS = [
   ['Upset stomach starts after (game min, +0-2)', HYDRATION.illness, 'delayMin', 0, 10, 0.5],   // #407
   ['Upset stomach lasts (game min)', HYDRATION.illness, 'lastsMin', 1, 60, 1],   // #407
   ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
-  ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
+  ['Injury: warning before sprain (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
   ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5],
     // #345 stealth: crouch hearing (x the walking range on top of the quieter crouch gait), the crouched freeze, personal space
     ['Gouger crouch hearing multiplier', gouger.perception.cfg, 'crouchHearing', 0, 2, 0.05],
@@ -721,6 +723,7 @@ function readouts() {
     ['Tired camera (#417)', (() => { const ex = G.exhaustion; if (!ex) return 'off'; return `sway ${Math.round(ex.swayK * 100)}% (from fatigue 85)${G.photo?.raise > 0.5 ? ` · ${ex.sway.speed.toFixed(1)}°/s` : ' · raise the camera'}${ex.spent ? ' · SPENT: photos blurred + tilted' : ''} · car ${ex.nearCar ? 'within 20 m: no stumbles' : 'over 20 m'}`; })()],
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
+    ['Footing (#430)', inj ? `${inj.footing ? 'RISKY' : 'ok'} · warning ${inj.rushFor.toFixed(1)} / ${TERRAIN_INJURY.firstAfter.toFixed(1)} s · slope ${(Math.atan(inj.slope ?? 0) * 180 / Math.PI).toFixed(0)}° (${(inj.slope ?? 0).toFixed(2)}, risky from ${(Math.atan(TERRAIN_INJURY.steep) * 180 / Math.PI).toFixed(0)}° sprinting) · warnings ${inj.warnings ?? 0}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
     ['Woods (#410)', G.woods ? `${(G.woods.wildlife?.critters ?? []).filter((c) => !c.off).length} small + ${G.woods.deer.filter((d) => d.on).length} deer out · deer ${G.woods.deer.filter((d) => d.on).map((d) => `${d.state} ${Math.hypot(d.x - p.x, d.z - p.z).toFixed(0)} m`).join(', ') || '-'}${G.woods.heard.length ? ` · last heard: ${G.woods.heard.at(-1).kind}` : ''}` : '-'],
     ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],
