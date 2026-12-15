@@ -96,7 +96,7 @@ These are behaviours to greybox, not polish:
 1. **Make the Gouger able to hurt you.**
    - Keep the huff, stamp and side-on warning (#345) and the rear-up bluff (#422).
    - Push past the warning (stay inside personal space, sprint at it, block its contour path, stand downhill of it) and the next bluff connects.
-   - A connecting bluff knocks you downslope: injury, a dropped camera, lost film or a sprain.
+   - A connecting bluff knocks you downslope: injury, a dropped camera, lost film or a sprain. Never a death.
    - Repeated provocation escalates; giving ground calms it.
 2. **Put the best shot inside the warning.** Grade bonus for the display pose and a side-on profile, so the scariest moment is the most valuable.
 3. **Retune fear.**
@@ -105,6 +105,6 @@ These are behaviours to greybox, not polish:
 4. **The injury cascade on Oro-Medonte.** A hit from the Gouger stacks with slope injury (`survival/terrainInjury.js`), dusk and the walk back to the car.
 5. **Being seen has a cost.** A creature that makes you out leaves and beds somewhere else, so a careless approach can lose the encounter for the night.
 
-## Open decisions
-- **GDD 5.1 says levels 01–03 are "Elusive: environment is the primary threat"**, and the Gouger profile says "it never turns on you". This direction makes every cryptid dangerous. Going with: elusive creatures keep avoiding you by default but are dangerous when cornered, surprised or pushed past their warning. Each archetype keeps its relationship from GDD 5.1 and gains a danger floor. The GDD needs updating to match.
-- **How lethal is a hit early on?** Going with: the Gouger injures but rarely kills (knockdown, sprain, dropped camera). Most early deaths come from the cascade, not the blow.
+## Decisions (director, 2026-12-15)
+- **Every cryptid is dangerous, including levels 01–03.** Elusive creatures keep avoiding you by default but are dangerous when cornered, surprised or pushed past their warning. Each archetype keeps its relationship from GDD 5.1 and gains this danger floor. The GDD is updated to match (revision 1.2: sections 0, 1.5, 4.5, 5.1, 5.3, 5.4, 5.5, 5.7, 6.2, 16.3).
+- **Early hits are injuries, not deaths.** In levels 01–03 a creature hit never kills: it injures (capped damage, never below the health floor) and starts the cascade (knockdown, sprain, dropped camera, soaking, a long way home). Death on those levels comes only from the survival systems, never from the blow.
