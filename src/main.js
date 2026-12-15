@@ -1261,7 +1261,7 @@ function simulateOnce(dt, extra = false) {
     const p = daylight.progress, past = Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0));
     // #415 keyed evenings hold the day grade (olive, straw light) through golden hour, let it go by 7:40 PM, then the
     // night's shadow floor comes in with the dark
-    if (daylight.keys) { const u = daylight.u ?? 0; dayGradeWeight(u < 1 ? 1 - Math.min(1, Math.max(0, (u - 0.72) / 0.28)) : -Math.min(1, (u - 1) * 2.5)); }   // #426 the night floor is in by the blue hour, so the dark below it keeps falling
+    if (daylight.keys) { const u = daylight.u ?? 0; dayGradeWeight(u < 0.9 ? 1 - Math.min(1, Math.max(0, (u - 0.72) / 0.18)) : -Math.min(1, (u - 0.9) / 0.3) - Math.min(1, Math.max(0, (u - 2) / 0.5))); }   // #426 the night floor comes in from sunset (in by last light), so nothing sinks to black as the dark falls
     else dayGradeWeight(p < 1 ? 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.4)) : -Math.min(1, past / daylight.after));
   }
   updateScent(dt);

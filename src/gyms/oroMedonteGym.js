@@ -291,7 +291,7 @@ export const LOOK_SPOTS = {
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
-const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 };
+const LOOK_TIME = { day: 15 * 60 + 30, dusk: 18 * 60 + 15 };   // dusk: the sunset light
 // #415 &t=HH:MM holds any time of day (18:00 golden hour, 19:00, 19:40 last light, 20:15 just after dark), on a look spot or anywhere.
 const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const LOOK_T = parseT(new URLSearchParams(location.search).get('t'));
@@ -352,7 +352,7 @@ const REVEAL = (() => {
 let revealLamp = null;
 function gougerReveal({ dusk = true, dist = 6 } = {}) {
   const R = REVEAL; if (!R || !gouger) return null;
-  holdClock(dusk ? 19 * 60 + 15 : LOOK_TIME.day);
+  holdClock(dusk ? 18 * 60 + 30 : LOOK_TIME.day);
   G.gymGouger.at(R.x, R.z);
   const heading = Math.atan2(R.gz, -R.gx);   // its short (left) legs uphill: so it faces (vx, vz), along the contour toward you (#374)
   gouger.agent.heading = heading; gouger.mesh.rotation.y = heading;

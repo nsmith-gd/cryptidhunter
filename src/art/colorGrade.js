@@ -3,16 +3,18 @@ import * as THREE from 'three';
 // #368 An in-game colour grade (look critic: the grade must be fixed in the in-game frame itself, toward ex5). The
 // game renders straight to the low-res canvas with no post pass, so the grade rides three's CustomToneMapping hook:
 // one function every lit material and the sky run last, on the frame's own pixels. toneMappingExposure carries the
-// grade's weight, set each frame from the daylight cycle: 1 = full day grade, 0 = untouched (dusk), -1 = night, where
+// grade's weight, set each frame from the daylight cycle: 1 = full day grade, 0 = untouched (dusk), -1 = night (-2 deep night), where
 // only the darkest pixels are lifted to the bible's #141a40 shadow (the sky keeps its exact hex). Day grade:
 //   - greens turn olive and straw (meadow #3a5a20 -> moss #8a8a40, tips toward #c8a868), not saturated lawn green;
 //   - shadows take a violet-brown hue at their own value and never sink below the #2a2030 floor (no green-black);
 //   - the light end warms a touch toward straw.
 const GRADE = /* glsl */ `
 vec3 CustomToneMapping( vec3 c ) {
-  float w = clamp( toneMappingExposure, -1.0, 1.0 );
+  float w = clamp( toneMappingExposure, -2.0, 1.0 );
   if ( w < 0.0 ) {                                          // night: nothing sinks below the #141a40 shadow floor
-    const vec3 nightC = vec3( 0.0070, 0.0103, 0.0513 );     // #141a40 (linear); brighter pixels (the sky) untouched
+    // #426 deep night (w -1 -> -2): the floor itself sinks to the bible's darkest allowed colour, #0c0b1e
+    vec3 nightC = mix( vec3( 0.0070, 0.0103, 0.0513 ), vec3( 0.0067, 0.0060, 0.0236 ), clamp( -w - 1.0, 0.0, 1.0 ) );   // #141a40 -> #0c0b1e / 0.55 (linear)
+    w = max( w, -1.0 );
     float ln = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
     float keep0 = smoothstep( 0.0, 0.00002, ln );           // only true black stays black (additive layers add nothing);
                                                             // #426 the deeper night's darkest lit pixels still get the floor
@@ -45,5 +47,5 @@ export function installColorGrade(renderer) {
   }
   renderer.toneMapping = THREE.CustomToneMapping;
   renderer.toneMappingExposure = 1;
-  return (w) => { renderer.toneMappingExposure = Math.min(1, Math.max(-1, w)); };
+  return (w) => { renderer.toneMappingExposure = Math.min(1, Math.max(-2, w)); };   // #426 -1..-2: deep night
 }
