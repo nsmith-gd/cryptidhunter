@@ -608,7 +608,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
     || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
-    || inHydroCut(x, z) || inSightLane(x, z);   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || inHydroCut(x, z) || inSightLane(x, z)   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || Math.hypot(x - ORO_TOWER.x, z - ORO_TOWER.z) < 14;   // #423 the lookout's site is cleared round its bench
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
