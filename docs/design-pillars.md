@@ -2,6 +2,8 @@
 
 > **Director's direction (2026-12-15):** "Cryptid Hunter right now feels like a hiking sim with light positional tracking. The tension we want is every cryptid is elusive and dangerous. The challenge is getting close enough to that danger to get a good photo and collect evidence without getting hurt or killed. The feeling we want is fear meets tension. Your fear as the player urges you to turn away and hide, your goal pushes you to continue forward. We do not want to be a classic horror game full of just jump scares."
 
+Level-by-level tension for 01–03: [`docs/tension-levels-01-03.md`](tension-levels-01-03.md).
+
 Every agent: read this before designing or tuning a creature, the fear and dread systems, the camera, or a level's pacing. It sits on top of the GDD (`docs/Cryptozoology_GDD_v1.1.md`). Where the two disagree, this doc is the newer direction; see "Open decisions" below.
 
 **Reference:** [The Long Dark: why it works](https://claude.ai/artifact/JqbW37AbN5z2P9TT1eDqSw), the director's study of Hinterland's design. Its key lessons:
@@ -57,11 +59,12 @@ This is the Condition-buffer lesson. A hit from a cryptid is the start of a casc
 
 What you lose is already set (`failureRules.js`): unextracted photos and evidence are lost on death. Getting the frame home is the second half of the tension.
 
-### 4. The quiet is the threat (fear without jump scares)
+### 4. The quiet is the threat (earned jump scares, never reliance on them)
 Long calm stretches make the spikes land.
 - Dread builds from absences: the crickets stop, the birds go quiet.
 - A spike only comes from a real event the player can act on: a crash in the brush, a flushing bird, a huff from the treeline.
 - Never play a stinger just because the creature came into view.
+- **Jump scares are fine when they make sense** (director, 2026-12-15), but never the main source of fear. An earned one is *true* (the creature really burst from its bed, a bird really flushed), comes after a quiet stretch, hands the player a decision (freeze, back off, raise the camera) and stays rare, one or two per outing at most.
 - Sound is early warning, so listening is a survival skill.
 - Ordinary wildlife (#410) gives false alarms and real alarms, and the player learns to tell them apart.
 
@@ -101,7 +104,7 @@ These are behaviours to greybox, not polish:
 2. **Put the best shot inside the warning.** Grade bonus for the display pose and a side-on profile, so the scariest moment is the most valuable.
 3. **Retune fear.**
    - Fear rises with the creature's escalation stage and with reading its tells, not with raw distance.
-   - Remove the proximity jump-scare spike (`scareAmount`). Keep spikes only for real, actionable events.
+   - Drop the automatic proximity spike (`scareAmount` whenever a cryptid comes within 10 m). Keep the spike for real surprises, such as walking up on a bedded Gouger it couldn't see coming.
 4. **The injury cascade on Oro-Medonte.** A hit from the Gouger stacks with slope injury (`survival/terrainInjury.js`), dusk and the walk back to the car.
 5. **Being seen has a cost.** A creature that makes you out leaves and beds somewhere else, so a careless approach can lose the encounter for the night.
 
