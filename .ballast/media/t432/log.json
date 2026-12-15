@@ -1,0 +1,173 @@
+[
+ {
+  "name": "01-start-530pm",
+  "clock": "1050.0",
+  "fear": "0.00",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0,
+  "readout": "  2 fps  558.3 ms (worst 617)\n356 draws  0.49 M tris\nkit 2188/71037 (352 shadowed, to 219 m) · critters 8 · signs 22/621\nclock 5:30 PM · paused · golden · night at 9.6 real min"
+ },
+ {
+  "name": "02-sunset-615pm",
+  "clock": "1095.0",
+  "fear": "0.00",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0,
+  "readout": "  2 fps  579.1 ms (worst 633)\n372 draws  0.52 M tris\nkit 2188/71037 (352 shadowed, to 219 m) · critters 8 · signs 22/623\nclock 6:15 PM · paused · sunset · night at 9.6 real min"
+ },
+ {
+  "name": "03-light-fails-645pm",
+  "clock": "1125.0",
+  "fear": "0.00",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0,
+  "readout": "  2 fps  583.3 ms (worst 633)\n495 draws  0.63 M tris\nkit 2188/71037 (352 shadowed, to 219 m) · critters 8 · signs 22/624\nclock 6:45 PM · paused · sunset · night at 9.6 real min"
+ },
+ {
+  "name": "04-blue-hour-705pm",
+  "clock": "1145.0",
+  "fear": "1.88",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0.08218088183421515,
+  "readout": "  2 fps  550.0 ms (worst 617)\n498 draws  0.63 M tris\nkit 2188/71037 (352 shadowed, to 219 m) · critters 7 · signs 22/627\nclock 7:05 PM · paused · light failing 44% · night at 9.6 real min"
+ },
+ {
+  "name": "05-dark-730pm-torch-off",
+  "clock": "1170.0",
+  "fear": "6.22",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0.4899377777777777,
+  "readout": "  2 fps  570.8 ms (worst 617)\n490 draws  0.63 M tris\nkit 2188/71037 (352 shadowed, to 219 m) · critters 4 · signs 22/628\nclock 7:30 PM · paused · night · night at 9.6 real min"
+ },
+ {
+  "name": "06-dark-730pm-torch-on",
+  "clock": "1170.0",
+  "fear": "1.09",
+  "torch": true,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0.48800000000000004,
+  "readout": "  2 fps  604.2 ms (worst 667)\n487 draws  0.63 M tris\nkit 2188/71037 (352 shadowed, to 219 m) · critters 4 · signs 22/630\nclock 7:30 PM · paused · night · night at 9.6 real min"
+ },
+ {
+  "name": "07-deep-night-815pm",
+  "clock": "1215.0",
+  "fear": "5.29",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0.4847627513227514,
+  "readout": "  2 fps  575.0 ms (worst 633)\n494 draws  0.63 M tris\nkit 2188/71037 (352 shadowed, to 219 m) · critters 4 · signs 22/631\nclock 8:15 PM · paused · night · night at 9.6 real min"
+ },
+ {
+  "name": "daylight-fear-15s-120m-out",
+  "clock": "1060.0",
+  "fear": "0.00",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0,
+  "readout": "  1 fps  677.8 ms (worst 717)\n388 draws  0.94 M tris\nkit 3554/71037 (365 shadowed, to 217 m) · critters 9 · signs 0/633\nclock 5:40 PM · paused · golden · night at 9.6 real min"
+ },
+ {
+  "name": "08-gym-clock-readout",
+  "clock": "1080.4",
+  "fear": "0.00",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0,
+  "readout": "  1 fps  688.9 ms (worst 700)\n274 draws  0.83 M tris\nkit 3554/71037 (365 shadowed, to 217 m) · critters 9 · signs 0/634\nclock 6:00 PM · 1× (12.5 trip min / real min) · golden · night at 9.6 real min"
+ },
+ {
+  "name": "09-woods-chorus-gouger-80m",
+  "clock": "1180.0",
+  "fear": "4.07",
+  "torch": false,
+  "hush": false,
+  "hushLog": [],
+  "audioHushed": false,
+  "crickets": 0.49759154684215545,
+  "readout": "  1 fps  700.0 ms (worst 750)\n355 draws  0.73 M tris\nkit 3387/71037 (344 shadowed, to 219 m) · critters 3 · signs 37/614\nclock 7:40 PM · paused · night · night at 9.6 real min"
+ },
+ {
+  "name": "10-hush-gouger-18m-behind",
+  "clock": "1180.0",
+  "fear": "7.94",
+  "torch": false,
+  "hush": true,
+  "hushLog": [
+   {
+    "on": true,
+    "d": 18.1,
+    "t": 624
+   }
+  ],
+  "audioHushed": true,
+  "crickets": 0.4953934640546812,
+  "readout": "  1 fps  705.5 ms (worst 750)\n355 draws  0.73 M tris\nkit 3387/71037 (344 shadowed, to 219 m) · critters 3 · signs 37/616\nclock 7:40 PM · paused · night · night at 9.6 real min · woods quiet"
+ },
+ {
+  "name": "11-gouger-seen-chorus-back",
+  "clock": "1180.0",
+  "fear": "13.12",
+  "torch": false,
+  "hush": false,
+  "hushLog": [
+   {
+    "on": true,
+    "d": 18.1,
+    "t": 624
+   },
+   {
+    "on": false,
+    "d": 11.9,
+    "t": 624
+   }
+  ],
+  "audioHushed": false,
+  "crickets": 0.49246268700471557,
+  "readout": "  2 fps  633.3 ms (worst 700)\n552 draws  0.83 M tris\nkit 3352/71037 (336 shadowed, to 218 m) · critters 3 · signs 37/617\nclock 7:40 PM · paused · night · night at 9.6 real min"
+ },
+ {
+  "name": "12-gouger-moved-off",
+  "clock": "1180.0",
+  "fear": "17.79",
+  "torch": false,
+  "hush": false,
+  "hushLog": [
+   {
+    "on": true,
+    "d": 18.1,
+    "t": 624
+   },
+   {
+    "on": false,
+    "d": 11.9,
+    "t": 624
+   }
+  ],
+  "audioHushed": false,
+  "crickets": 0.4898249876597465,
+  "readout": "  2 fps  620.8 ms (worst 683)\n381 draws  0.70 M tris\nkit 3352/71037 (336 shadowed, to 218 m) · critters 3 · signs 37/618\nclock 7:40 PM · paused · night · night at 9.6 real min"
+ }
+]
