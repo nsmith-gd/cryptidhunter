@@ -1,5 +1,7 @@
 # Current focus: Level 1, the Cabbagetown underground
 
+> **Design direction, read first:** [`docs/design-pillars.md`](docs/design-pillars.md), "Fear meets tension": every cryptid is elusive and dangerous, and the challenge is getting close enough for the photo without getting hurt. Reference: [The Long Dark: why it works](https://claude.ai/artifact/JqbW37AbN5z2P9TT1eDqSw).
+
 > **Director's directive:** "The first level is the Cabbagetown underground. Build only that until the iterative play test cycle is running."
 
 Every agent picking up work: read this first. Until the Level 1 play test cycle is running, work that isn't on the in-scope list below waits.
