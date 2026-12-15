@@ -3,6 +3,8 @@
 //           top of any low collider (rock, erratic, log, root plate) and the outcrop slabs under it, with clearance;
 //   reread: reads a sign, walks 30 m off, comes back, looks at it, presses E: the hint shows again and its map mark is
 //           highlighted for ~4 s;
+//   deer:   steps the level's real deer (its trunks and rocks) for 60 s of sim time, wandering and chased: none stays
+//           pinned in a 1 m circle on the move for more than 5 s;
 //   stills: the read-out over bright ground (step 1) and the map with a highlighted mark.
 // Run: npx vite build --base=./ && node tools/check-t418.mjs [outDir]
 import { createRequire } from 'node:module';
@@ -14,7 +16,7 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromiu
 const out = process.argv[2] || '.ballast/media/t418';
 mkdirSync(out, { recursive: true });
 const PORT = Number(process.env.PORT ?? 4818);
-const ONLY = (process.env.ONLY ?? 'marker,reread,stills').split(',');
+const ONLY = (process.env.ONLY ?? 'marker,reread,stills,deer').split(',');
 const server = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 3000));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
@@ -111,6 +113,30 @@ if (ONLY.includes('reread')) {
     await page.screenshot({ path: `${out}/reread-map.png` });
     await page.evaluate(() => window.__game.fieldMap.toggle(false));
   }
+}
+
+if (ONLY.includes('deer')) {
+  result.deer = await page.evaluate(() => {
+    const G = window.__game, W = G.woods, dt = 1 / 30, out = {};
+    for (const chase of [false, true]) {
+      const deer = W.deer.filter((d) => d.on), pin = deer.map((d) => ({ x: d.x, z: d.z, t: 0, worst: 0 }));
+      const player = { position: { x: 9999, z: 9999 }, velocity: { x: 0, z: 0 } };
+      const u0 = deer.map((d) => d.unsticks);
+      for (let t = 0; t < 60; t += dt) {
+        deer.forEach((d, i) => {
+          if (chase) { const a = d.yaw + Math.PI; player.position = { x: d.x + Math.sin(a) * 18, z: d.z + Math.cos(a) * 18 }; player.velocity = { x: 3, z: 0 }; player.sprinting = true; }
+          d.update(dt, player);
+          const p = pin[i], moving = d.state === 'walk' || d.state === 'bound' || d.state === 'backoff';
+          if (!moving || Math.hypot(d.x - p.x, d.z - p.z) > 1) { p.x = d.x; p.z = d.z; p.t = 0; return; }
+          p.t += dt; p.worst = Math.max(p.worst, p.t);
+        });
+      }
+      out[chase ? 'chased' : 'wander'] = { deer: deer.length, worst: pin.map((p) => +p.worst.toFixed(2)), unsticks: deer.map((d, i) => d.unsticks - u0[i]), where: deer.map((d) => [Math.round(d.x), Math.round(d.z)]) };
+    }
+    out.pass = [out.wander, out.chased].every((r) => r.deer > 0 && r.worst.every((w) => w <= 5));
+    return out;
+  });
+  console.log('deer', JSON.stringify(result.deer));
 }
 
 if (ONLY.includes('stills')) {

@@ -3,7 +3,7 @@ import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
 import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
-import { WoodsLife, makeWoodsSound } from './wildlife/woodsLife.js';   // #410
+import { WoodsLife, makeWoodsSound, makeWalkable } from './wildlife/woodsLife.js';   // #410
 import { setSeed, randomSeed, getSeed, stream } from './core/rng.js';
 import { FixedStepLoop } from './core/simLoop.js';
 import { WebXRPresenter, PauseState, mountPauseScreen } from './xr/webxr.js';
@@ -1143,15 +1143,8 @@ const captions = new Captions({ player });
 // that bound off when they hear you and leave ordinary even hoof prints.
 const woodsSound = makeWoodsSound();
 const woods = map.deerHomes || map.wildlife ? (() => {
-  const cell = 10, grid = new Map();
-  for (const b of colliders) { if (b.step) continue; for (let gx = Math.floor(b.min.x / cell); gx <= Math.floor(b.max.x / cell); gx++) for (let gz = Math.floor(b.min.z / cell); gz <= Math.floor(b.max.z / cell); gz++) { const k = gx * 100003 + gz; (grid.get(k) ?? grid.set(k, []).get(k)).push(b); } }
-  const half = map.bounds ?? 150, hAt = map.heightAt ?? groundAt;
-  const walkable = (x, z) => {
-    if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6 || map.waterAt?.(x, z)) return false;
-    const y = hAt(x, z); if (Math.hypot(hAt(x + 1, z) - hAt(x - 1, z), hAt(x, z + 1) - hAt(x, z - 1)) / 2 > 0.7) return false;
-    for (const b of grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell)) ?? []) if (b.max.y > y + 0.6 && x > b.min.x - 0.4 && x < b.max.x + 0.4 && z > b.min.z - 0.4 && z < b.max.z + 0.4) return false;
-    return true;
-  };
+  const hAt = map.heightAt ?? groundAt;
+  const walkable = makeWalkable({ colliders, heightAt: hAt, half: map.bounds ?? 150, waterAt: map.waterAt });   // #418 shared with the deer sim test
   return new WoodsLife({ scene, wildlife: map.wildlife, deerHomes: map.deerHomes ?? [], ctx: { heightAt: hAt, walkable, clues, rand: stream('woods'), captions, sound: (kind, at) => woodsSound(kind, at, player),
     startle: (amount) => fear.scare(amount, 'something burst out of the brush') } });   // #421 the dusk startle
 })() : null;
