@@ -40,12 +40,12 @@ test('breath exists only under water: swimming at the surface does not drain it'
   assert.equal(a.mode, 'swimming');
   assert.equal(a.breath, AQUA.breathMax);
   assert.equal(a.showBreath, false);
-  p.crouching = true;                                 // dive
+  p.crouching = true; p.space = false;                // dive (#429 Space would beat it)
   step((dt) => a.update(dt), 5);
   assert.equal(a.mode, 'under');
   assert.ok(a.showBreath);
   assert.ok(a.breath < AQUA.breathMax - 15);
-  p.crouching = false;
+  p.crouching = false; p.space = true;
   step((dt) => a.update(dt), 3);
   assert.equal(a.mode, 'swimming');
   assert.equal(a.breath, AQUA.breathMax, 'surfacing refills it');
@@ -55,11 +55,11 @@ test('breath exists only under water: swimming at the surface does not drain it'
 test('out of breath under water: drowning goes through health, and stops when you surface', () => {
   const p = mkPlayer(0, -30), h = mkHealth();
   const a = new Aquatic({ player: p, surfaceAt, health: h });
-  p.crouching = true;
+  p.crouching = true; p.space = false;
   step((dt) => a.update(dt), 30);
   assert.ok(a.drowning);
   assert.ok(h.value < 100 && h.causes.every((c) => c === 'Drowning'));
-  const hv = h.value; p.crouching = false;
+  const hv = h.value; p.crouching = false; p.space = true;
   step((dt) => a.update(dt), 2);
   assert.ok(!a.drowning);
   // #380 you float back up (not a teleport): drowning lasts only until your eyes clear the surface
@@ -70,9 +70,11 @@ test('#380 exhausted with no flotation vest you sink until you reach the shallow
   for (const pfd of [false, true]) {
     const p = mkPlayer(0, -30), h = mkHealth();
     const a = new Aquatic({ player: p, surfaceAt, health: h, hasPfd: () => pfd });
-    p.velocity.x = 1;                                  // stroking
+    p.velocity.x = 1;                                  // stroking, holding Space at the surface until spent...
     let wentUnder = false;
-    step((dt) => { a.update(dt); if (a.mode === 'under') wentUnder = true; }, 45);
+    step((dt) => { a.update(dt); }, 40);
+    p.space = false;                                   // ...then no more kicking (#429 Space lifts you even spent)
+    step((dt) => { a.update(dt); if (a.mode === 'under') wentUnder = true; }, 5);
     assert.equal(wentUnder, !pfd, pfd ? 'the vest keeps your head up' : 'you sink');
     assert.ok(a.spent);
     if (!pfd) {
@@ -80,6 +82,10 @@ test('#380 exhausted with no flotation vest you sink until you reach the shallow
       step((dt) => a.update(dt), 2);
       assert.ok(a.sink > s0 && a.sink - s0 <= AQUA.sinkRate * 2 + 0.02, 'slowly');
       assert.ok(a.spent && a.mode === 'under', 'resting does not bring you back up');
+      p.space = true; const s1 = a.sink;                // #429 ...but holding Space does, slower than fresh
+      step((dt) => a.update(dt), 0.5);
+      assert.ok(a.sink < s1 && s1 - a.sink <= AQUA.spentKickRate * 0.5 + 0.05, 'spent, Space still kicks you up');
+      p.space = false;
       p.position.x = 6; p.position.z = 2;             // swum back to where you can stand
       step((dt) => a.update(dt), 0.5);
       assert.equal(a.mode, 'wading'); assert.ok(!a.spent);
@@ -95,11 +101,11 @@ test('#380 swimming: eyes at the waterline, breath only while they are under, an
   assert.equal(a.mode, 'swimming');
   assert.equal(p.eyeHeight, AQUA.eye.swimming, 'set at once, not eased');
   assert.ok(p.camera.position.y - p.position.y - AQUA.eye.swimming < 1e-9);
-  p.crouching = true;
+  p.crouching = true; p.space = false;
   let first = null;
   step((dt) => { a.update(dt); if (first == null && p.eyeHeight < 0) first = a.mode; }, 0.5);
   assert.equal(first, 'under', 'under on the tick the eyes cross the surface');
-  p.crouching = false; a.breath = 50;
+  p.crouching = false; p.space = true; a.breath = 50;
   step((dt) => { a.update(dt); if (p.eyeHeight < 0) assert.ok(a.showBreath); else assert.ok(!a.showBreath); }, 1);
   assert.equal(a.mode, 'swimming');
 });

@@ -18,7 +18,8 @@ export const PLAYER = {
   gravity: 20,
   crouchLerp: 10,        // how fast the camera drops/rises
   stepEase: 8,           // how fast the eye catches up after stepping up onto a ledge (no snap, #117; #357 softer: a glide up stairs)
-  stepHeight: 0.42,      // ledges up to this tall (boardwalks, stairs, #357 rock lips and the trail's stone steps) are stepped onto
+  stepHeight: 0.45,      // ledges up to this tall (boardwalks, stairs, #357 rock lips and the trail's stone steps; #429 rocks and roots) are stepped onto
+  stepSlope: 0.3,        // #429 on a slope, measured from the ground at the stone's edge: up to this much more above your feet still steps
   stepDown: 0.42,        // #357 walking off a ledge this low you step down onto what's below (no fall, the eye glides down)
   mouseSens: 0.0022,
   // Stamina (0..1).
@@ -385,7 +386,7 @@ export class Player {
 
   // Walking into a low ledge: lift onto it if there's room, instead of being blocked.
   tryStepUp(c) {
-    const reach = () => PLAYER.stepHeight;
+    const reach = (o) => this.stepReach(o);
     let top = c.max.y;
     if (top - this.position.y <= 0 || top - this.position.y > reach(c) || this.velocity.y > 0.5) return false;
     // #359 onto the highest of what you're walking into, if it's all within a step (trail stones are several boxes
@@ -402,6 +403,17 @@ export class Player {
     this.position.y = top + 1e-3;
     this.velocity.y = 0;
     return true;
+  }
+
+  /**
+   * #429 How tall a box can be, over your feet, and still be a step: PLAYER.stepHeight above the ground where you meet it.
+   * Walking up a slope into a stone, the ground at its edge is already higher than under your feet (the body's half-width
+   * of slope), so a 0.45 m stone there is a step too, not a snag. Capped at stepSlope more.
+   */
+  stepReach(c) {
+    const p = this.position, x = Math.max(c.min.x, Math.min(c.max.x, p.x)), z = Math.max(c.min.z, Math.min(c.max.z, p.z));
+    const g = this.slopeHeightAt ? this.slopeHeightAt(x, z) : groundAt(x, z);
+    return PLAYER.stepHeight + Math.max(0, Math.min(PLAYER.stepSlope, g - p.y));
   }
 
   /**
@@ -467,7 +479,7 @@ export class Player {
     for (const c of this.colliders) {
       if (c.intersectsBox(before)) {
         // #357 Already in the edge of something step-low (a stone step the terrain or a teleport left you against): step up onto it.
-        if (axis !== 'y' && c.max.y - this.position.y <= PLAYER.stepHeight && this.tryStepUp(c)) { moved(); continue; }
+        if (axis !== 'y' && c.max.y - this.position.y <= this.stepReach(c) && this.tryStepUp(c)) { moved(); continue; }
         if (c.intersectsBox(b) && depth(b, c) > depth(before, c) + 1e-9) {
           this.position[axis] -= delta; this.velocity[axis] = 0; moved();
         }

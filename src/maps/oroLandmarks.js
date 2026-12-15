@@ -13,14 +13,28 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // take only FAR.fog of the scene's fog, and (2) the tower is drawn as a stand-in: past FAR.keepWithin metres it is
 // moved in along the line of sight and scaled down by the same factor, so it covers exactly the same piece of sky
 // (nearer trees and hills still hide it; the terrain beyond the far plane isn't drawn anyway).
-export const FAR = { fog: 0.4, keepWithin: 180, coreFrom: 70, widen: [220, 2.5] };   // widen: past [0] m, wider by d/[0] up to [1]x
+// #423 The stand-in no longer pops in at one distance: it fades in over FAR.fade (metres) through a screen-locked 4x4
+// Bayer screen door (the look's own ordered dither), so walking in or out it thins out a band at a time.
+export const FAR = { fog: 0.4, keepWithin: 180, fade: [60, 130], widen: [220, 2.5] };   // widen: past [0] m, wider by d/[0] up to [1]x
+// #423 The base: each leg stands on a concrete footing sunk into a levelled bench on the crest (oroMedonte FLAT), and a
+// first stair flight runs up the south face to a landing, closed at its foot by a chained, padlocked gate with a sign.
+export const TOWER_BASE = { footing: 1.15, proud: 0.45, sunk: 1.6, bench: 6.5, stairFace: 1, landingY: 3.2 };
 export const ORO_TOWER = { x: 10, z: -240, height: 46, base: 7, top: 3.6, name: 'Fire lookout' };   // #402 a fire lookout (was #409's radio mast)
 export const ORO_CABIN = { angle: 0.05, back: 9, name: 'Ranger cabin' };   // on the lake's east shore, `back` m up from the water
 
 /** A standard material that takes only `k` of the scene's fog (aerial haze without vanishing). */
 export function farMaterial(color, k = FAR.fog, opts = {}) {
-  const m = new THREE.MeshLambertMaterial({ color, ...opts });
+  const { fade, ...rest } = opts;   // #423 fade: { value: 0..1 } -> drawn through an ordered screen door (1 = solid)
+  const m = new THREE.MeshLambertMaterial({ color, ...rest });
   m.onBeforeCompile = (sh) => {
+    if (fade) {
+      sh.uniforms.uFade = fade;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uFade;
+float bayer4(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  int b[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(b[i]) + 0.5) / 16.0; }
+void main() {
+  if (bayer4(gl_FragCoord.xy) > uFade) discard;`);
+    }
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
       #ifdef FOG_EXP2
         float fdK = fogDensity * ${k.toFixed(3)};
@@ -31,7 +45,7 @@ export function farMaterial(color, k = FAR.fog, opts = {}) {
       gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
     #endif`);
   };
-  m.customProgramCacheKey = () => `far-fog-${k}`;
+  m.customProgramCacheKey = () => `far-fog-${k}${fade ? '-fade' : ''}`;
   return m;
 }
 
@@ -86,11 +100,15 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
       parts.push(strut(legAt(j, y0), legAt(i, y1), 0.16, steelMat));
     }
   }
-  // the stair: a zig-zag of flights up the middle (reads as the way up from close by)
+  // the stair: a zig-zag of flights up the middle (reads as the way up from close by); #423 the first one starts from
+  // the landing at the top of the outside flight (buildBase)
   for (let k = 0; k < bays; k++) {
     const y0 = k * bay, y1 = (k + 1) * bay, s = k % 2 ? 1 : -1, r = (base + (top - base) * (y0 / deckY)) * 0.18;
-    parts.push(strut(new THREE.Vector3(-s * r, y0, 0), new THREE.Vector3(s * r, y1, 0), 0.5, steelMat));
+    const from = k === 0 ? new THREE.Vector3(-1.3, TOWER_BASE.landingY + 0.1, legAt(0, TOWER_BASE.landingY).z * -TOWER_BASE.stairFace * 0.9) : new THREE.Vector3(-s * r, y0, 0);
+    parts.push(strut(from, new THREE.Vector3(s * r, y1, 0), 0.5, steelMat));
   }
+  const baseParts = buildBase({ legAt, base, steelMat });
+  parts.push(...baseParts.parts);
   // deck, railing, cab, windows, roof
   const deckW = top + 1.6;
   const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.3, deckW), steelMat); deck.position.y = deckY + 0.15; parts.push(deck);
@@ -113,14 +131,18 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   parts.push(strut(new THREE.Vector3(0, mastY - 0.2, 0), new THREE.Vector3(0, height, 0), 0.16, steelMat));   // radio mast
   parts.push(strut(new THREE.Vector3(-0.6, mastY + 1.2, 0), new THREE.Vector3(0.6, mastY + 1.2, 0), 0.06, steelMat));   // whip crossbar
   for (const m of mergeByMaterial(parts)) g.add(m);   // #416 one draw per material (was ~140 draws for the struts)
+  g.add(baseParts.sign);   // #423 its own (painted) material
   // The far read: past FAR.coreFrom m the thin struts drop below a pixel, so a stand-in silhouette of four thick legs,
   // a cross brace, the cab and roof keeps the lookout's outline. Its width eases up with distance (FAR.widen).
+  // #423 it fades in over FAR.fade through the ordered screen door (its own materials share one fade uniform)
   const core = new THREE.Group(); core.name = 'fire-lookout-core';
-  for (let i = 0; i < 4; i++) core.add(strut(legAt(i, 0), legAt(i, deckY), 0.9, steelMat));
-  for (const y of [deckY * 0.35, deckY * 0.7]) for (let i = 0; i < 4; i++) core.add(strut(legAt(i, y), legAt((i + 1) % 4, y), 0.6, steelMat));
-  const cCab = new THREE.Mesh(new THREE.BoxGeometry(deckW, cabH + 0.3, deckW), cabMat); cCab.position.y = deckY + (cabH + 0.3) / 2; core.add(cCab);
-  const cRoof = roof.clone(); core.add(cRoof);
-  core.add(strut(new THREE.Vector3(0, mastY, 0), new THREE.Vector3(0, height, 0), 0.4, steelMat));
+  const fade = { value: 0 };
+  const cSteel = farMaterial(0x24222e, FAR.fog, { emissive: 0x6a2a1a, emissiveIntensity: 0, fade }), cCabMat = farMaterial(0x3a2e2a, FAR.fog, { emissive: 0x8a6010, emissiveIntensity: 0, fade }), cRoofMat = farMaterial(0x1c1a24, FAR.fog, { fade });
+  for (let i = 0; i < 4; i++) core.add(strut(legAt(i, 0), legAt(i, deckY), 0.9, cSteel));
+  for (const y of [deckY * 0.35, deckY * 0.7]) for (let i = 0; i < 4; i++) core.add(strut(legAt(i, y), legAt((i + 1) % 4, y), 0.6, cSteel));
+  const cCab = new THREE.Mesh(new THREE.BoxGeometry(deckW, cabH + 0.3, deckW), cCabMat); cCab.position.y = deckY + (cabH + 0.3) / 2; core.add(cCab);
+  const cRoof = roof.clone(); cRoof.material = cRoofMat; core.add(cRoof);
+  core.add(strut(new THREE.Vector3(0, mastY, 0), new THREE.Vector3(0, height, 0), 0.4, cSteel));
   const coreParts = [...core.children]; core.clear(); for (const m of mergeByMaterial(coreParts)) core.add(m);   // #416
   core.visible = false; g.add(core);
   // The red aircraft light on the mast: a small red ball (never fogged) and a glow sprite that blinks at dusk.
@@ -128,7 +150,99 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), lampMat); lamp.position.y = height + 0.3; g.add(lamp);
   const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff2a1a, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const glow = new THREE.Sprite(glowMat); glow.scale.set(6, 6, 1); glow.position.y = height + 0.3; glow.renderOrder = 5; g.add(glow);
-  return { group: g, core, lamp, lampMat, glow, glowMat, steelMat, cabMat, glassMat, top: height + 0.3, deckY };
+  return { group: g, core, fade, coreMats: [cSteel, cCabMat, cRoofMat], lamp, lampMat, glow, glowMat, steelMat, cabMat, glassMat, top: height + 0.3, deckY,
+    footings: baseParts.footings, gate: baseParts.gate };
+}
+
+/**
+ * #423 The lookout's base, in the tower's frame (origin: the leg feet, 0.3 m under the levelled bench):
+ *  - a concrete footing under each leg, sunk TOWER_BASE.sunk m and standing `proud` m out of the bench, with a chamfered
+ *    cap and a steel base plate the leg bolts to;
+ *  - the first flight up the outside of the south face (stringers, treads, handrails) to a landing, where the inside
+ *    zig-zag starts;
+ *  - at its foot a steel gate between two posts, chained shut with a padlock, and a sign on it.
+ * Returns { parts (meshes to merge), sign (mesh), footings [{x, z, top}], gate {x, z, w, h} } (tower frame).
+ */
+function buildBase({ legAt, base, steelMat }) {
+  const B = TOWER_BASE, parts = [], footings = [];
+  const concrete = farMaterial(0x8a88a8), plate = farMaterial(0x3a3848);   // (few materials: each is a draw)
+  const ground = 0.3;   // the bench, in the tower's frame
+  for (let i = 0; i < 4; i++) {
+    const f = legAt(i, 0), top = ground + B.proud, h = top + B.sunk;
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(B.footing, h - 0.06, B.footing), concrete); pier.position.set(f.x, top - 0.06 - (h - 0.06) / 2, f.z); parts.push(pier);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(B.footing - 0.08, 0.06, B.footing - 0.08), concrete); cap.position.set(f.x, top - 0.03, f.z); parts.push(cap);   // the chamfer
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(B.footing + 0.06, 0.12, B.footing + 0.06), plate); skirt.position.set(f.x, ground + 0.02, f.z); parts.push(skirt);   // dirt-darkened where it meets the ground
+    const bp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.7), plate); bp.position.set(f.x, top + 0.025, f.z); parts.push(bp);
+    for (const [bx, bz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.06), plate); bolt.position.set(f.x + bx * 0.26, top + 0.08, f.z + bz * 0.26); parts.push(bolt); }
+    footings.push({ x: f.x, z: f.z, top });
+  }
+  // the outside flight: along the south face (+z), from the east end on the bench up west to the landing
+  const zf = (base / 2) * B.stairFace + 0.95, w = 1.0, x0 = 3.3, x1 = -0.6, y0 = ground, y1 = B.landingY, n = 12;
+  for (const dz of [-w / 2, w / 2]) {
+    parts.push(strut(new THREE.Vector3(x0, y0 + 0.1, zf + dz), new THREE.Vector3(x1, y1, zf + dz), 0.12, steelMat));   // stringers
+    parts.push(strut(new THREE.Vector3(x0, y0 + 1.0, zf + dz), new THREE.Vector3(x1, y1 + 0.95, zf + dz), 0.06, steelMat));   // handrails
+    for (let t = 0; t <= 3; t++) { const x = x0 + (x1 - x0) * t / 3, y = y0 + (y1 - y0) * t / 3; parts.push(strut(new THREE.Vector3(x, y + 0.1, zf + dz), new THREE.Vector3(x, y + 1.0, zf + dz), 0.05, steelMat)); }
+  }
+  for (let k = 1; k <= n; k++) { const t = k / (n + 1); const tr = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, w), steelMat); tr.position.set(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 0.12, zf); parts.push(tr); }
+  const land = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 1.8), steelMat); land.position.set(x1 - 0.8, y1, zf - 0.4); parts.push(land);
+  for (const [px, pz] of [[x1 + 0.05, zf + 0.45], [x1 - 1.65, zf + 0.45]]) parts.push(strut(new THREE.Vector3(px, ground, pz), new THREE.Vector3(px, y1, pz), 0.12, steelMat));   // landing legs
+  parts.push(strut(new THREE.Vector3(x1 + 0.05, y1 + 1.0, zf + 0.45), new THREE.Vector3(x1 - 1.65, y1 + 1.0, zf + 0.45), 0.06, steelMat));   // landing rail
+  // the gate at the foot: two posts, a framed panel of bars, a chain looped round panel and post, a padlock
+  const gx = x0 + 0.55, gh = 1.7, posts = [zf - w / 2 - 0.12, zf + w / 2 + 0.12];
+  for (const pz of posts) {
+    parts.push(strut(new THREE.Vector3(gx, ground - 0.4, pz), new THREE.Vector3(gx, ground + gh + 0.1, pz), 0.12, steelMat));
+    const pc = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.3), concrete); pc.position.set(gx, ground + 0.06, pz); parts.push(pc);   // set in a concrete pad
+  }
+  const za = posts[0] + 0.1, zb = posts[1] - 0.1, gy0 = ground + 0.12, gy1 = ground + gh - 0.05;
+  for (const y of [gy0, (gy0 + gy1) / 2, gy1]) parts.push(strut(new THREE.Vector3(gx, y, za), new THREE.Vector3(gx, y, zb), 0.06, steelMat));
+  for (let b = 0; b <= 7; b++) { const z = za + (zb - za) * b / 7; parts.push(strut(new THREE.Vector3(gx, gy0, z), new THREE.Vector3(gx, gy1, z), 0.035, steelMat)); }
+  const chainMat = concrete, brass = farMaterial(0xc89a20, FAR.fog, { emissive: 0x3a2a1a });
+  const cz = zb + 0.12, cy = ground + 1.0;   // round the latch post and the panel's end bar
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2, link = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 4, 6), chainMat);
+    link.position.set(gx + Math.cos(a) * 0.1, cy + Math.sin(a * 2) * 0.03 - (k % 2) * 0.01, cz - 0.06 + Math.sin(a) * 0.12); link.rotation.set(k % 2 ? Math.PI / 2 : 0, a, 0); parts.push(link);
+  }
+  for (let k = 0; k < 4; k++) { const link = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 4, 6), chainMat); link.position.set(gx + 0.14, cy - 0.06 - k * 0.06, cz - 0.02); link.rotation.set(k % 2 ? Math.PI / 2 : 0, 0, Math.PI / 2); parts.push(link); }   // the loose end hangs
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.07), brass); lock.position.set(gx + 0.15, cy - 0.32, cz - 0.02); parts.push(lock);
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 4, 8, Math.PI), chainMat); shackle.position.set(gx + 0.15, cy - 0.275, cz - 0.02); shackle.rotation.y = Math.PI / 2; parts.push(shackle);
+  // the sign on the gate, facing out (+x)
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.48), signMaterial()); sign.name = 'lookout-sign';
+  sign.position.set(gx + 0.05, ground + 1.2, (za + zb) / 2 - 0.08); sign.rotation.y = Math.PI / 2;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.52, 0.76), plate); back.position.set(gx + 0.03, ground + 1.2, (za + zb) / 2 - 0.08); parts.push(back);
+  return { parts, sign, footings, gate: { x: gx, z: zf, w: zb - za + 0.4, h: gh } };
+}
+
+/** #423 'LOOKOUT CLOSED TO PUBLIC - Ontario Parks': pixel lettering (1-texel stroke, thresholded), nearest-filtered. */
+function signMaterial() {
+  const W = 96, H = 64;
+  let tex = null;
+  try {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#c8a888'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#7a2018'; g.fillRect(0, 0, W, 15);
+    g.fillStyle = '#6a4a28'; g.fillRect(0, H - 13, W, 13);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 9px monospace';
+    g.fillStyle = '#e0dcd0'; g.fillText('DANGER', W / 2, 8);
+    g.fillStyle = '#3a2a1a'; g.fillText('LOOKOUT CLOSED', W / 2, 24); g.fillText('TO PUBLIC', W / 2, 35);
+    g.font = '8px monospace'; g.fillStyle = '#e0dcd0'; g.fillText('Ontario Parks', W / 2, H - 6);
+    // crisp pixels: snap each texel to the nearest of the sign's few colours (no antialiased grey edges)
+    const pal = [[0xc8, 0xa8, 0x88], [0x7a, 0x20, 0x18], [0x6a, 0x4a, 0x28], [0xe0, 0xdc, 0xd0], [0x3a, 0x2a, 0x1a], [0x8a, 0x6a, 0x50]];
+    const im = g.getImageData(0, 0, W, H), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      let best = pal[0], bd = Infinity;
+      for (const q of pal) { const e = (d[i] - q[0]) ** 2 + (d[i + 1] - q[1]) ** 2 + (d[i + 2] - q[2]) ** 2; if (e < bd) { bd = e; best = q; } }
+      d[i] = best[0]; d[i + 1] = best[1]; d[i + 2] = best[2]; d[i + 3] = 255;
+    }
+    const px = (x, y, q) => { const i = (y * W + x) * 4; d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; };
+    for (let x = 0; x < W; x++) { px(x, 0, pal[4]); px(x, H - 1, pal[4]); } for (let y = 0; y < H; y++) { px(0, y, pal[4]); px(W - 1, y, pal[4]); }   // painted edge
+    for (const [x, y] of [[3, 18], [W - 5, 44], [10, 46], [11, 47], [W - 12, 20]]) { px(x, y, pal[5]); px(x + 1, y, pal[5]); px(x, y + 1, pal[5]); }   // rust and scuffs
+    for (const [x, y] of [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4]]) px(x, y, pal[2]);   // bolts
+    g.putImageData(im, 0, 0);
+    tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapNearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+  } catch { tex = null; }   // (no canvas: tests)
+  return farMaterial(0xffffff, FAR.fog, tex ? { map: tex } : {});
 }
 
 function glowTexture() {
@@ -160,7 +274,10 @@ export function tickTower(tower, camera, dusk, time) {
   group.position.set(cam.x + dx * k, cam.y + dy * k, cam.z + dz * k);
   group.scale.setScalar(k);
   tower.k = k;
-  tower.core.visible = d > FAR.coreFrom;
+  // #423 the stand-in fades in over FAR.fade (an ordered screen door), never a single-frame swap
+  const f = Math.max(0, Math.min(1, (d - FAR.fade[0]) / (FAR.fade[1] - FAR.fade[0])));
+  if (tower.fade) tower.fade.value = f;
+  tower.core.visible = f > 0;
   const w = Math.min(FAR.widen[1], Math.max(1, d / FAR.widen[0])); tower.core.scale.set(w, 1, w);
   const on = Math.sin(time * Math.PI * 2 / 1.6) > 0.2;     // ~0.6 s flash every 1.6 s
   const lit = on ? Math.max(0.15, dusk) : 0;
@@ -171,4 +288,5 @@ export function tickTower(tower, camera, dusk, time) {
   if (tower.glassMat) tower.glassMat.emissiveIntensity = 0.15 + 0.85 * dusk;
   if (tower.cabMat) tower.cabMat.emissiveIntensity = 0.15 * dusk;
   if (tower.steelMat) tower.steelMat.emissiveIntensity = 0.1 * dusk;   // a catch, not a flood
+  if (tower.coreMats) { tower.coreMats[0].emissiveIntensity = 0.1 * dusk; tower.coreMats[1].emissiveIntensity = 0.15 * dusk; }
 }

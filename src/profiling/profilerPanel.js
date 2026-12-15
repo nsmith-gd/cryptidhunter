@@ -4,8 +4,9 @@ import { validateBundle } from './recorder.js';
 // (stopping adds a gap marker; it never pauses the game), insert a marker, and export the
 // summary.json / events.jsonl / manifest.json files (downloads start only on a click).
 export class ProfilerPanel {
-  constructor(rec) {
-    this.rec = rec;
+  /** live: optional () => lines (#433 the live frame-time readout, shown whether or not it's recording). */
+  constructor(rec, { live = null } = {}) {
+    this.rec = rec; this.live = live;
     this.visible = false;
     const el = this.el = document.createElement('div');
     el.id = 'profiler-panel';
@@ -38,6 +39,7 @@ export class ProfilerPanel {
     this.el.querySelector('button[data-a="rec"]').textContent = r.recording ? 'Stop' : 'Start';
     this.el.querySelector('#prof-stats').textContent = [
       `PROFILER (F6)  ${r.recording ? '● REC' : '○ idle'}  ${(r.elapsedMs / 1000).toFixed(1)} s  [${r.segment}]`,
+      ...(this.live ? this.live() : []),
       `frames ${m.frame_interval_ms.count}  p95 ${m.frame_interval_ms.p95 ?? '-'} ms  max ${m.frame_interval_ms.max ?? '-'} ms`,
       `cpu p95 ${m.cpu_app_ms.p95 ?? '-'} ms   stalls >100 ms: ${m.stalls_over_100ms.count}`,
       `photos ${t.evidence.photos_taken} (best ${t.evidence.best_photo_score ?? '-'})  clues ${t.evidence.clues_logged}`,

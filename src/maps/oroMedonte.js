@@ -22,7 +22,7 @@ import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { ORO_TOWER, ORO_CABIN, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
+import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater, setLakeSky } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
@@ -252,16 +252,44 @@ export function cliffBlocks(heightAt = oroHeight) {
     const ends = [a, { x, z }, b];
     const lo = Math.min(...ends.map((p) => heightAt(p.x - nx * O, p.z - nz * O))), hi = Math.max(...ends.map((p) => heightAt(p.x + nx * O, p.z + nz * O)));
     const top = hi, foot = lo - 1.5;
-    const boxes = [0.25, 0.75].map((t) => {
+    // #429 Four thin walls per stretch, each kept only where the face there needs hands (needsHands: steeper than about
+    // 50 degrees and more than a step tall). Where a band eases into its ramp (the gaps, the band ends) the ground is a
+    // walkable slope, so there's no invisible wall and no 'Too high to climb': you walk it. The marked rock steps (#351)
+    // keep theirs: those are the scramble. Each wall's top is the ground behind its own bit of face.
+    const boxes = [0.125, 0.375, 0.625, 0.875].flatMap((t) => {
       const cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t;
-      const hx = Math.abs(Math.cos(ang)) * len / 4 + Math.abs(Math.sin(ang)) * O, hz = Math.abs(Math.sin(ang)) * len / 4 + Math.abs(Math.cos(ang)) * O;
-      return new THREE.Box3(new THREE.Vector3(cx - hx, Math.min(0, foot) - 1, cz - hz), new THREE.Vector3(cx + hx, top, cz + hz));
+      const face = faceProfile(heightAt, cx, cz, nx, nz, O);
+      if (!step && !needsHands(face)) return [];
+      const hx = Math.abs(Math.cos(ang)) * len / 8 + Math.abs(Math.sin(ang)) * O, hz = Math.abs(Math.sin(ang)) * len / 8 + Math.abs(Math.cos(ang)) * O;
+      return [new THREE.Box3(new THREE.Vector3(cx - hx, Math.min(0, foot) - 1, cz - hz), new THREE.Vector3(cx + hx, step ? top : face.hi, cz + hz))];
     });
     for (const bx of boxes) bx.userData = { climb: !!step, cliff: true };
     out.push({ x, z, len, ang, foot, h: top - foot, thick: O * 2, step: !!step, sides: { nx, nz, o: O, lo, hi }, boxes, cliff });
   }
   return out;
 }
+
+/**
+ * #429 Ground that needs hands: a face steeper than `slope` (rise over run; tan 50 deg) more than a step tall, or a run of
+ * steep ground (steeper than `steepRun`, about 39 deg) climbing more than `tall` m in one go. A long hillside is walked.
+ */
+export const HANDS = { slope: Math.tan(50 * Math.PI / 180), rise: 0.45, steepRun: 0.8, tall: 1.2 };
+/** #429 The ground across a band's line at (x, z): its steepest rise over run, its tallest steep run, its low and high ends (±o m). */
+export function faceProfile(heightAt, x, z, nx, nz, o, step = 0.5) {
+  let steepest = 0, lo = Infinity, hi = -Infinity, prev = null, run = 0, tallRun = 0;
+  for (let s = -o - 0.3; s <= o + 0.3 + 1e-6; s += step) {
+    const h = heightAt(x + nx * s, z + nz * s);
+    if (prev != null) {
+      const g = Math.abs(h - prev) / step;
+      steepest = Math.max(steepest, g);
+      run = g > HANDS.steepRun ? run + Math.abs(h - prev) : 0;
+      tallRun = Math.max(tallRun, run);
+    }
+    lo = Math.min(lo, h); hi = Math.max(hi, h); prev = h;
+  }
+  return { steepest, tallRun, lo, hi, rise: hi - lo };
+}
+export const needsHands = (f) => (f.steepest > HANDS.slope && f.rise > HANDS.rise) || f.tallRun > HANDS.tall;
 const BANDS = ORO_CLIFFS.map((c) => ({ c, x0: Math.min(...c.pts.map((p) => p.x)), x1: Math.max(...c.pts.map((p) => p.x)), z0: Math.min(...c.pts.map((p) => p.z)), z1: Math.max(...c.pts.map((p) => p.z)), segs: SEGS.filter((s) => s.cliff === c) }));
 /** Distance to the nearest cliff face (Infinity beyond `r` - a quick bounding-box reject keeps heightAt cheap). */
 function cliffDist(x, z, r = 12) {
@@ -310,7 +338,8 @@ export const ORO_CAMPS = {
   upper: campLayout(L.upperCamp, { x: 62, z: -170 }, null, -1),
 };
 const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5],
-  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }]];   // #413 the tent pads, level with their camp
+  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }],   // #413 the tent pads, level with their camp
+  [ORO_TOWER, TOWER_BASE.bench]];   // #423 the lookout's bench, cut level into the crest under its legs and stair
 
 /** Raw hills: two east-west ridges, a valley, random knolls, sloping down to the lake in the east. */
 function rawHeight(x, z) {
@@ -608,7 +637,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
     || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
-    || inHydroCut(x, z) || inSightLane(x, z);   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || inHydroCut(x, z) || inSightLane(x, z)   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || Math.hypot(x - ORO_TOWER.x, z - ORO_TOWER.z) < 14;   // #423 the lookout's site is cleared round its bench
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
@@ -1405,6 +1435,14 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   tower.world = new THREE.Vector3(ORO_TOWER.x, heightAt(ORO_TOWER.x, ORO_TOWER.z) - 0.3, ORO_TOWER.z);
   tower.group.position.copy(tower.world); scene.add(tower.group);
   solid(ORO_TOWER.x - 2.4, ORO_TOWER.z - 2.4, ORO_TOWER.x + 2.4, ORO_TOWER.z + 2.4, tower.world.y + ORO_TOWER.height);
+  // #423 the footings stand proud of the bench; the outside flight and its locked gate are a wall (and say so)
+  for (const f of tower.footings) colliders.push(new THREE.Box3(new THREE.Vector3(ORO_TOWER.x + f.x - 0.6, tower.world.y - 2, ORO_TOWER.z + f.z - 0.6), new THREE.Vector3(ORO_TOWER.x + f.x + 0.6, tower.world.y + f.top, ORO_TOWER.z + f.z + 0.6)));
+  {
+    const G = tower.gate, x = ORO_TOWER.x, z = ORO_TOWER.z, y = tower.world.y;
+    const gate = new THREE.Box3(new THREE.Vector3(x + G.x - 0.15, y - 1, z + G.z - G.w / 2), new THREE.Vector3(x + G.x + 0.15, y + 0.3 + G.h + 0.2, z + G.z + G.w / 2));
+    const flight = new THREE.Box3(new THREE.Vector3(x - 2.5, y - 1, z + G.z - 0.6), new THREE.Vector3(x + G.x, y + TOWER_BASE.landingY + 1.2, z + G.z + 0.6));
+    colliders.push(gate, flight); unclimbable.push(gate, flight);
+  }
   const cabin = buildRangerCabin({ face: CABIN_AT.face });
   cabin.group.position.set(CABIN_AT.x, heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, CABIN_AT.z); scene.add(cabin.group);
   solid(CABIN_AT.x - 4.4, CABIN_AT.z - 4.4, CABIN_AT.x + 4.4, CABIN_AT.z + 4.4, cabin.group.position.y + 5.5);
