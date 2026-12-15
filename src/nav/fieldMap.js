@@ -20,7 +20,8 @@ export class FieldMap {
     this.opens = 0;
     this.title = title;
     this.home = home;
-    this.marks = [];           // #397 pencilled signs: { n, x, z, label }
+    this.marks = [];           // #397 pencilled signs: { n, x, z, label, ids: clue ids pencilled there }
+    this.lit = null;           // #418 a mark lit up after re-reading its sign: { mark, t } (seconds left)
     this.build();
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -72,13 +73,23 @@ export class FieldMap {
   }
 
   /** #397 Pencil a sign you read onto the map: numbered, joined to the last, the newest circled. */
-  pencil({ x, z, label = '' }) {
+  pencil({ x, z, label = '', clueId = null }) {
     const last = this.marks.at(-1);
-    if (last && Math.hypot(last.x - x, last.z - z) < 1.5) return last;   // the same spot (a print pair read twice)
-    const m = { n: this.marks.length + 1, x, z, label };
+    if (last && Math.hypot(last.x - x, last.z - z) < 1.5) { if (clueId != null) last.ids.push(clueId); return last; }   // the same spot (a print pair read twice)
+    const m = { n: this.marks.length + 1, x, z, label, ids: clueId != null ? [clueId] : [] };
     this.marks.push(m);
     this.redraw();
     return m;
+  }
+
+  /** #418 Light up the pencil mark of a sign (by clue id, else the mark nearest {x, z} within 3 m) for `seconds`. */
+  highlight(clueId, seconds = 4, at = null) {
+    const mark = this.marks.find((m) => m.ids.includes(clueId))
+      ?? (at ? this.marks.filter((m) => Math.hypot(m.x - at.x, m.z - at.z) < 3).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] : null);
+    if (!mark) return null;
+    this.lit = { mark, t: seconds };
+    this.redraw();
+    return mark;
   }
 
   /** The printed map, then the pencil marks over it. */
@@ -101,6 +112,13 @@ export class FieldMap {
     g.strokeStyle = '#2a2836'; g.lineWidth = 1.2;
     g.beginPath(); g.arc(lx, ly, 7, 0, Math.PI * 2); g.stroke();
     g.beginPath(); g.arc(lx + 0.5, ly - 0.5, 8.5, 0.4, Math.PI * 1.7); g.stroke();
+    if (this.lit) {   // #418 the sign you just re-read: a bold red ring and its number, like a fresh pencil circle in red
+      const [hx, hy] = this.project(this.lit.mark.x, this.lit.mark.z);
+      g.strokeStyle = '#b8261c'; g.lineWidth = 2.2;
+      g.beginPath(); g.arc(hx, hy, 10, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#b8261c'; g.font = 'bold 10px monospace'; g.fillText(String(this.lit.mark.n), hx + 9, hy - 9);
+    }
   }
 
   drawPaper(g = this.paper.getContext('2d')) {
@@ -267,6 +285,7 @@ export class FieldMap {
   }
 
   update(dt = 0) {
+    if (this.lit && (this.lit.t -= dt) <= 0) { this.lit = null; this.redraw(); }   // #418 the highlight fades after ~4 s
     if (this.unfolding > 0 && (this.unfolding -= dt) <= 0) {
       this.unfolding = 0;
       if (this.held) this.el.style.display = 'flex';

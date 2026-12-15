@@ -185,8 +185,9 @@ export function buildReadingMesh(reading, heightAt, cfg = READING, color = 0xf4e
  * hint(clue) -> the reading's words for TrailReader (null: no reading for that sign).
  */
 export class TrackReader {
-  constructor({ scene, clues, journal, player, heightAt, cfg = READING, aheadOf = null }) {
+  constructor({ scene, clues, journal, player, heightAt, cfg = READING, aheadOf = null, floorAt = null }) {
     this.scene = scene; this.clues = clues; this.player = player; this.heightAt = heightAt; this.cfg = cfg;
+    this.floorAt = floorAt;   // #418 rock and outcrop tops: the hint marker lies above them (markerFloor.js)
     // #356 aheadOf(clue) -> where the cryptid really went from that sign ({x, z}, or null once it's gone). With it, a read
     // lays a rough direction wedge (signWedge.js) instead of the line back to the last sign and the predicted cone.
     this.aheadOf = aheadOf;
@@ -235,7 +236,7 @@ export class TrackReader {
     const way = compassName(Math.sin(w.heading), Math.cos(w.heading));
     r.hint = `${when}: ${what}.${gait} It went off roughly ${way}${w.agree ? ', the way your last signs point' : ''}.`;
     Object.assign(r, { wedge: w, centre: null, from: null });
-    r.mesh = buildWedgeMesh(w, this.heightAt);
+    r.mesh = buildWedgeMesh(w, this.heightAt, undefined, undefined, { floorAt: this.floorAt, signY: clue.y ?? null });
     if (this.overlay) { r.mesh.material.depthTest = false; r.mesh.renderOrder = 12; }
     this.group.add(r.mesh);
     this.readings.push(r);

@@ -1,0 +1,699 @@
+{
+ "errors": [],
+ "marker": {
+  "signs": 68,
+  "withMarker": 68,
+  "onRockOrOutcrop": 2,
+  "worstClearance": 0.1,
+  "pass": true,
+  "below": [],
+  "rows": [
+   {
+    "id": 1,
+    "type": "scuff",
+    "x": 0.5,
+    "z": 21.9,
+    "terrain": 17.08,
+    "floor": 17.08,
+    "clearance": 0.1
+   },
+   {
+    "id": 2,
+    "type": "scat",
+    "x": -14.9,
+    "z": 20,
+    "terrain": 10.8,
+    "floor": 10.8,
+    "clearance": 0.1
+   },
+   {
+    "id": 6,
+    "type": "footprint",
+    "x": -26.3,
+    "z": -57.2,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 7,
+    "type": "footprint",
+    "x": -26.4,
+    "z": -58.3,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 8,
+    "type": "footprint",
+    "x": -26.4,
+    "z": -59.2,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 9,
+    "type": "grazed",
+    "x": -29.7,
+    "z": -106.6,
+    "terrain": 1.3,
+    "floor": 1.3,
+    "clearance": 0.1
+   },
+   {
+    "id": 10,
+    "type": "hair",
+    "x": -29.4,
+    "z": -119.8,
+    "terrain": 1.47,
+    "floor": 1.47,
+    "clearance": 0.1
+   },
+   {
+    "id": 11,
+    "type": "footprint",
+    "x": -22.9,
+    "z": -129.8,
+    "terrain": 1.57,
+    "floor": 1.57,
+    "clearance": 0.1
+   },
+   {
+    "id": 12,
+    "type": "footprint",
+    "x": -22.7,
+    "z": -130.9,
+    "terrain": 1.48,
+    "floor": 1.48,
+    "clearance": 0.1
+   },
+   {
+    "id": 13,
+    "type": "footprint",
+    "x": -22.6,
+    "z": -131.8,
+    "terrain": 1.4,
+    "floor": 1.4,
+    "clearance": 0.1
+   },
+   {
+    "id": 14,
+    "type": "footprint",
+    "x": 18.7,
+    "z": -136.6,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 15,
+    "type": "footprint",
+    "x": 19.5,
+    "z": -135.7,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 16,
+    "type": "footprint",
+    "x": 20,
+    "z": -135,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 17,
+    "type": "hair",
+    "x": 50,
+    "z": -138.2,
+    "terrain": 0.03,
+    "floor": 0.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 18,
+    "type": "scat",
+    "x": 81.9,
+    "z": -166.5,
+    "terrain": 2.52,
+    "floor": 2.52,
+    "clearance": 0.1
+   },
+   {
+    "id": 19,
+    "type": "footprint",
+    "x": 83.9,
+    "z": -178.6,
+    "terrain": 3.26,
+    "floor": 3.26,
+    "clearance": 0.1
+   },
+   {
+    "id": 20,
+    "type": "footprint",
+    "x": 84.4,
+    "z": -179.5,
+    "terrain": 3.37,
+    "floor": 3.37,
+    "clearance": 0.1
+   },
+   {
+    "id": 21,
+    "type": "footprint",
+    "x": 84.9,
+    "z": -180.3,
+    "terrain": 3.46,
+    "floor": 3.46,
+    "clearance": 0.1
+   },
+   {
+    "id": 22,
+    "type": "hair",
+    "x": 95.2,
+    "z": -194.4,
+    "terrain": 5.36,
+    "floor": 5.36,
+    "clearance": 0.1
+   },
+   {
+    "id": 23,
+    "type": "hair",
+    "x": 91.2,
+    "z": -220.7,
+    "terrain": 11.34,
+    "floor": 11.34,
+    "clearance": 0.1
+   },
+   {
+    "id": 24,
+    "type": "scuff",
+    "x": 75.5,
+    "z": -222.9,
+    "terrain": 10.77,
+    "floor": 10.77,
+    "clearance": 0.1
+   },
+   {
+    "id": 25,
+    "type": "footprint",
+    "x": 60.6,
+    "z": -226.5,
+    "terrain": 11.58,
+    "floor": 11.58,
+    "clearance": 0.1
+   },
+   {
+    "id": 26,
+    "type": "footprint",
+    "x": 59.4,
+    "z": -226.4,
+    "terrain": 11.52,
+    "floor": 11.52,
+    "clearance": 0.1
+   },
+   {
+    "id": 27,
+    "type": "footprint",
+    "x": 58.5,
+    "z": -226.3,
+    "terrain": 11.47,
+    "floor": 11.47,
+    "clearance": 0.1
+   },
+   {
+    "id": 28,
+    "type": "hair",
+    "x": 33.2,
+    "z": -225,
+    "terrain": 11.78,
+    "floor": 11.78,
+    "clearance": 0.1
+   },
+   {
+    "id": 29,
+    "type": "footprint",
+    "x": -22.1,
+    "z": -213.3,
+    "terrain": 9.6,
+    "floor": 9.6,
+    "clearance": 0.1
+   },
+   {
+    "id": 30,
+    "type": "footprint",
+    "x": -23.1,
+    "z": -213,
+    "terrain": 9.45,
+    "floor": 9.45,
+    "clearance": 0.1
+   },
+   {
+    "id": 31,
+    "type": "footprint",
+    "x": -24,
+    "z": -212.5,
+    "terrain": 9.22,
+    "floor": 9.22,
+    "clearance": 0.1
+   },
+   {
+    "id": 32,
+    "type": "scuff",
+    "x": -82.8,
+    "z": -209.7,
+    "terrain": 7.82,
+    "floor": 7.82,
+    "clearance": 0.1
+   },
+   {
+    "id": 33,
+    "type": "hair",
+    "x": -89.6,
+    "z": -216.7,
+    "terrain": 11.11,
+    "floor": 11.11,
+    "clearance": 0.1
+   },
+   {
+    "id": 34,
+    "type": "hair",
+    "x": -89.5,
+    "z": -216.9,
+    "terrain": 11.16,
+    "floor": 11.16,
+    "clearance": 0.1
+   },
+   {
+    "id": 35,
+    "type": "footprint",
+    "x": -91.4,
+    "z": -232.9,
+    "terrain": 15.42,
+    "floor": 15.42,
+    "clearance": 0.1
+   },
+   {
+    "id": 36,
+    "type": "footprint",
+    "x": -91.4,
+    "z": -234,
+    "terrain": 15.48,
+    "floor": 15.48,
+    "clearance": 0.1
+   },
+   {
+    "id": 37,
+    "type": "footprint",
+    "x": -91.6,
+    "z": -235.1,
+    "terrain": 15.52,
+    "floor": 15.52,
+    "clearance": 0.1
+   },
+   {
+    "id": 38,
+    "type": "footprint",
+    "x": -163.7,
+    "z": -239.1,
+    "terrain": 14.68,
+    "floor": 14.68,
+    "clearance": 0.1
+   },
+   {
+    "id": 39,
+    "type": "footprint",
+    "x": -164.9,
+    "z": -239.1,
+    "terrain": 14.72,
+    "floor": 14.72,
+    "clearance": 0.1
+   },
+   {
+    "id": 40,
+    "type": "footprint",
+    "x": -165.8,
+    "z": -239.1,
+    "terrain": 14.76,
+    "floor": 14.76,
+    "clearance": 0.1
+   },
+   {
+    "id": 41,
+    "type": "scat",
+    "x": -190,
+    "z": -227.3,
+    "terrain": 12.85,
+    "floor": 12.85,
+    "clearance": 0.1
+   },
+   {
+    "id": 42,
+    "type": "grazed",
+    "x": -191.2,
+    "z": -225.3,
+    "terrain": 12.38,
+    "floor": 12.38,
+    "clearance": 0.1
+   },
+   {
+    "id": 43,
+    "type": "footprint",
+    "x": -207,
+    "z": -199.2,
+    "terrain": 5.61,
+    "floor": 5.61,
+    "clearance": 0.1
+   },
+   {
+    "id": 44,
+    "type": "footprint",
+    "x": -206.9,
+    "z": -198.1,
+    "terrain": 5.65,
+    "floor": 5.65,
+    "clearance": 0.1
+   },
+   {
+    "id": 45,
+    "type": "footprint",
+    "x": -206.7,
+    "z": -197.2,
+    "terrain": 5.71,
+    "floor": 5.71,
+    "clearance": 0.1
+   },
+   {
+    "id": 46,
+    "type": "hair",
+    "x": -199.4,
+    "z": -184.2,
+    "terrain": 6.03,
+    "floor": 6.03,
+    "clearance": 0.1
+   },
+   {
+    "id": 47,
+    "type": "footprint",
+    "x": -193.6,
+    "z": -117.1,
+    "terrain": 2.15,
+    "floor": 2.15,
+    "clearance": 0.1
+   },
+   {
+    "id": 48,
+    "type": "footprint",
+    "x": -193.4,
+    "z": -116,
+    "terrain": 2.22,
+    "floor": 2.22,
+    "clearance": 0.1
+   },
+   {
+    "id": 49,
+    "type": "footprint",
+    "x": -193.2,
+    "z": -115.1,
+    "terrain": 2.27,
+    "floor": 2.27,
+    "clearance": 0.1
+   },
+   {
+    "id": 50,
+    "type": "footprint",
+    "x": -190.6,
+    "z": -32.2,
+    "terrain": 8.45,
+    "floor": 8.45,
+    "clearance": 0.1
+   },
+   {
+    "id": 51,
+    "type": "footprint",
+    "x": -190.7,
+    "z": -31.1,
+    "terrain": 8.51,
+    "floor": 8.51,
+    "clearance": 0.1
+   },
+   {
+    "id": 52,
+    "type": "footprint",
+    "x": -190.7,
+    "z": -30,
+    "terrain": 8.55,
+    "floor": 8.55,
+    "clearance": 0.1
+   },
+   {
+    "id": 53,
+    "type": "hair",
+    "x": -181.8,
+    "z": 25,
+    "terrain": 17.7,
+    "floor": 17.7,
+    "clearance": 0.1
+   },
+   {
+    "id": 54,
+    "type": "footprint",
+    "x": -187.9,
+    "z": 47.9,
+    "terrain": 17.53,
+    "floor": 17.53,
+    "clearance": 0.1
+   },
+   {
+    "id": 55,
+    "type": "footprint",
+    "x": -187.7,
+    "z": 49.1,
+    "terrain": 17.39,
+    "floor": 17.39,
+    "clearance": 0.1
+   },
+   {
+    "id": 56,
+    "type": "footprint",
+    "x": -187.4,
+    "z": 50,
+    "terrain": 17.27,
+    "floor": 17.27,
+    "clearance": 0.1
+   },
+   {
+    "id": 57,
+    "type": "scuff",
+    "x": -141.7,
+    "z": 79.6,
+    "terrain": 9.84,
+    "floor": 9.84,
+    "clearance": 0.1
+   },
+   {
+    "id": 58,
+    "type": "footprint",
+    "x": -123,
+    "z": 86.5,
+    "terrain": 9.19,
+    "floor": 9.19,
+    "clearance": 0.1
+   },
+   {
+    "id": 59,
+    "type": "footprint",
+    "x": -121.9,
+    "z": 86.6,
+    "terrain": 9.19,
+    "floor": 9.19,
+    "clearance": 0.1
+   },
+   {
+    "id": 60,
+    "type": "footprint",
+    "x": -121,
+    "z": 86.6,
+    "terrain": 9.19,
+    "floor": 9.19,
+    "clearance": 0.1
+   },
+   {
+    "id": 61,
+    "type": "scat",
+    "x": -105.6,
+    "z": 95.4,
+    "terrain": 8.56,
+    "floor": 8.56,
+    "clearance": 0.1
+   },
+   {
+    "id": 62,
+    "type": "footprint",
+    "x": -71.7,
+    "z": 114.5,
+    "terrain": 3.93,
+    "floor": 3.93,
+    "clearance": 0.1
+   },
+   {
+    "id": 66,
+    "type": "hair",
+    "x": -35.2,
+    "z": 88.6,
+    "terrain": 7.08,
+    "floor": 7.08,
+    "clearance": 0.1
+   },
+   {
+    "id": 67,
+    "type": "hair",
+    "x": -34.2,
+    "z": 88,
+    "terrain": 6.9,
+    "floor": 6.9,
+    "clearance": 0.1
+   },
+   {
+    "id": 68,
+    "type": "grazed",
+    "x": -23.2,
+    "z": 82,
+    "terrain": 6.26,
+    "floor": 6.26,
+    "clearance": 0.1
+   },
+   {
+    "id": 69,
+    "type": "footprint",
+    "x": 22.1,
+    "z": 63.5,
+    "terrain": 6.45,
+    "floor": 6.45,
+    "clearance": 0.1
+   },
+   {
+    "id": 70,
+    "type": "footprint",
+    "x": 23.1,
+    "z": 62.9,
+    "terrain": 6.74,
+    "floor": 6.74,
+    "clearance": 0.1
+   },
+   {
+    "id": 71,
+    "type": "footprint",
+    "x": 23.8,
+    "z": 62.5,
+    "terrain": 6.9,
+    "floor": 6.9,
+    "clearance": 0.1
+   },
+   {
+    "id": 72,
+    "type": "scuff",
+    "x": 31,
+    "z": 53.4,
+    "terrain": 10.02,
+    "floor": 10.02,
+    "clearance": 0.1
+   },
+   {
+    "id": 73,
+    "type": "hair",
+    "x": -59.7,
+    "z": 106.3,
+    "terrain": 5.09,
+    "floor": 5.23,
+    "clearance": 0.1
+   },
+   {
+    "id": 74,
+    "type": "scuff",
+    "x": -28.1,
+    "z": 19.1,
+    "terrain": 7.45,
+    "floor": 7.59,
+    "clearance": 0.1
+   }
+  ]
+ },
+ "reread": {
+  "sign": {
+   "id": 62,
+   "x": -71.7,
+   "z": 114.5
+  },
+  "target1": 62,
+  "first": {
+   "read": true,
+   "hint": "This afternoon: lopsided pair, short side uphill, so it's walking the contour heading south. Trampled round in a small circle: it stood here grazing. It went off roughly north-east.",
+   "marks": 1
+  },
+  "away": {
+   "visible": false,
+   "target": null
+  },
+  "prompt": "[E] Read again: footprint",
+  "again": {
+   "visible": true,
+   "text": "This afternoon: lopsided pair, short side uphill, so it's walking the contour heading south. Trampled round in a small circle: it stood here grazing. It went off roughly north-east.",
+   "lit": 1,
+   "entries": 1
+  },
+  "after4s": {
+   "visible": false,
+   "lit": null
+  },
+  "pass": true
+ },
+ "deer": {
+  "wander": {
+   "deer": 2,
+   "worst": [
+    2.83,
+    2.1
+   ],
+   "unsticks": [
+    1,
+    1
+   ],
+   "where": [
+    [
+     -36,
+     -50
+    ],
+    [
+     -10,
+     -137
+    ]
+   ]
+  },
+  "chased": {
+   "deer": 2,
+   "worst": [
+    0.13,
+    0.13
+   ],
+   "unsticks": [
+    0,
+    0
+   ],
+   "where": [
+    [
+     -75,
+     -20
+    ],
+    [
+     -39,
+     -93
+    ]
+   ]
+  },
+  "pass": true
+ }
+}

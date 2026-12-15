@@ -6,6 +6,7 @@
 //   - older signs give a wider, dimmer wedge; several fresh signs that agree narrow it a little (never under 40).
 import * as THREE from 'three';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
+import { markerY, MARKER } from './markerFloor.js';
 
 export const WEDGE = {
   length: 22,          // metres it runs on from the sign (fading to nothing)
@@ -68,9 +69,14 @@ export function wedgeContains(w, x, z, cfg = WEDGE) {
   return angleDiff(headingOf(dx, dz), w.heading) <= w.angle / 2;
 }
 
-/** The wedge draped on the ground: a fan of rings, alpha falling off with distance and toward its sides. */
-export function buildWedgeMesh(w, heightAt, cfg = WEDGE, color = 0xf4e6b0) {
-  const rings = 12, rays = 14, lift = 0.08;
+/**
+ * The wedge draped on the ground: a fan of rings, alpha falling off with distance and toward its sides.
+ * #418 floorAt (markerFloor.js): the top of any rock or outcrop under it, so it lies over them, never inside; signY: the
+ * sign's own height (a scuff on a rock top), which the rings at the sign keep above too.
+ */
+export function buildWedgeMesh(w, heightAt, cfg = WEDGE, color = 0xf4e6b0, { floorAt = null, signY = null } = {}) {
+  const rings = 12, rays = 14;
+  if (signY != null && signY - heightAt(w.at.x, w.at.z) > 0.5) signY = null;   // hair up in a bush: the marker stays on the ground
   const pos = [], col = [], idx = [];
   const c = new THREE.Color(color);
   for (let i = 0; i <= rings; i++) {
@@ -78,7 +84,9 @@ export function buildWedgeMesh(w, heightAt, cfg = WEDGE, color = 0xf4e6b0) {
     for (let j = 0; j <= rays; j++) {
       const s = j / rays - 0.5, a = w.heading + s * w.angle;
       const x = w.at.x + Math.sin(a) * r, z = w.at.z + Math.cos(a) * r;
-      pos.push(x, heightAt(x, z) + lift, z);
+      let y = markerY(x, z, heightAt, floorAt);
+      if (signY != null && r < 2) y = Math.max(y, signY + MARKER.clear);   // at the sign: above the sign itself
+      pos.push(x, y, z);
       const side = 1 - (Math.abs(s) * 2) ** 3;   // soft sides: no hard edge to read as a line
       col.push(c.r, c.g, c.b, w.opacity * fall * side * Math.min(1, i / 1.5 + 0.35));
     }

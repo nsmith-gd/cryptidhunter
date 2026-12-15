@@ -2,8 +2,9 @@ import { CLUES_FOR_VERDICT, confidenceWord } from './clueEvidence.js';
 import { formatAge } from './journal.js';
 
 const CSS = `
-#examine-prompt { position: fixed; left: 50%; top: calc(50% + 22px); transform: translateX(-50%);
-  color: #f1e6c8; font: 13px monospace; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; display: none; }
+#examine-prompt { position: fixed; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); padding: 3px 10px;
+  background: rgba(8, 9, 12, 0.78); border-radius: 3px; color: #fff6e2; font: 16px monospace;
+  text-shadow: 0 1px 2px #000; pointer-events: none; display: none; }
 #journal-toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); padding: 6px 12px;
   background: #2b2116e6; color: #f1e6c8; font: 13px monospace; border: 1px solid #7a6440;
   pointer-events: none; opacity: 0; transition: opacity .25s; }
@@ -75,7 +76,7 @@ export class JournalUI {
   update(dt) {
     const t = this.finder.target;
     this.prompt.style.display = t && !this.open ? 'block' : 'none';
-    if (t) this.prompt.textContent = `[E] Examine ${({ scratch: 'scratch marks', hair: 'hair', footprint: 'footprint', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' })[t.type] ?? t.type}`;
+    if (t) this.prompt.textContent = `[E] ${t.read ? 'Read again:' : 'Examine'} ${({ scratch: 'scratch marks', hair: 'hair', footprint: 'footprint', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' })[t.type] ?? t.type}`;
     this.hint.textContent = `[J] Journal (${this.journal.entries.length})`;
     // Ages tick while the journal is open.
     if (this.open && (this.refreshTimer -= dt) <= 0) { this.refreshTimer = 1; this.render(); }

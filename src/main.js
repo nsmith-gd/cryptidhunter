@@ -3,7 +3,7 @@ import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
 import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
-import { WoodsLife, makeWoodsSound } from './wildlife/woodsLife.js';   // #410
+import { WoodsLife, makeWoodsSound, makeWalkable } from './wildlife/woodsLife.js';   // #410
 import { setSeed, randomSeed, getSeed, stream } from './core/rng.js';
 import { FixedStepLoop } from './core/simLoop.js';
 import { WebXRPresenter, PauseState, mountPauseScreen } from './xr/webxr.js';
@@ -79,6 +79,7 @@ import { Weather } from './survival/weather.js';
 import { getSpecies } from './cryptids/species.js';
 import { Journal } from './journal/journal.js';
 import { ClueFinder } from './journal/clueFinder.js';
+import { wireReread } from './clues/reread.js';   // #418
 import { JournalUI } from './journal/journalUI.js';
 import { TrailReader } from './clues/trailReader.js';
 import { TrackReader } from './clues/trackReading.js';
@@ -620,7 +621,7 @@ const trailReader = new TrailReader({ clues, clueTrails, journal, player });
 // #344 Predictive track reading (Oro-Medonte): each sign you examine is read against the last one you found; a faint
 // line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
 // #356 Now a wide, faint wedge from each sign roughly toward where it really went (20 m on along its walked route).
-const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt,
+const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt, floorAt: map.markerFloorAt,   // #418
   aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead) }) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
@@ -630,7 +631,8 @@ if (trackReader) {
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
 const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
 // #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
-journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label }); });   // #410 deer (fox, feather) aren't the quarry's trail
+journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label, clueId: entry.clueId }); });   // #410 deer (fox, feather) aren't the quarry's trail
+wireReread({ clueFinder, journal, trailReader, fieldMap });   // #418 E on a sign you've read: its hint again, its mark lit on the map
 const journalUI = new JournalUI(journal, clueFinder);
 // Species dossier in the field journal (#101): milestones banked from earlier extracted trips,
 // career credibility, and what the next milestone needs. Tonight's notes count once you get out.
@@ -1141,15 +1143,8 @@ const captions = new Captions({ player });
 // that bound off when they hear you and leave ordinary even hoof prints.
 const woodsSound = makeWoodsSound();
 const woods = map.deerHomes || map.wildlife ? (() => {
-  const cell = 10, grid = new Map();
-  for (const b of colliders) { if (b.step) continue; for (let gx = Math.floor(b.min.x / cell); gx <= Math.floor(b.max.x / cell); gx++) for (let gz = Math.floor(b.min.z / cell); gz <= Math.floor(b.max.z / cell); gz++) { const k = gx * 100003 + gz; (grid.get(k) ?? grid.set(k, []).get(k)).push(b); } }
-  const half = map.bounds ?? 150, hAt = map.heightAt ?? groundAt;
-  const walkable = (x, z) => {
-    if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6 || map.waterAt?.(x, z)) return false;
-    const y = hAt(x, z); if (Math.hypot(hAt(x + 1, z) - hAt(x - 1, z), hAt(x, z + 1) - hAt(x, z - 1)) / 2 > 0.7) return false;
-    for (const b of grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell)) ?? []) if (b.max.y > y + 0.6 && x > b.min.x - 0.4 && x < b.max.x + 0.4 && z > b.min.z - 0.4 && z < b.max.z + 0.4) return false;
-    return true;
-  };
+  const hAt = map.heightAt ?? groundAt;
+  const walkable = makeWalkable({ colliders, heightAt: hAt, half: map.bounds ?? 150, waterAt: map.waterAt });   // #418 shared with the deer sim test
   return new WoodsLife({ scene, wildlife: map.wildlife, deerHomes: map.deerHomes ?? [], ctx: { heightAt: hAt, walkable, clues, rand: stream('woods'), captions, sound: (kind, at) => woodsSound(kind, at, player),
     startle: (amount) => fear.scare(amount, 'something burst out of the brush') } });   // #421 the dusk startle
 })() : null;

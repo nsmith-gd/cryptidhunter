@@ -5,6 +5,7 @@ import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './oroRocks.js';
 import { roundGraniteGeometry } from '../art/oroRockKit.js';   // #391
 import { buildTrailSigns } from './trailSigns.js';
+import { makeFloorAt } from '../clues/markerFloor.js';   // #418
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
 import { scrambleRock, markClimbFace } from './scrambleRocks.js';
@@ -1384,6 +1385,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   }
   function clearOutcrops() { outcrops.length = 0; for (const m of [...outcropGroup.children]) { m.geometry.dispose(); m.removeFromParent(); } }
   const onOutcrop = (x, z) => outcrops.some((o) => distToPolyline(x, z, o.pts) < o.width / 2);
+  // #418 the hint marker's floor: terrain, rock and log tops (low colliders), and the outcrop slabs (heightAt + 0.14 at most)
+  const markerFloorAt = makeFloorAt({ heightAt, colliders, extra: (x, z) => (outcrops.length && onOutcrop(x, z) ? heightAt(x, z) + 0.14 : null) });
   const groundKind = (x, z) => {
     if (outcrops.length && onOutcrop(x, z)) return 'rock';
     if (mask.at(x, z) === 1) return 'rock';   // #350 boulder banks and rock fields
@@ -1412,6 +1415,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, waterNear: oroWaterNear, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
+    markerFloorAt,   // #418
     looseRocks: loose,   // #366
     rockFeatures,   // #391 the outcrop shelves and the stream ledge { kind, x, z, look }
     groundTypeAt, groundTypes: ['soil', 'leaf', 'rock', 'mud'],   // #350

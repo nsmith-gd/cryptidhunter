@@ -24,6 +24,12 @@ export const WOODS = {
   // (every `every` s) something bursts out of the brush 2.5-4.5 m from you, a grouse-sized flurry, as a startle.
   dusk: { thin: 0.3, every: [40, 80], near: [2.5, 4.5], scare: 12 },
 };
+// #418 Unsticking in thick trees: on the move, a deer that hasn't left a `radius` m circle in the time it should take to
+// cross it `slack` times over at its pace (between `after` s), or can't step at all, is stuck. It backs off `back` m the way it came, then picks a new heading at least `avoid` rad off every heading
+// that blocked it in the last `forget` s (it never tries the same blocked way again), the one with the most clear ground
+// ahead (probed every `probe.step` m out to `probe.far`) that leads out of the spot it was stuck in.
+export const UNSTICK = { radius: 1.2, slack: 1.4, after: [0.5, 2], back: 0.6, backFor: 0.6, forget: 15, avoid: 0.6, probe: { step: 0.25, far: 5 }, walkFor: [5, 10] };
+const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const DEER_READ = 'Deer: prints even on both sides, not your quarry.';
 
 /** A greybox deer: capsule body and neck, a box head, four thin legs, a white tail flag. Faces +z, feet at y 0. */
@@ -54,10 +60,26 @@ export function hearRange(player) {
   return H.walk;
 }
 
+/**
+ * #418 Where a deer may step: inside the map, out of deep water, not up a cliff-steep slope, and not into anything solid
+ * standing more than 0.6 m proud (a trunk, a rock, a wall), with 0.4 m to spare. colliders: Box3-likes (b.step skipped).
+ */
+export function makeWalkable({ colliders = [], heightAt, half = 150, waterAt = null, cell = 10 }) {
+  const grid = new Map();
+  for (const b of colliders) { if (b.step) continue; for (let gx = Math.floor(b.min.x / cell); gx <= Math.floor(b.max.x / cell); gx++) for (let gz = Math.floor(b.min.z / cell); gz <= Math.floor(b.max.z / cell); gz++) { const k = gx * 100003 + gz; (grid.get(k) ?? grid.set(k, []).get(k)).push(b); } }
+  return (x, z) => {
+    if (Math.abs(x) > half - 6 || Math.abs(z) > half - 6 || waterAt?.(x, z)) return false;
+    const y = heightAt(x, z); if (Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2 > 0.7) return false;
+    for (const b of grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell)) ?? []) if (b.max.y > y + 0.6 && x > b.min.x - 0.4 && x < b.max.x + 0.4 && z > b.min.z - 0.4 && z < b.max.z + 0.4) return false;
+    return true;
+  };
+}
+
 export class Deer {
   /** home {x, z}; ctx { heightAt, walkable(x, z), clues, rand, onEvent(kind, at) } */
   constructor(home, ctx) {
     Object.assign(this, { home, ctx, rand: ctx.rand, state: 'graze', t: 0, wait: 2 + ctx.rand() * 4, prints: [], sinceStep: 0, on: true });
+    this.clock = 0; this.blocked = []; this.pin = null; this.resume = null; this.unsticks = 0;   // #418
     this.o = deerModel();
     this.pos = new THREE.Vector3(home.x, ctx.heightAt(home.x, home.z), home.z);
     this.yaw = ctx.rand() * Math.PI * 2;
@@ -93,7 +115,9 @@ export class Deer {
   stepToward(p, dist, stride) {
     let h = Math.atan2(p.x - this.pos.x, p.z - this.pos.z);
     for (const turn of [0, 0.6, -0.6, 1.3, -1.3, 2.2, -2.2]) {
-      const a = h + turn, nx = this.pos.x + Math.sin(a) * dist, nz = this.pos.z + Math.cos(a) * dist;
+      const a = h + turn;
+      if (this.isBlocked(a)) continue;   // #418 not back into a way that blocked it
+      const nx = this.pos.x + Math.sin(a) * dist, nz = this.pos.z + Math.cos(a) * dist;
       if (!this.ctx.walkable(nx, nz)) continue;
       this.yaw = a; this.pos.x = nx; this.pos.z = nz; this.pos.y = this.ctx.heightAt(nx, nz);
       this.sinceStep += dist;
@@ -101,6 +125,60 @@ export class Deer {
       return dist;
     }
     return 0;
+  }
+
+  /** #418 Is heading a (radians) one that blocked it lately? */
+  isBlocked(a) {
+    if (this.state === 'backoff') return false;   // backing off goes the way it came
+    return this.blocked.some((b) => this.clock - b.t < UNSTICK.forget && angDiff(a, b.h) < UNSTICK.avoid);
+  }
+
+  /** #418 Stuck: remember the blocked way, back off a little, then (pickHeading) a new way. */
+  unstick() {
+    const h = this.target ? Math.atan2(this.target.x - this.pos.x, this.target.z - this.pos.z) : this.yaw;
+    this.blocked = this.blocked.filter((b) => this.clock - b.t < UNSTICK.forget);
+    this.blocked.push({ h, t: this.clock });
+    this.unsticks++;
+    this.resume = { state: this.state === 'backoff' ? this.resume?.state ?? 'walk' : this.state, t: this.t, goal: this.resume?.goal ?? h };
+    if (this.state === 'bound') this.resume.goal = h;
+    const back = h + Math.PI, bx = this.pos.x + Math.sin(back) * UNSTICK.back, bz = this.pos.z + Math.cos(back) * UNSTICK.back;
+    if (this.state !== 'backoff' && this.ctx.walkable(bx, bz)) { this.state = 'backoff'; this.backT = 0; this.target = { x: bx, z: bz }; return; }
+    this.pickHeading();
+  }
+
+  /** #418 A new way on: clear for UNSTICK.probe metres, off every blocked heading, as near its old aim as it can. */
+  pickHeading() {
+    const r = this.resume ?? { state: 'walk', t: 0, goal: this.yaw }, n = 16, off = this.rand() * Math.PI * 2;
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const a = off + (i / n) * Math.PI * 2;
+      if (this.blocked.some((b) => this.clock - b.t < UNSTICK.forget && angDiff(a, b.h) < UNSTICK.avoid)) continue;
+      let clear = 0; for (let d = UNSTICK.probe.step; d <= UNSTICK.probe.far + 1e-6; d += UNSTICK.probe.step) { if (!this.ctx.walkable(this.pos.x + Math.sin(a) * d, this.pos.z + Math.cos(a) * d)) break; clear = d; }
+      if (!clear) continue;
+      // the clearest way, out of the spot it's been stuck in, leaning toward where it meant to go
+      const out = this.pin && Math.hypot(this.pos.x - this.pin.x, this.pos.z - this.pin.z) > 0.1 ? Math.cos(angDiff(a, Math.atan2(this.pos.x - this.pin.x, this.pos.z - this.pin.z))) : 0;
+      const score = clear * 2 + out * 2 - angDiff(a, r.goal);
+      if (score > bestScore) { bestScore = score; best = a; }
+    }
+    if (best == null) { this.blocked = []; best = r.goal + Math.PI; }   // boxed in: forget, and turn round
+    const L = r.state === 'bound' ? WOODS.boundFor[0] * 0.5 : UNSTICK.walkFor[0] + this.rand() * (UNSTICK.walkFor[1] - UNSTICK.walkFor[0]);
+    this.target = { x: this.pos.x + Math.sin(best) * L, z: this.pos.z + Math.cos(best) * L };
+    this.state = r.state; this.t = r.state === 'bound' ? Math.min(r.t, 8) : 0; this.resume = null;
+    this.pin = null;   // a fresh start on the new way: judged stuck again only if it can't get out along it
+  }
+
+  /**
+   * #418 On the move: has it left its little circle lately? The circle and its clock carry on through backing off and
+   * turning, so a deer that keeps bumping about one spot is caught again every `limit` s until it gets clear. Returns
+   * true when it's (still) stuck.
+   */
+  pinned(dt, speed) {
+    const [lo, hi] = UNSTICK.after, limit = Math.min(hi, Math.max(lo, UNSTICK.radius * UNSTICK.slack / speed));
+    if (!this.pin || Math.hypot(this.pos.x - this.pin.x, this.pos.z - this.pin.z) > UNSTICK.radius) { this.pin = { x: this.pos.x, z: this.pos.z, t: 0, due: limit }; return false; }
+    this.pin.t += dt;
+    if (this.pin.t <= this.pin.due) return false;
+    this.pin.due = this.pin.t + limit;
+    return true;
   }
 
   /** An even pair of split-hoof prints (both the same size): the plain sign of a deer. */
@@ -113,23 +191,30 @@ export class Deer {
   }
 
   update(dt, player) {
-    this.t += dt;
+    this.t += dt; this.clock += dt;
     const p = player.position, d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
-    if (this.state !== 'bound' && this.state !== 'alert' && d < hearRange(player)) {
+    if (this.state !== 'bound' && this.state !== 'alert' && !(this.state === 'backoff' && this.resume?.state === 'bound') && d < hearRange(player)) {
       this.state = 'bound'; this.t = 0;
       const away = Math.atan2(this.pos.x - p.x, this.pos.z - p.z) + (this.rand() - 0.5) * 0.8, L = WOODS.boundFor[0] + this.rand() * (WOODS.boundFor[1] - WOODS.boundFor[0]);
       this.target = { x: this.pos.x + Math.sin(away) * L, z: this.pos.z + Math.cos(away) * L };
       this.ctx.onEvent?.('bound', this);
+      this.pin = null; this.resume = null;
     }
-    if (this.state === 'bound') {
+    if (this.state === 'backoff') {   // #418 a step or two back the way it came, then a new heading
+      this.backT += dt; this.pinned(dt, WOODS.walk);   // (its stuck clock keeps running)
+      const moved = this.stepToward(this.target, WOODS.walk * 1.5 * dt, WOODS.stride);
+      if (moved <= 0 || this.backT > UNSTICK.backFor || Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 0.2) this.pickHeading();
+    } else if (this.state === 'bound') {
       const moved = this.stepToward(this.target, WOODS.bound * dt, WOODS.boundStride);
-      if (moved <= 0 || Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 1.5 || this.t > 12) { this.state = 'alert'; this.t = 0; }
+      if (Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 1.5 || this.t > 12) { this.state = 'alert'; this.t = 0; }
+      else if (moved <= 0 || this.pinned(dt, WOODS.bound)) this.unstick();   // #418 blocked by the trunks: back off, new way
     } else if (this.state === 'alert') {   // stands and looks back at you, tail up, then settles
       this.yaw += Math.atan2(Math.sin(Math.atan2(p.x - this.pos.x, p.z - this.pos.z) - this.yaw), Math.cos(Math.atan2(p.x - this.pos.x, p.z - this.pos.z) - this.yaw)) * Math.min(1, dt * 3);
       if (this.t > 6 && d > WOODS.calm) { this.state = 'graze'; this.t = 0; this.home = { x: this.pos.x, z: this.pos.z }; }   // its new home is where it settled
     } else if (this.state === 'walk') {
       const moved = this.stepToward(this.target, WOODS.walk * dt, WOODS.stride);
-      if (moved <= 0 || Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 1) { this.state = 'graze'; this.t = 0; this.wait = 3 + this.rand() * 6; }
+      if (Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 1) { this.state = 'graze'; this.t = 0; this.wait = 3 + this.rand() * 6; }
+      else if (moved <= 0 || this.pinned(dt, WOODS.walk)) this.unstick();   // #418 blocked: back off, new way (was: just stop and graze)
     } else if (this.t > this.wait) { this.state = 'walk'; this.t = 0; this.target = this.pickSpot(); }
     this.sync(dt);
   }
