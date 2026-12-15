@@ -251,16 +251,44 @@ export function cliffBlocks(heightAt = oroHeight) {
     const ends = [a, { x, z }, b];
     const lo = Math.min(...ends.map((p) => heightAt(p.x - nx * O, p.z - nz * O))), hi = Math.max(...ends.map((p) => heightAt(p.x + nx * O, p.z + nz * O)));
     const top = hi, foot = lo - 1.5;
-    const boxes = [0.25, 0.75].map((t) => {
+    // #429 Four thin walls per stretch, each kept only where the face there needs hands (needsHands: steeper than about
+    // 50 degrees and more than a step tall). Where a band eases into its ramp (the gaps, the band ends) the ground is a
+    // walkable slope, so there's no invisible wall and no 'Too high to climb': you walk it. The marked rock steps (#351)
+    // keep theirs: those are the scramble. Each wall's top is the ground behind its own bit of face.
+    const boxes = [0.125, 0.375, 0.625, 0.875].flatMap((t) => {
       const cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t;
-      const hx = Math.abs(Math.cos(ang)) * len / 4 + Math.abs(Math.sin(ang)) * O, hz = Math.abs(Math.sin(ang)) * len / 4 + Math.abs(Math.cos(ang)) * O;
-      return new THREE.Box3(new THREE.Vector3(cx - hx, Math.min(0, foot) - 1, cz - hz), new THREE.Vector3(cx + hx, top, cz + hz));
+      const face = faceProfile(heightAt, cx, cz, nx, nz, O);
+      if (!step && !needsHands(face)) return [];
+      const hx = Math.abs(Math.cos(ang)) * len / 8 + Math.abs(Math.sin(ang)) * O, hz = Math.abs(Math.sin(ang)) * len / 8 + Math.abs(Math.cos(ang)) * O;
+      return [new THREE.Box3(new THREE.Vector3(cx - hx, Math.min(0, foot) - 1, cz - hz), new THREE.Vector3(cx + hx, step ? top : face.hi, cz + hz))];
     });
     for (const bx of boxes) bx.userData = { climb: !!step, cliff: true };
     out.push({ x, z, len, ang, foot, h: top - foot, thick: O * 2, step: !!step, sides: { nx, nz, o: O, lo, hi }, boxes, cliff });
   }
   return out;
 }
+
+/**
+ * #429 Ground that needs hands: a face steeper than `slope` (rise over run; tan 50 deg) more than a step tall, or a run of
+ * steep ground (steeper than `steepRun`, about 39 deg) climbing more than `tall` m in one go. A long hillside is walked.
+ */
+export const HANDS = { slope: Math.tan(50 * Math.PI / 180), rise: 0.45, steepRun: 0.8, tall: 1.2 };
+/** #429 The ground across a band's line at (x, z): its steepest rise over run, its tallest steep run, its low and high ends (±o m). */
+export function faceProfile(heightAt, x, z, nx, nz, o, step = 0.5) {
+  let steepest = 0, lo = Infinity, hi = -Infinity, prev = null, run = 0, tallRun = 0;
+  for (let s = -o - 0.3; s <= o + 0.3 + 1e-6; s += step) {
+    const h = heightAt(x + nx * s, z + nz * s);
+    if (prev != null) {
+      const g = Math.abs(h - prev) / step;
+      steepest = Math.max(steepest, g);
+      run = g > HANDS.steepRun ? run + Math.abs(h - prev) : 0;
+      tallRun = Math.max(tallRun, run);
+    }
+    lo = Math.min(lo, h); hi = Math.max(hi, h); prev = h;
+  }
+  return { steepest, tallRun, lo, hi, rise: hi - lo };
+}
+export const needsHands = (f) => (f.steepest > HANDS.slope && f.rise > HANDS.rise) || f.tallRun > HANDS.tall;
 const BANDS = ORO_CLIFFS.map((c) => ({ c, x0: Math.min(...c.pts.map((p) => p.x)), x1: Math.max(...c.pts.map((p) => p.x)), z0: Math.min(...c.pts.map((p) => p.z)), z1: Math.max(...c.pts.map((p) => p.z)), segs: SEGS.filter((s) => s.cliff === c) }));
 /** Distance to the nearest cliff face (Infinity beyond `r` - a quick bounding-box reject keeps heightAt cheap). */
 function cliffDist(x, z, r = 12) {
