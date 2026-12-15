@@ -252,3 +252,26 @@ export class CinematicLighting {
     }
   }
 }
+
+// #426 Dusk into night, keyed to the trip clock. The light runs on a 0-1 light phase (0 at the trip's start time, 1 at
+// its end), not on clock times, so whatever start and end the gameplay track sets, the trip opens in early dusk (a low
+// warm sun, long shadows) and falls steadily into real night by its last third. phaseU() maps the phase onto the
+// day grade's axis (DaylightCycle keys: 0.7 early dusk, 1 last light, 2 full night).
+export const DUSK_NIGHT = {
+  lastLight: 0.42,   // the sun is gone (the ember band on the horizon) by this phase
+  nightBy: 0.66,     // full night (deep sky, blue-grey haze closing in, the torch needed) from here on
+  dayLead: 120,      // minutes before the trip's start that the gym's afternoon look spots ease back to day
+};
+/** The trip's light phase: 0 at C.startMin, 1 at C.endMin (clamped). Pure. */
+export function lightPhase(mins, C) {
+  return Math.max(0, Math.min(1, (mins - C.startMin) / Math.max(1, C.endMin - C.startMin)));
+}
+/** The grade axis u for a time of day on a trip clock C: 0.7 at the start, 1 at last light, 2 from nightBy on. Before
+ *  the trip (look spots held at an afternoon time) u eases back down to 0, the day grade. Pure. */
+export function phaseU(mins, C) {
+  const D = DUSK_NIGHT;
+  if (mins < C.startMin) return 0.7 * Math.max(0, 1 - (C.startMin - mins) / D.dayLead);
+  const p = lightPhase(mins, C);
+  if (p < D.lastLight) return 0.7 + 0.3 * p / D.lastLight;
+  return 1 + Math.min(1, (p - D.lastLight) / (D.nightBy - D.lastLight));
+}

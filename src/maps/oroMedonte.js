@@ -1,3 +1,4 @@
+import { phaseU } from './cinematicLighting.js';   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
@@ -1485,25 +1486,19 @@ export function duskGrade() {
 // then night (the bible's ultramarine). Nothing is flat grey: the fog follows the sky's colour at every stop.
 // #415 (after #421 moved the trip to 5:30-9:40 PM) the grade is keyed to the clock itself: u = 0 at 3:30 PM (the look
 // spots' day), 0.7 at 6:00 PM, 1 at 7:40 PM (last light), 2 at 8:25 PM (full night). Pure.
-export function eveningU(mins) {
-  const a = 15 * 60 + 30, g = 18 * 60, l = 19 * 60 + 40;
-  if (mins < g) return 0.7 * Math.max(0, (mins - a) / (g - a));
-  if (mins < l) return 0.7 + 0.3 * (mins - g) / (l - g);
-  return 1 + Math.min(1.5, (mins - l) / 45);
-}
-const clockU = (h, m) => eveningU(h * 60 + m);
+export function eveningU(mins) { return phaseU(mins, ORO.dusk); }   // #426 keyed to the trip's light phase
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();
   return [
     [0, day],
-    [clockU(16, 45), { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
-    // 6:00 PM golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
-    [clockU(18, 0), { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
+    [0.35, { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
+    // #426 the trip's start (early dusk): sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
+    [0.7, { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
       ambientSky: 0x9a88b8, ambientGround: 0x6a4a70, ambientIntensity: 3.2,
       fogColor: 0xd0a080, fogDensity: 0.0105, skyHorizon: 0xf0c080, skyZenith: 0x5a78c0, moonGlow: 0xffb050, skyBand: 0x302010, skyReflect: 0.3 }],
-    // 7:00 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
-    [clockU(19, 0), { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
+    // sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
+    [0.86, { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
       ambientSky: 0x6a5ab0, ambientGround: 0x3a2a60, ambientIntensity: 2.3,
       fogColor: 0xa07088, fogDensity: 0.014, skyHorizon: 0xe8906a, skyZenith: 0x2f3c92, moonGlow: 0xf08848, skyBand: 0x603020, skyReflect: 0.5 }],
     // 7:40 PM last light: the sun under the ridge (a faint red kiss on the high ground), the sky's ember band and pink,
@@ -1511,15 +1506,21 @@ export function eveningKeys() {
     [1, { moonColor: 0xe06048, moonIntensity: 0.9, moonDir: [-0.86, 0.06, -0.48],
       ambientSky: 0x4a3c98, ambientGround: 0x1c1c50, ambientIntensity: 1.5,
       fogColor: 0x3c3270, fogDensity: 0.019, skyHorizon: 0xc06a88, skyZenith: 0x16206a, moonGlow: 0xe07050, skyBand: 0x5a2418, skyReflect: 0.7 }],
-    [2, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.3 }],
+    // #426 the blue hour: the ember gone, the sky deep blue, the haze closing in blue-grey, the ambient well down
+    [1.5, { moonColor: 0x6a70c0, moonIntensity: 0.55, moonDir: [-0.5, 0.42, -0.75],
+      ambientSky: 0x2a2a78, ambientGround: 0x141a40, ambientIntensity: 0.85,
+      fogColor: 0x1e2850, fogDensity: 0.026, skyHorizon: 0x24398a, skyZenith: 0x0e1748, moonGlow: 0x2a4aa0, skyBand: 0x140c18, skyReflect: 0.45 }],
+    [2, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.25 }],
   ];
 }
 /** Night, in bible hex (the sky dome shows these exactly). */
 export function nightGrade() {
+  // #426 real night: a weak cool moon low enough that trunks still silhouette, the ambient down until the torch matters,
+  // the sky near the night floor and a blue-grey haze closing in
   return {
-    moonColor: 0x5a5ab0, moonIntensity: 1.1, moonDir: [-0.4, 0.55, -0.8],
-    ambientSky: 0x2a1a6a, ambientGround: 0x141a40, ambientIntensity: 1.1,
-    fogColor: 0x141a40, fogDensity: 0.022, skyHorizon: 0x1f3590, skyZenith: 0x0d1a4a, moonGlow: 0x2a4aa0,
+    moonColor: 0x5a5ab0, moonIntensity: 0.6, moonDir: [-0.4, 0.45, -0.8],
+    ambientSky: 0x2a1a6a, ambientGround: 0x0c0b1e, ambientIntensity: 0.42,
+    fogColor: 0x161c3a, fogDensity: 0.032, skyHorizon: 0x182a70, skyZenith: 0x0c0d26, moonGlow: 0x22388a,
   };
 }
 

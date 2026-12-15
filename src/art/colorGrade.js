@@ -14,7 +14,8 @@ vec3 CustomToneMapping( vec3 c ) {
   if ( w < 0.0 ) {                                          // night: nothing sinks below the #141a40 shadow floor
     const vec3 nightC = vec3( 0.0070, 0.0103, 0.0513 );     // #141a40 (linear); brighter pixels (the sky) untouched
     float ln = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-    float keep0 = smoothstep( 0.0, 0.0008, ln );            // pure black stays black: additive layers add nothing
+    float keep0 = smoothstep( 0.0, 0.00002, ln );           // only true black stays black (additive layers add nothing);
+                                                            // #426 the deeper night's darkest lit pixels still get the floor
     return c + nightC * 0.55 * ( 1.0 - smoothstep( 0.0, 0.02, ln ) ) * keep0 * -w;   // a lift, so detail in the dark keeps its steps
   }
   if ( w == 0.0 ) return c;
