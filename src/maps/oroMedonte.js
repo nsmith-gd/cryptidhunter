@@ -5,6 +5,7 @@ import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './oroRocks.js';
 import { roundGraniteGeometry } from '../art/oroRockKit.js';   // #391
 import { buildTrailSigns } from './trailSigns.js';
+import { buildTrailMarks } from './oroTrailMarks.js';   // #424
 import { makeFloorAt } from '../clues/markerFloor.js';   // #418
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
@@ -144,7 +145,7 @@ function bankHeight(x, z) {
 /** #347 Ground steeper than this is bare rock (painted grey, and it takes no prints). */
 export const ORO_ROCK_SLOPE = 0.45;
 /** #362 The worn tread: the ground is trail dirt out to here (then edging stones and a verge, drawn only). */
-export const ORO_TREAD = 0.25;   // #379 the bare tread runs this far past the trail's half width (was a flat 2.2 m band)
+export const ORO_TREAD = 0.45;   // #379 the bare tread runs this far past the trail's half width (was a flat 2.2 m band); #424 0.25 -> 0.45, a tread you can follow
 const onBank = (x, z) => Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 2 && z < ORO_BANK.foot + 2 && z > ORO_BANK.back - 2;
 // #350 The lake overlook: open rocks just north of the shore fork, looking east-south-east over the lake; marshy pools
 // and reeds at the shore below it.
@@ -423,6 +424,13 @@ ORO_TRAILS.push(
 ORO_GAME_PATHS.forEach((p, i) => { p.keys = p.pts; p.pts = wander(p.pts, { seed: 3795 + i, amp: 5, step: 2, heightAt: oroHeight, ok: routeOk, switchback: 0.14 }); });
 export const ORO_GAME = new GamePaths(ORO_GAME_PATHS);
 const TRAIL_IDX = ORO_TRAILS.map((t) => new PolyIndex(t, 12));
+/** #424 Metres outside the worn tread's edge (negative on the tread), the trail it belongs to and the arc length
+ *  there: the one rule the ground, the flora and the trail marks all share. */
+export function oroTreadEdge(x, z) {
+  let e = Infinity, ti = -1, s = 0;
+  TRAIL_IDX.forEach((ix, i) => { const q = ix.nearest(x, z, 1); if (q.d < 12) { const d = q.d - (trailHalfWidth(i, q.s) + ORO_TREAD); if (d < e) { e = d; ti = i; s = q.s; } } });
+  return { e, ti, s };
+}
 
 export function buildOroMedonteMap(scene) {
   const H = ORO.half;
@@ -535,9 +543,7 @@ export function buildOroMedonteMap(scene) {
     // #386 the lake bed by depth: sand in the shallows, gravel from 0.9 m, soft dark silt past 2.4 m
     const bedD = atLake && lakeSD(x, z) < 0 ? WX.lakeLevel - y : -1, bed = bedD > 0 && mouthFan(x, z) > 0.15 ? 'gravel' : bedD > 2.4 ? 'silt' : bedD > 0.9 ? 'gravel' : null;   // #385 the creek's gravel fan
     // #362 metres outside the tread's edge (the edging and verge); #379 the tread is the trail's own varying width
-    let te = Infinity;
-    let tdir = null;
-    TRAIL_IDX.forEach((ix, ti) => { const q = ix.nearest(x, z, 1); if (q.d < 12) { const e = q.d - (trailHalfWidth(ti, q.s) + ORO_TREAD); if (e < te) { te = e; tdir = pointAtArc(TRAILS[ti], q.s); } } });
+    const tq = oroTreadEdge(x, z), te = tq.e, tdir = tq.ti >= 0 ? pointAtArc(TRAILS[tq.ti], tq.s) : null;
     const tread = te < 0;
     trailD[i] = Math.max(-3, Math.min(4, te));
     if (tdir) trailDir.set([tdir.dx, tdir.dz], i * 2);   // #383 which way the trail runs here: roots lie across it
@@ -664,10 +670,11 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     const [h0, h1] = GROWN[sp], h = rnd2(h0, h1);
     const key = `${sp}:${Math.floor(rng2() * 3)}`, s = h / TREE_H[key];
     const v = rnd2(0.82, 1.04), warm = rnd2(-0.04, 0.08);
-    kit.add(key, x, y, z, rng2() * 6.28, [s * rnd2(0.88, 1.12), s, s * rnd2(0.88, 1.12)], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
+    const sx = s * rnd2(0.88, 1.12), sz = s * rnd2(0.88, 1.12);
+    kit.add(key, x, y, z, rng2() * 6.28, [sx, s, sz], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
       new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
     zoneCount[zone]++;
-    standing.push({ x, z, sp, h });   // #384 for the needle carpets and root mats
+    standing.push({ x, z, sp, h, key, s: Math.max(sx, sz) });   // #384 for the needle carpets and root mats; #424 the blazes
     crownR = (CROWN_COLLIDER[sp] ?? 0) * s;   // #381 a low crown (cedar) gets a collider round it
     return h;
   };
@@ -1047,6 +1054,15 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   function layFlora() {
     const fl = new OroFlora(364), fr = mulberry32(364), u = (a, b) => a + fr() * (b - a);
     const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z);   // #413 not in a camp
+    // #424 Open ground: the trail is a beaten line through the grass. Bare tread, then a strip of short trampled grass out
+    // to 1.3 m past it, then the field standing tall. (The woods keep their wider clearance: shrubs off the trail.)
+    const offTread = (x, z) => nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z);
+    const beaten = (x, z, rr, put) => {   // true: this spot is the trail's (left bare, or short grass laid here)
+      const e = oroTreadEdge(x, z).e;
+      if (e < 0.1) return true;
+      if (e < 1.3) { if (rr() < 0.3 + e * 0.35) put(rr() < 0.7 ? 'grass:0' : 'grass:1', x, z, 0.32 + e * 0.18); return true; }
+      return false;
+    };
     const at = (key, x, z, s = u(0.8, 1.2)) => fl.add(key, x, heightAt(x, z), z, fr() * 6.283, s);
     const drifts = [];
     for (const [key, n, r] of [['goldenrod:0', 4, 6], ['aster:0', 3, 4.5], ['susan:0', 4, 4], ['milkweed:0', 2, 3.5], ['lace:0', 3, 5]]) {
@@ -1055,7 +1071,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     // The field: a jittered 0.75 m grid out to 25 m, thinning to the tree line past 21 m.
     for (let gx = -26; gx <= 26; gx += 0.75) for (let gz = -26; gz <= 26; gz += 0.75) {
       const x = M.x + gx + u(-0.35, 0.35), z = M.z + gz + u(-0.35, 0.35), d = Math.hypot(x - M.x, z - M.z);
-      if (d > 25 || (d > 21 && fr() < (d - 21) / 4) || tread(x, z)) continue;
+      if (d > 25 || (d > 21 && fr() < (d - 21) / 4) || offTread(x, z) || beaten(x, z, fr, at)) continue;
       if (ORO_GAME.near(x, z, 2.5)) { if (fr() < 0.5) at(fr() < 0.3 ? 'susan:0' : `grass:${fr() < 0.5 ? 0 : 1}`, x, z, u(0.5, 0.65)); continue; }   // the game path: low cover
       const [k, sc] = meadowPlant(x, z, drifts, fr()); at(k, x, z, sc);
     }
@@ -1106,7 +1122,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
         const R = c.r + 2, step = c.wet ? 0.8 : 0.75;
         for (let gx = -R; gx <= R; gx += step) for (let gz = -R; gz <= R; gz += step) {
           const x = c.x + gx + v(-0.35, 0.35), z = c.z + gz + v(-0.35, 0.35), d = Math.hypot(x - c.x, z - c.z), q = r3();
-          if (d > R || (d > c.r - 1 && q < (d - c.r + 1) / 3) || tread(x, z) || lakeSD(x, z) < 0.4) continue;
+          if (d > R || (d > c.r - 1 && q < (d - c.r + 1) / 3) || offTread(x, z) || lakeSD(x, z) < 0.4 || beaten(x, z, r3, put)) continue;
           if (ORO_GAME.near(x, z, 2.5)) { if (q < 0.5) put(q < 0.15 ? 'susan:0' : `grass:${q < 0.33 ? 0 : 1}`, x, z, v(0.5, 0.65)), n++; continue; }
           if (c.wet && r3() < 0.75 - lakeSD(x, z) * 0.04) { put('sedge:0', x, z, v(0.8, 1.3)); n++; continue; }   // the wet edge: sedge thickest by the water
           const [k, sc] = meadowPlant(x, z, cd, r3()); put(k, x, z, sc); n++;
@@ -1346,6 +1362,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const places = Object.entries(ORO_PLACES).map(([id, name]) => ({ id, name, ...L[id] }));
   const signs = buildTrailSigns(scene, colliders, { trails: TRAILS, places: places.filter((p) => ['car', 'lowerCamp', 'upperCamp', 'shore'].includes(p.id)), home: 'car', heightAt,
     ends: true, avoid: campFires });   // #413 a sign where the trail comes into each camp, clear of the fire
+  // #424 painted blazes on the trunks along the trails, a marker post at the fork
+  const trailMarks = buildTrailMarks(scene, { trails: TRAILS, trees: standing, heightAt, rand: mulberry32(424), edge: (x, z) => oroTreadEdge(x, z).e });
+  colliders.push(...trailMarks.colliders);
 
   const lk = ORO.lake;
   // #358 Water by depth: wading up to WATER.swim, swimming deeper. The marsh pools stay ankle-deep shallows.
@@ -1450,7 +1469,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
     deerHomes: ORO_DEER,   // #410
     yardLight, windthrows, wildlife, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
-    places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
+    places, trails: TRAILS, trailMarks,   // #424
+    cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, waterNear: oroWaterNear, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
     markerFloorAt,   // #418
