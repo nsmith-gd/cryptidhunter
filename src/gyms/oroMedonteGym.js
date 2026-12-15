@@ -643,6 +643,8 @@ const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round
 export function gougerState(g) {
   if (!g) return '-';
   if (g.state === 'flee') return 'flee';
+  // #434 the danger ladder's stages (alert, display, attack) show only in the F4 AI debug
+  if (g.ladder && ['alert', 'display', 'charge'].includes(g.state)) return G.aiDebug?.visible ? `${g.state} (danger ${g.ladder.stage})` : 'reacting to you (F4 shows how)';
   if (g.state === 'display') return 'huff + stamp (personal space)';   // #345
   if (g.state === 'bluff') return g.bluffPhase === 'rear' ? 'BLUFF: rearing up' : 'BLUFF: charging';   // #422
   if (g.state === 'stalk') return g.perception?.observed ? 'watched-freeze' : 'stalk (shadowing)';
@@ -667,14 +669,14 @@ const approach = { closest: Infinity, hiddenAt: null, last: null };
 function gougerAhead(d = 15) {
   if (!gouger) return;
   const x = player.position.x - Math.sin(player.yaw) * d, z = player.position.z - Math.cos(player.yaw) * d, s = gouger.agent.grid.sample?.(x, z, 6) ?? { x, z };
-  gouger.brain?.reset?.(); G.gymGouger.at(s.x, s.z); gouger.lastBluff = -1e9; gouger.rear = 0;
+  gouger.brain?.reset?.(); G.gymGouger.at(s.x, s.z); gouger.lastBluff = -1e9; gouger.rear = 0; gouger.selfMove = false;
   Object.assign(approach, { closest: Infinity, hiddenAt: null, last: null });
 }
 G.gougerAhead = gougerAhead; G.approach = approach;
 setInterval(() => {
   if (!gouger || approach.last) return;
   const d = Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z);
-  if (['flee', 'display', 'bluff'].includes(gouger.state) || gouger.perception?.detected) {
+  if (['flee', 'display', 'bluff', 'charge'].includes(gouger.state) || (!gouger.ladder && gouger.perception?.detected)) {   // #434 on the ladder, detected isn't a bolt
     if (approach.closest < Infinity) approach.last = { closest: approach.closest, hidden: !!approach.hiddenAt, how: gouger.state };
     return;
   }
@@ -719,7 +721,7 @@ function readouts() {
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
-    ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'display' ? 'huffed' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · bluffs ${gouger?.bluffs ?? 0}`],
+    ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
   ];
   ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated|ILL/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');

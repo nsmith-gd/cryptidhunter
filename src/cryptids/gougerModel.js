@@ -533,11 +533,11 @@ function createAnimator(body, bones, stance = null) {
       aFore = fold(fore, foreAt, crouchD); aHind = fold(hind, hindAt, crouchD);
     }
     const G = s.gait, hob = stance ? G.hobble : 0, hill = stance ? G.hill : 0;
-    const charging = state === 'aggress';
+    const charging = state === 'aggress' || state === 'charge';   // #434 the ladder's attack
     const moving = speed > 0.12, run = speed > 3.2;
     move += ((moving ? 1 : 0) - move) * Math.min(1, dt * 6);
     const grazing = (state === 'feed' || state === 'roam' || state === 'return') && !moving;
-    const listening = state === 'observe' || state === 'stalk' || state === 'investigate';
+    const listening = state === 'observe' || state === 'stalk' || state === 'investigate' || state === 'alert';   // #434 alert: head up
     graze += ((grazing ? 1 : 0) - graze) * Math.min(1, dt * 2.5);
     alert += ((listening || state === 'display' || state === 'flee' ? 1 : 0) - alert) * Math.min(1, dt * 5);
     st = state === 'display' ? st + dt : 0;

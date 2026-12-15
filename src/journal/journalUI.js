@@ -100,7 +100,9 @@ export class JournalUI {
       <div class="verdict">${verdict}</div>
       ${this.dossier ? `<div class="dossier" style="margin:-4px 0 12px;padding:6px 10px;border:1px solid #8a7048;background:#efe3c4">${this.dossier()}</div>` : ''}
       ${items ? `<ol reversed>${items}</ol>` : '<p class="empty">No clues logged.</p>'}
+      ${this.album ? '<div id="j-album"></div>' : ''}
       <p class="foot">Age = time since the cryptid left it. Fresh clues mean it's close. [J] close</p>`;
+    if (this.album) this.panel.querySelector('#j-album')?.append(this.album());   // #434 this trip's photos and their grades
   }
 }
 

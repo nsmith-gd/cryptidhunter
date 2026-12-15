@@ -1,5 +1,7 @@
 import { cullOroKits } from './render/instanceCull.js';   // #420
 import { tileOroStatics } from './render/tileMesh.js';   // #433
+import { GougerHit } from './hunt/gougerHit.js';   // #434
+import { gougerPhotoGrade } from './cryptids/dangerLadder.js';   // #434
 import { warmShaders } from './render/warmShaders.js';   // #433
 import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
@@ -522,6 +524,7 @@ if (escalation) { mothman.level = escalation; chupacabra.level = escalation; }
 // What cryptids do that the player should feel: captions, sound and fear.
 const cryptidEvents = [];   // recent events, for the debug hook / checks
 const displayAudio = new DisplayAudio();
+let gougerHit = null;   // #434 (made once the hands exist, below)
 function cryptidEvent(type, e) {
   cryptidEvents.push({ type, name: e.name, distance: e.distance, why: e.why, bluff: e.bluff, t: performance.now() });
   if (cryptidEvents.length > 50) cryptidEvents.shift();
@@ -572,12 +575,31 @@ function cryptidEvent(type, e) {
         : `It pulls up a stride short and veers off downhill. You stagger back a step, heart pounding.`);
     }
   }
-  // #345 You stepped inside its personal space: side-on, a huff and a stamp, then gone along the slope. Not an attack.
+  // #345 You stepped inside its personal space: side-on, a huff and a stamp. #434 the ladder's warning display: it rears
+  // on its long downhill legs and huffs and stamps for a few seconds (a stamp each beat).
   if (type === 'huff') {
     const dx = e.cryptid.agent.x - player.position.x, dz = e.cryptid.agent.z - player.position.z, d = Math.hypot(dx, dz) || 1;
-    displayAudio.play({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d });
-    photo?.toast(`${e.name} swings side-on, ${Math.round(d)} m away: a sharp huff, a stamp. You're too close.`);
+    const pan = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d;
+    if (e.stamp) { displayAudio.stamp({ pan, distance: d }); captions.say('a hoof stamps, a hard huff', { x: e.x, z: e.z }, 1.2); }
+    else {
+      displayAudio.play({ pan, distance: d }); fear.scare(8, 'warning display');
+      photo?.toast(e.cryptid.ladder ? `${e.name} swings side-on, ${Math.round(d)} m away, and rears up on its long downhill legs: huffing, stamping. A warning.`
+        : `${e.name} swings side-on, ${Math.round(d)} m away: a sharp huff, a stamp. You're too close.`);
+    }
   }
+  // #434 The ladder's alert: it freezes, head up, and you hear its ears flick. Its attack: it charges along the slope.
+  if (type === 'ear-flick' && e.distance < 30) {
+    const dx = e.x - player.position.x, dz = e.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    displayAudio.flick({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d });
+    captions.say('a soft flick-flick: ears turning your way', { x: e.x, z: e.z }, 1.4);
+  }
+  if (type === 'gouger-charge') {
+    const dx = e.cryptid.agent.x - player.position.x, dz = e.cryptid.agent.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    displayAudio.play({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: 1 }); fear.scare(25, 'it charged');
+    captions.say('hooves drumming straight at you', { x: e.x, z: e.z }, 2);
+  }
+  if (type === 'gouger-hit') { fear.scare(45, 'it hit you'); gougerHit?.hit(e); }
+  if (type === 'gouger-miss') photo?.toast(`${e.name} thunders past a stride wide and is gone downhill.`);
 }
 const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPlayerPosition: () => player.position,
   gamePaths: map.gamePaths ?? null,   // #352
@@ -652,6 +674,8 @@ journalUI.dossier = () => {
     (next ? `<br><i>Next: ${MILESTONE_NAMES[next]} needs ${need}. Tonight's notes count once you get back to the van and drive out.</i>` : '');
 };
 hunt.journal = journal;
+// #434 This trip's photos (and their grades, with the reasons) at the back of the journal, mid-hunt.
+journalUI.album = () => { const a = renderAlbum(photo.log, { filmTotal: photo.filmTotal, target: huntTarget }); a.querySelector('h3').style.color = '#3a2a18'; return a; };
 
 // Dread (#114): the slow build under fear. Time out alone, distance from the van, the dark, every
 // fresh sign and a share of every scare push it up; only a lit safe place eases it a little. It
@@ -787,6 +811,12 @@ fieldMap.notify = (m) => photo.toast(m);
     if (shot) evidence.photographed(shot, photo);
     // #130: the Gouger caught walking across a slope is distinctive-locomotion evidence.
     const go = shot?.subject === 'Sidehill Gouger' ? cryptids.cryptids.find((c) => c.profile.id === 'gouger') : null;
+    // #434 The Gouger photo grade: closer is better, shaking hands (exhausted, or sprinting just now) cost it, and its
+    // warning display is the top pose. The grade and the reasons go on the record (the album shows them).
+    if (go && shot.evidence?.quality) {
+      const q = shot.evidence.quality, g = gougerPhotoGrade({ distance: shot.distance, sprinting: !!gougerHit?.shaky, exhausted: !!(exhaustion?.spent || player.exhausted), stage: go.ladder?.stage ?? 0 });
+      q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;
+    }
     if (go?.slopeHere) { const s = go.slopeHere(), speed = go.agent.currentSpeed ?? 0; if (s.slope > 0.15 && speed > 0.3) evidence.addGait(go, { slope: s.slope, speed }); }
     return shot;
   };
@@ -1051,6 +1081,11 @@ if (loadout.hands) {
   photo.onStowed = () => loadout.flash('Camera put away: press 1 to take it out');
   flashlight.onStowed = () => loadout.flash('Flashlight put away: press 2 to take it out');
 }
+// #434 The Gouger's attack: thrown downslope, hurt, ankle sprained, camera knocked out of your hand (E picks it up).
+gougerHit = new GougerHit({ player, hands: loadout.hands, health: survival.health, scene, notify: (m) => photo.toast(m),
+  floorAt: (x, z) => (player.floorAt ? player.floorAt(x, z) : groundAt(x, z)) });
+{ const before = player.motionOverride; player.motionOverride = (dt) => gougerHit.override(dt) || !!before?.(dt); }
+addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && gougerHit.pickUp()) e.stopImmediatePropagation(); }, true);
 
 // A cryptid's contact is an injury event (S08); the hunt ends when health reaches 0.
 const huntFailure = new HuntFailure({
@@ -1243,6 +1278,7 @@ function simulateOnce(dt, extra = false) {
   updateInterference(dt);
   survival.update(dt);
   exhaustion.update(dt);   // #396
+  gougerHit?.update(dt);   // #434
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
@@ -1431,7 +1467,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { kitCull, oroTiles, shaderWarm, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
