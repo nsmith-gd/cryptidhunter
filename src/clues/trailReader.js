@@ -3,12 +3,17 @@ import { DEER_READ } from '../wildlife/woodsLife.js';   // #410
 
 const LOOKAHEAD = 15; // metres along the cryptid's route the hint points toward
 
-const CSS = `
-#trail-compass { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); padding: 3px 12px;
-  background: #000a; color: #e8e4d8; font: 13px monospace; letter-spacing: 2px; pointer-events: none; }
-#trail-hint { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 70vw;
-  padding: 8px 14px; background: #0c0e12d0; color: #e8e4d8; border-left: 3px solid #ffd88a;
-  font: 14px/1.4 monospace; pointer-events: none; opacity: 0; transition: opacity .3s; }
+// #418 Readable against bright ground (sunlit grass, snow-pale rock): larger, near-white text on a dark, mostly opaque
+// panel with a soft shadow, never thin text straight on the scene.
+export const HINT_STYLE = { fontPx: 18, panel: 'rgba(8, 9, 12, 0.84)', ink: '#fff6e2' };
+export const CSS = `
+#trail-compass { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); padding: 4px 14px;
+  background: rgba(8, 9, 12, 0.8); color: #fff6e2; font: 15px monospace; letter-spacing: 2px; pointer-events: none;
+  border-radius: 3px; text-shadow: 0 1px 2px #000; }
+#trail-hint { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: min(72vw, 760px);
+  padding: 10px 16px; background: ${HINT_STYLE.panel}; color: ${HINT_STYLE.ink}; border-left: 4px solid #ffd88a;
+  border-radius: 3px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55); text-shadow: 0 1px 2px #000;
+  font: ${HINT_STYLE.fontPx}px/1.45 monospace; pointer-events: none; opacity: 0; transition: opacity .3s; }
 #trail-hint.visible { opacity: 1; }`;
 
 /**
