@@ -1,3 +1,4 @@
+import { phaseU } from './cinematicLighting.js';   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
@@ -21,7 +22,7 @@ import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { ORO_TOWER, ORO_CABIN, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
+import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater, setLakeSky } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
@@ -127,7 +128,7 @@ const TRAIL_KEYS = [L.car, { x: -28, z: 256 }, { x: -60, z: 208 }, { x: -104, z:
   { x: -88, z: 128 }, { x: -66, z: 100 }, { x: -45, z: 77 }, { x: -34, z: 40 }, L.forkJunction,
   { x: 8, z: -50 }, { x: 40, z: -110 }, { x: 62, z: -170 }, L.upperCamp,
   // #431 and on up the ridge to the fire tower's ladder (appended: the legs before it wander exactly as they did)
-  { x: 46, z: -224 }, { x: ORO_TOWER.x + 1.5, z: ORO_TOWER.z + 9 }];
+  { x: 46, z: -224 }, { x: ORO_TOWER.x + 10, z: ORO_TOWER.z + 3 }];   // by the stair's gate, the ladder round the corner
 const FORK_KEYS = [L.forkJunction, { x: 40, z: 6 }, { x: 100, z: 16 }, { x: 150, z: 18 }, L.shore];
 // #379 The waypoints above stay fixed (stops, the fork, the cliff gap); the trails themselves wander between them,
 // laid below once the ground is known (wander.js): filled in place, so everything holding ORO_TRAILS sees them.
@@ -254,16 +255,44 @@ export function cliffBlocks(heightAt = oroHeight) {
     const ends = [a, { x, z }, b];
     const lo = Math.min(...ends.map((p) => heightAt(p.x - nx * O, p.z - nz * O))), hi = Math.max(...ends.map((p) => heightAt(p.x + nx * O, p.z + nz * O)));
     const top = hi, foot = lo - 1.5;
-    const boxes = [0.25, 0.75].map((t) => {
+    // #429 Four thin walls per stretch, each kept only where the face there needs hands (needsHands: steeper than about
+    // 50 degrees and more than a step tall). Where a band eases into its ramp (the gaps, the band ends) the ground is a
+    // walkable slope, so there's no invisible wall and no 'Too high to climb': you walk it. The marked rock steps (#351)
+    // keep theirs: those are the scramble. Each wall's top is the ground behind its own bit of face.
+    const boxes = [0.125, 0.375, 0.625, 0.875].flatMap((t) => {
       const cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t;
-      const hx = Math.abs(Math.cos(ang)) * len / 4 + Math.abs(Math.sin(ang)) * O, hz = Math.abs(Math.sin(ang)) * len / 4 + Math.abs(Math.cos(ang)) * O;
-      return new THREE.Box3(new THREE.Vector3(cx - hx, Math.min(0, foot) - 1, cz - hz), new THREE.Vector3(cx + hx, top, cz + hz));
+      const face = faceProfile(heightAt, cx, cz, nx, nz, O);
+      if (!step && !needsHands(face)) return [];
+      const hx = Math.abs(Math.cos(ang)) * len / 8 + Math.abs(Math.sin(ang)) * O, hz = Math.abs(Math.sin(ang)) * len / 8 + Math.abs(Math.cos(ang)) * O;
+      return [new THREE.Box3(new THREE.Vector3(cx - hx, Math.min(0, foot) - 1, cz - hz), new THREE.Vector3(cx + hx, step ? top : face.hi, cz + hz))];
     });
     for (const bx of boxes) bx.userData = { climb: !!step, cliff: true };
     out.push({ x, z, len, ang, foot, h: top - foot, thick: O * 2, step: !!step, sides: { nx, nz, o: O, lo, hi }, boxes, cliff });
   }
   return out;
 }
+
+/**
+ * #429 Ground that needs hands: a face steeper than `slope` (rise over run; tan 50 deg) more than a step tall, or a run of
+ * steep ground (steeper than `steepRun`, about 39 deg) climbing more than `tall` m in one go. A long hillside is walked.
+ */
+export const HANDS = { slope: Math.tan(50 * Math.PI / 180), rise: 0.45, steepRun: 0.8, tall: 1.2 };
+/** #429 The ground across a band's line at (x, z): its steepest rise over run, its tallest steep run, its low and high ends (±o m). */
+export function faceProfile(heightAt, x, z, nx, nz, o, step = 0.5) {
+  let steepest = 0, lo = Infinity, hi = -Infinity, prev = null, run = 0, tallRun = 0;
+  for (let s = -o - 0.3; s <= o + 0.3 + 1e-6; s += step) {
+    const h = heightAt(x + nx * s, z + nz * s);
+    if (prev != null) {
+      const g = Math.abs(h - prev) / step;
+      steepest = Math.max(steepest, g);
+      run = g > HANDS.steepRun ? run + Math.abs(h - prev) : 0;
+      tallRun = Math.max(tallRun, run);
+    }
+    lo = Math.min(lo, h); hi = Math.max(hi, h); prev = h;
+  }
+  return { steepest, tallRun, lo, hi, rise: hi - lo };
+}
+export const needsHands = (f) => (f.steepest > HANDS.slope && f.rise > HANDS.rise) || f.tallRun > HANDS.tall;
 const BANDS = ORO_CLIFFS.map((c) => ({ c, x0: Math.min(...c.pts.map((p) => p.x)), x1: Math.max(...c.pts.map((p) => p.x)), z0: Math.min(...c.pts.map((p) => p.z)), z1: Math.max(...c.pts.map((p) => p.z)), segs: SEGS.filter((s) => s.cliff === c) }));
 /** Distance to the nearest cliff face (Infinity beyond `r` - a quick bounding-box reject keeps heightAt cheap). */
 function cliffDist(x, z, r = 12) {
@@ -312,7 +341,8 @@ export const ORO_CAMPS = {
   upper: campLayout(L.upperCamp, { x: 62, z: -170 }, null, -1),
 };
 const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5],
-  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }]];   // #413 the tent pads, level with their camp
+  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }],   // #413 the tent pads, level with their camp
+  [ORO_TOWER, TOWER_BASE.bench]];   // #423 the lookout's bench, cut level into the crest under its legs and stair
 
 /** Raw hills: two east-west ridges, a valley, random knolls, sloping down to the lake in the east. */
 function rawHeight(x, z) {
@@ -613,7 +643,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
     || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
-    || inHydroCut(x, z) || inSightLane(x, z);   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || inHydroCut(x, z) || inSightLane(x, z)   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || Math.hypot(x - ORO_TOWER.x, z - ORO_TOWER.z) < 14;   // #423 the lookout's site is cleared round its bench
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
@@ -1486,30 +1517,33 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     return slope > ORO_ROCK_SLOPE || (onBank(x, z) && slope > 0.3) || nearCliff(x, z, 4) ? 'rock' : 'soil';
   };
 
-  // #431 The fire tower, seated in the ground, with colliders you can walk under, round and on top of, and its ladder.
+  // #431 The fire tower on #423's levelled bench and footings, with colliders you can walk under, round and on top of
+  // (the closed outside stair and its gate stay a wall), and its ladder.
   function buildTowerAt(T) {
-    const y0 = heightAt(T.x, T.z) - 0.3, half = T.base / 2;
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-    const feet = corners.map(([sx, sz]) => heightAt(T.x + sx * half, T.z + sz * half) - y0);
-    const lz = T.z + half + 0.35, ladderFoot = heightAt(T.x, lz) - y0;
-    const t = buildRadioTower({ feet, ladderFoot });
+    const y0 = heightAt(T.x, T.z) - 0.3, lx = T.x + T.base / 2 + 0.35;
+    const t = buildRadioTower({ ladderFoot: heightAt(lx, T.z) - y0 });
     t.world = new THREE.Vector3(T.x, y0, T.z);
     t.group.position.copy(t.world); scene.add(t.group);
-    const box = (x0, ya, z0, x1, yb, z1) => colliders.push(new THREE.Box3(new THREE.Vector3(T.x + x0, y0 + ya, T.z + z0), new THREE.Vector3(T.x + x1, y0 + yb, T.z + z1)));
-    corners.forEach(([sx, sz], i) => {   // the footings (a step high) and the lower legs
-      const f = t.legAt(i, feet[i]);
-      box(f.x - 0.6, feet[i] - 1.2, f.z - 0.6, f.x + 0.6, feet[i] + 0.38, f.z + 0.6);
-      const a = t.legAt(i, feet[i] + 0.38), b = t.legAt(i, 6);
-      box(Math.min(a.x, b.x) - 0.25, feet[i], Math.min(a.z, b.z) - 0.25, Math.max(a.x, b.x) + 0.25, 6, Math.max(a.z, b.z) + 0.25);
-    });
-    const D = t.deckY, h = t.deckHalf, r = t.railHalf, c = t.cabHalf;
-    box(-h, D, -h, h, t.deckTop, h);                                       // the deck floor
-    const ry0 = t.deckTop, ry1 = t.deckTop + 1.15, w = 0.1;
-    box(-r - w, ry0, -r - w, r + w, ry1, -r + w);                          // railing, all round (the ladder's gate is chained)
+    const box = (x0, ya, z0, x1, yb, z1) => { const b = new THREE.Box3(new THREE.Vector3(T.x + x0, y0 + ya, T.z + z0), new THREE.Vector3(T.x + x1, y0 + yb, T.z + z1)); colliders.push(b); return b; };
+    // #423 the footings stand proud of the bench; the outside flight and its locked gate are a wall (and say so)
+    for (const f of t.footings) box(f.x - 0.6, -2, f.z - 0.6, f.x + 0.6, f.top, f.z + 0.6);
+    {
+      const G = t.gate;
+      const gate = box(G.x - 0.15, -1, G.z - G.w / 2, G.x + 0.15, 0.3 + G.h + 0.2, G.z + G.w / 2);
+      const flight = box(-2.5, -1, G.z - 0.6, G.x, TOWER_BASE.landingY + 1.2, G.z + 0.6);
+      unclimbable.push(gate, flight);
+    }
+    for (let i = 0; i < 4; i++) {   // the lower legs (#431: you can walk in under the tower between them)
+      const a = t.legAt(i, 0.5), b = t.legAt(i, 6);
+      box(Math.min(a.x, b.x) - 0.25, 0, Math.min(a.z, b.z) - 0.25, Math.max(a.x, b.x) + 0.25, 6, Math.max(a.z, b.z) + 0.25);
+    }
+    const D = t.deckY, h = t.deckHalf, r = t.railHalf, c = t.cabHalf, ry0 = t.deckTop, ry1 = t.deckTop + 1.15, w = 0.1;
+    box(-h, D, -h, h, ry0, h);                                     // the deck floor
+    box(-r - w, ry0, -r - w, r + w, ry1, -r + w);                  // railing all round (the ladder's gap is chained)
     box(-r - w, ry0, r - w, r + w, ry1, r + w);
     box(-r - w, ry0, -r - w, -r + w, ry1, r + w);
     box(r - w, ry0, -r - w, r + w, ry1, r + w);
-    box(-c, ry0, -c, c, t.cabTop, c);                                      // the cab (locked)
+    box(-c, ry0, -c, c, t.cabTop, c);                              // the cab (locked)
     const L = t.ladder, at = (v) => new THREE.Vector3(T.x + v.x, y0 + v.y, T.z + v.z);
     t.ladderWorld = { name: T.name, bottom: at(L.bottom), top: at(L.top), out: L.out, exit: at(L.exit), deck: { x: T.x, z: T.z, y: y0 + t.deckTop, half: h } };
     return t;
@@ -1519,8 +1553,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
   // #409 Wayfinding: the fire tower on the north ridge (its stand-in placement and blinking light tick in main.js) and
   // the ranger cabin on the lake's far shore.
-  // #431 Its legs stand in concrete footings set in the ground under each one, and you can climb it: a ladder up the
-  // south (+z) face to a deck you can walk round, with the view over the whole loop.
+  // #431 you can climb it: a ladder up its east face to a deck you can walk round, with the view over the whole loop
   const tower = buildTowerAt(ORO_TOWER);
   const cabin = buildRangerCabin({ face: CABIN_AT.face });
   cabin.group.position.set(CABIN_AT.x, heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, CABIN_AT.z); scene.add(cabin.group);
@@ -1598,32 +1631,27 @@ export function duskGrade() {
     fogColor: 0x5a4070, fogDensity: 0.014, skyHorizon: 0xd08a50, skyZenith: 0x2a2a70, moonGlow: 0xc89a60,
   };
 }
-// #415 The evening, keyed to the clock (eveningU: 6 PM golden hour, 7 PM sunset light, 7:40 PM last light, full night
-// by 8:25 PM). Golden hour first: a low warm sun rakes through the trunks and the open ground
+// #415 The evening, keyed to the clock (eveningU: golden at the 5:30 PM start, sunset light 6:15, last light 6:45, full
+// night by 7:30 PM). Golden hour first: a low warm sun rakes through the trunks and the open ground
 // glows while the ambient cools; at sunset the sun reddens and the shade under the canopy and on the cliff faces
-// goes violet-blue first; at 7:40 the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
+// goes violet-blue first; at last light the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
 // then night (the bible's ultramarine). Nothing is flat grey: the fog follows the sky's colour at every stop.
-// #415 (after #421 moved the trip to 5:30-9:40 PM) the grade is keyed to the clock itself: u = 0 at 3:30 PM (the look
-// spots' day), 0.7 at 6:00 PM, 1 at 7:40 PM (last light), 2 at 8:25 PM (full night). Pure.
-export function eveningU(mins) {
-  const a = 15 * 60 + 30, g = 18 * 60, l = 19 * 60 + 40;
-  if (mins < g) return 0.7 * Math.max(0, (mins - a) / (g - a));
-  if (mins < l) return 0.7 + 0.3 * (mins - g) / (l - g);
-  return 1 + Math.min(1.5, (mins - l) / 45);
-}
-const clockU = (h, m) => eveningU(h * 60 + m);
+// #426 (with the director's #415 follow-up timings) the grade runs on the trip's light phase, not clock times: u = 0.7
+// golden at the start (5:30 PM), 0.88 sunset (6:15), 1 last light (6:45), 2 full night (7:30 PM), deepening to 2.5 by the
+// last third (8:15 PM). Before the start (the look spots' 3:30 PM day) it eases back to the day grade. Pure.
+export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();
   return [
     [0, day],
-    [clockU(16, 45), { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
-    // 6:00 PM golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
-    [clockU(18, 0), { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
+    [0.35, { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
+    // the trip's start (5:30 PM), golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
+    [0.7, { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
       ambientSky: 0x9a88b8, ambientGround: 0x6a4a70, ambientIntensity: 3.2,
       fogColor: 0xd0a080, fogDensity: 0.0105, skyHorizon: 0xf0c080, skyZenith: 0x5a78c0, moonGlow: 0xffb050, skyBand: 0x302010, skyReflect: 0.3 }],
-    // 7:00 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
-    [clockU(19, 0), { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
+    // 6:15 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
+    [0.88, { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
       ambientSky: 0x6a5ab0, ambientGround: 0x3a2a60, ambientIntensity: 2.3,
       fogColor: 0xa07088, fogDensity: 0.014, skyHorizon: 0xe8906a, skyZenith: 0x2f3c92, moonGlow: 0xf08848, skyBand: 0x603020, skyReflect: 0.5 }],
     // 7:40 PM last light: the sun under the ridge (a faint red kiss on the high ground), the sky's ember band and pink,
@@ -1631,15 +1659,24 @@ export function eveningKeys() {
     [1, { moonColor: 0xe06048, moonIntensity: 0.9, moonDir: [-0.86, 0.06, -0.48],
       ambientSky: 0x4a3c98, ambientGround: 0x1c1c50, ambientIntensity: 1.5,
       fogColor: 0x3c3270, fogDensity: 0.019, skyHorizon: 0xc06a88, skyZenith: 0x16206a, moonGlow: 0xe07050, skyBand: 0x5a2418, skyReflect: 0.7 }],
-    [2, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.3 }],
+    // #426 the blue hour (about 7:05 PM): the ember gone, the sky deep blue, the haze closing in blue-grey, the ambient well down
+    [1.5, { moonColor: 0x6a70c0, moonIntensity: 0.55, moonDir: [-0.5, 0.42, -0.75],
+      ambientSky: 0x2a2a78, ambientGround: 0x141a40, ambientIntensity: 0.95,
+      fogColor: 0x1e2850, fogDensity: 0.024, skyHorizon: 0x24398a, skyZenith: 0x0e1748, moonGlow: 0x2a4aa0, skyBand: 0x140c18, skyReflect: 0.45 }],
+    // director: the night proper (7:30 PM) is darker than the old night stop (still ultramarine, never black)
+    [2, { ...nightGrade(), ambientIntensity: 0.7, fogDensity: 0.027, skyBand: 0x000000, skyReflect: 0.3 }],
+    // #426 deep night by the last third of the trip (8:15 PM): the ambient down until the torch matters
+    [2.5, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.25 }],
   ];
 }
 /** Night, in bible hex (the sky dome shows these exactly). */
 export function nightGrade() {
+  // #426 real night: a weak cool moon low enough that trunks still silhouette, the ambient down until the torch matters,
+  // the sky near the night floor and a blue-grey haze closing in
   return {
-    moonColor: 0x5a5ab0, moonIntensity: 1.1, moonDir: [-0.4, 0.55, -0.8],
-    ambientSky: 0x2a1a6a, ambientGround: 0x141a40, ambientIntensity: 1.1,
-    fogColor: 0x141a40, fogDensity: 0.022, skyHorizon: 0x1f3590, skyZenith: 0x0d1a4a, moonGlow: 0x2a4aa0,
+    moonColor: 0x5a5ab0, moonIntensity: 0.35, moonDir: [-0.4, 0.45, -0.8],
+    ambientSky: 0x2a1a6a, ambientGround: 0x0c0b1e, ambientIntensity: 0.42,
+    fogColor: 0x161c3a, fogDensity: 0.032, skyHorizon: 0x182a70, skyZenith: 0x0c0d26, moonGlow: 0x22388a,
   };
 }
 

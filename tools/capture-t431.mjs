@@ -56,7 +56,7 @@ await put(T.x + 7.5, T.z + 1.0, yawTo(T.x + 7.5, T.z + 1.0, T.x + 3.5, T.z + 3.5
 await shot('04-footings');
 // 5. the ladder: E at its foot, then climbing
 const L = info.ladder;
-await put(L.bottom.x, L.bottom.z + 1.0, 0, 0.2);
+await put(L.bottom.x + 1.0, L.bottom.z, Math.PI / 2, 0.2);   // facing the ladder (west) from the east
 await page.waitForTimeout(1500);
 const offer = await page.evaluate(() => { __game.ladders.update(); return __game.ladders.offer?.at ?? null; });
 console.log('offer at foot:', offer, await page.textContent('#ladder-prompt'));
@@ -85,7 +85,7 @@ await shot('08-map-on-deck', 4000);
 console.log('hint:', await page.textContent('#field-map .hint'));
 await page.keyboard.press('KeyM');
 // 8. back down: face the gate, E, S
-await page.evaluate(() => { const p = __game.player, l = __game.ladders.ladders[0]; p.position.copy(l.exit); p.yaw = Math.PI; p.pitch = -0.6; });
+await page.evaluate(() => { const p = __game.player, l = __game.ladders.ladders[0]; p.position.copy(l.exit); p.yaw = -Math.PI / 2; p.pitch = -0.6; });
 await page.waitForTimeout(2000);
 console.log('offer on deck:', await page.evaluate(() => { __game.ladders.update(); return __game.ladders.offer?.at ?? null; }));
 await shot('09-deck-gate-prompt', 1500);

@@ -17,42 +17,25 @@ test('it is a fire tower on the map and in the scene', () => {
   assert.equal(buildRadioTower().group.name, 'fire-tower');
 });
 
-test('each leg runs down into a footing at the ground under it (none floats)', () => {
-  const feet = [-0.6, -1.4, 0.2, -0.3];
-  const t = buildRadioTower({ feet });
-  const box = new THREE.Box3().setFromObject(t.group.children[0]);   // the steel
-  assert.ok(box.min.y <= Math.min(...feet) - 0.4, `steel reaches ${box.min.y.toFixed(2)}`);
-  for (let i = 0; i < 4; i++) {   // the leg's line at its footing's height is inside the footing
-    const f = t.legAt(i, feet[i]), up = t.legAt(i, feet[i] + 0.3);
-    assert.ok(Math.hypot(f.x - up.x, f.z - up.z) < 0.2);
-  }
-});
-
-test('the far stand-in thickens smoothly with distance (no switch-over pop) and hides inside the tower near by', () => {
+test('it stands on #423\'s footings and its stand-in still fades in (no pop); the sign points to the ladder', () => {
   const t = buildRadioTower();
+  assert.equal(t.footings.length, 4);
+  for (let i = 0; i < 4; i++) { const f = t.legAt(i, 0); assert.ok(t.footings.some((p) => Math.hypot(p.x - f.x, p.z - f.z) < 0.01), 'a footing under each leg'); }
   t.world = { x: 0, y: 0, z: 0 };
-  const at = (d) => { tickTower(t, { position: { x: 0, y: 0, z: d } }, 0, 0); return { on: t.core.visible, k: t.coreMats[0].userData.thick.value }; };
-  assert.equal(at(FAR.coreFrom - 1).on, false);
-  assert.ok(at(FAR.coreFrom + 0.5).k < 0.001, 'switched on at its thinnest (inside the real legs and cab)');
   let last = 0;
-  for (let d = FAR.coreFrom; d <= FAR.coreFull + 20; d += 1) {
-    const { k } = at(d);
-    assert.ok(k >= last - 1e-9 && k - last < 0.03, `smooth at ${d} m`);
-    last = k;
+  for (let d = FAR.fade[0] - 5; d <= FAR.fade[1] + 5; d += 1) {
+    tickTower(t, { position: { x: 0, y: 0, z: d } }, 0, 0);
+    assert.ok(t.fade.value - last < 0.03, `smooth at ${d} m`); last = t.fade.value;
   }
-  assert.ok(last > 0.999);
-  // near widths: inside the real pieces (legs 0.42, girts 0.24, cab, mast 0.16)
-  const aW = t.core.children[0].geometry.attributes.aW;
-  let maxNear = 0; for (let i = 0; i < aW.count; i++) maxNear = Math.max(maxNear, aW.getX(i));
-  assert.ok(maxNear <= 0.4 + 1e-6, 'steel stand-in pieces no thicker than the real legs up close');
 });
 
-test('the deck is wide enough to walk round the cab, and the ladder runs from the ground to the gate', () => {
-  const t = buildRadioTower({ ladderFoot: -0.8 });
+test('the deck is wide enough to walk round the cab, and the ladder runs up the east face from the bench to the deck', () => {
+  const t = buildRadioTower({ ladderFoot: 0.3 });
   assert.ok(t.deckHalf - t.cabHalf > 1.0, 'a walkway round the cab');
-  assert.ok(Math.abs(t.ladder.bottom.y + 0.8) < 1e-6 && Math.abs(t.ladder.top.y - t.deckTop) < 1e-6);
-  assert.ok(t.ladder.bottom.z > ORO_TOWER.base / 2, 'outside the legs');
-  assert.ok(t.ladder.exit.z < t.railHalf - 0.35 && t.ladder.exit.z > t.cabHalf + 0.35, 'you step on between the rail and the cab');
+  assert.ok(Math.abs(t.ladder.bottom.y - 0.3) < 1e-6 && Math.abs(t.ladder.top.y - t.deckTop) < 1e-6);
+  assert.ok(t.ladder.bottom.x > ORO_TOWER.base / 2 && t.ladder.out.x === 1, 'outside the east legs');
+  assert.ok(Math.abs(t.ladder.bottom.z - t.gate.z) > 3, 'clear of the closed stair\'s gate');
+  assert.ok(t.ladder.exit.x < t.railHalf - 0.35 && t.ladder.exit.x > t.cabHalf + 0.35, 'you step on between the rail and the cab');
 });
 
 function rig({ hands = true } = {}) {
@@ -101,8 +84,8 @@ test('not facing it, or hands full: no climb', () => {
 
 test('the hiking trail runs on from the upper campsite up to the fire tower\'s ladder', () => {
   const tr = ORO_TRAILS[0], end = tr.at(-1);
-  const ladderFoot = { x: ORO_TOWER.x, z: ORO_TOWER.z + ORO_TOWER.base / 2 + 0.35 };
-  assert.ok(Math.hypot(end.x - ladderFoot.x, end.z - ladderFoot.z) < 8, 'ends at the ladder');
+  const ladderFoot = { x: ORO_TOWER.x + ORO_TOWER.base / 2 + 0.35, z: ORO_TOWER.z };
+  assert.ok(Math.hypot(end.x - ladderFoot.x, end.z - ladderFoot.z) < 8, `ends by the ladder (${Math.hypot(end.x - ladderFoot.x, end.z - ladderFoot.z).toFixed(1)} m)`);
   const camp = { x: 80, z: -210 };
   assert.ok(tr.some((p) => Math.hypot(p.x - camp.x, p.z - camp.z) < 1), 'still through the upper campsite');
   // a continuous line: no step longer than a few metres

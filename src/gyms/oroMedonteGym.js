@@ -285,13 +285,32 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 }
 // #390 the trailhead look frames the parked car itself (3/4 from the front, about 8 m off), not the trail ahead of it.
 SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.exit.z - 2.65, look: [map.exit.x, map.exit.z + 3.85], pitch: -0.1 };
+// #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
+// ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
+if (map.tower) {
+  const T = map.tower, tw = T.world, gate = T.gate, ray = new THREE.Ray(), to = new THREE.Vector3(), eye = new THREE.Vector3();
+  const cab = new THREE.Vector3(tw.x, tw.y + T.deckY + 1.5, tw.z);
+  const tall = map.colliders.filter((b) => b.max.y - H((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) > 2 && Math.hypot((b.min.x + b.max.x) / 2 - tw.x, (b.min.z + b.max.z) / 2 - tw.z) > 4);
+  const sees = (x, z) => {
+    eye.set(x, H(x, z) + 1.65, z); to.subVectors(cab, eye); const d = to.length(); to.normalize();
+    for (let t = 4; t < d - 6; t += 3) { const px = eye.x + to.x * t, pz = eye.z + to.z * t; if (H(px, pz) + 0.5 > eye.y + to.y * t) return false; }   // the ground
+    ray.set(eye, to);
+    for (const b of tall) { const hit = ray.intersectBox(b, new THREE.Vector3()); if (hit && hit.distanceTo(eye) < d - 6) return false; }   // trunks, rocks
+    return true;
+  };
+  const trail = map.trails[0], at = trail.find((p) => Math.hypot(p.x - tw.x, p.z - tw.z) < 190 && sees(p.x, p.z)) ?? trail.reduce((a, p) => (Math.hypot(p.x - tw.x, p.z - tw.z) < Math.hypot(a.x - tw.x, a.z - tw.z) ? p : a));
+  SPOTS.tower = { name: 'Fire lookout (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
+  const gx = tw.x + gate.x, gz = tw.z + gate.z;
+  SPOTS.towerBase = { name: 'Fire lookout gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
+}
 export const LOOK_SPOTS = {
+  tower: { id: 'tower', name: 'Fire lookout (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire lookout gate' },   // #423
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
-const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 };
+const LOOK_TIME = { day: 15 * 60 + 30, dusk: 18 * 60 + 15 };   // dusk: the sunset light
 // #415 &t=HH:MM holds any time of day (18:00 golden hour, 19:00, 19:40 last light, 20:15 just after dark), on a look spot or anywhere.
 const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const LOOK_T = parseT(new URLSearchParams(location.search).get('t'));
@@ -352,7 +371,7 @@ const REVEAL = (() => {
 let revealLamp = null;
 function gougerReveal({ dusk = true, dist = 6 } = {}) {
   const R = REVEAL; if (!R || !gouger) return null;
-  holdClock(dusk ? 19 * 60 + 15 : LOOK_TIME.day);
+  holdClock(dusk ? 18 * 60 + 30 : LOOK_TIME.day);
   G.gymGouger.at(R.x, R.z);
   const heading = Math.atan2(R.gz, -R.gx);   // its short (left) legs uphill: so it faces (vx, vz), along the contour toward you (#374)
   gouger.agent.heading = heading; gouger.mesh.rotation.y = heading;

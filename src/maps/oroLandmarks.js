@@ -13,14 +13,28 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // take only FAR.fog of the scene's fog, and (2) the tower is drawn as a stand-in: past FAR.keepWithin metres it is
 // moved in along the line of sight and scaled down by the same factor, so it covers exactly the same piece of sky
 // (nearer trees and hills still hide it; the terrain beyond the far plane isn't drawn anyway).
-export const FAR = { fog: 0.4, keepWithin: 180, coreFrom: 30, coreFull: 130, widen: [220, 2.5] };   // #431 coreFrom..coreFull: the stand-in thickens (was a switch at 70 m)   // widen: past [0] m, wider by d/[0] up to [1]x
+// #423 The stand-in no longer pops in at one distance: it fades in over FAR.fade (metres) through a screen-locked 4x4
+// Bayer screen door (the look's own ordered dither), so walking in or out it thins out a band at a time.
+export const FAR = { fog: 0.4, keepWithin: 180, fade: [60, 130], widen: [220, 2.5] };   // widen: past [0] m, wider by d/[0] up to [1]x
+// #423 The base: each leg stands on a concrete footing sunk into a levelled bench on the crest (oroMedonte FLAT), and a
+// first stair flight runs up the south face to a landing, closed at its foot by a chained, padlocked gate with a sign.
+export const TOWER_BASE = { footing: 1.15, proud: 0.45, sunk: 1.6, bench: 6.5, stairFace: 1, landingY: 3.2 };
 export const ORO_TOWER = { x: 10, z: -240, height: 46, base: 7, top: 3.6, name: 'Fire tower' };   // #402 a fire tower (was #409's radio mast); #431 named so everywhere
 export const ORO_CABIN = { angle: 0.05, back: 9, name: 'Ranger cabin' };   // on the lake's east shore, `back` m up from the water
 
 /** A standard material that takes only `k` of the scene's fog (aerial haze without vanishing). */
 export function farMaterial(color, k = FAR.fog, opts = {}) {
-  const m = new THREE.MeshLambertMaterial({ color, ...opts });
+  const { fade, ...rest } = opts;   // #423 fade: { value: 0..1 } -> drawn through an ordered screen door (1 = solid)
+  const m = new THREE.MeshLambertMaterial({ color, ...rest });
   m.onBeforeCompile = (sh) => {
+    if (fade) {
+      sh.uniforms.uFade = fade;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uFade;
+float bayer4(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  int b[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(b[i]) + 0.5) / 16.0; }
+void main() {
+  if (bayer4(gl_FragCoord.xy) > uFade) discard;`);
+    }
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
       #ifdef FOG_EXP2
         float fdK = fogDensity * ${k.toFixed(3)};
@@ -31,7 +45,7 @@ export function farMaterial(color, k = FAR.fog, opts = {}) {
       gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
     #endif`);
   };
-  m.customProgramCacheKey = () => `far-fog-${k}`;
+  m.customProgramCacheKey = () => `far-fog-${k}${fade ? '-fade' : ''}`;
   return m;
 }
 
@@ -48,42 +62,6 @@ function mergeByMaterial(parts) {
   return [...byMat].map(([mat, list]) => { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = false; return m; });
 }
 
-/**
- * #431 A far material whose pieces thicken with one uniform: each vertex carries the point on its piece's axis (aCore)
- * and the piece's near and far widths (aW); the vertex sits at aCore + (position - aCore) * mix(near, far, thick).
- */
-function coreMaterial(color, opts) {
-  const m = farMaterial(color, FAR.fog, opts), fog = m.onBeforeCompile;
-  m.userData.thick = { value: 0 };
-  m.onBeforeCompile = (sh) => {
-    fog(sh);
-    sh.uniforms.uThick = m.userData.thick;
-    sh.vertexShader = 'attribute vec3 aCore;\nattribute vec2 aW;\nuniform float uThick;\n'
-      + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = aCore + (position - aCore) * mix(aW.x, aW.y, uThick);');
-  };
-  m.customProgramCacheKey = () => `far-core-${FAR.fog}`;
-  return m;
-}
-
-/** #431 Pieces built at unit cross-section ([mesh, near, far]; the piece's axis is its local y) merged per material with aCore / aW. */
-function mergeThick(pieces) {
-  const byMat = new Map(), v = new THREE.Vector3();
-  for (const [p, near, far] of pieces) {
-    p.updateMatrix();
-    const local = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry.clone(), pos = local.attributes.position;
-    const coreA = new Float32Array(pos.count * 3), w = new Float32Array(pos.count * 2);
-    for (let i = 0; i < pos.count; i++) {
-      v.set(0, pos.getY(i), 0).applyMatrix4(p.matrix); coreA.set([v.x, v.y, v.z], i * 3);
-      w[i * 2] = near; w[i * 2 + 1] = far;
-    }
-    const geo = local.applyMatrix4(p.matrix);
-    geo.setAttribute('aCore', new THREE.BufferAttribute(coreA, 3)); geo.setAttribute('aW', new THREE.BufferAttribute(w, 2));
-    if (!byMat.has(p.material)) byMat.set(p.material, []);
-    byMat.get(p.material).push(geo);
-  }
-  return [...byMat].map(([mat, list]) => { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = false; m.frustumCulled = false; return m; });
-}
-
 /** Thin box from a to b (Vector3s), w thick. */
 function strut(a, b, w, mat) {
   const d = new THREE.Vector3().subVectors(b, a), len = d.length();
@@ -98,40 +76,42 @@ function strut(a, b, w, mat) {
  * girts every bay, a deck with a chunky railing, a small cab (window band, hip roof), a short radio mast on the roof and
  * the red aircraft light on it. At dusk the cab glows warm and the steel catches a warm rim (tickTower). The group's
  * origin is the foot (ground) of the tower; `height` is the top of the light's mast.
- * #431 feet: [dy x4] the ground under each leg (legs 0..3: -x-z, +x-z, +x+z, -x+z) relative to the origin: each leg runs
- * down into a concrete footing set in the ground there. ladderFoot: the ground under the ladder's foot. The deck is
- * wide enough to walk round the cab; the ladder climbs the +z face to a chained gate in the railing.
+ * #431 You can climb it: a ladder up the outside of the east (+x) face from the bench to a chained gap in the deck's
+ * railing (ladderFoot: the ground under its foot, in the tower's frame), and the deck is wide enough to walk round the
+ * cab. The outside stair (#423) stays closed.
  */
-export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.base, top = ORO_TOWER.top, feet = [0, 0, 0, 0], ladderFoot = 0 } = {}) {
+export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.base, top = ORO_TOWER.top, ladderFoot = 0.3 } = {}) {
   const g = new THREE.Group(); g.name = 'fire-tower';
   const steelMat = farMaterial(0x24222e, FAR.fog, { emissive: 0x6a2a1a, emissiveIntensity: 0 });   // dark steel, warm catch at dusk
   const cabMat = farMaterial(0x3a2e2a, FAR.fog, { emissive: 0x8a6010, emissiveIntensity: 0 });
   const roofMat = farMaterial(0x1c1a24);
   const glassMat = farMaterial(0x141a40, FAR.fog, { emissive: 0xf0b040, emissiveIntensity: 0 });   // the cab's windows: lit at dusk
-  const concreteMat = farMaterial(0x8a8478);
-  const chainMat = farMaterial(0xb08a1a);
   const deckY = height - 9, cabH = 2.8, roofH = 1.4, cabW = top + 0.4;   // cab on the deck, roof, then the mast to `height`
-  const legAt = (i, y) => {   // corners of a square tapering from base to top (and on out below the origin)
+  const legAt = (i, y) => {   // corners of a square tapering from base to top
     const half = (base + (top - base) * Math.min(1, y / deckY)) / 2, sx = i === 0 || i === 3 ? -1 : 1, sz = i < 2 ? -1 : 1;
     return new THREE.Vector3(sx * half, y, sz * half);
   };
   const parts = [];
-  for (let i = 0; i < 4; i++) {
-    const foot = Math.min(0, feet[i] ?? 0) - 0.5;   // #431 down into the footing, wherever the ground is
-    parts.push(strut(legAt(i, foot), legAt(i, deckY), 0.42, steelMat));
-    const f = legAt(i, feet[i] ?? 0), pad = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), concreteMat);
-    pad.position.set(f.x, (feet[i] ?? 0) - 0.62, f.z); parts.push(pad);   // stands ~0.38 m out of the ground
-  }
+  for (let i = 0; i < 4; i++) parts.push(strut(legAt(i, 0), legAt(i, deckY), 0.42, steelMat));
   const bays = Math.max(4, Math.round(deckY / 5)), bay = deckY / bays;
   for (let k = 0; k < bays; k++) {
     const y0 = k * bay, y1 = (k + 1) * bay;
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
       parts.push(strut(legAt(i, y1), legAt(j, y1), 0.24, steelMat));   // girt
-      parts.push(strut(legAt(i, y0 + (k ? 0 : 1.2)), legAt(j, y1), 0.16, steelMat));   // X brace (the bottom bay's start off the ground)
-      parts.push(strut(legAt(j, y0 + (k ? 0 : 1.2)), legAt(i, y1), 0.16, steelMat));
+      parts.push(strut(legAt(i, y0), legAt(j, y1), 0.16, steelMat));   // X brace
+      parts.push(strut(legAt(j, y0), legAt(i, y1), 0.16, steelMat));
     }
   }
+  // the stair: a zig-zag of flights up the middle (reads as the way up from close by); #423 the first one starts from
+  // the landing at the top of the outside flight (buildBase)
+  for (let k = 0; k < bays; k++) {
+    const y0 = k * bay, y1 = (k + 1) * bay, s = k % 2 ? 1 : -1, r = (base + (top - base) * (y0 / deckY)) * 0.18;
+    const from = k === 0 ? new THREE.Vector3(-1.3, TOWER_BASE.landingY + 0.1, legAt(0, TOWER_BASE.landingY).z * -TOWER_BASE.stairFace * 0.9) : new THREE.Vector3(-s * r, y0, 0);
+    parts.push(strut(from, new THREE.Vector3(s * r, y1, 0), 0.5, steelMat));
+  }
+  const baseParts = buildBase({ legAt, base, steelMat });
+  parts.push(...baseParts.parts);
   // deck (#431 wide enough to walk round the cab), with knee braces under its overhang
   const deckW = top + 3.0, dh = deckW / 2;
   const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.3, deckW), steelMat); deck.position.y = deckY + 0.15; parts.push(deck);
@@ -139,22 +119,23 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
     const a = legAt(i, deckY - 2.2), sx = Math.sign(a.x), sz = Math.sign(a.z);
     parts.push(strut(a, new THREE.Vector3(sx * (dh - 0.2), deckY, sz * (dh - 0.2)), 0.16, steelMat));
   }
-  // railing, with a gap on the +z side where the ladder comes up (closed by a chain)
+  // railing, with a gap on the east (+x) side where the ladder comes up, closed by a chain
   const rh = 1.1, hw = dh - 0.08, gate = 0.5, ry = deckY + 0.3;
   const rail = (ax, az, bx, bz, posts) => {
     parts.push(strut(new THREE.Vector3(ax, ry + rh, az), new THREE.Vector3(bx, ry + rh, bz), 0.14, steelMat));        // top rail
     parts.push(strut(new THREE.Vector3(ax, ry + rh / 2, az), new THREE.Vector3(bx, ry + rh / 2, bz), 0.08, steelMat)); // mid rail
     for (let t = 0; t <= posts; t++) { const x = ax + (bx - ax) * t / posts, z = az + (bz - az) * t / posts; parts.push(strut(new THREE.Vector3(x, ry, z), new THREE.Vector3(x, ry + rh, z), 0.1, steelMat)); }
   };
-  rail(-hw, -hw, hw, -hw, 4); rail(hw, -hw, hw, hw, 4); rail(-hw, hw, -hw, -hw, 4);
-  rail(hw, hw, gate, hw, 2); rail(-gate, hw, -hw, hw, 2);
-  for (const y of [ry + rh - 0.05, ry + rh / 2]) parts.push(strut(new THREE.Vector3(-gate, y, hw), new THREE.Vector3(gate, y - 0.12, hw), 0.04, chainMat));   // the gate chains
-  // #431 the ladder: up the outside of the +z face from the ground to the gate, stood off the girts at every bay
-  const l0 = new THREE.Vector3(0, Math.min(0, ladderFoot) - 0.2, base / 2 + 0.35), l1 = new THREE.Vector3(0, ry, dh + 0.3);
-  const lAt = (y) => new THREE.Vector3(0, y, l0.z + (l1.z - l0.z) * (y - l0.y) / (l1.y - l0.y));
-  for (const sx of [-0.26, 0.26]) parts.push(strut(new THREE.Vector3(sx, l0.y, l0.z), new THREE.Vector3(sx, ry + 1.2, l1.z), 0.07, steelMat));   // rails, up past the deck as handholds
-  for (let y = Math.max(l0.y + 0.3, ladderFoot + 0.3); y < ry; y += 0.3) { const p = lAt(y); parts.push(strut(new THREE.Vector3(-0.26, y, p.z), new THREE.Vector3(0.26, y, p.z), 0.04, steelMat)); }
-  for (let k = 1; k <= bays; k++) { const y = k * bay, p = lAt(y); parts.push(strut(new THREE.Vector3(0, y, legAt(2, y).z), new THREE.Vector3(0, y, p.z), 0.1, steelMat)); }   // stand-offs
+  rail(-hw, -hw, hw, -hw, 4); rail(hw, hw, -hw, hw, 4); rail(-hw, hw, -hw, -hw, 4);
+  rail(hw, -hw, hw, -gate, 2); rail(hw, gate, hw, hw, 2);
+  const chainMat = farMaterial(0xb08a1a);
+  for (const y of [ry + rh - 0.05, ry + rh / 2]) parts.push(strut(new THREE.Vector3(hw, y, -gate), new THREE.Vector3(hw, y - 0.12, gate), 0.04, chainMat));   // the gap's chains
+  // #431 the ladder: up the outside of the east face from the bench to the gap, stood off the girts at every bay
+  const l0 = new THREE.Vector3(base / 2 + 0.35, Math.min(0.3, ladderFoot) - 0.2, 0), l1 = new THREE.Vector3(dh + 0.3, ry, 0);
+  const lx = (y) => l0.x + (l1.x - l0.x) * (y - l0.y) / (l1.y - l0.y);
+  for (const sz of [-0.26, 0.26]) parts.push(strut(new THREE.Vector3(l0.x, l0.y, sz), new THREE.Vector3(l1.x, ry + 1.2, sz), 0.07, steelMat));   // rails, up past the deck as handholds
+  for (let y = ladderFoot + 0.3; y < ry; y += 0.3) parts.push(strut(new THREE.Vector3(lx(y), y, -0.26), new THREE.Vector3(lx(y), y, 0.26), 0.04, steelMat));   // rungs
+  for (let k = 1; k <= bays; k++) { const y = k * bay; parts.push(strut(new THREE.Vector3(legAt(1, y).x, y, 0), new THREE.Vector3(lx(y), y, 0), 0.1, steelMat)); }   // stand-offs
   const cy = deckY + 0.3;
   const cabLow = new THREE.Mesh(new THREE.BoxGeometry(cabW, 1.0, cabW), cabMat); cabLow.position.y = cy + 0.5; parts.push(cabLow);
   const glass = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.1, 1.4, cabW - 0.1), glassMat); glass.position.y = cy + 1.7; parts.push(glass);
@@ -168,35 +149,121 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   parts.push(strut(new THREE.Vector3(0, mastY - 0.2, 0), new THREE.Vector3(0, height, 0), 0.16, steelMat));   // radio mast
   parts.push(strut(new THREE.Vector3(-0.6, mastY + 1.2, 0), new THREE.Vector3(0.6, mastY + 1.2, 0), 0.06, steelMat));   // whip crossbar
   for (const m of mergeByMaterial(parts)) g.add(m);   // #416 one draw per material (was ~140 draws for the struts)
-  // The far read: further off the thin struts drop below a pixel, so a stand-in silhouette of four legs, two girts, the
-  // cab, roof and mast keeps the tower's outline. #431 It is never switched in whole: near by, each piece sits just inside
-  // the real one it shadows (so it can't be seen), and with distance it thickens smoothly (tickTower: coreThick) up to
-  // the old stand-in's weight, then widens further (FAR.widen). No pop as you walk up to it.
+  g.add(baseParts.sign);   // #423 its own (painted) material
+  // The far read: past FAR.coreFrom m the thin struts drop below a pixel, so a stand-in silhouette of four thick legs,
+  // a cross brace, the cab and roof keeps the lookout's outline. Its width eases up with distance (FAR.widen).
+  // #423 it fades in over FAR.fade through the ordered screen door (its own materials share one fade uniform)
   const core = new THREE.Group(); core.name = 'fire-tower-core';
-  const coreSteel = coreMaterial(0x24222e, { emissive: 0x6a2a1a, emissiveIntensity: 0 }), coreCab = coreMaterial(0x3a2e2a, { emissive: 0x8a6010, emissiveIntensity: 0 });
-  const pieces = [];   // [mesh of unit cross-section, near width, far width]
-  const cStrut = (a, b, wNear, wFar) => pieces.push([strut(a, b, 1, coreSteel), wNear, wFar]);
-  for (let i = 0; i < 4; i++) cStrut(legAt(i, 0), legAt(i, deckY), 0.4, 0.9);
-  for (const k of [Math.round(bays * 0.35), Math.round(bays * 0.7)]) for (let i = 0; i < 4; i++) cStrut(legAt(i, k * bay), legAt((i + 1) % 4, k * bay), 0.22, 0.6);
-  const cCab = new THREE.Mesh(new THREE.BoxGeometry(1, cabH - 0.1, 1), coreCab); cCab.position.y = cy + (cabH - 0.1) / 2;
-  pieces.push([cCab, cabW - 0.14, top + 1.6]);
-  cStrut(new THREE.Vector3(0, mastY, 0), new THREE.Vector3(0, height, 0), 0.14, 0.4);
-  for (const m of mergeThick(pieces)) core.add(m);
-  const cRoof = roof.clone(); cRoof.scale.setScalar(0.97); cRoof.position.y -= 0.03; core.add(cRoof);
+  const fade = { value: 0 };
+  const cSteel = farMaterial(0x24222e, FAR.fog, { emissive: 0x6a2a1a, emissiveIntensity: 0, fade }), cCabMat = farMaterial(0x3a2e2a, FAR.fog, { emissive: 0x8a6010, emissiveIntensity: 0, fade }), cRoofMat = farMaterial(0x1c1a24, FAR.fog, { fade });
+  for (let i = 0; i < 4; i++) core.add(strut(legAt(i, 0), legAt(i, deckY), 0.9, cSteel));
+  for (const y of [deckY * 0.35, deckY * 0.7]) for (let i = 0; i < 4; i++) core.add(strut(legAt(i, y), legAt((i + 1) % 4, y), 0.6, cSteel));
+  const cCab = new THREE.Mesh(new THREE.BoxGeometry(top + 1.6, cabH + 0.3, top + 1.6), cCabMat);   // (#431 the cab's old far read, not the wider deck) cCab.position.y = deckY + (cabH + 0.3) / 2; core.add(cCab);
+  const cRoof = roof.clone(); cRoof.material = cRoofMat; core.add(cRoof);
+  core.add(strut(new THREE.Vector3(0, mastY, 0), new THREE.Vector3(0, height, 0), 0.4, cSteel));
+  const coreParts = [...core.children]; core.clear(); for (const m of mergeByMaterial(coreParts)) core.add(m);   // #416
   core.visible = false; g.add(core);
   // The red aircraft light on the mast: a small red ball (never fogged) and a glow sprite that blinks at dusk.
   const lampMat = new THREE.MeshBasicMaterial({ color: 0x5a1410, fog: false });
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), lampMat); lamp.position.y = height + 0.3; g.add(lamp);
   const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff2a1a, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const glow = new THREE.Sprite(glowMat); glow.scale.set(6, 6, 1); glow.position.y = height + 0.3; glow.renderOrder = 5; g.add(glow);
-  const deckTop = deckY + 0.3;
-  return {
-    group: g, core, coreMats: [coreSteel, coreCab], lamp, lampMat, glow, glowMat, steelMat, cabMat, glassMat, top: height + 0.3, deckY, deckTop, deckHalf: dh, cabHalf: cabW / 2,
-    railHalf: hw, gate, cabTop: cy + cabH + roofH,
-    // #431 the ladder (tower-local): its foot, its top rung at deck height, the way out (+z) and where you step onto the deck
-    ladder: { bottom: new THREE.Vector3(0, ladderFoot, l0.z + (l1.z - l0.z) * (ladderFoot - l0.y) / (l1.y - l0.y)), top: new THREE.Vector3(0, deckTop, l1.z), out: { x: 0, z: 1 }, exit: new THREE.Vector3(0, deckTop + 0.001, dh - 0.75) },
-    legAt,
-  };
+  return { group: g, core, fade, coreMats: [cSteel, cCabMat, cRoofMat], lamp, lampMat, glow, glowMat, steelMat, cabMat, glassMat, top: height + 0.3, deckY,
+    footings: baseParts.footings, gate: baseParts.gate,
+    // #431 the deck and the ladder (tower frame): its foot, its top rung at deck height, the way out (+x), where you step on
+    deckTop: ry, deckHalf: dh, cabHalf: cabW / 2, railHalf: hw, gap: gate, cabTop: cy + cabH + roofH, legAt,
+    ladder: { bottom: new THREE.Vector3(lx(ladderFoot), ladderFoot, 0), top: new THREE.Vector3(l1.x, ry, 0), out: { x: 1, z: 0 }, exit: new THREE.Vector3(dh - 0.75, ry + 0.001, 0) } };
+}
+
+/**
+ * #423 The lookout's base, in the tower's frame (origin: the leg feet, 0.3 m under the levelled bench):
+ *  - a concrete footing under each leg, sunk TOWER_BASE.sunk m and standing `proud` m out of the bench, with a chamfered
+ *    cap and a steel base plate the leg bolts to;
+ *  - the first flight up the outside of the south face (stringers, treads, handrails) to a landing, where the inside
+ *    zig-zag starts;
+ *  - at its foot a steel gate between two posts, chained shut with a padlock, and a sign on it.
+ * Returns { parts (meshes to merge), sign (mesh), footings [{x, z, top}], gate {x, z, w, h} } (tower frame).
+ */
+function buildBase({ legAt, base, steelMat }) {
+  const B = TOWER_BASE, parts = [], footings = [];
+  const concrete = farMaterial(0x8a88a8), plate = farMaterial(0x3a3848);   // (few materials: each is a draw)
+  const ground = 0.3;   // the bench, in the tower's frame
+  for (let i = 0; i < 4; i++) {
+    const f = legAt(i, 0), top = ground + B.proud, h = top + B.sunk;
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(B.footing, h - 0.06, B.footing), concrete); pier.position.set(f.x, top - 0.06 - (h - 0.06) / 2, f.z); parts.push(pier);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(B.footing - 0.08, 0.06, B.footing - 0.08), concrete); cap.position.set(f.x, top - 0.03, f.z); parts.push(cap);   // the chamfer
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(B.footing + 0.06, 0.12, B.footing + 0.06), plate); skirt.position.set(f.x, ground + 0.02, f.z); parts.push(skirt);   // dirt-darkened where it meets the ground
+    const bp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.7), plate); bp.position.set(f.x, top + 0.025, f.z); parts.push(bp);
+    for (const [bx, bz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.06), plate); bolt.position.set(f.x + bx * 0.26, top + 0.08, f.z + bz * 0.26); parts.push(bolt); }
+    footings.push({ x: f.x, z: f.z, top });
+  }
+  // the outside flight: along the south face (+z), from the east end on the bench up west to the landing
+  const zf = (base / 2) * B.stairFace + 0.95, w = 1.0, x0 = 3.3, x1 = -0.6, y0 = ground, y1 = B.landingY, n = 12;
+  for (const dz of [-w / 2, w / 2]) {
+    parts.push(strut(new THREE.Vector3(x0, y0 + 0.1, zf + dz), new THREE.Vector3(x1, y1, zf + dz), 0.12, steelMat));   // stringers
+    parts.push(strut(new THREE.Vector3(x0, y0 + 1.0, zf + dz), new THREE.Vector3(x1, y1 + 0.95, zf + dz), 0.06, steelMat));   // handrails
+    for (let t = 0; t <= 3; t++) { const x = x0 + (x1 - x0) * t / 3, y = y0 + (y1 - y0) * t / 3; parts.push(strut(new THREE.Vector3(x, y + 0.1, zf + dz), new THREE.Vector3(x, y + 1.0, zf + dz), 0.05, steelMat)); }
+  }
+  for (let k = 1; k <= n; k++) { const t = k / (n + 1); const tr = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, w), steelMat); tr.position.set(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 0.12, zf); parts.push(tr); }
+  const land = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 1.8), steelMat); land.position.set(x1 - 0.8, y1, zf - 0.4); parts.push(land);
+  for (const [px, pz] of [[x1 + 0.05, zf + 0.45], [x1 - 1.65, zf + 0.45]]) parts.push(strut(new THREE.Vector3(px, ground, pz), new THREE.Vector3(px, y1, pz), 0.12, steelMat));   // landing legs
+  parts.push(strut(new THREE.Vector3(x1 + 0.05, y1 + 1.0, zf + 0.45), new THREE.Vector3(x1 - 1.65, y1 + 1.0, zf + 0.45), 0.06, steelMat));   // landing rail
+  // the gate at the foot: two posts, a framed panel of bars, a chain looped round panel and post, a padlock
+  const gx = x0 + 0.55, gh = 1.7, posts = [zf - w / 2 - 0.12, zf + w / 2 + 0.12];
+  for (const pz of posts) {
+    parts.push(strut(new THREE.Vector3(gx, ground - 0.4, pz), new THREE.Vector3(gx, ground + gh + 0.1, pz), 0.12, steelMat));
+    const pc = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.3), concrete); pc.position.set(gx, ground + 0.06, pz); parts.push(pc);   // set in a concrete pad
+  }
+  const za = posts[0] + 0.1, zb = posts[1] - 0.1, gy0 = ground + 0.12, gy1 = ground + gh - 0.05;
+  for (const y of [gy0, (gy0 + gy1) / 2, gy1]) parts.push(strut(new THREE.Vector3(gx, y, za), new THREE.Vector3(gx, y, zb), 0.06, steelMat));
+  for (let b = 0; b <= 7; b++) { const z = za + (zb - za) * b / 7; parts.push(strut(new THREE.Vector3(gx, gy0, z), new THREE.Vector3(gx, gy1, z), 0.035, steelMat)); }
+  const chainMat = concrete, brass = farMaterial(0xc89a20, FAR.fog, { emissive: 0x3a2a1a });
+  const cz = zb + 0.12, cy = ground + 1.0;   // round the latch post and the panel's end bar
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2, link = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 4, 6), chainMat);
+    link.position.set(gx + Math.cos(a) * 0.1, cy + Math.sin(a * 2) * 0.03 - (k % 2) * 0.01, cz - 0.06 + Math.sin(a) * 0.12); link.rotation.set(k % 2 ? Math.PI / 2 : 0, a, 0); parts.push(link);
+  }
+  for (let k = 0; k < 4; k++) { const link = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 4, 6), chainMat); link.position.set(gx + 0.14, cy - 0.06 - k * 0.06, cz - 0.02); link.rotation.set(k % 2 ? Math.PI / 2 : 0, 0, Math.PI / 2); parts.push(link); }   // the loose end hangs
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.07), brass); lock.position.set(gx + 0.15, cy - 0.32, cz - 0.02); parts.push(lock);
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 4, 8, Math.PI), chainMat); shackle.position.set(gx + 0.15, cy - 0.275, cz - 0.02); shackle.rotation.y = Math.PI / 2; parts.push(shackle);
+  // the sign on the gate, facing out (+x)
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.48), signMaterial()); sign.name = 'lookout-sign';
+  sign.position.set(gx + 0.05, ground + 1.2, (za + zb) / 2 - 0.08); sign.rotation.y = Math.PI / 2;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.52, 0.76), plate); back.position.set(gx + 0.03, ground + 1.2, (za + zb) / 2 - 0.08); parts.push(back);
+  return { parts, sign, footings, gate: { x: gx, z: zf, w: zb - za + 0.4, h: gh } };
+}
+
+/** #423 (#431) 'FIRE TOWER / STAIR CLOSED / USE LADDER - Ontario Parks': pixel lettering (1-texel stroke, thresholded), nearest-filtered. */
+function signMaterial() {
+  const W = 96, H = 64;
+  let tex = null;
+  try {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#c8a888'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#7a2018'; g.fillRect(0, 0, W, 15);
+    g.fillStyle = '#6a4a28'; g.fillRect(0, H - 13, W, 13);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 9px monospace';
+    g.fillStyle = '#e0dcd0'; g.fillText('FIRE TOWER', W / 2, 8);
+    g.fillStyle = '#3a2a1a'; g.fillText('STAIR CLOSED', W / 2, 24); g.fillText('USE LADDER', W / 2, 35);   // #431 the ladder round the east side
+    g.font = '8px monospace'; g.fillStyle = '#e0dcd0'; g.fillText('Ontario Parks', W / 2, H - 6);
+    // crisp pixels: snap each texel to the nearest of the sign's few colours (no antialiased grey edges)
+    const pal = [[0xc8, 0xa8, 0x88], [0x7a, 0x20, 0x18], [0x6a, 0x4a, 0x28], [0xe0, 0xdc, 0xd0], [0x3a, 0x2a, 0x1a], [0x8a, 0x6a, 0x50]];
+    const im = g.getImageData(0, 0, W, H), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      let best = pal[0], bd = Infinity;
+      for (const q of pal) { const e = (d[i] - q[0]) ** 2 + (d[i + 1] - q[1]) ** 2 + (d[i + 2] - q[2]) ** 2; if (e < bd) { bd = e; best = q; } }
+      d[i] = best[0]; d[i + 1] = best[1]; d[i + 2] = best[2]; d[i + 3] = 255;
+    }
+    const px = (x, y, q) => { const i = (y * W + x) * 4; d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; };
+    for (let x = 0; x < W; x++) { px(x, 0, pal[4]); px(x, H - 1, pal[4]); } for (let y = 0; y < H; y++) { px(0, y, pal[4]); px(W - 1, y, pal[4]); }   // painted edge
+    for (const [x, y] of [[3, 18], [W - 5, 44], [10, 46], [11, 47], [W - 12, 20]]) { px(x, y, pal[5]); px(x + 1, y, pal[5]); px(x, y + 1, pal[5]); }   // rust and scuffs
+    for (const [x, y] of [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4]]) px(x, y, pal[2]);   // bolts
+    g.putImageData(im, 0, 0);
+    tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapNearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+  } catch { tex = null; }   // (no canvas: tests)
+  return farMaterial(0xffffff, FAR.fog, tex ? { map: tex } : {});
 }
 
 function glowTexture() {
@@ -228,12 +295,10 @@ export function tickTower(tower, camera, dusk, time) {
   group.position.set(cam.x + dx * k, cam.y + dy * k, cam.z + dz * k);
   group.scale.setScalar(k);
   tower.k = k;
-  // #431 the stand-in fades in by thickness, not by switching: inside the real model up close, its full weight by
-  // FAR.coreFull m, then wider still with distance
-  tower.core.visible = d > FAR.coreFrom;
-  const t = Math.max(0, Math.min(1, (d - FAR.coreFrom) / (FAR.coreFull - FAR.coreFrom))), e = t * t * (3 - 2 * t);
-  for (const m of tower.coreMats ?? []) m.userData.thick.value = e;
-  tower.coreT = e;
+  // #423 the stand-in fades in over FAR.fade (an ordered screen door), never a single-frame swap
+  const f = Math.max(0, Math.min(1, (d - FAR.fade[0]) / (FAR.fade[1] - FAR.fade[0])));
+  if (tower.fade) tower.fade.value = f;
+  tower.core.visible = f > 0;
   const w = Math.min(FAR.widen[1], Math.max(1, d / FAR.widen[0])); tower.core.scale.set(w, 1, w);
   const on = Math.sin(time * Math.PI * 2 / 1.6) > 0.2;     // ~0.6 s flash every 1.6 s
   const lit = on ? Math.max(0.15, dusk) : 0;

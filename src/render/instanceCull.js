@@ -16,6 +16,30 @@ export const CULL = { step: 4, turn: 0.2, near: 40, coneCos: 0.26, enabled: true
   // drop (the same ones every time, so nothing flickers); in the fog the far cover reads as a texture, not as plants.
   fogReach: 2.3, shadowR: 52, thin: [28, 0.6] };
 
+const GRID = 24;   // #433 metres per bucket cell
+/** #433 Bucket a source's visible instances into map cells (rebuilt only when its instances change). */
+function bucket(it, a, ox, oz) {
+  const n = it.im.count; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity, ms = 0;
+  const live = [];
+  for (let i = 0; i < n; i++) {
+    const o = i * 16;
+    if (a[o] === 0 && a[o + 1] === 0 && a[o + 2] === 0) continue;   // a hidden (zero-scaled) instance
+    live.push(i);
+    const x = a[o + 12] + ox, z = a[o + 14] + oz, y = a[o + 13];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    const s = Math.max(Math.hypot(a[o], a[o + 1], a[o + 2]), Math.hypot(a[o + 4], a[o + 5], a[o + 6]), Math.hypot(a[o + 8], a[o + 9], a[o + 10]));
+    if (s > ms) ms = s;
+  }
+  if (!live.length) { x0 = z0 = x1 = z1 = y0 = y1 = 0; }
+  const nx = Math.max(1, Math.ceil((x1 - x0) / GRID) + 1), nz = Math.max(1, Math.ceil((z1 - z0) / GRID) + 1), lists = new Array(nx * nz);
+  for (const i of live) {
+    const o = i * 16, k = Math.floor((a[o + 12] + ox - x0) / GRID) * nz + Math.floor((a[o + 14] + oz - z0) / GRID);
+    (lists[k] ||= []).push(i);
+  }
+  it.grid = { x0, z0, nx, nz, cells: lists.map((l) => l && Int32Array.from(l)) };
+  it.gridOf = n; it.maxScale = ms || 1; it.yRange = Math.max(Math.abs(y0), Math.abs(y1)) || 0;
+}
+
 export class InstanceCull {
   constructor(camera, scene = null) { this.camera = camera; this.scene = scene; this.items = []; this.at = null; this.yaw = 0; this.reach = Infinity; this.lift = 1; this.liftAt = 1; this.stats = { instances: 0, drawn: 0, tris: 0, shadowed: 0 }; }
 
@@ -66,10 +90,17 @@ export class InstanceCull {
       const ca = im.instanceColor?.array, co = twin.instanceColor?.array, cf = far?.instanceColor?.array;
       const radius = Math.min(it.radius * this.lift, reach);
       const e = im.matrixWorld.elements, ox = e[12], oz = e[14], R2 = radius * radius, N2 = CULL.near * CULL.near;
-      let j = 0, jf = 0;
-      for (let i = 0; i < im.count; i++) {
-        const o = i * 16;
-        if (a[o] === 0 && a[o + 1] === 0 && a[o + 2] === 0) continue;   // a hidden (zero-scaled) instance
+      let j = 0, jf = 0, m = 0;
+      if (!it.pick || it.pick.length < im.count) it.pick = new Int32Array(im.count);
+      const pick = it.pick;
+      // #433 Only the map cells within reach are visited (a rebuild walked all ~100k instances: a 4 ms hitch every 4 m).
+      if (it.ver !== im.instanceMatrix.version || it.gridOf !== im.count) bucket(it, a, ox, oz);
+      const g = it.grid, cx0 = Math.floor((p.x - radius - g.x0) / GRID), cx1 = Math.floor((p.x + radius - g.x0) / GRID);
+      const cz0 = Math.floor((p.z - radius - g.z0) / GRID), cz1 = Math.floor((p.z + radius - g.z0) / GRID);
+      for (let gx = Math.max(0, cx0); gx <= Math.min(g.nx - 1, cx1); gx++) for (let gz = Math.max(0, cz0); gz <= Math.min(g.nz - 1, cz1); gz++) {
+      const cell = g.cells[gx * g.nz + gz]; if (!cell) continue;
+      for (let ci = 0; ci < cell.length; ci++) {
+        const i = cell[ci], o = i * 16;
         const dx = a[o + 12] + ox - p.x, dz = a[o + 14] + oz - p.z, d2 = dx * dx + dz * dz;
         if (d2 > R2) continue;
         if (d2 > N2 && dx * fx + dz * fz < CULL.coneCos * Math.sqrt(d2)) continue;   // well off to the side or behind
@@ -77,15 +108,31 @@ export class InstanceCull {
           const h = Math.sin(i * 12.9898 + 4.1) * 43758.5453, r = h - Math.floor(h);
           if (r < tk * Math.min(1, (Math.sqrt(d2) - t0) / (radius - t0))) continue;
         }
+        pick[m++] = i * 2 + (far && d2 > S2 ? 1 : 0);
+      }
+      }
+      // Copy in the source's own order (the same draw order as before the cells).
+      const picked = pick.subarray(0, m).sort();
+      for (let q = 0; q < m; q++) {
+        const v = picked[q], i = v >> 1, o = i * 16;
         let dst = out, cd = co, n = j;
-        if (far && d2 > S2) { dst = outF; cd = cf; n = jf++; } else j++;
+        if (v & 1) { dst = outF; cd = cf; n = jf++; } else j++;
         for (let k = 0; k < 16; k++) dst[n * 16 + k] = a[o + k];
         if (ca) { cd[n * 3] = ca[i * 3]; cd[n * 3 + 1] = ca[i * 3 + 1]; cd[n * 3 + 2] = ca[i * 3 + 2]; }
       }
+      // #433 Upload only the instances in use, and bound the twin by its reach instead of walking every instance.
+      if (!im.geometry.boundingSphere) im.geometry.computeBoundingSphere();
+      const gr = im.geometry.boundingSphere.radius * it.maxScale, plain = e[0] === 1 && e[5] === 1 && e[10] === 1 && e[1] === 0 && e[2] === 0 && e[4] === 0;
       for (const [tw, n] of [[twin, j], [far, jf]]) {
         if (!tw) continue;
-        tw.count = n; tw.visible = n > 0; tw.instanceMatrix.needsUpdate = true; if (tw.instanceColor) tw.instanceColor.needsUpdate = true;
-        tw.boundingSphere = null; if (n) tw.computeBoundingSphere();
+        tw.count = n; tw.visible = n > 0;
+        if (n) {
+          tw.instanceMatrix.clearUpdateRanges(); tw.instanceMatrix.addUpdateRange(0, n * 16); tw.instanceMatrix.needsUpdate = true;
+          if (tw.instanceColor) { tw.instanceColor.clearUpdateRanges(); tw.instanceColor.addUpdateRange(0, n * 3); tw.instanceColor.needsUpdate = true; }
+        }
+        if (!plain) { tw.boundingSphere = null; if (n) tw.computeBoundingSphere(); continue; }   // rotated or scaled parent
+        if (!tw.boundingSphere) tw.boundingSphere = new THREE.Sphere();
+        tw.boundingSphere.center.set(p.x - ox, 0, p.z - oz); tw.boundingSphere.radius = Math.hypot(radius + gr, it.yRange + gr);
       }
       it.ver = im.instanceMatrix.version;
       instances += im.count; drawn += j + jf; tris += (j + jf) * it.tris; if (im.castShadow) shadowed += j;

@@ -1,4 +1,6 @@
 import { cullOroKits } from './render/instanceCull.js';   // #420
+import { tileOroStatics } from './render/tileMesh.js';   // #433
+import { warmShaders } from './render/warmShaders.js';   // #433
 import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
@@ -1095,6 +1097,9 @@ water?.applyToScene();
 // #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
 // every instance on the map; ?nocull turns it off for comparison.
 const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE }) : null;
+// #433 The ground and granite faces are each one huge mesh drawn whole every frame (half a million triangles, most
+// behind the camera); split into tiles, only the tiles in view are drawn. Looks identical. ?notile for comparison.
+const oroTiles = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('notile') ? tileOroStatics(scene) : null;
 // #431 Up on the fire tower's deck the view opens out over the loop: above the canopy the haze is thinner, the far plane
 // and the trees' draw reach stretch, and the low sun glints off the car's windshield at the trailhead, so you can pick
 // out the car, the lake and the ridges; the fog still swallows the edge of the world. Eased in and out (TOWER_VIEW.ease).
@@ -1309,7 +1314,7 @@ function simulateOnce(dt, extra = false) {
     const p = daylight.progress, past = Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0));
     // #415 keyed evenings hold the day grade (olive, straw light) through golden hour, let it go by 7:40 PM, then the
     // night's shadow floor comes in with the dark
-    if (daylight.keys) { const u = daylight.u ?? 0; dayGradeWeight(u < 1 ? 1 - Math.min(1, Math.max(0, (u - 0.72) / 0.28)) : -Math.min(1, u - 1)); }
+    if (daylight.keys) { const u = daylight.u ?? 0; dayGradeWeight(u < 0.9 ? 1 - Math.min(1, Math.max(0, (u - 0.72) / 0.18)) : -Math.min(1, (u - 0.9) / 0.3) - Math.min(1, Math.max(0, (u - 2) / 0.5))); }   // #426 the night floor comes in from sunset (in by last light), so nothing sinks to black as the dark falls
     else dayGradeWeight(p < 1 ? 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.4)) : -Math.min(1, past / daylight.after));
   }
   updateScent(dt);
@@ -1443,8 +1448,21 @@ vr.watchPage();
 const profiler = new ProfilingRecorder({ build: 'dev', gym: map.gym ? map.gym.toLowerCase() : 'none', scenario: mapId, platform: 'desktop', seed: getSeed(),
   getTick: () => sim.tick });
 attachProbes(profiler, { photo, trailCams, journal, hunt, camp, pauseState });
-const profilerPanel = new ProfilerPanel(profiler);
+// #433 The F6 panel's live line: frame time over the last 2 s (average and worst), what the director watches walking
+// car → meadow → tower (60 fps is 16.7 ms; a spike shows in the worst), plus draw calls and shader programs.
+const liveFrames = [];
+const liveFrame = (now, ms) => { liveFrames.push([now, ms]); while (liveFrames.length && now - liveFrames[0][0] > 2000) liveFrames.shift(); };
+const profilerPanel = new ProfilerPanel(profiler, { live: () => {
+  if (!liveFrames.length) return ['live: -'];
+  let sum = 0, worst = 0; for (const [, ms] of liveFrames) { sum += ms; if (ms > worst) worst = ms; }
+  const avg = sum / liveFrames.length, k = kitCull?.stats;
+  return [`LIVE ${(1000 / avg).toFixed(0)} fps  avg ${avg.toFixed(1)}  worst ${worst.toFixed(1)} ms${worst > 25 ? ' ▲' : ''}`,
+    `draws ${renderer.info.render.calls} (last pass)  shaders ${renderer.info.programs?.length ?? '-'}${k ? `  kit ${k.drawn}/${k.instances}` : ''}`];
+} });
 if (new URLSearchParams(location.search).has('profile')) { profiler.start(); profilerPanel.toggle(true); }
+// #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).
+const shaderWarm = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nowarm')
+  ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera))) : null;
 let lastFrameAt = null;
 renderer.setAnimationLoop((time, xrFrame) => {
   const frameStart = performance.now();
@@ -1454,14 +1472,14 @@ renderer.setAnimationLoop((time, xrFrame) => {
   // sim.paused: tests drive the simulation directly with sim.step() / sim.frame(dt).
   if (sim.paused || pauseState.paused || statusScreen.open) drawFrame();
   else sim.frame(dt);
-  if (lastFrameAt != null) profiler.frame(frameStart - lastFrameAt, performance.now() - frameStart);
+  if (lastFrameAt != null) { profiler.frame(frameStart - lastFrameAt, performance.now() - frameStart); liveFrame(frameStart, frameStart - lastFrameAt); }
   lastFrameAt = frameStart;
 });
 
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { ladders, kitCull, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { ladders, kitCull, oroTiles, shaderWarm, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
