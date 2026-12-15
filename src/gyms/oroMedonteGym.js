@@ -19,6 +19,7 @@
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
+import { nightAt } from '../maps/daylight.js';   // #432
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { EXHAUST } from '../survival/exhaustion.js';   // #396
@@ -304,9 +305,9 @@ if (map.tower) {
     return true;
   };
   const trail = map.trails[0], at = trail.find((p) => Math.hypot(p.x - tw.x, p.z - tw.z) < 190 && sees(p.x, p.z)) ?? trail.reduce((a, p) => (Math.hypot(p.x - tw.x, p.z - tw.z) < Math.hypot(a.x - tw.x, a.z - tw.z) ? p : a));
-  SPOTS.tower = { name: 'Fire lookout (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
+  SPOTS.tower = { name: 'Fire tower (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
   const gx = tw.x + gate.x, gz = tw.z + gate.z;
-  SPOTS.towerBase = { name: 'Fire lookout gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
+  SPOTS.towerBase = { name: 'Fire tower gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
 }
 // #424 The trail marks: `forkpost` walks up trail 0 to the fork's marker post; `blaze` stands on the trail facing the
 // first painted trunk past the lower campsite.
@@ -323,7 +324,7 @@ if (map.trailMarks) {
 }
 export const LOOK_SPOTS = {
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
-  tower: { id: 'tower', name: 'Fire lookout (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire lookout gate' },   // #423
+  tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
@@ -677,6 +678,10 @@ addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); 
 // ---- readouts --------------------------------------------------------------------------------------------------
 const C = hunt.clockCfg;
 const fmtTime = () => { const m = C.startMin + Math.min(1, hunt.elapsed / C.seconds) * (C.endMin - C.startMin) + Math.max(0, hunt.elapsed - C.seconds) * (C.endMin - C.startMin) / C.seconds; const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+// #432 the clock's speed: trip minutes per real minute (1x in play: 12.5), and the light it has reached
+const clockRate = () => (C.endMin - C.startMin) / (C.seconds / 60) * (clock.scale || 0);
+const lightWord = () => { const n = nightAt(hunt.clockMinutes, C); return n == null ? '' : n <= 0 ? (hunt.clockMinutes < (C.sunsetMin ?? 0) ? 'golden' : 'sunset') : n < 1 ? `light failing ${(n * 100).toFixed(0)}%` : 'night'; };
+const realMinAt = (m) => ((m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60).toFixed(1);
 const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 export function gougerState(g) {
   if (!g) return '-';
@@ -759,7 +764,7 @@ function readouts() {
       return pr ? (pr.climb ? `yes · ${pr.height.toFixed(1)} m` : `no · ${pr.height.toFixed(1)} m (${pr.why.toLowerCase()})`) : 'no'; })()],
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
-    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
+    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}`],
     ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
   ];
@@ -799,7 +804,9 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       const k = G.kitCull?.stats, crit = (G.map.wildlife?.critters ?? []).filter((c) => c.o.visible).length + (G.woods?.deer ?? []).filter((d) => d.on && d.o.visible).length;
       const signs = G.clues?.clues ?? [], drawn = signs.filter((c) => c.object.visible).length;
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
-        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}`;
+        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
+        + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
+        + (G.hush?.on ? ' · woods quiet' : '');
     }
     requestAnimationFrame(tick);
   };

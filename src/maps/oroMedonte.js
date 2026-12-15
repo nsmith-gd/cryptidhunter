@@ -48,9 +48,11 @@ export const ORO = {
   hillHeight: 20,          // #346 16 -> 20 (the ridges are twice as wide, so their slopes stay walkable)
   lake: { x: 240, z: -20, r: 60, level: -1.2 },
   flatAround: [],          // filled below: spots kept level for props
-  // #421 late afternoon into dark: 5:30 PM -> 9:40 PM over 20 real minutes. The sun sets at 8:50 PM; from about 8:30
-  // the light fails (the Gouger wakes, fear can rise, the torch matters) and by 9:40 it is night.
-  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 20 * 60 + 50 },
+  // #421 late afternoon into dark: 5:30 PM -> 9:40 PM over 20 real minutes (12.5 trip minutes a real minute).
+  // #432 the clock follows the light (#426's grade, the director's timings): golden low sun at the 5:30 start, the sun
+  // sets at 6:15, from last light at 6:45 the light fails (the Gouger wakes, darkness can frighten you, the torch
+  // matters) and by 7:30 PM, about 10 real minutes in, it is night; the rest of the trip is in the dark.
+  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 18 * 60 + 15, failsMin: 18 * 60 + 45, darkMin: 19 * 60 + 30 },
 };
 
 const L = {   // #346 every place twice as far from the middle as before
