@@ -1,0 +1,29 @@
+{
+ "tower": {
+  "name": "Fire lookout (first seen from the trail)",
+  "x": 9.896397603469994,
+  "z": -51.84290893247032,
+  "look": [
+   10,
+   -240
+  ],
+  "pitch": 0.1608935385089439,
+  "exact": true
+ },
+ "base": {
+  "name": "Fire lookout gate",
+  "x": 22.35,
+  "z": -236.05,
+  "look": [
+   11.5,
+   -238.5
+  ],
+  "pitch": 0.1,
+  "exact": true
+ },
+ "world": {
+  "x": 10,
+  "y": 15.580289367051908,
+  "z": -240
+ }
+}

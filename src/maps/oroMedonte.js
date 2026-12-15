@@ -21,7 +21,7 @@ import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { ORO_TOWER, ORO_CABIN, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
+import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater, setLakeSky } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
@@ -337,7 +337,8 @@ export const ORO_CAMPS = {
   upper: campLayout(L.upperCamp, { x: 62, z: -170 }, null, -1),
 };
 const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5],
-  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }]];   // #413 the tent pads, level with their camp
+  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }],   // #413 the tent pads, level with their camp
+  [ORO_TOWER, TOWER_BASE.bench]];   // #423 the lookout's bench, cut level into the crest under its legs and stair
 
 /** Raw hills: two east-west ridges, a valley, random knolls, sloping down to the lake in the east. */
 function rawHeight(x, z) {
@@ -635,7 +636,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
     || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
-    || inHydroCut(x, z) || inSightLane(x, z);   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || inHydroCut(x, z) || inSightLane(x, z)   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || Math.hypot(x - ORO_TOWER.x, z - ORO_TOWER.z) < 14;   // #423 the lookout's site is cleared round its bench
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
@@ -1432,6 +1434,14 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   tower.world = new THREE.Vector3(ORO_TOWER.x, heightAt(ORO_TOWER.x, ORO_TOWER.z) - 0.3, ORO_TOWER.z);
   tower.group.position.copy(tower.world); scene.add(tower.group);
   solid(ORO_TOWER.x - 2.4, ORO_TOWER.z - 2.4, ORO_TOWER.x + 2.4, ORO_TOWER.z + 2.4, tower.world.y + ORO_TOWER.height);
+  // #423 the footings stand proud of the bench; the outside flight and its locked gate are a wall (and say so)
+  for (const f of tower.footings) colliders.push(new THREE.Box3(new THREE.Vector3(ORO_TOWER.x + f.x - 0.6, tower.world.y - 2, ORO_TOWER.z + f.z - 0.6), new THREE.Vector3(ORO_TOWER.x + f.x + 0.6, tower.world.y + f.top, ORO_TOWER.z + f.z + 0.6)));
+  {
+    const G = tower.gate, x = ORO_TOWER.x, z = ORO_TOWER.z, y = tower.world.y;
+    const gate = new THREE.Box3(new THREE.Vector3(x + G.x - 0.15, y - 1, z + G.z - G.w / 2), new THREE.Vector3(x + G.x + 0.15, y + 0.3 + G.h + 0.2, z + G.z + G.w / 2));
+    const flight = new THREE.Box3(new THREE.Vector3(x - 2.5, y - 1, z + G.z - 0.6), new THREE.Vector3(x + G.x, y + TOWER_BASE.landingY + 1.2, z + G.z + 0.6));
+    colliders.push(gate, flight); unclimbable.push(gate, flight);
+  }
   const cabin = buildRangerCabin({ face: CABIN_AT.face });
   cabin.group.position.set(CABIN_AT.x, heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, CABIN_AT.z); scene.add(cabin.group);
   solid(CABIN_AT.x - 4.4, CABIN_AT.z - 4.4, CABIN_AT.x + 4.4, CABIN_AT.z + 4.4, cabin.group.position.y + 5.5);
