@@ -13,7 +13,7 @@ const LOOK = {
 /** The pip state for one cryptid (or null when it can't sense you / is out of range). */
 export function noiseState(c, range = NOISE_PIP.range) {
   const pc = c?.perception; if (!pc || !(c.playerDistance < range)) return null;
-  if (['flee', 'display', 'bluff', 'aggress', 'warn'].includes(c.state) || pc.detected) return 'startled';
+  if (['flee', 'display', 'bluff', 'charge', 'aggress', 'warn'].includes(c.state) || pc.detected) return 'startled';
   if (pc.heard || pc.seen || pc.awareness > 0.15 || ['investigate', 'observe'].includes(c.state)) return 'heard';
   return 'quiet';
 }

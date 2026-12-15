@@ -49,6 +49,7 @@ export class InstanceCull {
     const far = im.castShadow ? this.twin(im, '~far', false) : null;   // #416 the shadowless tier past CULL.shadowR
     const tris = (im.geometry.index ? im.geometry.index.count : im.geometry.attributes.position.count) / 3;
     this.items.push({ im, twin, far, radius, cover, tris, ver: -1, cver: -1 });
+    im.userData.drawnByTwins = true;   // #434 hidden but still solid: photo and trail-camera sight lines test it
     this.setEnabled(CULL.enabled);
     return twin;
   }

@@ -147,7 +147,7 @@ export function terrainSandTexture() {
 
 export function terrainTreadTexture() {
   return pixelTexture('oroTread', S, S, (g, px, r) => {
-    bandField(px, TREAD, [2, 3, 3, 4], 4.1, 0.8);
+    bandField(px, TREAD, [3, 3, 4, 4], 4.1, 0.8);              // #424 a step paler (was 2,3,3,4: it sank into the litter)
     patches(px, r, 18, TREAD[2], 2, 6);                      // scuffed, packed patches
     // #401 no boot-rut lines: the tile is world-projected, so they ran north-south whichever way the trail went and read
     // as stray squiggles; scuffs (above) carry the wear

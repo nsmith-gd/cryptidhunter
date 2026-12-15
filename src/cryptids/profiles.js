@@ -1,4 +1,5 @@
 import { BIGFOOT_TIERS } from './brains/bigfootBrain.js';
+import { LADDER } from './dangerLadder.js';   // #434
 
 // Per-cryptid tuning. The shared CryptidAI reads everything from a profile, so each cryptid
 // (Bigfoot, ...) is just a different data entry on the same brain. L0: movement + flee numbers
@@ -141,14 +142,16 @@ export const GOUGER = makeProfile({
   // then bluff-charges at `speed` m/s to `stopAt` m from you (or for `maxRush` s) and peels off downslope. It never
   // touches you. Not again for `cooldown` s.
   bluff: Object.freeze({ within: 8, closing: 2, rearTime: 0.8, speed: 9, stopAt: 2, maxRush: 1.4, cooldown: 25 }),
-  personalSpace: 5,                        // #345 inside 5 m: side-on, huff, stamp, then off along the slope. Never attacks.
+  personalSpace: 5,                        // #345 inside 5 m: side-on, huff, stamp (#434 now the ladder's display stage)
   fleeSafeDistance: 28, fleeSpeed: 6.8, fleeStep: 16, acceleration: 9, turnRate: 5,
-  catchHits: 99, threatening: false,       // harmless
+  catchHits: 99, threatening: false,       // no contact damage: #434 its one hit comes from the ladder's attack
   // #345 Acute hearing: walking carries ~20 m to it, sprinting ~50 m; crouch-walking only reaches 25% of the walking
   // range (crouchHearing 0.75 on top of the quieter crouch gait). Crouched you're a low shape it barely sees (crouchFactor).
   senses: Object.freeze({ hearing: 3.0, crouchHearing: 0.75, gain: 9, sightRange: 20, viewAngle: 70, crouchFactor: 0.3 }),   // gain: a quick listener
   traits: Object.freeze({ fear: 0.85, curiosity: 0.35, aggression: 0, territoriality: 0, alertness: 0.8, habituation: 0.3 }),
-  actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'display', 'bluff', 'flee', 'return']),
+  // #434 the danger ladder (dangerLadder.js LADDER): alert, display, attack replace the #422 bluff and the old huff-and-run.
+  ladder: LADDER,
+  actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'alert', 'display', 'attack', 'flee', 'return']),
   // #356 Bait in reach beats shadowing you (feed scores over stalk) unless it has already made you out; it smells it 70 m off.
   behavior: { onDetect: 'flee', observeAt: 0.25, observeTime: 2.5, lookAround: 3, investigateSpeed: 0.9, baitPull: 0.4 },
   lureRange: 70,
