@@ -1,0 +1,632 @@
+{
+ "car": {
+  "frames": 10,
+  "drawsMain": 378,
+  "drawsShadow": 35,
+  "trisMain": 1120546,
+  "trisShadow": 29255,
+  "renderMs": 7.2,
+  "cbMs": 10.4,
+  "cbN": 10,
+  "trisBy": [
+   [
+    "forest-kit / kit-maple",
+    "225k"
+   ],
+   [
+    "forest-kit / kit-oak",
+    "143k"
+   ],
+   [
+    "forest-kit / kit-beech",
+    "105k"
+   ],
+   [
+    "PerspectiveCamera",
+    "79k"
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    "73k"
+   ],
+   [
+    "forest-kit / kit-hemlock",
+    "66k"
+   ],
+   [
+    "oro-cliffs",
+    "53k"
+   ],
+   [
+    "forest-kit / kit-birch",
+    "51k"
+   ],
+   [
+    "forest-kit / kit-fernClump",
+    "41k"
+   ],
+   [
+    "forest-kit / kit-fern",
+    "38k"
+   ],
+   [
+    "cryptid-gouger",
+    "29k"
+   ],
+   [
+    "oro-flora / flora-sumac",
+    "24k"
+   ],
+   [
+    "forest-kit / kit-edgeRock",
+    "18k"
+   ],
+   [
+    "forest-kit / kit-aspen",
+    "14k"
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    "9k"
+   ],
+   [
+    "forest-kit / kit-boulder",
+    "9k"
+   ]
+  ],
+  "frameMs": 641.6,
+  "kit": {
+   "instances": 71170,
+   "drawn": 5048,
+   "shadowed": 335,
+   "tris": 857537,
+   "reach": 231
+  },
+  "topMain": [
+   [
+    "clue-deerTrack / Mesh",
+    22
+   ],
+   [
+    "PerspectiveCamera / Mesh",
+    19
+   ],
+   [
+    "forest-kit / kit-birch",
+    18
+   ],
+   [
+    "forest-kit / kit-sapling",
+    18
+   ],
+   [
+    "forest-kit / kit-maple",
+    18
+   ],
+   [
+    "forest-kit / kit-oak",
+    18
+   ],
+   [
+    "forest-kit / kit-beech",
+    18
+   ],
+   [
+    "forest-kit / kit-aspen",
+    18
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    15
+   ],
+   [
+    "forest-kit / kit-hemlock",
+    15
+   ],
+   [
+    "scramble:bank / Mesh",
+    14
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    12
+   ],
+   [
+    "Mesh",
+    12
+   ],
+   [
+    "forest-kit / kit-stump",
+    9
+   ]
+  ],
+  "topShadow": [
+   [
+    "forest-kit / kit-birch",
+    2.7
+   ],
+   [
+    "forest-kit / kit-maple",
+    2.7
+   ],
+   [
+    "forest-kit / kit-oak",
+    2.7
+   ],
+   [
+    "forest-kit / kit-beech",
+    2.7
+   ],
+   [
+    "forest-kit / kit-aspen",
+    2.7
+   ],
+   [
+    "forest-kit / kit-hemlock",
+    1.8
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    1.8
+   ],
+   [
+    "forest-kit / kit-stump",
+    1.8
+   ],
+   [
+    "wildlife / chickadee-wing",
+    1.8
+   ],
+   [
+    "cryptid-gouger / gouger-skin",
+    1.8
+   ],
+   [
+    "forest-kit / kit-edgeRock",
+    0.9
+   ],
+   [
+    "forest-kit / kit-outcropStep",
+    0.9
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    0.9
+   ],
+   [
+    "wildlife / chickadee-body",
+    0.9
+   ]
+  ],
+  "programs": 105,
+  "cullMs": 2.16,
+  "warm": {
+   "programs": 101,
+   "ms": 3386
+  },
+  "tiles": {
+   "terrain": 36,
+   "cliffs": 41
+  }
+ },
+ "meadow": {
+  "frames": 9,
+  "drawsMain": 352,
+  "drawsShadow": 42,
+  "trisMain": 1064642,
+  "trisShadow": 32348,
+  "renderMs": 6.3,
+  "cbMs": 9.9,
+  "cbN": 9,
+  "trisBy": [
+   [
+    "forest-kit / kit-hemlock",
+    "194k"
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    "176k"
+   ],
+   [
+    "forest-kit / kit-maple",
+    "88k"
+   ],
+   [
+    "PerspectiveCamera",
+    "79k"
+   ],
+   [
+    "forest-kit / kit-oak",
+    "66k"
+   ],
+   [
+    "oro-cliffs",
+    "65k"
+   ],
+   [
+    "forest-kit / kit-beech",
+    "55k"
+   ],
+   [
+    "forest-kit / kit-birch",
+    "53k"
+   ],
+   [
+    "forest-kit / kit-edgeRock",
+    "49k"
+   ],
+   [
+    "cryptid-gouger",
+    "33k"
+   ],
+   [
+    "forest-kit / kit-boulder",
+    "23k"
+   ],
+   [
+    "oro-flora / flora-grass",
+    "21k"
+   ],
+   [
+    "oro-flora / flora-sumac",
+    "20k"
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    "10k"
+   ],
+   [
+    "forest-kit / kit-aspen",
+    "9k"
+   ],
+   [
+    "oro-terrain~tile-2,-2",
+    "8k"
+   ]
+  ],
+  "frameMs": 709.2,
+  "kit": {
+   "instances": 71170,
+   "drawn": 6713,
+   "shadowed": 202,
+   "tris": 819905,
+   "reach": 231
+  },
+  "topMain": [
+   [
+    "forest-kit / kit-sapling",
+    21
+   ],
+   [
+    "PerspectiveCamera / Mesh",
+    19
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    18
+   ],
+   [
+    "forest-kit / kit-birch",
+    18
+   ],
+   [
+    "forest-kit / kit-maple",
+    18
+   ],
+   [
+    "forest-kit / kit-oak",
+    18
+   ],
+   [
+    "forest-kit / kit-beech",
+    18
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    18
+   ],
+   [
+    "cryptid-gouger / gouger-part",
+    17
+   ],
+   [
+    "forest-kit / kit-aspen",
+    15
+   ],
+   [
+    "forest-kit / kit-boulder",
+    12
+   ],
+   [
+    "wildlife / butterfly-wing",
+    12
+   ],
+   [
+    "forest-kit / kit-hemlock",
+    9
+   ],
+   [
+    "forest-kit / kit-outcropShelf",
+    8
+   ]
+  ],
+  "topShadow": [
+   [
+    "cryptid-gouger / gouger-part",
+    5.7
+   ],
+   [
+    "forest-kit / kit-birch",
+    3
+   ],
+   [
+    "forest-kit / kit-maple",
+    3
+   ],
+   [
+    "forest-kit / kit-oak",
+    3
+   ],
+   [
+    "forest-kit / kit-beech",
+    3
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    3
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    3
+   ],
+   [
+    "forest-kit / kit-aspen",
+    2
+   ],
+   [
+    "wildlife / butterfly-body",
+    2
+   ],
+   [
+    "cryptid-gouger / gouger-skin",
+    2
+   ],
+   [
+    "wild-deer / Mesh",
+    1.7
+   ],
+   [
+    "creek-stones / Mesh",
+    1.3
+   ],
+   [
+    "wildlife / robin-wing",
+    1.3
+   ],
+   [
+    "cryptid-gouger / gouger-claw",
+    1.3
+   ]
+  ],
+  "programs": 108,
+  "cullMs": 1.42,
+  "warm": {
+   "programs": 101,
+   "ms": 3386
+  },
+  "tiles": {
+   "terrain": 36,
+   "cliffs": 41
+  }
+ },
+ "tower": {
+  "frames": 12,
+  "drawsMain": 314,
+  "drawsShadow": 30,
+  "trisMain": 848942,
+  "trisShadow": 33068,
+  "renderMs": 5.7,
+  "cbMs": 8.3,
+  "cbN": 12,
+  "trisBy": [
+   [
+    "forest-kit / kit-hemlock",
+    "162k"
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    "139k"
+   ],
+   [
+    "forest-kit / kit-maple",
+    "80k"
+   ],
+   [
+    "PerspectiveCamera",
+    "79k"
+   ],
+   [
+    "forest-kit / kit-oak",
+    "61k"
+   ],
+   [
+    "oro-cliffs",
+    "50k"
+   ],
+   [
+    "forest-kit / kit-beech",
+    "46k"
+   ],
+   [
+    "forest-kit / kit-edgeRock",
+    "33k"
+   ],
+   [
+    "forest-kit / kit-birch",
+    "31k"
+   ],
+   [
+    "cryptid-gouger",
+    "29k"
+   ],
+   [
+    "forest-kit / kit-boulder",
+    "17k"
+   ],
+   [
+    "forest-kit / kit-sapling",
+    "9k"
+   ],
+   [
+    "forest-kit / kit-fern",
+    "9k"
+   ],
+   [
+    "oro-terrain~tile0,-2",
+    "8k"
+   ],
+   [
+    "oro-terrain~tile-1,-2",
+    "8k"
+   ],
+   [
+    "oro-terrain~tile-2,-2",
+    "8k"
+   ]
+  ],
+  "frameMs": 508.3,
+  "kit": {
+   "instances": 71170,
+   "drawn": 3304,
+   "shadowed": 371,
+   "tris": 633026,
+   "reach": 231
+  },
+  "topMain": [
+   [
+    "oro-cliffs / Mesh",
+    26
+   ],
+   [
+    "PerspectiveCamera / Mesh",
+    19
+   ],
+   [
+    "forest-kit / kit-sapling",
+    18
+   ],
+   [
+    "forest-kit / kit-beech",
+    18
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    18
+   ],
+   [
+    "forest-kit / kit-hemlock",
+    18
+   ],
+   [
+    "forest-kit / kit-boulder",
+    15
+   ],
+   [
+    "forest-kit / kit-birch",
+    15
+   ],
+   [
+    "forest-kit / kit-maple",
+    15
+   ],
+   [
+    "forest-kit / kit-oak",
+    15
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    12
+   ],
+   [
+    "forest-kit / kit-aspen",
+    12
+   ],
+   [
+    "forest-kit / kit-stump",
+    9
+   ],
+   [
+    "forest-kit / kit-outcropShelf",
+    8
+   ]
+  ],
+  "topShadow": [
+   [
+    "Mesh",
+    3
+   ],
+   [
+    "forest-kit / kit-beech",
+    2.3
+   ],
+   [
+    "forest-kit / kit-whitePine",
+    2.3
+   ],
+   [
+    "forest-kit / kit-hemlock",
+    2.3
+   ],
+   [
+    "forest-kit / kit-boulder",
+    1.5
+   ],
+   [
+    "forest-kit / kit-birch",
+    1.5
+   ],
+   [
+    "forest-kit / kit-maple",
+    1.5
+   ],
+   [
+    "forest-kit / kit-oak",
+    1.5
+   ],
+   [
+    "forest-kit / kit-aspen",
+    1.5
+   ],
+   [
+    "cryptid-gouger / gouger-skin",
+    1.5
+   ],
+   [
+    "creek-stones / Mesh",
+    1
+   ],
+   [
+    "wildlife / chickadee-wing",
+    1
+   ],
+   [
+    "forest-kit / kit-edgeRock",
+    0.8
+   ],
+   [
+    "forest-kit / kit-fallenLog",
+    0.8
+   ]
+  ],
+  "programs": 108,
+  "cullMs": 0.94,
+  "warm": {
+   "programs": 101,
+   "ms": 3386
+  },
+  "tiles": {
+   "terrain": 36,
+   "cliffs": 41
+  }
+ }
+}

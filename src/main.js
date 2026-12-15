@@ -1,4 +1,6 @@
 import { cullOroKits } from './render/instanceCull.js';   // #420
+import { tileOroStatics } from './render/tileMesh.js';   // #433
+import { warmShaders } from './render/warmShaders.js';   // #433
 import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
@@ -1083,6 +1085,9 @@ water?.applyToScene();
 // #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
 // every instance on the map; ?nocull turns it off for comparison.
 const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE }) : null;
+// #433 The ground and granite faces are each one huge mesh drawn whole every frame (half a million triangles, most
+// behind the camera); split into tiles, only the tiles in view are drawn. Looks identical. ?notile for comparison.
+const oroTiles = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('notile') ? tileOroStatics(scene) : null;
 const drawFrame = () => {
   kitCull?.update();
   lake?.view(camera);   // #386 the underwater view from where the camera is this frame
@@ -1395,8 +1400,21 @@ vr.watchPage();
 const profiler = new ProfilingRecorder({ build: 'dev', gym: map.gym ? map.gym.toLowerCase() : 'none', scenario: mapId, platform: 'desktop', seed: getSeed(),
   getTick: () => sim.tick });
 attachProbes(profiler, { photo, trailCams, journal, hunt, camp, pauseState });
-const profilerPanel = new ProfilerPanel(profiler);
+// #433 The F6 panel's live line: frame time over the last 2 s (average and worst), what the director watches walking
+// car → meadow → tower (60 fps is 16.7 ms; a spike shows in the worst), plus draw calls and shader programs.
+const liveFrames = [];
+const liveFrame = (now, ms) => { liveFrames.push([now, ms]); while (liveFrames.length && now - liveFrames[0][0] > 2000) liveFrames.shift(); };
+const profilerPanel = new ProfilerPanel(profiler, { live: () => {
+  if (!liveFrames.length) return ['live: -'];
+  let sum = 0, worst = 0; for (const [, ms] of liveFrames) { sum += ms; if (ms > worst) worst = ms; }
+  const avg = sum / liveFrames.length, k = kitCull?.stats;
+  return [`LIVE ${(1000 / avg).toFixed(0)} fps  avg ${avg.toFixed(1)}  worst ${worst.toFixed(1)} ms${worst > 25 ? ' ▲' : ''}`,
+    `draws ${renderer.info.render.calls} (last pass)  shaders ${renderer.info.programs?.length ?? '-'}${k ? `  kit ${k.drawn}/${k.instances}` : ''}`];
+} });
 if (new URLSearchParams(location.search).has('profile')) { profiler.start(); profilerPanel.toggle(true); }
+// #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).
+const shaderWarm = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nowarm')
+  ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera))) : null;
 let lastFrameAt = null;
 renderer.setAnimationLoop((time, xrFrame) => {
   const frameStart = performance.now();
@@ -1406,14 +1424,14 @@ renderer.setAnimationLoop((time, xrFrame) => {
   // sim.paused: tests drive the simulation directly with sim.step() / sim.frame(dt).
   if (sim.paused || pauseState.paused || statusScreen.open) drawFrame();
   else sim.frame(dt);
-  if (lastFrameAt != null) profiler.frame(frameStart - lastFrameAt, performance.now() - frameStart);
+  if (lastFrameAt != null) { profiler.frame(frameStart - lastFrameAt, performance.now() - frameStart); liveFrame(frameStart, frameStart - lastFrameAt); }
   lastFrameAt = frameStart;
 });
 
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { kitCull, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { kitCull, oroTiles, shaderWarm, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
