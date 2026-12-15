@@ -1,7 +1,7 @@
 // #352 The Gouger's game paths on Oro-Medonte: the loop, its trail crossings (lead spots), the sign route, cliffs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ORO_GAME, ORO_GAME_PATHS, ORO_TRAILS, ORO_PATH_STEPS, cliffSegments, oroHeight } from '../src/maps/oroMedonte.js';
+import { ORO_GAME, ORO_GAME_PATHS, ORO_TRAILS, ORO_LEAD_TRAIL, ORO_PATH_STEPS, cliffSegments, oroHeight } from '../src/maps/oroMedonte.js';
 import { GamePaths } from '../src/maps/gamePaths.js';
 import { planPathLeadRoute } from '../src/clues/leadSigns.js';
 
@@ -33,8 +33,9 @@ test('they go up and down the ridges (a real climb), past the middle, north and 
 });
 
 test('the loop crosses the hiking trail 3 times, spread along it', () => {
-  const c = ORO_GAME.crossings(ORO_TRAILS[0]);
+  const c = ORO_GAME.crossings(ORO_LEAD_TRAIL);   // #431 the leads' trail: car to the upper campsite (the tower spur crosses once more)
   assert.equal(c.length, 3);
+  assert.equal(ORO_GAME.crossings(ORO_TRAILS[0]).length, 4);
   for (let i = 1; i < c.length; i++) assert.ok(c[i].trailS - c[i - 1].trailS > 40);
 });
 

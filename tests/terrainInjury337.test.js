@@ -38,17 +38,18 @@ test('slowing to a walk during the countdown cancels it; walking never sprains',
   assert.equal(w.injuries.length, 0); assert.equal(w.toasts.length, 0, '#375 walking: no sprain and no warning');
 });
 
-test('after the first sprain it is back to the random chance with its cooldown', () => {
-  let r = 0.999;
-  const { ti, player, injuries } = rig({ rand: () => r });
+test('#430 after the first sprain: the warning again, then a sprain only after firstAfter seconds once the cooldown is over (no random rolls)', () => {
+  const { ti, player, injuries } = rig({ rand: () => 0 });
   player.sprinting = true; run(ti, 2);
   assert.equal(injuries.length, 1);
-  r = 0; run(ti, TERRAIN_INJURY.cooldown - 1);
+  run(ti, TERRAIN_INJURY.cooldown - 1);
   assert.equal(injuries.length, 1, 'cooldown');
   run(ti, 2);
-  assert.equal(injuries.length, 2, 'random chance again');
-  r = 0.999; run(ti, 60);
-  assert.equal(injuries.length, 2);
+  assert.equal(injuries.length, 2, 'kept rushing past the cooldown: a second sprain');
+  player.sprinting = false; run(ti, 60);
+  player.sprinting = true; run(ti, TERRAIN_INJURY.firstAfter - 0.3);
+  assert.equal(injuries.length, 2, 'a fresh warning before any sprain');
+  run(ti, 0.5); assert.equal(injuries.length, 3);
 });
 
 test('the rocky bank north of the lower campsite is steeper than the threshold', () => {
@@ -65,5 +66,5 @@ test('#375 walking or crouching on steep ground never sprains; Shift without a r
   player.crouching = true; player.sprinting = true; run(ti, 60);
   assert.equal(injuries.length, 0); assert.equal(ti.risk, 'none (crouched)');
   player.crouching = false; ti.update(0.1); assert.equal(ti.risk, 'warning'); assert.equal(toasts.length, 1);
-  run(ti, 2); assert.equal(injuries.length, 1); assert.equal(ti.risk, 'at risk');
+  run(ti, 2); assert.equal(injuries.length, 1); assert.equal(ti.risk, 'warning');
 });

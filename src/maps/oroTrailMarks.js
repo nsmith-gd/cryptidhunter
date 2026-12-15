@@ -19,6 +19,7 @@ export function layBlazes(trails, trees, { rand = Math.random } = {}) {
   const out = [];
   const used = new Set();
   trails.forEach((t, ti) => {
+    if (t.length < 2) return;
     const len = polylineLength(t);
     for (let s = 6 + rand() * 6; s < len - 4; ) {
       let best = null;
@@ -67,9 +68,10 @@ export function layForkPosts(trails, { clear = 2.4, edge = null } = {}) {
 }
 
 /** Build both: returns { group, blazes, forks, colliders: [Box3] }. heightAt(x, z) gives the ground. */
-export function buildTrailMarks(scene, { trails, trees, heightAt, rand, edge }) {
+export function buildTrailMarks(scene, { trails, trees, heightAt, rand, edge, blazeTrails = null }) {
   const group = new THREE.Group(); group.name = 'trailMarks';
-  const blazes = layBlazes(trails, trees, { rand });
+  // blazeTrails: which trails this paints (the others' blazes are laid elsewhere); the result keeps each trail's index
+  const blazes = layBlazes(trails.map((t, i) => (!blazeTrails || blazeTrails.includes(i) ? t : [])), trees, { rand });
   const forks = layForkPosts(trails, { edge });
   const paint = new THREE.MeshLambertMaterial({ color: 0xffffff });   // per-instance colour
   const wood = new THREE.MeshLambertMaterial({ color: '#6a4c34' });

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // #409 Wayfinding landmarks on Oro-Medonte (greybox: the art goal dresses them later).
-//   tower   (#402: a fire lookout, steel legs, cab and a short radio mast) a ~46 m tower on the north ridge's crest above the meadow (sited by sight lines: seen from the
+//   tower   (#402: a fire tower, steel legs, cab and a short radio mast) a ~46 m tower on the north ridge's crest above the meadow (sited by sight lines: seen from the
 //           meadow, the upper campsite, the glade on the trail, the den and, over the trees, the lake shore), with a red light on top that
 //           blinks at dusk. It stands above the canopy from the trail, the meadow and the lake shore, so its compass
 //           bearing tells you where you are against the paper map.
@@ -19,7 +19,7 @@ export const FAR = { fog: 0.4, keepWithin: 180, fade: [60, 130], widen: [220, 2.
 // #423 The base: each leg stands on a concrete footing sunk into a levelled bench on the crest (oroMedonte FLAT), and a
 // first stair flight runs up the south face to a landing, closed at its foot by a chained, padlocked gate with a sign.
 export const TOWER_BASE = { footing: 1.15, proud: 0.45, sunk: 1.6, bench: 6.5, stairFace: 1, landingY: 3.2 };
-export const ORO_TOWER = { x: 10, z: -240, height: 46, base: 7, top: 3.6, name: 'Fire lookout' };   // #402 a fire lookout (was #409's radio mast)
+export const ORO_TOWER = { x: 10, z: -240, height: 46, base: 7, top: 3.6, name: 'Fire tower' };   // #402 a fire tower (was #409's radio mast); #431 named so everywhere
 export const ORO_CABIN = { angle: 0.05, back: 9, name: 'Ranger cabin' };   // on the lake's east shore, `back` m up from the water
 
 /** A standard material that takes only `k` of the scene's fog (aerial haze without vanishing). */
@@ -72,13 +72,16 @@ function strut(a, b, w, mat) {
 }
 
 /**
- * #402 A fire lookout on the ridge: four dark steel legs tapering from `base` to `top` metres apart with X bracing and
+ * #402 A fire tower on the ridge: four dark steel legs tapering from `base` to `top` metres apart with X bracing and
  * girts every bay, a deck with a chunky railing, a small cab (window band, hip roof), a short radio mast on the roof and
  * the red aircraft light on it. At dusk the cab glows warm and the steel catches a warm rim (tickTower). The group's
  * origin is the foot (ground) of the tower; `height` is the top of the light's mast.
+ * #431 You can climb it: a ladder up the outside of the east (+x) face from the bench to a chained gap in the deck's
+ * railing (ladderFoot: the ground under its foot, in the tower's frame), and the deck is wide enough to walk round the
+ * cab. The outside stair (#423) stays closed.
  */
-export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.base, top = ORO_TOWER.top } = {}) {
-  const g = new THREE.Group(); g.name = 'fire-lookout';
+export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.base, top = ORO_TOWER.top, ladderFoot = 0.3 } = {}) {
+  const g = new THREE.Group(); g.name = 'fire-tower';
   const steelMat = farMaterial(0x24222e, FAR.fog, { emissive: 0x6a2a1a, emissiveIntensity: 0 });   // dark steel, warm catch at dusk
   const cabMat = farMaterial(0x3a2e2a, FAR.fog, { emissive: 0x8a6010, emissiveIntensity: 0 });
   const roofMat = farMaterial(0x1c1a24);
@@ -109,15 +112,30 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   }
   const baseParts = buildBase({ legAt, base, steelMat });
   parts.push(...baseParts.parts);
-  // deck, railing, cab, windows, roof
-  const deckW = top + 1.6;
+  // deck (#431 wide enough to walk round the cab), with knee braces under its overhang
+  const deckW = top + 3.0, dh = deckW / 2;
   const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.3, deckW), steelMat); deck.position.y = deckY + 0.15; parts.push(deck);
-  const rh = 1.1, hw = deckW / 2 - 0.08;
-  for (const [ax, az, bx, bz] of [[-hw, -hw, hw, -hw], [hw, -hw, hw, hw], [hw, hw, -hw, hw], [-hw, hw, -hw, -hw]]) {
-    parts.push(strut(new THREE.Vector3(ax, deckY + 0.3 + rh, az), new THREE.Vector3(bx, deckY + 0.3 + rh, bz), 0.14, steelMat));        // top rail
-    parts.push(strut(new THREE.Vector3(ax, deckY + 0.3 + rh / 2, az), new THREE.Vector3(bx, deckY + 0.3 + rh / 2, bz), 0.08, steelMat)); // mid rail
-    for (let t = 0; t <= 4; t++) { const x = ax + (bx - ax) * t / 4, z = az + (bz - az) * t / 4; parts.push(strut(new THREE.Vector3(x, deckY + 0.3, z), new THREE.Vector3(x, deckY + 0.3 + rh, z), 0.1, steelMat)); }
+  for (let i = 0; i < 4; i++) {
+    const a = legAt(i, deckY - 2.2), sx = Math.sign(a.x), sz = Math.sign(a.z);
+    parts.push(strut(a, new THREE.Vector3(sx * (dh - 0.2), deckY, sz * (dh - 0.2)), 0.16, steelMat));
   }
+  // railing, with a gap on the east (+x) side where the ladder comes up, closed by a chain
+  const rh = 1.1, hw = dh - 0.08, gate = 0.5, ry = deckY + 0.3;
+  const rail = (ax, az, bx, bz, posts) => {
+    parts.push(strut(new THREE.Vector3(ax, ry + rh, az), new THREE.Vector3(bx, ry + rh, bz), 0.14, steelMat));        // top rail
+    parts.push(strut(new THREE.Vector3(ax, ry + rh / 2, az), new THREE.Vector3(bx, ry + rh / 2, bz), 0.08, steelMat)); // mid rail
+    for (let t = 0; t <= posts; t++) { const x = ax + (bx - ax) * t / posts, z = az + (bz - az) * t / posts; parts.push(strut(new THREE.Vector3(x, ry, z), new THREE.Vector3(x, ry + rh, z), 0.1, steelMat)); }
+  };
+  rail(-hw, -hw, hw, -hw, 4); rail(hw, hw, -hw, hw, 4); rail(-hw, hw, -hw, -hw, 4);
+  rail(hw, -hw, hw, -gate, 2); rail(hw, gate, hw, hw, 2);
+  const chainMat = farMaterial(0xb08a1a);
+  for (const y of [ry + rh - 0.05, ry + rh / 2]) parts.push(strut(new THREE.Vector3(hw, y, -gate), new THREE.Vector3(hw, y - 0.12, gate), 0.04, chainMat));   // the gap's chains
+  // #431 the ladder: up the outside of the east face from the bench to the gap, stood off the girts at every bay
+  const l0 = new THREE.Vector3(base / 2 + 0.35, Math.min(0.3, ladderFoot) - 0.2, 0), l1 = new THREE.Vector3(dh + 0.3, ry, 0);
+  const lx = (y) => l0.x + (l1.x - l0.x) * (y - l0.y) / (l1.y - l0.y);
+  for (const sz of [-0.26, 0.26]) parts.push(strut(new THREE.Vector3(l0.x, l0.y, sz), new THREE.Vector3(l1.x, ry + 1.2, sz), 0.07, steelMat));   // rails, up past the deck as handholds
+  for (let y = ladderFoot + 0.3; y < ry; y += 0.3) parts.push(strut(new THREE.Vector3(lx(y), y, -0.26), new THREE.Vector3(lx(y), y, 0.26), 0.04, steelMat));   // rungs
+  for (let k = 1; k <= bays; k++) { const y = k * bay; parts.push(strut(new THREE.Vector3(legAt(1, y).x, y, 0), new THREE.Vector3(lx(y), y, 0), 0.1, steelMat)); }   // stand-offs
   const cy = deckY + 0.3;
   const cabLow = new THREE.Mesh(new THREE.BoxGeometry(cabW, 1.0, cabW), cabMat); cabLow.position.y = cy + 0.5; parts.push(cabLow);
   const glass = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.1, 1.4, cabW - 0.1), glassMat); glass.position.y = cy + 1.7; parts.push(glass);
@@ -135,12 +153,12 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   // The far read: past FAR.coreFrom m the thin struts drop below a pixel, so a stand-in silhouette of four thick legs,
   // a cross brace, the cab and roof keeps the lookout's outline. Its width eases up with distance (FAR.widen).
   // #423 it fades in over FAR.fade through the ordered screen door (its own materials share one fade uniform)
-  const core = new THREE.Group(); core.name = 'fire-lookout-core';
+  const core = new THREE.Group(); core.name = 'fire-tower-core';
   const fade = { value: 0 };
   const cSteel = farMaterial(0x24222e, FAR.fog, { emissive: 0x6a2a1a, emissiveIntensity: 0, fade }), cCabMat = farMaterial(0x3a2e2a, FAR.fog, { emissive: 0x8a6010, emissiveIntensity: 0, fade }), cRoofMat = farMaterial(0x1c1a24, FAR.fog, { fade });
   for (let i = 0; i < 4; i++) core.add(strut(legAt(i, 0), legAt(i, deckY), 0.9, cSteel));
   for (const y of [deckY * 0.35, deckY * 0.7]) for (let i = 0; i < 4; i++) core.add(strut(legAt(i, y), legAt((i + 1) % 4, y), 0.6, cSteel));
-  const cCab = new THREE.Mesh(new THREE.BoxGeometry(deckW, cabH + 0.3, deckW), cCabMat); cCab.position.y = deckY + (cabH + 0.3) / 2; core.add(cCab);
+  const cCab = new THREE.Mesh(new THREE.BoxGeometry(top + 1.6, cabH + 0.3, top + 1.6), cCabMat);   // (#431 the cab's old far read, not the wider deck) cCab.position.y = deckY + (cabH + 0.3) / 2; core.add(cCab);
   const cRoof = roof.clone(); cRoof.material = cRoofMat; core.add(cRoof);
   core.add(strut(new THREE.Vector3(0, mastY, 0), new THREE.Vector3(0, height, 0), 0.4, cSteel));
   const coreParts = [...core.children]; core.clear(); for (const m of mergeByMaterial(coreParts)) core.add(m);   // #416
@@ -151,7 +169,10 @@ export function buildRadioTower({ height = ORO_TOWER.height, base = ORO_TOWER.ba
   const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff2a1a, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const glow = new THREE.Sprite(glowMat); glow.scale.set(6, 6, 1); glow.position.y = height + 0.3; glow.renderOrder = 5; g.add(glow);
   return { group: g, core, fade, coreMats: [cSteel, cCabMat, cRoofMat], lamp, lampMat, glow, glowMat, steelMat, cabMat, glassMat, top: height + 0.3, deckY,
-    footings: baseParts.footings, gate: baseParts.gate };
+    footings: baseParts.footings, gate: baseParts.gate,
+    // #431 the deck and the ladder (tower frame): its foot, its top rung at deck height, the way out (+x), where you step on
+    deckTop: ry, deckHalf: dh, cabHalf: cabW / 2, railHalf: hw, gap: gate, cabTop: cy + cabH + roofH, legAt,
+    ladder: { bottom: new THREE.Vector3(lx(ladderFoot), ladderFoot, 0), top: new THREE.Vector3(l1.x, ry, 0), out: { x: 1, z: 0 }, exit: new THREE.Vector3(dh - 0.75, ry + 0.001, 0) } };
 }
 
 /**
@@ -212,7 +233,7 @@ function buildBase({ legAt, base, steelMat }) {
   return { parts, sign, footings, gate: { x: gx, z: zf, w: zb - za + 0.4, h: gh } };
 }
 
-/** #423 'LOOKOUT CLOSED TO PUBLIC - Ontario Parks': pixel lettering (1-texel stroke, thresholded), nearest-filtered. */
+/** #423 (#431) 'FIRE TOWER / STAIR CLOSED / USE LADDER - Ontario Parks': pixel lettering (1-texel stroke, thresholded), nearest-filtered. */
 function signMaterial() {
   const W = 96, H = 64;
   let tex = null;
@@ -223,8 +244,8 @@ function signMaterial() {
     g.fillStyle = '#7a2018'; g.fillRect(0, 0, W, 15);
     g.fillStyle = '#6a4a28'; g.fillRect(0, H - 13, W, 13);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 9px monospace';
-    g.fillStyle = '#e0dcd0'; g.fillText('DANGER', W / 2, 8);
-    g.fillStyle = '#3a2a1a'; g.fillText('LOOKOUT CLOSED', W / 2, 24); g.fillText('TO PUBLIC', W / 2, 35);
+    g.fillStyle = '#e0dcd0'; g.fillText('FIRE TOWER', W / 2, 8);
+    g.fillStyle = '#3a2a1a'; g.fillText('STAIR CLOSED', W / 2, 24); g.fillText('USE LADDER', W / 2, 35);   // #431 the ladder round the east side
     g.font = '8px monospace'; g.fillStyle = '#e0dcd0'; g.fillText('Ontario Parks', W / 2, H - 6);
     // crisp pixels: snap each texel to the nearest of the sign's few colours (no antialiased grey edges)
     const pal = [[0xc8, 0xa8, 0x88], [0x7a, 0x20, 0x18], [0x6a, 0x4a, 0x28], [0xe0, 0xdc, 0xd0], [0x3a, 0x2a, 0x1a], [0x8a, 0x6a, 0x50]];

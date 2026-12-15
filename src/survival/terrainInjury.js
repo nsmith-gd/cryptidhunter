@@ -3,17 +3,22 @@
 // injury submitted to S08 Health (the one damage path), never a bleeding wound. You can't sprint on
 // rough ground, but trying to (Shift held) while moving over a steep slope is the main risk; plain
 // walking is a small one. One injury at most every `cooldown` seconds.
-// #375 Rules you can trust: only real sprinting counts as hurrying (Shift held while stamina or a limp won't let you
+// #375 Rules you can trust (#430: the warning shows first every time, and only ~1.5 s more of sprinting sprains): only real sprinting counts as hurrying (Shift held while stamina or a limp won't let you
 // sprint does not), and walking or crouch-walking never turns an ankle, however steep. A sprain comes only from
-// sprinting over steep ground (the warning first, then the scripted first sprain, then a random chance), jumping
+// sprinting over steep ground (the warning first, then a sprain after ~1.5 s more), jumping
 // down onto steep ground, or landing from a fall that is too high.
+// #430 Ankle risk you can see coming, every time (not only the first): sprinting on steep ground, up or down, first shows
+// the footing warning (a 'Footing: risky' line on the HUD, a stumble sound and a short dip of the view: onWarn), and only
+// `firstAfter` seconds more of sprinting while it shows turns the ankle. Stop sprinting and it clears, no injury, so the
+// first step of a downhill run never sprains. No random rolls on a slope any more. Walking or crouching never (#375).
 export const TERRAIN_INJURY = {
   steep: 0.35,          // slope (rise over run) above which running is risky
-  ratePerSecond: 0.22,  // chance per second at a slope of 2 × steep while sprinting (#375 walking: never)
   damage: 6,
   cooldown: 25,
-  firstAfter: 1.5,      // #337 the first one is scripted: after the warning, this many seconds more of hurrying on steep ground
+  firstAfter: 1.5,      // #337/#430 seconds of sprinting on steep ground with the warning up before the ankle goes
 };
+/** #430 The HUD line while the footing warning is up. */
+export const FOOTING_TEXT = 'Footing: risky';
 
 // #348 Falls (metres from the top of the fall to where your feet land): under `stumble` nothing; then a hard-landing
 // stumble (brief slow-down, the view dips, the ankle warning); over `sprain` a sprain with the same health cost as a
@@ -38,6 +43,9 @@ export class TerrainInjury {
     this.warned = false;
     this.scripted = true;   // #337 until the first sprain: a warning, then a certain one if you keep rushing
     this.rushFor = 0;       // seconds of hurrying on steep ground since the warning
+    this.footing = false;   // #430 the footing warning is up
+    this.slope = 0;         // #430 the slope underfoot (rise over run), for the gym readout
+    this.onWarn = null;     // #430 () => the stumble sound and the dip of the view, as the warning comes up
     this.risk = 'none';     // #375 for the gym readout: none | none (walking) | none (crouched) | warning | at risk
   }
 
@@ -45,23 +53,26 @@ export class TerrainInjury {
     this.cooldown = Math.max(0, this.cooldown - dt);
     const p = this.player;
     const moving = Math.hypot(p.velocity?.x ?? 0, p.velocity?.z ?? 0) > 1;
-    const s = moving ? this.slopeAt(p.position.x, p.position.z) : 0;
+    this.slope = this.slopeAt(p.position.x, p.position.z);   // #430 the gym shows it standing still too
+    const s = moving ? this.slope : 0;
     const hurrying = !!p.sprinting && !p.crouching;   // #375 only a real sprint; crouch-walking is always safe
-    this.risk = !moving || s < TERRAIN_INJURY.steep ? 'none' : !hurrying ? (p.crouching ? 'none (crouched)' : 'none (walking)') : this.scripted ? 'warning' : 'at risk';
-    if (!moving || this.cooldown > 0 || s < TERRAIN_INJURY.steep || !hurrying) { this.rushFor = 0; return null; }
-    if (this.scripted) {
-      // #337 The first one is certain: the warning the first time you sprint on steep ground, then a light sprain if
-      // you keep sprinting for firstAfter seconds. Slowing to a walk cancels the countdown.
+    const risky = moving && s >= TERRAIN_INJURY.steep && hurrying;
+    this.risk = !moving || s < TERRAIN_INJURY.steep ? 'none' : !hurrying ? (p.crouching ? 'none (crouched)' : 'none (walking)') : 'warning';
+    if (!risky) { this.rushFor = 0; this.footing = false; return null; }
+    // #430 the warning comes up first, every time you start rushing steep ground (the toast only the first time)
+    if (!this.footing) {
+      this.footing = true; this.warnings = (this.warnings ?? 0) + 1;
       if (!this.warned) { this.warned = true; this.notify(ANKLE_WARNING); }
-      this.rushFor += dt;
-      if (this.rushFor < TERRAIN_INJURY.firstAfter) return null;
-      this.scripted = false; this.rushFor = 0;
-      return this.sprain('You turned your ankle');
+      this.onWarn?.();
     }
-    const chance = TERRAIN_INJURY.ratePerSecond * Math.min(2, s / TERRAIN_INJURY.steep - 0.5) * dt;
-    if (this.rand() >= chance) return null;
-    return this.sprain('You turned your ankle on the slope');
+    this.rushFor += dt;
+    if (this.rushFor < TERRAIN_INJURY.firstAfter || this.cooldown > 0) return null;
+    this.rushFor = 0;
+    return this.sprain(this.scripted ? 'You turned your ankle' : 'You turned your ankle on the slope');
   }
+
+  /** #430 0..1 how far the warning has run toward a sprain (the HUD's bar). */
+  get footingLevel() { return this.footing ? Math.min(1, this.rushFor / TERRAIN_INJURY.firstAfter) : 0; }
 
   sprain(what, advice = 'Slow down on steep ground.') {
     this.cooldown = TERRAIN_INJURY.cooldown;
