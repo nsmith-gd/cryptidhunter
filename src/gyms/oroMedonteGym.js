@@ -78,6 +78,8 @@ const SPOTS = {
   car: { name: 'Car', x: map.exit.x + 1, z: map.exit.z - 2.5, look: [map.exit.x, map.exit.z - 40] },   // #405 inside the drive-out ring (H works here)
   trailEnd: campSpot(ORO_CAMPS.lower, 'Lower campsite'),   // #413 at the trail's way in, looking over the fire to the tent
   bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
+  // #430 at its foot, facing up it: sprint up for the footing warning (stop and it clears; keep going ~1.5 s and you sprain)
+  bankFoot: { name: 'Rocky bank (foot, facing up)', x: ORO_BANK.x, z: ORO_BANK.foot + 3, look: [ORO_BANK.x, ORO_BANK.back] },
   // #358 mid-stream, in its channel, facing up it
   stream: { name: 'Stream', x: (map.creek[1].x + map.creek[2].x) / 2, z: (map.creek[1].z + map.creek[2].z) / 2, look: [map.creek[1].x, map.creek[1].z] },
   shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
@@ -201,10 +203,13 @@ for (const c of map.clearings ?? []) {
   let x, z, look, pitch = -0.04;
   if (c.view) { const vx = c.view.tx - c.x, vz = c.view.tz - c.z, vl = Math.hypot(vx, vz); x = c.x - vx / vl * c.r * 0.45; z = c.z - vz / vl * c.r * 0.45; look = [c.view.tx, c.view.tz]; pitch = -0.1; }
   else if (c.wet) { const dx = c.x - map.lake.x, dz = c.z - map.lake.z, dl = Math.hypot(dx, dz); x = c.x + dx / dl * c.r * 0.8; z = c.z + dz / dl * c.r * 0.8; look = [c.x - dx / dl * c.r * 2, c.z - dz / dl * c.r * 2]; }
-  else {   // a few steps in off the trail where it passes closest, looking across the glade
+  else {   // #424 on the trail, 9 m before it passes closest, looking along it with the glade opening beside it
     let best = null;
-    for (const t of map.trails) for (let i = 1; i < t.length; i++) for (let k = 0; k <= 20; k++) { const px = t[i - 1].x + (t[i].x - t[i - 1].x) * k / 20, pz = t[i - 1].z + (t[i].z - t[i - 1].z) * k / 20, d = Math.hypot(px - c.x, pz - c.z); if (!best || d < best.d) best = { x: px, z: pz, d }; }
-    x = c.x + (best.x - c.x) * 0.6; z = c.z + (best.z - c.z) * 0.6; look = [c.x - (best.x - c.x) * 1.2, c.z - (best.z - c.z) * 1.2];
+    map.trails.forEach((t, ti) => { for (let i = 1; i < t.length; i++) { const d = Math.hypot(t[i].x - c.x, t[i].z - c.z); if (!best || d < best.d) best = { t, i, d }; } });
+    const walk = (dir, m) => { let i = best.i, run = 0; while (i + dir >= 0 && i + dir < best.t.length && run < m) { run += Math.hypot(best.t[i + dir].x - best.t[i].x, best.t[i + dir].z - best.t[i].z); i += dir; } return best.t[i]; };
+    const from = walk(-1, 9), to = walk(1, 12);
+    x = from.x; z = from.z; look = [to.x + (c.x - to.x) * 0.25, to.z + (c.z - to.z) * 0.25]; pitch = -0.14;
+    SPOTS[`clearing_${c.id}`] = { name: c.name, x, z, look, pitch, exact: true }; continue;
   }
   SPOTS[`clearing_${c.id}`] = { name: c.name, x, z, look, pitch };
 }
@@ -285,7 +290,40 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 }
 // #390 the trailhead look frames the parked car itself (3/4 from the front, about 8 m off), not the trail ahead of it.
 SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.exit.z - 2.65, look: [map.exit.x, map.exit.z + 3.85], pitch: -0.1 };
+// #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
+// ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
+if (map.tower) {
+  const T = map.tower, tw = T.world, gate = T.gate, ray = new THREE.Ray(), to = new THREE.Vector3(), eye = new THREE.Vector3();
+  const cab = new THREE.Vector3(tw.x, tw.y + T.deckY + 1.5, tw.z);
+  const tall = map.colliders.filter((b) => b.max.y - H((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) > 2 && Math.hypot((b.min.x + b.max.x) / 2 - tw.x, (b.min.z + b.max.z) / 2 - tw.z) > 4);
+  const sees = (x, z) => {
+    eye.set(x, H(x, z) + 1.65, z); to.subVectors(cab, eye); const d = to.length(); to.normalize();
+    for (let t = 4; t < d - 6; t += 3) { const px = eye.x + to.x * t, pz = eye.z + to.z * t; if (H(px, pz) + 0.5 > eye.y + to.y * t) return false; }   // the ground
+    ray.set(eye, to);
+    for (const b of tall) { const hit = ray.intersectBox(b, new THREE.Vector3()); if (hit && hit.distanceTo(eye) < d - 6) return false; }   // trunks, rocks
+    return true;
+  };
+  const trail = map.trails[0], at = trail.find((p) => Math.hypot(p.x - tw.x, p.z - tw.z) < 190 && sees(p.x, p.z)) ?? trail.reduce((a, p) => (Math.hypot(p.x - tw.x, p.z - tw.z) < Math.hypot(a.x - tw.x, a.z - tw.z) ? p : a));
+  SPOTS.tower = { name: 'Fire lookout (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
+  const gx = tw.x + gate.x, gz = tw.z + gate.z;
+  SPOTS.towerBase = { name: 'Fire lookout gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
+}
+// #424 The trail marks: `forkpost` walks up trail 0 to the fork's marker post; `blaze` stands on the trail facing the
+// first painted trunk past the lower campsite.
+if (map.trailMarks) {
+  const t0 = map.trails[0], back = (p, m) => { let i = t0.reduce((b, q, k) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(t0[b].x - p.x, t0[b].z - p.z) ? k : b), 0), run = 0; while (i > 0 && run < m) { run += Math.hypot(t0[i].x - t0[i - 1].x, t0[i].z - t0[i - 1].z); i--; } return t0[i]; };
+  const f = map.trailMarks.forks[0];
+  if (f) { const a = back(f, 8); SPOTS.forkPost = { name: 'Trail fork marker post', x: a.x, z: a.z, look: [f.post.x, f.post.z], pitch: -0.12, exact: true }; }
+  { const a = t0[0], b = t0.find((p) => Math.hypot(p.x - a.x, p.z - a.z) > 22) ?? t0[4]; SPOTS.trailStart = { name: 'Trail start (from the car)', x: a.x + (a.x - b.x) * 0.15, z: a.z + (a.z - b.z) * 0.15, look: [b.x, b.z], pitch: -0.12, exact: true }; }
+  const lc = map.places.find((p) => p.id === 'lowerCamp') ?? t0[0];
+  // the main trail's blazes are #431's (map.blazes.marks: { at, yaw }); the shore branch's are map.trailMarks.blazes
+  const m431 = (map.blazes?.marks ?? []).filter((q) => !q.post).map((q) => ({ x: q.at.x, z: q.at.z, nx: Math.sin(q.yaw), nz: Math.cos(q.yaw) }));
+  const b = m431.find((q) => Math.hypot(q.x - lc.x, q.z - lc.z) > 40 && q.z < lc.z) ?? m431[0] ?? map.trailMarks.blazes[0];
+  if (b) { const a = back({ x: b.x + b.nx * 4, z: b.z + b.nz * 4 }, 5); SPOTS.blaze = { name: 'Blaze on a trunk', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.02, exact: true }; }
+}
 export const LOOK_SPOTS = {
+  forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
+  tower: { id: 'tower', name: 'Fire lookout (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire lookout gate' },   // #423
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
@@ -427,7 +465,7 @@ const SLIDERS = [
   ['Upset stomach starts after (game min, +0-2)', HYDRATION.illness, 'delayMin', 0, 10, 0.5],   // #407
   ['Upset stomach lasts (game min)', HYDRATION.illness, 'lastsMin', 1, 60, 1],   // #407
   ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
-  ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
+  ['Injury: warning before sprain (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
   ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5],
     // #345 stealth: crouch hearing (x the walking range on top of the quieter crouch gait), the crouched freeze, personal space
     ['Gouger crouch hearing multiplier', gouger.perception.cfg, 'crouchHearing', 0, 2, 0.05],
@@ -704,6 +742,7 @@ function readouts() {
     ['Tired camera (#417)', (() => { const ex = G.exhaustion; if (!ex) return 'off'; return `sway ${Math.round(ex.swayK * 100)}% (from fatigue 85)${G.photo?.raise > 0.5 ? ` · ${ex.sway.speed.toFixed(1)}°/s` : ' · raise the camera'}${ex.spent ? ' · SPENT: photos blurred + tilted' : ''} · car ${ex.nearCar ? 'within 20 m: no stumbles' : 'over 20 m'}`; })()],
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
+    ['Footing (#430)', inj ? `${inj.footing ? 'RISKY' : 'ok'} · warning ${inj.rushFor.toFixed(1)} / ${TERRAIN_INJURY.firstAfter.toFixed(1)} s · slope ${(Math.atan(inj.slope ?? 0) * 180 / Math.PI).toFixed(0)}° (${(inj.slope ?? 0).toFixed(2)}, risky from ${(Math.atan(TERRAIN_INJURY.steep) * 180 / Math.PI).toFixed(0)}° sprinting) · warnings ${inj.warnings ?? 0}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
     ['Woods (#410)', G.woods ? `${(G.woods.wildlife?.critters ?? []).filter((c) => !c.off).length} small + ${G.woods.deer.filter((d) => d.on).length} deer out · deer ${G.woods.deer.filter((d) => d.on).map((d) => `${d.state} ${Math.hypot(d.x - p.x, d.z - p.z).toFixed(0)} m`).join(', ') || '-'}${G.woods.heard.length ? ` · last heard: ${G.woods.heard.at(-1).kind}` : ''}` : '-'],
     ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],

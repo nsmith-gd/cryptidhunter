@@ -1,3 +1,4 @@
+import { phaseU } from './cinematicLighting.js';   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
@@ -5,6 +6,7 @@ import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './oroRocks.js';
 import { roundGraniteGeometry } from '../art/oroRockKit.js';   // #391
 import { buildTrailSigns } from './trailSigns.js';
+import { buildTrailMarks } from './oroTrailMarks.js';   // #424
 import { makeFloorAt } from '../clues/markerFloor.js';   // #418
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
@@ -21,7 +23,7 @@ import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { ORO_TOWER, ORO_CABIN, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
+import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater, setLakeSky } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
@@ -120,11 +122,14 @@ export const ORO_SIGHT_LANES = [
 const inSightLane = (x, z) => ORO_SIGHT_LANES.some((l) => distToPolyline(x, z, [l.from, l.to]) < l.half);
 const MARK_SPOTS = [ORO_MARKS.fork.boulder, ORO_MARKS.fork.snag, ORO_MARKS.junction.slab, ...ORO_MARKS.junction.birches, ORO_TOWER, CABIN_AT, { x: CABIN_AT.x - Math.sin(CABIN_AT.face) * 5, z: CABIN_AT.z - Math.cos(CABIN_AT.face) * 5 }];   // #409 the tower and the cabin stand clear
 export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
-// #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite; one fork
+// #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite (#431 and
+// on to the fire tower); one fork
 // at the junction north of the ridge runs east to the lake shore.
 const TRAIL_KEYS = [L.car, { x: -28, z: 256 }, { x: -60, z: 208 }, { x: -104, z: 172 }, L.lowerCamp,
   { x: -88, z: 128 }, { x: -66, z: 100 }, { x: -45, z: 77 }, { x: -34, z: 40 }, L.forkJunction,
-  { x: 8, z: -50 }, { x: 40, z: -110 }, { x: 62, z: -170 }, L.upperCamp];
+  { x: 8, z: -50 }, { x: 40, z: -110 }, { x: 62, z: -170 }, L.upperCamp,
+  // #431 and on up the ridge to the fire tower's ladder (appended: the legs before it wander exactly as they did)
+  { x: 46, z: -224 }, { x: ORO_TOWER.x + 10, z: ORO_TOWER.z + 3 }];   // by the stair's gate, the ladder round the corner
 const FORK_KEYS = [L.forkJunction, { x: 40, z: 6 }, { x: 100, z: 16 }, { x: 150, z: 18 }, L.shore];
 // #379 The waypoints above stay fixed (stops, the fork, the cliff gap); the trails themselves wander between them,
 // laid below once the ground is known (wander.js): filled in place, so everything holding ORO_TRAILS sees them.
@@ -144,7 +149,7 @@ function bankHeight(x, z) {
 /** #347 Ground steeper than this is bare rock (painted grey, and it takes no prints). */
 export const ORO_ROCK_SLOPE = 0.45;
 /** #362 The worn tread: the ground is trail dirt out to here (then edging stones and a verge, drawn only). */
-export const ORO_TREAD = 0.25;   // #379 the bare tread runs this far past the trail's half width (was a flat 2.2 m band)
+export const ORO_TREAD = 0.45;   // #379 the bare tread runs this far past the trail's half width (was a flat 2.2 m band); #424 0.25 -> 0.45, a tread you can follow
 const onBank = (x, z) => Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 2 && z < ORO_BANK.foot + 2 && z > ORO_BANK.back - 2;
 // #350 The lake overlook: open rocks just north of the shore fork, looking east-south-east over the lake; marshy pools
 // and reeds at the shore below it.
@@ -337,7 +342,8 @@ export const ORO_CAMPS = {
   upper: campLayout(L.upperCamp, { x: 62, z: -170 }, null, -1),
 };
 const FLAT = [[L.car, 18, 0], [L.lowerCamp, 9], [L.upperCamp, 9], [L.den, 7], [L.shore, 6], [L.cameraPost, 2.5],
-  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }]];   // #413 the tent pads, level with their camp
+  [ORO_CAMPS.lower.tent, 2.8, { at: L.lowerCamp }], [ORO_CAMPS.upper.tent, 2.8, { at: L.upperCamp }],   // #413 the tent pads, level with their camp
+  [ORO_TOWER, TOWER_BASE.bench]];   // #423 the lookout's bench, cut level into the crest under its legs and stair
 
 /** Raw hills: two east-west ridges, a valley, random knolls, sloping down to the lake in the east. */
 function rawHeight(x, z) {
@@ -421,7 +427,17 @@ ORO_TRAILS.push(
 );
 ORO_GAME_PATHS.forEach((p, i) => { p.keys = p.pts; p.pts = wander(p.pts, { seed: 3795 + i, amp: 5, step: 2, heightAt: oroHeight, ok: routeOk, switchback: 0.14 }); });
 export const ORO_GAME = new GamePaths(ORO_GAME_PATHS);
+// #431 The trail as the Gouger's leads know it: car to the upper campsite. The spur on up to the fire tower crosses the
+// loop once more; leaving it out keeps the hunt's lead signs (and its seeded layout) as they were.
+export const ORO_LEAD_TRAIL = (() => { const t = ORO_TRAILS[0], i = t.findIndex((p) => Math.hypot(p.x - L.upperCamp.x, p.z - L.upperCamp.z) < 0.01); return i > 0 ? t.slice(0, i + 1) : t; })();
 const TRAIL_IDX = ORO_TRAILS.map((t) => new PolyIndex(t, 12));
+/** #424 Metres outside the worn tread's edge (negative on the tread), the trail it belongs to and the arc length
+ *  there: the one rule the ground, the flora and the trail marks all share. */
+export function oroTreadEdge(x, z) {
+  let e = Infinity, ti = -1, s = 0;
+  TRAIL_IDX.forEach((ix, i) => { const q = ix.nearest(x, z, 1); if (q.d < 12) { const d = q.d - (trailHalfWidth(i, q.s) + ORO_TREAD); if (d < e) { e = d; ti = i; s = q.s; } } });
+  return { e, ti, s };
+}
 
 export function buildOroMedonteMap(scene) {
   const H = ORO.half;
@@ -534,9 +550,7 @@ export function buildOroMedonteMap(scene) {
     // #386 the lake bed by depth: sand in the shallows, gravel from 0.9 m, soft dark silt past 2.4 m
     const bedD = atLake && lakeSD(x, z) < 0 ? WX.lakeLevel - y : -1, bed = bedD > 0 && mouthFan(x, z) > 0.15 ? 'gravel' : bedD > 2.4 ? 'silt' : bedD > 0.9 ? 'gravel' : null;   // #385 the creek's gravel fan
     // #362 metres outside the tread's edge (the edging and verge); #379 the tread is the trail's own varying width
-    let te = Infinity;
-    let tdir = null;
-    TRAIL_IDX.forEach((ix, ti) => { const q = ix.nearest(x, z, 1); if (q.d < 12) { const e = q.d - (trailHalfWidth(ti, q.s) + ORO_TREAD); if (e < te) { te = e; tdir = pointAtArc(TRAILS[ti], q.s); } } });
+    const tq = oroTreadEdge(x, z), te = tq.e, tdir = tq.ti >= 0 ? pointAtArc(TRAILS[tq.ti], tq.s) : null;
     const tread = te < 0;
     trailD[i] = Math.max(-3, Math.min(4, te));
     if (tdir) trailDir.set([tdir.dx, tdir.dz], i * 2);   // #383 which way the trail runs here: roots lie across it
@@ -635,7 +649,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || mask.at(x, z) || mask.at(x + 1, z) || mask.at(x - 1, z) || mask.at(x, z + 1) || mask.at(x, z - 1)   // #350 not inside a rock
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
     || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
-    || inHydroCut(x, z) || inSightLane(x, z);   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || inHydroCut(x, z) || inSightLane(x, z)   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
+    || Math.hypot(x - ORO_TOWER.x, z - ORO_TOWER.z) < 14;   // #423 the lookout's site is cleared round its bench
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
@@ -662,10 +677,11 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     const [h0, h1] = GROWN[sp], h = rnd2(h0, h1);
     const key = `${sp}:${Math.floor(rng2() * 3)}`, s = h / TREE_H[key];
     const v = rnd2(0.82, 1.04), warm = rnd2(-0.04, 0.08);
-    kit.add(key, x, y, z, rng2() * 6.28, [s * rnd2(0.88, 1.12), s, s * rnd2(0.88, 1.12)], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
+    const sx = s * rnd2(0.88, 1.12), sz = s * rnd2(0.88, 1.12);
+    kit.add(key, x, y, z, rng2() * 6.28, [sx, s, sz], { x: rnd2(-0.03, 0.03), z: rnd2(-0.03, 0.03) },
       new THREE.Color(v * (1 + warm), v, v * (1 - warm)));
     zoneCount[zone]++;
-    standing.push({ x, z, sp, h });   // #384 for the needle carpets and root mats
+    { const list = kit.instances.get(key); standing.push({ x, z, sp, h, key, e: list[list.length - 1], s: Math.max(sx, sz) }); }   // #384 for the needle carpets and root mats (#431 and the trail's blazes; #424 s: the shore branch's)
     crownR = (CROWN_COLLIDER[sp] ?? 0) * s;   // #381 a low crown (cedar) gets a collider round it
     return h;
   };
@@ -770,6 +786,90 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       kit.add(`sapling:${sp}`, x, heightAt(x, z), z, r3() * 6.28, (SAPLING_H[0] + r3() * (SAPLING_H[1] - SAPLING_H[0])) / TREE_H[`sapling:${sp}`]);
     }
   }
+  // #431 Trail blazes: a yellow paint mark on a trunk beside the trail about every 25 m from the car to the fire tower, one
+  // facing each way along it (so you see the next one walking out and walking back). Where no tree stands near enough,
+  // a short cedar post carries it.
+  const blazes = layBlazes();
+  function layBlazes() {
+    const trail = TRAILS[0], len = polylineLength(trail), marks = [], posts = [];
+    const rAt = new Map();   // kit key -> (local y) -> trunk radius there (from the bark's vertices)
+    const trunkR = (key, y) => {
+      let f = rAt.get(key);
+      if (!f) {
+        const tris = [];   // the bark's triangles (non-indexed), sliced at the height asked for
+        for (const part of kit.protos.get(key)?.parts ?? []) {
+          if (!Object.entries(kit.mats).some(([k, m]) => m === part.mat && k.startsWith('bark_'))) continue;
+          tris.push(part.geo.attributes.position.array);
+        }
+        f = (yy) => {   // the trunk's radius at local height yy: where its triangles' edges cut that plane, near the axis
+          let r = 0;
+          for (const A of tris) for (let i = 0; i < A.length; i += 9) for (let e = 0; e < 3; e++) {
+            const a = i + e * 3, b = i + ((e + 1) % 3) * 3, ya = A[a + 1], yb = A[b + 1];
+            if ((ya - yy) * (yb - yy) > 0 || ya === yb) continue;
+            const t = (yy - ya) / (yb - ya), x = A[a] + (A[b] - A[a]) * t, z = A[a + 2] + (A[b + 2] - A[a + 2]) * t, d = Math.hypot(x, z);
+            if (d < 1.2) r = Math.max(r, d);   // the bole, not a limb reaching out at this height
+          }
+          return r;
+        };
+        rAt.set(key, f);
+      }
+      return f(y);
+    };
+    const live = (t) => kit.instances.get(t.key)?.includes(t.e);
+    const OK = /^(maple|oak|beech|aspen|whitePine|hemlock):/;   // straight single trunks (not the birch stools or leaning cedars)
+    const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion();
+    for (let s = 12; s < len - 6; s += 25) {
+      const q = pointAtArc(trail, s);
+      let best = null, bd = Infinity;
+      for (const t of standing) {
+        if (!OK.test(t.key ?? '') || Math.abs(t.x - q.x) > 10 || Math.abs(t.z - q.z) > 10) continue;
+        const along = (t.x - q.x) * q.dx + (t.z - q.z) * q.dz, d = distToPolyline(t.x, t.z, trail);
+        if (d < 2.6 || d > 8 || Math.abs(along) > 7 || !live(t)) continue;
+        const score = d + Math.abs(along) * 0.5;
+        if (score < bd) { bd = score; best = t; }
+      }
+      const faces = [-1, 1].map((k) => ({ x: q.x + q.dx * 10 * k, z: q.z + q.dz * 10 * k }));   // where each mark is seen from
+      let ly = 0, r = 0;
+      if (best) {
+        best.e.m.decompose(_c, _q, _s);
+        ly = 1.7 / _s.y; r = trunkR(best.key, ly) * 0.97;
+        if (!(r > 0.05)) best = null;
+      }
+      if (best) {
+        for (const f of faces) {   // the point on the bark facing f: try round the trunk in the tree's own frame
+          let pick = null, pd = Infinity;
+          for (let i = 0; i < 24; i++) {
+            const a = i / 24 * Math.PI * 2;
+            _p.set(Math.cos(a) * r, ly, Math.sin(a) * r).applyMatrix4(best.e.m);
+            const d2 = Math.hypot(_p.x - f.x, _p.z - f.z);
+            if (d2 < pd) { pd = d2; pick = _p.clone(); }
+          }
+          const axis = new THREE.Vector3(0, ly, 0).applyMatrix4(best.e.m), n = pick.clone().sub(axis).setY(0).normalize();
+          marks.push({ at: pick.addScaledVector(n, 0.012), yaw: Math.atan2(n.x, n.z), tree: best });
+        }
+      } else {   // a post at the trail's edge
+        const side = (s / 25) % 2 < 1 ? 1 : -1, px = q.x - q.dz * 2.4 * side, pz = q.z + q.dx * 2.4 * side, y = heightAt(px, pz);
+        if (lakeSD(px, pz) < 1 || nearCliff(px, pz, 1)) continue;
+        posts.push({ x: px, y, z: pz });
+        for (const f of faces) { const a = Math.atan2(f.x - px, f.z - pz); marks.push({ at: new THREE.Vector3(px + Math.sin(a) * 0.08, y + 1.15, pz + Math.cos(a) * 0.08), yaw: a, post: true }); }
+        colliders.push(new THREE.Box3(new THREE.Vector3(px - 0.1, y - 0.5, pz - 0.1), new THREE.Vector3(px + 0.1, y + 1.4, pz + 0.1)));
+      }
+    }
+    const paint = new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.3, 0.03), new THREE.MeshLambertMaterial({ color: 0xd8a420 }), Math.max(1, marks.length));
+    paint.name = 'trail-blazes';
+    const m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+    marks.forEach((b, i) => paint.setMatrixAt(i, m.compose(b.at, _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.yaw), one)));
+    paint.count = marks.length; paint.instanceMatrix.needsUpdate = true; paint.computeBoundingSphere();
+    scene.add(paint);
+    if (posts.length) {
+      const wood = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 1.6, 0.14).translate(0, 0.6, 0), new THREE.MeshLambertMaterial({ color: 0x6a5240 }), posts.length);
+      wood.name = 'trail-blaze-posts';
+      posts.forEach((p, i) => wood.setMatrixAt(i, m.makeTranslation(p.x, p.y - 0.2, p.z)));
+      wood.instanceMatrix.needsUpdate = true; wood.computeBoundingSphere(); scene.add(wood);
+    }
+    return { marks, posts, mesh: paint, every: 25 };
+  }
+
   // #384 needle carpets under the pines and hemlocks (4-6 m round, by height) and root mats round the big trees (2-3 m)
   for (const t of standing) {
     const conifer = t.sp === 'whitePine' || t.sp === 'hemlock' || t.sp === 'cedar', Rn = conifer ? 3 + t.h * 0.12 : 0, Rr = t.h > 14 ? 1.6 + t.h * 0.05 : 0, R = Math.max(Rn, Rr);
@@ -1045,6 +1145,15 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   function layFlora() {
     const fl = new OroFlora(364), fr = mulberry32(364), u = (a, b) => a + fr() * (b - a);
     const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z);   // #413 not in a camp
+    // #424 Open ground: the trail is a beaten line through the grass. Bare tread, then a strip of short trampled grass out
+    // to 1.3 m past it, then the field standing tall. (The woods keep their wider clearance: shrubs off the trail.)
+    const offTread = (x, z) => nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z);
+    const beaten = (x, z, rr, put) => {   // true: this spot is the trail's (left bare, or short grass laid here)
+      const e = oroTreadEdge(x, z).e;
+      if (e < 0.1) return true;
+      if (e < 1.3) { if (rr() < 0.3 + e * 0.35) put(rr() < 0.7 ? 'grass:0' : 'grass:1', x, z, 0.32 + e * 0.18); return true; }
+      return false;
+    };
     const at = (key, x, z, s = u(0.8, 1.2)) => fl.add(key, x, heightAt(x, z), z, fr() * 6.283, s);
     const drifts = [];
     for (const [key, n, r] of [['goldenrod:0', 4, 6], ['aster:0', 3, 4.5], ['susan:0', 4, 4], ['milkweed:0', 2, 3.5], ['lace:0', 3, 5]]) {
@@ -1053,7 +1162,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     // The field: a jittered 0.75 m grid out to 25 m, thinning to the tree line past 21 m.
     for (let gx = -26; gx <= 26; gx += 0.75) for (let gz = -26; gz <= 26; gz += 0.75) {
       const x = M.x + gx + u(-0.35, 0.35), z = M.z + gz + u(-0.35, 0.35), d = Math.hypot(x - M.x, z - M.z);
-      if (d > 25 || (d > 21 && fr() < (d - 21) / 4) || tread(x, z)) continue;
+      if (d > 25 || (d > 21 && fr() < (d - 21) / 4) || offTread(x, z) || beaten(x, z, fr, at)) continue;
       if (ORO_GAME.near(x, z, 2.5)) { if (fr() < 0.5) at(fr() < 0.3 ? 'susan:0' : `grass:${fr() < 0.5 ? 0 : 1}`, x, z, u(0.5, 0.65)); continue; }   // the game path: low cover
       const [k, sc] = meadowPlant(x, z, drifts, fr()); at(k, x, z, sc);
     }
@@ -1104,7 +1213,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
         const R = c.r + 2, step = c.wet ? 0.8 : 0.75;
         for (let gx = -R; gx <= R; gx += step) for (let gz = -R; gz <= R; gz += step) {
           const x = c.x + gx + v(-0.35, 0.35), z = c.z + gz + v(-0.35, 0.35), d = Math.hypot(x - c.x, z - c.z), q = r3();
-          if (d > R || (d > c.r - 1 && q < (d - c.r + 1) / 3) || tread(x, z) || lakeSD(x, z) < 0.4) continue;
+          if (d > R || (d > c.r - 1 && q < (d - c.r + 1) / 3) || offTread(x, z) || lakeSD(x, z) < 0.4 || beaten(x, z, r3, put)) continue;
           if (ORO_GAME.near(x, z, 2.5)) { if (q < 0.5) put(q < 0.15 ? 'susan:0' : `grass:${q < 0.33 ? 0 : 1}`, x, z, v(0.5, 0.65)), n++; continue; }
           if (c.wet && r3() < 0.75 - lakeSD(x, z) * 0.04) { put('sedge:0', x, z, v(0.8, 1.3)); n++; continue; }   // the wet edge: sedge thickest by the water
           const [k, sc] = meadowPlant(x, z, cd, r3()); put(k, x, z, sc); n++;
@@ -1344,6 +1453,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const places = Object.entries(ORO_PLACES).map(([id, name]) => ({ id, name, ...L[id] }));
   const signs = buildTrailSigns(scene, colliders, { trails: TRAILS, places: places.filter((p) => ['car', 'lowerCamp', 'upperCamp', 'shore'].includes(p.id)), home: 'car', heightAt,
     ends: true, avoid: campFires });   // #413 a sign where the trail comes into each camp, clear of the fire
+  // #424 blue blazes along the shore branch (the main trail's yellow ones are #431's, above) and a marker post at the fork
+  const trailMarks = buildTrailMarks(scene, { trails: TRAILS, trees: standing, heightAt, rand: mulberry32(424), edge: (x, z) => oroTreadEdge(x, z).e, blazeTrails: [1] });
+  colliders.push(...trailMarks.colliders);
 
   const lk = ORO.lake;
   // #358 Water by depth: wading up to WATER.swim, swimming deeper. The marsh pools stay ankle-deep shallows.
@@ -1424,23 +1536,56 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     return slope > ORO_ROCK_SLOPE || (onBank(x, z) && slope > 0.3) || nearCliff(x, z, 4) ? 'rock' : 'soil';
   };
 
+  // #431 The fire tower on #423's levelled bench and footings, with colliders you can walk under, round and on top of
+  // (the closed outside stair and its gate stay a wall), and its ladder.
+  function buildTowerAt(T) {
+    const y0 = heightAt(T.x, T.z) - 0.3, lx = T.x + T.base / 2 + 0.35;
+    const t = buildRadioTower({ ladderFoot: heightAt(lx, T.z) - y0 });
+    t.world = new THREE.Vector3(T.x, y0, T.z);
+    t.group.position.copy(t.world); scene.add(t.group);
+    const box = (x0, ya, z0, x1, yb, z1) => { const b = new THREE.Box3(new THREE.Vector3(T.x + x0, y0 + ya, T.z + z0), new THREE.Vector3(T.x + x1, y0 + yb, T.z + z1)); colliders.push(b); return b; };
+    // #423 the footings stand proud of the bench; the outside flight and its locked gate are a wall (and say so)
+    for (const f of t.footings) box(f.x - 0.6, -2, f.z - 0.6, f.x + 0.6, f.top, f.z + 0.6);
+    {
+      const G = t.gate;
+      const gate = box(G.x - 0.15, -1, G.z - G.w / 2, G.x + 0.15, 0.3 + G.h + 0.2, G.z + G.w / 2);
+      const flight = box(-2.5, -1, G.z - 0.6, G.x, TOWER_BASE.landingY + 1.2, G.z + 0.6);
+      unclimbable.push(gate, flight);
+    }
+    for (let i = 0; i < 4; i++) {   // the lower legs (#431: you can walk in under the tower between them)
+      const a = t.legAt(i, 0.5), b = t.legAt(i, 6);
+      box(Math.min(a.x, b.x) - 0.25, 0, Math.min(a.z, b.z) - 0.25, Math.max(a.x, b.x) + 0.25, 6, Math.max(a.z, b.z) + 0.25);
+    }
+    const D = t.deckY, h = t.deckHalf, r = t.railHalf, c = t.cabHalf, ry0 = t.deckTop, ry1 = t.deckTop + 1.15, w = 0.1;
+    box(-h, D, -h, h, ry0, h);                                     // the deck floor
+    box(-r - w, ry0, -r - w, r + w, ry1, -r + w);                  // railing all round (the ladder's gap is chained)
+    box(-r - w, ry0, r - w, r + w, ry1, r + w);
+    box(-r - w, ry0, -r - w, -r + w, ry1, r + w);
+    box(r - w, ry0, -r - w, r + w, ry1, r + w);
+    box(-c, ry0, -c, c, t.cabTop, c);                              // the cab (locked)
+    const L = t.ladder, at = (v) => new THREE.Vector3(T.x + v.x, y0 + v.y, T.z + v.z);
+    t.ladderWorld = { name: T.name, bottom: at(L.bottom), top: at(L.top), out: L.out, exit: at(L.exit), deck: { x: T.x, z: T.z, y: y0 + t.deckTop, half: h } };
+    return t;
+  }
+
   // #368 the farm yard light over the meadow's south slope: the warm practical a night sighting happens in
   const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
-  // #409 Wayfinding: the radio tower on the north ridge (its stand-in placement and blinking light tick in main.js) and
+  // #409 Wayfinding: the fire tower on the north ridge (its stand-in placement and blinking light tick in main.js) and
   // the ranger cabin on the lake's far shore.
-  const tower = buildRadioTower();
-  tower.world = new THREE.Vector3(ORO_TOWER.x, heightAt(ORO_TOWER.x, ORO_TOWER.z) - 0.3, ORO_TOWER.z);
-  tower.group.position.copy(tower.world); scene.add(tower.group);
-  solid(ORO_TOWER.x - 2.4, ORO_TOWER.z - 2.4, ORO_TOWER.x + 2.4, ORO_TOWER.z + 2.4, tower.world.y + ORO_TOWER.height);
+  // #431 you can climb it: a ladder up its east face to a deck you can walk round, with the view over the whole loop
+  const tower = buildTowerAt(ORO_TOWER);
   const cabin = buildRangerCabin({ face: CABIN_AT.face });
   cabin.group.position.set(CABIN_AT.x, heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, CABIN_AT.z); scene.add(cabin.group);
   solid(CABIN_AT.x - 4.4, CABIN_AT.z - 4.4, CABIN_AT.x + 4.4, CABIN_AT.z + 4.4, cabin.group.position.y + 5.5);
 
   return {
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
+    ladders: [tower.ladderWorld],   // #431 the fire tower's ladder
+    blazes,                         // #431 the trail's paint marks
     deerHomes: ORO_DEER,   // #410
     yardLight, windthrows, wildlife, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
-    places, trails: TRAILS, cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
+    places, trails: TRAILS, trailMarks,   // #424
+    cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, waterNear: oroWaterNear, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
     markerFloorAt,   // #418
@@ -1474,7 +1619,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
     gamePaths: ORO_GAME, pathSteps,   // #352
-    leadSigns: { cryptid: 'gouger', trail: ORO_TRAILS[0], gamePaths: ORO_GAME, tail: [120, 150], outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
+    leadSigns: { cryptid: 'gouger', trail: ORO_LEAD_TRAIL, gamePaths: ORO_GAME, tail: [120, 150], outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), keys: eveningKeys(), colorGrade: true } },
@@ -1509,29 +1654,23 @@ export function duskGrade() {
 // #415 The evening, keyed to the clock (eveningU: golden at the 5:30 PM start, sunset light 6:15, last light 6:45, full
 // night by 7:30 PM). Golden hour first: a low warm sun rakes through the trunks and the open ground
 // glows while the ambient cools; at sunset the sun reddens and the shade under the canopy and on the cliff faces
-// goes violet-blue first; at 7:40 the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
+// goes violet-blue first; at last light the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
 // then night (the bible's ultramarine). Nothing is flat grey: the fog follows the sky's colour at every stop.
-// The grade is keyed to the clock: u = 0 at 3:30 PM (the look spots' day), 0.7 golden at 5:30 PM (the trip's start),
-// 0.88 sunset at 6:15, 1 last light at 6:45, 2 full night at 7:30 PM. Pure.
-export function eveningU(mins) {
-  // director (#415 follow-up): dusk from the first minute, then a steady fall into real night, sooner: the trip starts
-  // in golden light (5:30 PM), the sun sets about 6:15, last light is 6:45 and it is full night by 7:30 PM.
-  const a = 15 * 60 + 30, g = 17 * 60 + 30, l = 18 * 60 + 45;
-  if (mins < g) return 0.7 * Math.max(0, (mins - a) / (g - a));
-  if (mins < l) return 0.7 + 0.3 * (mins - g) / (l - g);
-  return 1 + Math.min(1.5, (mins - l) / 45);
-}
+// #426 (with the director's #415 follow-up timings) the grade runs on the trip's light phase, not clock times: u = 0.7
+// golden at the start (5:30 PM), 0.88 sunset (6:15), 1 last light (6:45), 2 full night (7:30 PM), deepening to 2.5 by the
+// last third (8:15 PM). Before the start (the look spots' 3:30 PM day) it eases back to the day grade. Pure.
+export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();
   return [
     [0, day],
     [0.35, { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
-    // 6:00 PM golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
+    // the trip's start (5:30 PM), golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
     [0.7, { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
       ambientSky: 0x9a88b8, ambientGround: 0x6a4a70, ambientIntensity: 3.2,
       fogColor: 0xd0a080, fogDensity: 0.0105, skyHorizon: 0xf0c080, skyZenith: 0x5a78c0, moonGlow: 0xffb050, skyBand: 0x302010, skyReflect: 0.3 }],
-    // 7:00 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
+    // 6:15 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
     [0.88, { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
       ambientSky: 0x6a5ab0, ambientGround: 0x3a2a60, ambientIntensity: 2.3,
       fogColor: 0xa07088, fogDensity: 0.014, skyHorizon: 0xe8906a, skyZenith: 0x2f3c92, moonGlow: 0xf08848, skyBand: 0x603020, skyReflect: 0.5 }],
@@ -1540,16 +1679,24 @@ export function eveningKeys() {
     [1, { moonColor: 0xe06048, moonIntensity: 0.9, moonDir: [-0.86, 0.06, -0.48],
       ambientSky: 0x4a3c98, ambientGround: 0x1c1c50, ambientIntensity: 1.5,
       fogColor: 0x3c3270, fogDensity: 0.019, skyHorizon: 0xc06a88, skyZenith: 0x16206a, moonGlow: 0xe07050, skyBand: 0x5a2418, skyReflect: 0.7 }],
-    // director: the night proper is darker than the old night stop (still ultramarine, never black)
-    [2, { ...nightGrade(), moonIntensity: 0.35, ambientIntensity: 0.7, skyBand: 0x000000, skyReflect: 0.3 }],
+    // #426 the blue hour (about 7:05 PM): the ember gone, the sky deep blue, the haze closing in blue-grey, the ambient well down
+    [1.5, { moonColor: 0x6a70c0, moonIntensity: 0.55, moonDir: [-0.5, 0.42, -0.75],
+      ambientSky: 0x2a2a78, ambientGround: 0x141a40, ambientIntensity: 0.95,
+      fogColor: 0x1e2850, fogDensity: 0.024, skyHorizon: 0x24398a, skyZenith: 0x0e1748, moonGlow: 0x2a4aa0, skyBand: 0x140c18, skyReflect: 0.45 }],
+    // director: the night proper (7:30 PM) is darker than the old night stop (still ultramarine, never black)
+    [2, { ...nightGrade(), ambientIntensity: 0.7, fogDensity: 0.027, skyBand: 0x000000, skyReflect: 0.3 }],
+    // #426 deep night by the last third of the trip (8:15 PM): the ambient down until the torch matters
+    [2.5, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.25 }],
   ];
 }
 /** Night, in bible hex (the sky dome shows these exactly). */
 export function nightGrade() {
+  // #426 real night: a weak cool moon low enough that trunks still silhouette, the ambient down until the torch matters,
+  // the sky near the night floor and a blue-grey haze closing in
   return {
-    moonColor: 0x5a5ab0, moonIntensity: 1.1, moonDir: [-0.4, 0.55, -0.8],
-    ambientSky: 0x2a1a6a, ambientGround: 0x141a40, ambientIntensity: 1.1,
-    fogColor: 0x141a40, fogDensity: 0.022, skyHorizon: 0x1f3590, skyZenith: 0x0d1a4a, moonGlow: 0x2a4aa0,
+    moonColor: 0x5a5ab0, moonIntensity: 0.35, moonDir: [-0.4, 0.45, -0.8],
+    ambientSky: 0x2a1a6a, ambientGround: 0x0c0b1e, ambientIntensity: 0.42,
+    fogColor: 0x161c3a, fogDensity: 0.032, skyHorizon: 0x182a70, skyZenith: 0x0c0d26, moonGlow: 0x22388a,
   };
 }
 

@@ -114,24 +114,34 @@ float terrNoise(vec2 p) {   // smooth value noise
     vec2 P = vTerrW.xz;
     bool woods = w[0] >= w[1];
     vec3 off = woods ? texture2D(uT0, uv).rgb : texture2D(uT1, uv).rgb;
-    vec3 tread = texture2D(uT5, uv).rgb;
+    vec3 tread = texture2D(uT5, uv).rgb * 1.2;                           // #424 packed earth, a step paler than the litter
     float e = vTrail + (terrNoise(P / 1.9 + 2.0) - 0.5) * 0.45;          // a ragged edge
-    float fade = 0.3 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled out unevenly
+    float fade = 0.5 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled out unevenly (#424 wider: litter thins off the edge)
     float wear = e < 0.0 ? 1.0 : e < fade ? pow(1.0 - e / fade, 1.6) * 0.75 : 0.0;
     // #401 no side braids: a wobbly worn band 0.5-1 m off the trail read as a squiggle across open ground
     vec3 g = th < wear ? tread : off * (wear > 0.0 ? 0.88 : 1.0);       // trampled litter a shade darker
     if (woods && th < wear) {                                            // leaves drifting over the tread
       float drift = terrNoise(P * 1.3 + 9.0) * 0.7 + clamp(1.0 + e / 0.6, 0.0, 1.0) * 0.35;
-      if (drift > 0.62 + th * 0.2) g = off;
+      if (drift > 0.78 + th * 0.2) g = off;                              // #424 fewer: the tread stays readable
     }
     // roots across the tread (woods only): every 2.5 m along the trail a cell may hold one, slanted and wiggling
     vec2 D = normalize(vTrailDir + vec2(1e-4, 0.0)), N = vec2(-D.y, D.x);
     float along = dot(P, D), across = dot(P, N), cell = floor(along / 2.5), h = terrHash(vec2(cell, 17.0));
     // #401 fewer, on the tread only, and dark (the lit orange core read as long scratch lines across open ground)
-    if (woods && h > 0.78 && e < -0.1 + fract(h * 11.0) * 0.25) {
+    if (woods && h > 0.62 && e < -0.1 + fract(h * 11.0) * 0.25) {      // #424 more of them (was 0.78)
       float a0 = cell * 2.5 + 0.5 + fract(h * 7.3) * 1.5 + sin(across * 2.3 + h * 20.0) * 0.12 + sin(across * 7.0) * 0.03;
       float r = abs(along - a0), thick = 0.045 + 0.03 * fract(h * 5.7);
       if (r < thick + 0.032) g = r < thick * 0.45 ? vec3(0.26, 0.17, 0.10) : r < thick ? vec3(0.18, 0.11, 0.07) : vec3(0.09, 0.06, 0.08);
+    }
+    // #424 stones worn out of the tread: one cell in three along the trail, a grey knob 0.12-0.24 m with a dark rim and a
+    // lit top edge, set off the centre line
+    float c2 = floor(along / 1.7), h2 = terrHash(vec2(c2, 41.0));
+    if (h2 > 0.62 && e < -0.15) {
+      // along the trail one per cell; across, the shader can't see the centre line, so one per 1 m strip (rad < 0.5 keeps
+      // each whole) and the tread mask (e) keeps them on the tread
+      vec2 q = vec2(along - (c2 * 1.7 + 0.35 + fract(h2 * 9.1) * 1.0), fract(across + fract(h2 * 5.3)) - 0.5);
+      float rad = 0.12 + fract(h2 * 3.7) * 0.12, dd = length(q * vec2(1.0, 1.3));
+      if (dd < rad) g = dd > rad - 0.035 ? vec3(0.16, 0.14, 0.13) : (q.y > rad * 0.35 ? vec3(0.62, 0.6, 0.56) : vec3(0.44, 0.42, 0.40));
     }
     s = g;
   }

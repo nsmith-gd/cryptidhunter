@@ -41,11 +41,13 @@ import { DaylightCycle, lightAt, nightAt } from './maps/daylight.js';
 import { lightVolume } from './art/look.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
+import { buildFootingHud, makeStumbleSound, FOOTING_FX } from './survival/footingHud.js';   // #430
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
 import { Exhaustion, EXHAUST, buildVignette } from './survival/exhaustion.js';   // #396, #405 vignette
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
 import { Mantle } from './mantle.js';   // #357 pull up onto chest-high rocks
+import { Ladders } from './ladder.js';   // #431 the fire tower's ladder
 import { buildSimcoeMap } from './maps/simcoe.js';
 import { buildOzarkMap } from './maps/ozark.js';   // L07 greybox (#144)
 import { buildPointPleasantMap } from './maps/pointPleasant.js';   // L08 greybox (#146)
@@ -444,6 +446,9 @@ const survival = new Survival({ player, input, lethalCold: true,   // past the t
   ] });
 // Minor terrain injuries (#129): sprinting over steep ground can turn an ankle (Level 2 hills).
 const terrainInjury = map.terrainInjury ? new TerrainInjury({ player, health: survival.health, slopeAt: map.slopeAt, notify: (m) => survival.toast(m), rand: stream('terrain-injury') }) : null;
+// #430 The footing warning before any sprain: the HUD line (a bar filling toward the sprain), a stumble sound, a dip of the view.
+const setFooting = terrainInjury ? buildFootingHud() : null;
+if (terrainInjury) { const stumbleSound = makeStumbleSound(); terrainInjury.onWarn = () => { stumbleSound(); player.stepLag -= FOOTING_FX.dip; }; }
 // #351 Scrambling up marked rocks (maps that have them: map.climbables); the cliff bands refuse.
 const scramble = map.climbables?.length ? new Scramble({ player, input, climbables: map.climbables, refuse: map.unclimbable ?? [], colliders,
   notify: (m) => survival.toast(m), sprain: (why) => terrainInjury?.sprain?.(why), rand: stream('scramble') }) : null;
@@ -474,7 +479,7 @@ addEventListener('blur', () => { exhaustion.restHeld = false; });
 if (scramble) player.canJump = () => !(scramble.active || scramble.falling || scramble.stumble > 0 || (scramble.probe?.climb && input.down('KeyW', 'ArrowUp')));
 // #354 Ledges: the high-drop warning before a jump that would hurt, and Hold C to climb down (maps with hills / rocks).
 const ledge = (map.terrainInjury || scramble) ? new LedgeDown({ player, input, groundAt, colliders: () => player.colliders ?? colliders,
-  isBusy: () => !!(scramble?.active || scramble?.falling || player.readingMap || player.eyeOverride != null) }) : null;
+  isBusy: () => !!(scramble?.active || scramble?.falling || player.readingMap || player.eyeOverride != null || ladders?.active) }) : null;   // #431 not on a ladder
 if (ledge) {
   player.motionOverride = (dt) => !!scramble?.override(dt) || ledge.override(dt);
   const canJump = player.canJump;
@@ -483,13 +488,22 @@ if (ledge) {
 // #357 Mantle: hold Space walking into a rock or ledge up to chest height and you pull yourself up onto it (hands free).
 // The marked climbing rocks stay the scramble's; it runs first, then the mantle, then the ledge climb-down.
 const mantle = (map.terrainInjury || scramble) ? new Mantle({ player, input, colliders: () => player.colliders ?? colliders,
-  isBusy: () => !!(scramble?.active || scramble?.falling || scramble?.stumble > 0 || ledge?.active || (scramble?.probe?.climb && input.down('KeyW', 'ArrowUp'))),
+  isBusy: () => !!(scramble?.active || scramble?.falling || scramble?.stumble > 0 || ledge?.active || ladders?.active || (scramble?.probe?.climb && input.down('KeyW', 'ArrowUp'))),
   notify: (m) => survival.toast(m) }) : null;
 if (mantle) {
   const before = player.motionOverride;
   player.motionOverride = (dt) => (scramble?.active || scramble?.stumble > 0 ? false : mantle.override(dt)) || !!before?.(dt);
   const canJump = player.canJump;
   player.canJump = () => !mantle.active && !mantle.ready() && (typeof canJump === 'function' ? canJump() : canJump !== false);
+}
+// #431 Ladders (the fire tower's): E / Space at the foot facing it, W / S to climb, both hands free. Runs ahead of the
+// other climbs: while you're on a ladder nothing else moves you.
+const ladders = map.ladders?.length ? new Ladders({ player, input, ladders: map.ladders, notify: (m) => survival.toast(m) }) : null;
+if (ladders) {
+  const before = player.motionOverride;
+  player.motionOverride = (dt) => ladders.override(dt) || !!before?.(dt);
+  const canJump = player.canJump;
+  player.canJump = () => !ladders.active && !ladders.offer && (typeof canJump === 'function' ? canJump() : canJump !== false);
 }
 const noiseRing = new NoiseRing(scene, player);
 // Scent traces (#107): food you open and blood from a bleeding wound leave real traces the wind
@@ -804,6 +818,8 @@ survival.beforeFirstAid = () => { if (!(evidence.casting || evidence.handling ||
 evidence.getEffects = () => dread.effects;              // dread (#132): slower casting and sampling with shaking hands
 fieldMap.getUnfoldDelay = () => dread.effects.mapDelay;  // ...and slower to unfold the map
 fieldMap.notify = (m) => photo.toast(m);
+// #431 on the fire tower's deck the map marks where you are
+if (ladders) fieldMap.knownAt = () => { const l = ladders.onDeck(); return l ? { x: player.position.x, z: player.position.z, label: `YOU ARE HERE (${l.name.toUpperCase()})` } : null; };
 {
   const snap = photo.snap.bind(photo);
   photo.snap = () => {
@@ -1123,7 +1139,41 @@ const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).
 // #433 The ground and granite faces are each one huge mesh drawn whole every frame (half a million triangles, most
 // behind the camera); split into tiles, only the tiles in view are drawn. Looks identical. ?notile for comparison.
 const oroTiles = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('notile') ? tileOroStatics(scene) : null;
+// #431 Up on the fire tower's deck the view opens out over the loop: above the canopy the haze is thinner, the far plane
+// and the trees' draw reach stretch, and the low sun glints off the car's windshield at the trailhead, so you can pick
+// out the car, the lake and the ridges; the fog still swallows the edge of the world. Eased in and out (TOWER_VIEW.ease).
+const TOWER_VIEW = { fog: 0.65, far: 650, reach: 1.8, ease: 1.2 };
+const towerView = { k: 0, glint: null };
+if (ladders && map.exit) {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.2, 'rgba(255,240,200,0.7)'); gr.addColorStop(1, 'rgba(255,220,160,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: 0xfff0c8, transparent: true, depthWrite: false, depthTest: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 }));   // a glint carries over the treetops
+  sp.renderOrder = 6;
+  sp.position.set(map.exit.x + 4, groundAt(map.exit.x + 4, map.exit.z) + 1.3, map.exit.z); sp.scale.set(16, 16, 1); sp.visible = false; sp.name = 'car-glint';
+  scene.add(sp); towerView.glint = sp;
+}
+function updateTowerView(dt) {
+  if (!ladders) return;
+  const want = ladders.onDeck() ? 1 : 0;
+  towerView.k += Math.sign(want - towerView.k) * Math.min(Math.abs(want - towerView.k), dt / TOWER_VIEW.ease);
+  const k = towerView.k * towerView.k * (3 - 2 * towerView.k);
+  const far = 200 + (TOWER_VIEW.far - 200) * k;
+  if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
+  if (kitCull) kitCull.lift = 1 + (TOWER_VIEW.reach - 1) * k;
+  const day = daylight ? 1 - Math.min(1, Math.max(0, (daylight.progress - 0.6) / 0.3)) : 0;   // the glint needs the sun
+  if (towerView.glint) { towerView.glint.visible = k > 0.01 && day > 0.05; towerView.glint.material.opacity = k * day * (0.75 + 0.25 * Math.sin(performance.now() / 260)); }
+  towerView.fogK = 1 - TOWER_VIEW.fog * k;
+}
 const drawFrame = () => {
+  // #431 the deck's thinner haze, for this frame's draw only (the daylight and dread keep owning the fog)
+  const fog = scene.fog, fog0 = fog?.isFogExp2 ? fog.density : null;
+  if (fog0 != null && towerView.fogK != null && towerView.fogK < 1) fog.density = fog0 * towerView.fogK;
+  drawFrameInner();
+  if (fog0 != null) fog.density = fog0;
+};
+const drawFrameInner = () => {
   kitCull?.update();
   lake?.view(camera);   // #386 the underwater view from where the camera is this frame
   if (vr?.presenting) {
@@ -1269,7 +1319,8 @@ function simulateOnce(dt, extra = false) {
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
   scramble?.update();
   ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
-  loadout.hands?.climbing(!!(scramble?.active || mantle?.active || ledge?.active));   // #355 a climb needs both hands: stow them
+  ladders?.update();                         // #431 the ladder prompt
+  loadout.hands?.climbing(!!(scramble?.active || mantle?.active || ledge?.active || ladders?.active));   // #355 a climb needs both hands: stow them
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   if (lake?.aquatic.inDeep && loadout.hands && !loadout.hands.empty) loadout.hands.stowAll('swim');   // #380 you swim with both hands
   power?.update(dt);                         // packs, devices, fuel, generator (#140)
@@ -1281,6 +1332,7 @@ function simulateOnce(dt, extra = false) {
   gougerHit?.update(dt);   // #434
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
+  setFooting?.(terrainInjury.footingLevel, terrainInjury.footing);   // #430
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
   if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes));   // #415 the evening graded on the clock
   else if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
@@ -1294,6 +1346,7 @@ function simulateOnce(dt, extra = false) {
   }
   if (daylight && map.onGrade) map.onGrade(daylight, night.sky.children[0].material.uniforms.horizon.value);   // #415
   if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 the parked car's lamps come on at dusk
+  updateTowerView(dt);   // #431
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies
   if (hunt.stage !== 'ended') { woods?.setNight(nightFalls() ?? 0); woods?.update(dt, player); }   // #410 the deer; #421 fewer at dusk, and the odd startle
@@ -1302,7 +1355,7 @@ function simulateOnce(dt, extra = false) {
     const p = daylight.progress, past = Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0));
     // #415 keyed evenings hold the day grade (olive, straw light) through golden hour, let it go by 7:40 PM, then the
     // night's shadow floor comes in with the dark
-    if (daylight.keys) { const u = daylight.u ?? 0; dayGradeWeight(u < 1 ? 1 - Math.min(1, Math.max(0, (u - 0.72) / 0.28)) : -Math.min(1, u - 1)); }
+    if (daylight.keys) { const u = daylight.u ?? 0; dayGradeWeight(u < 0.9 ? 1 - Math.min(1, Math.max(0, (u - 0.72) / 0.18)) : -Math.min(1, (u - 0.9) / 0.3) - Math.min(1, Math.max(0, (u - 2) / 0.5))); }   // #426 the night floor comes in from sunset (in by last light), so nothing sinks to black as the dark falls
     else dayGradeWeight(p < 1 ? 1 - Math.min(1, Math.max(0, (p - 0.6) / 0.4)) : -Math.min(1, past / daylight.after));
   }
   updateScent(dt);
@@ -1467,7 +1520,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
