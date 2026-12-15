@@ -1478,32 +1478,33 @@ export function duskGrade() {
     fogColor: 0x5a4070, fogDensity: 0.014, skyHorizon: 0xd08a50, skyZenith: 0x2a2a70, moonGlow: 0xc89a60,
   };
 }
-// #415 The evening, keyed to the clock (eveningU: 6 PM golden hour, 7 PM sunset light, 7:40 PM last light, full night
-// by 8:25 PM). Golden hour first: a low warm sun rakes through the trunks and the open ground
+// #415 The evening, keyed to the clock (eveningU: golden at the 5:30 PM start, sunset light 6:15, last light 6:45, full
+// night by 7:30 PM). Golden hour first: a low warm sun rakes through the trunks and the open ground
 // glows while the ambient cools; at sunset the sun reddens and the shade under the canopy and on the cliff faces
 // goes violet-blue first; at 7:40 the sun is gone, a thin ember band sits on the horizon, the lake holds the sky;
 // then night (the bible's ultramarine). Nothing is flat grey: the fog follows the sky's colour at every stop.
-// #415 (after #421 moved the trip to 5:30-9:40 PM) the grade is keyed to the clock itself: u = 0 at 3:30 PM (the look
-// spots' day), 0.7 at 6:00 PM, 1 at 7:40 PM (last light), 2 at 8:25 PM (full night). Pure.
+// The grade is keyed to the clock: u = 0 at 3:30 PM (the look spots' day), 0.7 golden at 5:30 PM (the trip's start),
+// 0.88 sunset at 6:15, 1 last light at 6:45, 2 full night at 7:30 PM. Pure.
 export function eveningU(mins) {
-  const a = 15 * 60 + 30, g = 18 * 60, l = 19 * 60 + 40;
+  // director (#415 follow-up): dusk from the first minute, then a steady fall into real night, sooner: the trip starts
+  // in golden light (5:30 PM), the sun sets about 6:15, last light is 6:45 and it is full night by 7:30 PM.
+  const a = 15 * 60 + 30, g = 17 * 60 + 30, l = 18 * 60 + 45;
   if (mins < g) return 0.7 * Math.max(0, (mins - a) / (g - a));
   if (mins < l) return 0.7 + 0.3 * (mins - g) / (l - g);
   return 1 + Math.min(1.5, (mins - l) / 45);
 }
-const clockU = (h, m) => eveningU(h * 60 + m);
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();
   return [
     [0, day],
-    [clockU(16, 45), { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
+    [0.35, { ...day, moonColor: 0xffe8c8, moonDir: [0.1, 0.5, 0.3], skyReflect: 0.08 }],
     // 6:00 PM golden hour: sun ~14 degrees up in the west-north-west, amber; warm haze; violet-lilac fill
-    [clockU(18, 0), { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
+    [0.7, { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
       ambientSky: 0x9a88b8, ambientGround: 0x6a4a70, ambientIntensity: 3.2,
       fogColor: 0xd0a080, fogDensity: 0.0105, skyHorizon: 0xf0c080, skyZenith: 0x5a78c0, moonGlow: 0xffb050, skyBand: 0x302010, skyReflect: 0.3 }],
     // 7:00 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
-    [clockU(19, 0), { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
+    [0.88, { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
       ambientSky: 0x6a5ab0, ambientGround: 0x3a2a60, ambientIntensity: 2.3,
       fogColor: 0xa07088, fogDensity: 0.014, skyHorizon: 0xe8906a, skyZenith: 0x2f3c92, moonGlow: 0xf08848, skyBand: 0x603020, skyReflect: 0.5 }],
     // 7:40 PM last light: the sun under the ridge (a faint red kiss on the high ground), the sky's ember band and pink,
@@ -1511,7 +1512,8 @@ export function eveningKeys() {
     [1, { moonColor: 0xe06048, moonIntensity: 0.9, moonDir: [-0.86, 0.06, -0.48],
       ambientSky: 0x4a3c98, ambientGround: 0x1c1c50, ambientIntensity: 1.5,
       fogColor: 0x3c3270, fogDensity: 0.019, skyHorizon: 0xc06a88, skyZenith: 0x16206a, moonGlow: 0xe07050, skyBand: 0x5a2418, skyReflect: 0.7 }],
-    [2, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.3 }],
+    // director: the night proper is darker than the old night stop (still ultramarine, never black)
+    [2, { ...nightGrade(), moonIntensity: 0.35, ambientIntensity: 0.7, skyBand: 0x000000, skyReflect: 0.3 }],
   ];
 }
 /** Night, in bible hex (the sky dome shows these exactly). */
