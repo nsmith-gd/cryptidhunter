@@ -37,6 +37,7 @@ import { DaylightCycle, lightAt, nightAt } from './maps/daylight.js';
 import { lightVolume } from './art/look.js';
 import { installColorGrade } from './art/colorGrade.js';
 import { TerrainInjury } from './survival/terrainInjury.js';
+import { buildFootingHud, makeStumbleSound, FOOTING_FX } from './survival/footingHud.js';   // #430
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
 import { Exhaustion, EXHAUST, buildVignette } from './survival/exhaustion.js';   // #396, #405 vignette
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
@@ -440,6 +441,9 @@ const survival = new Survival({ player, input, lethalCold: true,   // past the t
   ] });
 // Minor terrain injuries (#129): sprinting over steep ground can turn an ankle (Level 2 hills).
 const terrainInjury = map.terrainInjury ? new TerrainInjury({ player, health: survival.health, slopeAt: map.slopeAt, notify: (m) => survival.toast(m), rand: stream('terrain-injury') }) : null;
+// #430 The footing warning before any sprain: the HUD line (a bar filling toward the sprain), a stumble sound, a dip of the view.
+const setFooting = terrainInjury ? buildFootingHud() : null;
+if (terrainInjury) { const stumbleSound = makeStumbleSound(); terrainInjury.onWarn = () => { stumbleSound(); player.stepLag -= FOOTING_FX.dip; }; }
 // #351 Scrambling up marked rocks (maps that have them: map.climbables); the cliff bands refuse.
 const scramble = map.climbables?.length ? new Scramble({ player, input, climbables: map.climbables, refuse: map.unclimbable ?? [], colliders,
   notify: (m) => survival.toast(m), sprain: (why) => terrainInjury?.sprain?.(why), rand: stream('scramble') }) : null;
@@ -1240,6 +1244,7 @@ function simulateOnce(dt, extra = false) {
   exhaustion.update(dt);   // #396
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
+  setFooting?.(terrainInjury.footingLevel, terrainInjury.footing);   // #430
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
   if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes));   // #415 the evening graded on the clock
   else if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
