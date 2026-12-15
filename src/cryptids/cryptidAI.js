@@ -93,7 +93,7 @@ export class CryptidAI {
       else this.tickFlee(dt, p);
     } else if (this.perception) this.think(dt, p);
     else this.thinkL0(dt, p);
-    if (this.state !== 'bluff' || this.bluffPhase !== 'rush') this.agent.update(dt);   // #422 the rush moves it itself
+    if ((this.state !== 'bluff' || this.bluffPhase !== 'rush') && !this.selfMove) this.agent.update(dt);   // #422 the rush moves it itself (#434 and the charge)
     this.syncMesh();
     if (this.rear > 0 || this.mesh.rotation.x) {   // #422 rearing up on its long downhill legs: nose up, front lifted
       this.mesh.rotation.order = 'YXZ'; this.mesh.rotation.x = (this.rear ?? 0) * 0.6; this.mesh.position.y += (this.rear ?? 0) * 0.35;
@@ -102,7 +102,7 @@ export class CryptidAI {
     // the noise it's checking out; you, a little, as it becomes aware of you.
     if (this.mesh.userData.body3) {
       const look = (this.mesh.userData.look ??= { target: new THREE.Vector3(), weight: 0 });
-      const watching = ['observe', 'warn', 'aggress', 'shadow', 'stalk'].includes(this.state);
+      const watching = ['observe', 'warn', 'aggress', 'shadow', 'stalk', 'alert', 'display', 'charge'].includes(this.state);   // #434
       if (p && (watching || this.state === 'roam' || this.state === 'flee')) {
         look.target.set(p.x, (p.y ?? 0) + 1.5, p.z);
         look.weight = watching ? 1 : this.state === 'flee' ? 0.35 : Math.min(0.8, (this.perception?.awareness ?? 0) * 1.2);

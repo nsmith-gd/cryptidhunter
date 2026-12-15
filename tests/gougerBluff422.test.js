@@ -17,11 +17,14 @@ function world() {
   return { player, m, run };
 }
 const noStalk = () => makeProfile({ ...GOUGER, id: 'gouger422', stalk: null, actions: GOUGER.actions.filter((a) => a !== 'stalk') });
+// #434 the Gouger itself now runs on the danger ladder (which replaced the bluff); the bluff stays for a ladderless profile
+const BLUFFER = makeProfile({ ...GOUGER, id: 'bluffer422', ladder: null, actions: ['roam', 'feed', 'investigate', 'observe', 'display', 'bluff', 'flee', 'return'] });
+const bluffer = () => makeProfile({ ...BLUFFER, stalk: null });
 
-test('the Gouger has a bluff: inside ~8 m, sprinting at it', () => {
+test('a ladderless Gouger has a bluff: inside ~8 m, sprinting at it', () => {
   assert.ok(GOUGER.bluff.within >= 7 && GOUGER.bluff.within <= 9 && GOUGER.bluff.stopAt >= 1.5 && GOUGER.bluff.stopAt <= 2.5);
-  assert.ok(GOUGER.actions.includes('bluff'));
-  const c = { profile: GOUGER, clock: 100, agent: { x: 0, z: -6 }, playerDistance: 6,
+  assert.ok(BLUFFER.actions.includes('bluff'));
+  const c = { profile: BLUFFER, clock: 100, agent: { x: 0, z: -6 }, playerDistance: 6,
     perception: { player: { sprinting: true, position: { x: 0, z: 0 }, velocity: { x: 0, z: -6 } } } };
   assert.ok(rushedBy(c), 'sprinting straight at it from 6 m');
   assert.ok(!rushedBy({ ...c, perception: { player: { ...c.perception.player, sprinting: false, velocity: { x: 0, z: -1.4 } } } }), 'walking: no');
@@ -33,7 +36,7 @@ test('the Gouger has a bluff: inside ~8 m, sprinting at it', () => {
 test('rushed: it rears up, charges to about 2 m, peels off; never touches you, never attacks', () => {
   const { player, m, run } = world();
   const events = [], states = [];
-  const g = m.spawn(noStalk(), 0, -7);
+  const g = m.spawn(bluffer(), 0, -7);
   g.onEvent = (t, e) => events.push([t, +(e.distance ?? 0).toFixed(2)]);
   let closest = Infinity, rose = 0;
   run(4, () => {

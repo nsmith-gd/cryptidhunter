@@ -152,6 +152,7 @@ export class Loadout {
     const tool = { Digit1: 'flashlight', Digit2: 'camera' }[e.code];
     if (!tool) return false;
     const out = this.hands.toggle(tool);
+    if (out === 'lost') { this.flash(`Your ${tool} is on the ground where the Gouger hit you: find it and press E`); return true; }
     this.flash(`${tool === 'flashlight' ? '1 · Left: Flashlight' : '2 · Right: Camera'}${out ? '' : ' (put away)'}`);
     return true;
   }

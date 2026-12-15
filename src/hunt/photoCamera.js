@@ -321,7 +321,7 @@ export class PhotoCamera {
     this.raycaster.camera = this.camera;                    // sprites (debug labels) need it to be raycast at all
     for (const hit of this.raycaster.intersectObjects(this.scene.children, true)) {
       const o = hit.object;
-      if (!o.isMesh || !o.visible) continue;
+      if (!o.isMesh || (!o.visible && !o.userData.drawnByTwins)) continue;   // #434 a source hidden because twins draw it (#420 kit cull, #433 tiles) still blocks
       if (o.material?.transparent) continue;              // water, rings, debug lines, fading clues
       if (o.isSprite || o.material?.depthTest === false) continue; // overlays: labels, meters
       if (isPartOf(o, target) || isPartOf(o, this.camera)) continue;

@@ -115,7 +115,7 @@ export class TrailCameras {
     this.raycaster.camera = this.player.camera ?? null;
     for (const hit of this.raycaster.intersectObjects(this.scene.children, true)) {
       const o = hit.object;
-      if (!o.isMesh || !o.visible || o.isSprite) continue;
+      if (!o.isMesh || (!o.visible && !o.userData.drawnByTwins) || o.isSprite) continue;   // #434 culled / tiled sources still block
       if (o.material?.transparent || o.material?.depthTest === false) continue;
       if (isPartOf(o, target) || isPartOf(o, own)) continue;
       if (hit.point.y < 0.15 && hit.face && hit.face.normal.y > 0.9) continue;

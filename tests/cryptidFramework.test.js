@@ -69,12 +69,14 @@ test('awareness stages climb and fall: unaware -> suspicious/investigating -> id
   assert.ok(g.history.some((h) => h.to === 'flee'), 'it fled when identified');
 });
 
-test('the Sidehill Gouger never turns on you, even cornered', () => {
+test('the Sidehill Gouger never hunts you down; cornered it warns first (#434 its one charge comes off the danger ladder)', () => {
   const { player, m, run } = world();
   const g = m.spawn(getSpecies('gouger'), 0, -10);
-  run(g, 4, () => { player.position.set(g.agent.x + 1.5, 0, g.agent.z); player.noise = 1; player.noiseRadius = 10; });
+  run(g, 7, () => { player.position.set(g.agent.x + 1.5, 0, g.agent.z); player.noise = 1; player.noiseRadius = 10; });
   assert.ok(!g.history.some((h) => h.to === 'aggress'));
-  assert.ok(g.history.some((h) => h.to === 'flee'));
+  const to = g.history.map((h) => h.to);
+  assert.ok(to.indexOf('alert') >= 0 && to.indexOf('alert') < to.indexOf('display'), `${to}`);
+  assert.ok(to.includes('flee'), `${to}`);
 });
 
 test('a brand-new species plugs in as data only: a territorial creature warns, pursues, then disengages back to its range', () => {
