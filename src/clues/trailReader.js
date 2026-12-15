@@ -10,7 +10,7 @@ export const CSS = `
 #trail-compass { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); padding: 4px 14px;
   background: rgba(8, 9, 12, 0.8); color: #fff6e2; font: 15px monospace; letter-spacing: 2px; pointer-events: none;
   border-radius: 3px; text-shadow: 0 1px 2px #000; }
-#trail-hint { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: min(72vw, 760px);
+#trail-hint { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); max-width: min(72vw, 760px);
   padding: 10px 16px; background: ${HINT_STYLE.panel}; color: ${HINT_STYLE.ink}; border-left: 4px solid #ffd88a;
   border-radius: 3px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55); text-shadow: 0 1px 2px #000;
   font: ${HINT_STYLE.fontPx}px/1.45 monospace; pointer-events: none; opacity: 0; transition: opacity .3s; }

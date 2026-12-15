@@ -79,6 +79,7 @@ import { Weather } from './survival/weather.js';
 import { getSpecies } from './cryptids/species.js';
 import { Journal } from './journal/journal.js';
 import { ClueFinder } from './journal/clueFinder.js';
+import { wireReread } from './clues/reread.js';   // #418
 import { JournalUI } from './journal/journalUI.js';
 import { TrailReader } from './clues/trailReader.js';
 import { TrackReader } from './clues/trackReading.js';
@@ -630,7 +631,8 @@ if (trackReader) {
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
 const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
 // #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
-journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label }); });   // #410 deer (fox, feather) aren't the quarry's trail
+journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label, clueId: entry.clueId }); });   // #410 deer (fox, feather) aren't the quarry's trail
+wireReread({ clueFinder, journal, trailReader, fieldMap });   // #418 E on a sign you've read: its hint again, its mark lit on the map
 const journalUI = new JournalUI(journal, clueFinder);
 // Species dossier in the field journal (#101): milestones banked from earlier extracted trips,
 // career credibility, and what the next milestone needs. Tonight's notes count once you get out.

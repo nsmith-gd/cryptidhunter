@@ -65,6 +65,61 @@ if (ONLY.includes('marker')) {
   console.log('marker', JSON.stringify({ ...result.marker, rows: undefined }));
 }
 
+// stand 1.6 m from a sign, look at it (yaw/pitch), let a few frames run
+await page.evaluate(() => {
+  const G = window.__game;
+  window.__lookAt = (c, back = 1.6) => {
+    const P = G.player, sx = c.x - Math.SQRT1_2 * back, sz = c.z + Math.SQRT1_2 * back;   // stand off it to the south-west
+    P.position.set(sx, G.map.heightAt(sx, sz), sz); P.velocity?.set(0, 0, 0);
+    const dx = c.x - sx, dz = c.z - sz;
+    P.yaw = Math.atan2(-dx, -dz);
+    const eyeY = P.position.y + P.eyeHeight;
+    P.pitch = Math.atan2(c.y - eyeY, Math.hypot(dx, dz));
+  };
+  window.__press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
+});
+const frames = (ms) => page.waitForTimeout(ms);
+
+if (ONLY.includes('reread')) {
+  const pick = await page.evaluate(() => {
+    const G = window.__game, cs = G.clues.clues.filter((c) => c.cryptidId === 'gouger' && !c.found && c.type === 'footprint');
+    const c = cs.sort((a, b) => Math.hypot(a.x + 25, a.z - 300) - Math.hypot(b.x + 25, b.z - 300))[0];
+    window.__sign = c; window.__lookAt(c); return { id: c.id, x: +c.x.toFixed(1), z: +c.z.toFixed(1) };
+  });
+  await frames(600);
+  const steps = {};
+  steps.target1 = await page.evaluate(() => window.__game.clueFinder.target?.id ?? null);
+  await page.evaluate(() => window.__press('KeyE')); await frames(300);
+  steps.first = await page.evaluate(() => { const G = window.__game, e = G.journal.entries.find((x) => x.clueId === window.__sign.id); return { read: !!window.__sign.read, hint: e?.hint ?? null, marks: G.fieldMap.marks.length }; });
+  // walk 30 m away, let the read-out fade
+  await page.evaluate(() => { const G = window.__game, c = window.__sign, P = G.player; P.position.set(c.x + 30, G.map.heightAt(c.x + 30, c.z), c.z); });
+  await frames(9000);
+  steps.away = await page.evaluate(() => ({ visible: document.getElementById('trail-hint').classList.contains('visible'), target: window.__game.clueFinder.target?.id ?? null }));
+  await page.evaluate(() => window.__lookAt(window.__sign)); await frames(600);
+  steps.prompt = await page.evaluate(() => document.getElementById('examine-prompt')?.textContent ?? null);
+  await page.evaluate(() => window.__press('KeyE')); await frames(250);
+  steps.again = await page.evaluate(() => { const G = window.__game, h = document.getElementById('trail-hint'); return { visible: h.classList.contains('visible'), text: h.textContent, lit: G.fieldMap.lit?.mark.n ?? null, entries: G.journal.entries.length }; });
+  await frames(4500);
+  steps.after4s = await page.evaluate(() => ({ visible: document.getElementById('trail-hint').classList.contains('visible'), lit: window.__game.fieldMap.lit?.mark.n ?? null }));
+  const ok = steps.target1 === pick.id && steps.first.read && steps.away.visible === false && steps.again.visible && steps.again.text === steps.first.hint && steps.again.lit != null && steps.after4s.visible === false && steps.after4s.lit == null;
+  result.reread = { sign: pick, ...steps, pass: ok };
+  console.log('reread', JSON.stringify(result.reread));
+  if (ONLY.includes('stills')) {   // (screenshots are slow here: each is taken straight after its own E press)
+    await page.evaluate(() => window.__press('KeyE')); await frames(150);
+    await page.screenshot({ path: `${out}/reread-hint.png` });
+    await page.evaluate(() => { window.__game.fieldMap.toggle(true); window.__press('KeyE'); }); await frames(150);
+    await page.screenshot({ path: `${out}/reread-map.png` });
+    await page.evaluate(() => window.__game.fieldMap.toggle(false));
+  }
+}
+
+if (ONLY.includes('stills')) {
+  // step 1: a read-out over bright ground: the lit meadow, mid-afternoon, looking down at the grass
+  await page.evaluate(() => { const G = window.__game, L = G.map.landmarks.meadow, P = G.player; P.position.set(L.x, G.map.heightAt(L.x, L.z), L.z); P.pitch = -0.9; G.trackReader.clear(); G.trackReader.last = null; G.trailReader.show('Fresh, minutes: lopsided pair, short side uphill, so it\'s walking the contour heading north-east. It went off roughly north-east, the way your last signs point.', 20); });
+  await frames(1500);
+  await page.screenshot({ path: `${out}/readout-bright-ground.png` });
+}
+
 writeFileSync(`${out}/check.json`, JSON.stringify(result, null, 1));
 await browser.close(); server.kill();
 console.log('errors', errors.length, errors.slice(0, 3));

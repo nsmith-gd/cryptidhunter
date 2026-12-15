@@ -20,6 +20,7 @@ export class Journal {
   record(clue) {
     if (this.has(clue)) return null;
     clue.found = true;
+    clue.read = true;   // #418 the per-sign 'read' flag: E on it again re-shows its hint (reread.js)
     const entry = {
       clueId: clue.id,
       type: clue.type,

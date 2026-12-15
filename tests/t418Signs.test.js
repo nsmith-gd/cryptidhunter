@@ -73,3 +73,66 @@ test('#418 a tall wall does not lift the marker, and hair up in a bush leaves it
   const y0 = Math.min(...Array.from({ length: 15 }, (_, i) => buildWedgeMesh(w, h, undefined, undefined, { signY: 1.1 }).geometry.attributes.position.getY(i)));
   assert.ok(y0 < 0.2, 'a sign 1.1 m up a bush does not hoist the wedge');
 });
+
+// ---- step 3: E on a sign you've read shows its hint again and lights its map mark -----------------------------------
+function fakeDom() {
+  const ctx = () => new Proxy({ measureText: (t) => ({ width: t.length * 5 }) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  const el = () => {
+    const cls = new Set();
+    return { style: {}, textContent: '', append() {}, getContext() { return (this._g ??= ctx()); },
+      classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, on) => (on ?? !cls.has(c)) ? cls.add(c) : cls.delete(c) } };
+  };
+  const keys = [];
+  globalThis.document = { createElement: el, head: { append() {} }, body: { append() {} }, getElementById: () => null };
+  globalThis.addEventListener = (type, fn) => { if (type === 'keydown') keys.push(fn); };
+  return { press: (code) => keys.forEach((fn) => fn({ code, repeat: false })) };
+}
+
+test('#418 read a sign, walk 30 m off, come back, press E: the hint shows again for ~4 s and its map mark is lit', async () => {
+  const dom = fakeDom();
+  const { Journal } = await import('../src/journal/journal.js');
+  const { ClueFinder } = await import('../src/journal/clueFinder.js');
+  const { TrailReader } = await import('../src/clues/trailReader.js');
+  const { FieldMap } = await import('../src/nav/fieldMap.js');
+  const { wireReread, REREAD } = await import('../src/clues/reread.js');
+  const sign = { id: 7, type: 'footprint', cryptidId: 'gouger', x: 10, y: 0, z: 20, origin: { x: 10, z: 20 }, age: 40, data: {} };
+  const other = { id: 8, type: 'footprint', cryptidId: 'gouger', x: 40, y: 0, z: 60, origin: { x: 40, z: 60 }, age: 40, data: {} };
+  const clues = { clues: [sign, other], on() {} };
+  const journal = new Journal();
+  const camera = new THREE.PerspectiveCamera();
+  const finder = new ClueFinder(camera, clues, journal, { locked: true });
+  const player = { yaw: 0, position: camera.position };
+  const reader = new TrailReader({ clues, clueTrails: { trails: new Map() }, journal, player });
+  const fieldMap = new FieldMap({ map: { bounds: 360 }, player, input: { locked: true } });
+  journal.on((ev, e) => { if (ev === 'record') fieldMap.pencil({ x: e.position.x, z: e.position.z, label: e.label, clueId: e.clueId }); });
+  wireReread({ clueFinder: finder, journal, trailReader: reader, fieldMap });
+  const standAt = (x, z, look) => { camera.position.set(x, 1.65, z); camera.lookAt(look.x, look.y, look.z); camera.updateMatrixWorld(); };
+  const tick = (s) => { for (let t = 0; t < s; t += 0.1) { reader.update(0.1); fieldMap.update(0.1); } };
+
+  // read it (first time) and its neighbour, so its mark is not simply the newest
+  standAt(10, 21.5, sign); dom.press('KeyE');
+  assert.equal(sign.read, true, 'the sign carries its read flag');
+  const firstHint = journal.entries[0].hint;
+  assert.ok(firstHint && reader.hint.classList.contains('visible'));
+  standAt(40, 61.5, other); dom.press('KeyE');
+  assert.equal(journal.entries.length, 2);
+  tick(8);
+  assert.ok(!reader.hint.classList.contains('visible'), 'the read-out faded');
+
+  // walk 30 m away: nothing to read there
+  standAt(10, 51.5, { x: 10, y: 0, z: 50 }); dom.press('KeyE');
+  assert.ok(!reader.hint.classList.contains('visible') && fieldMap.lit == null);
+
+  // come back, look at it, press E
+  standAt(10, 21.5, sign);
+  assert.equal(finder.update(), sign, 'the read sign is under the crosshair again');
+  dom.press('KeyE');
+  assert.equal(journal.entries.length, 2, 'not logged twice');
+  assert.ok(reader.hint.classList.contains('visible'), 'the hint shows again');
+  assert.equal(reader.hint.textContent, firstHint, 'its own direction hint');
+  assert.equal(fieldMap.lit?.mark.n, 1, 'its pencil mark (no. 1) is lit on the map');
+  tick(REREAD.seconds - 0.5);
+  assert.ok(reader.hint.classList.contains('visible') && fieldMap.lit, 'still up after ~3.5 s');
+  tick(1);
+  assert.ok(!reader.hint.classList.contains('visible') && fieldMap.lit == null, 'both gone after ~4 s');
+});
