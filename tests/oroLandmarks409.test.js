@@ -1,4 +1,4 @@
-// #409 Wayfinding landmarks: the tower on the north ridge (#402: a fire lookout), the ranger cabin across the lake, the hydro cut.
+// #409 Wayfinding landmarks: the tower on the north ridge (#402: a fire tower), the ranger cabin across the lake, the hydro cut.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ORO_MAP_MARKS, ORO_HYDRO_CUT, ORO, oroHeight, ORO_TRAILS } from '../src/maps/oroMedonte.js';
@@ -9,7 +9,9 @@ test('the tower stands on the north ridge, clear of the trails and the water', (
   assert.ok(ORO_TOWER.z < -220 && ORO_TOWER.z > -280, 'on the north ridge');
   assert.ok(oroHeight(ORO_TOWER.x, ORO_TOWER.z) > 12, 'up on the ridge');
   assert.ok(ORO_TOWER.height >= 38 && ORO_TOWER.height <= 50, 'about 40 m');
-  for (const t of ORO_TRAILS) for (const p of t) assert.ok(Math.hypot(p.x - ORO_TOWER.x, p.z - ORO_TOWER.z) > 20);
+  // #431 the hiking trail ends at its ladder (outside its legs); the lake fork keeps well clear
+  for (const p of ORO_TRAILS[0]) assert.ok(Math.hypot(p.x - ORO_TOWER.x, p.z - ORO_TOWER.z) > ORO_TOWER.base / 2 + 3);
+  for (const p of ORO_TRAILS[1]) assert.ok(Math.hypot(p.x - ORO_TOWER.x, p.z - ORO_TOWER.z) > 20);
   assert.ok(lakeSD(ORO_TOWER.x, ORO_TOWER.z) > 50);
 });
 
@@ -37,15 +39,15 @@ test('far off, the tower is drawn nearer and smaller in the same line of sight (
   assert.ok(FAR.keepWithin < 200 && core.visible);
 });
 
-test('#402 the tower is a fire lookout: four legs, a cab with a railing, a radio mast and the red light on top', async () => {
+test('#402 the tower is a fire tower: four legs, a cab with a railing, a radio mast and the red light on top', async () => {
   const { buildRadioTower } = await import('../src/maps/oroLandmarks.js');
   const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
   const t = buildRadioTower();
-  assert.equal(t.group.name, 'fire-lookout');
+  assert.equal(t.group.name, 'fire-tower');
   assert.ok(t.deckY > 30 && t.deckY < ORO_TOWER.height - 5, 'the cab sits up on the deck, the mast above it');
   assert.ok(Math.abs(t.top - (ORO_TOWER.height + 0.3)) < 1e-9 && Math.abs(t.lamp.position.y - t.top) < 1e-9, 'the red light tops the mast');
-  assert.equal(ORO_TOWER.name, 'Fire lookout');
+  assert.equal(ORO_TOWER.name, 'Fire tower');
   // dusk: the cab glows and the steel catches a warm rim
   const cam = { position: { x: ORO_TOWER.x, y: 0, z: ORO_TOWER.z + 50 } };
   t.world = { x: ORO_TOWER.x, y: 20, z: ORO_TOWER.z };

@@ -7,9 +7,16 @@
 // #397 The map is drawn from the level's real layout: its ridges (hachured crests, named), its cliff bands (a toothed line,
 // with the gaps left open) as well as the trail, the stream, the lake, the campsites, the meadow and the car. Every sign
 // you read is pencilled on, numbered, where it lay, joined in order by a faint pencil line, the last one circled: with
-// the compass and the ridges you can work your way back to it, or to the trail. Still never a 'you are here'.
+// the compass and the ridges you can work your way back to it, or to the trail. Still never a 'you are here'...
+// #431 ...except from a fire tower's deck: up there you can see the whole loop, so while you stand on it (knownAt) the
+// map pencils where you are, and the hint says so.
 
 const MAP_PX = 384;          // map canvas (shown at about 2x)
+export const HINT = {
+  plain: 'M  put the map away · the map does not show where you are',
+  away: 'M  put the map away · the map does not show where you are (climb the fire tower to see)',
+  here: 'M  put the map away · from the fire tower you can see where you are',
+};
 
 export class FieldMap {
   constructor({ map, player, input, title = 'PINE HOLLOW', home = null }) {
@@ -22,6 +29,8 @@ export class FieldMap {
     this.home = home;
     this.marks = [];           // #397 pencilled signs: { n, x, z, label, ids: clue ids pencilled there }
     this.lit = null;           // #418 a mark lit up after re-reading its sign: { mark, t } (seconds left)
+    this.knownAt = null;       // #431 () => { x, z, label } while you can see where you are (a fire tower's deck), else null
+    this.here = null;
     this.build();
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -56,7 +65,7 @@ export class FieldMap {
     this.el = Object.assign(document.createElement('div'), { id: 'field-map' });
     this.paper = Object.assign(document.createElement('canvas'), { className: 'paper', width: MAP_PX, height: MAP_PX });
     this.compass = Object.assign(document.createElement('canvas'), { className: 'compass', width: 96, height: 96 });
-    const hint = Object.assign(document.createElement('div'), { className: 'hint', textContent: 'M  put the map away · the map does not show where you are' });
+    const hint = this.hint = Object.assign(document.createElement('div'), { className: 'hint', textContent: HINT.plain });
     this.el.append(hint, this.paper, this.compass);
     document.body.append(this.el);
     // #397 the printed map is drawn once onto its own canvas; the pencil goes on top of a copy of it
@@ -97,6 +106,7 @@ export class FieldMap {
     const g = this.paper.getContext('2d');
     g.imageSmoothingEnabled = false;
     g.drawImage?.(this.base, 0, 0);
+    if (this.here) this.drawHere(g, this.here);
     if (!this.marks.length) return;
     const P = this.marks.map((m) => this.project(m.x, m.z));
     g.strokeStyle = '#5a5866'; g.globalAlpha = 0.55; g.lineWidth = 1; g.setLineDash([2, 2]); g.beginPath();   // a faint pencil line, in order
@@ -119,6 +129,20 @@ export class FieldMap {
       g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.lineWidth = 1; g.stroke();
       g.fillStyle = '#b8261c'; g.font = 'bold 10px monospace'; g.fillText(String(this.lit.mark.n), hx + 9, hy - 9);
     }
+  }
+
+  /** #431 'You are here' in pencil: a filled dot in a double ring, an arrow the way you face, and a note. */
+  drawHere(g, h) {
+    const [x, y] = this.project(h.x, h.z);
+    g.strokeStyle = '#1c3a8a'; g.fillStyle = '#1c3a8a'; g.lineWidth = 1.6;
+    g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 1; g.beginPath(); g.arc(x, y, 12.5, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+    const a = this.player.yaw, fx = -Math.sin(a), fy = -Math.cos(a);   // the way you face (north up)
+    g.beginPath(); g.moveTo(x + fx * 4, y + fy * 4); g.lineTo(x + fx * 17, y + fy * 17); g.stroke();
+    g.font = 'bold 8px monospace';
+    const t = h.label ?? 'YOU ARE HERE', w = g.measureText(t).width;
+    g.fillText(t, Math.min(MAP_PX - 20 - w, Math.max(20, x - w / 2)), y + 24);
   }
 
   drawPaper(g = this.paper.getContext('2d')) {
@@ -222,10 +246,10 @@ export class FieldMap {
       g.save(); g.translate((x0 + x1) / 2 + nx * 6, (y0 + y1) / 2 + ny * 6); g.rotate(Math.atan2(y1 - y0, x1 - x0) + (x1 < x0 ? Math.PI : 0));
       g.fillStyle = '#4a4440'; g.font = '7px monospace'; g.textAlign = 'center'; g.fillText('HYDRO CUT', 0, 0); g.restore(); g.textAlign = 'left';
     }
-    // #409 Landmarks you can see from afar: the fire lookout (#402) and a cabin.
+    // #409 Landmarks you can see from afar: the fire tower (#402, #431) and a cabin.
     for (const k of m.mapMarks ?? []) {
       const [x, y] = P(k); g.fillStyle = '#2a2018'; g.strokeStyle = '#2a2018'; g.lineWidth = 1.2;
-      if (k.kind === 'tower') {   // #402 an inked fire lookout: splayed braced legs, the cab and its roof, a mast and red light; the ringed dot at its foot is the exact spot to take a bearing to
+      if (k.kind === 'tower') {   // #402 an inked fire tower: splayed braced legs, the cab and its roof, a mast and red light; the ringed dot at its foot is the exact spot to take a bearing to
         const X = Math.round(x), Y = Math.round(y);
         g.lineWidth = 1;
         g.beginPath();
@@ -286,6 +310,13 @@ export class FieldMap {
 
   update(dt = 0) {
     if (this.lit && (this.lit.t -= dt) <= 0) { this.lit = null; this.redraw(); }   // #418 the highlight fades after ~4 s
+    if (this.knownAt) {   // #431 standing on the fire tower's deck: the map marks where you are (and the way you face)
+      const h = this.knownAt(), was = this.here;
+      this.here = h;
+      const facing = Math.round(this.player.yaw * 8);
+      if (!!h !== !!was || (h && this.held && facing !== this.hereFacing)) { this.hereFacing = facing; this.redraw(); }
+      if (this.hint) this.hint.textContent = h ? HINT.here : HINT.away;
+    }
     if (this.unfolding > 0 && (this.unfolding -= dt) <= 0) {
       this.unfolding = 0;
       if (this.held) this.el.style.display = 'flex';
