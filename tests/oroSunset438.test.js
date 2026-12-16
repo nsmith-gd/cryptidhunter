@@ -28,7 +28,9 @@ test('#438 the key dims to almost nothing before the sun hands over to the moon'
   assert.ok(before.sun && !after.sun && after.dir == null);
   assert.ok(before.dim < 0.06 && after.dim < 0.06, `dim ${before.dim} / ${after.dim}`);
   assert.equal(sunAt(0.3).dim, 1);
-  assert.ok(sunAt(DUSK_NIGHT.nightBy).dim > 0.9, 'the moon is back at full by night');
+  // #462 the moon comes back up slowly, over the night's darkening: full by moonRise (deep night), not already at nightBy
+  assert.ok(sunAt(DUSK_NIGHT.nightBy).dim < 0.5 && sunAt(SUN_PATH.moonRise).dim === 1, 'the moon is back at full by deep night');
+  let prev = 0; for (let p = SUN_PATH.handover; p <= SUN_PATH.moonRise; p += 0.01) { const d = sunAt(p).dim; assert.ok(d >= prev - 1e-9); prev = d; }
 });
 
 test('#438 smoothKnots passes through its knots and stays monotone between them', () => {
