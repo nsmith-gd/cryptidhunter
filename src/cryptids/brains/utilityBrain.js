@@ -87,7 +87,7 @@ export function utilityBrain(c) {
       const dx = c.agent.x - pl.position.x, dz = c.agent.z - pl.position.z, n = Math.hypot(dx, dz) || 1;
       closing = ((pl.velocity?.x ?? 0) * dx + (pl.velocity?.z ?? 0) * dz) / n;
     }
-    return { distance: d, hear: pc().hearLevel ?? 0, sees: !!pc().seen, observed: !!pc().observed, closing, crouching: !!pl?.crouching,
+    return { distance: d, hear: pc().hearLevel ?? 0, sees: !!pc().seen, observed: !!pc().observed, closing, crouching: !!pl?.crouching, still: !!pc().still, stillDrain: c.profile.stillness?.threatDrain,
       onEscape: !!pl?.position && !!c.slopeHere && onEscapeLine(c.agent, pl.position, c.slopeHere()) };
   };
   const LADDER_ACTION = [null, 'alert', 'display', 'attack'];
@@ -215,6 +215,7 @@ export function utilityBrain(c) {
           const side = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
           c.agent.heading = Math.atan2(-dx, -dz) + side * Math.PI * 0.6; c.agent.currentSpeed = 0;
           if (hit) { const up = c.slopeHere?.(c.p.x, c.p.z) ?? { ux: 0, uz: 0, slope: 0 }; c.hits = (c.hits ?? 0) + 1;
+            ladder.startCooldown(c.profile.postHitCooldownSec ?? 0);   // #442 one hit, then it backs off
             c.emit('gouger-hit', { distance: d, x: c.agent.x, z: c.agent.z, fromX: dx / d, fromZ: dz / d, downX: -up.ux, downZ: -up.uz, slope: up.slope }); }
           else c.emit('gouger-miss', { distance: d, x: c.agent.x, z: c.agent.z });
           c.enterFlee(c.p, hit ? 'hit you: bolts downslope' : 'charge missed: bolts');
@@ -345,6 +346,7 @@ export function utilityBrain(c) {
     tick() {
       since += c.dt;
       if (ladder) {   // #434 not while it's running off (or charging: the meter holds)
+        ladder.cool(c.dt);   // #442 the post-hit cooldown runs down whatever it's doing
         if (c.state === 'flee' || c.leavingAtDawn) { if (ladder.stage) ladder.reset(0); else ladder.threat = Math.max(0, ladder.threat - c.dt * 0.2); }
         else ladder.update(c.dt, ladderInputs());
       }
