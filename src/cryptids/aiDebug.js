@@ -53,6 +53,7 @@ export class AIDebug {
     for (const [c, l] of this.labels) if (!this.manager.cryptids.includes(c)) { l.removeFromParent(); this.labels.delete(c); }
     if (!this.visible) return;
     const lines = ['CRYPTID AI  (F4 hides)'];
+    if (this.seed) lines.push(`seed: ${this.seed.seed}  (${this.seed.from === 'url' ? 'from the URL' : this.seed.from === 'gym' ? "the gym's fixed seed" : 'random this load'}; ?seed=${this.seed.seed} replays it)`);   // #459
     // #107: scent traces in the world (source, strength, time left) and the wind.
     const sf = SCENT_WORLD.field;
     if (sf) {

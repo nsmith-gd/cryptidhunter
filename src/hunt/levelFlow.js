@@ -136,7 +136,7 @@ export class LevelFlow {
   /** #343 The lead route; #352 along the game paths where the map has them. */
   planLeads(grid, zones) {
     const sample = (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z }, gp = this.map.leadSigns.gamePaths;
-    const cfg = this.map.leadSigns.tail ? { ...LEADS, tail: this.map.leadSigns.tail } : LEADS;   // #398 bed a short tail past the car-side lead
+    const ls = this.map.leadSigns, cfg = ls.tail ? { ...LEADS, tail: ls.tail, vary: ls.vary } : LEADS;   // #398 bed a short tail past the car-side lead; #459 a per-trip route
     return gp ? planPathLeadRoute(this.map.leadSigns.trail, gp, zones, this.rand, sample, cfg) : planLeadRoute(this.map.leadSigns.trail, this.rand, sample);
   }
 

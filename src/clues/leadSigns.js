@@ -88,6 +88,7 @@ export function layLead(trail, lead, heading) {
  *   gp: GamePaths; zones: its bed zones [{ x, z, r }]. Returns { leads, via, zone } (zone: the bed zone it walks to).
  */
 export function planPathLeadRoute(trail, gp, zones, rand, sample = (x, z) => ({ x, z }), cfg = LEADS) {
+  if (cfg.vary && cfg.tail) return planSeededPathRoute(trail, gp, zones, rand, sample, cfg);   // #459
   let cr = gp.crossings(trail);
   while (cr.length > cfg.count) cr.splice(Math.floor(rand() * cr.length), 1);
   const kinds = [...cfg.kinds];
@@ -123,4 +124,94 @@ export function planPathLeadRoute(trail, gp, zones, rand, sample = (x, z) => ({ 
   }
   while (li < order.length) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
   return { leads, via, zone: zone.z, metres: Math.round(zone.d) };
+}
+
+// #459 A per-trip route (the map's leadSigns.vary): everything below comes from the run seed's levelFlow stream, so
+// ?seed=N repeats a trip exactly and two loads differ; the terrain, trails, game paths and rocks never change.
+//   · which way round the loop it walked (dir), so its bed lies a tail's length either side of the car-side crossing;
+//   · where it set out: a seeded game path in the stretch before its first crossing, or near the den or the meadow
+//     (spawn zones on that stretch) plus an offset along the path's contour;
+//   · where it crossed the hiking trail: each crossing slides a seeded few metres along the trail off the paths'
+//     geometric crossing (it cut the corner), and that's where its lead sign is.
+export const VARY = {
+  shift: [3, 15],       // m along the hiking trail the crossing slides off the game path's own crossing, either way
+  startMargin: 25,      // m round the loop past the car-side crossing before it may have set out
+  anchorJitter: 40,     // m along the path either side of a den / meadow spawn zone's nearest point
+  anchorReach: 45,      // m: a spawn zone counts as on its way only this close to the path
+  signOff: 1.8,         // m: each sign lies a seeded distance either way along its line across the trail (on the tread)
+  tread: 2,             // m from the trail's centre line a sign may sit
+};
+
+export function planSeededPathRoute(trail, gp, zones, rand, sample = (x, z) => ({ x, z }), cfg = LEADS) {
+  const V = { ...VARY, ...(typeof cfg.vary === 'object' ? cfg.vary : {}) }, L = polylineLength(trail);
+  const dir = rand() < 0.5 ? 1 : -1;
+  const cr = gp.crossings(trail);
+  while (cr.length > cfg.count) cr.splice(Math.floor(rand() * cr.length), 1);
+  const kinds = [...cfg.kinds];
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  const leads = cr.map((c, i) => {
+    const shift = (rand() < 0.5 ? -1 : 1) * (V.shift[0] + rand() * (V.shift[1] - V.shift[0]));
+    const ts = Math.max(2, Math.min(L - 2, c.trailS + shift)), t = pointAtArc(trail, ts), p = sample(t.x, t.z, 2) ?? t;
+    return { x: p.x, z: p.z, dx: t.dx, dz: t.dz, s: ts, loopS: c.s, cross: { x: c.x, z: c.z }, shift: Math.round(shift * 10) / 10, kind: kinds[i % kinds.length] };
+  });
+  // The car-side crossing (the first sign a hiker meets) is the last one it crossed: it beds a tail past it.
+  const near = leads.reduce((a, b) => (b.s < a.s ? b : a)); near.last = true;
+  const u = (s) => gp.wrap(dir * (s - near.loopS));           // metres round the loop from the car-side crossing, its way
+  const loopAt = (uu) => near.loopS + dir * uu;
+  const order = leads.filter((l) => l !== near).sort((a, b) => u(a.loopS) - u(b.loopS)).concat([near]);
+  const lo = V.startMargin, hi = Math.max(lo + 1, u(order[0].loopS) - cfg.startOff);
+  // Where it set out: near a spawn zone on that stretch, or anywhere along a seeded game path there.
+  const anchors = zones.map((z) => ({ z, n: gp.nearest(z.x, z.z) })).filter((a) => a.n.d < V.anchorReach && u(a.n.s) >= lo && u(a.n.s) <= hi);
+  const onPath = new Map();
+  for (let uu = lo; uu <= hi; uu += 5) { const name = gp.pathAt(loopAt(uu)); if (!onPath.has(name)) onPath.set(name, []); onPath.get(name).push(uu); }
+  let uStart, nearZone = null;
+  if (anchors.length && rand() < 0.5) {
+    const a = anchors[Math.floor(rand() * anchors.length)];
+    nearZone = a.z.name ?? null;
+    uStart = Math.max(lo, Math.min(hi, u(a.n.s) + (rand() * 2 - 1) * V.anchorJitter));
+  } else {
+    const names = [...onPath.keys()], us = onPath.get(names[Math.floor(rand() * names.length)]);
+    uStart = Math.min(hi, us[Math.floor(rand() * us.length)] + rand() * 5);
+  }
+  const tail = cfg.tail[0] + rand() * (cfg.tail[1] - cfg.tail[0]);
+  const ld = (l) => (l === near ? gp.length : u(l.loopS)) - uStart;   // metres walked when it crosses
+  const lastD = gp.length - uStart, endD = lastD + tail, bp = gp.at(loopAt(uStart + endD));
+  const zone = { name: 'tail', x: bp.x, z: bp.z, r: 3, tail: Math.round(tail) };
+  const step = 6, grazeAt = new Set(order.slice(0, -1).map((l, i) => Math.round((ld(l) + ld(order[i + 1])) / 2 / step)));
+  grazeAt.add(Math.round((lastD + endD) / 2 / step));
+  const pt = (d) => { const p = gp.at(loopAt(uStart + d)); return sample(p.x, p.z, 2) ?? { x: p.x, z: p.z }; };
+  const sp = gp.at(loopAt(uStart));
+  const via = [{ ...pt(0), start: true }];
+  let li = 0;
+  for (let k = 1; k * step < endD; k++) {
+    const d = k * step;
+    while (li < order.length && ld(order[li]) <= d) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
+    via.push(grazeAt.has(k) ? { ...pt(d), graze: cfg.graze } : pt(d));
+  }
+  while (li < order.length) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
+  // Step 3: each sign lies where its route crosses the tread: a seeded distance either way along the line it walked
+  // across the trail (from the waypoint before to the one after), kept on the tread. route: that line's direction.
+  via.forEach((v, i) => {
+    if (v.lead == null) return;
+    const a = via[i - 1] ?? v, b = via[i + 1] ?? v, rx = b.x - a.x, rz = b.z - a.z, rl = Math.hypot(rx, rz) || 1;
+    const l = leads[v.lead], dx = rx / rl, dz = rz / rl;
+    let off = (rand() * 2 - 1) * V.signOff;
+    for (let k = 0; k < 4 && distToLine(l.x + dx * off, l.z + dz * off, trail) > V.tread; k++) off /= 2;
+    const p = sample(l.x + dx * off, l.z + dz * off, 1) ?? { x: l.x + dx * off, z: l.z + dz * off };
+    if (distToLine(p.x, p.z, trail) <= V.tread) { l.x = p.x; l.z = p.z; }
+    l.route = { dx, dz }; l.off = Math.round(off * 10) / 10;
+    v.x = l.x; v.z = l.z;
+  });
+  return { leads, via, zone, metres: Math.round(endD), dir, start: { x: via[0].x, z: via[0].z, path: gp.pathAt(loopAt(uStart)), near: nearZone, loopS: Math.round(gp.wrap(loopAt(uStart))), onLoop: { x: sp.x, z: sp.z } } };
+}
+
+/** Metres from (x, z) to a polyline. */
+function distToLine(x, z, pts) {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], ex = b.x - a.x, ez = b.z - a.z, L2 = ex * ex + ez * ez || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / L2));
+    best = Math.min(best, Math.hypot(x - a.x - ex * t, z - a.z - ez * t));
+  }
+  return best;
 }

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { tickTower } from './maps/oroLandmarks.js';   // #409
 import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
 import { WoodsLife, makeWoodsSound, makeWalkable } from './wildlife/woodsLife.js';   // #410
-import { setSeed, randomSeed, getSeed, stream } from './core/rng.js';
+import { setSeed, runSeedFrom, getSeed, stream } from './core/rng.js';
 import { FixedStepLoop } from './core/simLoop.js';
 import { WebXRPresenter, PauseState, mountPauseScreen } from './xr/webxr.js';
 import { ProfilingRecorder } from './profiling/recorder.js';
@@ -151,7 +151,8 @@ const keyRemap = new KeyRemap();
 // Gyms (#108) have a fixed default seed, so the fixture is the same every time.
 // #336 &dev (the Developer page's entries): a throwaway in-memory career, and the first click commits and starts the trip.
 const gymRun = ['g02', 'g03', 'g04', 'g05', 'g06', 'g07', 'g09'].includes(new URLSearchParams(location.search).get('map')) || new URLSearchParams(location.search).has('dev');
-setSeed(Number(new URLSearchParams(location.search).get('seed')) || GYM_SEEDS[new URLSearchParams(location.search).get('map')] || randomSeed());
+const runSeed = runSeedFrom(location.search, GYM_SEEDS);   // #459 picked once per page load, kept for the whole run
+setSeed(runSeed.seed);
 console.info(`[seed] ${getSeed()}  (add ?seed=${getSeed()} to replay this world)`);
 
 // Render at a low internal resolution (~360 rows) and upscale by an exact integer with
@@ -695,6 +696,7 @@ const noisePip = new NoisePip();   // #345
 // gives the creature away: no floating state/name label, no state line in the HUD and no F3 debug path.
 const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
   others: () => [...(sandbox ? [mothman, chupacabra] : []), ...(jerseyDevil ? [{ name: 'Jersey Devil', state: jerseyDevil.state, level: 9, pathText: `aware ${jerseyDevil.awareness.toFixed(2)} · sees you ${jerseyDevil.visible > 0 ? 'YES' : 'no'}${jerseyDevil.tagWindow ? ' · TAG WINDOW' : ''}` }] : [])] });
+aiDebug.seed = runSeed;   // #459 the F4 panel shows the run seed
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
@@ -718,7 +720,9 @@ const trailReader = new TrailReader({ clues, clueTrails, journal, player });
 // line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
 // #356 Now a wide, faint wedge from each sign roughly toward where it really went (20 m on along its walked route).
 const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt, floorAt: map.markerFloorAt,   // #418
-  aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead) }) : null;
+  aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead),
+  // #459 the read leans toward where the creature that left it is now
+  targetOf: (clue) => { const c = cryptids.cryptids.find((k) => k.profile.id === clue.cryptidId); return c?.agent ? { x: c.agent.x, z: c.agent.z } : null; } }) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
   trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
