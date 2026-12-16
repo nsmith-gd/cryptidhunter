@@ -1158,10 +1158,27 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // and then a seedling or two of its own species, kept off the trail tread, the road and the rocks.
   {
     const br = mulberry32(437), bu = (a, b) => a + br() * (b - a);
-    let moss = 0, seedlings = 0;
+    let moss = 0, seedlings = 0, cleared = 0;
+    const trunkR = (t) => (t.sp === 'oak' ? 0.38 : t.sp === 'maple' ? 0.32 : t.sp === 'beech' ? 0.3 : t.sp === 'whitePine' ? 0.36 : t.sp === 'hemlock' ? 0.33 : t.sp === 'cedar' ? 0.24 : 0.17) * (t.s ?? 1);
+    // the foot itself stays open (the flare, the litter, the moss): no fern, shrub or grass tuft standing in the roots.
+    // Taken out after the fact, so every other plant keeps its place.
+    {
+      const G = new Map(), cellOf = (x, z) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+      for (const t of standing) if (liveTree(t)) { const k = cellOf(t.x, t.z); (G.get(k) ?? G.set(k, []).get(k)).push(t); }
+      const inRoots = (x, z) => {
+        const cx = Math.floor(x / 4), cz = Math.floor(z / 4);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of G.get(`${cx + i},${cz + j}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < trunkR(t) * 3 + 0.25) return true;
+        return false;
+      };
+      for (const [key, list] of kit.instances) {
+        if (!/^(fern|fernClump|bush|grass):/.test(key)) continue;
+        const keep = list.filter((e) => !inRoots(e.m.elements[12], e.m.elements[14]));
+        cleared += list.length - keep.length; kit.instances.set(key, keep);
+      }
+    }
     for (const t of standing) {
       if (!liveTree(t)) continue;
-      const R = (t.sp === 'oak' ? 0.38 : t.sp === 'maple' ? 0.32 : t.sp === 'beech' ? 0.3 : t.sp === 'whitePine' ? 0.36 : t.sp === 'hemlock' ? 0.33 : t.sp === 'cedar' ? 0.24 : 0.17) * (t.s ?? 1);
+      const R = trunkR(t);
       const off = (x, z) => oroTreadEdge(x, z).e < 0.4 || onRoad(x, z) || mask.at(x, z) || lakeSD(x, z) < 0.5;
       for (let k = 0, n = 1 + Math.floor(br() * 3); k < n; k++) {
         const a = br() < 0.6 ? bu(-2.4, -0.7) : bu(0, 6.28), d = R * bu(1.1, 2.2), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;   // -z is north
@@ -1174,7 +1191,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
         kit.add(key, x, heightAt(x, z), z, br() * 6.28, bu(0.25, 0.5) / TREE_H[key]); seedlings++;
       }
     }
-    ORO.treeBases = { moss, seedlings };
+    ORO.treeBases = { moss, seedlings, cleared };
   }
   kit.build(scene);
   const flora = layFlora();

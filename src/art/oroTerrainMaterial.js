@@ -124,8 +124,8 @@ float terrNoise(vec2 p) {   // smooth value noise
     // a ragged edge (#437 broken at two scales), and tongues of litter or trampled grass reaching in onto the tread,
     // drawn out along the trail the way feet leave them
     float e = vTrail + (terrNoise(P / 1.9 + 2.0) - 0.5) * 0.45 + (terrNoise(P / 0.45 + 8.0) - 0.5) * 0.2;
-    float tongue = terrNoise(vec2(along / 1.3, across / 0.3) + 21.0);
-    if (tongue > 0.62 && e > -0.55) e += (tongue - 0.62) * 1.6;
+    float tongue = terrNoise(vec2(along / 1.3, across / 0.3) + 21.0) * 0.75 + terrNoise(P / 0.7 + 4.0) * 0.25;
+    if (tongue > 0.55 && e > -0.7) e += (tongue - 0.55) * 2.6;   // up to ~0.6 m in, the middle of the tread stays bare
     float fade = 0.5 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled out unevenly (#424 wider: litter thins off the edge)
     float wear = e < 0.0 ? 1.0 : e < fade ? pow(1.0 - e / fade, 1.6) * 0.75 : 0.0;
     // #401 no side braids: a wobbly worn band 0.5-1 m off the trail read as a squiggle across open ground

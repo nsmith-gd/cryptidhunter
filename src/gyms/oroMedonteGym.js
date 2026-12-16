@@ -302,7 +302,7 @@ if (map.road?.gate) {
   SPOTS.roadGate = { name: 'Road gate (walking out)', x: g.x - g.dx * 5, z: g.z - g.dz * 5, look: [g.x + g.dx * 10, g.z + g.dz * 10], pitch: -0.08, exact: true };
 }
 // #437 `treebase`: a white pine and a sugar maple standing 3-6 m apart, 3-14 m off a trail, seen side by side from
-// 6 m out, looking down at the two bases (the root flares, the needle duff, the leaf litter): the pair nearest the car
+// 4.2 m out, looking down at the two bases (the root flares, the needle duff, the leaf litter): the pair nearest the car
 // with the camera clear of other trunks and nothing standing in the way of either base.
 const treeBaseSpot = () => {
   if (!ORO.liveTrees) return null;
@@ -320,13 +320,15 @@ const treeBaseSpot = () => {
     return Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < 1.3;
   });
   for (const c of cands) for (const side of [1, -1]) {
-    const nx = -(c.m.z - c.p.z) / c.d * side, nz = (c.m.x - c.p.x) / c.d * side, x = c.cx + nx * 6, z = c.cz + nz * 6, skip = [c.p, c.m];
+    const nx = -(c.m.z - c.p.z) / c.d * side, nz = (c.m.x - c.p.x) / c.d * side, x = c.cx + nx * 4.2, z = c.cz + nz * 4.2, skip = [c.p, c.m];
     if (near(x, z, 2.5, skip) || blocks(x, z, c.p.x, c.p.z, skip) || blocks(x, z, c.m.x, c.m.z, skip) || oroTreadEdge(x, z).e < -0.5) continue;
-    return { name: 'Tree bases: pine and maple', x, z, look: [c.cx, c.cz], pitch: -0.3, exact: true, pair: c };
+    return { name: 'Tree bases: pine and maple', x, z, look: [c.cx, c.cz], pitch: -0.42, exact: true, pair: c };
   }
   return null;
 };
 { const tb = treeBaseSpot(); if (tb) SPOTS.treeBase = tb; }
+// #437 `trailedge`: the woods trail spot, looking down at the tread and its edges in front of your feet
+if (SPOTS.trailWoods) SPOTS.trailEdge = { ...SPOTS.trailWoods, name: 'Trail edge (looking down)', pitch: -0.62 };
 // #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
 // ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
 if (map.tower) {
@@ -415,7 +417,7 @@ export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
-  treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' },
+  treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' }, trailedge: { id: 'trailEdge', name: 'Trail edge, looking down (#437)' },
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, road: { id: 'road', name: 'Road behind the car (#436)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
