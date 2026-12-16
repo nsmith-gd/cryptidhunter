@@ -1,4 +1,5 @@
-import { phaseU } from './cinematicLighting.js';   // #426
+import { phaseU } from './cinematicLighting.js';
+import { buildLakeBed } from './oroLakeBed.js';   // #427   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
@@ -1281,6 +1282,23 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
         fl.add('lakeReed:0', x, heightAt(x, z), z, lr() * 6.283, 0.8 + lr() * 0.4);
         n++;
       }
+      // #427 Past the weed line: tall pondweed and milfoil stands down the drop-off, thinning with depth (none past 5.5 m),
+      // a few always off the Lake shore spot; then the deep bed's dressing (logs, the fallen tree, boulders, patches, shafts).
+      const lr2 = mulberry32(4270);
+      for (let i = 0, n = 0; i < 9000 && n < 220; i++) {
+        const near = n < 30, a = near ? toL + (lr2() - 0.5) * 0.9 : lr2() * 6.283;
+        const o = near ? 14 + lr2() * 10 : 14 + lr2() * 14, d = shoreR(a) - o;
+        const x = ORO.lake.x + Math.cos(a) * d, z = ORO.lake.z + Math.sin(a) * d, depth = WX.lakeLevel - heightAt(x, z);
+        if (depth < 2.4 || depth > 5.5 || lr2() > 1 - (depth - 2.4) / 3.6) continue;   // thins out with depth
+        for (let k = 0, m = 3 + Math.floor(lr2() * 5); k < m; k++) {   // a stand: stems close together
+          const cx = x + (lr2() - 0.5) * 2.4, cz = z + (lr2() - 0.5) * 2.4, cd = WX.lakeLevel - heightAt(cx, cz);
+          if (cd < 2.2) continue;
+          fl.add(lr2() < 0.55 ? 'milfoil:0' : 'tallweed:0', cx, heightAt(cx, cz) - 0.05, cz, lr2() * 6.283, Math.min(cd - 0.6, 1.35) * (0.75 + lr2() * 0.35));
+        }
+        n++;
+      }
+      ORO.lakeBed = buildLakeBed({ heightAt, lake: ORO.lake, waterY: WX.lakeLevel, shoreR, lakeSD, from: S, rand: mulberry32(4271) });
+      scene.add(ORO.lakeBed.group);
     }
     fl.build(scene);
     return fl;
@@ -1589,7 +1607,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     places, trails: TRAILS, trailMarks,   // #424
     cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
-    surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, waterNear: oroWaterNear, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
+    surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, lakeShafts: ORO.lakeBed?.shafts ?? null, waterNear: oroWaterNear, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,
     markerFloorAt,   // #418
     looseRocks: loose,   // #366
     rockFeatures,   // #391 the outcrop shelves and the stream ledge { kind, x, z, look }

@@ -186,6 +186,37 @@ export function eelgrassCard() {
   }, { seed: 3862, alpha: true });
 }
 
+/** #427 Water milfoil, 16 x 48: a tall stem with feathery whorls every few texels (fine combed leaves out both sides),
+ *  thinning to a bare tip; the lit side on the left. */
+export function milfoilCard() {
+  return pixelTexture('oroMilfoil', 16, 48, (g, px, r, w, h) => {
+    let x = 8;
+    for (let y = h - 1; y >= 3; y--) {
+      px(x, y, WEED[0]);
+      if (y % 3 === 0) {   // a whorl: comb-tooth leaflets 2-5 texels out each side, shorter toward the top
+        const L = Math.max(2, Math.round(5 * (y / h)) + (r() < 0.4 ? 1 : 0));
+        for (let k = 1; k <= L; k++) { px(x - k, y - (k > 2 ? 1 : 0), k === L ? WEED[4] : WEED[3]); px(x + k, y - (k > 2 ? 1 : 0), k === L ? WEED[2] : WEED[1]); }
+      }
+      if (r() < 0.2) x += r() < 0.5 ? -1 : 1; x = Math.max(5, Math.min(10, x));
+    }
+  }, { seed: 4271, alpha: true });
+}
+/** #427 Tall (floating-leaf) pondweed, 16 x 48: a long wavering stem with narrow strap leaves angling up, a few broader
+ *  leaves near the top that reach toward the light. */
+export function tallPondweedCard() {
+  return pixelTexture('oroTallPondweed', 16, 48, (g, px, r, w, h) => {
+    let x = 7;
+    for (let y = h - 1; y >= 1; y--) {
+      px(x, y, WEED[1]);
+      if (y % 6 === 3) {
+        const dir = (y / 6) % 2 ? 1 : -1, L = y < h / 3 ? 5 + Math.floor(r() * 2) : 3 + Math.floor(r() * 2), wide = y < h / 3;
+        for (let k = 1; k <= L; k++) { px(x + dir * k, y - Math.round(k * 0.7), wide && k > 1 && k < L ? WEED[4] : WEED[3]); if (wide && k > 1 && k < L) px(x + dir * k, y - Math.round(k * 0.7) + 1, WEED[2]); }
+      }
+      if (r() < 0.22) x += r() < 0.5 ? -1 : 1; x = Math.max(4, Math.min(11, x));
+    }
+  }, { seed: 4272, alpha: true });
+}
+
 /** #389 Lily pad, 16 x 16: a green pad mottled darker, a few pale veins from the middle, a rust-red rim in places. */
 export function lilyPadTexture() {
   return pixelTexture('oroLilyPad', 16, 16, (g, px, r, w, h) => {
