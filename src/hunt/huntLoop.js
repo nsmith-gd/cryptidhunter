@@ -288,9 +288,9 @@ export class HuntLoop {
       font: '13px monospace', color: '#e8e8e8', textShadow: '0 0 3px #000', pointerEvents: 'none', whiteSpace: 'pre-line', lineHeight: '1.5' });
     document.body.appendChild(box);
     this.clock = document.createElement('div');
-    // #441 the watch sits just under the flashlight chip (which took its old spot at the top right and hid it)
-    Object.assign(this.clock.style, { position: 'fixed', top: '38px', right: '10px', font: '13px monospace', color: '#cfd8ff',
-      textShadow: '0 0 3px #000', pointerEvents: 'none', zIndex: '6' });
+    // #448 under the flashlight badge (main.js puts it top right, where it hid the clock)
+    Object.assign(this.clock.style, { position: 'fixed', top: '40px', right: '10px', font: '13px monospace', color: '#cfd8ff',
+      textShadow: '0 0 3px #000', pointerEvents: 'none' });
     document.body.appendChild(this.clock);
   }
 

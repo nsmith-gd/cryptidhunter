@@ -13,6 +13,7 @@ export const ORO_CLIPS = {
   skitter: ['skitter-1', 'skitter-2', 'skitter-3'],
   gust: ['gust-1', 'gust-2', 'gust-3'],
   creek: ['creek-loop'],
+  snap: ['twig-snap-1', 'twig-snap-2', 'twig-snap-3', 'twig-snap-4'],   // #443 the stalking Gouger: recorded wood cracks in leaf litter
 };
 /** The creek loop plays whole: it was cut with its last 2 s crossfaded into its head (LOOP: 0-20 s). */
 export const CREEK_LOOP = { start: 0, end: 20 };

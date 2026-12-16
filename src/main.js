@@ -108,7 +108,7 @@ import { TrailCameras } from './gear/trailCamera.js';
 import { AudioLures, synthWhoop } from './gear/audioLure.js';
 import { NightVision } from './gear/nightVision.js';
 import { Fear } from './hunt/fear.js';
-import { Dread, buildDreadAudio, HUSH, DAY_SOUND } from './hunt/dread.js';
+import { Dread, buildDreadAudio, HUSH, hushFor, DAY_SOUND } from './hunt/dread.js';
 import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
@@ -124,6 +124,8 @@ import { applyUpgrades, showShopPanel } from './hunt/shop.js';
 import { formatCAD } from './economy/ledger.js';
 import { Loadout, showLoadoutPicker, ITEMS } from './gear/loadout.js';
 import { FieldMap } from './nav/fieldMap.js';
+import { PlayerPrints } from './nav/playerPrints.js';   // #445
+import { CampSite } from './survival/campsite.js';   // #446
 import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
@@ -248,7 +250,7 @@ const evidenceArchive = new EvidenceArchive(camp.saveService);
 function clockText(m) { const h = Math.floor(m / 60) % 24, mm = Math.round(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
 const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: huntTarget,
   // Level 2 (#129): a daylight trip from the parked car, back before dusk.
-  clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van', ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
+  clock: map.clock ?? null, vehicle: map.vehicle ?? (map.daylight ? 'car' : 'van'), ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
   objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before ${map.clock?.label === 'dark' ? 'dark' : 'dusk'}`,
     map.clock?.label === 'dark' ? `It lies up by day and comes out as night falls (about ${clockText(map.clock.failsMin ?? map.clock.sunsetMin)}): its signs are old until then. Drink (Q) before you are thirsty, keep your map and compass (M) handy, and your flashlight (F) for the dark.`   // #421, #432 from the clock
       : 'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
@@ -352,6 +354,27 @@ const todConfig = timeOfDay ? timeOfDayConfig(mapId === 'swamp' ? 'swamp' : 'for
 const night = map.environment?.night ? new NightLighting({ scene, camera, hemi, moon, flashlight, config: { ...map.environment.night, ...(todConfig ?? {}) } }) : null;
 // Daylight maps (#129): the light eases from afternoon through dusk to night as the trip clock runs out.
 const daylight = map.daylight && night && !todConfig ? new DaylightCycle({ night, hemi, scene, day: map.environment.night, grades: map.environment.grades }) : null;
+// #448 Overnight maps (Lake Simcoe): the same keyed grades, on their own clock axis (dusk -> moonlit night -> dawn).
+// Kept apart from `daylight` so none of the daylight trip's dusk hooks (car lamps, sun glint, torch beam) run here.
+const nightCycle = !daylight && night && !todConfig && map.environment.nightKeys && map.nightU
+  ? new DaylightCycle({ night, hemi, scene, day: map.environment.night, grades: { keys: map.environment.nightKeys } }) : null;
+function gradeNight() {
+  if (!nightCycle) return;
+  const u = map.nightU(hunt.clockMinutes);
+  nightCycle.updateU(u);
+  const stars = night.sky.children[1];
+  if (stars && map.nightStars) stars.material.opacity = (night.cfg?.starOpacity ?? 0.7) * map.nightStars(u);
+}
+gradeNight();
+// #448 &dev: ] skips the overnight clock on 30 minutes (to check the dusk, the night and the dawn without waiting).
+if (nightCycle && new URLSearchParams(location.search).has('dev')) addEventListener('keydown', (e) => {
+  if (e.code !== 'BracketRight' || (hunt.stage !== 'search' && hunt.stage !== 'extract')) return;
+  const C = hunt.clockCfg;
+  const from = hunt.elapsed;
+  hunt.elapsed = Math.min(C.seconds, hunt.elapsed + 30 / (C.endMin - C.startMin) * C.seconds);
+  igopogo?.schedule.fastForward(from, hunt.elapsed);   // #448 the Igopogo's timetable runs through the jump instead of skipping it
+  gradeNight(); survival.toast?.(`Dev: +30 min (${clockText(hunt.clockMinutes)})`);
+});
 const dayGradeWeight = daylight && map.environment.grades?.colorGrade ? installColorGrade(renderer) : null;
 // #415 At last light the flashlight's beam reads in the haze: a faint additive cone from the torch, depth-tested so it
 // ends where the light lands, fading in with the dark (look bible: light volumes; 0.10 at the source fading to 0).
@@ -382,7 +405,8 @@ const audioLures = new AudioLures({ scene, player, input, notify: (m) => photo?.
 // Fear: rises in the dark, near cryptids and on scares; light and the van calm you; high fear sways your aim.
 const fear = new Fear({
   scene, player, flashlight, camera, safeZone: HUNT.exit, safeZones: map.safeZones ?? [],
-  daylit: () => !!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0),   // #341 before dusk no torch isn't darkness
+  daylit: () => (!!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0))   // #341 before dusk no torch isn't darkness
+    || (!!nightCycle && map.nightLit?.(nightCycle.u ?? 0)),   // #448 the lake's early dusk and its dawn are light enough to see by
   gloom: () => nightFalls() ?? 1,   // #421 the dark frightens you more as the light fails
   far: map.daylight ? () => Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250 : null,   // #432 ...and the further you are from the car
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
@@ -399,6 +423,7 @@ const bars = new Hud(player, flashlight, fear);
 // Survival (#68, GDD S01/S02): energy + food (Z eats) and body temperature + wetness. Heat:
 // the campfire, safe interiors (cabin, tent) and the van. Tutorial values: impairing, never lethal.
 let fieldKit = null;   // #87 field kit, built once the camera and evidence kit exist (below)
+let campSite = null;   // #446 the campsites' log seats and fire rings (built below, with the rest)
 let fieldCamp = null;  // #104 tent, sleep and camp (built with the field kit)
 // Rain (#104): ?rain or ?rain=0.5, or the map's environment.rain. Shelter: your tent, a bivy, the
 // cabin and other safe interiors, the van.
@@ -447,6 +472,7 @@ const survival = new Survival({ player, input, lethalCold: true,   // past the t
     { x: HUNT.exit.x, z: HUNT.exit.z, r: 6, name: 'the van' },
     ...(fieldKit?.heatSources() ?? []),   // your own fire and bivy (#87)
     ...(fieldCamp?.heatSources() ?? []),  // inside your pitched tent (#104)
+    ...(campSite?.heatSources() ?? []),   // #446 a campfire you lit
   ] });
 // Minor terrain injuries (#129): sprinting over steep ground can turn an ankle (Level 2 hills).
 const terrainInjury = map.terrainInjury ? new TerrainInjury({ player, health: survival.health, slopeAt: map.slopeAt, notify: (m) => survival.toast(m), rand: stream('terrain-injury') }) : null;
@@ -469,6 +495,11 @@ const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration
   carAt: () => HUNT.exit });   // #417 near the parked car (or van) exhaustion never stops you reaching it
 exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
 survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the upset stomach runs on the trip clock
+// #446 Sit on a camp log (E): fatigue and fear ease while the clock races. Light the fire ring (E, matches): firelight
+// and warmth, dread calms within ~8 m, a few minutes of daylight to build. Built now (its light too) so nothing stalls later.
+if (map.campRings?.length) campSite = new CampSite({ scene, rings: map.campRings, player, input, exhaustion, fear, heightAt: map.heightAt,
+  minutesPerSecond: () => exhaustion.minutesPerSecond ?? 0.25, notify: (m) => survival.toast(m) });
+if (campSite) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && campSite.use()) e.stopImmediatePropagation(); }, true);
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
 exhaustion.onCoffee = () => { camp.state.gear.coffee = exhaustion.coffee; camp.save(); };
@@ -707,6 +738,7 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
     const p = player.position, near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
     if (near(HUNT.exit.x, HUNT.exit.z, 8)) return 'vehicle';
     if (fieldCamp?.insideTent || (map.safeZones ?? []).some((z) => near(z.x, z.z, z.r))) return 'shelter';
+    if (campSite?.litFireNear(p.x, p.z)) return 'fire';   // #446 a lit campfire calms you within about 8 m
     if ((fieldKit?.fires ?? []).some((f) => near(f.x, f.z, 4)) || (map.landmarks?.campsite && near(map.landmarks.campsite.x, map.landmarks.campsite.z, 4.5))) return 'fire';
     if (fear.lampLight() > 0.5) return 'light';
     return false;
@@ -715,6 +747,8 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
   vr: () => !!renderer.xr?.isPresenting,
   daylight: map.daylight ? { clock: () => hunt.clockMinutes, dusk: hunt.clockCfg.failsMin ?? hunt.clockCfg.sunsetMin ?? hunt.clockCfg.endMin,   // #341 (#421 the sunset; #432 when the light fails)
     calmUntil: hunt.clockCfg.failsMin ?? (hunt.clockCfg.sunsetMin != null ? hunt.clockCfg.sunsetMin - 80 : undefined) } : null });
+// #448 inside your tent the dark isn't frightening (fear's own rule; the tent wasn't one of its safe places)
+{ const inSafe = fear.inSafeZone.bind(fear); fear.inSafeZone = () => inSafe() || !!fieldCamp?.insideTent; }
 { const scare = fear.scare.bind(fear); fear.scare = (amount, why) => { dread.onScare(amount); return scare(amount, why); }; }
 { const record = journal.record.bind(journal);
   journal.record = (clue) => { const e = record(clue); if (e && !['deerTrack', 'foxTrack', 'owlFeather'].includes(clue.type)) dread.onClue(); return e; }; }
@@ -723,20 +757,38 @@ addEventListener('pointerdown', () => {      // browsers only start sound after 
   if (dreadAudio || new URLSearchParams(location.search).has('mute')) return;
   try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac, ac.destination, { daylight: !!map.daylight }); dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } catch { /* no audio */ }
 });
-// #432 The woods go quiet: the Gouger within HUSH.near m and unseen (not in your view, or hidden) and the crickets and
-// the birds stop; they come back once it's past HUSH.clear m or you've seen it. Real events only: its true distance.
-const hush = { on: false, since: 0, log: [] };
+// #432 #443 The woods go quiet around the Gouger: awake (not lying up by day) and unseen, the crickets, birds and
+// squirrels fade from HUSH.near m (40) to silent by HUSH.full m (20); while it stalks you, silent out to about 45 m. Quiet in about HUSH.cut s, back in about
+// HUSH.back s once it moves off or you see it. Real events only: its true distance. hush.level is the fade (0..1).
+// #444 The time for a map pin: the trip clock where there is one, else the time out.
+const tripTime = () => hunt.clockMinutes != null ? clockText(hunt.clockMinutes) : `${Math.floor(hunt.elapsed / 60)} min in`;
+// #444 The first time the Gouger comes into view (in the middle of your view, a clear line, within 60 m), a pencil pin
+// goes on the map where it stood, with the time.
+const seenPin = { at: null };
+function updateSeenPin() {
+  if (seenPin.at) return;
+  const g = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
+  if (!g?.perception?.observed) return;
+  seenPin.at = { x: g.agent.x, z: g.agent.z, t: hunt.elapsed };
+  fieldMap.pin({ kind: 'seen', x: g.agent.x, z: g.agent.z, label: `SEEN ${tripTime()}` });
+}
+const hush = { on: false, level: 0, target: 0, since: 0, log: [] };
 function updateHush(dt) {
   const g = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
   hush.since += dt;
   if (!g) return;
   const d = Math.hypot(g.agent.x - player.position.x, g.agent.z - player.position.z), seen = !!g.perception?.observed;
-  const on = !seen && d < (hush.on ? HUSH.clear : HUSH.near);
+  hush.target = seen || g.lyingUp ? 0 : hushFor(d, g.state === 'stalk');
+  const tc = hush.target > hush.level ? HUSH.cut / 3 : HUSH.back / 3;
+  hush.level += (hush.target - hush.level) * (1 - Math.exp(-dt / tc));
+  if (hush.level < 0.005 && hush.target === 0) hush.level = 0;
+  const on = hush.level > (hush.on ? 0.3 : 0.5);
   if (on !== hush.on) {
     hush.on = on; hush.since = 0; hush.log.push({ on, d: +d.toFixed(1), t: +hunt.elapsed.toFixed(1) }); if (hush.log.length > 20) hush.log.shift();
-    if (on && (dreadAudio?.crickets > 0.02 || (hunt.clockMinutes ?? 0) < DAY_SOUND.birdsFade[1])) captions.say('the crickets and birds have gone quiet', null, 3);
+    if (on && (dreadAudio?.crickets > 0.02 || (hunt.clockMinutes ?? 0) < DAY_SOUND.birdsFade[1])) captions.say('the woods have gone quiet', null, 3);
   }
-  dreadAudio?.setHush?.(on);
+  dreadAudio?.setHush?.(hush.level);
+  woodsSound.quiet = hush.level;   // the squirrels' chatter and the birds' calls as they flush
 }
 dread.audio = () => dreadAudio;   // checks: the breathing/heartbeat the player hears matches the label (#131)
 
@@ -850,7 +902,7 @@ if (ladders) fieldMap.knownAt = () => { const l = ladders.onDeck(); return l ? {
     // warning display is the top pose. The grade and the reasons go on the record (the album shows them).
     if (go && shot.evidence?.quality) {
       const q = shot.evidence.quality, g = gougerPhotoGrade({ distance: shot.distance, sprinting: !!gougerHit?.shaky, exhausted: !!(exhaustion?.spent || player.exhausted), stage: go.ladder?.stage ?? 0 });
-      q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;
+      q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;      fieldMap.pin({ kind: 'photo', x: player.position.x, z: player.position.z, label: `PHOTO ${tripTime()}` });   // #444 where you took it
     }
     if (go?.slopeHere) { const s = go.slopeHere(), speed = go.agent.currentSpeed ?? 0; if (s.slope > 0.15 && speed > 0.3) evidence.addGait(go, { slope: s.slope, speed }); }
     return shot;
@@ -938,7 +990,11 @@ survival.hydration.onTablet = () => { camp.state.gear.purTablets = Math.max(0, (
 loadout.extraPack = () => (survival.hydration.hasCanteen ? { canteen: 1, canteenWater: survival.hydration.canteen.litres } : {});
 photo.onLoweredClick = () => loadout.use();
 // The night's clock for 'sleep until dawn' (#137).
-fieldCamp.getClock = () => ({ dawned: hunt.dawned, elapsed: hunt.elapsed, dawnSeconds: HUNT.dawnSeconds });
+fieldCamp.getClock = () => ({ dawned: hunt.dawned, elapsed: hunt.elapsed, dawnSeconds: hunt.clockCfg.seconds,   // #448 the map's own night (Lake Simcoe: 7:30 PM -> 6 AM)
+  clock: clockText(hunt.clockMinutes), dawnAt: clockText(hunt.clockCfg.endMin) });
+if (map.nightSleepSpeed) fieldCamp.nightSpeed = map.nightSleepSpeed;
+// #448 you switch the torch off as you lie down (left on, a night's sleep ran the battery flat)
+{ const sleep = fieldCamp.sleep.bind(fieldCamp); fieldCamp.sleep = (...a) => { const ok = sleep(...a); if (ok && flashlight.on) { flashlight.on = false; flashlight.setLit(false); } return ok; }; }   // #448 the long lake night passes faster asleep (still stepped: the Igopogo keeps its schedule)
 // Level 3 (the first overnight trip, GDD 1.5 L03): it introduces sleep and campcraft, so the tent and
 // fire kit come with the trip and sit in your first slots, and sleep lasts until dawn or a cue.
 if (map.level === 3) {
@@ -1083,8 +1139,8 @@ function refreshMoney() {
 }
 // Prep panel (#98): plan numbers and capabilities, and the one COMMIT button that pays for the trip.
 expedition = new Expedition({ camp, loadout, target: huntTarget,
-  tripCents: MAP_CHOICES.find((m) => m.id === mapId)?.tripCents ?? EXPEDITION.tripCents,   // per-level operating cost (L02 $75)
-  mapName: MAP_CHOICES.find((m) => m.id === mapId)?.name ?? 'Test range',
+  tripCents: map.tripCents ?? MAP_CHOICES.find((m) => m.id === mapId)?.tripCents ?? EXPEDITION.tripCents,   // #447 a map can carry its own (L03 $150), else per level (L02 $75)
+  mapName: map.mapName ?? MAP_CHOICES.find((m) => m.id === mapId)?.name ?? 'Test range',
   capabilities: () => {
     const g = camp.state.gear, carried = [...loadout.slots, ...loadout.pack];
     return [
@@ -1154,6 +1210,7 @@ water?.applyToScene();
 // straight to the headset (no desktop pixel pass, night-vision post or water mirror pass).
 // #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
 // every instance on the map; ?nocull turns it off for comparison.
+const playerPrints = map.groundTypeAt && map.heightAt ? new PlayerPrints(scene, { heightAt: map.heightAt, groundAt: map.groundTypeAt, grid: map.terrainGrid, skip: map.noPrintsAt }) : null;   // #445
 const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE, renderer: new URLSearchParams(location.search).has('nolod') ? null : renderer }) : null;
 // #433 The ground and granite faces are each one huge mesh drawn whole every frame (half a million triangles, most
 // behind the camera); split into tiles, only the tiles in view are drawn. Looks identical. ?notile for comparison.
@@ -1236,6 +1293,7 @@ function setInGame(on) {
   overlay.classList.toggle('hidden', on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
+  if (on) rewarmShaders();   // #440
   syncPauseScreen();
 }
 document.addEventListener('pointerlockchange', () => {
@@ -1289,7 +1347,7 @@ keyRemap.paused = () => !!settingsPanel?.waiting;
 
 const hud = document.getElementById('hud');
 // #406 Looking at the water within reach: what E and crouch + hold Q do there.
-const waterPromptEl = map.waterAt && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'drink-prompt' }) : null;
+const waterPromptEl = (map.waterAt || map.campRings) && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'drink-prompt' }) : null;
 if (waterPromptEl) {
   Object.assign(waterPromptEl.style, { position: 'fixed', left: '50%', top: '58%', transform: 'translateX(-50%)', font: '13px system-ui, sans-serif',
     color: '#e8f2ff', background: 'rgba(10,20,30,0.6)', padding: '6px 10px', borderRadius: '4px', lineHeight: '1.5', textAlign: 'center',
@@ -1337,7 +1395,7 @@ function waterPromptText() {
 function updateWaterPrompt() {
   if (fishBarEl) { fishBarEl.style.display = fishing.active ? '' : 'none'; fishBarEl.firstChild.style.width = `${Math.round(fishing.progress * 100)}%`; }
   if (!waterPromptEl) return;
-  const t = waterPromptText();
+  const t = [input.locked ? campSite?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #446 the camp's E too
   if (waterPromptEl.dataset.t !== t) { waterPromptEl.dataset.t = t; waterPromptEl.innerText = t; waterPromptEl.style.display = t ? '' : 'none'; }
 }
 const fillCanteen = (src) => { const r = survival.hydration.fill(src); survival.toast(r.text); };
@@ -1358,10 +1416,10 @@ if (fishing) addEventListener('keyup', (e) => {
 const ended = () => huntFailure.isCaught || hunt.stage === 'ended';
 // Sleep (#104) fast-forwards: every world system runs several steps per step while you're asleep.
 function simulate(dt) {
-  const n = fieldCamp?.sleeping ? fieldCamp.timeScale : exhaustion.timeScale;   // #396 sitting to rest fast-forwards too
+  const n = fieldCamp?.sleeping ? fieldCamp.timeScale : Math.max(exhaustion.timeScale, campSite?.timeScale ?? 1);   // #396 sitting to rest fast-forwards too; #446 so does building a fire
   for (let i = 0; i < n; i++) {
     simulateOnce(dt, i > 0);
-    if (!fieldCamp?.sleeping && !exhaustion.sitting) break;     // woke up / stood up: back to normal time at once
+    if (!fieldCamp?.sleeping && !exhaustion.sitting && !campSite?.building) break;     // woke up / stood up: back to normal time at once
   }
 }
 let gymHarness = null;   // gyms G02–G04 (#108), built once the game object exists (below)
@@ -1374,9 +1432,19 @@ function simulateOnce(dt, extra = false) {
   { const e = dread.effects; player.breathNoise = { level: e.breathNoise, radius: e.breathRadius }; survival.dreadPenalty = e.recoveryPenalty; }
   if (playerGrid) { playerGrid.sync(); player.colliders = playerGrid.near(player.position.x, player.position.z, 5, nearColliders); }   // #350
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
+  if (playerPrints) {   // #445 your own faint boot prints on soft ground, to retrace your way back
+    const p = player.position, w = map.waterAt?.(p.x, p.z);
+    playerPrints.update(dt, p, { grounded: !player.airborne && !(w && w.depth > 0.25), crouching: player.crouching });
+  }
   scramble?.update();
   ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
   ladders?.update();                         // #431 the ladder prompt
+  // #436 places the map stops you on foot (the farm gate across the road behind the car): its line, once each time you come up
+  for (const st of map.stops ?? []) {
+    const d = Math.hypot(player.position.x - st.x, player.position.z - st.z);
+    if (d < st.r && !st.said) { st.said = true; survival.toast(st.msg); }
+    else if (d > st.r + 4) st.said = false;
+  }
   loadout.hands?.climbing(!!(scramble?.active || mantle?.active || ledge?.active || ladders?.active));   // #355 a climb needs both hands: stow them
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   if (lake?.aquatic.inDeep && loadout.hands && !loadout.hands.empty) loadout.hands.stowAll('swim');   // #380 you swim with both hands
@@ -1385,6 +1453,7 @@ function simulateOnce(dt, extra = false) {
   updateCameraWet(dt);   // #358
   updateInterference(dt);
   survival.update(dt);
+  campSite?.update(dt);    // #446 before the rest: a log seat keeps you sitting
   exhaustion.update(dt);   // #396
   gougerHit?.update(dt);   // #434
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
@@ -1394,6 +1463,7 @@ function simulateOnce(dt, extra = false) {
   if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes), map.sunPath?.(hunt.clockMinutes));   // #415 the evening graded on the clock
   else if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
   else daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
+  gradeNight();   // #448 Lake Simcoe's night, graded on its clock
   if (torchBeam) {   // #415 the beam shows from about 7:30 PM, fully once it's dark
     const dark = Math.min(1, Math.max(0, ((daylight.u ?? daylight.progress) - 0.95) / 0.45));
     // the torch itself gets the night maps' boost as the dark comes (a daylight start leaves it at 1x: a weak pool at night)
@@ -1509,6 +1579,7 @@ function present(dt) {
   journalUI.update(dt);
   dread.render();
   updateHush(dt);   // #432
+  updateSeenPin();   // #444
   if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level);
     const wn = map.waterNear?.(player.position.x, player.position.z); if (wn) dreadAudio.setWater?.(wn.creek <= wn.lake ? wn.creek : wn.lake, { lake: wn.lake < wn.creek }); } }   // #414 the creek near water
   aiDebug.update(camera);
@@ -1567,6 +1638,17 @@ if (new URLSearchParams(location.search).has('profile')) { profiler.start(); pro
 // #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).
 const shaderWarm = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nowarm')
   ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera))) : null;
+// #440 ...and once more the first time you step into the field. Shaders are keyed by the lights in the scene too, and
+// by the time you play the light set has changed (the viewmodel's fill lights, the gym's and the hunt's own setup), so
+// some of the load-time programs were for a scene that never draws: on the car -> lower campsite walk the boulders'
+// moss caps and the creek stones compiled their shadow shaders mid-walk. This one frame, as the briefing closes,
+// builds them in the play-time state instead.
+let shaderRewarm = null;
+function rewarmShaders() {
+  if (shaderRewarm || !shaderWarm) return;
+  shaderRewarm = warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera)));
+  if (window.__game) window.__game.shaderRewarm = shaderRewarm;
+}
 let lastFrameAt = null;
 renderer.setAnimationLoop((time, xrFrame) => {
   const frameStart = performance.now();
@@ -1583,7 +1665,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

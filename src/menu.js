@@ -28,8 +28,11 @@ export const MENU_ITEMS = {
     { id: 'gym-save', href: 'gyms/save.html', label: 'Save gym', sub: 'the career save file and its kept copy; crash-test the tunnel' },
     // #336 Level 2 greybox, and its slope gym (pending: shown greyed until gyms/oro-medonte.html is in the build)
     { id: 'gym-level2', href: 'index.html?map=oromedonte&dev', label: 'Level 2 · Oro-Medonte (greybox)', sub: 'the evening hill loop from the parked car, 5:30 PM into dark: find signs of the Sidehill Gouger, back by dark' },
+    { id: 'gym-level3', href: 'index.html?map=simcoe&dev', label: 'Level 3 · Lake Simcoe (greybox)', sub: 'the overnight shore from the roadside pull-off: camp, wait on the Point, photograph the Igopogo' },   // #447
     { id: 'gym-oro-slope', href: 'gyms/oro-medonte.html', label: 'Oro-Medonte slope gym', sub: 'the Level 2 slopes on their own: steep ground, footing and sprains', pending: true },
+    { id: 'gym-igopogo', href: 'gyms/igopogo.html', label: 'Igopogo gym (Level 3)', sub: 'Lake Simcoe at night from the Point: its surfacing cycle, shore noise and the photo, with live tuning and a trace log' },
     { id: 'lookdev-oro-kit', href: 'lookdev.html?subject=oro-kit&cam=oro', label: 'Oro-Medonte rock kit (look-dev)', sub: 'the Saguenay boulders, stone slabs, roots, moss, ferns and birch side by side · keys 8/9: the boulder with roots, the stone stairway · C colliders' },
+    { id: 'gym-oro-wildlife', href: 'gyms/oro-wildlife.html', label: 'Oro-Medonte wildlife turntable', sub: 'squirrel, chipmunk, songbirds, deer and heron at game size: day or dusk light, their clips' },   // #439
     { id: 'gym-outdoor', href: './?outdoor', label: 'Outdoor prototype', sub: 'the older Pine Hollow night hunt (Bigfoot) and its shop' },
   ],
 };

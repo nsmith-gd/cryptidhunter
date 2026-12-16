@@ -71,6 +71,7 @@ export class Exhaustion {
     this.coffee = coffee;
     this.spent = false;
     this.restHeld = false;      // N is down (set by the key listener or a test)
+    this.onSeat = false;        // #446 sat on a camp log (campsite.js sets it): sitting until you get up
     this.heldFor = 0;
     this.sitting = false;
     this.restedFrom = null;     // fatigue when you sat down (for the toast)
@@ -143,6 +144,8 @@ export class Exhaustion {
     // Rest: hold N standing still, out of the water.
     const still = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) < 0.4 && !p?.airborne;
     const canSit = still && !this.inWater() && !f.asleep;
+    // #446 seated on a camp log (campsite.js): you sit until you get up, however rested; the clock races all the same
+    if (this.onSeat && !this.sitting) { this.sitting = true; this.restedFrom = f.value; this.restClock = 0; }
     if (this.restHeld && !this.sitting && !this.needRelease) {
       this.heldFor += dt / this.timeScale;
       if (!canSit) { if (!this.toldWhy) { this.toldWhy = true; this.notify(this.inWater() ? 'You can\'t sit down in the water' : 'Stop walking to sit and rest'); } }
@@ -152,9 +155,9 @@ export class Exhaustion {
       }
     }
     if (!this.restHeld) { this.heldFor = 0; this.toldWhy = false; this.needRelease = false; }
-    if (this.sitting && (!this.restHeld || this.inWater() || f.value <= R.floor)) { if (f.value <= R.floor) this.needRelease = true; this.standUp(f.value <= R.floor ? 'rested as far as a sit can take you' : null); }
+    if (this.sitting && !this.onSeat && (!this.restHeld || this.inWater() || f.value <= R.floor)) { if (f.value <= R.floor) this.needRelease = true; this.standUp(f.value <= R.floor ? 'rested as far as a sit can take you' : null); }
     if (this.sitting) this.restClock += dt;
-    f.resting = this.sitting ? this.restRate : 0;
+    f.resting = !this.sitting ? 0 : f.value > R.floor ? this.restRate : 1e-6;   // #446 at the floor a sit holds you there (never lower)
 
     // Coffee holds fatigue still, then a smaller crash comes back.
     if (this.caffeine > 0) {

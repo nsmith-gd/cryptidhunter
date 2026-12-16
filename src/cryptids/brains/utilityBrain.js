@@ -87,7 +87,7 @@ export function utilityBrain(c) {
       const dx = c.agent.x - pl.position.x, dz = c.agent.z - pl.position.z, n = Math.hypot(dx, dz) || 1;
       closing = ((pl.velocity?.x ?? 0) * dx + (pl.velocity?.z ?? 0) * dz) / n;
     }
-    return { distance: d, hear: pc().hearLevel ?? 0, sees: !!pc().seen, observed: !!pc().observed, closing, crouching: !!pl?.crouching,
+    return { distance: d, hear: pc().hearLevel ?? 0, sees: !!pc().seen, observed: !!pc().observed, closing, crouching: !!pl?.crouching, still: !!pc().still, stillDrain: c.profile.stillness?.threatDrain,
       onEscape: !!pl?.position && !!c.slopeHere && onEscapeLine(c.agent, pl.position, c.slopeHere()) };
   };
   const LADDER_ACTION = [null, 'alert', 'display', 'attack'];
@@ -215,6 +215,7 @@ export function utilityBrain(c) {
           const side = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
           c.agent.heading = Math.atan2(-dx, -dz) + side * Math.PI * 0.6; c.agent.currentSpeed = 0;
           if (hit) { const up = c.slopeHere?.(c.p.x, c.p.z) ?? { ux: 0, uz: 0, slope: 0 }; c.hits = (c.hits ?? 0) + 1;
+            ladder.startCooldown(c.profile.postHitCooldownSec ?? 0);   // #442 one hit, then it backs off
             c.emit('gouger-hit', { distance: d, x: c.agent.x, z: c.agent.z, fromX: dx / d, fromZ: dz / d, downX: -up.ux, downZ: -up.uz, slope: up.slope }); }
           else c.emit('gouger-miss', { distance: d, x: c.agent.x, z: c.agent.z });
           c.enterFlee(c.p, hit ? 'hit you: bolts downslope' : 'charge missed: bolts');
@@ -284,7 +285,7 @@ export function utilityBrain(c) {
         const ctx = c.context?.() ?? {}, pull = stalkPull(c, ctx);
         return 0.3 + 0.3 * pull + T.curiosity * 0.2 + (c.state === 'stalk' ? 0.1 : 0);
       },
-      start: () => { c.releaseLure(); c.setState('stalk', 'shadowing you'); c.stalkReplan = 0; c.watchedFor = 0; },
+      start: () => { c.releaseLure(); c.setState('stalk', 'shadowing you'); c.stalkReplan = 0; c.watchedFor = 0; c.stalkSide = null; },
       tick: () => {
         const S = c.profile.stalk, ctx = c.context?.() ?? {}, pull = stalkPull(c, ctx);
         const want = S.far + (S.near - S.far) * pull;
@@ -304,7 +305,11 @@ export function utilityBrain(c) {
         if (c.stalkReplan <= 0 || !c.agent.hasPath) {
           c.stalkReplan = 1.5;
           // A spot `want` metres from you on its own side, held to its contour height.
-          const dx = c.agent.x - c.p.x, dz = c.agent.z - c.p.z, d = Math.hypot(dx, dz) || 1;
+          // #443 off one shoulder, not straight behind: its own side pulled toward your flank (one side per stalk), so
+          // what it snaps and rustles comes from beside you; out there it's also out of your view as you walk.
+          let dx = c.agent.x - c.p.x, dz = c.agent.z - c.p.z, d = Math.hypot(dx, dz) || 1;
+          const yaw = c.perception?.player?.yaw;
+          if (yaw != null) { c.stalkSide ??= c.rand() < 0.5 ? -1 : 1; dx = dx / d + Math.cos(yaw) * c.stalkSide * 1.4; dz = dz / d - Math.sin(yaw) * c.stalkSide * 1.4; d = Math.hypot(dx, dz) || 1; }
           const t = c.contourPoint ? c.contourPoint(0.01, 1, { x: c.p.x + (dx / d) * want, z: c.p.z + (dz / d) * want }) : { x: c.p.x + (dx / d) * want, z: c.p.z + (dz / d) * want };
           const sp = c.agent.grid.sample(t.x, t.z, 4);
           if (sp) c.agent.setDestination(sp.x, sp.z);
@@ -341,6 +346,7 @@ export function utilityBrain(c) {
     tick() {
       since += c.dt;
       if (ladder) {   // #434 not while it's running off (or charging: the meter holds)
+        ladder.cool(c.dt);   // #442 the post-hit cooldown runs down whatever it's doing
         if (c.state === 'flee' || c.leavingAtDawn) { if (ladder.stage) ladder.reset(0); else ladder.threat = Math.max(0, ladder.threat - c.dt * 0.2); }
         else ladder.update(c.dt, ladderInputs());
       }

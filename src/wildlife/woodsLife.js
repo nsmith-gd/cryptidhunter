@@ -1,6 +1,7 @@
 import { clipBank, playClip } from './woodsClips.js';   // #414
 import { rustle, litterThud } from './rustle.js';   // #419
 import * as THREE from 'three';
+import { deerModel, DEER_LEG, DEER_POSE } from '../art/oroWildlife.js';   // #439
 
 // #410 The woods are alive (greybox): on top of #404's small wildlife (squirrels that scamper up a trunk, birds that
 // flush to a branch) it adds a flutter of wings when birds flush and a skitter when a squirrel bolts, a density knob,
@@ -32,24 +33,8 @@ export const UNSTICK = { radius: 1.2, slack: 1.4, after: [0.5, 2], back: 0.6, ba
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const DEER_READ = 'Deer: prints even on both sides, not your quarry.';
 
-/** A greybox deer: capsule body and neck, a box head, four thin legs, a white tail flag. Faces +z, feet at y 0. */
-export function deerModel() {
-  const g = new THREE.Group(); g.name = 'wild-deer';
-  const brown = new THREE.MeshLambertMaterial({ color: 0x8a6440 }), pale = new THREE.MeshLambertMaterial({ color: 0xe8e0d0 }), dark = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.9, 4, 8), brown); body.rotation.x = Math.PI / 2; body.position.y = 1.0; g.add(body);
-  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 3, 6), brown); neck.position.set(0, 1.35, 0.55); neck.rotation.x = -0.6; neck.name = 'neck'; g.add(neck);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.36), brown); head.position.set(0, 1.62, 0.78); head.name = 'head'; g.add(head);
-  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.08), brown); ear.position.set(s * 0.1, 1.76, 0.7); ear.rotation.z = s * 0.5; head.attach(ear); }
-  const legs = [];
-  for (const [x, z] of [[-0.15, 0.45], [0.15, 0.45], [-0.15, -0.45], [0.15, -0.45]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.8, 5), dark); leg.geometry.translate(0, -0.4, 0);
-    leg.position.set(x, 0.82, z); g.add(leg); legs.push(leg);
-  }
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.06), pale); tail.position.set(0, 1.1, -0.72); tail.name = 'tail'; g.add(tail);
-  g.userData.legs = legs;
-  for (const m of g.children) m.castShadow = true;
-  return g;
-}
+/** #439 The deer's model lives with the other Oro wildlife models now (oroWildlife.js). */
+export { deerModel };
 
 /** How far a deer hears you this frame (m). Pure. */
 export function hearRange(player) {
@@ -219,18 +204,26 @@ export class Deer {
     this.sync(dt);
   }
 
-  sync() {
-    const o = this.o, legs = o.userData.legs, s = this.state;
+  sync(dt = 0) {
+    const o = this.o, s = this.state;
     o.position.copy(this.pos);
     if (s === 'bound') o.position.y += Math.abs(Math.sin(this.t * 9)) * 0.45;   // springing bounds
     o.rotation.set(s === 'bound' ? Math.sin(this.t * 9) * 0.15 : 0, this.yaw, 0, 'YXZ');
-    const head = o.getObjectByName('head'), neck = o.getObjectByName('neck'), tail = o.getObjectByName('tail');
-    const down = s === 'graze' && this.t % 5 < 3.5;   // head down to crop, up to look round
-    neck.rotation.x = down ? 0.7 : -0.6; neck.position.y = down ? 1.15 : 1.35;
-    head.position.set(0, down ? 0.75 : 1.62, down ? 0.95 : 0.78);
-    tail.rotation.x = s === 'bound' || s === 'alert' ? -1.2 : 0;   // the white flag goes up
-    const swing = s === 'bound' ? 0.9 : s === 'walk' ? 0.35 : 0, f = s === 'bound' ? 9 : 4.5;
-    legs.forEach((l, i) => { l.rotation.x = swing * Math.sin(this.t * f + (i % 2 ? Math.PI : 0) + (i > 1 ? (s === 'bound' ? 0 : Math.PI / 2) : 0)); });
+    // #439 the neck tips down from the withers to crop (head down 3.5 s in 5, up to look round), eases between poses
+    const neck = o.getObjectByName('neckPivot'), head = o.getObjectByName('head'), tail = o.getObjectByName('tail');
+    const want = s === 'graze' && this.t % 5 < 3.5 ? DEER_POSE.graze : s === 'alert' ? DEER_POSE.alert : s === 'bound' ? DEER_POSE.bound : DEER_POSE.up;
+    neck.rotation.x += (want - neck.rotation.x) * (dt > 0 ? Math.min(1, dt * 3) : 1);
+    head.rotation.x = neck.rotation.x * DEER_POSE.headFollow;   // the face stays nose-down while grazing, level when up
+    tail.rotation.x = s === 'bound' || s === 'alert' ? 2.3 : 0.1;   // the white flag goes up
+    // legs: two joints; walking, diagonal pairs; bounding, the fore pair and the hind pair together, folded in the air
+    const bound = s === 'bound', swing = bound ? 0.75 : s === 'walk' || s === 'backoff' ? 0.35 : 0, f = bound ? 9 : 4.5;
+    o.userData.legs.forEach((hp, i) => {
+      const front = hp.userData.end === 'front', L = DEER_LEG[hp.userData.end];
+      const ph = this.t * f + (bound ? (front ? 0 : Math.PI) : (i % 2 ? Math.PI : 0) + (front ? 0 : Math.PI / 2));
+      const lift = swing ? Math.max(0, -Math.cos(ph)) : 0;   // swinging forward: the knee / hock folds
+      hp.rotation.x = L.rest[0] + swing * Math.sin(ph);
+      hp.userData.lower.rotation.x = L.rest[1] + (front ? 1 : -1) * lift * (bound ? 1.1 : 0.6);
+    });
   }
 }
 
@@ -239,11 +232,16 @@ export class Deer {
  * deerHomes [{ x, z }]; ctx { heightAt, walkable, clues, rand, captions, sound(kind, at) }.
  */
 /** #421 A grouse-sized flurry for the dusk startle: a brown body, two wings (greybox). */
+// #446 One material and three geometries for every flurry, and a small pool of them built with the level (hidden): the
+// first startle used to make a new material mid-walk, a shader compile (a hitch) right as it burst out.
+let burstParts = null;
 function burstModel() {
-  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x6a5238 });
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.34), m));
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.2), m); w.geometry.translate(s * 0.17, 0, 0); w.position.x = s * 0.08; g.add(w); }
-  g.name = 'dusk-burst';
+  burstParts ??= { m: new THREE.MeshLambertMaterial({ color: 0x6a5238 }), body: new THREE.BoxGeometry(0.2, 0.18, 0.34),
+    wings: [-1, 1].map((s) => new THREE.BoxGeometry(0.34, 0.03, 0.2).translate(s * 0.17, 0, 0)) };
+  const { m, body, wings } = burstParts, g = new THREE.Group();
+  g.add(new THREE.Mesh(body, m));
+  wings.forEach((geo, i) => { const w = new THREE.Mesh(geo, m); w.position.x = (i ? 1 : -1) * 0.08; g.add(w); });
+  g.name = 'dusk-burst'; g.visible = false;
   return g;
 }
 
@@ -257,6 +255,7 @@ export class WoodsLife {
     for (const d of this.deer) d.prewalk();
     this.night = 0; this.burstIn = WOODS.dusk.every[0]; this.bursts = [];
     this.scene = scene;
+    this.burstPool = [0, 1, 2].map(() => { const o = burstModel(); scene.add(o); return o; });   // #446 in the scene (hidden) from the start
     this.setDensity(WOODS.density);
   }
 
@@ -307,7 +306,7 @@ export class WoodsLife {
     for (const b of this.bursts) {   // the flurry: up and away, wings going, gone in about a second
       b.t += dt; b.o.position.addScaledVector(b.v, dt); b.v.y -= 2 * dt;
       b.o.children.forEach((w, i) => { if (i) w.rotation.z = (i === 1 ? 1 : -1) * Math.sin(b.t * 60) * 0.9; });
-      if (b.t > 1.4) { this.scene.remove(b.o); b.done = true; }
+      if (b.t > 1.4) { b.o.visible = false; b.done = true; }   // #446 back to the pool
     }
     this.bursts = this.bursts.filter((b) => !b.done);
     if (this.night <= 0.05 || !player) return;
@@ -323,10 +322,12 @@ export class WoodsLife {
     for (let i = 0; i < 8; i++) {
       const a = r() * Math.PI * 2, d = n0 + r() * (n1 - n0), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (this.ctx.walkable && !this.ctx.walkable(x, z)) continue;
-      const y = this.ctx.heightAt(x, z) + 0.3, o = burstModel(); o.position.set(x, y, z);
+      const o = this.burstPool.find((q) => !q.visible);
+      if (!o) return false;
+      const y = this.ctx.heightAt(x, z) + 0.3; o.position.set(x, y, z); o.visible = true;
       const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), v = out.multiplyScalar(6).add(new THREE.Vector3(0, 4.5, 0));
       o.rotation.y = Math.atan2(v.x, v.z);
-      this.scene.add(o); this.bursts.push({ o, v, t: 0 });
+      this.bursts.push({ o, v, t: 0 });
       this.event('burst', { x, z });
       this.ctx.startle?.(WOODS.dusk.scare, { x, z });
       return true;
@@ -344,15 +345,19 @@ export function makeWoodsSound() {
   let c = null;
   const ensure = () => { if (c) return c; const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; try { c = AC ? new AC() : null; } catch { c = null; } if (c) clipBank(c); return c; };
   if (typeof addEventListener === 'function') { const u = () => ensure()?.resume?.(); addEventListener('pointerdown', u); addEventListener('keydown', u); }
-  return (kind, at, player) => {
+  const sound = (kind, at, player) => {
     const ctx = ensure(); if (!ctx || !player) return;
-    try { woodsSoundInto(ctx, ctx.destination, kind, at, player); } catch { /* no audio */ }
+    try { woodsSoundInto(ctx, ctx.destination, kind, at, player, { quiet: sound.quiet }); } catch { /* no audio */ }
   };
+  sound.quiet = 0;   // #443 0..1 how hushed the woods are around the Gouger (main.js)
+  return sound;
 }
 
 /** One critter sound into dest (also used offline to record the listening page). Returns what it played. */
-export function woodsSoundInto(ctx, dest, kind, at, player, { random = Math.random, bank = clipBank(ctx), t0 = ctx.currentTime + 0.02 } = {}) {
-  const dx = at.x - player.position.x, dz = at.z - player.position.z, d = Math.hypot(dx, dz), gain = Math.max(0.05, 1 - d / 50) * 0.7;
+export function woodsSoundInto(ctx, dest, kind, at, player, { random = Math.random, bank = clipBank(ctx), t0 = ctx.currentTime + 0.02, quiet = 0 } = {}) {
+  // #443 quiet (0..1): near the Gouger the birds and squirrels hold their calls and slip off softly
+  const q = Math.max(0, Math.min(1, quiet)), hushed = kind === 'flush' || kind === 'bolt' ? 1 - 0.6 * q : 1;
+  const dx = at.x - player.position.x, dz = at.z - player.position.z, d = Math.hypot(dx, dz), gain = Math.max(0.05, 1 - d / 50) * 0.7 * hushed;
   const out = ctx.createGain(); out.gain.value = gain;
   const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 7000 * Math.max(0.2, 1 - d / 50);
   dull.connect(out);
@@ -371,11 +376,11 @@ export function woodsSoundInto(ctx, dest, kind, at, player, { random = Math.rand
     const w = play('wings', t0, { vol: 0.8, rate: 0.95 + R() * 0.15 }), l = play('rustle', t0, { vol: 0.45, dur: 0.6 + R() * 0.4 });
     if (!l) rustle(ctx, dull, t0, { dur: 0.5 + R() * 0.3, bright: 0.5, crackle: 0.6, vol: 0.35 });
     if (!w) for (let i = 0, t = t0 + 0.05; i < 4 + Math.floor(R() * 3); i++, t += 0.07 + R() * 0.05) litterThud(ctx, dull, t, { vol: 0.08, weight: 0 });
-    if (R() < WOODS_CALLS.flushCall) play('alarm', t0 + 0.5 + R() * 0.6, { vol: 0.5 });   // a short call as it goes
+    if (R() < WOODS_CALLS.flushCall * (1 - q)) play('alarm', t0 + 0.5 + R() * 0.6, { vol: 0.5 });   // a short call as it goes
   } else if (kind === 'bolt') {
     if (!play('skitter', t0, { vol: 1.2, rate: 1.05 + R() * 0.2, dur: 0.9 + R() * 0.6 }))
       for (let i = 0, t = t0; i < 3 + Math.floor(R() * 3); i++, t += 0.12 + R() * 0.16) rustle(ctx, dull, t, { dur: 0.12 + R() * 0.12, bright: 0.55, crackle: 0.9, vol: 0.28 + R() * 0.12 });
-    if (R() < WOODS_CALLS.boltChatter) play('squirrel', t0 + 1.4 + R() * 1.2, { vol: 0.8, dur: 1.5 + R() * 1.5 });   // scolding from up the tree
+    if (R() < WOODS_CALLS.boltChatter * (1 - q)) play('squirrel', t0 + 1.4 + R() * 1.2, { vol: 0.8, dur: 1.5 + R() * 1.5 });   // scolding from up the tree
   } else {
     play('skitter', t0, { vol: 0.9, rate: 0.7, dur: 1.4 });
     for (let i = 0, t = t0; i < 4; i++, t += 0.3 + R() * 0.08) litterThud(ctx, dull, t, { vol: played.length ? 0.3 : 0.5, weight: 0.8 });

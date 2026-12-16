@@ -1,0 +1,96 @@
+{
+ "reads": [
+  {
+   "type": "scat",
+   "hint": "This afternoon: droppings. Trampled round in a small circle: it stood here grazing. It went off roughly north-east."
+  },
+  {
+   "type": "hair",
+   "hint": "Heading NW from your last sign. This afternoon: pale hair. An even, easy stride: it was walking. It went off roughly east."
+  },
+  {
+   "type": "footprint",
+   "hint": "Heading W from your last sign, uphill side short. This afternoon: lopsided pair, short side uphill, so it's walking the contour heading east. An even, easy stride: it was walking. It went off roughly south-east, the way your last signs point."
+  },
+  {
+   "type": "footprint",
+   "hint": "Heading NW from your last sign, uphill side short. This afternoon: lopsided pair, short side uphill, so it's walking the contour heading south-east. An even, easy stride: it was walking. It went off roughly south."
+  }
+ ],
+ "seen": {
+  "seenPin": {
+   "x": 28.582547980503133,
+   "z": 47.941545769834605,
+   "t": 8.266666666666657
+  },
+  "pins": [
+   {
+    "kind": "seen",
+    "x": 28.582547980503133,
+    "z": 47.941545769834605,
+    "label": "SEEN 5:32 PM"
+   }
+  ]
+ },
+ "shot": {
+  "subject": "Sidehill Gouger",
+  "Q": 72,
+  "d": 15.4,
+  "notes": [
+   "- far: ~15 m (closer scores higher)"
+  ]
+ },
+ "pins": [
+  {
+   "kind": "seen",
+   "x": 28.582547980503133,
+   "z": 47.941545769834605,
+   "label": "SEEN 5:32 PM"
+  },
+  {
+   "kind": "photo",
+   "x": 38.56936731817329,
+   "z": 59.740710190924446,
+   "label": "PHOTO 5:32 PM"
+  }
+ ],
+ "marks": [
+  {
+   "n": 1,
+   "x": -71.7,
+   "z": 114.5,
+   "label": "Droppings",
+   "from": null
+  },
+  {
+   "n": 2,
+   "x": -104.6,
+   "z": 95.2,
+   "label": "Hair tuft",
+   "from": {
+    "x": -71.67153630803226,
+    "z": 114.48629410253292
+   }
+  },
+  {
+   "n": 3,
+   "x": -126.8,
+   "z": 87,
+   "label": "Footprint",
+   "from": {
+    "x": -104.55293690351293,
+    "z": 95.17479190382706
+   }
+  },
+  {
+   "n": 4,
+   "x": -176.2,
+   "z": 63.5,
+   "label": "Footprint",
+   "from": {
+    "x": -126.81290531201982,
+    "z": 87.00276108926626
+   }
+  }
+ ]
+}

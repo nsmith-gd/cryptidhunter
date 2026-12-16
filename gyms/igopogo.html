@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cryptid Hunter · Igopogo gym</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: monospace; }
+    canvas { display: block; image-rendering: pixelated; }
+    #overlay { position: fixed; inset: 0; display: flex; align-items: safe center; justify-content: center; overflow-y: auto;
+      color: #ddd; background: rgba(0,0,0,.45); cursor: pointer; text-align: center; line-height: 1.6; z-index: 13; }
+    #overlay.hidden { display: none; }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #fff8; }
+    #hud { position: fixed; left: 8px; bottom: 8px; color: #ccc; font-size: 12px; text-shadow: 0 0 2px #000; white-space: pre; }
+  </style>
+</head>
+<body>
+  <!-- #451 Igopogo gym: the Lake Simcoe shore straight into play at night (throwaway career), you on the Point with the
+       camera, and a side panel: the surfacing cycle, shore noise, photo result and trace log. F9 restarts. -->
+  <div id="crosshair"></div>
+  <div id="hud"></div>
+  <div id="overlay"><div style="max-width:560px"><b style="font-size:18px;letter-spacing:2px">IGOPOGO GYM</b><br />Lake Simcoe at night, on the Point · Click to play · Esc to use the panel · F1 hides / shows the panel · F9 restart · right mouse raises the camera</div></div>
+  <script type="module">
+    import { installCrashGuard } from '/src/core/crashGuard.js';
+    installCrashGuard();
+    // The game reads the address: this page always runs Lake Simcoe on a throwaway career (?dev).
+    const q = new URLSearchParams(location.search);
+    if (q.get('map') !== 'simcoe' || !q.has('dev')) { q.set('map', 'simcoe'); q.set('dev', ''); history.replaceState(null, '', `${location.pathname}?${q.toString().replace(/=(&|$)/g, '$1')}`); }
+    window.__IGOPOGO_GYM = true;
+    import('/src/gyms/igopogoGym.js');
+  </script>
+</body>
+</html>

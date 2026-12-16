@@ -10,6 +10,7 @@ import { needleLitterTexture } from '../art/forestKitTex.js';
 import { sandTexture, graniteTexture, signTexture, mapBoardTexture, addShorePrototypes, nameBoardTexture, nameBoardWidth, NAME_BOARD_H } from '../art/shoreArt.js';
 import { pixelMaterial, plankTexture, rng as seeded } from '../art/pixelTex.js';
 import { ramp } from '../art/palette.js';
+import { SIMCOE_CLOCK, simcoeU, simcoeStars, simcoeLit, simcoeKeys } from './simcoeNight.js';
 
 // Lake Simcoe shore for L03, the Igopogo (GDD §1.5, §12.2). Built from the pure layout in
 // simcoeLayout.js. Art pass #157 (the director's review of #135 asked for much better assets):
@@ -387,6 +388,12 @@ export function buildSimcoeMap(scene) {
   const landmarks = Object.fromEntries([...CAMPS, ...OBSERVATION].map((p) => [p.id, { x: p.x, z: p.z }]));
   landmarks.parking = { x: PARKING.x, z: PARKING.z };
 
+  // Lake night (#448: from 9 PM): a high moon over the water so the bay reads silver, a long view, light haze.
+  const nightGrade = {
+    moonColor: 0xc0d0e8, moonIntensity: 1.0, moonDir: [0.2, 0.45, -1],
+    ambientSky: 0x2a3a50, ambientGround: 0x0a0c0e, ambientIntensity: 0.8,
+    fogColor: 0x101a26, fogDensity: 0.011, skyHorizon: 0x1c2a3c, skyZenith: 0x04070c, moonGlow: 0x4a6080,
+  };
   return {
     colliders,
     bounds: H,
@@ -400,6 +407,12 @@ export function buildSimcoeMap(scene) {
     shallowDepth: SIMCOE.shallowDepth,
     noBigfoot: true,
     level: 3,
+    // #448 the overnight clock: dusk 7:30 PM, the moonlit night by 9 PM, first light at 6 AM (sleep in the tent to get there)
+    clock: SIMCOE_CLOCK, nightU: simcoeU, nightStars: simcoeStars, nightLit: simcoeLit,
+    nightSleepSpeed: SIMCOE_CLOCK.sleepSpeed,
+    mapName: 'Lake Simcoe',   // #447 the prep panel's trip name
+    tripCents: 15000,   // #447 L03 operating cost $150 (the debrief's 'Expenses (trip)')
+    vehicle: 'car',     // #447 the car at the roadside pull-off: the road exit ends the trip
     playerStart: { x: PARKING.x - 3, z: PARKING.z - 4, yaw: 0.6 },
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,
@@ -419,11 +432,8 @@ export function buildSimcoeMap(scene) {
     // Lake night: a high moon over the water so the bay reads silver, a long view, light haze.
     environment: {
       background: 0x0b1420, fog: { color: 0x0e1824, near: 20, far: 130 }, lightLevel: 0.06, airTemp: 9,
-      night: {
-        moonColor: 0xc0d0e8, moonIntensity: 1.0, moonDir: [0.2, 0.45, -1],
-        ambientSky: 0x2a3a50, ambientGround: 0x0a0c0e, ambientIntensity: 0.8,
-        fogColor: 0x101a26, fogDensity: 0.011, skyHorizon: 0x1c2a3c, skyZenith: 0x04070c, moonGlow: 0x4a6080,
-      },
+      night: nightGrade,
+      nightKeys: simcoeKeys(nightGrade),   // #448 dusk -> this night -> dawn, on the clock
     },
   };
 }

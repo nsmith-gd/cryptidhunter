@@ -22,13 +22,15 @@ import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
 import { nightAt } from '../maps/daylight.js';   // #432
 import { clockAt, elapsedAt, clockPace } from '../hunt/huntLoop.js';   // #441
+import { HitchMeter } from '../render/hitchMeter.js';   // #440
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { EXHAUST } from '../survival/exhaustion.js';   // #396
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
-import { ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS, oroTreadEdge } from '../maps/oroMedonte.js';
+import { WILD } from '../art/oroWildlife.js';   // #435
 import { roughStoneGeometry } from '../maps/roughStone.js';
 import { graniteTexture } from '../art/saguenayTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
@@ -58,7 +60,7 @@ hunt.start();
 const clock = { scale: 0 };
 const huntUpdate = hunt.update.bind(hunt);
 // #396 sitting down to rest runs the clock (at least 1× per world step, ×12 world steps a second) even while it's paused here
-hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * (clock.scale || (G.exhaustion?.sitting ? 1 : 0)); };
+hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * (clock.scale || (G.exhaustion?.sitting || G.campSite?.building ? 1 : 0)); };   // #446 building a fire too
 
 // The Gouger at the meadow, grazing, with a profile of its own the sliders can change.
 const gouger = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
@@ -97,7 +99,7 @@ const SPOTS = {
   northCliffTop: { name: 'North cliff top', x: -120, z: ORO_CLIFFS[1].line(-120) - 6, look: [-120, ORO_CLIFFS[1].line(-120) + 40], pitch: -0.2 },
   ridgeTop: { name: 'Middle ridge ledge top', x: -5, z: ORO_CLIFFS[0].line(-5) - 6, look: [-5, ORO_CLIFFS[0].line(-5) + 40], pitch: -0.2 },
   // #351 the test face (built below) and the map's scramble spots
-  wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
+  wall: { name: 'Scramble wall', x: -52, z: 324, look: [-52, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
   // #354 on top of it, a step back from the west edge, facing out over the drop (jump off, or Hold C to climb down)
   overlookTop: { name: 'Overlook rock, on top (edge)', x: L.overlookRock.x - 1.9, z: L.overlookRock.z, look: [L.overlookRock.x - 20, L.overlookRock.z], onTop: true },
@@ -107,7 +109,7 @@ const SPOTS = {
 };
 // #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
 // and a plain 6 m cliff block that refuses.
-const WALL = { z: 312, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
+const WALL = { z: 312, rocks: [[-62, 1.2], [-56, 2.0], [-50, 3.0]], cliff: -43 };   // #436 moved 28 m west, off the Line 7 sideroad
 if (map.climbables) {
   for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '+z', name: `scramble:wall-${h}m` });
   // #359 rough stone, not a box (the collider keeps the block's full size)
@@ -176,6 +178,7 @@ function mantleSpot(x, z) {
   return null;
 }
 function teleport(id) {
+  if (SPOTS[id]?.go) { SPOTS[id].go(); return; }   // #435 a spot that places itself (Squirrel on trunk)
   if (SPOTS[id]?.find) { const m = mantleSpot(SPOTS[id].x, SPOTS[id].z); if (m) Object.assign(SPOTS[id], m, { find: false, onTop: false, exact: true }); }
   const s0 = SPOTS[id], s = s0.onTop || s0.exact ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
   const top = s0.onTop ? map.colliders.reduce((y, b) => (s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), -Infinity) : -Infinity;
@@ -293,6 +296,41 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 }
 // #390 the trailhead look frames the parked car itself (3/4 from the front, about 8 m off), not the trail ahead of it.
 SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.exit.z - 2.65, look: [map.exit.x, map.exit.z + 3.85], pitch: -0.1 };
+// #436 `road`: from the back of the car, looking back down the sideroad you drove in on (the gate, the bend into the
+// trees); `Road gate`: up at the gate, where walking out stops.
+if (map.road?.gate) {
+  const g = map.road.gate;
+  SPOTS.road = { name: 'Road behind the car', x: map.exit.x + 0.3, z: map.exit.z + 8.6, look: [g.x, g.z], pitch: -0.05, exact: true };
+  SPOTS.roadGate = { name: 'Road gate (walking out)', x: g.x - g.dx * 5, z: g.z - g.dz * 5, look: [g.x + g.dx * 10, g.z + g.dz * 10], pitch: -0.08, exact: true };
+}
+// #437 `treebase`: a white pine and a sugar maple standing 3-6 m apart, 3-14 m off a trail, seen side by side from
+// 4.2 m out, looking down at the two bases (the root flares, the needle duff, the leaf litter): the pair nearest the car
+// with the camera clear of other trunks and nothing standing in the way of either base.
+const treeBaseSpot = () => {
+  if (!ORO.liveTrees) return null;
+  const T = ORO.liveTrees(), car = map.exit, cands = [];
+  for (const p of T) if (p.sp === 'whitePine') for (const m of T) {
+    if (m.sp !== 'maple') continue;
+    const d = Math.hypot(p.x - m.x, p.z - m.z), cx = (p.x + m.x) / 2, cz = (p.z + m.z) / 2, e = oroTreadEdge(cx, cz).e;
+    if (d >= 3 && d <= 6 && e > 3 && e < 14) cands.push({ p, m, cx, cz, d, far: Math.hypot(cx - car.x, cz - car.z) });
+  }
+  cands.sort((a, b) => a.far - b.far);
+  const near = (x, z, r, skip) => T.some((t) => !skip.includes(t) && Math.hypot(t.x - x, t.z - z) < r);
+  const blocks = (x0, z0, x1, z1, skip) => T.some((t) => {   // a trunk within 1.3 m of the sight line
+    if (skip.includes(t)) return false;
+    const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / L2));
+    return Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < 1.3;
+  });
+  for (const c of cands) for (const side of [1, -1]) {
+    const nx = -(c.m.z - c.p.z) / c.d * side, nz = (c.m.x - c.p.x) / c.d * side, x = c.cx + nx * 4.2, z = c.cz + nz * 4.2, skip = [c.p, c.m];
+    if (near(x, z, 2.5, skip) || blocks(x, z, c.p.x, c.p.z, skip) || blocks(x, z, c.m.x, c.m.z, skip) || oroTreadEdge(x, z).e < -0.5) continue;
+    return { name: 'Tree bases: pine and maple', x, z, look: [c.cx, c.cz], pitch: -0.42, exact: true, pair: c };
+  }
+  return null;
+};
+{ const tb = treeBaseSpot(); if (tb) SPOTS.treeBase = tb; }
+// #437 `trailedge`: the woods trail spot, looking down at the tread and its edges in front of your feet
+if (SPOTS.trailWoods) SPOTS.trailEdge = { ...SPOTS.trailWoods, name: 'Trail edge (looking down)', pitch: -0.62 };
 // #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
 // ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
 if (map.tower) {
@@ -331,13 +369,61 @@ if (map.gaps?.cells?.length) {
   const r = Math.max(4, c.d - 4);
   SPOTS.bigGap = { name: 'Widest canopy gap', x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r, look: [c.x - Math.cos(a) * r, c.z - Math.sin(a) * r], pitch: -0.12 };
 }
+// #435 `Squirrel on trunk`: a squirrel perched at eye height on the trunk of the nearest maple, white pine or birch to
+// the car (each press goes on to the next species; ?look=squirrel&sp=maple|whitePine|birch picks one), you standing
+// 1.3 m off it, the climbers pinned so you can walk right up and round it.
+const CLIMB_SP = ['maple', 'whitePine', 'birch'];
+let climbI = 0;
+function setPin(on) {
+  WILD.pin = on;
+  const b = document.getElementById('og-pin');
+  if (b) { b.classList.toggle('on', on); b.textContent = `Wildlife: pin climbers: ${on ? 'on' : 'off'}`; }
+}
+function squirrelOnTrunk(sp, opts) {
+  const q = new URLSearchParams(location.search), viaLook = q.get('look') === 'squirrel' && !sp;
+  const want = sp ?? q.get('sp') ?? (viaLook ? 'maple' : CLIMB_SP[climbI++ % CLIMB_SP.length]);
+  const o = opts ?? (viaLook ? { old: q.has('oldclimb'), orbit: q.get('orbit'), d: q.get('d') } : {});
+  const sq = (map.wildlife?.critters ?? []).find((c) => c.kind === 'squirrel');
+  const tr = sq && ORO.climbTrunk?.(want, map.exit.x, map.exit.z);
+  if (!tr) return false;
+  // stand on the open side: the bearing whose spot 1.3 m off the bark has no rock, trunk or wall and the flattest ground
+  const b0 = tr.surf.at(1.5, 0), H0 = H(tr.x, tr.z);
+  let best = null, bs = Infinity;
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, b = tr.surf.at(1.5, a), x = b.p.x + b.n.x * 1.3, z = b.p.z + b.n.z * 1.3;
+    const hit = map.colliders.some((c) => !c.step && c.max.y > H(x, z) + 0.4 && x > c.min.x - 0.35 && x < c.max.x + 0.35 && z > c.min.z - 0.35 && z < c.max.z + 0.35);
+    const score = (hit ? 100 : 0) + Math.abs(H(x, z) - H0) * 3 + Math.hypot(x - map.exit.x, z - map.exit.z) * 0.01;
+    if (score < bs) { bs = score; best = { x, z, a }; }
+  }
+  sq.off = false;
+  // &oldclimb (for the before stills): the old guess, a plain cylinder of 0.18 m + 1.2 cm per metre of height, 5 cm out
+  const trunk = o.old ? { x: tr.x, z: tr.z, y: tr.y, r: 0.18 + tr.h * 0.012 + 0.05 + WILD.grip, h: tr.h } : tr;
+  sq.home = { ...sq.home, x: best.x, z: best.z, trunk };
+  setPin(true);
+  sq.perchAt(1.5, best.x, best.z);
+  // &orbit=deg &d=m (stills): stand round the trunk from it, d metres off the bark, still looking at it
+  let st = best;
+  if (o.orbit != null || o.d != null) {
+    const b = tr.surf.at(1.5, best.a + (Number(o.orbit) || 0) * Math.PI / 180), d = Number(o.d) || 1.3;
+    st = { x: b.p.x + b.n.x * d, z: b.p.z + b.n.z * d };
+  }
+  player.position.set(st.x, H(st.x, st.z), st.z); player.velocity.set(0, 0, 0);
+  player.yaw = face(st.x, st.z, sq.o.position.x, sq.o.position.z);
+  player.pitch = Math.atan2(sq.o.position.y - (H(st.x, st.z) + 1.65), Math.hypot(sq.o.position.x - st.x, sq.o.position.z - st.z));
+  G.gym435 = { go: squirrelOnTrunk, sp: want, trunk: { x: tr.x, z: tr.z, key: tr.surf.key }, squirrel: sq, h: sq.h, b0 };
+  return true;
+}
+G.gym435 = { go: squirrelOnTrunk };
+SPOTS.squirrel = { name: 'Squirrel on trunk', x: map.exit.x, z: map.exit.z, look: [map.exit.x + 1, map.exit.z], go: () => squirrelOnTrunk() };
 export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
-  trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
+  treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' }, trailedge: { id: 'trailEdge', name: 'Trail edge, looking down (#437)' },
+  trailhead: { id: 'carView', name: 'Trailhead (car)' }, road: { id: 'road', name: 'Road behind the car (#436)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
+  squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
 const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 + 15 };   // dusk: the sunset light (#441 7:15 PM on #438's light)
@@ -396,6 +482,18 @@ function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'),
 }
 if (LOOK_T != null && !LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) { holdClock(LOOK_T); setTimeout(() => holdClock(LOOK_T), 60); }
 G.gym361 = { LOOK_SPOTS, goLook, holdClock, LOOK_TIME, parseT };
+// #443 Stalk now: the light failing (7:05 PM if it's earlier) and the Gouger awake 38 m behind you, out of sight, so it
+// takes up shadowing you; walk on without looking back and listen. It only stalks 75 m or more from the car.
+function stalkNow() {
+  if ((hunt.clockMinutes ?? 0) < 19 * 60 + 5) holdClock(19 * 60 + 5);
+  const bx = player.position.x + Math.sin(player.yaw) * 38, bz = player.position.z + Math.cos(player.yaw) * 38;
+  const s = gouger.agent.grid.sample?.(bx, bz, 10) ?? { x: bx, z: bz };
+  G.gymGouger.at(s.x, s.z);
+  gouger.brain?.reset?.();
+  const d = Math.hypot(player.position.x - G.HUNT.exit.x, player.position.z - G.HUNT.exit.z);
+  if (d < 75) G.captions?.say(`Too near the car to be stalked (${d.toFixed(0)} m): go 75 m or more into the woods.`, null, 4);
+}
+G.gym443 = { stalkNow };
 // #372 The gouger reveal (look critic, round 5: the in-game reveal was a 30 px smear in the reeds). The open slope
 // near the meadow's ridge that best fits: 25-35 degrees (gradient 0.47-0.72), an even plane, no trunk or rock within
 // 3.5 m, a clear 6 m downhill sightline, and sky (not more hillside) behind the beast as seen from there, so it reads
@@ -607,9 +705,10 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
+<h3>WILDLIFE (#435)</h3><button data-tp="squirrel">Squirrel on trunk</button><button id="og-pin">Wildlife: pin climbers: off</button><span class="hint"> each press: maple, pine, birch</span>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
-<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
+<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
 <h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
@@ -663,6 +762,7 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tp) teleport(b.dataset.tp);
   if (b.dataset.drop) dropTest(Number(b.dataset.drop));
+  if (b.id === 'og-pin') setPin(!WILD.pin);   // #435
   if (b.id === 'og-hop') rockHop();
   if (b.id === 'og-cull' && G.kitCull) { const on = !b.classList.contains('on'); G.kitCull.setEnabled(on); b.classList.toggle('on', on); b.textContent = `Draw near only: ${on ? 'on' : 'off'}`; }   // #420
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); lapse.on = false; markClock(); }
@@ -679,6 +779,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
   if (b.id === 'og-gnear' && gouger) gougerAhead(15);
   if (b.id === 'og-gnear7' && gouger) gougerAhead(7);
+  if (b.id === 'og-stalk' && gouger) stalkNow();   // #443
   if (b.id === 'og-reveal' || b.id === 'og-reveal-day') gougerReveal({ dusk: b.id === 'og-reveal' });   // #372
   if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
     const bx = player.position.x + Math.sin(player.yaw) * 50, bz = player.position.z + Math.cos(player.yaw) * 50;
@@ -847,6 +948,8 @@ function readouts() {
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
     ['Footing (#430)', inj ? `${inj.footing ? 'RISKY' : 'ok'} · warning ${inj.rushFor.toFixed(1)} / ${TERRAIN_INJURY.firstAfter.toFixed(1)} s · slope ${(Math.atan(inj.slope ?? 0) * 180 / Math.PI).toFixed(0)}° (${(inj.slope ?? 0).toFixed(2)}, risky from ${(Math.atan(TERRAIN_INJURY.steep) * 180 / Math.PI).toFixed(0)}° sprinting) · warnings ${inj.warnings ?? 0}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
+    ['Gouger hit cooldown / still (#442)', gouger?.ladder ? (() => { const L = gouger.ladder, pc = gouger.perception, S = pc?.stillCfg;
+      return `${L.cooldown > 0 ? `${L.cooldown.toFixed(0)} s left: no attack` : 'no cooldown'} · ${!S ? 'stillness off' : pc.still ? 'STILL: it has lost you' : player.crouching ? `crouched, still for ${pc.stillTime.toFixed(1)} / ${S.holdSec} s` : 'not crouched'}`; })() : '-'],
     ['Woods (#410)', G.woods ? `${(G.woods.wildlife?.critters ?? []).filter((c) => !c.off).length} small + ${G.woods.deer.filter((d) => d.on).length} deer out · deer ${G.woods.deer.filter((d) => d.on).map((d) => `${d.state} ${Math.hypot(d.x - p.x, d.z - p.z).toFixed(0)} m`).join(', ') || '-'}${G.woods.heard.length ? ` · last heard: ${G.woods.heard.at(-1).kind}` : ''}` : '-'],
     ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],
     ['Stealth', `${G.noisePip?.state ?? '-'}${gouger?.perception ? ` · hear ${gouger.perception.hearLevel.toFixed(2)} aware ${gouger.perception.awareness.toFixed(2)}` : ''}`],
@@ -895,8 +998,15 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
   Object.assign(box.style, { position: 'fixed', left: '8px', bottom: '64px', zIndex: 61, padding: '3px 6px', background: '#0c0b1ed0', color: '#d8e4ff', font: '12px/1.35 monospace', whiteSpace: 'pre', pointerEvents: 'none' });
   document.body.append(box);
   const info = G.renderer.info; info.autoReset = false;
+  // #440 hitches: frames over 50 ms while you play (not in the flythrough, not just after a teleport), with their cause
+  const placeNear = () => { const p = player.position, q = (map.places ?? []).map((c) => [c, Math.hypot(c.x - p.x, c.z - p.z)]).sort((a, b) => a[1] - b[1])[0];
+    return q && q[1] < 45 ? `${q[0].name ?? q[0].id}${q[1] > 8 ? ` (${Math.round(q[1])} m)` : ''}` : `${Math.round(p.x)}, ${Math.round(p.z)}`; };
+  const hitches = new HitchMeter(G.renderer, { live: () => !!document.pointerLockElement && !perfRun && !document.hidden, where: placeNear, pos: () => player.position, scene: G.scene }).wrap(G.sim);
+  G.hitches = hitches;
+  addEventListener('keydown', (e) => { if (e.code === 'KeyK' && e.shiftKey) hitches.reset(); });   // Shift+K: zero the counters
   const ts = []; let last = 0, shown = 0, calls = 0, tris = 0;
   const tick = (t) => {
+    hitches.frame();
     if (last) { ts.push([t, t - last]); while (ts.length && t - ts[0][0] > 2000) ts.shift(); }
     last = t; calls = info.render.calls; tris = info.render.triangles; info.reset();
     G.frameStats = { calls, tris };   // #428 the last whole frame, for the &perf flythrough
@@ -908,7 +1018,9 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
         + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
         + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
-        + (G.hush?.on ? ' · woods quiet' : '')
+        + `\nambient fade ${Math.round((G.hush?.level ?? 0) * 100)}%${G.hush?.on ? ' (woods quiet)' : ''} · Gouger ${gouger ? `${gougerState(gouger)} ${Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z).toFixed(0)} m` : '-'}`   // #443
+          + (G.gougerSounds?.mode === 'stalk' && G.gougerSounds.every ? ` · next sound every ${G.gougerSounds.every.map((x) => x.toFixed(1)).join('-')} s` : '')
+        + (PERF_ON ? `\n${hitches.text()}` : '')   // #440
         + (PERF_ON ? `\nbudget: avg ≤ ${PERF_BUDGET.avgMs} ms · worst ≤ ${PERF_BUDGET.worstMs} ms · draws ≤ ${PERF_BUDGET.draws} · tris ≤ ${(PERF_BUDGET.tris / 1e6).toFixed(2)} M${G.kitCull?.tiers?.length ? ` · impostors ${G.kitCull.tiers.map((x) => x.mesh.count && x.mesh.name.replace('lod-', '')).filter(Boolean).length} tiers` : ''}`
           + (perfRun ? `\nFLYTHROUGH ${perfRun.at.toFixed(1)} / ${perfRun.plan.seconds.toFixed(0)} s · ${perfRun.spot}` : '') + (G.perfRun ? `\n${verdictText(G.perfRun)}` : '') : '');
       if (PERF_ON) box.style.color = G.perfRun ? (G.perfRun.ok ? '#a0f0a0' : '#ffa080') : avg > PERF_BUDGET.avgMs || worst > PERF_BUDGET.worstMs ? '#ffc080' : '#d8e4ff';
@@ -944,12 +1056,15 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
     r.last = t;
     if (s.done) {
       G.perfRun = perfVerdict(r.frames); perfRun = null;
+      // #440 back where you were, and the hitch counters start from here (the flythrough's own loads don't count)
+      player.position.copy(r.keep.p); player.velocity.set(0, 0, 0); player.yaw = r.keep.yaw; player.pitch = r.keep.pitch; hitches.reset();
       console.log('PERF', JSON.stringify(G.perfRun));
     }
   };
   G.perfFly = { start: perfStart, get running() { return !!perfRun; } };
   if (PERF_ON) {
-    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
+    // (#440 &nofly: no flythrough at the start, for walking from a cold load; P still runs it)
+    if (!new URLSearchParams(location.search).has('nofly')) document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
     addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !perfRun && document.pointerLockElement) perfStart(); });
   }
 }
