@@ -447,6 +447,16 @@ ORO_TRAILS.push(
 );
 ORO_GAME_PATHS.forEach((p, i) => { p.keys = p.pts; p.pts = wander(p.pts, { seed: 3795 + i, amp: 5, step: 2, heightAt: oroHeight, ok: routeOk, switchback: 0.14 }); });
 export const ORO_GAME = new GamePaths(ORO_GAME_PATHS);
+// #468 Where the Gouger may be at the start of a trip (one picked per trip by the run seed): contour zones along the
+// ridges, the meadow's edge, under the den and down toward the lake, each 45-120 m off the nearest trail.
+export const ORO_GOUGER_AREAS = [
+  { name: 'the middle ridge', x: -150, z: 85, r: 14 },
+  { name: 'the west ridge', x: -160, z: 20, r: 14 },
+  { name: 'the meadow edge', x: -24, z: -145, r: 12 },
+  { name: 'the den side', x: -95, z: -255, r: 10 },
+  { name: 'the north ridge (east end)', x: 125, z: -180, r: 12 },
+  { name: 'the lake side', x: 130, z: -40, r: 14 },
+];
 // #431 The trail as the Gouger's leads know it: car to the upper campsite. The spur on up to the fire tower crosses the
 // loop once more; leaving it out keeps the hunt's lead signs (and its seeded layout) as they were.
 export const ORO_LEAD_TRAIL = (() => { const t = ORO_TRAILS[0], i = t.findIndex((p) => Math.hypot(p.x - L.upperCamp.x, p.z - L.upperCamp.z) < 0.01); return i > 0 ? t.slice(0, i + 1) : t; })();
@@ -1915,7 +1925,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
     gamePaths: ORO_GAME, pathSteps,   // #352
-    leadSigns: { cryptid: 'gouger', trail: ORO_LEAD_TRAIL, gamePaths: ORO_GAME, tail: [120, 150], vary: true, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
+    leadSigns: { cryptid: 'gouger', trail: ORO_LEAD_TRAIL, gamePaths: ORO_GAME, tail: [120, 150], vary: true, areas: ORO_GOUGER_AREAS, trails: ORO_TRAILS, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), keys: eveningKeys(), colorGrade: true } },
