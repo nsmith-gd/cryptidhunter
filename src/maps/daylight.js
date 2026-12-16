@@ -12,7 +12,7 @@ import { timeOfDayConfig } from './atmosphere.js';
 export const DAYLIGHT_SHADOW_STEP = 0.008;
 /** #457 ...but a slowly moving sun is followed in tiny steps instead (any movement, re-aimed at most every `every` updates:
  *  15 sim steps = 0.25 s, one extra shadow pass in 15 frames at most), so the shadows creep with it rather than jumping half a degree every few seconds. */
-export const DAYLIGHT_SHADOW_CREEP = { every: 15, min: 2e-5 };
+export const DAYLIGHT_SHADOW_CREEP = { every: 2, min: 2e-6 };   // #462 every other update (30 a second): the shadows move with the sun, never in steps
 /** #453 on a keyed evening (Oro-Medonte's sun path) a big move of the sun (a scrub, the sun-to-moon handover) is walked
  *  over in steps this size (0.1 degree), one a frame, so the shadows never pop. */
 export const SUN_SHADOW_STEP = 0.0017;
@@ -75,7 +75,9 @@ export class DaylightCycle {
       const [u0, g0] = K[i], [u1, g1] = K[i + 1];
       k = Math.min(1, Math.max(0, (u - u0) / (u1 - u0)));
       this.u = u;
-      this.apply(g0, g1, k * k * (3 - 2 * k));
+      // #462 straight through each key segment (was a smoothstep per segment: the light sat still at every key, then rushed
+      // through the middle, which read as blocks of change). The low-pass (LIGHT_EASE) rounds the corners at the keys.
+      this.apply(g0, g1, k);
     }
   }
 

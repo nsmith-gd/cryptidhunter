@@ -103,6 +103,8 @@ export class NightLighting {
             gl_FragColor = vec4(col, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
+            // #462 a sub-level screen noise: the slow, dark gradient would otherwise break into 8-bit bands
+            gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
           }`,
       }),
     );
@@ -128,8 +130,9 @@ export class NightLighting {
     this.shadowAge += dt;
     const moved = !this.shadowAt || Math.hypot(focus.x - this.shadowAt.x, focus.z - this.shadowAt.z) > 4;
     if (!moved && this.shadowAge < 2) { this.aimLight(); return; }
-    // Re-centre the shadow box on the player, snapped to a grid so the shadows don't swim.
-    const snap = 2, fx = Math.round(focus.x / snap) * snap, fz = Math.round(focus.z / snap) * snap;
+    // Re-centre the shadow box on the player, snapped to a grid so the shadows don't swim. #462 the grid is a whole number
+    // of shadow texels, so a re-centre lands the shadows on the same texels (no flicker of every edge as the box moves).
+    const tx = (this.moon.shadow.camera.right - this.moon.shadow.camera.left) / this.moon.shadow.mapSize.x, snap = tx * Math.max(1, Math.round(2 / tx)), fx = Math.round(focus.x / snap) * snap, fz = Math.round(focus.z / snap) * snap;
     this.moon.target.position.set(fx, 0, fz);
     this.moon.target.updateMatrixWorld();
     this.aimLight();
