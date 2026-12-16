@@ -1,0 +1,95 @@
+[
+ {
+  "tag": "01-start",
+  "left": "flashlight",
+  "right": "camera",
+  "raised": true,
+  "torchHeld": true,
+  "on": [
+   "1",
+   "2"
+  ],
+  "bar": [
+   472,
+   647,
+   336,
+   61
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "02-key1-camera-away",
+  "left": "flashlight",
+  "right": null,
+  "raised": false,
+  "torchHeld": true,
+  "on": [
+   "2"
+  ],
+  "bar": [
+   472,
+   647,
+   336,
+   61
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "03-key2-flashlight-away",
+  "left": null,
+  "right": "camera",
+  "raised": true,
+  "torchHeld": false,
+  "on": [
+   "1"
+  ],
+  "bar": [
+   472,
+   647,
+   336,
+   61
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "04-key3-bait-out",
+  "left": "bait",
+  "right": "camera",
+  "raised": true,
+  "torchHeld": false,
+  "on": [
+   "1",
+   "3"
+  ],
+  "bar": [
+   472,
+   647,
+   336,
+   61
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "05-back-to-start",
+  "left": "flashlight",
+  "right": "camera",
+  "raised": true,
+  "torchHeld": true,
+  "on": [
+   "1",
+   "2"
+  ],
+  "bar": [
+   472,
+   647,
+   336,
+   61
+  ],
+  "over": [],
+  "hud": ""
+ }
+]

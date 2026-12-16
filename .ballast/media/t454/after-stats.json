@@ -1,0 +1,42 @@
+{
+ "fork": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 12692,
+  "kitInstances": 232655,
+  "kitTris": 751247,
+  "panel": "PROFILER (F6)  ● REC  1055.9 s  [active]\nLIVE 0 fps  avg 3201.9  worst 3201.9 ms ▲\ndraws 0 (last pass)  shaders 126  kit 12692/232655\ntris 0k (last pass)  kit tris 751k\nframes 28  p95 25163 ms  max 909303.313 ms\ncpu p95 130.9 ms   stalls >100 ms: 28\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 32\ncryptozoology_dev_none_oromedonte_desktop_136879840_mxq939oz-as0k"
+ },
+ "upper-camp-approach": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 9133,
+  "kitInstances": 232655,
+  "kitTris": 472446,
+  "panel": "PROFILER (F6)  ● REC  1089.5 s  [active]\nLIVE 0 fps  avg 2879.2  worst 2879.2 ms ▲\ndraws 0 (last pass)  shaders 126  kit 9133/232655\ntris 0k (last pass)  kit tris 472k\nframes 40  p95 4405.6 ms  max 909303.313 ms\ncpu p95 112.4 ms   stalls >100 ms: 40\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 44\ncryptozoology_dev_none_oromedonte_desktop_136879840_mxq939oz-as0k"
+ },
+ "ridge-walk": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 12885,
+  "kitInstances": 232655,
+  "kitTris": 631118,
+  "panel": "PROFILER (F6)  ● REC  1124.4 s  [active]\nLIVE 0 fps  avg 2768.0  worst 2768.0 ms ▲\ndraws 0 (last pass)  shaders 126  kit 12885/232655\ntris 0k (last pass)  kit tris 631k\nframes 52  p95 4405.6 ms  max 909303.313 ms\ncpu p95 112.4 ms   stalls >100 ms: 52\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 56\ncryptozoology_dev_none_oromedonte_desktop_136879840_mxq939oz-as0k"
+ },
+ "den-approach": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 7322,
+  "kitInstances": 232655,
+  "kitTris": 379839,
+  "panel": "PROFILER (F6)  ● REC  1141.4 s  [active]\nLIVE 1 fps  avg 1073.5  worst 1113.6 ms ▲\ndraws 0 (last pass)  shaders 126  kit 7322/232655\ntris 0k (last pass)  kit tris 380k\nframes 65  p95 3704.4 ms  max 909303.313 ms\ncpu p95 93.3 ms   stalls >100 ms: 65\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 69\ncryptozoology_dev_none_oromedonte_desktop_136879840_mxq939oz-as0k"
+ },
+ "off-trail": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 12908,
+  "kitInstances": 232655,
+  "kitTris": 775888,
+  "panel": "PROFILER (F6)  ● REC  1187.0 s  [active]\nLIVE 0 fps  avg 4472.0  worst 4472.0 ms ▲\ndraws 0 (last pass)  shaders 126  kit 12908/232655\ntris 0k (last pass)  kit tris 776k\nframes 76  p95 5388.4 ms  max 909303.313 ms\ncpu p95 93.3 ms   stalls >100 ms: 76\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 80\ncryptozoology_dev_none_oromedonte_desktop_136879840_mxq939oz-as0k"
+ }
+}

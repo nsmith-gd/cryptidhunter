@@ -9,8 +9,10 @@ import { hazeVolume } from './bandedLights.js';
 // on dusty steel wheels, a glass greenhouse you can see into (two front buckets, a rear bench, dash, steering wheel and
 // a cooler in the back), door seams and handles, mirrors, roof rails, a spare on the tailgate, lamps and plates, and
 // road dust thrown up the lower panels and cladding. About 3,000 triangles in a dozen draws.
-// It is the extraction point, so at dusk its lights come on (setNight): headlamps with short banded cones and a ringed
-// pool on the gravel ahead, the tail lamps and a warm dome light, readable from the trail 40 m away.
+// #452 Parked, it sits dark like any parked car: no hazards, no lamps, no glow (finding your way back is the task, #70).
+// At night it is found by its shape and by your flashlight: the tail lamps, the rear amber lamps and the number plates
+// are reflectors that light up when the beam falls on them (reflect()). Once you are in the driver's seat the car is
+// running: headlamps with short banded cones and a ringed pool on the gravel ahead, the dome light and the dials.
 // Local frame: nose toward -z, the old van group's origin, so the collider and the E zone stay exactly where they were.
 
 const Z0 = -0.35;
@@ -348,7 +350,7 @@ function bodyShape() {
   return new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
 }
 
-/** Builds the car. Returns { group, beacon, setNight(k) }; beacon holds the four amber hazard lamps (the hunt blinks it). */
+/** Builds the car. Returns { group, beacon, setNight(k), reflect(flashlight) }; beacon holds the four amber corner lamps (dark: #452). */
 export function buildTrailheadCar() {
   const buckets = {};
   const put = (key, geo) => (buckets[key] ??= []).push(clean(geo));
@@ -467,17 +469,18 @@ export function buildTrailheadCar() {
 
   // lamps: headlamps, tail lamps and the dome light are separate so they can come on at dusk
   const lamp = (color) => new THREE.MeshBasicMaterial({ color, fog: false });   // emitters: unlit, through the haze
-  const headMat = lamp('#8a88a8'), tailMat = lamp('#4a0e14'), domeMat = lamp('#3a2a1a');
+  const headMat = lamp('#8a88a8'), domeMat = lamp('#3a2a1a'), tailMats = [];   // #452 a material per tail lamp (each reflects on its own)
   for (const sx of [-1, 1]) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.17, 0.05), headMat); h.position.set(sx * 0.6, 0.7, zc(FRONT - 0.05)); h.name = 'car-headlamp'; group.add(h);
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.05), tailMat); t.position.set(sx * 0.8, 0.82, zc(REAR + 0.05)); t.name = 'car-taillamp'; group.add(t);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.05), tailMats[tailMats.push(lamp('#4a0e14')) - 1]); t.position.set(sx * 0.8, 0.82, zc(REAR + 0.05)); t.name = 'car-taillamp'; group.add(t);
   }
   const dome = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.14), domeMat); dome.position.set(0, RY - 0.05, zc(0.55)); dome.name = 'car-dome-light'; group.add(dome);
-  // the hazard lamps (blinking amber): front corners beside the headlamps, rear corners under the tail lamps
+  // the amber corner lamps: front corners beside the headlamps, rear corners under the tail lamps. #452 dark (the car is
+  // parked, no hazards); the rear pair are reflectors like the tail lamps, so they get their own material
   const beacon = new THREE.Group(); beacon.name = 'hazard-lights';
-  const amber = new THREE.MeshBasicMaterial({ color: '#ffb020' });
-  for (const sx of [-1, 1]) for (const [y, z] of [[0.7, zc(FRONT - 0.05)], [0.6, zc(REAR + 0.05)]]) {
-    const a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.05), amber); a.position.set(sx * 0.84, y, z); beacon.add(a);
+  const amberFront = lamp('#3a2814');
+  for (const sx of [-1, 1]) for (const [y, z, front] of [[0.7, zc(FRONT - 0.05), true], [0.6, zc(REAR + 0.05), false]]) {
+    const a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.05), front ? amberFront : lamp('#3a2814')); a.position.set(sx * 0.84, y, z); a.name = 'car-amber-lamp'; beacon.add(a);
   }
   group.add(beacon);
 
@@ -517,12 +520,13 @@ export function buildTrailheadCar() {
   const cabinMats = [mats.cabin, mats.fabric, mats.trim, mats.dash, mats.door, mats.liner, mats.map, mats.cup];
   for (const m of [...cabinMats, mats.gauges]) m.emissiveMap = m.map;   // set before the first compile
   const glassOff = new THREE.Color('#000000'), glassOn = new THREE.Color('#f0b040');
-  /** k: 0 by day .. 1 at dusk and night: lamps on, the cab glows warm through its glass, cones and pool fade in. */
+  /** k: 0 by day .. 1 at dusk and night. #452 Parked (you outside) the car stays dark whatever k is; seated in it, it is
+   *  running: lamps on, the dials and dome light glow, the headlamp cones and pool fade in with the dusk. */
   const setNight = (k) => {
-    k = Math.min(1, Math.max(0, k));
+    k = inside ? Math.min(1, Math.max(0, k)) : 0;
     const lit = Math.min(1, k * 2);
     night.visible = k > 0.02;
-    headMat.color.copy(off.head).lerp(on.head, lit); tailMat.color.copy(off.tail).lerp(on.tail, lit); domeMat.color.copy(off.dome).lerp(on.dome, lit);
+    headMat.color.copy(off.head).lerp(on.head, lit); for (const m of tailMats) m.color.copy(off.tail).lerp(on.tail, lit); domeMat.color.copy(off.dome).lerp(on.dome, lit);
     // the cab's warm glow on the glass is for seeing it from outside; from the driver's seat the glass stays clear
     mats.glass.emissive.copy(glassOff).lerp(glassOn, inside ? 0 : lit); mats.glass.emissiveIntensity = 1 + lit; mats.glass.opacity = inside ? 0.22 : 0.38 + 0.3 * lit; glareMat.opacity = k;
     // #403 the dome light's warm wash and the dials' backlight, through each surface's own pixels (so detail stays)
@@ -534,5 +538,47 @@ export function buildTrailheadCar() {
   let inside = false, lastK = 0;
   const setNightK = (k) => { lastK = k; setNight(k); };
   setNightK(0);
-  return { group, beacon, setNight: setNightK, seat: DRIVER, setInside: (v) => { inside = !!v; setNight(lastK); } };
+
+  // #452 Reflectors: the tail lamps, the rear amber lamps and the plates catch the flashlight. A retroreflector sends the
+  // beam back toward its source, and the torch is in your hand, so each one lights when it sits inside the beam's cone,
+  // within its range, and faces the torch: a hard on/off over a few degrees at the cone's rim (no soft glow), dimmed a
+  // little with distance. Each reflector's colour: tail lamps #e07050, amber #f0b040, plates the plate's own paint.
+  const reflectors = [];
+  const addReflector = (obj, base, hot, apply) => reflectors.push({ obj, base: new THREE.Color(base), hot: new THREE.Color(hot), apply, k: 0 });
+  group.children.filter((o) => o.name === 'car-taillamp').forEach((o) => addReflector(o, '#4a0e14', '#e07050', null));
+  beacon.children.filter((o) => o.position.z > 0).forEach((o) => addReflector(o, '#3a2814', '#f0b040', null));
+  mats.plate.emissiveMap = mats.plate.map; mats.plate.emissive.set('#000000');
+  const plates = [[0, 0.42, zc(FRONT - 0.162), -1], [0, 0.66, zc(REAR + 0.06), 1]].map(([x, y, z, nz]) => ({ p: new THREE.Vector3(x, y, z), nz }));
+  const V = new THREE.Vector3(), L = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Quaternion();
+  /** Strength 0..1 of a reflector at local point p facing local +z*nz, lit by a spot light at L shining along D. */
+  const hit = (p, nz, cosEdge, range) => {
+    V.copy(p).applyMatrix4(group.matrixWorld);
+    const toR = V.sub(L), d = toR.length();
+    if (d > range || d < 0.05) return 0;
+    toR.divideScalar(d);
+    const c = toR.dot(D);                                                 // inside the cone?
+    if (c < cosEdge) return 0;
+    N.set(0, 0, nz).applyQuaternion(group.getWorldQuaternion(Q));
+    if (-toR.dot(N) < 0.15) return 0;                                    // facing the torch (not seen edge-on or from behind)
+    const rim = Math.min(1, (c - cosEdge) / 0.004);                       // a hard edge, a couple of degrees wide
+    return rim * (d < 12 ? 1 : 1 - 0.5 * (d - 12) / (range - 12));
+  };
+  /** Call each frame with the player's Flashlight (or null): lights the reflectors the beam falls on. */
+  const reflect = (torch) => {
+    const lightObj = torch?.light, f = lightObj && torch.lit && torch.baseIntensity ? Math.min(1, lightObj.intensity / torch.baseIntensity) : 0;
+    if (f > 0) {
+      lightObj.getWorldPosition(L); lightObj.target.getWorldPosition(D); D.sub(L).normalize();
+    }
+    const cosEdge = f > 0 ? Math.cos(lightObj.angle) : 1, range = f > 0 ? (lightObj.distance || 30) : 0;
+    group.updateMatrixWorld();
+    for (const r of reflectors) {
+      r.k = f > 0 ? f * hit(r.obj.position, 1, cosEdge, range) : 0;
+      if (!inside) r.obj.material.color.copy(r.base).lerp(r.hot, r.k);   // seated, the car is running: setNight owns the lamps
+    }
+    let pk = 0;
+    if (f > 0) for (const pl of plates) pk = Math.max(pk, f * hit(pl.p, pl.nz, cosEdge, range));
+    mats.plate.emissive.setScalar(0.7 * pk);
+    return Math.max(pk, ...reflectors.map((r) => r.k));
+  };
+  return { group, beacon, setNight: setNightK, reflect, seat: DRIVER, setInside: (v) => { inside = !!v; setNight(lastK); } };
 }

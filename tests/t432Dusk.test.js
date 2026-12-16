@@ -1,6 +1,7 @@
 // #432 The Oro trip starts at dusk and ends in real night; fear from the dark grows with distance from the car.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { elapsedAt } from '../src/hunt/huntLoop.js';
 import { Fear } from '../src/hunt/fear.js';
 import { HUSH } from '../src/hunt/dread.js';
 import { nightAt } from '../src/maps/daylight.js';
@@ -18,11 +19,11 @@ test('in the dark, fear climbs faster deep in the woods than beside the car', ()
   assert.ok(near > 0 && deep > near * 2, `${near} vs ${deep}`);
 });
 
-test('the trip starts at 5:30 PM and is properly dark about 10 real minutes in', () => {
+test('the trip starts at 5:30 PM and is properly dark about 10.5 real minutes in (#441 dusk lingers first; #457 dark by the photo)', () => {
   const C = ORO.dusk;
   assert.equal(C.startMin, 17 * 60 + 30);
-  const realMin = (C.darkMin - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60;
-  assert.ok(realMin > 8.5 && realMin < 11, `dark at ${realMin.toFixed(1)} real min`);
+  const realMin = elapsedAt(C.darkMin, C) / 60;
+  assert.ok(realMin > 10 && realMin < 11, `dark at ${realMin.toFixed(1)} real min`);
   assert.equal(nightAt(C.startMin, C), 0);
   assert.equal(nightAt(C.darkMin, C), 1);
 });

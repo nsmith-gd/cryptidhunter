@@ -61,7 +61,7 @@ function fakeAudio() {
   return ctx;
 }
 
-test('daylight soundscape: no cricket chorus in the afternoon, undergrowth rustles at irregular gaps, crickets after 7:00 PM', () => {
+test('daylight soundscape: no cricket chorus in the afternoon, undergrowth rustles at irregular gaps, crickets after 7:45 PM (#441: with the light)', () => {
   const ctx = fakeAudio();
   let seed = 3; const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const a = buildDreadAudio(ctx, ctx.destination, { daylight: true, random });
@@ -71,8 +71,8 @@ test('daylight soundscape: no cricket chorus in the afternoon, undergrowth rustl
   const calls = a.rustles, gaps = calls.slice(1).map((t, i) => t - calls[i]);
   assert.ok(calls.length >= 20, `${calls.length} rustles in 10 minutes`);
   assert.ok(Math.min(...gaps) >= DAY_SOUND.rustleGap[0] - 1e-6 && Math.max(...gaps) - Math.min(...gaps) > 4, `gaps ${gaps.map((g) => g.toFixed(1))}`);
-  a.setTime(19 * 60 + 15); a.set(0); assert.ok(a.crickets > 0 && a.crickets < 0.5, `crickets at 7:15 ${a.crickets}`);
-  a.setTime(19 * 60 + 40); a.set(0); assert.equal(a.crickets, 0.5);
+  a.setTime(20 * 60); a.set(0); assert.ok(a.crickets > 0 && a.crickets < 0.5, `crickets at 8:00 ${a.crickets}`);
+  a.setTime(20 * 60 + 20); a.set(0); assert.equal(a.crickets, 0.5);
   const night = buildDreadAudio(fakeAudio()); night.set(0);
   assert.equal(night.crickets, 0.5, 'a night map keeps its chorus');
 });
