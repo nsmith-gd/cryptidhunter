@@ -79,7 +79,11 @@ float terrNoise(vec2 p) {   // smooth value noise
   vec2 uvG = abs(nW.y) < 0.6 ? (abs(nW.x) > abs(nW.z) ? vTerrW.zy : vTerrW.xy) * uTile : uv;   // ledge faces from the side
   float w[6]; w[0] = vSplatA.x; w[1] = vSplatA.y; w[2] = vSplatA.z; w[3] = vSplatB.x; w[4] = vSplatB.y; w[5] = vSplatB.z;
   // one material per texel: the first whose running weight passes the dither threshold
-  float sum = w[0] + w[1] + w[2] + w[3] + w[4] + w[5], t = th * max(sum, 1e-4), run = 0.0; int k = 5;
+  // #455 by the trails the pick uses a clumped threshold: noise blobs 0.1-0.3 m across with only a texel or two of
+  // dither at their edges, so the tread breaks into the floor in irregular patches, not a checkerboard of single texels
+  float clump = clamp(terrNoise(vTerrW.xz / 0.32 + 3.1) * 0.62 + terrNoise(vTerrW.xz / 0.11 + 7.7) * 0.26 + th * 0.12, 0.0, 0.999);
+  float tSel = vTrail < 4.0 ? clump : th;   // by distance from the trail (smooth), not the splat cells (straight edges)
+  float sum = w[0] + w[1] + w[2] + w[3] + w[4] + w[5], t = tSel * max(sum, 1e-4), run = 0.0; int k = 5;
   for (int i = 0; i < 6; i++) { run += w[i]; if (run > t) { k = i; break; } }
   // #401 thin soil over rock on moderate slopes: a partial granite weight picks rock in noise-shaped patches with a
   // ragged dithered edge (not an all-over Bayer mesh of single texels)
@@ -114,7 +118,8 @@ float terrNoise(vec2 p) {   // smooth value noise
   // and its width varies). The edge itself is ragged; it is trampled out into the litter or grass over 0.3-1.2 m of
   // dithered texels; leaves drift over the tread in the woods; roots cross it now and then. (#401 the side braids are gone.)
   // No edging stones.
-  if (vTrail < 2.5 && w[0] + w[1] > 0.5 * sum) {
+  // #455 also where the tread splat itself wins: that region's border ran along the terrain cells (a straight outline)
+  if (vTrail < 2.5 && w[0] + w[1] + w[5] > 0.5 * sum) {
     vec2 P = vTerrW.xz;
     bool woods = w[0] >= w[1];
     vec3 off = woods ? texture2D(uT0, uv).rgb : texture2D(uT1, uv).rgb;
@@ -129,42 +134,18 @@ float terrNoise(vec2 p) {   // smooth value noise
     float fade = 0.5 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled out unevenly (#424 wider: litter thins off the edge)
     float wear = e < 0.0 ? 1.0 : e < fade ? pow(1.0 - e / fade, 1.6) * 0.75 : 0.0;
     // #401 no side braids: a wobbly worn band 0.5-1 m off the trail read as a squiggle across open ground
-    vec3 g = th < wear ? tread : off * (wear > 0.0 ? 0.88 : 1.0);       // trampled litter a shade darker
-    if (woods && th < wear) {                                            // leaves drifting over the tread
+    vec3 g = clump < wear ? tread : off * (wear > 0.0 ? 0.88 : 1.0);    // trampled litter a shade darker (#455 clumped, not Bayer)
+    if (woods && clump < wear) {                                            // leaves drifting over the tread
       float drift = terrNoise(P * 1.3 + 9.0) * 0.7 + clamp(1.0 + e / 0.6, 0.0, 1.0) * 0.35;
       if (drift > 0.78 + th * 0.2) g = off;                              // #424 fewer: the tread stays readable
     }
-    // roots across the tread (woods only): every 2.5 m along the trail a cell may hold one, slanted and wiggling
-    float cell = floor(along / 2.5), h = terrHash(vec2(cell, 17.0));
-    // #401 fewer and dark (the lit orange core read as long scratch lines across open ground); #437 they run on out of
-    // the tread into the litter, so a root crosses the trail from the trees instead of stopping at the edge
-    if (woods && h > 0.62 && e < 0.35 + fract(h * 11.0) * 0.5) {      // #424 more of them (was 0.78)
-      float a0 = cell * 2.5 + 0.5 + fract(h * 7.3) * 1.5 + sin(across * 2.3 + h * 20.0) * 0.12 + sin(across * 7.0) * 0.03;
-      float r = abs(along - a0), thick = 0.045 + 0.03 * fract(h * 5.7);
-      if (r < thick + 0.032) g = r < thick * 0.45 ? vec3(0.26, 0.17, 0.10) : r < thick ? vec3(0.18, 0.11, 0.07) : vec3(0.09, 0.06, 0.08);
-    }
-    // #424 stones worn out of the tread: one cell in three along the trail, a grey knob 0.12-0.24 m with a dark rim and a
-    // lit top edge, set off the centre line
-    float c2 = floor(along / 1.7), h2 = terrHash(vec2(c2, 41.0));
-    if (h2 > 0.62 && e < -0.15) {
-      // along the trail one per cell; across, the shader can't see the centre line, so one per 1 m strip (rad < 0.5 keeps
-      // each whole) and the tread mask (e) keeps them on the tread
-      vec2 q = vec2(along - (c2 * 1.7 + 0.35 + fract(h2 * 9.1) * 1.0), fract(across + fract(h2 * 5.3)) - 0.5);
-      float rad = 0.12 + fract(h2 * 3.7) * 0.12, dd = length(q * vec2(1.0, 1.3));
-      if (dd < rad) g = dd > rad - 0.035 ? vec3(0.16, 0.14, 0.13) : (q.y > rad * 0.35 ? vec3(0.62, 0.6, 0.56) : vec3(0.44, 0.42, 0.40));
-    }
-    // #437 stones half sunk along the edge itself: every 2.3 m a cell may hold one, breaking the line of the edge
-    float c3 = floor(along / 2.3), h3 = terrHash(vec2(c3, 59.0));
-    if (h3 > 0.6 && e > -0.2 && e < 0.3) {
-      vec2 q = vec2(along - (c3 * 2.3 + 0.4 + fract(h3 * 6.1) * 1.4), fract(across * 0.8 + fract(h3 * 4.7)) - 0.5);
-      float rad = 0.1 + fract(h3 * 2.9) * 0.1, dd = length(q * vec2(0.8, 1.4));
-      if (dd < rad) g = dd > rad - 0.03 ? vec3(0.15, 0.13, 0.12) : (q.y > rad * 0.3 ? vec3(0.58, 0.56, 0.52) : vec3(0.4, 0.38, 0.37));
-    }
+    // #455 no painted roots or stones on the tread: the roots drew as straight bars across the trail and the stones as
+    // flat grey-lavender discs cut square at their cell borders. Real stones (half-buried, rounded) lie on it instead.
     s = g;
   }
   // macro brightness: three posterised steps (0.88, 1.0, 1.1), dithered at the step edges
   float mac = terrNoise(vTerrW.xz / 37.0) * 0.6 + terrNoise(vTerrW.xz / 11.0) * 0.4;
-  float st = floor(clamp(mac * 3.0 + (th - 0.5) * 0.35, 0.0, 2.999));
+  float st = floor(clamp(mac * 3.0 + ((vTrail < 4.0 ? clump : th) - 0.5) * 0.35, 0.0, 2.999));   // #455 clumped by the trails
   float macro = st < 0.5 ? 0.88 : st < 1.5 ? 1.0 : 1.1;
   diffuseColor.rgb *= s * clamp(vColor, vec3(0.6), vec3(1.5)) * macro;
 }`);

@@ -6,7 +6,7 @@ import { pathDirtTexture, terrainMossTexture } from './oroTerrainTex.js';
 import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard, oroLeafCard } from './oroTreeTex.js';
 import { roundGraniteGeometry, outcropShelfGeometry, mossTop, lichenPatches, capFaces } from './oroRockKit.js';   // #391
 import { graniteFaceMaterials, rockMossTexture } from './graniteFaceKit.js';
-import { graniteTexture } from './saguenayTex.js';
+import { graniteTexture, ORO_GRANITE } from './saguenayTex.js';
 
 // #363 The Oro-Medonte tree set: the trees of the Oro Moraine's hardwood hills, ridges and wet margins, low-poly and
 // pixel-textured (look bible v1: 6-10 sided faceted trunks, flat-shaded leaf masses, 32 texels/m, no gloss).
@@ -199,8 +199,10 @@ export class OroTreeKit extends SaguenayKit {
     m.mossCap1 = new THREE.MeshLambertMaterial({ map: rockMossTexture(1), alphaTest: 0.5, flatShading: true });
     // #399 the outcrop shelves' sunlit top plane: the same granite a few steps lighter and warmer, so the shelves read
     // against the hillside instead of as dark bands
-    m.graniteLit = pixelMaterial(graniteTexture(0), { flatShading: true });
-    m.graniteLit.color.setRGB(1.5, 1.42, 1.28);
+    // #455 Oro's granite on the warm ramp (the Saguenay one is lavender and read as blue discs at dusk)
+    for (let v = 0; v < 3; v++) m[`granite${v}`] = pixelMaterial(graniteTexture(v, { ramp: ORO_GRANITE, key: 'oroGranite' }), { flatShading: true });
+    m.graniteLit = pixelMaterial(graniteTexture(0, { ramp: ORO_GRANITE, key: 'oroGranite' }), { flatShading: true });
+    m.graniteLit.color.setRGB(1.32, 1.26, 1.14);
     m.lichen = graniteFaceMaterials().lichen;   // #391 lichen patches on the rounded rocks' shoulders (the cliffs' own)
     m.mossCushion = pixelMaterial(terrainMossTexture(), { flatShading: true, roughness: 1, color: 0xe8ecd8 });   // #437 moss at the tree bases
     m.rootPale = pixelMaterial(oroBarkTexture(TEX.birch ?? Object.values(TEX)[0]), { flatShading: true, roughness: 0.95, color: 0xc8b090 });   // torn roots: paler than the soil they hold
@@ -240,6 +242,13 @@ export class OroTreeKit extends SaguenayKit {
     [[1.15, 0.72, 0.87], [1.6, 1.3, 2.5], [3.5, 2.3, 3.5]].forEach((d, v) => this.define(`boulder:${v}`, rockPiece(d, 3910 + v, { detail: v ? 2 : 1 }, v === 2 ? 'mossCap0' : 'mossCap1')));
     [[3.75, 2.1, 2.4], [4.8, 2.6, 4.0]].forEach((d, v) => this.define(`erratic:${v}`, rockPiece(d, 3920 + v, { mat: 'granite1', bump: 0.08 }, `mossCap${v}`, 0.55)));
     [[4.2, 1.5, 2.4], [4.4, 2.0, 2.6]].forEach((d, v) => this.define(`rockBank:${v}`, rockPiece(d, 3930 + v, { mat: v ? 'granite1' : 'granite0', pluck: [0.34, 0.2] }, 'mossCap0', 0.5)));
+    // #455 the trail's and the forest floor's flat slabs were extruded discs lying flush with the ground (flat blue
+    // puddles at dusk): now low rounded stones, half buried (their top 0.12-0.16 m proud where laid), with a lit top.
+    [[0.95, 0.42, 0.78], [1.15, 0.38, 0.62], [0.85, 0.44, 0.8]].forEach((d, v) => {
+      const g = roundGraniteGeometry(d, { seed: 4550 + v, detail: 1, chips: 1, bump: 0.12 });
+      g.computeBoundingBox(); g.translate(0, 0.24 - g.boundingBox.max.y, 0);   // top 0.24 m over the anchor (laid 0.08-0.12 m down)
+      this.define(`slab:${v}`, { granite2: [g], graniteLit: [capFaces(g, (n) => n.y > 0.55, 1.004)] });
+    });
     [0.28, 0.38, 0.45].forEach((sz, v) => this.define(`edgeRock:${v}`, { granite0: [roundGraniteGeometry([sz * (1 + v * 0.15), sz * 0.7, sz / (1 + v * 0.15)], { seed: 3940 + v, detail: 1, chips: 1 })] }));
     [7, 9, 5.5].forEach((len, v) => this.define(`outcropShelf:${v}`, rockPiece(len, 3950 + v, { shelf: true, mat: v === 1 ? 'granite1' : 'granite0' }, 'mossCap0', 0.5)));
     // #437 moss cushions for the tree bases: low lumpy domes, tucked between the roots (no shadow: too small to cast one)
