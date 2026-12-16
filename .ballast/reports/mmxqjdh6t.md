@@ -6,7 +6,7 @@ Three loads: no seed (drew 158763833) → first sign fur at 275 m, Gouger 211 m 
 How to see it: index.html?map=oromedonte&dev (add &seed=1, 2 or 3 to replay those; F4 shows the trip's seed). In the Oro-Medonte gym, "Go to next lead" jumps to each sign.
 Captures: before-seed1-*.png (the old first sign in its usual spot) and after-seed1/seed2-*.png (near, and 12 m down the trail).
 Assumption: the Gouger's prints elsewhere along its walk keep their subtle look. Making them all darker made them vanish on lake-shore mud, so only the trail signs and the wedge got stronger.
-PR: https://github.com/nsmith-gd/cryptidhunter/pull/PRNUM
+PR: https://github.com/nsmith-gd/cryptidhunter/pull/486
 
 ## Questions
 ### When the first sign is the far one by the upper campsite, should there be anything to find lower down?
