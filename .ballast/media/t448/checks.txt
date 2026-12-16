@@ -1,0 +1,11 @@
+view: from point toward westBay
+saved 1-730pm-dusk-arrival {"hud":"7:31 PM  ·  dawn in 19:56","mins":1171.7,"u":0.02,"fear":0,"torch":true,"battery":0.97,"fog":"#54586c","elapsed":3.2,"igoWindows":0,"igoState":"down","dawned":false}
+saved 2-815pm-last-light {"hud":"8:16 PM  ·  dawn in 18:32","mins":1216.2,"u":0.51,"fear":0,"torch":true,"battery":0.95,"fog":"#3c4151","elapsed":88,"igoWindows":0,"igoState":"down","dawned":false}
+saved 3-900pm-moonlit-night {"hud":"9:01 PM  ·  dawn in 17:06","mins":1261.2,"u":1,"fear":0,"torch":true,"battery":0.93,"fog":"#101a26","elapsed":173.7,"igoWindows":0,"igoState":"up","dawned":false}
+saved 4-asleep-overlay {"hud":"9:57 PM  ·  dawn in 15:19","mins":1317.3,"u":1.13,"fear":0,"torch":false,"battery":0.92,"fog":"#101a26","elapsed":280.6,"igoWindows":1,"igoState":"down","dawned":false}
+sleep: {"ok":true,"realSeconds":55.5,"log":{"start":9.2,"fatigueBefore":70,"healthBefore":100,"coreBefore":36.97,"energyBefore":84.5,"quality":0.75,"until":"dawn","clockBefore":174,"end":1035.3,"fatigueAfter":0,"healthAfter":100,"coreAfter":37.2,"energyAfter":61.7,"woke":"first light","clockAfter":1200}}
+before sleep: {"hud":"9:01 PM  ·  dawn in 17:06","mins":1261.3,"u":1,"fear":0,"torch":true,"battery":0.92,"fog":"#101a26","elapsed":173.8,"igoWindows":0,"igoState":"up","dawned":false}
+after sleep: {"hud":"6:00 AM  ·  DAWN: the trail has gone cold","mins":1800,"u":3,"fear":0,"torch":false,"battery":0.92,"fog":"#7a8494","elapsed":1201,"igoWindows":5,"igoState":"down","dawned":true}
+Igopogo windows while asleep: 5 (schedule stepped through 1027 s of hunt clock)
+saved 5-600am-first-light-after-sleep {"hud":"6:00 AM  ·  DAWN: the trail has gone cold","mins":1800,"u":3,"fear":0,"torch":false,"battery":0.92,"fog":"#7a8494","elapsed":1203.4,"igoWindows":5,"igoState":"down","dawned":true}
+page errors: none
