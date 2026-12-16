@@ -284,7 +284,7 @@ export function utilityBrain(c) {
         const ctx = c.context?.() ?? {}, pull = stalkPull(c, ctx);
         return 0.3 + 0.3 * pull + T.curiosity * 0.2 + (c.state === 'stalk' ? 0.1 : 0);
       },
-      start: () => { c.releaseLure(); c.setState('stalk', 'shadowing you'); c.stalkReplan = 0; c.watchedFor = 0; },
+      start: () => { c.releaseLure(); c.setState('stalk', 'shadowing you'); c.stalkReplan = 0; c.watchedFor = 0; c.stalkSide = null; },
       tick: () => {
         const S = c.profile.stalk, ctx = c.context?.() ?? {}, pull = stalkPull(c, ctx);
         const want = S.far + (S.near - S.far) * pull;
@@ -304,7 +304,11 @@ export function utilityBrain(c) {
         if (c.stalkReplan <= 0 || !c.agent.hasPath) {
           c.stalkReplan = 1.5;
           // A spot `want` metres from you on its own side, held to its contour height.
-          const dx = c.agent.x - c.p.x, dz = c.agent.z - c.p.z, d = Math.hypot(dx, dz) || 1;
+          // #443 off one shoulder, not straight behind: its own side pulled toward your flank (one side per stalk), so
+          // what it snaps and rustles comes from beside you; out there it's also out of your view as you walk.
+          let dx = c.agent.x - c.p.x, dz = c.agent.z - c.p.z, d = Math.hypot(dx, dz) || 1;
+          const yaw = c.perception?.player?.yaw;
+          if (yaw != null) { c.stalkSide ??= c.rand() < 0.5 ? -1 : 1; dx = dx / d + Math.cos(yaw) * c.stalkSide * 1.4; dz = dz / d - Math.sin(yaw) * c.stalkSide * 1.4; d = Math.hypot(dx, dz) || 1; }
           const t = c.contourPoint ? c.contourPoint(0.01, 1, { x: c.p.x + (dx / d) * want, z: c.p.z + (dz / d) * want }) : { x: c.p.x + (dx / d) * want, z: c.p.z + (dz / d) * want };
           const sp = c.agent.grid.sample(t.x, t.z, 4);
           if (sp) c.agent.setDestination(sp.x, sp.z);
