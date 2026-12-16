@@ -119,7 +119,7 @@ function chipmunkModel() {   // an eastern chipmunk: small, the stripes down its
 }
 const BIRDS = {   // a black-capped chickadee (13 cm) and an American robin (25 cm)
   chickadee: { size: 0.85, back: C.grey, belly: C.buff, head: C.night, cheek: C.cream, wing: C.slate, bib: C.night, tail: 1 },
-  robin: { size: 1.55, back: C.brown, belly: C.ember, head: C.dark, cheek: C.dark, wing: C.umber, bib: C.ember, tail: 1.25 },
+  robin: { size: 1.25, back: C.brown, belly: C.ember, head: C.dark, cheek: C.dark, wing: C.umber, bib: C.ember, tail: 1.25 },
 };
 function birdModel(kind) {
   const P = BIRDS[kind], g = new THREE.Group(); g.name = `wild-${kind}`; const tx = WILD_TEXEL.bird / P.size;

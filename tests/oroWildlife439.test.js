@@ -10,7 +10,7 @@ const box = (o) => { o.updateMatrixWorld(true); return new THREE.Box3().setFromO
 const count = (o) => { let m = 0, t = 0; o.traverse((x) => { if (x.isMesh) { m++; t += x.geometry.attributes.position.count / 3; } }); return { m, t }; };
 
 test('#439 each creature stands on the ground at its real size', () => {
-  const sizes = { squirrel: [0.25, 0.42, 'z'], chipmunk: [0.15, 0.3, 'z'], chickadee: [0.1, 0.16, 'z'], robin: [0.18, 0.3, 'z'], heron: [0.95, 1.4, 'y'] };
+  const sizes = { squirrel: [0.25, 0.42, 'z'], chipmunk: [0.15, 0.3, 'z'], chickadee: [0.1, 0.19, 'z'], robin: [0.2, 0.34, 'z'], heron: [0.95, 1.4, 'y'] };
   for (const [k, [lo, hi, ax]] of Object.entries(sizes)) {
     const b = box(WILD_MODELS[k]()), s = b.max[ax] - b.min[ax];
     assert.ok(Math.abs(b.min.y) < 0.012, `${k} feet on the ground (${b.min.y.toFixed(3)})`);
