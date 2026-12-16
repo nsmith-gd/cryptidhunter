@@ -9,15 +9,20 @@
 // Crouched, not moving and out of its sight (behind a trunk or in tall grass) for a few seconds and it loses you for a
 // while; then it picks your trail back up. Reaching the car ends it (it gives up and goes).
 // Phases: display -> shadow -> approach -> setup -> charge -> (dazed | recover) -> shadow; lost; gone.
+// #467 Closing the gap: once it has charged you once (or you photographed it up close) it stops trailing at ~27 m and
+// comes in to ~10 m, and whenever it's within the trigger range (~12 m) with a line to you it charges on sight (a few
+// seconds' cooldown between charges). Every charge starts with the tell: a snort and a hoof stamp from its direction and
+// ~1 s stopped head-down. Hiding (crouched, still, out of its sight) only loses it some of the time. It never steps or
+// charges into a lit fire's radius.
 
 export const GOUGER_HUNT = {
   territory: 12,              // m: closer than this, and it knows you're there
   displayTime: 1.8,           // s of the threat display (head down, paw, snort)
   firstCharge: [25, 40],      // s after the display until the first charge
   interval: [40, 90],         // s between charges after that
-  shadow: { keep: 22, slide: 6, walk: 2.4, catchUp: 4.5, far: 32, replan: 1.5 },
+  shadow: { keep: 27, slide: 6, walk: 2.4, catchUp: 4.5, far: 36, replan: 1.5 },
   approach: { within: 15, speed: 3.6, maxTime: 20, shield: 3.5 },   // it closes to `within` m with a clear line at you; a trunk within `shield` m of you is yours to hide behind
-  setup: 1.1,                 // s it stops, faces you, drops its head and scrapes before the charge (your warning)
+  setup: 1.0,                 // s the tell: it stops, faces you, drops its head, snorts and stamps before every charge
   charge: { speed: 9, overrun: 6, maxDist: 32, hitWithin: 1.3 },
   daze: 3.5,                  // s dazed after running into a trunk or a rock
   recover: 4,                 // s backing off after a charge before it shadows again
@@ -25,6 +30,8 @@ export const GOUGER_HUNT = {
   lostTime: 25,               // s it has lost you (it searches where it last had you), then picks your trail up again
   gruntEvery: [9, 16],        // s between grunts while it shadows you
   carRange: 8,                // m from the car: it gives up the hunt
+  close: { trigger: 12, keep: 10, cooldown: 6, slide: 3, loseChance: 0.6 },   // #467 after the first charge: shadows at `keep` m, charges on sight within `trigger` m, `cooldown` s apart; a hide loses it `loseChance` of the time
+  fireRadius: 9,              // m round a lit fire it never enters (#466 the fire is a safe haven)
 };
 
 export class GougerHunt {
@@ -33,15 +40,33 @@ export class GougerHunt {
     Object.assign(this, { c, cfg, env });
     this.phase = null;          // null (not hostile) | display | shadow | approach | setup | charge | dazed | recover | lost | gone
     this.t = 0; this.next = 0; this.hidden = 0; this.charges = 0; this.dazes = 0; this.hits = 0; this.log = [];
+    this.close = false;         // #467 closing the gap: in close, charging on sight
+    this.notFooled = 0;
   }
 
   /** Back to not hostile (the gym's reset). */
-  reset() { this.phase = null; this.t = 0; this.hidden = 0; this.grunt = undefined; this.c.selfMove = false; }
+  reset() { this.phase = null; this.t = 0; this.hidden = 0; this.grunt = undefined; this.c.selfMove = false; this.close = false; }
+
+  /** #467 It closes the gap from now on (its first charge, or you photographed it up close). */
+  closeIn(why) {
+    if (this.close) return false;
+    this.close = true; this.log.push({ t: +(this.c.clock ?? 0).toFixed(1), from: this.phase, to: this.phase, why: `closing in: ${why}` });
+    this.c.emit('gouger-closes-in', { distance: this.c.playerDistance, x: this.c.agent.x, z: this.c.agent.z, why });
+    return true;
+  }
+
+  /** Inside a lit fire's radius (it never goes there). */
+  inFire(x, z) { return !!this.env.fireAt?.(x, z, this.cfg.fireRadius); }
 
   get active() { return !!this.phase && this.phase !== 'gone'; }
   get over() { return this.phase === 'gone'; }
   /** s until it next sets up a charge (while shadowing), or null. */
   get toCharge() { return this.phase === 'shadow' ? Math.max(0, this.next) : null; }
+  /** #467 Can it charge you right now: close, within the trigger range, a clear line, you not hidden or at a fire. */
+  canCharge(d) {
+    const c = this.c, C = this.cfg.close;
+    return d <= C.trigger && this.blockedAt(c.p) == null && !this.env.hidden?.(c) && !this.inFire(c.p.x, c.p.z);
+  }
 
   rand([a, b]) { return a + (this.c.rand?.() ?? Math.random()) * (b - a); }
 
@@ -81,6 +106,10 @@ export class GougerHunt {
     // Lost you: crouched, still and out of its sight for hideTime s (not while it's charging or dazed)
     if (['shadow', 'approach', 'setup', 'recover'].includes(this.phase)) {
       this.hidden = this.env.hidden?.(c) ? this.hidden + dt : 0;
+      if (this.hidden >= C.hideTime && this.close && (c.rand?.() ?? Math.random()) >= C.close.loseChance) {
+        this.hidden = 0; this.notFooled++;   // #467 not every time: it snuffles about and keeps coming
+        c.emit('gouger-not-fooled', { distance: d, x: c.agent.x, z: c.agent.z });
+      }
       if (this.hidden >= C.hideTime) {
         this.hidden = 0; this.lastKnown = { x: p.x, z: p.z }; c.agent.stop(); c.selfMove = false;
         this.set('lost', 'you hid'); c.setState('search', 'lost you: searching');
@@ -99,6 +128,7 @@ export class GougerHunt {
         this.next -= dt;
         this.follow(dt, d, dx, dz);
         if ((this.grunt -= dt) <= 0) { this.grunt = this.rand(C.gruntEvery); c.emit('gouger-grunt', { distance: d, x: c.agent.x, z: c.agent.z }); }
+        if (this.close) { if (this.next <= 0 && this.canCharge(d)) this.startSetup(); break; }   // #467 on sight
         if (this.next <= 0) { this.set('approach', 'time to charge'); c.setState('stalk', 'closing in to charge'); c.agent.speed = C.approach.speed; this.replan = 0; }
         break;
       }
@@ -123,13 +153,18 @@ export class GougerHunt {
       }
       case 'setup': {   // the tell: stopped square on, head down, scraping
         c.agent.stop(); c.faceToward(p.x, p.z, dt, 8);
-        if (this.t >= C.setup) this.startCharge(d, dx, dz);
+        if (!this.stamped && this.t >= C.setup * 0.55) { this.stamped = true; c.emit('huff', { distance: d, x: c.agent.x, z: c.agent.z, stamp: true }); }
+        if (this.t >= C.setup) {
+          if (this.inFire(p.x, p.z)) { this.backOff('you are at the fire'); break; }
+          this.startCharge(d, dx, dz);
+        }
         break;
       }
       case 'charge': {
         const K = C.charge, step = K.speed * dt, nx = c.agent.x + this.dir.x * step, nz = c.agent.z + this.dir.z * step;
         c.agent.heading = Math.atan2(-this.dir.x, -this.dir.z); c.agent.currentSpeed = K.speed;
         // a trunk or a rock in its way stops it first, even with you just the other side of it
+        if (this.inFire(nx, nz)) { this.endCharge('blocked', d, dx, dz); break; }   // pulls up short of the fire
         if (!c.agent.grid.isWalkable(nx, nz)) { this.endCharge(this.run > 1.5 ? 'trunk' : 'blocked', d, dx, dz); break; }
         if (d <= K.hitWithin) { this.endCharge('hit', d, dx, dz); break; }
         c.agent.x = nx; c.agent.z = nz; this.run += step;
@@ -143,7 +178,7 @@ export class GougerHunt {
         break;
       }
       case 'recover': {
-        if (this.t >= C.recover || !c.agent.hasPath) { this.next = this.rand(C.interval); this.toShadow('back to shadowing you'); }
+        if (this.t >= C.recover || !c.agent.hasPath) { this.next = this.close ? C.close.cooldown : this.rand(C.interval); this.toShadow('back to shadowing you'); }
         break;
       }
       case 'lost': {   // it walks to where it last had you and casts about, then picks the trail up again
@@ -151,7 +186,7 @@ export class GougerHunt {
           const a = (c.rand?.() ?? Math.random()) * Math.PI * 2, s = c.agent.grid.sample?.(this.lastKnown.x + Math.cos(a) * 8, this.lastKnown.z + Math.sin(a) * 8, 4);
           if (s) c.agent.setDestination(s.x, s.z);
         }
-        if (this.t >= C.lostTime) { this.next = Math.max(this.next, this.rand(C.firstCharge) * 0.5); this.toShadow('picked your trail back up'); c.emit('gouger-found', { distance: d, x: c.agent.x, z: c.agent.z }); }
+        if (this.t >= C.lostTime) { this.next = this.close ? C.close.cooldown : Math.max(this.next, this.rand(C.firstCharge) * 0.5); this.toShadow('picked your trail back up'); c.emit('gouger-found', { distance: d, x: c.agent.x, z: c.agent.z }); }
         break;
       }
     }
@@ -162,14 +197,18 @@ export class GougerHunt {
 
   /** Keep `keep` m off you, a little to one side, faster when it has fallen behind. */
   follow(dt, d, dx, dz) {
-    const c = this.c, S = this.cfg.shadow;
-    c.agent.speed = d > S.far ? S.catchUp : S.walk;
+    const c = this.c, S = this.cfg.shadow, K = this.close ? this.cfg.close : S;
+    c.agent.speed = d > S.far || (this.close && d > K.keep + 6) ? S.catchUp : S.walk;
     if ((this.replan -= dt) > 0 && c.agent.hasPath) return;
-    this.replan = S.replan;
+    this.replan = this.close ? Math.min(S.replan, 0.8) : S.replan;
     const ux = -dx / d, uz = -dz / d, side = this.slide ??= (c.rand?.() ?? 0.5) < 0.5 ? -1 : 1;
-    const want = { x: c.p.x + ux * S.keep - uz * S.slide * side, z: c.p.z + uz * S.keep + ux * S.slide * side };
+    let want = { x: c.p.x + ux * K.keep - uz * K.slide * side, z: c.p.z + uz * K.keep + ux * K.slide * side };
+    if (this.inFire(want.x, want.z)) {   // never into the fire's light: hold off at its edge, on its own side
+      const f = this.env.fireAt(want.x, want.z, this.cfg.fireRadius), fd = Math.hypot(c.agent.x - f.x, c.agent.z - f.z) || 1, r = this.cfg.fireRadius + 2;
+      want = { x: f.x + (c.agent.x - f.x) / fd * r, z: f.z + (c.agent.z - f.z) / fd * r };
+    }
     const s = c.agent.grid.sample?.(want.x, want.z, 5);
-    if (s) c.agent.setDestination(s.x, s.z);
+    if (s && !this.inFire(s.x, s.z)) c.agent.setDestination(s.x, s.z);
   }
 
   /** How far from you the first trunk or rock on its line at you is (m), or null for a clear line. */
@@ -180,7 +219,8 @@ export class GougerHunt {
   }
 
   startSetup() {
-    const c = this.c; c.agent.stop(); this.set('setup', 'setting up'); c.setState('threat', 'setting up a charge: head down, scraping');
+    const c = this.c; c.agent.stop(); this.set('setup', 'setting up'); this.stamped = false;
+    c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z, stamp: true });   // #467 the tell, from its direction c.setState('threat', 'setting up a charge: head down, scraping');
     c.emit('gouger-setup', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z });
   }
 
@@ -190,6 +230,7 @@ export class GougerHunt {
     c.agent.stop(); c.selfMove = true; this.set('charge', 'charging');
     c.setState('charge', 'charging: a straight line at you'); c.attacks = (c.attacks ?? 0) + 1;
     c.emit('gouger-charge', { distance: d, x: c.agent.x, z: c.agent.z });
+    this.closeIn('it charged you');   // #467 from its first charge on it hunts in close
   }
 
   endCharge(how, d, dx, dz) {

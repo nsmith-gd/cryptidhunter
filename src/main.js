@@ -671,6 +671,8 @@ function cryptidEvent(type, e) {
   if (type === 'gouger-setup') { displayAudio.play(huntPan()); captions.say('a hoof scrapes the ground, a hard snort', { x: e.x, z: e.z }, 1.2); }
   if (type === 'gouger-dazed') { captions.say('a crack of wood and a grunt', { x: e.x, z: e.z }, 1.5); photo?.toast(`${e.name} slams into the trunk and stands there dazed. Now's your shot.`); }
   if (type === 'gouger-lost') photo?.toast('The grunting stops. It has lost you... for now.');
+  if (type === 'gouger-closes-in') { captions.say('grunting, closer now: it isn\'t hanging back any more', { x: e.x, z: e.z }, 2.5); photo?.toast('It\'s done hanging back. It will come in close and charge the moment it sees you.'); }
+  if (type === 'gouger-not-fooled') captions.say('snuffling, closer: it hasn\'t lost you', { x: e.x, z: e.z }, 2);
   if (type === 'gouger-found') captions.say('a grunt: it has your trail again', { x: e.x, z: e.z }, 2);
   if (type === 'gouger-gives-up') photo?.toast('Behind you it grunts once and crashes off into the trees. You made it.');
 }
@@ -951,6 +953,7 @@ if (ladders) fieldMap.knownAt = () => { const l = ladders.onDeck(); return l ? {
       q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;      fieldMap.pin({ kind: 'photo', x: player.position.x, z: player.position.z, label: `PHOTO ${tripTime()}` });   // #444 where you took it
     }
     if (go?.hunt && shot.evidence?.quality && !go.hunt.phase && go.p) go.hunt.enter('you photographed it');   // #460 a graded photo enters its territory
+    if (go?.hunt?.active && shot.evidence?.quality && (shot.distance ?? 99) <= go.hunt.cfg.close.trigger + 3) go.hunt.closeIn('you photographed it up close');   // #467
     if (go?.slopeHere) { const s = go.slopeHere(), speed = go.agent.currentSpeed ?? 0; if (s.slope > 0.15 && speed > 0.3) evidence.addGait(go, { slope: s.slope, speed }); }
     return shot;
   };
@@ -1614,6 +1617,8 @@ function present(dt) {
     // crouched and not moving, in tall cover or with a trunk or a rock between you
     hidden: (g) => player.crouching && Math.hypot(player.velocity.x, player.velocity.z) < 0.2
       && (player.inCover || !g.agent.grid.lineClear(g.agent.x, g.agent.z, player.position.x, player.position.z)),
+    // #467 a lit fire (one you built, or the campsite's) it never goes near: { x, z } of the fire, or null
+    fireAt: (x, z, r) => campSite?.litFireNear(x, z, r) ?? (fieldKit?.fires ?? []).find((f) => Math.hypot(f.x - x, f.z - z) < r) ?? null,
     atCar: () => !!map.daylight && Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) < (c.hunt.cfg.carRange ?? 8),
   });
   survival.render();
