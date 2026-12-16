@@ -256,25 +256,59 @@ export class CinematicLighting {
 // #426 Dusk into night, keyed to the trip clock. The light runs on a 0-1 light phase (0 at the trip's start time, 1 at
 // its end), not on clock times, so whatever start and end the gameplay track sets, the trip opens in early dusk (a low
 // warm sun, long shadows) and falls steadily into real night, deepest by its last third. phaseU() maps the phase onto
-// the day grade's axis (DaylightCycle keys: 0.7 early dusk, 1 last light, 2 night, 2.5 deep night). The phases are the
-// director's #415 follow-up on the 5:30-9:40 PM trip: sunset 6:15, last light 6:45, night 7:30, deep night 8:15.
+// the day grade's axis (DaylightCycle keys: 0.7 golden hour, 0.88 sunset, 1 last light, 2 night, 2.5 deep night).
+// #438 The sunset lingers (director: dusk looks great and should last longer). On the 5:30-9:40 PM trip: golden hour
+// to about 7:15, sunset light to last light at 7:45, night by 8:15 (the last third), deepest by about 8:55.
 export const DUSK_NIGHT = {
-  lastLight: 0.3,    // the sun is gone (the ember band on the horizon) by this phase
-  nightBy: 0.48,     // night (deep sky, blue-grey haze closing in, past a few metres you see by the torch)
-  deepBy: 2 / 3,     // and deepest from the last third on
+  sunset: 0.42,      // the sunset light (u 0.88) by this phase: the golden hour fills the first 42% of the trip
+  lastLight: 0.54,   // the sun is gone (the ember band on the horizon) by this phase
+  nightBy: 0.66,     // night (deep sky, blue-grey haze closing in, past a few metres you see by the torch)
+  deepBy: 0.82,      // and deepest from here on
   dayLead: 120,      // minutes before the trip's start that the gym's afternoon look spots ease back to day
 };
 /** The trip's light phase: 0 at C.startMin, 1 at C.endMin (clamped). Pure. */
 export function lightPhase(mins, C) {
   return Math.max(0, Math.min(1, (mins - C.startMin) / Math.max(1, C.endMin - C.startMin)));
 }
-/** The grade axis u for a time of day on a trip clock C: 0.7 at the start, 1 at last light, 2 at nightBy, 2.5 from deepBy. Before
- *  the trip (look spots held at an afternoon time) u eases back down to 0, the day grade. Pure. */
+/** The grade axis u for a time of day on a trip clock C: 0.7 at the start, 0.88 at sunset, 1 at last light, 2 at
+ *  nightBy, 2.5 from deepBy. Before the trip (look spots held at an afternoon time) u eases back down to 0. Pure. */
 export function phaseU(mins, C) {
   const D = DUSK_NIGHT;
   if (mins < C.startMin) return 0.7 * Math.max(0, 1 - (C.startMin - mins) / D.dayLead);
   const p = lightPhase(mins, C);
-  if (p < D.lastLight) return 0.7 + 0.3 * p / D.lastLight;
+  if (p < D.sunset) return 0.7 + 0.18 * p / D.sunset;
+  if (p < D.lastLight) return 0.88 + 0.12 * (p - D.sunset) / (D.lastLight - D.sunset);
   if (p < D.nightBy) return 1 + (p - D.lastLight) / (D.nightBy - D.lastLight);
   return 2 + 0.5 * Math.min(1, (p - D.nightBy) / (D.deepBy - D.nightBy));
+}
+
+// #438 The sun's own path, separate from the grade, on the same light phase: it sinks a little in the first half hour,
+// then barely moves through the golden hour (about half a degree per real minute on the 20-minute trip, 18:00-19:30),
+// then sets. The moon takes over only while the key light is dimmed almost to nothing, so the shadows never swing.
+//   el / az: [phase, degrees] knots (az: compass-like, 0 = +z, -90 = -x; the sun is in the west-north-west)
+export const SUN_PATH = {
+  el: [[0, 17.4], [0.12, 12], [0.48, 8.5], [0.56, 1], [0.6, -1]],
+  az: [[0, -111.8], [0.12, -113], [0.48, -116.5], [0.56, -119], [0.6, -119.5]],
+  handover: 0.6,          // the phase the key light swaps from the sun to the moon
+  dim: [0.56, 0.64, 0.04], // the key light dips to 4% over [from, to], lowest at the handover
+};
+/** Monotone cubic through [x, y] knots (no overshoot, so the sun never bobs back up). Pure. */
+export function smoothKnots(K, x) {
+  if (x <= K[0][0]) return K[0][1];
+  if (x >= K.at(-1)[0]) return K.at(-1)[1];
+  const n = K.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((K[i + 1][1] - K[i][1]) / (K[i + 1][0] - K[i][0]));
+  m.push(d[0]); for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : 3 * (d[i - 1] + d[i]) / ((2 * d[i] + d[i - 1]) / d[i - 1] + (d[i] + 2 * d[i - 1]) / d[i])); m.push(d.at(-1));
+  let i = 0; while (x > K[i + 1][0]) i++;
+  const h = K[i + 1][0] - K[i][0], t = (x - K[i][0]) / h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * K[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * K[i + 1][1] + (t3 - t2) * h * m[i + 1];
+}
+/** The sun at a phase: { el, az } in degrees, dir (unit [x, y, z] toward the sun), dim (key light multiplier), and
+ *  sun (false once the moon has the key). Before the trip's start returns null (the day grade's own sun). Pure. */
+export function sunAt(p) {
+  const P = SUN_PATH, [d0, d1, dk] = P.dim;
+  const dim = p <= d0 || p >= d1 ? 1 : (() => { const h = P.handover, t = p < h ? (p - d0) / (h - d0) : (d1 - p) / (d1 - h), s = 1 - t; return dk + (1 - dk) * s * s; })();
+  if (p >= P.handover) return { el: null, az: null, dir: null, dim, sun: false };
+  const el = smoothKnots(P.el, p), az = smoothKnots(P.az, p), e = Math.max(0.5, el) * Math.PI / 180, a = az * Math.PI / 180;
+  return { el, az, dir: [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], dim, sun: true };
 }
