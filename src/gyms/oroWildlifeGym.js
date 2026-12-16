@@ -12,12 +12,12 @@ import { dayGrade, eveningKeys } from '../maps/oroMedonte.js';
 
 const q = new URLSearchParams(location.search);
 const ANIMALS = {
-  squirrel: { clips: ['idle', 'hop', 'climb'], dist: 1.1, h: 0.12, home: { trunk: { x: 0.9, z: 0, r: 0.25, h: 12 } } },
-  chipmunk: { clips: ['idle', 'hop', 'dash'], dist: 0.9, h: 0.08, home: { y: 0, burrow: { x: 1.5, z: 0 } } },
-  chickadee: { clips: ['idle', 'hop', 'fly-off'], dist: 0.7, h: 0.07, home: { perch: { x: 1.2, y: 2.2, z: 0 } } },
-  robin: { clips: ['idle', 'hop', 'fly-off'], dist: 0.9, h: 0.1, home: { perch: { x: 1.2, y: 2.2, z: 0 } } },
-  deer: { clips: ['idle', 'graze', 'walk', 'bound'], dist: 4.2, h: 0.9 },
-  heron: { clips: ['idle', 'wade', 'fly-off'], dist: 3.2, h: 0.75, home: { spots: [{ x: 0, z: 0 }, { x: 0, z: 6 }] } },
+  squirrel: { clips: ['idle', 'hop', 'climb'], dist: 0.75, h: 0.11, home: { trunk: { x: 0.9, z: 0, r: 0.25, h: 12 } } },
+  chipmunk: { clips: ['idle', 'hop', 'dash'], dist: 0.55, h: 0.07, home: { y: 0, burrow: { x: 1.5, z: 0 } } },
+  chickadee: { clips: ['idle', 'hop', 'fly-off'], dist: 0.42, h: 0.07, home: { perch: { x: 1.2, y: 2.2, z: 0 } } },
+  robin: { clips: ['idle', 'hop', 'fly-off'], dist: 0.62, h: 0.1, home: { perch: { x: 1.2, y: 2.2, z: 0 } } },
+  deer: { clips: ['idle', 'graze', 'walk', 'bound'], dist: 3.6, h: 0.85 },
+  heron: { clips: ['idle', 'wade', 'fly-off'], dist: 2.8, h: 0.7, home: { spots: [{ x: 0, z: 0 }, { x: 0, z: 6 }] } },
 };
 const st = { a: ANIMALS[q.get('a')] ? q.get('a') : 'deer', clip: q.get('clip') ?? 'idle', light: q.get('light') === 'dusk' ? 'dusk' : 'day', yaw: q.has('yaw') ? Number(q.get('yaw')) : null, spin: q.get('spin') !== '0' };
 
@@ -85,7 +85,7 @@ function clip(name) {
   c.pos.set(0, 0, 0); c.yaw = 0; c.t = 0; c.o.visible = true; c.o.scale.setScalar(1);
   if (st.clip === 'idle') { c.state = 'idle'; c.wait = 1e9; }
   if (st.clip === 'hop') { c.state = 'hop'; c.wait = 1e9; }
-  if (st.clip === 'wade') { c.state = 'walk'; }
+  if (st.clip === 'wade') { c.state = 'walk'; c.goal = cur.A.home.spots[1]; }
   if (st.clip === 'climb' || st.clip === 'dash' || st.clip === 'fly-off') player.position.set(1.5, 0, 0);   // walk up: it flees
 }
 // keep the clip looping: put it back when it has played out
@@ -101,7 +101,7 @@ function keepLooping(dt) {
   }
   cur.w.update(dt, player);
   if (st.clip === 'idle' || st.clip === 'hop') { if (c.state !== st.clip && !(st.clip === 'hop' && c.state === 'peck')) { c.state = st.clip; c.t = 0; } c.wait = 1e9; if (Math.hypot(c.pos.x, c.pos.z) > 0.6) c.pos.set(0, 0, 0); }
-  if (st.clip === 'wade' && Math.hypot(c.pos.x, c.pos.z) > 2.5) { c.pos.set(0, 0, 0); }
+  if (st.clip === 'wade') { if (c.state !== 'walk' || Math.hypot(c.pos.x, c.pos.z) > 2.5) { c.pos.set(0, 0, 0); c.state = 'walk'; c.t = 0; c.goal = cur.A.home.spots[1]; } }
   cur.t = (cur.t ?? 0) + dt;
   if ((st.clip === 'climb' || st.clip === 'dash' || st.clip === 'fly-off') && cur.t > 5) { cur.t = 0; build(); }
 }
@@ -135,14 +135,16 @@ addEventListener('pointermove', (e) => { if (drag != null) { view -= (e.clientX 
 if (st.yaw != null) st.spin = false;
 
 light(st.light); build(); drawPanel();
-let last = performance.now();
+let last = performance.now(); const cam = new THREE.Vector3();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   keepLooping(dt);
   if (st.spin) view += dt * 0.35;
-  const A = cur.A, focus = cur.deer ? cur.deer.o.position : cur.c.o.position, fx = st.clip === 'idle' || st.clip === 'graze' || st.clip === 'hop' ? focus.x : 0, fz = st.clip === 'idle' || st.clip === 'graze' || st.clip === 'hop' ? focus.z : 0;
-  camera.position.set(fx + Math.sin(view) * A.dist, A.h + A.dist * 0.28, fz + Math.cos(view) * A.dist);
-  camera.lookAt(fx, A.h, fz);
+  // the camera follows the creature (eased), its height too (up the trunk, into the air), and widens for a flight
+  const A = cur.A, f = (cur.deer ? cur.deer.o : cur.c.o).position, far = st.clip === 'fly-off' || st.clip === 'climb' ? 2.2 : 1;
+  cam.x += (f.x - cam.x) * Math.min(1, dt * 4); cam.y += (f.y - cam.y) * Math.min(1, dt * 4); cam.z += (f.z - cam.z) * Math.min(1, dt * 4);
+  camera.position.set(cam.x + Math.sin(view) * A.dist * far, cam.y + A.h + A.dist * far * 0.28, cam.z + Math.cos(view) * A.dist * far);
+  camera.lookAt(cam.x, cam.y + A.h, cam.z);
   renderer.render(scene, camera);
 });
 window.__wild = {
