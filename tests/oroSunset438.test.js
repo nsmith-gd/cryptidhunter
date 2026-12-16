@@ -37,7 +37,7 @@ test('#438 smoothKnots passes through its knots and stays monotone between them'
   let prev = Infinity; for (let x = 0; x <= 0.6; x += 0.005) { const y = smoothKnots(K, x); assert.ok(y <= prev + 1e-9); prev = y; }
 });
 
-test('#438 the daylight cycle aims the light at the sun path, and re-aims the shadows in steps', () => {
+test('#438 the daylight cycle aims the light at the sun path, and re-aims the shadows with it (#462 continuously)', () => {
   const mat = { uniforms: { horizon: { value: new THREE.Color() }, zenith: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, band: { value: new THREE.Color() } } };
   const night = { moon: new THREE.DirectionalLight(), moonDir: new THREE.Vector3(0, 1, 0), sky: { children: [{ material: mat }, { material: { opacity: 0 } }] }, cfg: {} };
   const scene = { fog: new THREE.FogExp2(0xffffff, 0.01), background: new THREE.Color() };
@@ -48,6 +48,7 @@ test('#438 the daylight cycle aims the light at the sun path, and re-aims the sh
   const r0 = d.reaims ?? 0;
   for (let m = 18 * 60; m <= 19 * 60 + 30; m += 0.25) go(m);   // 90 trip min in quarter-minute ticks
   const steps = (d.reaims ?? 0) - r0;
-  assert.ok(steps > 0 && steps <= 361 / 15 + 2, `stepped re-aims, at most one in 15 updates (#457 a creep), not one a frame (${steps})`);
+  // #462 the shadows follow the sun continuously: re-aimed every other update (30 a second in play), not in steps
+  assert.ok(steps > 361 / 15 && steps <= 361 / 2 + 2, `re-aimed every other update (${steps})`);
   assert.ok(night.aimDir.angleTo(night.moonDir) <= DAYLIGHT_SHADOW_STEP + 1e-9, 'the aim never lags more than a step');
 });
