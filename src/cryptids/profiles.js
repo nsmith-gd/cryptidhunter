@@ -1,5 +1,6 @@
 import { BIGFOOT_TIERS } from './brains/bigfootBrain.js';
 import { LADDER } from './dangerLadder.js';   // #434
+import { GOUGER_HUNT } from './gougerHunt.js';   // #460
 
 // Per-cryptid tuning. The shared CryptidAI reads everything from a profile, so each cryptid
 // (Bigfoot, ...) is just a different data entry on the same brain. L0: movement + flee numbers
@@ -157,6 +158,8 @@ export const GOUGER = makeProfile({
   // lockDrain per s), the danger meter drains threatDrain per s and it walks past or turns away instead of charging.
   // Moving or making a noise breaks it.
   stillness: Object.freeze({ enabled: true, holdSec: 2, threatDrain: 0.6, lockDrain: 1.5 }),
+  // #460 Territorial: inside ~12 m (or photographed, or pushed to its display) it threat-displays, then hunts you to the car.
+  hunt: GOUGER_HUNT,
   postHitCooldownSec: 90,                  // #442 one hit, then it backs off: no second attack for 90 s (the ladder tops out at the display)
   actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'alert', 'display', 'attack', 'flee', 'return']),
   // #356 Bait in reach beats shadowing you (feed scores over stalk) unless it has already made you out; it smells it 70 m off.

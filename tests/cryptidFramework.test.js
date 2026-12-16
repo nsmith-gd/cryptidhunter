@@ -47,7 +47,7 @@ test('awareness stages climb and fall: unaware -> suspicious/investigating -> id
   const base = getSpecies('gouger');
   // #345 pinned to the pre-#345 senses (hearing 2, default gain): this is the shared ladder, not the Gouger's stealth tuning,
   // and its quicker #345 hearing would jump straight from a faint cue to identified.
-  const g = m.spawn(makeProfile({ ...base, id: 'gougerNoStalk', stalk: null, senses: { ...base.senses, hearing: 2.0, gain: 3 }, actions: base.actions.filter((a) => a !== 'stalk') }), 0, -10);
+  const g = m.spawn(makeProfile({ ...base, id: 'gougerNoStalk', stalk: null, hunt: null, senses: { ...base.senses, hearing: 2.0, gain: 3 }, actions: base.actions.filter((a) => a !== 'stalk') }), 0, -10);
   player.position.set(25, 0, 25);
   run(g, 1);
   assert.equal(g.stage, 'unaware');
@@ -69,14 +69,15 @@ test('awareness stages climb and fall: unaware -> suspicious/investigating -> id
   assert.ok(g.history.some((h) => h.to === 'flee'), 'it fled when identified');
 });
 
-test('the Sidehill Gouger never hunts you down; cornered it warns first (#434 its one charge comes off the danger ladder)', () => {
+test('the Sidehill Gouger: cornered, it warns first with its threat display before any charge (#460 then it hunts you)', () => {
   const { player, m, run } = world();
   const g = m.spawn(getSpecies('gouger'), 0, -10);
   run(g, 7, () => { player.position.set(g.agent.x + 1.5, 0, g.agent.z); player.noise = 1; player.noiseRadius = 10; });
   assert.ok(!g.history.some((h) => h.to === 'aggress'));
   const to = g.history.map((h) => h.to);
-  assert.ok(to.indexOf('alert') >= 0 && to.indexOf('alert') < to.indexOf('display'), `${to}`);
-  assert.ok(to.includes('flee'), `${to}`);
+  assert.ok(to.indexOf('threat') >= 0, `${to}`);
+  assert.ok(!to.includes('charge') || to.indexOf('threat') < to.indexOf('charge'), `the display comes first: ${to}`);
+  assert.ok(g.hunt.active, 'hostile for the rest of the trip');
 });
 
 test('a brand-new species plugs in as data only: a territorial creature warns, pursues, then disengages back to its range', () => {

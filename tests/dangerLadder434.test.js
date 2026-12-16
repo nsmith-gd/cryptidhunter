@@ -50,7 +50,7 @@ function world() {
   const run = (seconds, each = () => {}) => { for (let t = 0; t < seconds; t += 1 / 30) { if (each(t) === false) break; m.update(1 / 30); } };
   return { player, m, run };
 }
-const noStalk = () => makeProfile({ ...GOUGER, id: 'gouger434', stalk: null, actions: GOUGER.actions.filter((a) => a !== 'stalk') });
+const noStalk = () => makeProfile({ ...GOUGER, id: 'gouger434', stalk: null, hunt: null, actions: GOUGER.actions.filter((a) => a !== 'stalk') });
 
 test('the Gouger runs on the ladder (the #422 bluff is gone)', () => {
   assert.ok(GOUGER.ladder && !GOUGER.actions.includes('bluff'));

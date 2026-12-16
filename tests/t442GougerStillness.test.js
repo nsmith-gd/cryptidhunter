@@ -70,7 +70,7 @@ function world(profile, z) {
   const run = (seconds, each = () => {}) => { for (let t = 0; t < seconds; t += 1 / 30) { if (each(t) === false) break; m.update(1 / 30); } };
   return { player, g, events, run };
 }
-const prof = (o = {}) => makeProfile({ ...GOUGER, id: 'gouger442s', stalk: null, actions: GOUGER.actions.filter((a) => a !== 'stalk'), ...o });
+const prof = (o = {}) => makeProfile({ ...GOUGER, id: 'gouger442s', stalk: null, hunt: null, actions: GOUGER.actions.filter((a) => a !== 'stalk'), ...o });
 
 // push it up to its warning display by walking at it making noise, then freeze (crouched or not) 2.8 m from it, inside its personal space
 function provokeThenFreeze({ crouch, profile = prof() }) {
