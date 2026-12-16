@@ -28,8 +28,10 @@ test('six slots: camera, flashlight, bait, trail camera, audio lure, spare batte
   assert.deepEqual(cells.map((c) => /data-id="([^"]*)"/.exec(c)[1]), ['camera', 'flashlight', 'bait', 'trailCamera', 'audioLure', 'spareBatteries']);
   assert.deepEqual(cells.map((c) => /data-n="(\d)"/.exec(c)[1]), ['1', '2', '3', '4', '5', '6']);
   assert.ok(cells.every((c) => (c.match(/<i class="[abcd]"><\/i>/g) ?? []).length === 4), 'four corner brackets each');
-  assert.ok(cells[0].startsWith(' on') && cells[1].startsWith(' on'), 'camera and flashlight start in hand');
+  assert.ok(!cells[0].startsWith(' on') && !cells[1].startsWith(' on'), '#456 the trip starts with both hands empty');
   assert.match(cells[0], /class="ct">24</); assert.match(cells[2], /class="ct">3</);
+  lo.hands.toggle('camera'); lo.renderHotbar();
+  assert.ok(lo.el.innerHTML.split('class="hb').slice(1)[0].startsWith(' on'), '1 takes the camera out: its brackets light');
   lo.hands.toggle('camera'); lo.renderHotbar();
   assert.ok(!lo.el.innerHTML.split('class="hb').slice(1)[0].startsWith(' on'), 'camera put away: its brackets dim');
 });
