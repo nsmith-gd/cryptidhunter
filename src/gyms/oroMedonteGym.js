@@ -426,6 +426,51 @@ export const LOOK_SPOTS = {
   squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
+// #464 The evidence sampler: every kind of ground sign laid out in two rows on one ground (litter, needles or meadow),
+// fresh in the near row (Gouger print pair, hair, droppings, scuff, grazed grass, and a deer's print) and old behind
+// (the same five), seen from 2.4 m with the eyes on them. Signs are laid when you go there (and cleared when you go again).
+{
+  const tr = map.trails[0], at = (s) => pointAtArc(tr, s), nearConifer = (x, z) => map.conifers.some((c) => Math.hypot(c.x - x, c.z - z) < 3 + c.h * 0.12 + 1.5);
+  const soft = (x, z) => map.groundKind(x, z) === 'soil' && !(map.flora?.coverAt?.(x, z, 0.6) > 0.2) && !map.colliders.some((b) => !b.step && b.max.y > H(x, z) + 0.3 && x > b.min.x - 0.8 && x < b.max.x + 0.8 && z > b.min.z - 0.8 && z < b.max.z + 0.8);
+  const room = (x, z, ux, uz) => [-1.6, 0, 1.6].every((l) => [-1, 0, 1].every((f) => soft(x - uz * l + ux * f, z + ux * l + uz * f))) && soft(x - ux * 2.4, z - uz * 2.4);
+  const layoutAt = (x, z, ux, uz, name) => ({ name, x: x - ux * 2.4, z: z - uz * 2.4, look: [x, z], pitch: -0.62, exact: true, centre: { x, z, ux, uz } });
+  // litter: just off the trail in the deep woods (the trail look spot's stretch), clear of needle carpets and tall cover
+  for (let s = 175; s < 700 && !SPOTS.samplerLitter; s += 6) {
+    const a = at(s), b = at(s + 2), d = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
+    for (const side of [1, -1]) {
+      const x = a.x + nx * side * 4.5, z = a.z + nz * side * 4.5;
+      if (!nearConifer(x, z) && room(x, z, nx * side, nz * side)) { SPOTS.samplerLitter = layoutAt(x, z, nx * side, nz * side, 'Evidence sampler (leaf litter)'); break; }
+    }
+  }
+  // needles: on the carpet under a big pine or hemlock near the trail, looking toward its trunk
+  const t0 = tr[Math.floor(tr.length * 0.3)] ?? tr[0];
+  for (const c of [...map.conifers].filter((c) => c.h > 9).sort((a, b) => Math.hypot(a.x - t0.x, a.z - t0.z) - Math.hypot(b.x - t0.x, b.z - t0.z)).slice(0, 80)) {
+    let hit = null;
+    for (let k = 0; k < 8 && !hit; k++) { const ux = Math.cos(k * Math.PI / 4), uz = Math.sin(k * Math.PI / 4), x = c.x + ux * 2.6, z = c.z + uz * 2.6; if (room(x, z, -ux, -uz)) hit = layoutAt(x, z, -ux, -uz, 'Evidence sampler (pine needles)'); }
+    if (hit) { SPOTS.samplerNeedles = hit; break; }
+  }
+  // meadow: in the feeding meadow, looking across it
+  { const M = L.meadow; for (let r = 0; r < 20 && !SPOTS.samplerMeadow; r += 2) for (let k = 0; k < 8; k++) { const x = M.x + Math.cos(k) * r, z = M.z + Math.sin(k) * r; if (room(x, z, 1, 0)) { SPOTS.samplerMeadow = layoutAt(x, z, 1, 0, 'Evidence sampler (meadow)'); break; } } }
+  const FP = gouger?.profile.clues.footprint ?? { length: 0.2, width: 0.13, uneven: 0.6, pair: true };
+  const ROW = [
+    ['footprint', { ...FP, pair: true, up: 1 }], ['hair', { size: 1 }], ['scat', { size: 1 }], ['scuff', { pebble: true }], ['grazed', { radius: 0.3 }], ['deerTrack', { pair: true, scale: 1.2 }, 'deer'],
+  ];
+  let laid = [];
+  G.gymSampler = (id) => {
+    for (const c of laid) G.clues.remove(c);
+    laid = [];
+    const sp = SPOTS[id]?.centre; if (!sp) return [];
+    const { x, z, ux, uz } = sp, heading = Math.atan2(-ux, -uz);   // the prints' toes point away from you (local -z forward)
+    ROW.forEach(([type, data, who], i) => for0(type, data, who, i - 2.5, -0.5, false));
+    ROW.slice(0, 5).forEach(([type, data, who], i) => for0(type, data, who, i - 2, 0.6, true));
+    function for0(type, data, who, l, f, old) {
+      const px = x - uz * l * 0.46 + ux * f, pz = z + ux * l * 0.46 + uz * f;
+      laid.push(G.clues.spawn(type, { cryptidId: who ?? 'sampler', position: { x: px, y: 0, z: pz }, rotationY: heading, data: { ...data, old }, lifetime: 1e9 }));
+    }
+    return laid;
+  };
+  for (const [k, id] of [['sampler', 'samplerLitter'], ['samplerneedles', 'samplerNeedles'], ['samplermeadow', 'samplerMeadow']]) if (SPOTS[id]) LOOK_SPOTS[k] = { id, name: SPOTS[id].name, sampler: true };
+}
 const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 + 15 };   // dusk: the sunset light (#441 7:15 PM on #438's light)
 // #415 &t=HH:MM holds any time of day (18:00 golden hour, 19:00, 19:40 last light, 20:15 just after dark), on a look spot or anywhere.
 const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -470,6 +515,7 @@ function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'),
   holdClock(t ?? (dusk ? LOOK_TIME.dusk : LOOK_TIME.day));
   G.gymLakebedHold?.(false);
   teleport(L0.id); player.velocity.set(0, 0, 0);
+  if (L0.sampler) G.gymSampler(L0.id);   // #464
   if (SPOTS[L0.id].under) G.gymLakebedHold(true, SPOTS[L0.id].under);
   G.gymLook = spot;
   return true;

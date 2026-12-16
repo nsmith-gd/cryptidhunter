@@ -712,6 +712,8 @@ aiDebug.seed = runSeed;   // #459 the F4 panel shows the run seed
 const clues = new ClueSystem(scene);
 clues.viewer = player.position;   // #420 far signs aren't drawn
 if (map.flora) clues.on((ev, c) => { if (ev === 'spawn') map.flora.trample(c.x, c.z); });   // #364 signs flatten the tall cover round them: never hidden in the meadow
+if (map.clearForSign) clues.on((ev, c) => { if (ev === 'spawn' && c.type !== 'scratch' && c.type !== 'branch') map.clearForSign(c.x, c.z); });   // #464 and the ferns, bushes and stones within half a metre go
+clues.place = map.signSpot ?? null;   // #464 a sign on the ground never lands inside a rock
 const clueTrails = new ClueTrails(scene, cryptids, clues, colliders);
 clueTrails.groundKind = map.groundKind ?? null;   // #347 prints only take on soft ground: the trail breaks on rock
 // #341 F3 asks for the path; it's drawn only while the F4 panel is open too (syncDebugPath, each frame).

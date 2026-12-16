@@ -1899,6 +1899,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     groundTypeAt, groundTypes: ['soil', 'leaf', 'rock', 'mud'],   // #350
     rocks: { mask, openings: rocks.openings, steps: rocks.steps, stats: rocks.stats }, overlook: rocks.overlook,   // #350
     keepClear: (x, z) => clear(x, z),
+    conifers: standing.filter((t) => t.sp === 'whitePine' || t.sp === 'hemlock').map(({ x, z, h }) => ({ x, z, h })),   // #464 the needle carpets (the gym's evidence sampler)
+    clearForSign: (x, z) => kit.clearAround(x, z, SIGN_CLEAR.r, (k) => SIGN_CLEAR.keys.test(k)),   // #464
+    signSpot: (x, z) => signSpotFrom(colliders, heightAt, x, z),   // #464
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
     clock: ORO.dusk,              // #421 late afternoon into dark: be back at the car by 9:40 PM
     // #395 thirst bites inside the 2:30-7:40 day: you set off a little dry with one litre packed, and the hills and
@@ -1967,6 +1970,21 @@ export function duskGrade() {
 // last third (8:15 PM). Before the start (the look spots' 3:30 PM day) it eases back to the day grade. Pure.
 // #438 the sunset lingers: golden to ~7:15, sunset light 7:30, last light 7:45, blue hour 8:00, night 8:15, deep ~8:55 PM
 // (cinematicLighting DUSK_NIGHT); the sun follows its own eased path (sunPath), nearly still 6:00-7:30 PM.
+// #464 Ground evidence stands clear: the small ground clutter (ferns, bushes, grass tufts, litter cards, cobbles, river
+// stones, moss cushions, half-buried slabs) within r of a sign is cleared when it is laid, and a sign that would land
+// inside a boulder, a trunk or a log is moved to the nearest open ground (searched out to `search` m, else left).
+export const SIGN_CLEAR = { r: 0.5, pad: 0.15, search: 3, keys: /^(fern|fernClump|bush|grass|litter|cobble|riverStone|mossCushion|slab|broadLeaf):/ };
+/** #464 (x, z), or the nearest point within SIGN_CLEAR.search m outside every solid collider (rocks, trunks, logs). Pure. */
+export function signSpotFrom(colliders, heightAt, x, z, C = SIGN_CLEAR) {
+  const inside = (px, pz) => { const y = heightAt(px, pz); return colliders.some((b) => !b.step && b.max.y > y + 0.25 && b.min.y < y + 0.5
+    && px > b.min.x - C.pad && px < b.max.x + C.pad && pz > b.min.z - C.pad && pz < b.max.z + C.pad); };
+  if (!inside(x, z)) return null;
+  for (let r = 0.25; r <= C.search; r += 0.25) for (let a = 0; a < 12; a++) {
+    const px = x + Math.cos(a / 12 * 2 * Math.PI) * r, pz = z + Math.sin(a / 12 * 2 * Math.PI) * r;
+    if (!inside(px, pz)) return { x: px, z: pz };
+  }
+  return null;
+}
 export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
 /** #438 The sun on its own eased path for a time of day (null before the trip: the day grade's sun). */
 export function sunPath(mins) { return sunOnClock(mins, ORO.dusk); }   // #453 the arc on real trip seconds (the clock is paced, #441)
