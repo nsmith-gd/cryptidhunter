@@ -15,7 +15,7 @@ await new Promise((r) => setTimeout(r, 3000));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 page.setDefaultTimeout(900000);
-const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+const errors = []; page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.message); });
 await page.addInitScript(() => {
   let locked = null;
   Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => locked, configurable: true });
