@@ -1,3 +1,4 @@
+import { gameAudio } from './audio/audioRegistry.js';   // #456 first: registers every audio context, for the Esc menu's pause
 import { cullOroKits } from './render/instanceCull.js';   // #420
 import { tileOroStatics } from './render/tileMesh.js';   // #433
 import { GougerHit } from './hunt/gougerHit.js';   // #434
@@ -107,7 +108,7 @@ import { PhotoCamera } from './hunt/photoCamera.js';
 import { TrailCameras } from './gear/trailCamera.js';
 import { AudioLures, synthWhoop } from './gear/audioLure.js';
 import { NightVision } from './gear/nightVision.js';
-import { Fear } from './hunt/fear.js';
+import { Fear, FEAR } from './hunt/fear.js';
 import { Dread, buildDreadAudio, HUSH, hushFor, DAY_SOUND } from './hunt/dread.js';
 import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
@@ -421,6 +422,17 @@ const fear = new Fear({
   ],
 });
 const bars = new Hud(player, flashlight, fear);
+// #457 the watch line (top left, always there while out): the time, and what the light does next on a trip with a sunset
+bars.watch = () => {
+  if (hunt.stage !== 'search' && hunt.stage !== 'extract') return '';
+  const C = hunt.clockCfg, m = hunt.clockMinutes;
+  const t = (x) => { const h = Math.floor(x / 60) % 24, mm = Math.floor(x % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  if (C.darkMin == null) return t(m);
+  if (m < (C.sunsetMin ?? C.failsMin)) return `${t(m)} · sunset ${t(C.sunsetMin ?? C.failsMin)}`;
+  if (m < (C.failsMin ?? C.darkMin)) return `${t(m)} · last light ${t(C.failsMin ?? C.darkMin)}`;
+  if (m < C.darkMin) return `${t(m)} · dark by ${t(C.darkMin)}`;
+  return `${t(m)} · night`;
+};
 // Survival (#68, GDD S01/S02): energy + food (Z eats) and body temperature + wetness. Heat:
 // the campfire, safe interiors (cabin, tent) and the van. Tutorial values: impairing, never lethal.
 let fieldKit = null;   // #87 field kit, built once the camera and evidence kit exist (below)
@@ -648,7 +660,7 @@ function cryptidEvent(type, e) {
     displayAudio.play({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: 1 }); fear.scare(25, 'it charged');
     captions.say('hooves drumming straight at you', { x: e.x, z: e.z }, 2);
   }
-  if (type === 'gouger-hit') { fear.scare(45, 'it hit you'); gougerHit?.hit(e); }
+  if (type === 'gouger-hit') { fear.scare(45, 'it hit you'); gougerHit?.hit(e); attackGlow = BODY_SOUND.afterAttack; }   // #456 heart pounding after it
   if (type === 'gouger-miss') photo?.toast(`${e.name} thunders past a stride wide and is gone downhill.`);
 }
 const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPlayerPosition: () => player.position,
@@ -754,9 +766,14 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
 { const record = journal.record.bind(journal);
   journal.record = (clue) => { const e = record(clue); if (e && !['deerTrack', 'foxTrack', 'owlFeather'].includes(clue.type)) dread.onClue(); return e; }; }
 let dreadAudio = null, dreadAudioAt = 0;
+// #456 Your heartbeat and breathing follow the fear you can see (the FEAR line: from 'scared' up) and an attack, not the
+// slow hidden dread: calm at the car you hear only the woods. After an attack the heart pounds for a while, then fades.
+const BODY_SOUND = { from: FEAR.swayStart, afterAttack: 22, attackLevel: 85 };   // fear level it starts at; seconds of pounding after a hit
+let attackGlow = 0;
+const bodyLevel = () => Math.max(fear.value >= BODY_SOUND.from ? fear.value : 0, attackGlow > 0 ? BODY_SOUND.attackLevel * Math.min(1, attackGlow / 6) : 0);
 addEventListener('pointerdown', () => {      // browsers only start sound after a click
   if (dreadAudio || new URLSearchParams(location.search).has('mute')) return;
-  try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac, ac.destination, { daylight: !!map.daylight }); dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } catch { /* no audio */ }
+  try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac, ac.destination, { daylight: !!map.daylight }); dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level, undefined, bodyLevel()); } catch { /* no audio */ }
 });
 // #432 #443 The woods go quiet around the Gouger: awake (not lying up by day) and unseen, the crickets, birds and
 // squirrels fade from HUSH.near m (40) to silent by HUSH.full m (20); while it stalks you, silent out to about 45 m. Quiet in about HUSH.cut s, back in about
@@ -1170,6 +1187,8 @@ if (loadout.hands) {
   loadout.onHands = (h, what) => { syncHands(h); if (what === 'climb') loadout.flash('Both hands on the rock: 1 and 2 take the camera and flashlight out again');
     if (what === 'swim') loadout.flash('You can\'t swim holding anything: you put it away (1 and 2 work again once you can stand)'); };
   syncHands(loadout.hands);
+  loadout.toolCount = { camera: () => photo.film, flashlight: () => `${Math.round(flashlight.battery * 100)}%` };   // #458 the hotbar's counts
+  survival.warnToasts = false;   // #458 the warnings stay in the top-left list only: no duplicate line over the hotbar
   photo.onStowed = () => loadout.flash('Camera put away: press 1 to take it out');
   flashlight.onStowed = () => loadout.flash('Flashlight put away: press 2 to take it out');
 }
@@ -1290,8 +1309,17 @@ overlay.addEventListener('click', () => {
 document.head.append(Object.assign(document.createElement('style'), { textContent:
   '#overlay.mid-hunt :is(#map-picker, #shop-panel, #supplier-panel, #equipment-panel, #loadout-picker, #sponsor-panel) { display: none !important; }' }));
 const syncPauseScreen = () => overlay.classList.toggle('mid-hunt', hunt.stage === 'search' || hunt.stage === 'extract');
+// #456 The Esc menu mid-trip is a real pause: the clock, survival drains, the Gouger and every sound stop where they are and
+// pick up exactly there when you go back to the field (the gym's panel needs the world running, so not there).
+const menuPauses = () => !window.__ORO_GYM && (hunt.stage === 'search' || hunt.stage === 'extract');
+let menuPaused = false;
+function setMenuPause(on) {
+  if (on && menuPauses()) { menuPaused = true; gameAudio.suspend(); }
+  else if (!on && menuPaused) { menuPaused = false; gameAudio.resume(); clock.getDelta(); }   // no catch-up step for the time away
+}
 function setInGame(on) {
   overlay.classList.toggle('hidden', on);
+  setMenuPause(!on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
   if (on) rewarmShaders();   // #440
@@ -1459,9 +1487,10 @@ function simulateOnce(dt, extra = false) {
   gougerHit?.update(dt);   // #434
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
+  attackGlow = Math.max(0, attackGlow - dt);   // #456 the heart's pounding after a hit wears off (sim time: not while paused)
   setFooting?.(terrainInjury.footingLevel, terrainInjury.footing);   // #430
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
-  if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes), map.sunPath?.(hunt.clockMinutes));   // #415 the evening graded on the clock
+  if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes), map.sunPath?.(hunt.clockMinutes), dt);   // #415 the evening graded on the clock; #453 eased over a few real seconds
   else if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
   else daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
   gradeNight();   // #448 Lake Simcoe's night, graded on its clock
@@ -1560,7 +1589,10 @@ function present(dt) {
   const v = Math.hypot(player.velocity.x, player.velocity.z);
   const wading = map.surfaceAt?.(player.position.x, player.position.z, player.position.y);
   const gait = player.crouching ? 'CROUCH' : player.sprinting ? 'SPRINT' : 'WALK';
-  hud.textContent = `${gait}${wading === 'shallow' ? ' (WADING)' : wading === 'deep' ? ' (DEEP WATER)' : ''}  ${v.toFixed(1)} m/s   LIGHT ${flashlight.on ? 'ON' : 'OFF'}${nightVision.on ? '  NVG ON' : ''}   BAIT ${bait.carried} (G)  TRAIL CAM ${trailCams.carried} (T)  LURE ${audioLures.carried} (L)` +
+  // #458 with the hotbar (Level 2) the gear counts and the light are on the hotbar: only a crouch, sprint or wading shows
+  const wade = wading === 'shallow' ? ' (WADING)' : wading === 'deep' ? ' (DEEP WATER)' : '';
+  hud.textContent = (loadout.hands ? (gait !== 'WALK' || wade ? `${gait}${wade}` : '')
+    : `${gait}${wade}  ${v.toFixed(1)} m/s   LIGHT ${flashlight.on ? 'ON' : 'OFF'}${nightVision.on ? '  NVG ON' : ''}   BAIT ${bait.carried} (G)  TRAIL CAM ${trailCams.carried} (T)  LURE ${audioLures.carried} (L)`) +
     (aiDebug.visible ? cryptids.cryptids : []).map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
       (c.perception ? `  hear ${c.perception.hearLevel.toFixed(2)} see ${Math.max(c.perception.sightLevel, c.perception.beamLevel).toFixed(2)} aware ${c.perception.awareness.toFixed(2)}${c.perception.detected ? ' DETECTED' : ''}` : '')).join('') +
     (clueTrails.debug ? `\nDEBUG PATH ON (F3)  clues: ${clues.clues.length}` : '');
@@ -1581,7 +1613,7 @@ function present(dt) {
   dread.render();
   updateHush(dt);   // #432
   updateSeenPin();   // #444
-  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level);
+  if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level, undefined, bodyLevel());
     const wn = map.waterNear?.(player.position.x, player.position.z); if (wn) dreadAudio.setWater?.(wn.creek <= wn.lake ? wn.creek : wn.lake, { lake: wn.lake < wn.creek }); } }   // #414 the creek near water
   aiDebug.update(camera);
   night?.update(player.position, dt);
@@ -1658,7 +1690,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
   const dt = clock.getDelta();
   vr.onFrame(xrFrame, dt);
   // sim.paused: tests drive the simulation directly with sim.step() / sim.frame(dt).
-  if (sim.paused || pauseState.paused || statusScreen.open) drawFrame();
+  if (sim.paused || pauseState.paused || statusScreen.open || menuPaused) drawFrame();   // #456 the Esc menu pauses too
   else sim.frame(dt);
   if (lastFrameAt != null) { profiler.frame(frameStart - lastFrameAt, performance.now() - frameStart); liveFrame(frameStart, frameStart - lastFrameAt); }
   lastFrameAt = frameStart;
@@ -1667,7 +1699,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
