@@ -97,7 +97,7 @@ const SPOTS = {
   northCliffTop: { name: 'North cliff top', x: -120, z: ORO_CLIFFS[1].line(-120) - 6, look: [-120, ORO_CLIFFS[1].line(-120) + 40], pitch: -0.2 },
   ridgeTop: { name: 'Middle ridge ledge top', x: -5, z: ORO_CLIFFS[0].line(-5) - 6, look: [-5, ORO_CLIFFS[0].line(-5) + 40], pitch: -0.2 },
   // #351 the test face (built below) and the map's scramble spots
-  wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
+  wall: { name: 'Scramble wall', x: -52, z: 324, look: [-52, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
   // #354 on top of it, a step back from the west edge, facing out over the drop (jump off, or Hold C to climb down)
   overlookTop: { name: 'Overlook rock, on top (edge)', x: L.overlookRock.x - 1.9, z: L.overlookRock.z, look: [L.overlookRock.x - 20, L.overlookRock.z], onTop: true },
@@ -107,7 +107,7 @@ const SPOTS = {
 };
 // #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
 // and a plain 6 m cliff block that refuses.
-const WALL = { z: 312, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
+const WALL = { z: 312, rocks: [[-62, 1.2], [-56, 2.0], [-50, 3.0]], cliff: -43 };   // #436 moved 28 m west, off the Line 7 sideroad
 if (map.climbables) {
   for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '+z', name: `scramble:wall-${h}m` });
   // #359 rough stone, not a box (the collider keeps the block's full size)

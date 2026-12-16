@@ -131,7 +131,10 @@ function pullOffPad(meshHeight) {
       const a = (j / SEG) * Math.PI * 2, wob = 1 + 0.05 * Math.sin(a * 5 + 1.3) + 0.04 * Math.sin(a * 9);
       const x = P.x + Math.cos(a) * P.rx * t * wob, z = P.z + Math.sin(a) * P.rz * t * wob;
       pos.push(x, meshHeight(x, z) + 0.045, z);
-      uv.push(Math.min(0.999, (1.35 + Math.max(0, t - 0.55) * 3.6) / ROAD_TEX_M), (x * 0.6 + z) / 4);
+      // the middle samples the gravel band across its width (a fixed column stretched into streaks), the rim runs out
+      // through the shoulder to the grass edge
+      const g = 1.1 + 0.7 * Math.abs(((x * 0.37 + z * 0.11) % 2 + 2) % 2 - 1), rim = Math.max(0, t - 0.55) / 0.57;
+      uv.push(Math.min(0.999, (g + (1.35 + rim * 2.05 - g) * Math.min(1, rim * 1.6)) / ROAD_TEX_M), (x * 0.6 + z) / 4);
     }
   }
   for (let k = 0; k < RINGS; k++) for (let j = 0; j < SEG; j++) {
