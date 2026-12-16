@@ -124,6 +124,7 @@ import { applyUpgrades, showShopPanel } from './hunt/shop.js';
 import { formatCAD } from './economy/ledger.js';
 import { Loadout, showLoadoutPicker, ITEMS } from './gear/loadout.js';
 import { FieldMap } from './nav/fieldMap.js';
+import { PlayerPrints } from './nav/playerPrints.js';   // #445
 import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
@@ -1172,6 +1173,7 @@ water?.applyToScene();
 // straight to the headset (no desktop pixel pass, night-vision post or water mirror pass).
 // #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
 // every instance on the map; ?nocull turns it off for comparison.
+const playerPrints = map.groundTypeAt && map.heightAt ? new PlayerPrints(scene, { heightAt: map.heightAt, groundAt: map.groundTypeAt, grid: map.terrainGrid, skip: map.noPrintsAt }) : null;   // #445
 const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE, renderer: new URLSearchParams(location.search).has('nolod') ? null : renderer }) : null;
 // #433 The ground and granite faces are each one huge mesh drawn whole every frame (half a million triangles, most
 // behind the camera); split into tiles, only the tiles in view are drawn. Looks identical. ?notile for comparison.
@@ -1254,6 +1256,7 @@ function setInGame(on) {
   overlay.classList.toggle('hidden', on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
+  if (on) rewarmShaders();   // #440
   syncPauseScreen();
 }
 document.addEventListener('pointerlockchange', () => {
@@ -1392,6 +1395,10 @@ function simulateOnce(dt, extra = false) {
   { const e = dread.effects; player.breathNoise = { level: e.breathNoise, radius: e.breathRadius }; survival.dreadPenalty = e.recoveryPenalty; }
   if (playerGrid) { playerGrid.sync(); player.colliders = playerGrid.near(player.position.x, player.position.z, 5, nearColliders); }   // #350
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
+  if (playerPrints) {   // #445 your own faint boot prints on soft ground, to retrace your way back
+    const p = player.position, w = map.waterAt?.(p.x, p.z);
+    playerPrints.update(dt, p, { grounded: !player.airborne && !(w && w.depth > 0.25), crouching: player.crouching });
+  }
   scramble?.update();
   ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
   ladders?.update();                         // #431 the ladder prompt
@@ -1592,6 +1599,17 @@ if (new URLSearchParams(location.search).has('profile')) { profiler.start(); pro
 // #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).
 const shaderWarm = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nowarm')
   ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera))) : null;
+// #440 ...and once more the first time you step into the field. Shaders are keyed by the lights in the scene too, and
+// by the time you play the light set has changed (the viewmodel's fill lights, the gym's and the hunt's own setup), so
+// some of the load-time programs were for a scene that never draws: on the car -> lower campsite walk the boulders'
+// moss caps and the creek stones compiled their shadow shaders mid-walk. This one frame, as the briefing closes,
+// builds them in the play-time state instead.
+let shaderRewarm = null;
+function rewarmShaders() {
+  if (shaderRewarm || !shaderWarm) return;
+  shaderRewarm = warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera)));
+  if (window.__game) window.__game.shaderRewarm = shaderRewarm;
+}
 let lastFrameAt = null;
 renderer.setAnimationLoop((time, xrFrame) => {
   const frameStart = performance.now();
@@ -1608,7 +1626,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { seenPin, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

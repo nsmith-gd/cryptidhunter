@@ -21,13 +21,14 @@ import { PERF_BUDGET, FLY, flyPlan, flySample, perfVerdict, verdictText } from '
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
 import { nightAt } from '../maps/daylight.js';   // #432
+import { HitchMeter } from '../render/hitchMeter.js';   // #440
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { EXHAUST } from '../survival/exhaustion.js';   // #396
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
-import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS, oroTreadEdge } from '../maps/oroMedonte.js';
 import { WILD } from '../art/oroWildlife.js';   // #435
 import { roughStoneGeometry } from '../maps/roughStone.js';
 import { graniteTexture } from '../art/saguenayTex.js';
@@ -301,6 +302,34 @@ if (map.road?.gate) {
   SPOTS.road = { name: 'Road behind the car', x: map.exit.x + 0.3, z: map.exit.z + 8.6, look: [g.x, g.z], pitch: -0.05, exact: true };
   SPOTS.roadGate = { name: 'Road gate (walking out)', x: g.x - g.dx * 5, z: g.z - g.dz * 5, look: [g.x + g.dx * 10, g.z + g.dz * 10], pitch: -0.08, exact: true };
 }
+// #437 `treebase`: a white pine and a sugar maple standing 3-6 m apart, 3-14 m off a trail, seen side by side from
+// 4.2 m out, looking down at the two bases (the root flares, the needle duff, the leaf litter): the pair nearest the car
+// with the camera clear of other trunks and nothing standing in the way of either base.
+const treeBaseSpot = () => {
+  if (!ORO.liveTrees) return null;
+  const T = ORO.liveTrees(), car = map.exit, cands = [];
+  for (const p of T) if (p.sp === 'whitePine') for (const m of T) {
+    if (m.sp !== 'maple') continue;
+    const d = Math.hypot(p.x - m.x, p.z - m.z), cx = (p.x + m.x) / 2, cz = (p.z + m.z) / 2, e = oroTreadEdge(cx, cz).e;
+    if (d >= 3 && d <= 6 && e > 3 && e < 14) cands.push({ p, m, cx, cz, d, far: Math.hypot(cx - car.x, cz - car.z) });
+  }
+  cands.sort((a, b) => a.far - b.far);
+  const near = (x, z, r, skip) => T.some((t) => !skip.includes(t) && Math.hypot(t.x - x, t.z - z) < r);
+  const blocks = (x0, z0, x1, z1, skip) => T.some((t) => {   // a trunk within 1.3 m of the sight line
+    if (skip.includes(t)) return false;
+    const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / L2));
+    return Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < 1.3;
+  });
+  for (const c of cands) for (const side of [1, -1]) {
+    const nx = -(c.m.z - c.p.z) / c.d * side, nz = (c.m.x - c.p.x) / c.d * side, x = c.cx + nx * 4.2, z = c.cz + nz * 4.2, skip = [c.p, c.m];
+    if (near(x, z, 2.5, skip) || blocks(x, z, c.p.x, c.p.z, skip) || blocks(x, z, c.m.x, c.m.z, skip) || oroTreadEdge(x, z).e < -0.5) continue;
+    return { name: 'Tree bases: pine and maple', x, z, look: [c.cx, c.cz], pitch: -0.42, exact: true, pair: c };
+  }
+  return null;
+};
+{ const tb = treeBaseSpot(); if (tb) SPOTS.treeBase = tb; }
+// #437 `trailedge`: the woods trail spot, looking down at the tread and its edges in front of your feet
+if (SPOTS.trailWoods) SPOTS.trailEdge = { ...SPOTS.trailWoods, name: 'Trail edge (looking down)', pitch: -0.62 };
 // #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
 // ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
 if (map.tower) {
@@ -389,6 +418,7 @@ export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
+  treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' }, trailedge: { id: 'trailEdge', name: 'Trail edge, looking down (#437)' },
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, road: { id: 'road', name: 'Road behind the car (#436)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
@@ -950,8 +980,15 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
   Object.assign(box.style, { position: 'fixed', left: '8px', bottom: '64px', zIndex: 61, padding: '3px 6px', background: '#0c0b1ed0', color: '#d8e4ff', font: '12px/1.35 monospace', whiteSpace: 'pre', pointerEvents: 'none' });
   document.body.append(box);
   const info = G.renderer.info; info.autoReset = false;
+  // #440 hitches: frames over 50 ms while you play (not in the flythrough, not just after a teleport), with their cause
+  const placeNear = () => { const p = player.position, q = (map.places ?? []).map((c) => [c, Math.hypot(c.x - p.x, c.z - p.z)]).sort((a, b) => a[1] - b[1])[0];
+    return q && q[1] < 45 ? `${q[0].name ?? q[0].id}${q[1] > 8 ? ` (${Math.round(q[1])} m)` : ''}` : `${Math.round(p.x)}, ${Math.round(p.z)}`; };
+  const hitches = new HitchMeter(G.renderer, { live: () => !!document.pointerLockElement && !perfRun && !document.hidden, where: placeNear, pos: () => player.position, scene: G.scene }).wrap(G.sim);
+  G.hitches = hitches;
+  addEventListener('keydown', (e) => { if (e.code === 'KeyK' && e.shiftKey) hitches.reset(); });   // Shift+K: zero the counters
   const ts = []; let last = 0, shown = 0, calls = 0, tris = 0;
   const tick = (t) => {
+    hitches.frame();
     if (last) { ts.push([t, t - last]); while (ts.length && t - ts[0][0] > 2000) ts.shift(); }
     last = t; calls = info.render.calls; tris = info.render.triangles; info.reset();
     G.frameStats = { calls, tris };   // #428 the last whole frame, for the &perf flythrough
@@ -965,6 +1002,7 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
         + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
         + `\nambient fade ${Math.round((G.hush?.level ?? 0) * 100)}%${G.hush?.on ? ' (woods quiet)' : ''} · Gouger ${gouger ? `${gougerState(gouger)} ${Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z).toFixed(0)} m` : '-'}`   // #443
           + (G.gougerSounds?.mode === 'stalk' && G.gougerSounds.every ? ` · next sound every ${G.gougerSounds.every.map((x) => x.toFixed(1)).join('-')} s` : '')
+        + (PERF_ON ? `\n${hitches.text()}` : '')   // #440
         + (PERF_ON ? `\nbudget: avg ≤ ${PERF_BUDGET.avgMs} ms · worst ≤ ${PERF_BUDGET.worstMs} ms · draws ≤ ${PERF_BUDGET.draws} · tris ≤ ${(PERF_BUDGET.tris / 1e6).toFixed(2)} M${G.kitCull?.tiers?.length ? ` · impostors ${G.kitCull.tiers.map((x) => x.mesh.count && x.mesh.name.replace('lod-', '')).filter(Boolean).length} tiers` : ''}`
           + (perfRun ? `\nFLYTHROUGH ${perfRun.at.toFixed(1)} / ${perfRun.plan.seconds.toFixed(0)} s · ${perfRun.spot}` : '') + (G.perfRun ? `\n${verdictText(G.perfRun)}` : '') : '');
       if (PERF_ON) box.style.color = G.perfRun ? (G.perfRun.ok ? '#a0f0a0' : '#ffa080') : avg > PERF_BUDGET.avgMs || worst > PERF_BUDGET.worstMs ? '#ffc080' : '#d8e4ff';
@@ -1000,12 +1038,15 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
     r.last = t;
     if (s.done) {
       G.perfRun = perfVerdict(r.frames); perfRun = null;
+      // #440 back where you were, and the hitch counters start from here (the flythrough's own loads don't count)
+      player.position.copy(r.keep.p); player.velocity.set(0, 0, 0); player.yaw = r.keep.yaw; player.pitch = r.keep.pitch; hitches.reset();
       console.log('PERF', JSON.stringify(G.perfRun));
     }
   };
   G.perfFly = { start: perfStart, get running() { return !!perfRun; } };
   if (PERF_ON) {
-    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
+    // (#440 &nofly: no flythrough at the start, for walking from a cold load; P still runs it)
+    if (!new URLSearchParams(location.search).has('nofly')) document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
     addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !perfRun && document.pointerLockElement) perfStart(); });
   }
 }

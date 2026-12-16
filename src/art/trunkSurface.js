@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ROOT_FLARE } from './oroTreeKit.js';
 
 // #435 Where a tree's bark actually is: the outer surface of a kit trunk, read from the prototype's own bark triangles
 // (so it follows each species' taper, root flare and lean, and the multi-stem birches), sampled once per prototype
@@ -182,7 +183,8 @@ export function trunkSurface(kit, key, m, height) {
     /** How high a climber can go and stay on one clean stem (below where the big limbs leave), m above the foot. */
     climbTop: T.clear * sy,
     /** Where the clean stem starts (a stool's stems fuse below it): a climber leaps on here. */
-    climbFoot: Math.max(0.1, T.foot * sy + 0.05),
+    // #437 and above the species' root flare (a climber leaps onto the trunk over its buttress roots)
+    climbFoot: Math.max(0.1, T.foot * sy + 0.05, (ROOT_FLARE[key.split(':')[0]]?.rise ?? 0) * 1.25 * sy),
     at(h, ang, res = { p: new THREE.Vector3(), n: new THREE.Vector3(), up: new THREE.Vector3() }) {
       const yy = Math.min(Math.max(h, 0.02), maxH) / sy, la = localAngle(ang), dyl = 0.12 / sy, da = 0.15;
       world(yy, la, res.p);

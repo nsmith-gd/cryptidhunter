@@ -1,0 +1,1719 @@
+{
+ "diag": [],
+ "warm": {
+  "programs": 115,
+  "ms": 5551,
+  "shadows": 3
+ },
+ "rewarm": {
+  "programs": 2,
+  "ms": 63,
+  "shadows": 3
+ },
+ "count": 135,
+ "longest": {
+  "ms": 1441.6000000014901,
+  "cause": "render 8 ms",
+  "where": "Car (38 m)"
+ },
+ "frames": [
+  {
+   "ms": 1038,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1085,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 7,
+   "cause": "game update 8 ms"
+  },
+  {
+   "ms": 1012,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1112,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1069,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 12,
+   "r": 10,
+   "cause": "game update 12 ms"
+  },
+  {
+   "ms": 1112,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1136,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1304,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 15,
+   "r": 7,
+   "cause": "game update 15 ms"
+  },
+  {
+   "ms": 1133,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 12,
+   "cause": "render 12 ms"
+  },
+  {
+   "ms": 1302,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 8,
+   "cause": "game update 8 ms"
+  },
+  {
+   "ms": 1212,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 10,
+   "r": 12,
+   "cause": "render 12 ms"
+  },
+  {
+   "ms": 1355,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 9,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1178,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 12,
+   "r": 11,
+   "cause": "game update 12 ms"
+  },
+  {
+   "ms": 1244,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1053,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1117,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 9,
+   "r": 15,
+   "cause": "render 15 ms"
+  },
+  {
+   "ms": 1077,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 13,
+   "cause": "render 13 ms"
+  },
+  {
+   "ms": 1215,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1079,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 11,
+   "r": 9,
+   "cause": "game update 11 ms"
+  },
+  {
+   "ms": 1064,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 1008,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1061,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 11,
+   "r": 7,
+   "cause": "game update 11 ms"
+  },
+  {
+   "ms": 907,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1048,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1213,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 1266,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1388,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1341,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 11,
+   "r": 9,
+   "cause": "game update 11 ms"
+  },
+  {
+   "ms": 1442,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1292,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 8,
+   "cause": "game update 8 ms"
+  },
+  {
+   "ms": 1315,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1233,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 15,
+   "cause": "render 15 ms"
+  },
+  {
+   "ms": 1291,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1106,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 12,
+   "r": 12,
+   "cause": "render 12 ms"
+  },
+  {
+   "ms": 1327,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 7,
+   "cause": "game update 7 ms"
+  },
+  {
+   "ms": 1225,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 10,
+   "r": 10,
+   "cause": "game update 10 ms"
+  },
+  {
+   "ms": 1216,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1234,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 1324,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 9,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 1206,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1288,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 13,
+   "r": 8,
+   "cause": "game update 13 ms"
+  },
+  {
+   "ms": 1214,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 1316,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1202,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1283,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1244,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 17,
+   "cause": "render 17 ms"
+  },
+  {
+   "ms": 1378,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1224,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1337,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1185,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1313,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 11,
+   "r": 8,
+   "cause": "game update 11 ms"
+  },
+  {
+   "ms": 1167,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1379,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 1261,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1302,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1283,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1273,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 7,
+   "cause": "game update 8 ms"
+  },
+  {
+   "ms": 1240,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1364,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 13,
+   "r": 8,
+   "cause": "game update 13 ms"
+  },
+  {
+   "ms": 1247,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 10,
+   "r": 9,
+   "cause": "game update 10 ms"
+  },
+  {
+   "ms": 1300,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1283,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1259,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1159,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1297,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1209,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 15,
+   "cause": "render 15 ms"
+  },
+  {
+   "ms": 1263,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 1230,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1320,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1238,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1301,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1108,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1241,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1128,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1212,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1142,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1220,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 1100,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1282,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1150,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1262,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1140,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 12,
+   "cause": "render 12 ms"
+  },
+  {
+   "ms": 1280,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1176,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1259,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1119,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1173,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 1171,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1279,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1192,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 10,
+   "r": 10,
+   "cause": "game update 10 ms"
+  },
+  {
+   "ms": 1380,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1216,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1402,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1255,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1200,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1167,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1357,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 1262,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1298,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 1202,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 10,
+   "r": 10,
+   "cause": "game update 10 ms"
+  },
+  {
+   "ms": 1175,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1084,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1164,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 11,
+   "r": 8,
+   "cause": "game update 11 ms"
+  },
+  {
+   "ms": 973,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1049,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 914,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 978,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1068,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 960,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 997,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 8,
+   "r": 7,
+   "cause": "game update 8 ms"
+  },
+  {
+   "ms": 979,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 860,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 904,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 783,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 697,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 693,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 720,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 12,
+   "cause": "render 12 ms"
+  },
+  {
+   "ms": 799,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 14,
+   "cause": "render 14 ms"
+  },
+  {
+   "ms": 992,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 13,
+   "cause": "render 13 ms"
+  },
+  {
+   "ms": 983,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 982,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 1044,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1007,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 6,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 1111,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 5,
+   "r": 9,
+   "cause": "render 9 ms"
+  },
+  {
+   "ms": 910,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1018,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 7,
+   "cause": "game update 7 ms"
+  },
+  {
+   "ms": 942,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 11,
+   "cause": "render 11 ms"
+  },
+  {
+   "ms": 974,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1073,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 7,
+   "cause": "render 7 ms"
+  },
+  {
+   "ms": 1013,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 7,
+   "r": 10,
+   "cause": "render 10 ms"
+  },
+  {
+   "ms": 1031,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 987,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 8,
+   "cause": "render 8 ms"
+  },
+  {
+   "ms": 1050,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 4,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 916,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 6,
+   "cause": "render 6 ms"
+  },
+  {
+   "ms": 955,
+   "p": [],
+   "tx": 0,
+   "g": 0,
+   "u": 3,
+   "r": 8,
+   "cause": "render 8 ms"
+  }
+ ],
+ "log": [
+  {
+   "ms": 1167,
+   "cause": "render 9 ms",
+   "where": "Lower campsite (44 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.199999999254942,
+    "renderMs": 9.099999999627471
+   }
+  },
+  {
+   "ms": 1357,
+   "cause": "render 11 ms",
+   "where": "Lower campsite (42 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 6.5,
+    "renderMs": 11.400000000372529
+   }
+  },
+  {
+   "ms": 1262,
+   "cause": "render 10 ms",
+   "where": "Lower campsite (40 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 2.800000000745058,
+    "renderMs": 10.199999999254942
+   }
+  },
+  {
+   "ms": 1298,
+   "cause": "render 11 ms",
+   "where": "Lower campsite (38 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 4.300000002607703,
+    "renderMs": 11.299999998882413
+   }
+  },
+  {
+   "ms": 1202,
+   "cause": "game update 10 ms",
+   "where": "Lower campsite (36 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 10,
+    "renderMs": 9.5
+   }
+  },
+  {
+   "ms": 1175,
+   "cause": "render 7 ms",
+   "where": "Lower campsite (35 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 6,
+    "renderMs": 7.100000001490116
+   }
+  },
+  {
+   "ms": 1084,
+   "cause": "render 9 ms",
+   "where": "Lower campsite (33 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 4.099999999627471,
+    "renderMs": 9.099999999627471
+   }
+  },
+  {
+   "ms": 1164,
+   "cause": "game update 11 ms",
+   "where": "Lower campsite (32 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 10.900000000372529,
+    "renderMs": 8.200000001117587
+   }
+  },
+  {
+   "ms": 973,
+   "cause": "render 8 ms",
+   "where": "Lower campsite (30 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.600000001490116,
+    "renderMs": 7.799999998882413
+   }
+  },
+  {
+   "ms": 1049,
+   "cause": "render 7 ms",
+   "where": "Lower campsite (29 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 4.099999999627471,
+    "renderMs": 6.699999999254942
+   }
+  },
+  {
+   "ms": 914,
+   "cause": "render 8 ms",
+   "where": "Lower campsite (28 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 6,
+    "renderMs": 7.900000000372529
+   }
+  },
+  {
+   "ms": 978,
+   "cause": "render 9 ms",
+   "where": "Lower campsite (26 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 4.5,
+    "renderMs": 9.200000001117587
+   }
+  },
+  {
+   "ms": 1068,
+   "cause": "render 6 ms",
+   "where": "Lower campsite (25 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.800000000745058,
+    "renderMs": 5.900000000372529
+   }
+  },
+  {
+   "ms": 960,
+   "cause": "render 8 ms",
+   "where": "Lower campsite (24 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 5.400000000372529,
+    "renderMs": 7.799999998882413
+   }
+  },
+  {
+   "ms": 997,
+   "cause": "game update 8 ms",
+   "where": "Lower campsite (22 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 7.5,
+    "renderMs": 7.199999999254942
+   }
+  },
+  {
+   "ms": 979,
+   "cause": "render 7 ms",
+   "where": "Lower campsite (21 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 5.300000000745058,
+    "renderMs": 7
+   }
+  },
+  {
+   "ms": 860,
+   "cause": "render 9 ms",
+   "where": "Lower campsite (20 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 6.300000000745058,
+    "renderMs": 8.900000000372529
+   }
+  },
+  {
+   "ms": 904,
+   "cause": "render 7 ms",
+   "where": "Lower campsite (18 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.599999999627471,
+    "renderMs": 6.700000001117587
+   }
+  },
+  {
+   "ms": 783,
+   "cause": "render 7 ms",
+   "where": "Lower campsite (17 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 2.699999999254942,
+    "renderMs": 6.599999999627471
+   }
+  },
+  {
+   "ms": 697,
+   "cause": "render 9 ms",
+   "where": "Lower campsite (16 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 5.400000000372529,
+    "renderMs": 9.199999999254942
+   }
+  },
+  {
+   "ms": 693,
+   "cause": "render 9 ms",
+   "where": "Lower campsite (15 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 6.400000000372529,
+    "renderMs": 8.5
+   }
+  },
+  {
+   "ms": 720,
+   "cause": "render 12 ms",
+   "where": "Lower campsite (14 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 4.300000000745058,
+    "renderMs": 11.699999999254942
+   }
+  },
+  {
+   "ms": 799,
+   "cause": "render 14 ms",
+   "where": "Lower campsite (13 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 5.700000001117587,
+    "renderMs": 14
+   }
+  },
+  {
+   "ms": 992,
+   "cause": "render 13 ms",
+   "where": "Lower campsite (12 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 5.099999999627471,
+    "renderMs": 12.699999999254942
+   }
+  },
+  {
+   "ms": 983,
+   "cause": "render 11 ms",
+   "where": "Lower campsite (11 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 6.599999999627471,
+    "renderMs": 10.599999999627471
+   }
+  },
+  {
+   "ms": 982,
+   "cause": "render 9 ms",
+   "where": "Lower campsite (9 m)",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.199999999254942,
+    "renderMs": 9.400000000372529
+   }
+  },
+  {
+   "ms": 1044,
+   "cause": "render 7 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 5.5,
+    "renderMs": 6.799999998882413
+   }
+  },
+  {
+   "ms": 1007,
+   "cause": "render 11 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 5.5,
+    "renderMs": 11
+   }
+  },
+  {
+   "ms": 1111,
+   "cause": "render 9 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 4.700000001117587,
+    "renderMs": 9
+   }
+  },
+  {
+   "ms": 910,
+   "cause": "render 8 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 2.599999999627471,
+    "renderMs": 8.300000000745058
+   }
+  },
+  {
+   "ms": 1018,
+   "cause": "game update 7 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 7.099999999627471,
+    "renderMs": 6.900000000372529
+   }
+  },
+  {
+   "ms": 942,
+   "cause": "render 11 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.300000002607703,
+    "renderMs": 10.899999998509884
+   }
+  },
+  {
+   "ms": 974,
+   "cause": "render 10 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.300000000745058,
+    "renderMs": 10
+   }
+  },
+  {
+   "ms": 1073,
+   "cause": "render 7 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.399999998509884,
+    "renderMs": 6.700000001117587
+   }
+  },
+  {
+   "ms": 1013,
+   "cause": "render 10 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 6.699999999254942,
+    "renderMs": 9.5
+   }
+  },
+  {
+   "ms": 1031,
+   "cause": "render 6 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 4.199999999254942,
+    "renderMs": 6.300000000745058
+   }
+  },
+  {
+   "ms": 987,
+   "cause": "render 8 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.400000000372529,
+    "renderMs": 8.099999999627471
+   }
+  },
+  {
+   "ms": 1050,
+   "cause": "render 6 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.5,
+    "renderMs": 6.299999998882413
+   }
+  },
+  {
+   "ms": 916,
+   "cause": "render 6 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 2.5,
+    "renderMs": 5.899999998509884
+   }
+  },
+  {
+   "ms": 955,
+   "cause": "render 8 ms",
+   "where": "Lower campsite",
+   "d": {
+    "programs": [],
+    "textures": 0,
+    "geometries": 0,
+    "updateMs": 3.200000001117587,
+    "renderMs": 8.299999998882413
+   }
+  }
+ ],
+ "wallSeconds": 187
+}
