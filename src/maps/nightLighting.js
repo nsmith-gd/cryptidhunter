@@ -118,7 +118,7 @@ export class NightLighting {
     if (!moved && this.shadowAge < 2) return;
     // Re-centre the shadow box on the player, snapped to a grid so the shadows don't swim.
     const snap = 2, fx = Math.round(focus.x / snap) * snap, fz = Math.round(focus.z / snap) * snap;
-    const s = this.moonDir;
+    const s = this.aimDir ?? this.moonDir;   // #438 the stepped aim when a daylight cycle runs (daylight.js)
     this.moon.target.position.set(fx, 0, fz);
     this.moon.position.set(fx + s.x * 100, s.y * 100, fz + s.z * 100);
     this.moon.target.updateMatrixWorld();

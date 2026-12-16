@@ -35,9 +35,10 @@ export class DaylightCycle {
     this.applyStops(progress, pastSeconds);
   }
 
-  /** #415 Keyed grades on their own axis u (the map maps its clock to u; progress follows u up to 1). */
-  updateU(u) {
-    this.progress = Math.min(1, u);
+  /** #415 Keyed grades on their own axis u (the map maps its clock to u; progress follows u up to 1).
+   *  #438 sun: the map's eased sun ({ dir, dim, sun }) overrides the keys' direction and dims the key light. */
+  updateU(u, sun = null) {
+    this.progress = Math.min(1, u); this.sun = sun;
     {
       const K = this.keys;
       let k, i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
@@ -67,6 +68,9 @@ export class DaylightCycle {
     moon.intensity = num(A.moonIntensity, B.moonIntensity);
     const da = new THREE.Vector3(...A.moonDir).normalize(), db = new THREE.Vector3(...B.moonDir).normalize();
     n.moonDir.copy(da.lerp(db, k).normalize());
+    const sun = this.keys ? this.sun : null;   // #438 the sun's own eased path, and the dip at the sun-to-moon handover
+    if (sun?.dir) n.moonDir.set(...sun.dir).normalize();
+    if (sun) moon.intensity *= sun.dim;
     if (this.scene.fog) { this.scene.fog.color.copy(col(A.fogColor, B.fogColor)); this.scene.fog.density = num(A.fogDensity, B.fogDensity); }
     this.scene.background?.copy?.(this.scene.fog.color);
     const u = n.sky.children[0]?.material?.uniforms;
@@ -77,7 +81,12 @@ export class DaylightCycle {
     if (stars) stars.material.opacity = (n.cfg?.starOpacity ?? 0.7) * (this.keys ? Math.min(1, Math.max(0, ((this.u ?? 0) - 0.97) * 2)) : Math.min(1, Math.max(0, (this.progress - 0.95) * 4)));
     // #342 Re-aim the sun's shadow only once the sun has really moved (about half a degree): forcing it every frame
     // re-rendered the whole forest's shadow map every frame, a full extra scene pass on the daylight map.
-    if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) { (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99; }
+    // #438 ...and the light itself is aimed at that stepped direction (night.aimDir), so the 2 s shadow-box refresh
+    // can't drag the shadows along with the live sun: they hold still, then step, instead of crawling.
+    if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) {
+      (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); (n.aimDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99;
+      this.reaims = (this.reaims ?? 0) + 1;
+    }
   }
 }
 
