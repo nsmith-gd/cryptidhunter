@@ -26,6 +26,7 @@ export const WEDGE = {
   keep: 3,             // wedges kept on the ground (the newest is brightest)
   lostAfter: 150,      // s without reading a sign: the wedges clear
   lostDist: 60,        // m from the last sign read: the wedges clear
+  lean: 20,            // #459 degrees: a read's heading is never further than this off the way to where it is now
 };
 
 const DEG = Math.PI / 180;
@@ -59,6 +60,21 @@ export function wedgeFor({ id, at, ahead, age = 0, earlier = [], now = 0 }, cfg 
   const heading = trueHeading + signJitter(id) * cfg.jitter * angle;
   const opacity = cfg.opacityFresh + (cfg.opacityOld - cfg.opacityFresh) * old;
   return { at: { x: at.x, z: at.z }, heading, angle, opacity, age, trueHeading, agree, readAt: now, id };
+}
+
+/**
+ * #459 Lean a wedge toward where the animal is now: its heading stays the way the sign's route leads unless that is more
+ * than cfg.lean degrees off the line to the animal, then it turns to that edge. Returns the wedge (with .toward).
+ */
+export function leanWedge(w, beast, cfg = WEDGE) {
+  if (!w || !beast) return w;
+  const dx = beast.x - w.at.x, dz = beast.z - w.at.z;
+  if (Math.hypot(dx, dz) < 1) return w;
+  const to = headingOf(dx, dz), lim = cfg.lean * DEG;
+  let d = ((w.heading - to + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  d = Math.max(-lim, Math.min(lim, d));
+  w.heading = to + d; w.toward = to;
+  return w;
 }
 
 /** Is (x, z) inside the wedge (within its length and half-angle)? */

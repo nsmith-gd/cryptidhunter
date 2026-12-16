@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
-import { planLeadRoute, planPathLeadRoute, layLead, LEADS } from '../clues/leadSigns.js';
+import { planLeadRoute, planPathLeadRoute, planRunRoute, layLead, LEADS } from '../clues/leadSigns.js';
 import { TRACKER } from '../clues/trailHint.js';
 
 // Level flow (L1): at the start of a hunt, pick where the cryptid beds down and where its fresh
@@ -137,6 +137,7 @@ export class LevelFlow {
   planLeads(grid, zones) {
     const sample = (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z }, gp = this.map.leadSigns.gamePaths;
     const cfg = this.map.leadSigns.tail ? { ...LEADS, tail: this.map.leadSigns.tail } : LEADS;   // #398 bed a short tail past the car-side lead
+    if (gp && this.map.leadSigns.run) return planRunRoute(this.map.leadSigns.trail, gp, zones, this.rand, sample, { ...cfg, run: this.map.leadSigns.run });   // #459 the run seed's own route
     return gp ? planPathLeadRoute(this.map.leadSigns.trail, gp, zones, this.rand, sample, cfg) : planLeadRoute(this.map.leadSigns.trail, this.rand, sample);
   }
 

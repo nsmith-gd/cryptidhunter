@@ -9,7 +9,8 @@ const STATE_COLORS = {
 // A panel lists each cryptid's state, how long it has been in it, what it senses and its
 // recent transitions with the reason; a floating label over each cryptid shows its state.
 export class AIDebug {
-  constructor(scene, manager, { visible = true, others = () => [] } = {}) {
+  constructor(scene, manager, { visible = true, others = () => [], header = () => [] } = {}) {
+    this.header = header;   // #459 extra lines under the title (the run seed)
     this.others = others;   // cryptids with their own movement (Mothman, Chupacabra): tree only
     this.scene = scene;
     this.manager = manager;
@@ -52,7 +53,7 @@ export class AIDebug {
     // Drop labels for cryptids that are gone.
     for (const [c, l] of this.labels) if (!this.manager.cryptids.includes(c)) { l.removeFromParent(); this.labels.delete(c); }
     if (!this.visible) return;
-    const lines = ['CRYPTID AI  (F4 hides)'];
+    const lines = ['CRYPTID AI  (F4 hides)', ...this.header()];
     // #107: scent traces in the world (source, strength, time left) and the wind.
     const sf = SCENT_WORLD.field;
     if (sf) {

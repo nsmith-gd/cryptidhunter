@@ -124,3 +124,61 @@ export function planPathLeadRoute(trail, gp, zones, rand, sample = (x, z) => ({ 
   while (li < order.length) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
   return { leads, via, zone: zone.z, metres: Math.round(zone.d) };
 }
+
+/**
+ * #459 A run's own route on the game paths (map.leadSigns.run): the loop crosses the hiking trail at fixed places, so
+ * planPathLeadRoute laid the same signs every trip. Here the run seed (rand) decides:
+ *   - where it starts: one of its zones (the rock den or the feeding meadow), a seeded way along the path from it
+ *     (the paths keep to the contour), so which game path it starts on changes too;
+ *   - which way round the loop it walks and how many crossings it makes (at least run.minLeads), so which lead signs
+ *     there are and where it beds down (a tail's length past the last one it crossed, whose sign is the fresh one);
+ *   - where it crosses the trail: each crossing slides a seeded run.shift metres along the trail (it strays off the
+ *     path to cross there and picks the path up again), so each lead sign sits somewhere new.
+ * Terrain, trails and rocks never move. Returns { leads (sorted along the trail from the car), via, zone, metres, start }.
+ */
+export function planRunRoute(trail, gp, zones, rand, sample = (x, z) => ({ x, z }), cfg = LEADS) {
+  const run = cfg.run, cross = gp.crossings(trail), trailLen = polylineLength(trail);
+  const span = ([lo, hi]) => lo + rand() * (hi - lo);
+  const starts = zones.map((z) => ({ zone: z, s: gp.nearest(z.x, z.z).s }));
+  const along = (s, dir, c) => gp.wrap((c.s - s) * dir);   // metres on round the loop (its way) to a crossing
+  let st = null, dir = 1, crossed = [];
+  for (let tries = 0; tries < 16 && !st; tries++) {
+    const from = starts[Math.floor(rand() * starts.length)], s = gp.wrap(from.s + (rand() * 2 - 1) * run.contour);
+    const d = rand() < 0.5 ? 1 : -1;
+    // the crossings it comes to that way, in order; it makes a seeded number of them (at least run.minLeads)
+    const met = [...cross].sort((a, b) => along(s, d, a) - along(s, d, b)).filter((c) => along(s, d, c) + cfg.tail[1] <= run.maxRoute);
+    if (met.length < run.minLeads) continue;
+    const k = run.minLeads + Math.floor(rand() * (met.length - run.minLeads + 1));
+    st = { ...from, s }; dir = d; crossed = met.slice(0, k);
+  }
+  if (!st) return planPathLeadRoute(trail, gp, zones, rand, sample, cfg);   // never on Oro; a safe fallback elsewhere
+  const kinds = [...cfg.kinds];
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  const lastC = crossed.at(-1);
+  const leads = crossed.map((c, i) => {
+    const shift = (rand() < 0.5 ? -1 : 1) * span(run.shift), ts = Math.max(6, Math.min(trailLen - 6, c.trailS + shift));
+    const t = pointAtArc(trail, ts), p = sample(t.x, t.z, 1.5) ?? t;
+    return { x: p.x, z: p.z, dx: t.dx, dz: t.dz, s: ts, loopS: c.s, d: along(st.s, dir, c), shift: Math.round(ts - c.trailS), kind: kinds[i % kinds.length], last: c === lastC };   // #398 the last it crossed is the fresh one
+  }).sort((a, b) => a.s - b.s);
+  const route = [...leads].sort((a, b) => a.d - b.d), last = route.at(-1);
+  const end = last.d + span(cfg.tail), step = 6;
+  const pt = (d) => { const p = gp.at(st.s + dir * d); return sample(p.x, p.z, 2) ?? { x: p.x, z: p.z }; };
+  const off = (l) => Math.min(22, Math.abs(l.shift) * 0.9) + 4;   // it leaves the path this far before a crossing and rejoins as far after
+  const grazeAt = new Set(route.slice(0, -1).map((l, i) => Math.round((l.d + route[i + 1].d) / 2 / step)));
+  grazeAt.add(Math.round((last.d + end) / 2 / step));
+  const p0 = pt(0), via = [{ ...p0, start: true }];
+  let li = 0;
+  for (let k = 1; k * step < end; k++) {
+    const d = k * step;
+    while (li < route.length && route[li].d <= d) { const l = route[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
+    if (route.some((l) => Math.abs(d - l.d) < off(l))) continue;
+    via.push(grazeAt.has(k) ? { ...pt(d), graze: cfg.graze } : pt(d));
+  }
+  while (li < route.length) { const l = route[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
+  const bed = gp.at(st.s + dir * end);
+  return {
+    leads, via, metres: Math.round(end),
+    zone: { name: 'tail', x: bed.x, z: bed.z, r: 3, tail: Math.round(end - last.d) },
+    start: { zone: st.zone.name, path: gp.pathAt(st.s), x: Math.round(p0.x), z: Math.round(p0.z), way: dir > 0 ? 'one way round' : 'the other way round', dir, beds: gp.pathAt(st.s + dir * end) },
+  };
+}

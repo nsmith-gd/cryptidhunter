@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { compassName, ageRead, storyAge, gaitRead } from './trailHint.js';
 import { DEER_READ } from '../wildlife/woodsLife.js';   // #410
-import { WEDGE, wedgeFor, buildWedgeMesh } from './signWedge.js';
+import { WEDGE, wedgeFor, buildWedgeMesh, leanWedge } from './signWedge.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
 
 export const READING = {
@@ -196,12 +196,13 @@ export function buildReadingMesh(reading, heightAt, cfg = READING, color = 0xf4e
  * hint(clue) -> the reading's words for TrailReader (null: no reading for that sign).
  */
 export class TrackReader {
-  constructor({ scene, clues, journal, player, heightAt, cfg = READING, aheadOf = null, floorAt = null }) {
+  constructor({ scene, clues, journal, player, heightAt, cfg = READING, aheadOf = null, beastOf = null, floorAt = null }) {
     this.scene = scene; this.clues = clues; this.player = player; this.heightAt = heightAt; this.cfg = cfg;
     this.floorAt = floorAt;   // #418 rock and outcrop tops: the hint marker lies above them (markerFloor.js)
     // #356 aheadOf(clue) -> where the cryptid really went from that sign ({x, z}, or null once it's gone). With it, a read
     // lays a rough direction wedge (signWedge.js) instead of the line back to the last sign and the predicted cone.
     this.aheadOf = aheadOf;
+    this.beastOf = beastOf;   // #459 beastOf(clue) -> where the animal that left it is now ({x, z}, or null): the read leans that way
     this.clock = 0;
     this.readings = [];    // newest last: { ...reading, mesh }
     this.last = null;      // the last sign found: { id, type, x, z, data, rotationY }
@@ -247,9 +248,12 @@ export class TrackReader {
 
   /** #356 The wedge toward where it really went, and plain words: what the sign is and roughly which way. */
   readWedge(clue, cur, r) {
-    const ahead = this.aheadOf(clue), age = clue.age ?? 0;
+    const beast = this.beastOf?.(clue) ?? null, age = clue.age ?? 0;
+    let ahead = this.aheadOf(clue);
+    if (!ahead && beast && Math.hypot(beast.x - cur.x, beast.z - cur.z) > 3) ahead = beast;   // #459 off the end of its walk: straight at it
     this.last = cur; this.since = 0;
     const w = ahead ? wedgeFor({ id: clue.id, at: cur, ahead, age, earlier: this.wedges, now: this.clock }) : null;
+    if (w && beast) leanWedge(w, beast);   // #459 the read leans toward where it is now (within WEDGE.lean)
     // #398 A tracker's read: how long ago it really left this (story age), which way the pair says it walks, its gait.
     const when = ageRead(storyAge(clue));
     let what = clue.type === 'baitTaken' ? 'your bait spot, torn up: crumbs scattered, the litter scraped' : noun(cur).toLowerCase();

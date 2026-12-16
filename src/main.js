@@ -672,6 +672,10 @@ const noisePip = new NoisePip();   // #345
 // State-machine debug overlay. #341 F4 opens it; it starts closed (?debugai starts it open). While it's closed nothing
 // gives the creature away: no floating state/name label, no state line in the HUD and no F3 debug path.
 const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
+  header: () => {   // #459 the run seed (replay it with ?seed=N) and the route it chose
+    const st = levelFlow?.leadPlan?.start, leads = levelFlow?.leadPlan?.leads;
+    return [`RUN SEED ${getSeed()}  (add &seed=${getSeed()} to replay)`, ...(st ? [`  route: from ${st.zone} on the ${st.path}, ${st.way}; signs at ${leads.map((l) => `${Math.round(l.s)} m`).join(', ')} up the trail`] : [])];
+  },
   others: () => [...(sandbox ? [mothman, chupacabra] : []), ...(jerseyDevil ? [{ name: 'Jersey Devil', state: jerseyDevil.state, level: 9, pathText: `aware ${jerseyDevil.awareness.toFixed(2)} · sees you ${jerseyDevil.visible > 0 ? 'YES' : 'no'}${jerseyDevil.tagWindow ? ' · TAG WINDOW' : ''}` }] : [])] });
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
@@ -696,7 +700,8 @@ const trailReader = new TrailReader({ clues, clueTrails, journal, player });
 // line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
 // #356 Now a wide, faint wedge from each sign roughly toward where it really went (20 m on along its walked route).
 const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt, floorAt: map.markerFloorAt,   // #418
-  aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead) }) : null;
+  aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead),
+  beastOf: (clue) => { for (const [c] of clueTrails.trails) if (c.profile.id === clue.cryptidId && c.agent) return { x: c.agent.x, z: c.agent.z }; return null; } }) : null;   // #459
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
   trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
