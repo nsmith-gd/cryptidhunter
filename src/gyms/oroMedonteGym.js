@@ -319,10 +319,40 @@ function holdClock(min) {
   const C = hunt.clockCfg; clock.scale = 0;
   hunt.elapsed = Math.max(0, (min - C.startMin) / (C.endMin - C.startMin) * C.seconds);
 }
+// #427 The lake bed just past the weed line, under the water, looking out over the drop-off into deeper water. The look
+// holds you there (eyes 0.9 m over the bed, breath topped up) until you move or press Space or C; then you swim as usual.
+{
+  const S = L.shore, lk = map.lake, d = Math.hypot(lk.x - S.x, lk.z - S.z), ux = (lk.x - S.x) / d, uz = (lk.z - S.z) / d;
+  let m = 4; while (m < 60 && (map.waterAt(S.x + ux * m, S.z + uz * m)?.depth ?? 0) < 2.6) m += 0.5;
+  const x = S.x + ux * (m + 2), z = S.z + uz * (m + 2);
+  SPOTS.lakebed = { name: 'Lake bed (past the weed line)', x, z, look: [x + ux * 12, z + uz * 12], pitch: -0.14, exact: true, under: 0.9 };
+  LOOK_SPOTS.lakebed = { id: 'lakebed', name: 'Lake bed (under the water)' };
+}
+let lakeHold = null;
+/** #427 Hold the camera under the water over the bed (on), or let go (off). */
+G.gymLakebedHold = (on, over = 0.9) => {
+  const a = G.lake?.aquatic; if (!a) return false;
+  if (lakeHold) { a.update = lakeHold.update; removeEventListener('keydown', lakeHold.key); lakeHold = null; }
+  if (!on) return true;
+  const update = a.update;
+  const key = (e) => { if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ControlLeft'].includes(e.code)) G.gymLakebedHold(false); };
+  lakeHold = { update, key };
+  a.update = function () {
+    const p = player.position, w = map.waterAt(p.x, p.z);
+    if (!w) return update.apply(this, arguments);
+    p.y = map.floorAt(p.x, p.z); player.velocity.set(0, 0, 0);
+    this.breath = 100; this.sink = Math.max(0, 0.3 - (H(p.x, p.z) + over - w.surface));
+    this.setEye(this.eye); this.set('under', 'look');
+  };
+  addEventListener('keydown', key);
+  return true;
+};
 function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'), t = LOOK_T } = {}) {
   const L0 = LOOK_SPOTS[spot]; if (!L0 || !SPOTS[L0.id]) return false;
   holdClock(t ?? (dusk ? LOOK_TIME.dusk : LOOK_TIME.day));
+  G.gymLakebedHold?.(false);
   teleport(L0.id); player.velocity.set(0, 0, 0);
+  if (SPOTS[L0.id].under) G.gymLakebedHold(true, SPOTS[L0.id].under);
   G.gymLook = spot;
   return true;
 }
