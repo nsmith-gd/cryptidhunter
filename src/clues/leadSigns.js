@@ -75,7 +75,7 @@ export function layLead(trail, lead, heading) {
   if (lead.kind === 'hair') {
     // Snagged on a low bush at the trail's edge, at knee height.
     const x = at.x - lead.dz * 1.6, z = at.z + lead.dx * 1.6;
-    return trail.spawn('hair', { position: { x, y: groundAt(x, z) + 0.55, z }, origin: at, data: { ...(spec.hair ?? {}), bush: true, ...base } });
+    return trail.spawn('hair', { position: { x, y: groundAt(x, z) + 0.55, z }, origin: at, data: { ...(spec.hair ?? {}), bush: true, toTrail: { x: lead.dz * 1.6, z: -lead.dx * 1.6 }, ...base } });   // the trampled patch lies back on the tread
   }
   return trail.spawn('scat', { position: { ...at, y: 0 }, rotationY: heading, origin: at, data: { ...(spec.scat ?? { size: 1.15 }), ...base } });
 }

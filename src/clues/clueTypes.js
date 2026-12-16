@@ -194,7 +194,9 @@ export function buildHair(data, rand = stream('clueArt')) {
   // a lead tuft is a bigger, warmer rust that reads against the green bush (director, #459 follow-up)
   const m = mat(data.lead ? 0x9a5a2c : data.color ?? 0x5a3a22, { emissive: data.lead ? 0x2a1206 : 0x120a05 });
   const tuft = new THREE.Group(); tuft.scale.setScalar((data.size ?? 1) * (data.lead ? 1.5 : 1)); g.add(tuft);
-  if (data.lead && data.bush) g.add(trampledPatch(rand, -0.55));   // where it pushed through the bush onto the trail
+  if (data.lead && data.bush) {   // where it pushed out of the bush onto the trail
+    const t = trampledPatch(rand, -0.55); if (data.toTrail) t.position.set(data.toTrail.x * 0.8, 0, data.toTrail.z * 0.8); g.add(t);
+  }
   if (data.snag) {   // #347 caught on a rock edge or a root, a hand's height up: a little lump of stone under it
     const stone = new THREE.Mesh(lump, new THREE.MeshStandardMaterial({ color: ramp('rock', 3), roughness: 1, flatShading: true }));
     stone.scale.set(0.36, 0.22, 0.28); stone.position.set(0, -0.06, 0); stone.userData.noFade = true; g.add(stone);
