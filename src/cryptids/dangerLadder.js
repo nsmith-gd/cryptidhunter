@@ -44,7 +44,14 @@ export function onEscapeLine(a, p, up, L = LADDER) {
 }
 
 export class DangerLadder {
-  constructor(cfg = LADDER) { this.cfg = cfg; this.threat = 0; this.stage = 0; this.stageTime = 0; this.why = []; this.log = []; }
+  constructor(cfg = LADDER) { this.cfg = cfg; this.threat = 0; this.stage = 0; this.stageTime = 0; this.why = []; this.log = []; this.cooldown = 0; }
+
+  /** #442 After a hit connects: for `sec` s it can't attack again (the ladder tops out at the display). */
+  startCooldown(sec) { this.cooldown = Math.max(this.cooldown, sec || 0); }
+  /** #442 Run the cooldown down (every tick, fleeing or not). */
+  cool(dt) { if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt); }
+  /** The highest stage it can reach now: 'display' while the post-hit cooldown runs, else 'attack'. */
+  get cap() { return this.cooldown > 0 ? 2 : 3; }
   get name() { return STAGES[this.stage]; }
 
   /**
@@ -71,7 +78,7 @@ export class DangerLadder {
     this.why = why;
     this.stageTime += dt;
     const st = this.stage, next = L.steps[st];
-    if (st < 3 && this.threat >= next && this.stageTime >= (st === 1 ? L.alertMin : st === 2 ? L.displayMin : 0)) this.set(st + 1, why);
+    if (st < this.cap && this.threat >= next && this.stageTime >= (st === 1 ? L.alertMin : st === 2 ? L.displayMin : 0)) this.set(st + 1, why);
     else if (st > 0 && st < 3 && this.threat < L.steps[st - 1] - L.margin) this.set(st - 1, ['calmed']);
     return this.stage;
   }
