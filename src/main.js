@@ -366,6 +366,13 @@ function gradeNight() {
   if (stars && map.nightStars) stars.material.opacity = (night.cfg?.starOpacity ?? 0.7) * map.nightStars(u);
 }
 gradeNight();
+// #448 &dev: ] skips the overnight clock on 30 minutes (to check the dusk, the night and the dawn without waiting).
+if (nightCycle && new URLSearchParams(location.search).has('dev')) addEventListener('keydown', (e) => {
+  if (e.code !== 'BracketRight' || (hunt.stage !== 'search' && hunt.stage !== 'extract')) return;
+  const C = hunt.clockCfg;
+  hunt.elapsed = Math.min(C.seconds, hunt.elapsed + 30 / (C.endMin - C.startMin) * C.seconds);
+  gradeNight(); survival.toast?.(`Dev: +30 min (${clockText(hunt.clockMinutes)})`);
+});
 const dayGradeWeight = daylight && map.environment.grades?.colorGrade ? installColorGrade(renderer) : null;
 // #415 At last light the flashlight's beam reads in the haze: a faint additive cone from the torch, depth-tested so it
 // ends where the light lands, fading in with the dark (look bible: light volumes; 0.10 at the source fading to 0).
