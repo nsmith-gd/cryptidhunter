@@ -12,7 +12,7 @@ import { timeOfDayConfig } from './atmosphere.js';
 export const DAYLIGHT_SHADOW_STEP = 0.008;
 /** #457 ...but a slowly moving sun is followed in tiny steps instead (any movement, re-aimed at most every `every` updates:
  *  15 sim steps = 0.25 s, one extra shadow pass in 15 frames at most), so the shadows creep with it rather than jumping half a degree every few seconds. */
-export const DAYLIGHT_SHADOW_CREEP = { every: 15, min: 2e-5 };
+export const DAYLIGHT_SHADOW_CREEP = { every: 2, min: 2e-6 };   // #462 every other update (30 a second): the shadows move with the sun, never in steps
 /** #453 on a keyed evening (Oro-Medonte's sun path) a big move of the sun (a scrub, the sun-to-moon handover) is walked
  *  over in steps this size (0.1 degree), one a frame, so the shadows never pop. */
 export const SUN_SHADOW_STEP = 0.0017;
@@ -50,14 +50,22 @@ export class DaylightCycle {
   updateU(u, sun = null, dt = null) {
     // #453 the low-pass: u (all the grade's colours, intensities and fog come from it) and the sun's direction and dim
     // ease toward the clock's values; with no dt (tests, look spots) they are taken as they are
-    const fresh = !this.ease, ez = this.ease ??= { u, dir: sun?.dir ? new THREE.Vector3(...sun.dir) : null, dim: sun?.dim ?? 1, gain: sun?.gain ?? 1 };
-    const a = fresh || dt == null || Math.abs(u - ez.u) > LIGHT_EASE.snapU ? 1 : 1 - Math.exp(-dt / LIGHT_EASE.tau);
+    // #469 snap only when the clock itself jumped (a scrub, a teleport, a look spot), never because the eased light fell
+    // behind a fast-running clock (the gym's clock speed): that catch-up was a visible jump
+    const fresh = !this.ease, ez = this.ease ??= { u, dir: null, dim: sun?.dim ?? 1, gain: sun?.gain ?? 1 };
+    const jumped = this.lastU != null && Math.abs(u - this.lastU) > LIGHT_EASE.snapU;
+    this.lastU = u;
+    const a = fresh || dt == null || jumped ? 1 : 1 - Math.exp(-dt / LIGHT_EASE.tau);
     this.snapped = a === 1;
     ez.u += (u - ez.u) * a;
     ez.dim += ((sun?.dim ?? 1) - ez.dim) * a;
     ez.gain += ((sun?.gain ?? 1) - ez.gain) * a;
-    if (sun?.dir) { const t = new THREE.Vector3(...sun.dir); if (!ez.dir || a === 1) ez.dir = t; else ez.dir.lerp(t, a).normalize(); }
-    else ez.dir = null;
+    // #469 the key light's direction always eases toward its target: the sun's own path, or once the moon has the key
+    // (the sun-to-moon handover) the grade's moon direction, so the handover swings the light round instead of a jump
+    const want = sun?.dir ? new THREE.Vector3(...sun.dir).normalize() : (sun ? this.keyDir(ez.u) : null);
+    if (!want) ez.dir = null;
+    else if (!ez.dir || a === 1) ez.dir = want;
+    else ez.dir.lerp(want, a).normalize();
     if (sun) sun = { ...sun, dim: ez.dim, gain: ez.gain, dir: ez.dir ? ez.dir.toArray() : null };
     u = ez.u;
     this.progress = Math.min(1, u); this.sun = sun;
@@ -67,12 +75,21 @@ export class DaylightCycle {
       const [u0, g0] = K[i], [u1, g1] = K[i + 1];
       k = Math.min(1, Math.max(0, (u - u0) / (u1 - u0)));
       this.u = u;
-      this.apply(g0, g1, k * k * (3 - 2 * k));
+      // #462 straight through each key segment (was a smoothstep per segment: the light sat still at every key, then rushed
+      // through the middle, which read as blocks of change). The low-pass (LIGHT_EASE) rounds the corners at the keys.
+      this.apply(g0, g1, k);
     }
   }
 
   /** #453 take the clock's light at once on the next update (a teleport, a look spot): no easing in from the old one. */
-  snap() { this.ease = null; }
+  snap() { this.ease = null; this.lastU = null; }
+
+  /** #469 The keys' own key-light direction at u (the moon's, after the sun has handed over). */
+  keyDir(u) {
+    const K = this.keys; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
+    const [u0, g0] = K[i], [u1, g1] = K[i + 1], k = Math.min(1, Math.max(0, (u - u0) / (u1 - u0))), e = k * k * (3 - 2 * k);
+    return new THREE.Vector3(...g0.moonDir).normalize().lerp(new THREE.Vector3(...g1.moonDir).normalize(), e).normalize();
+  }
 
   applyStops(progress, pastSeconds) {
     let a, b, k;
