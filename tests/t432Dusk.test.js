@@ -27,7 +27,7 @@ test('the trip starts at 5:30 PM and is properly dark about 10 real minutes in',
   assert.equal(nightAt(C.darkMin, C), 1);
 });
 
-test('the woods hush inside 25 m and need a few extra metres before they relax', () => {
-  assert.equal(HUSH.near, 25);
-  assert.ok(HUSH.clear > HUSH.near && HUSH.back > HUSH.cut);
+test('the woods hush from 40 m, silent by 20 m; quick to go quiet, slow to come back (#443)', () => {
+  assert.equal(HUSH.near, 40); assert.equal(HUSH.full, 20);
+  assert.ok(HUSH.back > HUSH.cut);
 });

@@ -1,0 +1,1233 @@
+[
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 43.5,
+  "seen": false,
+  "fade": 1,
+  "crickets": 0.08250408411687765,
+  "audioHush": 1,
+  "toCar": 180,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 42.8,
+  "seen": false,
+  "fade": 1,
+  "crickets": 0.08124664097733232,
+  "audioHush": 1,
+  "toCar": 170,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 43.3,
+  "seen": false,
+  "fade": 1,
+  "crickets": 0.08023082392249502,
+  "audioHush": 1,
+  "toCar": 159,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 43.3,
+  "seen": false,
+  "fade": 1,
+  "crickets": 0.07924706180158805,
+  "audioHush": 1,
+  "toCar": 148,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 45.6,
+  "seen": false,
+  "fade": 0.82,
+  "crickets": 0.07847558757386403,
+  "audioHush": 0.8370364709403184,
+  "toCar": 137,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   },
+   {
+    "t": 438.16,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.48,
+    "gain": 0.18,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 45.3,
+  "seen": false,
+  "fade": 0.83,
+  "crickets": 0.07768329590268759,
+  "audioHush": 0.8279182388124695,
+  "toCar": 125,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   },
+   {
+    "t": 438.16,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.48,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 452.31,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.46,
+    "gain": 0.18,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 45.4,
+  "seen": false,
+  "fade": 0.84,
+  "crickets": 0.0768959508818452,
+  "audioHush": 0.8374895293450991,
+  "toCar": 114,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   },
+   {
+    "t": 438.16,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.48,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 452.31,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.46,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 466.88,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.47,
+    "gain": 0.18,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 45.8,
+  "seen": false,
+  "fade": 0.78,
+  "crickets": 0.07611345220262683,
+  "audioHush": 0.7767398142928797,
+  "toCar": 104,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   },
+   {
+    "t": 438.16,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.48,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 452.31,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.46,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 466.88,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.47,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 478.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.42,
+    "gain": 0.18,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 45.3,
+  "seen": false,
+  "fade": 0.84,
+  "crickets": 0.07533566189934225,
+  "audioHush": 0.8316868933522185,
+  "toCar": 92,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   },
+   {
+    "t": 438.16,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.48,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 452.31,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.46,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 466.88,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.47,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 478.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.42,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 488.77,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.39,
+    "gain": 0.18,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 45.1,
+  "seen": false,
+  "fade": 0.86,
+  "crickets": 0.07456287922205236,
+  "audioHush": 0.8754105962947016,
+  "toCar": 81,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   },
+   {
+    "t": 438.16,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.48,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 452.31,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.46,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 466.88,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.47,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 478.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.42,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 488.77,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.39,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 502.15,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.39,
+    "gain": 0.19,
+    "side": "left"
+   },
+   {
+    "t": 513.62,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.39,
+    "gain": 0.18,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ },
+ {
+  "t": 456,
+  "clock": 1145,
+  "state": "stalk",
+  "d": 45.8,
+  "seen": false,
+  "fade": 0.78,
+  "crickets": 0.0705951041716486,
+  "audioHush": 0.801356476196027,
+  "toCar": 69,
+  "heard": [
+   {
+    "t": 325.04,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 38,
+    "bearing": -3.14,
+    "gain": 0.31,
+    "side": "behind"
+   },
+   {
+    "t": 336.8,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -3.01,
+    "gain": 0.21,
+    "side": "behind"
+   },
+   {
+    "t": 351.63,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.93,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 365.26,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.89,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 376.12,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.8,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 386.84,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.72,
+    "gain": 0.26,
+    "side": "behind"
+   },
+   {
+    "t": 398.17,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.66,
+    "gain": 0.22,
+    "side": "behind"
+   },
+   {
+    "t": 408.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 41,
+    "bearing": -2.59,
+    "gain": 0.25,
+    "side": "left"
+   },
+   {
+    "t": 422.93,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 43,
+    "bearing": -2.55,
+    "gain": 0.21,
+    "side": "left"
+   },
+   {
+    "t": 438.16,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.48,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 452.31,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.46,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 466.88,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.47,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 478.88,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 46,
+    "bearing": -2.42,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 488.77,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.39,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 502.15,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.39,
+    "gain": 0.19,
+    "side": "left"
+   },
+   {
+    "t": 513.62,
+    "file": "rustle",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.39,
+    "gain": 0.18,
+    "side": "left"
+   },
+   {
+    "t": 523.99,
+    "file": "snap",
+    "mode": "stalk",
+    "d": 45,
+    "bearing": -2.37,
+    "gain": 0.18,
+    "side": "left"
+   }
+  ],
+  "every": [
+   8.222222222222221,
+   14.799999999999999
+  ]
+ }
+]

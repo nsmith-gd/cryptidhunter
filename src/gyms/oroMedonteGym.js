@@ -28,7 +28,7 @@ import { EXHAUST } from '../survival/exhaustion.js';   // #396
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
-import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS, oroTreadEdge } from '../maps/oroMedonte.js';
 import { WILD } from '../art/oroWildlife.js';   // #435
 import { roughStoneGeometry } from '../maps/roughStone.js';
 import { graniteTexture } from '../art/saguenayTex.js';
@@ -98,7 +98,7 @@ const SPOTS = {
   northCliffTop: { name: 'North cliff top', x: -120, z: ORO_CLIFFS[1].line(-120) - 6, look: [-120, ORO_CLIFFS[1].line(-120) + 40], pitch: -0.2 },
   ridgeTop: { name: 'Middle ridge ledge top', x: -5, z: ORO_CLIFFS[0].line(-5) - 6, look: [-5, ORO_CLIFFS[0].line(-5) + 40], pitch: -0.2 },
   // #351 the test face (built below) and the map's scramble spots
-  wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
+  wall: { name: 'Scramble wall', x: -52, z: 324, look: [-52, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
   // #354 on top of it, a step back from the west edge, facing out over the drop (jump off, or Hold C to climb down)
   overlookTop: { name: 'Overlook rock, on top (edge)', x: L.overlookRock.x - 1.9, z: L.overlookRock.z, look: [L.overlookRock.x - 20, L.overlookRock.z], onTop: true },
@@ -108,7 +108,7 @@ const SPOTS = {
 };
 // #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
 // and a plain 6 m cliff block that refuses.
-const WALL = { z: 312, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
+const WALL = { z: 312, rocks: [[-62, 1.2], [-56, 2.0], [-50, 3.0]], cliff: -43 };   // #436 moved 28 m west, off the Line 7 sideroad
 if (map.climbables) {
   for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '+z', name: `scramble:wall-${h}m` });
   // #359 rough stone, not a box (the collider keeps the block's full size)
@@ -295,6 +295,41 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 }
 // #390 the trailhead look frames the parked car itself (3/4 from the front, about 8 m off), not the trail ahead of it.
 SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.exit.z - 2.65, look: [map.exit.x, map.exit.z + 3.85], pitch: -0.1 };
+// #436 `road`: from the back of the car, looking back down the sideroad you drove in on (the gate, the bend into the
+// trees); `Road gate`: up at the gate, where walking out stops.
+if (map.road?.gate) {
+  const g = map.road.gate;
+  SPOTS.road = { name: 'Road behind the car', x: map.exit.x + 0.3, z: map.exit.z + 8.6, look: [g.x, g.z], pitch: -0.05, exact: true };
+  SPOTS.roadGate = { name: 'Road gate (walking out)', x: g.x - g.dx * 5, z: g.z - g.dz * 5, look: [g.x + g.dx * 10, g.z + g.dz * 10], pitch: -0.08, exact: true };
+}
+// #437 `treebase`: a white pine and a sugar maple standing 3-6 m apart, 3-14 m off a trail, seen side by side from
+// 4.2 m out, looking down at the two bases (the root flares, the needle duff, the leaf litter): the pair nearest the car
+// with the camera clear of other trunks and nothing standing in the way of either base.
+const treeBaseSpot = () => {
+  if (!ORO.liveTrees) return null;
+  const T = ORO.liveTrees(), car = map.exit, cands = [];
+  for (const p of T) if (p.sp === 'whitePine') for (const m of T) {
+    if (m.sp !== 'maple') continue;
+    const d = Math.hypot(p.x - m.x, p.z - m.z), cx = (p.x + m.x) / 2, cz = (p.z + m.z) / 2, e = oroTreadEdge(cx, cz).e;
+    if (d >= 3 && d <= 6 && e > 3 && e < 14) cands.push({ p, m, cx, cz, d, far: Math.hypot(cx - car.x, cz - car.z) });
+  }
+  cands.sort((a, b) => a.far - b.far);
+  const near = (x, z, r, skip) => T.some((t) => !skip.includes(t) && Math.hypot(t.x - x, t.z - z) < r);
+  const blocks = (x0, z0, x1, z1, skip) => T.some((t) => {   // a trunk within 1.3 m of the sight line
+    if (skip.includes(t)) return false;
+    const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / L2));
+    return Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < 1.3;
+  });
+  for (const c of cands) for (const side of [1, -1]) {
+    const nx = -(c.m.z - c.p.z) / c.d * side, nz = (c.m.x - c.p.x) / c.d * side, x = c.cx + nx * 4.2, z = c.cz + nz * 4.2, skip = [c.p, c.m];
+    if (near(x, z, 2.5, skip) || blocks(x, z, c.p.x, c.p.z, skip) || blocks(x, z, c.m.x, c.m.z, skip) || oroTreadEdge(x, z).e < -0.5) continue;
+    return { name: 'Tree bases: pine and maple', x, z, look: [c.cx, c.cz], pitch: -0.42, exact: true, pair: c };
+  }
+  return null;
+};
+{ const tb = treeBaseSpot(); if (tb) SPOTS.treeBase = tb; }
+// #437 `trailedge`: the woods trail spot, looking down at the tread and its edges in front of your feet
+if (SPOTS.trailWoods) SPOTS.trailEdge = { ...SPOTS.trailWoods, name: 'Trail edge (looking down)', pitch: -0.62 };
 // #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
 // ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
 if (map.tower) {
@@ -383,7 +418,8 @@ export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
-  trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
+  treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' }, trailedge: { id: 'trailEdge', name: 'Trail edge, looking down (#437)' },
+  trailhead: { id: 'carView', name: 'Trailhead (car)' }, road: { id: 'road', name: 'Road behind the car (#436)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
   squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },
@@ -445,6 +481,18 @@ function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'),
 }
 if (LOOK_T != null && !LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) { holdClock(LOOK_T); setTimeout(() => holdClock(LOOK_T), 60); }
 G.gym361 = { LOOK_SPOTS, goLook, holdClock, LOOK_TIME, parseT };
+// #443 Stalk now: the light failing (7:05 PM if it's earlier) and the Gouger awake 38 m behind you, out of sight, so it
+// takes up shadowing you; walk on without looking back and listen. It only stalks 75 m or more from the car.
+function stalkNow() {
+  if ((hunt.clockMinutes ?? 0) < 19 * 60 + 5) holdClock(19 * 60 + 5);
+  const bx = player.position.x + Math.sin(player.yaw) * 38, bz = player.position.z + Math.cos(player.yaw) * 38;
+  const s = gouger.agent.grid.sample?.(bx, bz, 10) ?? { x: bx, z: bz };
+  G.gymGouger.at(s.x, s.z);
+  gouger.brain?.reset?.();
+  const d = Math.hypot(player.position.x - G.HUNT.exit.x, player.position.z - G.HUNT.exit.z);
+  if (d < 75) G.captions?.say(`Too near the car to be stalked (${d.toFixed(0)} m): go 75 m or more into the woods.`, null, 4);
+}
+G.gym443 = { stalkNow };
 // #372 The gouger reveal (look critic, round 5: the in-game reveal was a 30 px smear in the reeds). The open slope
 // near the meadow's ridge that best fits: 25-35 degrees (gradient 0.47-0.72), an even plane, no trunk or rock within
 // 3.5 m, a clear 6 m downhill sightline, and sky (not more hillside) behind the beast as seen from there, so it reads
@@ -659,7 +707,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>WILDLIFE (#435)</h3><button data-tp="squirrel">Squirrel on trunk</button><button id="og-pin">Wildlife: pin climbers: off</button><span class="hint"> each press: maple, pine, birch</span>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
-<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
+<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
 <h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
@@ -724,6 +772,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
   if (b.id === 'og-gnear' && gouger) gougerAhead(15);
   if (b.id === 'og-gnear7' && gouger) gougerAhead(7);
+  if (b.id === 'og-stalk' && gouger) stalkNow();   // #443
   if (b.id === 'og-reveal' || b.id === 'og-reveal-day') gougerReveal({ dusk: b.id === 'og-reveal' });   // #372
   if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
     const bx = player.position.x + Math.sin(player.yaw) * 50, bz = player.position.z + Math.cos(player.yaw) * 50;
@@ -951,7 +1000,8 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
         + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
         + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
-        + (G.hush?.on ? ' · woods quiet' : '')
+        + `\nambient fade ${Math.round((G.hush?.level ?? 0) * 100)}%${G.hush?.on ? ' (woods quiet)' : ''} · Gouger ${gouger ? `${gougerState(gouger)} ${Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z).toFixed(0)} m` : '-'}`   // #443
+          + (G.gougerSounds?.mode === 'stalk' && G.gougerSounds.every ? ` · next sound every ${G.gougerSounds.every.map((x) => x.toFixed(1)).join('-')} s` : '')
         + (PERF_ON ? `\n${hitches.text()}` : '')   // #440
         + (PERF_ON ? `\nbudget: avg ≤ ${PERF_BUDGET.avgMs} ms · worst ≤ ${PERF_BUDGET.worstMs} ms · draws ≤ ${PERF_BUDGET.draws} · tris ≤ ${(PERF_BUDGET.tris / 1e6).toFixed(2)} M${G.kitCull?.tiers?.length ? ` · impostors ${G.kitCull.tiers.map((x) => x.mesh.count && x.mesh.name.replace('lod-', '')).filter(Boolean).length} tiers` : ''}`
           + (perfRun ? `\nFLYTHROUGH ${perfRun.at.toFixed(1)} / ${perfRun.plan.seconds.toFixed(0)} s · ${perfRun.spot}` : '') + (G.perfRun ? `\n${verdictText(G.perfRun)}` : '') : '');

@@ -1,4 +1,5 @@
 import { litterThud } from '../wildlife/rustle.js';   // #419
+import { clipBank, playClip } from '../wildlife/woodsClips.js';   // #443
 // #408 Hear the Gouger. Within `graze.reach` m while it grazes or walks its contour it chews, tears grass and steps with
 // its lopsided thump-thump; within `crash.reach` m a fleeing Gouger crashes through the brush. Each sound plays from its
 // side (panned and quieter with distance) and shows the same kind of direction cue as Level 1's creature presence
@@ -11,15 +12,26 @@ import { litterThud } from '../wildlife/rustle.js';   // #419
 export const GOUGER_SOUNDS = {
   graze: { reach: 35, every: [2.2, 4.5], mix: { chew: 3, tear: 2, step: 2 } },
   crash: { reach: 50, every: [1.0, 1.3], mix: { crash: 1 } },   // #419 one sound: its lopsided run on the leaves
-  names: { chew: 'chewing', tear: 'grass tearing', step: 'a lopsided thump-thump', crash: 'heavy, uneven thuds running off through the leaves' },
+  // #443 Stalking you unseen it gives itself away: a twig snapping or a rustle in the litter from where it really is,
+  // recorded clips only. Far (40 m+) one every 10-18 s; close (15 m) every 2.5-5 s; up to 40% sooner in the dark.
+  stalk: { reach: 55, every: [2.5, 5], far: [10, 18], near: 15, start: 40, dark: 0.4, mix: { snap: 3, rustle: 2 } },
+  names: { chew: 'chewing', tear: 'grass tearing', step: 'a lopsided thump-thump', crash: 'heavy, uneven thuds running off through the leaves', snap: 'a twig snaps', rustle: 'something moving in the leaves' },
   markSecs: 2,
   firstLine: 'You hear something grazing. Sounds point the way, like signs do.',
+  stalkLine: 'A twig snaps off to one side. Something is keeping pace with you, out of sight.',
 };
+
+/** #443 Seconds until the stalking Gouger's next sound: [lo, hi], shorter as it closes in (d m) and as the light
+ *  fails (night 0 day .. 1 dark). Pure. */
+export function stalkEvery(d, night = 0, S = GOUGER_SOUNDS.stalk) {
+  const c = Math.max(0, Math.min(1, (S.start - d) / (S.start - S.near))), k = 1 - S.dark * Math.max(0, Math.min(1, night));
+  return [0, 1].map((i) => (S.far[i] + (S.every[i] - S.far[i]) * c) * k);
+}
 
 /** Which kind of sound a Gouger state makes, or null (frozen under your gaze: silent). Pure. */
 export function soundMode(state, observed = false) {
   if (state === 'flee') return 'crash';
-  if (state === 'stalk' && observed) return null;
+  if (state === 'stalk') return observed ? null : 'stalk';   // #443 frozen under your gaze; unseen, a snap or a rustle
   if (state === 'roam' || state === 'feed' || state === 'investigate' || state === 'stalk' || state === 'display') return 'graze';
   return null;
 }
@@ -60,7 +72,7 @@ export class GougerSounds {
     if (this.ctx) return this.ctx;
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
     if (!AC) return null;
-    try { this.ctx = new AC(); } catch { this.ctx = null; }
+    try { this.ctx = new AC(); clipBank(this.ctx); } catch { this.ctx = null; }   // #443 the snaps load at once
     return this.ctx;
   }
 
@@ -70,11 +82,12 @@ export class GougerSounds {
     if (!g?.agent || !p) { this.mode = null; return; }
     const mode = soundMode(g.state, !!g.perception?.observed);
     const d = Math.hypot(g.agent.x - p.position.x, g.agent.z - p.position.z);
-    if (mode !== this.mode) { this.mode = mode; if (mode === 'crash') this.next = 0.1; }
+    if (mode !== this.mode) { this.mode = mode; if (mode === 'crash') this.next = 0.1; if (mode === 'stalk') this.next = Math.min(this.next, 2 + this.rand() * 3); }
     if (!mode || d > GOUGER_SOUNDS[mode].reach) return;
     if ((this.next -= dt) > 0) return;
-    const M = GOUGER_SOUNDS[mode];
-    this.next = M.every[0] + this.rand() * (M.every[1] - M.every[0]);
+    const M = GOUGER_SOUNDS[mode], every = mode === 'stalk' ? stalkEvery(d, g.night ?? 0) : M.every;
+    this.every = every;
+    this.next = every[0] + this.rand() * (every[1] - every[0]);
     let file = pick(M.mix, this.rand());
     const moving = (g.agent.currentSpeed ?? 0) > 0.2;
     if (file === 'step' && mode === 'graze' && !moving && this.rand() < 0.6) file = 'chew';
@@ -85,13 +98,14 @@ export class GougerSounds {
   emit(file, mode, at, d = Math.hypot(at.x - this.player.position.x, at.z - this.player.position.z)) {
     const b = bearingTo(this.player.position, this.player.yaw ?? 0, at.x, at.z);
     const reach = GOUGER_SOUNDS[mode]?.reach ?? 50;
-    const gain = Math.max(0.08, 1 - d / reach) * (mode === 'crash' ? 1 : 0.8);
+    const gain = Math.max(mode === 'stalk' ? 0.18 : 0.08, 1 - d / reach) * (mode === 'crash' || mode === 'stalk' ? 1 : 0.8);
     const h = { t: +this.time.toFixed(2), file, mode, d: Math.round(d), bearing: +b.toFixed(2), gain: +gain.toFixed(2) };
     this.heard.push(h); if (this.heard.length > 20) this.heard.shift();
     this.play(file, gain, Math.sin(b), d);
     this.mark(b);
     this.captions?.say(GOUGER_SOUNDS.names[file], { x: at.x, z: at.z }, GOUGER_SOUNDS.markSecs);
-    if (!this.told) { this.told = true; this.notify(GOUGER_SOUNDS.firstLine); }
+    if (mode === 'stalk') { if (!this.toldStalk) { this.toldStalk = true; this.notify(GOUGER_SOUNDS.stalkLine); } }
+    else if (!this.told) { this.told = true; this.notify(GOUGER_SOUNDS.firstLine); }
     return h;
   }
 
@@ -127,6 +141,11 @@ export class GougerSounds {
       let node = out;
       if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); out.connect(p); node = p; }
       lp.connect(out); node.connect(c.destination);
+      if (file === 'snap' || file === 'rustle') {   // #443 recorded clips only (CREDITS.md): no clip loaded yet, no sound
+        const bank = clipBank(c), buf = bank.pick(file === 'snap' ? 'snap' : (Math.random() < 0.5 ? 'rustle' : 'skitter'));
+        if (buf) playClip(c, lp, buf, t0, { vol: file === 'snap' ? 1.3 : 0.9, rate: 0.9 + Math.random() * 0.2, dur: file === 'rustle' ? Math.min(buf.duration, 1.2) : null });
+        return;
+      }
       const noise = (t, dur, f0, f1, q = 2, vol = 1) => {
         const n = Math.ceil(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), ch = buf.getChannelData(0);
         for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.5);

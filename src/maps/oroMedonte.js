@@ -3,6 +3,8 @@ import { buildLakeBed } from './oroLakeBed.js';   // #427   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
 import { trunkSurface } from '../art/trunkSurface.js';   // #435
+import { ORO_ROAD, ROAD_LEN, onRoad, roadHeight, roadPoint } from './oroRoad.js';   // #436
+import { buildOroRoad } from '../art/oroRoadArt.js';
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './oroRocks.js';
@@ -378,7 +380,9 @@ export const WATER = {
 }
 
 let FLAT_H = null;
-export function oroHeight(x, z) {
+/** #436 The ground with the road behind the car cut in (its crown, shoulders and ditches; oroRoad.js). */
+export function oroHeight(x, z) { return roadHeight(x, z, groundHeight(x, z), groundHeight); }
+function groundHeight(x, z) {
   let h = rawHeight(x, z);
   FLAT_H ??= FLAT.map(([p, , level]) => (level?.at ? rawHeight(level.at.x, level.at.z) : level ?? rawHeight(p.x, p.z)));   // #413 level may name another spot   // (each spot's level, worked out once)
   for (let f = 0; f < FLAT.length; f++) {
@@ -463,7 +467,7 @@ export function buildOroMedonteMap(scene) {
   // (laid first: the ground colours, the trees and the ground types all read the rock mask)
   const kit = new OroTreeKit(2002);   // #363 the tree set on the Saguenay kit (#349/#350: the forest kit's pieces plus the rock-and-woods ones)
   const lkR = ORO.lake.r;
-  const keepOut = (x, z, pad = 0) => Math.abs(x) > H - 6 || Math.abs(z) > H - 6
+  const keepOut = (x, z, pad = 0) => Math.abs(x) > H - 6 || Math.abs(z) > H - 6 || onRoad(x, z, 2 + pad)   // #436
     || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 4 + pad)
     || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 + pad || lakeSD(x, z) < 6 + pad
     || distToPolyline(x, z, STREAM) < 5 + pad || nearCliff(x, z, 4 + pad) || onBank(x, z) || (Math.abs(x - ORO_BANK.x) < ORO_BANK.half + ORO_BANK.edge + 6 + pad && z < ORO_BANK.foot + 8 + pad && z > ORO_BANK.back - 6)
@@ -531,6 +535,7 @@ export function buildOroMedonteMap(scene) {
   // #384 large ground features per vertex: x needle carpet (under pines and hemlocks), y root mat (round big trees), z damp
   // hollow (ground lying below its surroundings). x and y are filled once the trees stand (below).
   const bankW = new Float32Array(pos.count);   // #400 the creek banks (sod, moss mats, no rock poking through)
+  const litW = new Float32Array(pos.count);   // #437 the leaf-litter ring under each hardwood (filled once the trees stand)
   const feat = new Float32Array(pos.count * 3), cellM = (H * 2) / seg, vAt = new Int32Array((seg + 1) * (seg + 1)).fill(-1);
   const wetBank = ramp('dirt', 3), gravel = SHIELD[4], silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = SHIELD[3], sand = ramp('dirt', 5), faceRock = [SHIELD[2], SHIELD[3], SHIELD[4]];   // #401 warm Shield granite, not blue-grey
@@ -561,7 +566,7 @@ export function buildOroMedonteMap(scene) {
     if (tdir) trailDir.set([tdir.dx, tdir.dz], i * 2);   // #383 which way the trail runs here: roots lie across it
     const bankFace = onBank(x, z) && slope > 0.3;   // #337 the bank's whole face reads as rock
     const scree = nearCliff(x, z, 4);               // #346 bare rock along the cliff feet
-    const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || ORO_CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r);
+    const meadow = Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || ORO_CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r) || onRoad(x, z, 1.5);   // #436 the road's verges and ditches are grass
     // #359 steep faces (the ledges) in bands of darker and lighter rock
     // #401 no hard switch at ORO_ROCK_SLOPE and no per-vertex picks: bare rock only on real faces, the bank, scree and the
     // rock mask; moderate slopes keep their litter or sod and break into rock across a soft band (rockShare)
@@ -587,6 +592,7 @@ export function buildOroMedonteMap(scene) {
   geo.setAttribute('aTrailDir', new THREE.BufferAttribute(trailDir, 2));
   geo.setAttribute('aFeat', new THREE.BufferAttribute(feat, 3));   // #384
   geo.setAttribute('aBank', new THREE.BufferAttribute(bankW, 1));   // #400
+  geo.setAttribute('aLitter', new THREE.BufferAttribute(litW, 1));   // #437
   geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, oroTerrainMaterial());   // #362 pixel ground textures
   ground.receiveShadow = true;
@@ -655,11 +661,12 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     || overlookView(x, z) || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 2) || ORO_GAME.near(x, z, 2)   // #352
     || MARK_SPOTS.some((m) => Math.hypot(x - m.x, z - m.z) < 5)   // #359 the fork's and the junction's landmarks stand clear
     || inHydroCut(x, z) || inSightLane(x, z)   // #409 no trees in the tower's hydro cut; #402 nor in its sight lanes
-    || Math.hypot(x - ORO_TOWER.x, z - ORO_TOWER.z) < 14;   // #423 the lookout's site is cleared round its bench
+    || Math.hypot(x - ORO_TOWER.x, z - ORO_TOWER.z) < 14   // #423 the lookout's site is cleared round its bench
+    || onRoad(x, z, 1.2);   // #436 the sideroad, its ditches and the pull-off
   const zoneAt = (x, z) => {
     if (distToPolyline(x, z, STREAM) < 16 || Math.hypot(x - ORO.lake.x, z - ORO.lake.z) < ORO.lake.r + 22
       || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 12)) return 'wet';
-    if (onTrail(x, z, 9) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 32 || clearingAt(x, z, 9) > 0 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 9)) return 'edge';
+    if (onTrail(x, z, 9) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 32 || clearingAt(x, z, 9) > 0 || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 9) || onRoad(x, z, 6)) return 'edge';   // #436 the roadside too
     const y = heightAt(x, z), north = (heightAt(x, z + 3) - heightAt(x, z - 3)) / 6;   // north is -z: ground rising to the south faces north
     if (y > 8 || nearCliff(x, z, 16) || north > 0.12) return 'ridge';
     return 'hills';
@@ -674,6 +681,10 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const liveTree = (t) => (liveSet ??= new Set([...kit.instances.values()].flat())).has(t.e);
   const plant = (x, z, y, r) => {
     const zone = zoneAt(x, z);
+    // #437 set down on the lowest ground round the foot (not its centre), so on a slope the downhill roots run into the
+    // ground instead of standing over it
+    for (let a = 0; a < 6.28; a += 1.047) y = Math.min(y, heightAt(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9));
+    y -= 0.03;
     if (rng2() < SNAG_SHARE) {   // a dead one
       const h = rnd2(9, 16);
       kit.add(rng2() < 0.5 ? 'snag:0' : 'snag:1', x, y, z, rng2() * 6.28, [h * 0.9, h * 0.85, h * 0.9]);
@@ -880,7 +891,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   // #384 needle carpets under the pines and hemlocks (4-6 m round, by height) and root mats round the big trees (2-3 m)
   for (const t of standing) {
-    const conifer = t.sp === 'whitePine' || t.sp === 'hemlock' || t.sp === 'cedar', Rn = conifer ? 3 + t.h * 0.12 : 0, Rr = t.h > 14 ? 1.6 + t.h * 0.05 : 0, R = Math.max(Rn, Rr);
+    const conifer = t.sp === 'whitePine' || t.sp === 'hemlock' || t.sp === 'cedar', Rn = conifer ? 3 + t.h * 0.12 : 0, Rr = t.h > 14 ? 1.6 + t.h * 0.05 : 0;
+    const Rl = !conifer && !t.key.startsWith('snag') ? 1.6 + t.h * 0.06 : 0, R = Math.max(Rn, Rr, Rl);   // #437 a hardwood's own leaf fall
     if (!R) continue;
     const i0 = Math.round((t.x + H) / cellM), j0 = Math.round((t.z + H) / cellM), n = Math.ceil(R / cellM);
     for (let j = j0 - n; j <= j0 + n; j++) for (let k = i0 - n; k <= i0 + n; k++) {
@@ -889,9 +901,11 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       const d = Math.hypot(-H + k * cellM - t.x, -H + j * cellM - t.z);
       if (Rn) feat[v * 3] = Math.max(feat[v * 3], Math.min(1, 1.4 * (1 - d / Rn)));
       if (Rr) feat[v * 3 + 1] = Math.max(feat[v * 3 + 1], Math.min(1, 1.6 * (1 - d / Rr)));
+      if (Rl) litW[v] = Math.max(litW[v], Math.min(1, 1.5 * (1 - d / Rl)));
     }
   }
   geo.attributes.aFeat.needsUpdate = true;
+  geo.attributes.aLitter.needsUpdate = true;
   for (let i = 0, n = 0; i < 24000 && n < 6000; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
     if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || lakeSD(x, z) < 0 || mask.at(x, z)) continue;
@@ -1093,7 +1107,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const slopeAt0 = (x, z) => Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
   const gapAllowed = (x, z) => !(Math.abs(x) > H - 4 || Math.abs(z) > H - 4 || oroTreadEdge(x, z).e < 1 || ORO_GAME.near(x, z, 0.8)
     || lakeSD(x, z) < 1.5 || distToPolyline(x, z, STREAM) < 3.5 || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 1)
-    || nearCliff(x, z, 1.5) || slopeAt0(x, z) > 0.9 || rockAt(x, z) || inCamp(x, z)
+    || nearCliff(x, z, 1.5) || slopeAt0(x, z) > 0.9 || rockAt(x, z) || inCamp(x, z) || onRoad(x, z, 0.5)   // #436
     // the levelled spots stay clear (the car park, the tent pads, the shore landing, the lookout's bench), except the den's
     // apron and the camera post's, which fill in round them (the den's mouth kept clear 3.5 m)
     || FLAT.some(([p, r]) => p !== L.den && p !== L.cameraPost && Math.hypot(x - p.x, z - p.z) < r + 1)
@@ -1140,6 +1154,45 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     }
   }
   ORO.gapCount = gaps.length;
+  // #437 Tree bases: one to three moss cushions tucked in at each trunk's foot (more on its north, shaded side), and now
+  // and then a seedling or two of its own species, kept off the trail tread, the road and the rocks.
+  {
+    const br = mulberry32(437), bu = (a, b) => a + br() * (b - a);
+    let moss = 0, seedlings = 0, cleared = 0;
+    const trunkR = (t) => (t.sp === 'oak' ? 0.38 : t.sp === 'maple' ? 0.32 : t.sp === 'beech' ? 0.3 : t.sp === 'whitePine' ? 0.36 : t.sp === 'hemlock' ? 0.33 : t.sp === 'cedar' ? 0.24 : 0.17) * (t.s ?? 1);
+    // the foot itself stays open (the flare, the litter, the moss): no fern, shrub or grass tuft standing in the roots.
+    // Taken out after the fact, so every other plant keeps its place.
+    {
+      const G = new Map(), cellOf = (x, z) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+      for (const t of standing) if (liveTree(t)) { const k = cellOf(t.x, t.z); (G.get(k) ?? G.set(k, []).get(k)).push(t); }
+      const inRoots = (x, z) => {
+        const cx = Math.floor(x / 4), cz = Math.floor(z / 4);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of G.get(`${cx + i},${cz + j}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < trunkR(t) * 3 + 0.25) return true;
+        return false;
+      };
+      for (const [key, list] of kit.instances) {
+        if (!/^(fern|fernClump|bush|grass):/.test(key)) continue;
+        const keep = list.filter((e) => !inRoots(e.m.elements[12], e.m.elements[14]));
+        cleared += list.length - keep.length; kit.instances.set(key, keep);
+      }
+    }
+    for (const t of standing) {
+      if (!liveTree(t)) continue;
+      const R = trunkR(t);
+      const off = (x, z) => oroTreadEdge(x, z).e < 0.4 || onRoad(x, z) || mask.at(x, z) || lakeSD(x, z) < 0.5;
+      for (let k = 0, n = 1 + Math.floor(br() * 3); k < n; k++) {
+        const a = br() < 0.6 ? bu(-2.4, -0.7) : bu(0, 6.28), d = R * bu(1.1, 2.2), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;   // -z is north
+        if (off(x, z)) continue;
+        kit.add(`mossCushion:${Math.floor(br() * 3)}`, x, heightAt(x, z) - 0.02, z, br() * 6.28, bu(0.8, 1.5)); moss++;
+      }
+      if (br() < 0.22) for (let k = 0, n = br() < 0.3 ? 2 : 1; k < n; k++) {
+        const a = bu(0, 6.28), d = bu(0.7, 1.9), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, key = `sapling:${t.sp}`;
+        if (off(x, z) || !TREE_H[key]) continue;
+        kit.add(key, x, heightAt(x, z), z, br() * 6.28, bu(0.25, 0.5) / TREE_H[key]); seedlings++;
+      }
+    }
+    ORO.treeBases = { moss, seedlings, cleared };
+  }
   kit.build(scene);
   const flora = layFlora();
   const wildlife = layWildlife();
@@ -1164,6 +1217,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     for (const t of standing) { if (t.sp !== sp || !liveTree(t)) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; b = t; } }
     return b && climbTrunk(b);
   };
+  ORO.liveTrees = () => standing.filter(liveTree);   // #437 (gym) the trees standing now: the tree-base look spot
   function layWildlife() {
     const wr = mulberry32(404), homes = [];
     const liveLogs = logs.filter((l) => !(clearingAt(l.x, l.z, 4) > 0));
@@ -1217,10 +1271,10 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   function layFlora() {
     const fl = new OroFlora(364), fr = mulberry32(364), u = (a, b) => a + fr() * (b - a);
-    const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z);   // #413 not in a camp
+    const M = L.meadow, tread = (x, z) => onTrail(x, z, 2.2) || nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z) || onRoad(x, z);   // #413 not in a camp; #436 the road has its own (below)
     // #424 Open ground: the trail is a beaten line through the grass. Bare tread, then a strip of short trampled grass out
     // to 1.3 m past it, then the field standing tall. (The woods keep their wider clearance: shrubs off the trail.)
-    const offTread = (x, z) => nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z);
+    const offTread = (x, z) => nearCliff(x, z, 1.5) || rockAt(x, z) || ORO_GAME.near(x, z, 0.8) || inCamp(x, z) || onRoad(x, z);
     const beaten = (x, z, rr, put) => {   // true: this spot is the trail's (left bare, or short grass laid here)
       const e = oroTreadEdge(x, z).e;
       if (e < 0.1) return true;
@@ -1369,6 +1423,28 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       }
       ORO.lakeBed = buildLakeBed({ heightAt, lake: ORO.lake, waterY: WX.lakeLevel, shoreR, lakeSD, from: S, rand: mulberry32(4271) });
       scene.add(ORO.lakeBed.group);
+    }
+    // #436 The sideroad's verges: tufts along the grassy crown between the ruts, rank grass, sedge and weeds down the
+    // ditches and up their back slopes, a few goldenrod and asters where the sun reaches. The gravel itself stays bare.
+    {
+      const rr = mulberry32(4361);
+      for (let s = 0; s < ROAD_LEN - 2; s += 0.45) {
+        const p = roadPoint(s), nx = -p.dz, nz = p.dx, dig = Math.min(1, s / ORO_ROAD.noDitch[1]);
+        if (s > 6 && rr() < 0.55) {   // the crown: low, broken tufts
+          const o = (rr() - 0.5) * 0.4, x = p.x + nx * o, z = p.z + nz * o;
+          at(rr() < 0.7 ? 'grass:0' : 'grass:1', x, z, 0.28 + rr() * 0.18);
+        }
+        if (dig < 0.4) continue;
+        for (const side of [-1, 1]) for (let k = 0; k < 2; k++) {
+          const d = ORO_ROAD.half + 0.5 + rr() * (ORO_ROAD.back - ORO_ROAD.half + 0.3), x = p.x + nx * d * side, z = p.z + nz * d * side;
+          if (rockAt(x, z) || rr() > 0.75) continue;
+          const wet = Math.abs(d - ORO_ROAD.ditch) < 0.9, q = rr();
+          const key = wet ? (q < 0.5 ? 'sedge:0' : q < 0.8 ? 'grass:2' : 'tallweed:0')
+            : d < ORO_ROAD.half + 1 ? (q < 0.8 ? 'grass:0' : 'grass:1')
+              : q < 0.55 ? 'grass:1' : q < 0.75 ? 'grass:2' : q < 0.87 ? 'goldenrod:0' : q < 0.95 ? 'aster:0' : 'raspberry:0';
+          at(key, x, z, (d < ORO_ROAD.half + 1 ? 0.45 : 0.75) + rr() * 0.4);
+        }
+      }
     }
     // #425 the gap fill planned above (meadow plants take the wildflower drifts sown over the sunny middles)
     {
@@ -1558,6 +1634,14 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   at(new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 0.6, 8), mat(ramp('rock', 4))), L.shore.x, L.shore.z, 0.2).name = 'shore-slab';
 
   const places = Object.entries(ORO_PLACES).map(([id, name]) => ({ id, name, ...L[id] }));
+  // #436 The road behind the car: its gravel, the pull-off, the farm gate that stops you walking out, hydro poles, and
+  // the trailhead post where the hiking trail leaves the pull-off.
+  const road = typeof document === 'undefined' ? null : (() => {
+    const t0 = TRAILS[0][0], t1 = TRAILS[0].find((q) => Math.hypot(q.x - t0.x, q.z - t0.z) > 6) ?? TRAILS[0][1], tl = Math.hypot(t1.x - t0.x, t1.z - t0.z);
+    const r = buildOroRoad(scene, { heightAt, meshHeight: planeMeshHeight(heightAt, H, seg), trailStart: { x: t0.x, z: t0.z, dx: (t1.x - t0.x) / tl, dz: (t1.z - t0.z) / tl } });
+    colliders.push(...r.colliders);
+    return r;
+  })();
   const signs = buildTrailSigns(scene, colliders, { trails: TRAILS, places: places.filter((p) => ['car', 'lowerCamp', 'upperCamp', 'shore'].includes(p.id)), home: 'car', heightAt,
     ends: true, avoid: campFires });   // #413 a sign where the trail comes into each camp, clear of the fire
   // #424 blue blazes along the shore branch (the main trail's yellow ones are #431's, above) and a marker post at the fork
@@ -1585,7 +1669,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     if (m || (outcrops.length && onOutcrop(x, z))) return 'rock';   // #347 the outcrops across the Gouger's route too
     if (distToPolyline(x, z, STREAM) < 14 && slopeAt(x, z) < 1.3) return 'leaf';   // #400 the creek banks are sod, not rock
     if (nearCliff(x, z, 4) || (onBank(x, z) && slopeAt(x, z) > 0.3) || slopeAt(x, z) > 0.45) return 'rock';
-    if (onTrail(x, z, 2.2) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24) return 'soil';
+    if (onTrail(x, z, 2.2) || FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r) || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 24 || onRoad(x, z, -3)) return 'soil';   // #436 the road
     return 'leaf';
   };
   // Shallow water slows you (0.65) and costs more. Slopes are the player's job now (#338: player.slopeHeightAt, SLOPE in
@@ -1687,6 +1771,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   return {
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
+    roads: [{ name: 'LINE 7 SIDEROAD', pts: ORO_ROAD.pts.map((p) => ({ x: p.x, z: Math.min(p.z, ORO.half - 2) })) }],   // #436 the paper map's stub
+    stops: road?.stops ?? [], road,   // #436 walking up to the gate: 'Nothing back that way but the drive home.'
+    terrainGrid: { cell: 2, origin: -ORO.half }, noPrintsAt: (x, z) => onRoad(x, z, 0.3),   // #445 the drawn ground's 2 m grid (prints sit on it); no boot prints on the gravel
     ladders: [tower.ladderWorld],   // #431 the fire tower's ladder
     blazes,                         // #431 the trail's paint marks
     deerHomes: ORO_DEER,   // #410

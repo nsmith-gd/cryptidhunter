@@ -108,7 +108,7 @@ import { TrailCameras } from './gear/trailCamera.js';
 import { AudioLures, synthWhoop } from './gear/audioLure.js';
 import { NightVision } from './gear/nightVision.js';
 import { Fear } from './hunt/fear.js';
-import { Dread, buildDreadAudio, HUSH, DAY_SOUND } from './hunt/dread.js';
+import { Dread, buildDreadAudio, HUSH, hushFor, DAY_SOUND } from './hunt/dread.js';
 import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
@@ -124,6 +124,7 @@ import { applyUpgrades, showShopPanel } from './hunt/shop.js';
 import { formatCAD } from './economy/ledger.js';
 import { Loadout, showLoadoutPicker, ITEMS } from './gear/loadout.js';
 import { FieldMap } from './nav/fieldMap.js';
+import { PlayerPrints } from './nav/playerPrints.js';   // #445
 import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
@@ -723,20 +724,26 @@ addEventListener('pointerdown', () => {      // browsers only start sound after 
   if (dreadAudio || new URLSearchParams(location.search).has('mute')) return;
   try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac, ac.destination, { daylight: !!map.daylight }); dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } catch { /* no audio */ }
 });
-// #432 The woods go quiet: the Gouger within HUSH.near m and unseen (not in your view, or hidden) and the crickets and
-// the birds stop; they come back once it's past HUSH.clear m or you've seen it. Real events only: its true distance.
-const hush = { on: false, since: 0, log: [] };
+// #432 #443 The woods go quiet around the Gouger: awake (not lying up by day) and unseen, the crickets, birds and
+// squirrels fade from HUSH.near m (40) to silent by HUSH.full m (20); while it stalks you, silent out to about 45 m. Quiet in about HUSH.cut s, back in about
+// HUSH.back s once it moves off or you see it. Real events only: its true distance. hush.level is the fade (0..1).
+const hush = { on: false, level: 0, target: 0, since: 0, log: [] };
 function updateHush(dt) {
   const g = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
   hush.since += dt;
   if (!g) return;
   const d = Math.hypot(g.agent.x - player.position.x, g.agent.z - player.position.z), seen = !!g.perception?.observed;
-  const on = !seen && d < (hush.on ? HUSH.clear : HUSH.near);
+  hush.target = seen || g.lyingUp ? 0 : hushFor(d, g.state === 'stalk');
+  const tc = hush.target > hush.level ? HUSH.cut / 3 : HUSH.back / 3;
+  hush.level += (hush.target - hush.level) * (1 - Math.exp(-dt / tc));
+  if (hush.level < 0.005 && hush.target === 0) hush.level = 0;
+  const on = hush.level > (hush.on ? 0.3 : 0.5);
   if (on !== hush.on) {
     hush.on = on; hush.since = 0; hush.log.push({ on, d: +d.toFixed(1), t: +hunt.elapsed.toFixed(1) }); if (hush.log.length > 20) hush.log.shift();
-    if (on && (dreadAudio?.crickets > 0.02 || (hunt.clockMinutes ?? 0) < DAY_SOUND.birdsFade[1])) captions.say('the crickets and birds have gone quiet', null, 3);
+    if (on && (dreadAudio?.crickets > 0.02 || (hunt.clockMinutes ?? 0) < DAY_SOUND.birdsFade[1])) captions.say('the woods have gone quiet', null, 3);
   }
-  dreadAudio?.setHush?.(on);
+  dreadAudio?.setHush?.(hush.level);
+  woodsSound.quiet = hush.level;   // the squirrels' chatter and the birds' calls as they flush
 }
 dread.audio = () => dreadAudio;   // checks: the breathing/heartbeat the player hears matches the label (#131)
 
@@ -1154,6 +1161,7 @@ water?.applyToScene();
 // straight to the headset (no desktop pixel pass, night-vision post or water mirror pass).
 // #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
 // every instance on the map; ?nocull turns it off for comparison.
+const playerPrints = map.groundTypeAt && map.heightAt ? new PlayerPrints(scene, { heightAt: map.heightAt, groundAt: map.groundTypeAt, grid: map.terrainGrid, skip: map.noPrintsAt }) : null;   // #445
 const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE, renderer: new URLSearchParams(location.search).has('nolod') ? null : renderer }) : null;
 // #433 The ground and granite faces are each one huge mesh drawn whole every frame (half a million triangles, most
 // behind the camera); split into tiles, only the tiles in view are drawn. Looks identical. ?notile for comparison.
@@ -1375,9 +1383,19 @@ function simulateOnce(dt, extra = false) {
   { const e = dread.effects; player.breathNoise = { level: e.breathNoise, radius: e.breathRadius }; survival.dreadPenalty = e.recoveryPenalty; }
   if (playerGrid) { playerGrid.sync(); player.colliders = playerGrid.near(player.position.x, player.position.z, 5, nearColliders); }   // #350
   if (!fieldCamp?.sleeping) player.update(dt);   // asleep: you lie still
+  if (playerPrints) {   // #445 your own faint boot prints on soft ground, to retrace your way back
+    const p = player.position, w = map.waterAt?.(p.x, p.z);
+    playerPrints.update(dt, p, { grounded: !player.airborne && !(w && w.depth > 0.25), crouching: player.crouching });
+  }
   scramble?.update();
   ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
   ladders?.update();                         // #431 the ladder prompt
+  // #436 places the map stops you on foot (the farm gate across the road behind the car): its line, once each time you come up
+  for (const st of map.stops ?? []) {
+    const d = Math.hypot(player.position.x - st.x, player.position.z - st.z);
+    if (d < st.r && !st.said) { st.said = true; survival.toast(st.msg); }
+    else if (d > st.r + 4) st.said = false;
+  }
   loadout.hands?.climbing(!!(scramble?.active || mantle?.active || ledge?.active || ladders?.active));   // #355 a climb needs both hands: stow them
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   if (lake?.aquatic.inDeep && loadout.hands && !loadout.hands.empty) loadout.hands.stowAll('swim');   // #380 you swim with both hands
@@ -1595,7 +1613,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
