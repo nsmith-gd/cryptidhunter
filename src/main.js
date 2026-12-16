@@ -1665,7 +1665,8 @@ const profilerPanel = new ProfilerPanel(profiler, { live: () => {
   let sum = 0, worst = 0; for (const [, ms] of liveFrames) { sum += ms; if (ms > worst) worst = ms; }
   const avg = sum / liveFrames.length, k = kitCull?.stats;
   return [`LIVE ${(1000 / avg).toFixed(0)} fps  avg ${avg.toFixed(1)}  worst ${worst.toFixed(1)} ms${worst > 25 ? ' ▲' : ''}`,
-    `draws ${renderer.info.render.calls} (last pass)  shaders ${renderer.info.programs?.length ?? '-'}${k ? `  kit ${k.drawn}/${k.instances}` : ''}`];
+    `draws ${renderer.info.render.calls} (last pass)  shaders ${renderer.info.programs?.length ?? '-'}${k ? `  kit ${k.drawn}/${k.instances}` : ''}`,
+    ...(k?.tris != null ? [`kit tris ${(k.tris / 1000).toFixed(0)}k (trees, rocks, cover drawn)`] : [])];   // #454 the woods' load
 } });
 if (new URLSearchParams(location.search).has('profile')) { profiler.start(); profilerPanel.toggle(true); }
 // #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).

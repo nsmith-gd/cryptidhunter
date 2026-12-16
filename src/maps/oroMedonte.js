@@ -789,6 +789,93 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     solid(x - rs, z - rs, x + rs, z + rs, y + (v ? 1.4 : 0.45));
     n++;
   }
+  // #454 Thicker woods (director: 'I would like to see the woods get a bit more thick'). The 7 m planting grid left the
+  // deep woods evenly thin (half the 20 m cells held five trees or fewer). Dense mixed stands now fill about two fifths of
+  // the deep woods: patches picked by a soft noise field, planted on a 3.8 m jittered grid between the trees already
+  // there, with saplings, shrubs and fern clumps under them and extra deadfall (every other log with its root plate).
+  // Only in the deep woods (the hardwood hills and the ridges), never in the edge zone: the trail corridor and its
+  // sightlines, the meadow rim, the clearings, the campsites, the roadside and the lake shore keep their old, open
+  // planting, so the contrast between close woods and open ground reads. Stands stay walkable (2.5 m clear between
+  // trunks at least) and keep off the cliffs, the game paths and the landmarks. Its own random streams: the rest of the
+  // layout is unchanged. The new trees are in the same instanced kits, so the culling and impostor tiers take them.
+  {
+    const DENSE = { scale: 70, cut: 0.52, sp: 3.8, gap: 2.5, edgeOff: 14, shore: 16, saplings: 2.4, shrubs: 1.2, logs: 0.035 };
+    ORO.dense = DENSE;
+    const h2 = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ 0x454; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const vn = (x, z) => {   // smooth value noise, 0..1
+      const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+      const a = h2(i, j) + (h2(i + 1, j) - h2(i, j)) * sx, b = h2(i, j + 1) + (h2(i + 1, j + 1) - h2(i, j + 1)) * sx;
+      return a + (b - a) * sz;
+    };
+    const standK = (x, z) => 0.65 * vn(x / DENSE.scale, z / DENSE.scale) + 0.35 * vn(x / (DENSE.scale * 0.4) + 31, z / (DENSE.scale * 0.4) - 17);
+    const deep = (x, z) => { const zn = zoneAt(x, z); return zn === 'hills' || zn === 'ridge'; };
+    const inStand = (x, z) => standK(x, z) > DENSE.cut && deep(x, z) && !onTrail(x, z, DENSE.edgeOff) && lakeSD(x, z) > DENSE.shore
+      && !nearCliff(x, z, 6) && !ORO_GAME.near(x, z, 3) && !inCamp(x, z) && !onRoad(x, z, 10)
+      && Math.hypot(x - L.meadow.x, z - L.meadow.z) > 40 && !FLAT.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r + 12)
+      && !(clearingAt(x, z, 14) > 0);
+    ORO.inStand = inStand;
+    // a hash of the trunks already standing, so the new ones keep their distance
+    const cell = 4, grid = new Map(), key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+    const addPt = (x, z) => { const k = key(x, z); (grid.get(k) ?? grid.set(k, []).get(k)).push(x, z); };
+    for (const t of standing) addPt(t.x, t.z);
+    const crowded = (x, z, d) => {
+      const i0 = Math.floor(x / cell), j0 = Math.floor(z / cell);
+      for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+        const l = grid.get(`${i},${j}`); if (!l) continue;
+        for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - x, l[k + 1] - z) < d) return true;
+      }
+      return false;
+    };
+    const r5 = mulberry32(454), u5 = (a, b) => a + r5() * (b - a);
+    let added = 0, saplings = 0, shrubs = 0, logs5 = 0;
+    for (let gx = -H + 8; gx < H - 8; gx += DENSE.sp) for (let gz = -H + 8; gz < H - 8; gz += DENSE.sp) {
+      const x = gx + u5(-0.42, 0.42) * DENSE.sp, z = gz + u5(-0.42, 0.42) * DENSE.sp;
+      if (!inStand(x, z) || clear(x, z) || crowded(x, z, DENSE.gap)) continue;
+      const y = heightAt(x, z), r = u5(0.2, 0.4);
+      crownR = 0;
+      const h = plant(x, z, y, r) * u5(0.75, 0.95), cr = Math.max(r, crownR);
+      solid(x - cr, z - cr, x + cr, z + cr, y + h);
+      addPt(x, z); added++; trees++;
+      // the understory under it: saplings of the stand's species, a shrub now and then, a fern clump
+      for (let k = 0, n = Math.floor(DENSE.saplings + r5()); k < n; k++) {
+        const sx = x + u5(-1.9, 1.9), sz = z + u5(-1.9, 1.9);
+        if (clear(sx, sz) || crowded(sx, sz, 0.9)) continue;
+        const sp = pickSpecies(zoneAt(sx, sz), r5());
+        kit.add(`sapling:${sp}`, sx, heightAt(sx, sz), sz, r5() * 6.28, u5(SAPLING_H[0], SAPLING_H[1]) / TREE_H[`sapling:${sp}`]); saplings++;
+      }
+      if (r5() < DENSE.shrubs / 3) {
+        const bx = x + u5(-1.7, 1.7), bz = z + u5(-1.7, 1.7);
+        if (!clear(bx, bz) && !crowded(bx, bz, 0.8)) { kit.add(r5() < 0.6 ? 'bush:0' : 'fernClump:0', bx, heightAt(bx, bz) - 0.03, bz, r5() * 6.28, u5(0.8, 1.3)); shrubs++; }
+      }
+      // deadfall: a fallen log along the ground now and then, with its root plate on every other one
+      if (r5() < DENSE.logs) {
+        const a = r5() * 6.28, dx = Math.cos(a) * 3.5, dz = -Math.sin(a) * 3.5, lx = x + u5(-1.5, 1.5), lz = z + u5(-1.5, 1.5);
+        if ([0, 1, -1].some((t) => logClear(lx + dx * t, lz + dz * t) || !inStand(lx + dx * t, lz + dz * t))) continue;
+        const y0 = heightAt(lx - dx, lz - dz), y1 = heightAt(lx + dx, lz + dz);
+        if ([-0.6, -0.3, 0, 0.3, 0.6].some((t) => Math.abs(heightAt(lx + dx * t * 2, lz + dz * t * 2) - (y0 + (y1 - y0) * (t + 0.5))) > 0.16)) continue;
+        const v = logs5 % 2;
+        kit.add(`fallenLog:${v}`, lx, (y0 + y1) / 2 - 0.08, lz, a, 1, { x: 0, z: Math.atan2(y1 - y0, 7) });
+        logs.push({ x: lx, z: lz, y: (y0 + y1) / 2 + 0.38 });
+        for (let k = -2; k <= 2; k++) {
+          const px = lx + dx * k * 0.4, pz = lz + dz * k * 0.4, py = heightAt(px, pz);
+          const top = v === 0 ? Math.max(0.55, windthrowAxisY(3.5 + k * 1.4) + 0.3) : 0.55;
+          colliders.push(new THREE.Box3(new THREE.Vector3(px - 0.45, py - 1, pz - 0.45), new THREE.Vector3(px + 0.45, py + top, pz + 0.45)));
+        }
+        if (v === 0) {
+          const ux = Math.cos(a), uz = -Math.sin(a), qx = lx - ux * 3.75, qz = lz - uz * 3.75, qy = heightAt(qx, qz);
+          for (const k of [-0.8, 0, 0.8]) {
+            const bx = qx + uz * k, bz = qz - ux * k;
+            colliders.push(new THREE.Box3(new THREE.Vector3(bx - 0.45, qy - 1, bz - 0.45), new THREE.Vector3(bx + 0.45, qy + WINDTHROW.buttY + 1.05 * WINDTHROW.ky, bz + 0.45)));
+          }
+          const pxw = lx - ux * 5.1, pzw = lz - uz * 5.1;
+          kit.add('windthrowPit', pxw, heightAt(pxw, pzw) - 0.04, pzw, a, 1);
+          windthrows.push({ x: qx, z: qz, ux, uz });
+        }
+        logs5++;
+      }
+    }
+    ORO.denseStands = { trees: added, saplings, shrubs, logs: logs5 };
+  }
   ORO.treeZones = zoneCount;
   // #393 Open the new clearings: take out the trees, snags, logs, stumps and woods cover inside each (and the downhill
   // view cut at the ridge opening), with their colliders. Saplings stay in the rim's last 2 m (the soft edge).

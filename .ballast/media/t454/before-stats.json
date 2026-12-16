@@ -1,0 +1,42 @@
+{
+ "fork": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 8860,
+  "kitInstances": 181445,
+  "kitTris": 567239,
+  "panel": "PROFILER (F6)  ● REC  985.4 s  [active]\nLIVE 0 fps  avg 2418.3  worst 2418.3 ms ▲\ndraws 0 (last pass)  shaders 126  kit 8860/181445\nframes 29  p95 15868.3 ms  max 872649.875 ms\ncpu p95 113.6 ms   stalls >100 ms: 29\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 33\ncryptozoology_dev_none_oromedonte_desktop_136800972_mxq938rg-d7rs"
+ },
+ "upper-camp-approach": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 8138,
+  "kitInstances": 181445,
+  "kitTris": 416225,
+  "panel": "PROFILER (F6)  ● REC  1009.1 s  [active]\nLIVE 1 fps  avg 1936.3  worst 1994.8 ms ▲\ndraws 0 (last pass)  shaders 126  kit 8138/181445\nframes 42  p95 3132.9 ms  max 872649.875 ms\ncpu p95 108.6 ms   stalls >100 ms: 42\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 46\ncryptozoology_dev_none_oromedonte_desktop_136800972_mxq938rg-d7rs"
+ },
+ "ridge-walk": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 8930,
+  "kitInstances": 181445,
+  "kitTris": 481818,
+  "panel": "PROFILER (F6)  ● REC  1036.4 s  [active]\nLIVE 0 fps  avg 2456.7  worst 2456.7 ms ▲\ndraws 0 (last pass)  shaders 126  kit 8930/181445\nframes 54  p95 3132.9 ms  max 872649.875 ms\ncpu p95 113.6 ms   stalls >100 ms: 54\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 58\ncryptozoology_dev_none_oromedonte_desktop_136800972_mxq938rg-d7rs"
+ },
+ "den-approach": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 5152,
+  "kitInstances": 181445,
+  "kitTris": 296614,
+  "panel": "PROFILER (F6)  ● REC  1057.2 s  [active]\nLIVE 1 fps  avg 1304.7  worst 1394.8 ms ▲\ndraws 0 (last pass)  shaders 126  kit 5152/181445\nframes 69  p95 3050.5 ms  max 872649.875 ms\ncpu p95 108.6 ms   stalls >100 ms: 69\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 73\ncryptozoology_dev_none_oromedonte_desktop_136800972_mxq938rg-d7rs"
+ },
+ "off-trail": {
+  "calls": 0,
+  "tris": 0,
+  "kitDrawn": 6453,
+  "kitInstances": 181445,
+  "kitTris": 381881,
+  "panel": "PROFILER (F6)  ● REC  1094.9 s  [active]\nLIVE 0 fps  avg 3887.1  worst 3887.1 ms ▲\ndraws 0 (last pass)  shaders 126  kit 6453/181445\nframes 80  p95 4060.9 ms  max 872649.875 ms\ncpu p95 100.1 ms   stalls >100 ms: 80\nphotos 0 (best -)  clues 0\nsales 0 ($0)  bounties 0  buys 1\nevents 84\ncryptozoology_dev_none_oromedonte_desktop_136800972_mxq938rg-d7rs"
+ }
+}
