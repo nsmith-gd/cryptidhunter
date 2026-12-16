@@ -286,9 +286,12 @@ export function phaseU(mins, C) {
 // then barely moves through the golden hour (about half a degree per real minute on the 20-minute trip, 18:00-19:30),
 // then sets. The moon takes over only while the key light is dimmed almost to nothing, so the shadows never swing.
 //   el / az: [phase, degrees] knots (az: compass-like, 0 = +z, -90 = -x; the sun is in the west-north-west)
+// #453 Compressed (director: the light still shifts too fast): the sun starts already low (8.5 degrees) and sinks along a
+// small, nearly straight arc to 2.5 degrees by the time the key light starts to dim, so the shadows turn by well under
+// 1 degree per real minute (about 0.6); the evening's change is carried by colour, intensity and haze, not shadow angle.
 export const SUN_PATH = {
-  el: [[0, 17.4], [0.12, 12], [0.48, 8.5], [0.56, 1], [0.6, -1]],
-  az: [[0, -111.8], [0.12, -113], [0.48, -116.5], [0.56, -119], [0.6, -119.5]],
+  el: [[0, 8.5], [0.56, 2.5], [0.6, 1.2]],
+  az: [[0, -114.5], [0.56, -117.5], [0.6, -117.8]],
   handover: 0.6,          // the phase the key light swaps from the sun to the moon
   dim: [0.56, 0.64, 0.04], // the key light dips to 4% over [from, to], lowest at the handover
 };

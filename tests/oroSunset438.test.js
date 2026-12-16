@@ -19,7 +19,7 @@ test('#438 the sun barely moves 6:00-7:30 PM (under 4 degrees per real minute) a
   const el = [];
   for (let m = ORO.dusk.startMin; m <= 19 * 60 + 58; m += 2) el.push(sunPath(m).el);
   for (let i = 1; i < el.length; i++) assert.ok(el[i] <= el[i - 1] + 1e-9, 'the sun only sinks');
-  assert.ok(sunPath(19 * 60).el > 8, 'still a low warm sun at 7 PM');
+  assert.ok(sunPath(19 * 60).el > 3, 'still a low warm sun at 7 PM');   // #453 the path starts low (8.5 degrees) and holds
 });
 
 test('#438 the key dims to almost nothing before the sun hands over to the moon', () => {
@@ -48,6 +48,6 @@ test('#438 the daylight cycle aims the light at the sun path, and re-aims the sh
   const r0 = d.reaims ?? 0;
   for (let m = 18 * 60; m <= 19 * 60 + 30; m += 0.25) go(m);   // 90 trip min in quarter-minute ticks
   const steps = (d.reaims ?? 0) - r0;
-  assert.ok(steps > 0 && steps < 30, `a handful of stepped re-aims, not one a frame (${steps})`);
+  assert.ok(steps > 0 && steps < 120, `stepped re-aims, not one a frame (${steps} in 360 updates)`);   // #453 smaller steps
   assert.ok(night.aimDir.angleTo(night.moonDir) <= DAYLIGHT_SHADOW_STEP + 1e-9, 'the aim never lags more than a step');
 });
