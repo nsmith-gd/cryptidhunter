@@ -1244,6 +1244,7 @@ function setInGame(on) {
   overlay.classList.toggle('hidden', on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
+  if (on) rewarmShaders();   // #440
   syncPauseScreen();
 }
 document.addEventListener('pointerlockchange', () => {
@@ -1585,6 +1586,17 @@ if (new URLSearchParams(location.search).has('profile')) { profiler.start(); pro
 // #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).
 const shaderWarm = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nowarm')
   ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera))) : null;
+// #440 ...and once more the first time you step into the field. Shaders are keyed by the lights in the scene too, and
+// by the time you play the light set has changed (the viewmodel's fill lights, the gym's and the hunt's own setup), so
+// some of the load-time programs were for a scene that never draws: on the car -> lower campsite walk the boulders'
+// moss caps and the creek stones compiled their shadow shaders mid-walk. This one frame, as the briefing closes,
+// builds them in the play-time state instead.
+let shaderRewarm = null;
+function rewarmShaders() {
+  if (shaderRewarm || !shaderWarm) return;
+  shaderRewarm = warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera)));
+  if (window.__game) window.__game.shaderRewarm = shaderRewarm;
+}
 let lastFrameAt = null;
 renderer.setAnimationLoop((time, xrFrame) => {
   const frameStart = performance.now();

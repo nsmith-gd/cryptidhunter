@@ -21,6 +21,7 @@ import { PERF_BUDGET, FLY, flyPlan, flySample, perfVerdict, verdictText } from '
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
 import { nightAt } from '../maps/daylight.js';   // #432
+import { HitchMeter } from '../render/hitchMeter.js';   // #440
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { EXHAUST } from '../survival/exhaustion.js';   // #396
@@ -979,8 +980,15 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
   Object.assign(box.style, { position: 'fixed', left: '8px', bottom: '64px', zIndex: 61, padding: '3px 6px', background: '#0c0b1ed0', color: '#d8e4ff', font: '12px/1.35 monospace', whiteSpace: 'pre', pointerEvents: 'none' });
   document.body.append(box);
   const info = G.renderer.info; info.autoReset = false;
+  // #440 hitches: frames over 50 ms while you play (not in the flythrough, not just after a teleport), with their cause
+  const placeNear = () => { const p = player.position, q = (map.places ?? []).map((c) => [c, Math.hypot(c.x - p.x, c.z - p.z)]).sort((a, b) => a[1] - b[1])[0];
+    return q && q[1] < 45 ? `${q[0].name ?? q[0].id}${q[1] > 8 ? ` (${Math.round(q[1])} m)` : ''}` : `${Math.round(p.x)}, ${Math.round(p.z)}`; };
+  const hitches = new HitchMeter(G.renderer, { live: () => !!document.pointerLockElement && !perfRun && !document.hidden, where: placeNear, pos: () => player.position, scene: G.scene }).wrap(G.sim);
+  G.hitches = hitches;
+  addEventListener('keydown', (e) => { if (e.code === 'KeyK' && e.shiftKey) hitches.reset(); });   // Shift+K: zero the counters
   const ts = []; let last = 0, shown = 0, calls = 0, tris = 0;
   const tick = (t) => {
+    hitches.frame();
     if (last) { ts.push([t, t - last]); while (ts.length && t - ts[0][0] > 2000) ts.shift(); }
     last = t; calls = info.render.calls; tris = info.render.triangles; info.reset();
     G.frameStats = { calls, tris };   // #428 the last whole frame, for the &perf flythrough
@@ -994,6 +1002,7 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
         + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
         + `\nambient fade ${Math.round((G.hush?.level ?? 0) * 100)}%${G.hush?.on ? ' (woods quiet)' : ''} · Gouger ${gouger ? `${gougerState(gouger)} ${Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z).toFixed(0)} m` : '-'}`   // #443
           + (G.gougerSounds?.mode === 'stalk' && G.gougerSounds.every ? ` · next sound every ${G.gougerSounds.every.map((x) => x.toFixed(1)).join('-')} s` : '')
+        + (PERF_ON ? `\n${hitches.text()}` : '')   // #440
         + (PERF_ON ? `\nbudget: avg ≤ ${PERF_BUDGET.avgMs} ms · worst ≤ ${PERF_BUDGET.worstMs} ms · draws ≤ ${PERF_BUDGET.draws} · tris ≤ ${(PERF_BUDGET.tris / 1e6).toFixed(2)} M${G.kitCull?.tiers?.length ? ` · impostors ${G.kitCull.tiers.map((x) => x.mesh.count && x.mesh.name.replace('lod-', '')).filter(Boolean).length} tiers` : ''}`
           + (perfRun ? `\nFLYTHROUGH ${perfRun.at.toFixed(1)} / ${perfRun.plan.seconds.toFixed(0)} s · ${perfRun.spot}` : '') + (G.perfRun ? `\n${verdictText(G.perfRun)}` : '') : '');
       if (PERF_ON) box.style.color = G.perfRun ? (G.perfRun.ok ? '#a0f0a0' : '#ffa080') : avg > PERF_BUDGET.avgMs || worst > PERF_BUDGET.worstMs ? '#ffc080' : '#d8e4ff';
@@ -1029,12 +1038,15 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
     r.last = t;
     if (s.done) {
       G.perfRun = perfVerdict(r.frames); perfRun = null;
+      // #440 back where you were, and the hitch counters start from here (the flythrough's own loads don't count)
+      player.position.copy(r.keep.p); player.velocity.set(0, 0, 0); player.yaw = r.keep.yaw; player.pitch = r.keep.pitch; hitches.reset();
       console.log('PERF', JSON.stringify(G.perfRun));
     }
   };
   G.perfFly = { start: perfStart, get running() { return !!perfRun; } };
   if (PERF_ON) {
-    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
+    // (#440 &nofly: no flythrough at the start, for walking from a cold load; P still runs it)
+    if (!new URLSearchParams(location.search).has('nofly')) document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
     addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !perfRun && document.pointerLockElement) perfStart(); });
   }
 }
