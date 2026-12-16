@@ -238,7 +238,15 @@ export const DAY_SOUND = { cricketsFrom: 19 * 60, cricketsFull: 19 * 60 + 30, ru
 // #432 The woods go quiet: while the Gouger is within `near` metres and you can't see it, the crickets and the birds
 // stop (cut over ~`cut` s, as if something big just went still nearby) and come back over ~`back` s once it is further
 // than `clear` metres off (or you've seen it: then you know what it is). Wind, rustles and the creek carry on.
-export const HUSH = { near: 25, clear: 32, cut: 0.35, back: 3.0 };
+// #432 #443 The woods hush around the Gouger, awake and unseen: the quiet starts at `near` m and is total by `full` m.
+// cut: seconds to go quiet; back: seconds for the chorus to come back once it's gone or you've seen it.
+// While it stalks you (keeping pace 30-45 m off) the quiet is total out to stalkFull m, fading to nothing by stalkNear.
+export const HUSH = { near: 40, full: 20, stalkNear: 58, stalkFull: 48, cut: 1.5, back: 6.0 };
+/** #443 How hushed the woods are (0..1) with the Gouger d m off (stalking: shadowing you unseen). Pure. */
+export const hushFor = (d, stalking = false, H = HUSH) => {
+  const [n, f] = stalking ? [H.stalkNear, H.stalkFull] : [H.near, H.full];
+  return Math.max(0, Math.min(1, (n - d) / (n - f)));
+};
 export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false, random = Math.random, bank = daylight ? clipBank(ctx) : null } = {}) {
   const master = ctx.createGain(); master.gain.value = 0.6; master.connect(dest);
   // Crickets: pulsed high band-passed noise. (A long noise buffer, so the wind under it never repeats audibly.)
@@ -348,13 +356,15 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
       breathVol.gain.setTargetAtTime(fb.breath * 0.55, at, 0.8);
     },
     tick(ahead = 0.5) { schedule(ctx.currentTime + ahead); },
-    /** #432 1: something is close and unseen, the crickets and birds go silent (fast); 0: they come back (slowly). */
+    /** #432 #443 How hushed the woods are, 0..1 (true/false for all or nothing): the crickets and birds drop to 1 - h.
+     *  A level (the game eases it, see main.js) follows in 0.25 s; true/false eases here: quiet in HUSH.cut, back in HUSH.back. */
     setHush(h, at = ctx.currentTime) {
-      const v = h ? 1 : 0;
-      if (v === hush) return;
-      hush = v; this.hushed = !!v;
-      for (const g of [hushGain, birdHush]) { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(1 - v, at, v ? HUSH.cut / 3 : HUSH.back / 3); }
+      const v = typeof h === 'number' ? Math.max(0, Math.min(1, h)) : h ? 1 : 0;
+      if (Math.abs(v - hush) < 0.02 && !(v === 0 && hush > 0) && !(v === 1 && hush < 1)) return;
+      const down = v > hush; hush = v; this.hushed = v > 0.5; this.hush = v;
+      for (const g of [hushGain, birdHush]) { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(1 - v, at, typeof h === 'number' ? 0.25 : down ? HUSH.cut / 3 : HUSH.back / 3); }
     },
+    hush: 0,
     hushed: false,
     /** #341 the time of day (minutes since midnight) on a daylight trip: the crickets come in after 7:00 PM. */
     setTime(m) { minutes = m; },

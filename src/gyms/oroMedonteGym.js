@@ -480,6 +480,18 @@ function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'),
 }
 if (LOOK_T != null && !LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) { holdClock(LOOK_T); setTimeout(() => holdClock(LOOK_T), 60); }
 G.gym361 = { LOOK_SPOTS, goLook, holdClock, LOOK_TIME, parseT };
+// #443 Stalk now: the light failing (7:05 PM if it's earlier) and the Gouger awake 38 m behind you, out of sight, so it
+// takes up shadowing you; walk on without looking back and listen. It only stalks 75 m or more from the car.
+function stalkNow() {
+  if ((hunt.clockMinutes ?? 0) < 19 * 60 + 5) holdClock(19 * 60 + 5);
+  const bx = player.position.x + Math.sin(player.yaw) * 38, bz = player.position.z + Math.cos(player.yaw) * 38;
+  const s = gouger.agent.grid.sample?.(bx, bz, 10) ?? { x: bx, z: bz };
+  G.gymGouger.at(s.x, s.z);
+  gouger.brain?.reset?.();
+  const d = Math.hypot(player.position.x - G.HUNT.exit.x, player.position.z - G.HUNT.exit.z);
+  if (d < 75) G.captions?.say(`Too near the car to be stalked (${d.toFixed(0)} m): go 75 m or more into the woods.`, null, 4);
+}
+G.gym443 = { stalkNow };
 // #372 The gouger reveal (look critic, round 5: the in-game reveal was a 30 px smear in the reeds). The open slope
 // near the meadow's ridge that best fits: 25-35 degrees (gradient 0.47-0.72), an even plane, no trunk or rock within
 // 3.5 m, a clear 6 m downhill sightline, and sky (not more hillside) behind the beast as seen from there, so it reads
@@ -694,7 +706,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>WILDLIFE (#435)</h3><button data-tp="squirrel">Squirrel on trunk</button><button id="og-pin">Wildlife: pin climbers: off</button><span class="hint"> each press: maple, pine, birch</span>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
-<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
+<h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
 <h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
@@ -759,6 +771,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-gmeadow' && gouger) G.gymGouger.at(L.meadow.x, L.meadow.z);
   if (b.id === 'og-gnear' && gouger) gougerAhead(15);
   if (b.id === 'og-gnear7' && gouger) gougerAhead(7);
+  if (b.id === 'og-stalk' && gouger) stalkNow();   // #443
   if (b.id === 'og-reveal' || b.id === 'og-reveal-day') gougerReveal({ dusk: b.id === 'og-reveal' });   // #372
   if (b.id === 'og-baitg' && gouger) {   // #356 within smelling range of bait you drop here, out of sight behind you
     const bx = player.position.x + Math.sin(player.yaw) * 50, bz = player.position.z + Math.cos(player.yaw) * 50;
@@ -979,7 +992,8 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
         + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
         + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
-        + (G.hush?.on ? ' · woods quiet' : '')
+        + `\nambient fade ${Math.round((G.hush?.level ?? 0) * 100)}%${G.hush?.on ? ' (woods quiet)' : ''} · Gouger ${gouger ? `${gougerState(gouger)} ${Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z).toFixed(0)} m` : '-'}`   // #443
+          + (G.gougerSounds?.mode === 'stalk' && G.gougerSounds.every ? ` · next sound every ${G.gougerSounds.every.map((x) => x.toFixed(1)).join('-')} s` : '')
         + (PERF_ON ? `\nbudget: avg ≤ ${PERF_BUDGET.avgMs} ms · worst ≤ ${PERF_BUDGET.worstMs} ms · draws ≤ ${PERF_BUDGET.draws} · tris ≤ ${(PERF_BUDGET.tris / 1e6).toFixed(2)} M${G.kitCull?.tiers?.length ? ` · impostors ${G.kitCull.tiers.map((x) => x.mesh.count && x.mesh.name.replace('lod-', '')).filter(Boolean).length} tiers` : ''}`
           + (perfRun ? `\nFLYTHROUGH ${perfRun.at.toFixed(1)} / ${perfRun.plan.seconds.toFixed(0)} s · ${perfRun.spot}` : '') + (G.perfRun ? `\n${verdictText(G.perfRun)}` : '') : '');
       if (PERF_ON) box.style.color = G.perfRun ? (G.perfRun.ok ? '#a0f0a0' : '#ffa080') : avg > PERF_BUDGET.avgMs || worst > PERF_BUDGET.worstMs ? '#ffc080' : '#d8e4ff';

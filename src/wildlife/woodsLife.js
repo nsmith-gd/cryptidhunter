@@ -337,15 +337,19 @@ export function makeWoodsSound() {
   let c = null;
   const ensure = () => { if (c) return c; const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; try { c = AC ? new AC() : null; } catch { c = null; } if (c) clipBank(c); return c; };
   if (typeof addEventListener === 'function') { const u = () => ensure()?.resume?.(); addEventListener('pointerdown', u); addEventListener('keydown', u); }
-  return (kind, at, player) => {
+  const sound = (kind, at, player) => {
     const ctx = ensure(); if (!ctx || !player) return;
-    try { woodsSoundInto(ctx, ctx.destination, kind, at, player); } catch { /* no audio */ }
+    try { woodsSoundInto(ctx, ctx.destination, kind, at, player, { quiet: sound.quiet }); } catch { /* no audio */ }
   };
+  sound.quiet = 0;   // #443 0..1 how hushed the woods are around the Gouger (main.js)
+  return sound;
 }
 
 /** One critter sound into dest (also used offline to record the listening page). Returns what it played. */
-export function woodsSoundInto(ctx, dest, kind, at, player, { random = Math.random, bank = clipBank(ctx), t0 = ctx.currentTime + 0.02 } = {}) {
-  const dx = at.x - player.position.x, dz = at.z - player.position.z, d = Math.hypot(dx, dz), gain = Math.max(0.05, 1 - d / 50) * 0.7;
+export function woodsSoundInto(ctx, dest, kind, at, player, { random = Math.random, bank = clipBank(ctx), t0 = ctx.currentTime + 0.02, quiet = 0 } = {}) {
+  // #443 quiet (0..1): near the Gouger the birds and squirrels hold their calls and slip off softly
+  const q = Math.max(0, Math.min(1, quiet)), hushed = kind === 'flush' || kind === 'bolt' ? 1 - 0.6 * q : 1;
+  const dx = at.x - player.position.x, dz = at.z - player.position.z, d = Math.hypot(dx, dz), gain = Math.max(0.05, 1 - d / 50) * 0.7 * hushed;
   const out = ctx.createGain(); out.gain.value = gain;
   const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 7000 * Math.max(0.2, 1 - d / 50);
   dull.connect(out);
@@ -364,11 +368,11 @@ export function woodsSoundInto(ctx, dest, kind, at, player, { random = Math.rand
     const w = play('wings', t0, { vol: 0.8, rate: 0.95 + R() * 0.15 }), l = play('rustle', t0, { vol: 0.45, dur: 0.6 + R() * 0.4 });
     if (!l) rustle(ctx, dull, t0, { dur: 0.5 + R() * 0.3, bright: 0.5, crackle: 0.6, vol: 0.35 });
     if (!w) for (let i = 0, t = t0 + 0.05; i < 4 + Math.floor(R() * 3); i++, t += 0.07 + R() * 0.05) litterThud(ctx, dull, t, { vol: 0.08, weight: 0 });
-    if (R() < WOODS_CALLS.flushCall) play('alarm', t0 + 0.5 + R() * 0.6, { vol: 0.5 });   // a short call as it goes
+    if (R() < WOODS_CALLS.flushCall * (1 - q)) play('alarm', t0 + 0.5 + R() * 0.6, { vol: 0.5 });   // a short call as it goes
   } else if (kind === 'bolt') {
     if (!play('skitter', t0, { vol: 1.2, rate: 1.05 + R() * 0.2, dur: 0.9 + R() * 0.6 }))
       for (let i = 0, t = t0; i < 3 + Math.floor(R() * 3); i++, t += 0.12 + R() * 0.16) rustle(ctx, dull, t, { dur: 0.12 + R() * 0.12, bright: 0.55, crackle: 0.9, vol: 0.28 + R() * 0.12 });
-    if (R() < WOODS_CALLS.boltChatter) play('squirrel', t0 + 1.4 + R() * 1.2, { vol: 0.8, dur: 1.5 + R() * 1.5 });   // scolding from up the tree
+    if (R() < WOODS_CALLS.boltChatter * (1 - q)) play('squirrel', t0 + 1.4 + R() * 1.2, { vol: 0.8, dur: 1.5 + R() * 1.5 });   // scolding from up the tree
   } else {
     play('skitter', t0, { vol: 0.9, rate: 0.7, dur: 1.4 });
     for (let i = 0, t = t0; i < 4; i++, t += 0.3 + R() * 0.08) litterThud(ctx, dull, t, { vol: played.length ? 0.3 : 0.5, weight: 0.8 });
