@@ -250,7 +250,7 @@ const evidenceArchive = new EvidenceArchive(camp.saveService);
 function clockText(m) { const h = Math.floor(m / 60) % 24, mm = Math.round(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
 const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: huntTarget,
   // Level 2 (#129): a daylight trip from the parked car, back before dusk.
-  clock: map.clock ?? null, vehicle: map.daylight ? 'car' : 'van', ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
+  clock: map.clock ?? null, vehicle: map.vehicle ?? (map.daylight ? 'car' : 'van'), ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
   objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before ${map.clock?.label === 'dark' ? 'dark' : 'dusk'}`,
     map.clock?.label === 'dark' ? `It lies up by day and comes out as night falls (about ${clockText(map.clock.failsMin ?? map.clock.sunsetMin)}): its signs are old until then. Drink (Q) before you are thirsty, keep your map and compass (M) handy, and your flashlight (F) for the dark.`   // #421, #432 from the clock
       : 'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
@@ -1111,8 +1111,8 @@ function refreshMoney() {
 }
 // Prep panel (#98): plan numbers and capabilities, and the one COMMIT button that pays for the trip.
 expedition = new Expedition({ camp, loadout, target: huntTarget,
-  tripCents: MAP_CHOICES.find((m) => m.id === mapId)?.tripCents ?? EXPEDITION.tripCents,   // per-level operating cost (L02 $75)
-  mapName: MAP_CHOICES.find((m) => m.id === mapId)?.name ?? 'Test range',
+  tripCents: map.tripCents ?? MAP_CHOICES.find((m) => m.id === mapId)?.tripCents ?? EXPEDITION.tripCents,   // #447 a map can carry its own (L03 $150), else per level (L02 $75)
+  mapName: map.mapName ?? MAP_CHOICES.find((m) => m.id === mapId)?.name ?? 'Test range',
   capabilities: () => {
     const g = camp.state.gear, carried = [...loadout.slots, ...loadout.pack];
     return [
