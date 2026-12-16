@@ -27,14 +27,16 @@ test('#440 counts frames over 50 ms, keeps the longest and logs each hitch with 
   m.reset(); assert.equal(m.count, 0); assert.equal(m.longest.ms, 0);
 });
 
-test('#440 not counted while not live, nor for a moment after a teleport', () => {
+test('#440 not counted while not live, nor for a moment after play starts or a teleport', () => {
   let live = false; const pos = { x: 0, z: 0 }, m = new HitchMeter(fakeRenderer(), { live: () => live, pos: () => pos });
   let t = 0; m.frame(t); m.frame(t += 200);
   assert.equal(m.count, 0, 'paused');
-  live = true; m.frame(t += 200); assert.equal(m.count, 1);
+  live = true; m.frame(t += 200); m.frame(t += 300); assert.equal(m.count, 0, 'play just started: the warm-up frames');
+  t += HITCH.settle; m.frame(t); m.frame(t += 16); m.reset();
+  m.frame(t += 200); assert.equal(m.count, 1);
   pos.x = 100; m.frame(t += 300); m.frame(t += 300);
   assert.equal(m.count, 1, 'the teleport and the frames just after it');
-  m.frame(t += HITCH.settle); m.frame(t += 80); assert.equal(m.count, 3);
+  t += HITCH.settle; m.frame(t); m.frame(t += 16); m.frame(t += 80); assert.equal(m.count, 3);
 });
 
 test('#440 the game step is split into update and render time', () => {

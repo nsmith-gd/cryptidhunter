@@ -5,7 +5,7 @@
 //   game update X ms / render X ms                the slower half of the frame, when nothing new was built
 // Frame time is start to start, so a stall anywhere in the frame shows. The meter only counts while `live()` says so
 // (the gym: while you play, not during its flythrough), and skips the frames right after a teleport (a jump of more
-// than HITCH.jump m): those load a new view on purpose.
+// than HITCH.jump m) or just after play starts (#440's second shader warm-up runs then): those load on purpose.
 //   const m = new HitchMeter(renderer, { live, where });  m.wrap(sim);  every frame: m.frame(now)
 export const HITCH = { ms: 50, jump: 5, settle: 1000, keep: 40 };
 
@@ -26,7 +26,7 @@ export class HitchMeter {
   /** live(): counting now? where(): a short place name for the log. pos(): the player position ({ x, z }). */
   constructor(renderer, { live = () => true, where = () => '', pos = null, ms = HITCH.ms, scene = null } = {}) {
     Object.assign(this, { renderer, live, where, pos, scene, limit: ms });
-    this.renderMs = 0; this.updateMs = 0; this.last = null; this.settleUntil = 0; this.lastPos = null;
+    this.renderMs = 0; this.updateMs = 0; this.last = null; this.settleUntil = 0; this.lastPos = null; this.wasLive = true;
     this.seen = new Set(this.programs().map((p) => p.id));
     this.mem = { ...renderer.info.memory };
     this.frames = [];   // every counted frame (capped), for graphs: { t, ms, cause? }
@@ -55,7 +55,10 @@ export class HitchMeter {
     if (p && this.lastPos && Math.hypot(p.x - this.lastPos.x, p.z - this.lastPos.z) > HITCH.jump) this.settleUntil = now + HITCH.settle;   // a teleport
     if (p) this.lastPos = { x: p.x, z: p.z };
     const ms = this.last == null ? 0 : now - this.last; this.last = now;
-    if (!ms || !this.live() || now < this.settleUntil) return null;
+    const live = this.live();
+    if (live && !this.wasLive) this.settleUntil = Math.max(this.settleUntil, now + HITCH.settle);   // play just started (the game's warm-up frame)
+    this.wasLive = live;
+    if (!ms || !live || now < this.settleUntil) return null;
     const f = { t: now, ms, d };
     if (ms > this.longest.ms) this.longest = { ms, cause: hitchCause(d), where: this.where() };
     if (ms > this.limit) {

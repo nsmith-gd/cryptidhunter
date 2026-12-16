@@ -61,7 +61,7 @@ await page.evaluate((speed) => {
 }, Number(speed));
 await page.waitForFunction(() => window.__walk.done, null, { polling: 5000 });
 await page.waitForTimeout(5000);   // standing in the camp
-const res = await page.evaluate(() => { const h = window.__game.hitches; return { diag: window.__walk.diag, warm: window.__game.shaderWarm, count: h.count, longest: h.longest, frames: h.frames.map((f) => ({ ms: Math.round(f.ms), p: f.d.programs, tx: f.d.textures, g: f.d.geometries, u: Math.round(f.d.updateMs), r: Math.round(f.d.renderMs), cause: f.cause })), log: h.log }; });
+const res = await page.evaluate(() => { const h = window.__game.hitches; return { diag: window.__walk.diag, warm: window.__game.shaderWarm, rewarm: window.__game.shaderRewarm, count: h.count, longest: h.longest, frames: h.frames.map((f) => ({ ms: Math.round(f.ms), p: f.d.programs, tx: f.d.textures, g: f.d.geometries, u: Math.round(f.d.updateMs), r: Math.round(f.d.renderMs), cause: f.cause })), log: h.log }; });
 res.wallSeconds = Math.round((Date.now() - t0) / 1000);
 writeFileSync(out, JSON.stringify(res, null, 1));
 console.log('frames', res.frames.length, 'with new shaders', res.frames.filter((f) => f.p.length).length, 'textures', res.frames.filter((f) => f.tx > 0).length, 'meshes', res.frames.filter((f) => f.g > 0).length);
