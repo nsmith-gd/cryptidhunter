@@ -81,6 +81,23 @@ export class Perception {
     this.stageSince = 0;
     this.stageLog = [];      // [{ t, from, to }] newest last
     this.lastPlayerCue = -99;
+    // #442 Stillness (profile.stillness, the Gouger's): crouched, not moving and making no noise for holdSec and it
+    // loses you: you're a stump to it. Moving or a noise breaks it at once.
+    this.stillCfg = profile.stillness?.enabled ? { holdSec: 2, moveSpeed: 0.15, noise: 0.02, ...profile.stillness } : null;
+    this.stillTime = 0; this.still = false; this._lastP = null;
+  }
+
+  /** #442 Advance the stillness clock from the player's crouch, movement and noise. */
+  updateStillness(dt) {
+    const S = this.stillCfg, pl = this.player, p = pl.position;
+    if (!S) return false;
+    const moved = this._lastP ? Math.hypot(p.x - this._lastP.x, p.z - this._lastP.z) / Math.max(dt, 1e-6) : 0;
+    this._lastP = { x: p.x, z: p.z };
+    const speed = Math.max(moved, Math.hypot(pl.velocity?.x ?? 0, pl.velocity?.z ?? 0));
+    const quiet = (pl.noise ?? 0) <= S.noise;
+    if (pl.crouching && speed <= S.moveSpeed && quiet) this.stillTime += dt; else this.stillTime = 0;
+    this.still = this.stillTime >= S.holdSec;
+    return this.still;
   }
 
   // ---- stimulus memory ----------------------------------------------------------------------
@@ -171,6 +188,7 @@ export class Perception {
   update(dt, x, z, heading) {
     const c = this.cfg, p = this.player.position;
     this.time += dt;
+    this.updateStillness(dt);   // #442
     const dx = p.x - x, dz = p.z - z;
     const dist = Math.hypot(dx, dz);
 
@@ -194,6 +212,7 @@ export class Perception {
       const inCone = cos >= Math.cos(THREE.MathUtils.degToRad(c.viewAngle));
       if ((inCone || dist < c.peripheral) && this.clearLine(x, z, p)) this.sightLevel = 1 - dist / range;
     }
+    if (this.still) this.sightLevel = 0;   // #442 a still, crouched shape: it looks right at you and sees a stump
 
     // The beam itself: being lit up gets noticed whichever way it's facing.
     this.beamLevel = 0;
@@ -244,6 +263,8 @@ export class Perception {
     const stimulus = Math.max(this.hearLevel, this.sightLevel, this.beamLevel);
     if (stimulus > 0) this.awareness = Math.min(1, this.awareness + stimulus * c.gain * dt);
     else this.awareness = Math.max(0, this.awareness - c.decay * dt);
+    // #442 still: the lock goes (awareness drains fast, under the half it needs to stay detected)
+    if (this.still) this.awareness = Math.max(0, this.awareness - (this.stillCfg.lockDrain ?? 1.5) * dt);
     // Once detected it stays detected until awareness drains to half.
     this.detected = this.detected ? this.awareness > 0.5 : this.awareness >= c.detectAt;
     return this;

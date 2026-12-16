@@ -44,17 +44,25 @@ export function onEscapeLine(a, p, up, L = LADDER) {
 }
 
 export class DangerLadder {
-  constructor(cfg = LADDER) { this.cfg = cfg; this.threat = 0; this.stage = 0; this.stageTime = 0; this.why = []; this.log = []; }
+  constructor(cfg = LADDER) { this.cfg = cfg; this.threat = 0; this.stage = 0; this.stageTime = 0; this.why = []; this.log = []; this.cooldown = 0; }
+
+  /** #442 After a hit connects: for `sec` s it can't attack again (the ladder tops out at the display). */
+  startCooldown(sec) { this.cooldown = Math.max(this.cooldown, sec || 0); }
+  /** #442 Run the cooldown down (every tick, fleeing or not). */
+  cool(dt) { if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt); }
+  /** The highest stage it can reach now: 'display' while the post-hit cooldown runs, else 'attack'. */
+  get cap() { return this.cooldown > 0 ? 2 : 3; }
   get name() { return STAGES[this.stage]; }
 
   /**
    * s: { distance, hear (0..1), sees (it can see you), observed (you're looking at it), closing (m/s toward it,
-   * negative = backing off), crouching, onEscape }. Returns the stage (0..3). `why` lists what moved it this tick.
+   * negative = backing off), crouching, onEscape, still (#442 you've gone still: it lost you), stillDrain (per s) }. Returns the stage (0..3). `why` lists what moved it this tick.
    */
   update(dt, s) {
     const L = this.cfg, why = [];
     let rise = 0, calm = L.decay;
-    if (s.distance < L.reach) {
+    if (s.still) { calm += s.stillDrain ?? 0.5; why.push('you went still'); }   // #442 it has lost you: nothing you do (but noise) pushes it
+    else if (s.distance < L.reach) {
       const add = (v, k) => { if (v > 0.001) { rise += v; why.push(k); } };
       add(L.noise * (s.hear ?? 0), 'noise');
       if (s.observed && s.sees) add(L.stare, 'stare');
@@ -71,7 +79,7 @@ export class DangerLadder {
     this.why = why;
     this.stageTime += dt;
     const st = this.stage, next = L.steps[st];
-    if (st < 3 && this.threat >= next && this.stageTime >= (st === 1 ? L.alertMin : st === 2 ? L.displayMin : 0)) this.set(st + 1, why);
+    if (st < this.cap && this.threat >= next && this.stageTime >= (st === 1 ? L.alertMin : st === 2 ? L.displayMin : 0)) this.set(st + 1, why);
     else if (st > 0 && st < 3 && this.threat < L.steps[st - 1] - L.margin) this.set(st - 1, ['calmed']);
     return this.stage;
   }
