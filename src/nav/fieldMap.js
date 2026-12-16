@@ -12,6 +12,7 @@
 // map pencils where you are, and the hint says so.
 
 const MAP_PX = 384;          // map canvas (shown at about 2x)
+export const ARROW = { maxGap: 80, back: 14, past: 9 };   // #444 a sign's heading arrow: from a mark within maxGap m, px
 export const HINT = {
   plain: 'M  put the map away · the map does not show where you are',
   away: 'M  put the map away · the map does not show where you are (climb the fire tower to see)',
@@ -27,7 +28,8 @@ export class FieldMap {
     this.opens = 0;
     this.title = title;
     this.home = home;
-    this.marks = [];           // #397 pencilled signs: { n, x, z, label, ids: clue ids pencilled there }
+    this.marks = [];           // #397 pencilled signs: { n, x, z, label, ids: clue ids pencilled there, from: the mark before (#444) }
+    this.pins = [];            // #444 pins: { kind: 'seen' | 'photo', x, z, label }
     this.lit = null;           // #418 a mark lit up after re-reading its sign: { mark, t } (seconds left)
     this.knownAt = null;       // #431 () => { x, z, label } while you can see where you are (a fire tower's deck), else null
     this.here = null;
@@ -86,9 +88,19 @@ export class FieldMap {
     const last = this.marks.at(-1);
     if (last && Math.hypot(last.x - x, last.z - z) < 1.5) { if (clueId != null) last.ids.push(clueId); return last; }   // the same spot (a print pair read twice)
     const m = { n: this.marks.length + 1, x, z, label, ids: clueId != null ? [clueId] : [] };
+    if (last && Math.hypot(last.x - x, last.z - z) <= ARROW.maxGap) m.from = { x: last.x, z: last.z };   // #444 its heading arrow
     this.marks.push(m);
     this.redraw();
     return m;
+  }
+
+  /** #444 Pin a moment on the map: 'seen' (a pencil pin where it first came into view) or 'photo' (a camera mark where
+   *  you photographed it), with a label such as the time. A photo pin within 6 m of the last one replaces it. */
+  pin({ kind, x, z, label = '' }) {
+    const near = this.pins.find((p) => p.kind === kind && kind === 'photo' && Math.hypot(p.x - x, p.z - z) < 6);
+    if (near) Object.assign(near, { x, z, label }); else this.pins.push({ kind, x, z, label });
+    this.redraw();
+    return near ?? this.pins.at(-1);
   }
 
   /** #418 Light up the pencil mark of a sign (by clue id, else the mark nearest {x, z} within 3 m) for `seconds`. */
@@ -107,6 +119,7 @@ export class FieldMap {
     g.imageSmoothingEnabled = false;
     g.drawImage?.(this.base, 0, 0);
     if (this.here) this.drawHere(g, this.here);
+    this.drawPins(g);
     if (!this.marks.length) return;
     const P = this.marks.map((m) => this.project(m.x, m.z));
     g.strokeStyle = '#5a5866'; g.globalAlpha = 0.55; g.lineWidth = 1; g.setLineDash([2, 2]); g.beginPath();   // a faint pencil line, in order
@@ -118,6 +131,7 @@ export class FieldMap {
       g.fillStyle = '#3a3846'; g.fillRect(x - 2, y - 2, 1, 1); g.fillRect(x + 2, y - 2, 1, 1); g.fillRect(x - 1, y - 1, 3, 3); g.fillRect(x - 2, y + 2, 1, 1); g.fillRect(x + 2, y + 2, 1, 1);   // a pencilled x
       g.fillText(String(m.n), x + 4, y - 3);
     });
+    this.marks.forEach((m, i) => { if (m.from) this.drawArrow(g, this.project(m.from.x, m.from.z), P[i]); });   // #444
     const [lx, ly] = P.at(-1);   // the last one circled, twice round like a hurried pencil
     g.strokeStyle = '#2a2836'; g.lineWidth = 1.2;
     g.beginPath(); g.arc(lx, ly, 7, 0, Math.PI * 2); g.stroke();
@@ -129,6 +143,46 @@ export class FieldMap {
       g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.lineWidth = 1; g.stroke();
       g.fillStyle = '#b8261c'; g.font = 'bold 10px monospace'; g.fillText(String(this.lit.mark.n), hx + 9, hy - 9);
     }
+  }
+
+  /** #444 A short pencilled arrow from the last sign through this one: it starts partway along the line between them
+   *  and runs ARROW.past px beyond, with a head, so each sign shows the way the trail was heading. */
+  drawArrow(g, [ax, ay], [bx, by]) {
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy); if (len < 2) return;
+    const ux = dx / len, uy = dy / len, back = Math.min(len * 0.6, ARROW.back), ex = bx + ux * ARROW.past, ey = by + uy * ARROW.past;
+    g.save(); g.strokeStyle = '#2a2836'; g.fillStyle = '#2a2836'; g.lineWidth = 1.6; g.globalAlpha = 0.95;
+    g.beginPath(); g.moveTo(bx - ux * back, by - uy * back); g.lineTo(ex, ey); g.stroke();
+    g.beginPath(); g.moveTo(ex + ux * 4, ey + uy * 4); g.lineTo(ex - ux * 3 - uy * 4, ey - uy * 3 + ux * 4); g.lineTo(ex - ux * 3 + uy * 4, ey - uy * 3 - ux * 4); g.closePath(); g.fill();
+    g.restore();
+  }
+
+  /** #444 The pins: 'seen' a pencil pin (a ringed head on a short stem), 'photo' a little camera; each with its label. */
+  drawPins(g) {
+    g.save(); g.font = 'bold 8px monospace';
+    const taken = [], hits = (r) => taken.some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h);
+    for (const p of this.pins) {
+      const [x, y] = this.project(p.x, p.z);
+      g.strokeStyle = g.fillStyle = p.kind === 'photo' ? '#1c3a8a' : '#2a2836'; g.lineWidth = 1.2;
+      if (p.kind === 'photo') {   // a camera: body, lens, viewfinder bump, the spot marked under it
+        g.fillRect(x - 6, y - 13, 12, 8); g.fillRect(x - 3, y - 15, 4, 2);
+        g.fillStyle = '#e8dcbc'; g.beginPath(); g.arc(x, y - 9, 2.2, 0, Math.PI * 2); g.fill(); g.fillStyle = '#1c3a8a';
+        g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.stroke(); g.fillRect(x - 1, y - 1, 3, 3);
+      } else {                    // a pin: head ringed, stem to the spot
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 9); g.stroke();
+        g.beginPath(); g.arc(x, y - 12, 3.5, 0, Math.PI * 2); g.stroke(); g.fillRect(x - 1, y - 13, 2, 2);
+        g.fillRect(x - 1, y - 1, 3, 3);
+      }
+      // the label beside the head (right, else left; then lower down), clear of the other pins' labels
+      const t = p.label, w = g.measureText(t).width + 2;
+      const spots = [[x + 7, y - 19], [x - 9 - w, y - 19], [x + 7, y - 7], [x - 9 - w, y - 7], [x + 7, y + 4], [x - 9 - w, y + 4]]
+        .map(([lx, ly]) => ({ x: lx, y: ly, w, h: 9 })).filter((r) => r.x > 4 && r.x + r.w < MAP_PX - 4);
+      const r = spots.find((q) => !hits(q)) ?? spots[0] ?? { x: x + 7, y: y - 19, w, h: 9 };
+      taken.push(r);
+      g.fillStyle = '#e8dcbccc'; g.fillRect(r.x, r.y, r.w, r.h);   // a rubbed-clean patch so it reads
+      g.fillStyle = p.kind === 'photo' ? '#1c3a8a' : '#2a2836';
+      g.fillText(t, r.x + 1, r.y + 7);
+    }
+    g.restore();
   }
 
   /** #431 'You are here' in pencil: a filled dot in a double ring, an arrow the way you face, and a note. */
