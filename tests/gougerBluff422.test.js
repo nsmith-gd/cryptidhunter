@@ -16,9 +16,9 @@ function world() {
   const run = (seconds, each = () => {}) => { for (let t = 0; t < seconds; t += 1 / 30) { each(t); m.update(1 / 30); } };
   return { player, m, run };
 }
-const noStalk = () => makeProfile({ ...GOUGER, id: 'gouger422', stalk: null, actions: GOUGER.actions.filter((a) => a !== 'stalk') });
+const noStalk = () => makeProfile({ ...GOUGER, id: 'gouger422', stalk: null, hunt: null, actions: GOUGER.actions.filter((a) => a !== 'stalk') });
 // #434 the Gouger itself now runs on the danger ladder (which replaced the bluff); the bluff stays for a ladderless profile
-const BLUFFER = makeProfile({ ...GOUGER, id: 'bluffer422', ladder: null, actions: ['roam', 'feed', 'investigate', 'observe', 'display', 'bluff', 'flee', 'return'] });
+const BLUFFER = makeProfile({ ...GOUGER, id: 'bluffer422', ladder: null, hunt: null, actions: ['roam', 'feed', 'investigate', 'observe', 'display', 'bluff', 'flee', 'return'] });
 const bluffer = () => makeProfile({ ...BLUFFER, stalk: null });
 
 test('a ladderless Gouger has a bluff: inside ~8 m, sprinting at it', () => {

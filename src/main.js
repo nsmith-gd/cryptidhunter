@@ -648,7 +648,16 @@ function cryptidEvent(type, e) {
     captions.say('hooves drumming straight at you', { x: e.x, z: e.z }, 2);
   }
   if (type === 'gouger-hit') { fear.scare(45, 'it hit you'); gougerHit?.hit(e); }
-  if (type === 'gouger-miss') photo?.toast(`${e.name} thunders past a stride wide and is gone downhill.`);
+  if (type === 'gouger-miss') photo?.toast(`${e.name} thunders past a stride wide.`);
+  // #460 the territorial hunt: the display, its grunts as it shadows you, the set-up before a charge, the trunk, losing you
+  const huntPan = () => { const dx = e.x - player.position.x, dz = e.z - player.position.z, d = Math.hypot(dx, dz) || 1; return { pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d }; };
+  if (type === 'gouger-hostile') { fear.scare(15, 'threat display'); photo?.toast('It stops side-on, drops its head and paws the ground. You\'re in its territory now.'); setTimeout(() => captions.say('the woods have gone quiet', null, 3), 2500); }
+  if (type === 'gouger-grunt') { displayAudio.stamp(huntPan()); captions.say(e.distance < 25 ? 'a low grunt, close' : 'a low grunt somewhere behind you', { x: e.x, z: e.z }, 1.6); }
+  if (type === 'gouger-setup') { displayAudio.play(huntPan()); captions.say('a hoof scrapes the ground, a hard snort', { x: e.x, z: e.z }, 1.2); }
+  if (type === 'gouger-dazed') { captions.say('a crack of wood and a grunt', { x: e.x, z: e.z }, 1.5); photo?.toast(`${e.name} slams into the trunk and stands there dazed. Now's your shot.`); }
+  if (type === 'gouger-lost') photo?.toast('The grunting stops. It has lost you... for now.');
+  if (type === 'gouger-found') captions.say('a grunt: it has your trail again', { x: e.x, z: e.z }, 2);
+  if (type === 'gouger-gives-up') photo?.toast('Behind you it grunts once and crashes off into the trees. You made it.');
 }
 const cryptids = new CryptidManager({ scene, colliders, halfSize: bounds, getPlayerPosition: () => player.position,
   gamePaths: map.gamePaths ?? null,   // #352
@@ -901,9 +910,10 @@ if (ladders) fieldMap.knownAt = () => { const l = ladders.onDeck(); return l ? {
     // #434 The Gouger photo grade: closer is better, shaking hands (exhausted, or sprinting just now) cost it, and its
     // warning display is the top pose. The grade and the reasons go on the record (the album shows them).
     if (go && shot.evidence?.quality) {
-      const q = shot.evidence.quality, g = gougerPhotoGrade({ distance: shot.distance, sprinting: !!gougerHit?.shaky, exhausted: !!(exhaustion?.spent || player.exhausted), stage: go.ladder?.stage ?? 0 });
+      const q = shot.evidence.quality, g = gougerPhotoGrade({ distance: shot.distance, sprinting: !!gougerHit?.shaky, exhausted: !!(exhaustion?.spent || player.exhausted), stage: go.hunt?.phase === 'display' ? 2 : go.ladder?.stage ?? 0 });   // #460 the threat display is the top pose
       q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;      fieldMap.pin({ kind: 'photo', x: player.position.x, z: player.position.z, label: `PHOTO ${tripTime()}` });   // #444 where you took it
     }
+    if (go?.hunt && shot.evidence?.quality && !go.hunt.phase && go.p) go.hunt.enter('you photographed it');   // #460 a graded photo enters its territory
     if (go?.slopeHere) { const s = go.slopeHere(), speed = go.agent.currentSpeed ?? 0; if (s.slope > 0.15 && speed > 0.3) evidence.addGait(go, { slope: s.slope, speed }); }
     return shot;
   };
@@ -1549,6 +1559,13 @@ function present(dt) {
   loadout.update(dt);
   fieldMap.update(dt);
   if (hunt.stage === 'search' || hunt.stage === 'extract') gougerSounds?.update(dt);   // #408
+  for (const c of cryptids.cryptids) if (c.hunt && !c.huntEnv.wired) Object.assign(c.huntEnv, {   // #460 the hunt's view of you
+    wired: true,
+    // crouched and not moving, in tall cover or with a trunk or a rock between you
+    hidden: (g) => player.crouching && Math.hypot(player.velocity.x, player.velocity.z) < 0.2
+      && (player.inCover || !g.agent.grid.lineClear(g.agent.x, g.agent.z, player.position.x, player.position.z)),
+    atCar: () => !!map.daylight && Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) < (c.hunt.cfg.carRange ?? 8),
+  });
   survival.render();
   setVignette(exhaustion.vignette);   // #405 tiredness: dark edges closing in from fatigue 60
   lake?.render();
