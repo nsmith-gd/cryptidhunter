@@ -103,9 +103,8 @@ export class Hydration {
   }
 
   /** #406 E at the water: fill the canteen (untreated; a tablet goes in if you carry one). */
-  fill() {
+  fill(src = this.waterHere()) {   // #449 src: the lake you're facing from the shore (main's fishing look)
     if (!this.enabled) return { ok: false, text: 'No need to fill up right now' };
-    const src = this.waterHere();
     if (!src) return { ok: false, text: 'No water within reach' };
     if (!this.hasCanteen) return { ok: false, text: 'No canteen to fill' };
     if (this.canteen.litres >= HYDRATION.canteenL - 1e-6) return { ok: false, text: 'The canteen is already full' };

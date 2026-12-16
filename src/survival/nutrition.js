@@ -17,6 +17,7 @@ export const NUTRITION = {
     granolaBar: { name: 'Granola bar', energy: 18 },     // L01 route finds (#186)
     soupFlask: { name: 'Flask of soup', energy: 30 },
     energyBar: { name: 'Energy bar', energy: 20 },
+    fish: { name: 'Fish', energy: 25 },                  // #449 placeholder: caught from the Lake Simcoe shore
   },
 };
 
