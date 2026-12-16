@@ -26,6 +26,7 @@ export default defineConfig({
         tunnelCreatureGym: fileURLToPath(new URL('./gyms/tunnel-creature.html', import.meta.url)),   // #189
         oroMedonteGym: fileURLToPath(new URL('./gyms/oro-medonte.html', import.meta.url)),   // #340 the Level 2 hill loop, live tuning
         oroWildlifeGym: fileURLToPath(new URL('./gyms/oro-wildlife.html', import.meta.url)),   // #439 the wildlife turntable
+        igopogoGym: fileURLToPath(new URL('./gyms/igopogo.html', import.meta.url)),   // #451 Igopogo surfacing, shore noise, photo
       },
     },
   },

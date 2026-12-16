@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import {
-  SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, TRAILS, ROAD, PARKING, EXIT,
+  SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, TRAILS, ROAD, PARKING, EXIT, planPlacePosts, planCampPads, planTrailMarkers, PLACE_NAMES,
   planTrees, planRocks, distToPolyline, visibilityReport,
 } from './simcoeLayout.js';
 import { ForestKit } from '../art/forestKit.js';
 import { TerrainPainter } from './terrainPainter.js';
 import { leafLitterTexture, grassTexture, dirtTexture } from '../art/forestTex.js';
 import { needleLitterTexture } from '../art/forestKitTex.js';
-import { sandTexture, graniteTexture, signTexture, mapBoardTexture, addShorePrototypes } from '../art/shoreArt.js';
+import { sandTexture, graniteTexture, signTexture, mapBoardTexture, addShorePrototypes, nameBoardTexture, nameBoardWidth, NAME_BOARD_H } from '../art/shoreArt.js';
 import { pixelMaterial, plankTexture, rng as seeded } from '../art/pixelTex.js';
 import { ramp } from '../art/palette.js';
 
@@ -55,6 +55,7 @@ export function buildSimcoeMap(scene) {
   for (const t of [...trails, ROAD]) paint.paintPath(t, 'dirt', { width: t === ROAD ? 4.2 : 1.6, edge: 0.4, wobble: 0.35 });
   paint.paintDisc(PARKING, 7, 'dirt', { edge: 1, wobble: 0.8 });
   for (const cp of CAMPS) paint.paintDisc(cp, 3.2, 'dirt', { edge: 0.8, wobble: 0.7 });
+  const campPads = planCampPads(), placePosts = planPlacePosts(), trailMarkers = planTrailMarkers();   // #450 wayfinding
   const seg = 180;
   const geo = new THREE.PlaneGeometry(2 * H, 2 * H, seg, seg);
   geo.rotateX(-Math.PI / 2);
@@ -256,7 +257,6 @@ export function buildSimcoeMap(scene) {
       new THREE.MeshLambertMaterial({ map: signTexture(text) }), new THREE.MeshLambertMaterial({ map: signTexture(text) })]));
     board.position.set(x, y + 1.32, z); board.rotation.y = rotY;
   };
-  const faceLake = (x, z) => Math.atan2(0, 1) + (x > 0 ? 0.3 : -0.3);
   for (const cp of CAMPS) {
     const y = heightAt(cp.x, cp.z);
     const pad = new THREE.Object3D(); pad.position.set(cp.x, y, cp.z); pad.name = `camp-${cp.id}`; root.add(pad);
@@ -276,7 +276,6 @@ export function buildSimcoeMap(scene) {
     // A log bench beside the ring.
     const bench = add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.2, 8).rotateZ(Math.PI / 2), pixelMaterial(plankTexture(2))));
     bench.position.set(fx + 0.2, heightAt(fx, fz + 1.6) + 0.2, fz + 1.6); bench.rotation.y = rng() * 0.4;
-    signpost(cp.x - 2.8, cp.z + 2.8, cp.name, faceLake(cp.x, cp.z));
   }
   // Observation points: a stone cairn and a name board (the Point also gets a weathered bench).
   for (const o of OBSERVATION) {
@@ -286,7 +285,6 @@ export function buildSimcoeMap(scene) {
       const st = add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), stoneMat));
       st.position.set(o.x + 1.6, y + 0.15 + k * 0.32, o.z + 0.6); st.scale.y = 0.6; st.rotation.y = k * 0.9;
     }
-    signpost(o.x - 1.4, o.z + 1.2, o.name.replace(/^the /, ''));
   }
   {
     // A weathered bench on the Point, off to the east side of the lookout, facing the bay.
@@ -333,6 +331,44 @@ export function buildSimcoeMap(scene) {
     void y;
   }
   signpost(EXIT.x + 3, EXIT.z - 3, 'Road out', -0.6);
+  // #450 Wayfinding. A name post where the trail reaches each of the seven places (its board says exactly what the paper
+  // map says, in a crisp pixel font, facing the trail), a pale trampled tent pad at each camp, and low marker posts along
+  // both loops: a pale band on the shore loop, a red one on the woods loop, to catch the torch at night. No colliders,
+  // so movement and every line of sight stay as they were.
+  const postMat = pixelMaterial(plankTexture(0));
+  for (const pp of placePosts) {
+    const y = heightAt(pp.x, pp.z), w = nameBoardWidth(pp.name.toUpperCase()) / 48, hgt = NAME_BOARD_H / 48;   // 48 texels/m
+    const post = new THREE.Group(); post.position.set(pp.x, y, pp.z); post.rotation.y = pp.rotY; post.name = `simcoe-post-${pp.id}`; root.add(post);
+    const part = (g, m, py, pz = 0) => { const mm = new THREE.Mesh(g, m); mm.position.set(0, py, pz); mm.castShadow = mm.receiveShadow = true; post.add(mm); return mm; };
+    part(new THREE.BoxGeometry(0.13, 1.75, 0.13), postMat, 0.875);
+    part(new THREE.ConeGeometry(0.11, 0.1, 4).rotateY(Math.PI / 4), postMat, 1.8);   // a chamfered cap that catches a highlight
+    const face = new THREE.MeshLambertMaterial({ map: nameBoardTexture(pp.name) });
+    const board = part(new THREE.BoxGeometry(w + 0.04, hgt + 0.04, 0.05), [postMat, postMat, postMat, postMat, face, face], 1.48, 0.09);
+    board.name = `simcoe-name-${pp.id}`; board.userData.text = pp.name;
+  }
+  const padMat = new THREE.MeshLambertMaterial({ map: sandTexture(), color: 0xf0e2c4, transparent: true, opacity: 0.72, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  for (const pad of campPads) {
+    const g = new THREE.PlaneGeometry(pad.w, pad.d, 6, 6).rotateX(-Math.PI / 2), pp = g.attributes.position;
+    for (let i = 0; i < pp.count; i++) pp.setY(i, heightAt(pad.x + pp.getX(i), pad.z + pp.getZ(i)) + 0.02);
+    const m = new THREE.Mesh(g, padMat); m.position.set(pad.x, 0, pad.z); m.receiveShadow = true; m.name = `simcoe-pad-${pad.id}`; root.add(m);
+  }
+  {
+    const stake = new THREE.BoxGeometry(0.1, 1.0, 0.1).translate(0, 0.5, 0), band = new THREE.BoxGeometry(0.11, 0.2, 0.11).translate(0, 0.86, 0);   // knee-to-hip high
+    // the bands are reflective tape: a touch of self-light so they pick out at the edge of the torch beam
+    const bandMat = { shore: new THREE.MeshLambertMaterial({ color: 0xe0dcd0, emissive: 0x2a2a3a }), woods: new THREE.MeshLambertMaterial({ color: 0xa03020, emissive: 0x3a0e0a }) };
+    const stakes = new THREE.InstancedMesh(stake, postMat, trailMarkers.length); stakes.name = 'simcoe-trail-markers';
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    const bands = Object.fromEntries(Object.keys(bandMat).map((k) => [k, new THREE.InstancedMesh(band, bandMat[k], trailMarkers.filter((t) => t.loop === k).length)]));
+    const n = { shore: 0, woods: 0 };
+    trailMarkers.forEach((t, i) => {
+      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (i * 1.7) % 6.28);
+      m4.compose(new THREE.Vector3(t.x, heightAt(t.x, t.z) - 0.04, t.z), q, one);
+      stakes.setMatrixAt(i, m4); bands[t.loop].setMatrixAt(n[t.loop]++, m4);
+    });
+    for (const im of [stakes, ...Object.values(bands)]) { im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); }
+    Object.entries(bands).forEach(([k, im]) => { im.name = `simcoe-trail-bands-${k}`; });
+  }
   // Faint rings on the water where it surfaces (greybox aid, hidden with ?nozones).
   if (!new URLSearchParams(globalThis.location?.search ?? '').has('nozones')) {
     for (const s of SURFACING) {
@@ -371,8 +407,10 @@ export function buildSimcoeMap(scene) {
     forestKit: kit.stats,
     // For the paper field map (nav/fieldMap.js): trail lines and named places ('trailhead' is home).
     trails: [...Object.values(TRAILS), ROAD],
-    places: [{ id: 'trailhead', name: 'Parking', x: PARKING.x, z: PARKING.z }, ...CAMPS.map((c) => ({ id: c.id, name: c.name, x: c.x, z: c.z })),
-      ...OBSERVATION.map((o) => ({ id: o.id, name: o.name.replace(/^the /, 'The '), x: o.x, z: o.z }))],
+    places: [{ id: 'trailhead', name: PLACE_NAMES.trailhead, x: PARKING.x, z: PARKING.z }, ...CAMPS.map((c) => ({ id: c.id, name: PLACE_NAMES[c.id], x: c.x, z: c.z })),
+      ...OBSERVATION.map((o) => ({ id: o.id, name: PLACE_NAMES[o.id], x: o.x, z: o.z }))],
+    placePosts, campPads, trailMarkers,   // #450
+    mapTitle: 'LAKE SIMCOE SHORE',   // #450 the paper map's heading (was Pine Hollow's)
     /** Which dry observation points see each surfacing zone (line of sight; for checks and debug). */
     get visibility() { return visibilityReport({ trees }); },
     spawns: {},
