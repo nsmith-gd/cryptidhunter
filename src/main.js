@@ -671,7 +671,7 @@ if (trackReader) {
 }
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
-const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
+const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: map.mapTitle ?? (mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS'  : 'PINE HOLLOW') });   // #450 a map can name itself (mapTitle)
 // #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
 journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label, clueId: entry.clueId }); });   // #410 deer (fox, feather) aren't the quarry's trail
 wireReread({ clueFinder, journal, trailReader, fieldMap });   // #418 E on a sign you've read: its hint again, its mark lit on the map
