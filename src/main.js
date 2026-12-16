@@ -44,6 +44,7 @@ import { TerrainInjury } from './survival/terrainInjury.js';
 import { buildFootingHud, makeStumbleSound, FOOTING_FX } from './survival/footingHud.js';   // #430
 import { GougerSounds } from './cryptids/gougerSounds.js';   // #408
 import { Exhaustion, EXHAUST, buildVignette } from './survival/exhaustion.js';   // #396, #405 vignette
+import { ShoreFishing, FISH } from './survival/shoreFishing.js';   // #449
 import { Scramble } from './scramble.js';   // #351 climb marked rocks
 import { LedgeDown } from './ledgeDown.js';   // #354 climb down a ledge
 import { Mantle } from './mantle.js';   // #357 pull up onto chest-high rocks
@@ -670,7 +671,7 @@ if (trackReader) {
 }
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
-const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
+const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: map.mapTitle ?? (mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS'  : 'PINE HOLLOW') });   // #450 a map can name itself (mapTitle)
 // #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
 journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label, clueId: entry.clueId }); });   // #410 deer (fox, feather) aren't the quarry's trail
 wireReread({ clueFinder, journal, trailReader, fieldMap });   // #418 E on a sign you've read: its hint again, its mark lit on the map
@@ -1295,24 +1296,62 @@ if (waterPromptEl) {
     pointerEvents: 'none', display: 'none', zIndex: 20 });
   document.body.appendChild(waterPromptEl);
 }
+// #449 Facing the lake from dry shore or the shallows (not wading deep): the view ray meets lake water within FISH.reach m,
+// or the ground 1-4 m ahead of you is lake. Tap E fills the canteen there, hold E fishes.
+const hasLake = !!map.waterAt && !!map.surfacing;   // the Lake Simcoe shore (placeholder fishing is an L03 greybox feature)
+const lookLake = () => {
+  if (!hasLake) return false;
+  const p = player.position, under = map.waterAt(p.x, p.z);
+  if (under && under.depth > (map.shallowDepth ?? 0.9)) return false;
+  camera.updateMatrixWorld(); camera.getWorldDirection(_lookDir);
+  const eye = camera.position, hl = Math.hypot(_lookDir.x, _lookDir.z) || 1;
+  const lake = (x, z) => { const w = map.waterAt(x, z); return !!w && w.kind === 'lake' && w.depth > 0.04 ? w : null; };
+  for (let d = 0.3; d <= FISH.reach; d += 0.15) {
+    const x = eye.x + _lookDir.x * d, y = eye.y + _lookDir.y * d, z = eye.z + _lookDir.z * d, w = lake(x, z);
+    if (w && y <= w.surface + 0.05) return true;
+    if (!w && map.heightAt && y < map.heightAt(x, z)) break;   // the view meets the sand: try the ground just ahead
+  }
+  for (const d of [1, 2, 3, 4]) if (lake(p.x + _lookDir.x / hl * d, p.z + _lookDir.z / hl * d)) return true;
+  return false;
+};
+const fishing = hasLake ? new ShoreFishing({ food: survival.nutrition.food, seed: getSeed() }) : null;
+const fishBarEl = fishing && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'fish-bar' }) : null;
+if (fishBarEl) {
+  Object.assign(fishBarEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', width: '160px', height: '8px',
+    background: 'rgba(10,20,30,0.6)', border: '1px solid #8090d0', display: 'none', zIndex: 20, pointerEvents: 'none' });
+  fishBarEl.appendChild(Object.assign(document.createElement('div'), { style: 'height:100%;width:0;background:#c8a868' }));
+  document.body.appendChild(fishBarEl);
+}
 function waterPromptText() {
   const hy = survival.hydration;
   if (!hy.enabled || !input.locked) return '';
-  const src = lookWater(); if (!src) return '';
-  const name = src === 'lake' ? 'lake' : 'creek', lines = [];
-  if (hy.hasCanteen) lines.push(hy.canteen.litres >= HYDRATION.canteenL - 1e-6 ? 'Canteen full' : `[E] Fill canteen: untreated ${name} water`);
-  lines.push('[Hold Q + crouch] Cup hands and drink: untreated');
+  if (fishing?.active) return 'Fishing… keep holding E';
+  const src = lookWater(), lake = lookLake(); if (!src && !lake) return '';
+  const name = (src ?? 'lake') === 'lake' ? 'lake' : 'creek', lines = [];
+  const full = hy.hasCanteen && hy.canteen.litres >= HYDRATION.canteenL - 1e-6;
+  if (lake) lines.push(hy.hasCanteen && !full ? 'E: fill canteen · hold E: fish' : `${full ? 'Canteen full · ' : ''}hold E: fish`);
+  else if (hy.hasCanteen) lines.push(full ? 'Canteen full' : `[E] Fill canteen: untreated ${name} water`);
+  if (src) lines.push('[Hold Q + crouch] Cup hands and drink: untreated');
   return lines.join('\n');
 }
 function updateWaterPrompt() {
+  if (fishBarEl) { fishBarEl.style.display = fishing.active ? '' : 'none'; fishBarEl.firstChild.style.width = `${Math.round(fishing.progress * 100)}%`; }
   if (!waterPromptEl) return;
   const t = waterPromptText();
   if (waterPromptEl.dataset.t !== t) { waterPromptEl.dataset.t = t; waterPromptEl.innerText = t; waterPromptEl.style.display = t ? '' : 'none'; }
 }
+const fillCanteen = (src) => { const r = survival.hydration.fill(src); survival.toast(r.text); };
 if (map.waterAt) addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyE' || e.repeat || !input.locked || !survival.hydration.enabled || !survival.hydration.hasCanteen || !lookWater()) return;
-  const r = survival.hydration.fill();
-  survival.toast(r.text);
+  if (e.code !== 'KeyE' || e.repeat || !input.locked || !survival.hydration.enabled) return;
+  if (fishing && lookLake()) { fishing.press(); return; }   // #449 tap (on release) fills, hold fishes
+  if (!survival.hydration.hasCanteen || !lookWater()) return;
+  fillCanteen();
+});
+if (fishing) addEventListener('keyup', (e) => {
+  if (e.code !== 'KeyE') return;
+  const r = fishing.release();
+  if (r === 'tap' && survival.hydration.hasCanteen) fillCanteen(lookWater() ?? 'lake');
+  else if (r === 'lost') survival.toast('You let go: the line came in empty');
 });
 // Fixed-step loop (#66): the world simulates in exact 1/60 s steps whatever the frame rate;
 // rendering, HUD and post effects run once per drawn frame with positions interpolated.
@@ -1352,7 +1391,7 @@ function simulateOnce(dt, extra = false) {
   terrainInjury?.update(dt);
   setFooting?.(terrainInjury.footingLevel, terrainInjury.footing);   // #430
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
-  if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes));   // #415 the evening graded on the clock
+  if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes), map.sunPath?.(hunt.clockMinutes));   // #415 the evening graded on the clock
   else if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
   else daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
   if (torchBeam) {   // #415 the beam shows from about 7:30 PM, fully once it's dark
@@ -1396,7 +1435,12 @@ function simulateOnce(dt, extra = false) {
     igopogo.update(hunt.elapsed, dt, (zone) => Math.max(
       heardAt(zone, { x: P.x, z: P.z, level: player.noise, radius: player.noiseRadius }),
       fieldCamp?.pitching ? heardAt(zone, { x: P.x, z: P.z, level: 0.5, radius: 8 }) : 0,          // hammering tent pegs
-      ...(fieldKit?.fires ?? []).map((f) => heardAt(zone, { x: f.x, z: f.z, level: 0.35, radius: 6 }))), igopogoCtx);   // crackle and glow
+      ...(fieldKit?.fires ?? []).map((f) => heardAt(zone, { x: f.x, z: f.z, level: 0.35, radius: 6 })),   // crackle and glow
+      fishing?.noise() ? heardAt(zone, fishing.noise()) : 0), igopogoCtx);   // #449 a line in the water at the shore
+  }
+  if (fishing && !extra) {   // #449 holding E at the lake
+    const f = fishing.update(dt, input.locked && lookLake(), player.position);
+    if (f?.text) survival.toast(f.text);
   }
   knocks.update(dt);
   clueTrails.update(dt);
@@ -1539,7 +1583,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

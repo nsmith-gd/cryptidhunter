@@ -1,5 +1,4 @@
-import { phaseU } from './cinematicLighting.js';
-import { steadyEvening } from './daylight.js';   // #441
+import { phaseU, sunAt, lightPhase } from './cinematicLighting.js';
 import { buildLakeBed } from './oroLakeBed.js';   // #427   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
@@ -55,14 +54,17 @@ export const ORO = {
   // #432 the clock follows the light (#426's grade, the director's timings): golden low sun at the 5:30 start, the sun
   // sets at 6:15, from last light at 6:45 the light fails (the Gouger wakes, darkness can frighten you, the torch
   // matters) and by 7:30 PM, about 10 real minutes in, it is night; the rest of the trip is in the dark.
-  // #441 the clock's pace: dusk lingers (the first 5 real minutes cover only 5:30-5:36, the sun all but still and its
-  // shadows fixed), then it runs steadily into the dark (night at 7:30 PM, 10.5 real minutes in) and on through the night.
-  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 18 * 60 + 15, failsMin: 18 * 60 + 45, darkMin: 19 * 60 + 30,
-    pace: [[0, 0], [300, 6], [340, 9], [630, 120], [1200, 250]] },   // a 40 s ease out of the hold
+  // #441 the clock's pace on #438's light: dusk lingers (the first 5 real minutes cover only 5:30-5:31:30, the sun and its
+  // shadows still), then the clock runs so the light falls at an even rate in real time: it gives the quick sunset drop
+  // (7:15-8:00) more real minutes and the slow golden stretch fewer, weighted by how fast the light and the sun change at
+  // each minute plus an even share (the knots are baked from #438's curve; dayClock441 checks them). Last light 7:45 about
+  // 11.5 real minutes in, night at 8:15 PM at 13.5, the walk back in the dark. The gameplay times follow the light (#438
+  // recommended): the Gouger wakes and the dark can frighten you from last light, and it is night by 8:15.
+  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 19 * 60 + 15, failsMin: 19 * 60 + 45, darkMin: 20 * 60 + 15,
+    pace: [[0, 0], [300, 1.5], [328, 9], [357.4, 16.5], [383.2, 24], [400.9, 31.5], [414.9, 39], [428.4, 46.5], [441.6, 54], [454.5, 61.5],
+      [467.2, 69], [479.6, 76.5], [491.8, 84], [503.8, 91.5], [515.5, 99], [527.3, 106.5], [551.4, 114], [589.1, 121.5], [652.2, 129],
+      [694.3, 136.5], [742.7, 144], [776.9, 151.5], [788.6, 159], [810, 165], [1200, 250]] },
 };
-/** #441 The lingering dusk: over the clock's first `minutes` the grade only creeps from 0.7 to `u` (the sun moves less than
- *  one shadow re-aim); after it the light falls steadily (steadyEvening) through last light (6:45) to night (7:30) and deep night (8:15). */
-export const EVENING_HOLD = { minutes: 6, u: 0.715 };
 
 const L = {   // #346 every place twice as far from the middle as before
   car: { x: -20, z: 300 },
@@ -1702,6 +1704,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     packWater: 1,                 // litres packed by default (the loadout picker can still change it)
     daylight: true,
     eveningU,                     // #415 the clock -> the evening grade
+    sunPath,                      // #438 the clock -> the sun (eased; the moon takes over at the dim point)
     // #415 each frame from the daylight cycle: the lake shows the evening sky; the crowns' shade floor follows the ambient
     onGrade: (d, horizon) => {
       setLakeSky(horizon, d.skyReflect ?? 0);
@@ -1759,14 +1762,11 @@ export function duskGrade() {
 // #426 (with the director's #415 follow-up timings) the grade runs on the trip's light phase, not clock times: u = 0.7
 // golden at the start (5:30 PM), 0.88 sunset (6:15), 1 last light (6:45), 2 full night (7:30 PM), deepening to 2.5 by the
 // last third (8:15 PM). Before the start (the look spots' 3:30 PM day) it eases back to the day grade. Pure.
-let steady = null;
-export function eveningU(mins) {
-  const C = ORO.dusk, H = EVENING_HOLD, held = C.startMin + H.minutes;
-  if (mins < C.startMin) return phaseU(mins, C);   // the look spots' afternoon eases back to day
-  if (mins < held) return 0.7 + (H.u - 0.7) * (mins - C.startMin) / H.minutes;
-  steady ??= steadyEvening(eveningKeys(), [[held, H.u], [C.failsMin, 1], [C.darkMin, 2], [C.darkMin + 45, 2.5]]);   // #441
-  return steady(mins);
-}
+// #438 the sunset lingers: golden to ~7:15, sunset light 7:30, last light 7:45, blue hour 8:00, night 8:15, deep ~8:55 PM
+// (cinematicLighting DUSK_NIGHT); the sun follows its own eased path (sunPath), nearly still 6:00-7:30 PM.
+export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
+/** #438 The sun on its own eased path for a time of day (null before the trip: the day grade's sun). */
+export function sunPath(mins) { return mins < ORO.dusk.startMin ? null : sunAt(lightPhase(mins, ORO.dusk)); }
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();
@@ -1777,22 +1777,22 @@ export function eveningKeys() {
     [0.7, { moonColor: 0xffb860, moonIntensity: 3.9, moonDir: [-0.8, 0.27, -0.32],
       ambientSky: 0x9a88b8, ambientGround: 0x6a4a70, ambientIntensity: 3.2,
       fogColor: 0xd0a080, fogDensity: 0.0105, skyHorizon: 0xf0c080, skyZenith: 0x5a78c0, moonGlow: 0xffb050, skyBand: 0x302010, skyReflect: 0.3 }],
-    // 6:15 PM sunset: the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
+    // sunset light (#438: ~7:30 PM): the sun on the ridges, orange-red; the shade is violet-blue and the fog turns rose
     [0.88, { moonColor: 0xf89048, moonIntensity: 4.2, moonDir: [-0.84, 0.15, -0.4],
       ambientSky: 0x6a5ab0, ambientGround: 0x3a2a60, ambientIntensity: 2.3,
       fogColor: 0xa07088, fogDensity: 0.014, skyHorizon: 0xe8906a, skyZenith: 0x2f3c92, moonGlow: 0xf08848, skyBand: 0x603020, skyReflect: 0.5 }],
-    // 7:40 PM last light: the sun under the ridge (a faint red kiss on the high ground), the sky's ember band and pink,
+    // last light (#438: 7:45 PM): the sun under the ridge (a faint red kiss on the high ground), the sky's ember band and pink,
     // the woods ultramarine
     [1, { moonColor: 0xe06048, moonIntensity: 0.9, moonDir: [-0.86, 0.06, -0.48],
       ambientSky: 0x4a3c98, ambientGround: 0x1c1c50, ambientIntensity: 1.5,
       fogColor: 0x3c3270, fogDensity: 0.019, skyHorizon: 0xc06a88, skyZenith: 0x16206a, moonGlow: 0xe07050, skyBand: 0x5a2418, skyReflect: 0.7 }],
-    // #426 the blue hour (about 7:05 PM): the ember gone, the sky deep blue, the haze closing in blue-grey, the ambient well down
+    // #426 the blue hour (#438: about 8:00 PM): the ember gone, the sky deep blue, the haze closing in blue-grey, the ambient well down
     [1.5, { moonColor: 0x6a70c0, moonIntensity: 0.55, moonDir: [-0.5, 0.42, -0.75],
       ambientSky: 0x2a2a78, ambientGround: 0x141a40, ambientIntensity: 0.95,
       fogColor: 0x1e2850, fogDensity: 0.024, skyHorizon: 0x24398a, skyZenith: 0x0e1748, moonGlow: 0x2a4aa0, skyBand: 0x140c18, skyReflect: 0.45 }],
-    // director: the night proper (7:30 PM) is darker than the old night stop (still ultramarine, never black)
+    // director: the night proper (#438: 8:15 PM) is darker than the old night stop (still ultramarine, never black)
     [2, { ...nightGrade(), ambientIntensity: 0.7, fogDensity: 0.027, skyBand: 0x000000, skyReflect: 0.3 }],
-    // #426 deep night by the last third of the trip (8:15 PM): the ambient down until the torch matters
+    // #426 deep night (#438: by about 8:55 PM): the ambient down until the torch matters
     [2.5, { ...nightGrade(), skyBand: 0x000000, skyReflect: 0.25 }],
   ];
 }
