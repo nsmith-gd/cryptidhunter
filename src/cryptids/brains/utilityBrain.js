@@ -1,5 +1,6 @@
 import { OK, RUN, FAIL } from './bt.js';
 import { DangerLadder, onEscapeLine } from '../dangerLadder.js';
+import { GougerHunt } from '../gougerHunt.js';   // #460
 
 // Shared data-driven behaviour (GDD 5.2-5.3, #86). Any species without signature rules runs on
 // this: its profile supplies TRAITS (hidden, 0..1) and the ACTIONS its species adapter enables,
@@ -91,6 +92,11 @@ export function utilityBrain(c) {
       onEscape: !!pl?.position && !!c.slopeHere && onEscapeLine(c.agent, pl.position, c.slopeHere()) };
   };
   const LADDER_ACTION = [null, 'alert', 'display', 'attack'];
+  // #460 Territorial: inside its territory (or pushed to its display) it plays the threat display and then hunts you
+  // for the rest of the trip (gougerHunt.js); while hostile the hunt drives it and the ladder stands aside.
+  const hunt = c.profile.hunt ? (c.hunt = new GougerHunt(c, c.profile.hunt, c.huntEnv ??= {})) : null;
+  const territorial = () => !!hunt && !hunt.phase && c.p && c.state !== 'flee' && !c.leavingAtDawn
+    && ((c.playerDistance < hunt.cfg.territory && pc().detected) || (ladder && ladder.stage >= 2));
 
   // Each action: eligible(), score(), start(), tick() -> RUN | OK (done).
   const A = {
@@ -345,6 +351,14 @@ export function utilityBrain(c) {
     reset() { current = null; since = 0; c.selfMove = false; c.rear = 0; ladder?.reset(0); },
     tick() {
       since += c.dt;
+      if (hunt && (hunt.active || territorial())) {   // #460
+        if (current) { current = null; since = 0; }
+        if (!hunt.phase) { ladder?.reset(0); hunt.enter(c.playerDistance < hunt.cfg.territory ? 'you came into its territory' : 'you pushed it too far'); }
+        hunt.tick(c.dt);
+        ladder?.cool(c.dt);
+        this.path = [c.profile.name, `hunt ${hunt.phase ?? 'over'}`, ...(hunt.toCharge != null ? [`charge in ${hunt.toCharge.toFixed(0)} s`] : [])];
+        return this.path;
+      }
       if (ladder) {   // #434 not while it's running off (or charging: the meter holds)
         ladder.cool(c.dt);   // #442 the post-hit cooldown runs down whatever it's doing
         if (c.state === 'flee' || c.leavingAtDawn) { if (ladder.stage) ladder.reset(0); else ladder.threat = Math.max(0, ladder.threat - c.dt * 0.2); }

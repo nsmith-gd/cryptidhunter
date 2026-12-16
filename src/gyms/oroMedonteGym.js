@@ -1085,3 +1085,5 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
     addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !perfRun && document.pointerLockElement) perfStart(); });
   }
 }
+// #460 ?hunt: the territorial Gouger, 15 m off and hostile, with its own small panel (gyms/gougerHuntGym.js)
+if (new URLSearchParams(location.search).has('hunt')) import('./gougerHuntGym.js');

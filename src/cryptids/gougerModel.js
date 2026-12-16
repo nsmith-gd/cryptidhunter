@@ -493,7 +493,7 @@ export function gaitFor(roll, cross) {
 function createAnimator(body, bones, stance = null) {
   const rest = Object.fromEntries(Object.entries(bones).map(([k, b]) => [k, b.quaternion.clone()]));
   const restY = body.position.y;
-  let phase = 0, t = 0, move = 0, graze = 0, alert = 0, st = 0, chew = 0, look = 0, lookT = 3;
+  let phase = 0, t = 0, move = 0, graze = 0, alert = 0, st = 0, chew = 0, look = 0, lookT = 3, low = 0, paw = 0;   // #460 low: head down (threat, dazed)
   const e = new THREE.Euler(), q = new THREE.Quaternion();
   const rot = (name, x = 0, y = 0, z = 0) => { e.set(x, y, z); bones[name].quaternion.copy(rest[name]).multiply(q.setFromEuler(e)); };
   const s = { clip: 'idle', gait: { lean: stance?.roll ?? 0, hobble: 1, hill: 0, crouch: 0, cross: 0 } };
@@ -534,6 +534,8 @@ function createAnimator(body, bones, stance = null) {
     }
     const G = s.gait, hob = stance ? G.hobble : 0, hill = stance ? G.hill : 0;
     const charging = state === 'aggress' || state === 'charge';   // #434 the ladder's attack
+    const threat = state === 'threat', dazed = state === 'dazed';   // #460 the threat display / the set-up, and stunned on a trunk
+    low += ((threat || dazed ? 1 : 0) - low) * Math.min(1, dt * 6); paw = threat ? paw + dt : 0;
     const moving = speed > 0.12, run = speed > 3.2;
     move += ((moving ? 1 : 0) - move) * Math.min(1, dt * 6);
     const grazing = (state === 'feed' || state === 'roam' || state === 'return') && !moving;
@@ -565,6 +567,10 @@ function createAnimator(body, bones, stance = null) {
         rot(`upperArm${side}`, -lift * 0.7); rot(`forearm${side}`, lift * 1.2); rot(`hand${side}`, -lift * 0.4);
       }
     }
+    if (paw > 0) {   // #460 one front hoof scrapes back through the litter, over and over
+      const k = Math.max(0, Math.sin(paw * 7));
+      rot('upperArmR', 0.55 * k - 0.2); rot('forearmR', 0.9 * k); rot('handR', -0.3 * k);
+    }
     lookT -= dt;
     if (lookT <= 0) { look = (Math.random() - 0.5) * 0.9; lookT = 2 + Math.random() * 4; }
     chew += dt * (grazing ? 7 : 0);
@@ -579,10 +585,10 @@ function createAnimator(body, bones, stance = null) {
     rot('spine', breath + gallopRock * 0.5 - 0.06 * hill * move - HUNCH.spine);
     rot('chest', -breath * 0.5 - gallopRock * 0.4 + 0.08 * hill * move + HUNCH.chest);   // hunched into the slope
     rot('neck', HUNCH.neck + graze * 0.8 - alert * 0.2 + (run ? 0.15 : 0) * move - toss + Math.sin(t * 0.8) * 0.03 * (1 - move)
-      + 0.05 * shortStep + 0.1 * hill * move + 0.3 * charge, look * 0.5 * (1 - move));
-    rot('head', HUNCH.head + graze * 0.25 - alert * 0.1 + toss * 0.5 - 0.5 * charge, look * 0.35 * (1 - move), Math.sin(t * 0.7) * 0.04 * (1 - move));   // charge: head low, snout and tusks level
+      + 0.05 * shortStep + 0.1 * hill * move + 0.3 * charge + 0.45 * low, look * 0.5 * (1 - move) + (dazed ? Math.sin(t * 5) * 0.3 * low : 0));
+    rot('head', HUNCH.head + graze * 0.25 - alert * 0.1 + toss * 0.5 - 0.5 * charge - 0.5 * low, look * 0.35 * (1 - move), Math.sin(t * 0.7) * 0.04 * (1 - move));   // charge: head low, snout and tusks level
     // The mouth hangs a little open so the teeth show; it chews when grazing and gapes in the display.
-    rot('jaw', 0.1 + (grazing ? Math.max(0, Math.sin(chew)) * 0.08 : st > 0 ? Math.max(0, Math.sin(st * 8)) * 0.25 : 0));
+    rot('jaw', 0.1 + (grazing ? Math.max(0, Math.sin(chew)) * 0.08 : st > 0 ? Math.max(0, Math.sin(st * 8)) * 0.25 : paw > 0 ? Math.max(0, Math.sin(paw * 3.5)) * 0.2 : 0));
     const swish = Math.sin(t * (moving ? 5 : 1.3)) * (moving ? 0.35 : 0.22);
     rot('tail1', 0.15 + (run ? -0.6 : 0) * move + alert * -0.2, swish * 0.4);
     rot('tail2', 0.1, swish * 0.7);

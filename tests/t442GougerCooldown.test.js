@@ -35,7 +35,7 @@ function world() {
 
 test('#442 in play: it hits you; walking straight back at it gets a warning display, not a second charge, until the cooldown ends', () => {
   const COOL = 40;   // the same rule on a shorter clock, so the test runs quickly
-  const prof = makeProfile({ ...GOUGER, id: 'gouger442', stalk: null, postHitCooldownSec: COOL, actions: GOUGER.actions.filter((a) => a !== 'stalk') });
+  const prof = makeProfile({ ...GOUGER, id: 'gouger442', stalk: null, hunt: null, postHitCooldownSec: COOL, actions: GOUGER.actions.filter((a) => a !== 'stalk') });
   const { player, m, run } = world();
   const g = m.spawn(prof, 0, -12);
   const events = [];
