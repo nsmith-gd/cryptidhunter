@@ -1724,6 +1724,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
     roads: [{ name: 'LINE 7 SIDEROAD', pts: ORO_ROAD.pts.map((p) => ({ x: p.x, z: Math.min(p.z, ORO.half - 2) })) }],   // #436 the paper map's stub
     stops: road?.stops ?? [], road,   // #436 walking up to the gate: 'Nothing back that way but the drive home.'
+    terrainGrid: { cell: 2, origin: -ORO.half }, noPrintsAt: (x, z) => onRoad(x, z, 0.3),   // #445 the drawn ground's 2 m grid (prints sit on it); no boot prints on the gravel
     ladders: [tower.ladderWorld],   // #431 the fire tower's ladder
     blazes,                         // #431 the trail's paint marks
     deerHomes: ORO_DEER,   // #410
