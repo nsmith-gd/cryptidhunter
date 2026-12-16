@@ -28,7 +28,7 @@ await page.waitForTimeout(1500);
 await page.click('#overlay'); await page.waitForFunction(() => __game.input.locked); await page.waitForTimeout(800);
 await page.addStyleTag({ content: 'body > div:not(#game-root):not(:has(canvas)) { visibility: hidden !important; } #oro-gym { display: none !important; }' });
 for (const sp of spl.split(',')) for (const old of [true, false]) for (const orbit of orl.split(',').map(Number)) {
-  const info = await page.evaluate(([sp, old, orbit]) => { const ok = window.__game.gym435.go(sp, { old, orbit, d: orbit ? 0.75 : 1.0 }); const g = window.__game.gym435; return ok && { key: g.trunk.key, h: g.h }; }, [sp, old, orbit]);
+  const info = await page.evaluate(([sp, old, orbit]) => { const ok = window.__game.gym435.go(sp, { old, orbit, d: orbit ? 1.6 : 1.0 }); const g = window.__game.gym435; return ok && { key: g.trunk.key, h: g.h }; }, [sp, old, orbit]);
   if (!info) { console.log('no tree', sp); continue; }
   await page.waitForTimeout(3000);
   const name = `${old ? 'before' : 'after'}-${sp}-${orbit === 0 ? 'face' : orbit > 0 ? 'right' : 'left'}.png`;
