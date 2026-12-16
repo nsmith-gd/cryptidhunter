@@ -84,6 +84,10 @@ export class AIDebug {
         const L = c.ladder, bar = (v) => '█'.repeat(Math.round(Math.min(1, v) * 10)).padEnd(10, '·');
         lines.push(`  DANGER ${['0 UNAWARE', '1 ALERT', '2 DISPLAY', '3 ATTACK'][L.stage]}  threat ${bar(L.threat)} ${L.threat.toFixed(2)} (steps ${L.cfg.steps.join('/')})`);
         lines.push(`    ${L.why.length ? L.why.join(', ') : 'nothing reaching it'}`);
+        // #442 the post-hit cooldown (no attack while it runs) and the stillness rule (crouched, unmoving, quiet)
+        const pc = c.perception, S = pc?.stillCfg;
+        lines.push(`  HIT COOLDOWN ${L.cooldown > 0 ? `${L.cooldown.toFixed(0)} s left (tops out at the display)` : 'none (can attack)'}`
+          + `  · STILL ${!S ? 'n/a' : pc.still ? 'YES: it has lost you' : `no (${pc.stillTime.toFixed(1)} / ${S.holdSec} s)`}`);
       }
       for (const h of c.history.slice(-5).reverse()) {
         lines.push(`  ${h.t.toFixed(1).padStart(6)}s ${h.from} → ${h.to}${h.why ? ` (${h.why})` : ''}`);
