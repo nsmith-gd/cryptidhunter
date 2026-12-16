@@ -1169,6 +1169,8 @@ if (loadout.hands) {
   loadout.onHands = (h, what) => { syncHands(h); if (what === 'climb') loadout.flash('Both hands on the rock: 1 and 2 take the camera and flashlight out again');
     if (what === 'swim') loadout.flash('You can\'t swim holding anything: you put it away (1 and 2 work again once you can stand)'); };
   syncHands(loadout.hands);
+  loadout.toolCount = { camera: () => photo.film, flashlight: () => `${Math.round(flashlight.battery * 100)}%` };   // #458 the hotbar's counts
+  survival.warnToasts = false;   // #458 the warnings stay in the top-left list only: no duplicate line over the hotbar
   photo.onStowed = () => loadout.flash('Camera put away: press 1 to take it out');
   flashlight.onStowed = () => loadout.flash('Flashlight put away: press 2 to take it out');
 }
@@ -1559,7 +1561,10 @@ function present(dt) {
   const v = Math.hypot(player.velocity.x, player.velocity.z);
   const wading = map.surfaceAt?.(player.position.x, player.position.z, player.position.y);
   const gait = player.crouching ? 'CROUCH' : player.sprinting ? 'SPRINT' : 'WALK';
-  hud.textContent = `${gait}${wading === 'shallow' ? ' (WADING)' : wading === 'deep' ? ' (DEEP WATER)' : ''}  ${v.toFixed(1)} m/s   LIGHT ${flashlight.on ? 'ON' : 'OFF'}${nightVision.on ? '  NVG ON' : ''}   BAIT ${bait.carried} (G)  TRAIL CAM ${trailCams.carried} (T)  LURE ${audioLures.carried} (L)` +
+  // #458 with the hotbar (Level 2) the gear counts and the light are on the hotbar: only a crouch, sprint or wading shows
+  const wade = wading === 'shallow' ? ' (WADING)' : wading === 'deep' ? ' (DEEP WATER)' : '';
+  hud.textContent = (loadout.hands ? (gait !== 'WALK' || wade ? `${gait}${wade}` : '')
+    : `${gait}${wade}  ${v.toFixed(1)} m/s   LIGHT ${flashlight.on ? 'ON' : 'OFF'}${nightVision.on ? '  NVG ON' : ''}   BAIT ${bait.carried} (G)  TRAIL CAM ${trailCams.carried} (T)  LURE ${audioLures.carried} (L)`) +
     (aiDebug.visible ? cryptids.cryptids : []).map((c) => `\n${c.profile.name}: ${c.state.toUpperCase()} ${c.playerDistance.toFixed(1)} m` +
       (c.perception ? `  hear ${c.perception.hearLevel.toFixed(2)} see ${Math.max(c.perception.sightLevel, c.perception.beamLevel).toFixed(2)} aware ${c.perception.awareness.toFixed(2)}${c.perception.detected ? ' DETECTED' : ''}` : '')).join('') +
     (clueTrails.debug ? `\nDEBUG PATH ON (F3)  clues: ${clues.clues.length}` : '');

@@ -7,17 +7,19 @@
 // (it weighs on you) but digging it out takes a moment: press its hotkey and it swaps into the
 // active slot after a short rummage. U lightens the pack: pours out a litre of water, or leaves the
 // heaviest packed item on the ground (walk back over it to pick it up again).
-// #355 Hands (Level 2, cameraSlot): #376 the keys follow the hands left to right: 1 takes the flashlight out / puts it
-// away (left hand), 2 the camera (right hand).
+// #355 Hands (Level 2, cameraSlot): #458 a six-slot hotbar along the bottom (corner brackets, numbered): 1 takes the
+// camera out / puts it away (right hand), 2 the flashlight (left hand), 3-6 the gear in the quick slots (into a free hand).
 // The wheel and an item's hotkey take gear into whichever hand is free; B uses the gear in your hand (#394; was Q).
 import * as THREE from 'three';
 import { Hands } from './hands.js';
 import { computeLoad, loadSummary, packRefusal, ITEM_SPECS, WATER_MAX } from './pack.js';
+import { iconSvg } from '../ui/hotbarIcons.js';   // #458
 
 export const DIG_SECONDS = 1.2;
 
 export const SLOTS = 4;
-export const HANDS_FULL = 'Hands full: put the flashlight (1) or the camera (2) away first';
+export const HANDS_FULL = 'Hands full: put the camera (1) or the flashlight (2) away first';
+export const HOTBAR = 6;   // #458 camera, flashlight, then the four quick slots
 
 /**
  * Items: id -> { name, key, count(g), carry(g, n), use(g) }. `g` holds the live gear systems:
@@ -147,13 +149,22 @@ export class Loadout {
     }, { passive: true });
   }
 
-  /** #355 Keys 1 and 2 (hands mode). #376 left to right like the hands: 1 = left (flashlight), 2 = right (camera). */
+  /** #355 Hotbar keys (hands mode). #458 1 = camera, 2 = flashlight (in or out of their hands), 3-6 = quick-slot gear
+   *  (into a free hand; again puts it away). */
   handKey(e) {
-    const tool = { Digit1: 'flashlight', Digit2: 'camera' }[e.code];
+    const tool = { Digit1: 'camera', Digit2: 'flashlight' }[e.code];
+    const gi = { Digit3: 0, Digit4: 1, Digit5: 2, Digit6: 3 }[e.code];
+    if (gi !== undefined) {
+      const id = this.slots[gi];
+      if (!id) return true;
+      if (this.hands.has(id)) { this.hands.set(this.hands.right === id ? 'right' : 'left', null, `put away ${id}`); this.flash(`${gi + 3} · ${ITEMS[id].name} (put away)`); }
+      else if (!this.hands.take(id)) this.flash(HANDS_FULL);
+      return true;
+    }
     if (!tool) return false;
     const out = this.hands.toggle(tool);
     if (out === 'lost') { this.flash(`Your ${tool} is on the ground where the Gouger hit you: find it and press E`); return true; }
-    this.flash(`${tool === 'flashlight' ? '1 · Left: Flashlight' : '2 · Right: Camera'}${out ? '' : ' (put away)'}`);
+    this.flash(`${tool === 'camera' ? '1 · Camera' : '2 · Flashlight'}${out ? '' : ' (put away)'}`);
     return true;
   }
 
@@ -308,6 +319,7 @@ export class Loadout {
     const l = this.load;
     if (this.player) { this.player.loadSpeed = l.speedScale; this.player.loadFactor = l.loadFactor; }
     this.renderLoad(l);
+    if (this.hands && (this.hbT = (this.hbT ?? 0) + dt) > 0.25) { this.hbT = 0; this.renderHotbar(); }   // #458 battery and film counts
   }
 
   renderLoad(l = this.load) {
@@ -333,6 +345,19 @@ export class Loadout {
 #loadout .slot.hand + .slot:not(.hand) { margin-left: 10px; }
 #loadout-load { position: fixed; right: 8px; bottom: 68px; font: 10px monospace; text-align: right; white-space: pre;
   text-shadow: 0 0 2px #000; pointer-events: none; z-index: 4; }
+#loadout.hotbar { left: 50%; right: auto; bottom: 12px; transform: translateX(-50%); gap: 12px; align-items: flex-end; }
+#loadout .hb { position: relative; width: 46px; height: 46px; margin-top: 15px; }
+#loadout .hb .n { position: absolute; left: 0; right: 0; top: -15px; text-align: center; font: bold 12px monospace; color: #e0dcd0;
+  text-shadow: 0 0 2px #0c0b1e, 1px 1px 0 #0c0b1e; }
+#loadout .hb i { position: absolute; width: 10px; height: 10px; border: 0 solid #e0dcd0; opacity: .7; filter: drop-shadow(1px 1px 0 #0c0b1e); }
+#loadout .hb i.a { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; } #loadout .hb i.b { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
+#loadout .hb i.c { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; } #loadout .hb i.d { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
+#loadout .hb.on i { border-color: #fff2c0; opacity: 1; width: 13px; height: 13px; } #loadout .hb.on i.a, #loadout .hb.on i.b { border-top-width: 3px; }
+#loadout .hb.on i.a, #loadout .hb.on i.c { border-left-width: 3px; } #loadout .hb.on i.b, #loadout .hb.on i.d { border-right-width: 3px; }
+#loadout .hb.on i.c, #loadout .hb.on i.d { border-bottom-width: 3px; } #loadout .hb.on .n { color: #fff2c0; }
+#loadout .hb svg { position: absolute; left: 5px; top: 5px; image-rendering: pixelated; } #loadout .hb.dim svg { opacity: .35; }
+#loadout .hb .ct { position: absolute; right: 3px; bottom: 1px; font: bold 10px monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; }
+#loadout-load.hotbar { bottom: 30px; }
 #loadout-msg { position: fixed; right: 8px; bottom: 112px; font: 12px monospace;
   color: #ffd88a; text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 4; }`;
     document.head.append(css);
@@ -345,11 +370,8 @@ export class Loadout {
 
   render() {
     const cells = [];
-    if (this.hands) {   // #355 the two hands first, then the gear in the pack's quick slots
-      const h = this.hands, nm = (v) => (!v ? '—' : v === 'camera' ? 'Camera' : v === 'flashlight' ? 'Flashlight' : ITEMS[v]?.name ?? v);
-      cells.push(`<div class="slot hand${h.left ? ' active' : ' empty'}"><span class="k">1</span> Left: ${nm(h.left)}</div>`);   // #376 key 1 = left hand
-      cells.push(`<div class="slot hand${h.right ? ' active' : ' empty'}"><span class="k">2</span> Right: ${nm(h.right)}</div>`);
-    } else if (this.cameraSlot) cells.push(`<div class="slot${this.active === -1 ? ' active' : ''}"><span class="k">0</span> Camera</div>`);
+    if (this.hands) { this.renderHotbar(); return; }   // #458
+    if (this.cameraSlot) cells.push(`<div class="slot${this.active === -1 ? ' active' : ''}"><span class="k">0</span> Camera</div>`);
     for (let i = 0; i < SLOTS; i++) {
       const id = this.slots[i];
       if (!id) { cells.push(`<div class="slot empty"><span class="k">${i + 1}</span> —</div>`); continue; }
@@ -358,6 +380,23 @@ export class Loadout {
       const k = this.hands ? (i === this.active ? '✋' : '') : i + 1;
       cells.push(`<div class="slot${i === this.active ? ' active' : ''}"><span class="k">${k}</span> ${ITEMS[id].name}${extra}</div>`);
     }
+    const html = cells.join('');
+    if (html !== this.lastHtml) { this.el.innerHTML = html; this.lastHtml = html; }
+  }
+
+  /** #458 The hotbar (hands mode): six square slots, each drawn only as four corner brackets with its number above, an
+   *  icon inside and a count where it stacks. A slot whose thing is in your hand gets bright, thick brackets. */
+  renderHotbar() {
+    const h = this.hands, lost = h.lost ?? new Set(), cells = [];
+    const cell = (n, id, on, count, dim = false) => cells.push(`<div class="hb${on ? ' on' : ''}${dim ? ' dim' : ''}" data-n="${n}" data-id="${id ?? ''}"><span class="n">${n}</span>`
+      + `<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${id ? iconSvg(id, 36) : ''}${count != null && id ? `<span class="ct">${count}</span>` : ''}</div>`);
+    cell(1, 'camera', h.has('camera'), this.toolCount?.camera?.() ?? null, lost.has('camera'));
+    cell(2, 'flashlight', h.has('flashlight'), this.toolCount?.flashlight?.() ?? null, lost.has('flashlight'));
+    for (let i = 0; i < HOTBAR - 2; i++) {
+      const id = this.slots[i], n = id ? ITEMS[id].count(this.gear) : null;
+      cell(i + 3, id, !!id && h.has(id), id === 'nightVision' && this.gear.nightVision.on ? 'ON' : n, n === 0);
+    }
+    this.el.classList.add('hotbar'); this.loadEl.classList.add('hotbar');
     const html = cells.join('');
     if (html !== this.lastHtml) { this.el.innerHTML = html; this.lastHtml = html; }
   }

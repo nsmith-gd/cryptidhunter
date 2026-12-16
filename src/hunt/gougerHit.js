@@ -4,7 +4,7 @@ import { LADDER } from '../cryptids/dangerLadder.js';
 // #434 What the Gouger's attack does to you. Its charge connects: you're thrown a few metres down the slope (the body is
 // moved for you, along the ground, stopped by anything solid), lose health, your ankle is sprained (you limp until you
 // strap it, X), and the camera flies out of your hand and lands nearby. Find it and press E to pick it back up; until
-// then key 2 only tells you where it went. It also keeps a short memory of sprinting, for the photo grade's hand shake.
+// then key 1 only tells you where it went (#458; was 2). It also keeps a short memory of sprinting, for the photo grade's hand shake.
 //   const hit = new GougerHit({ player, hands, health, scene, notify, floorAt })
 //   hit.hit({ downX, downZ, fromX, fromZ })   hit.update(dt)   hit.override(dt) inside player.motionOverride
 export const HIT = { throwTime: 0.7, pickReach: 2.2, promptReach: 5, landing: [1.5, 3], sprintMemory: 1.5 };
