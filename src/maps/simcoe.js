@@ -358,6 +358,10 @@ export function buildSimcoeMap(scene) {
     surfaceAt,
     speedAt,
     waterHeight: SIMCOE.waterY,
+    // #449 The lake under (x, z): the canteen refill (#406), cupped hands and placeholder fishing read it. No `water`
+    // (no swimming or boat here): the wade limit still stops you before deep water.
+    waterAt: (x, z) => { const d = SIMCOE.waterY - heightAt(x, z); return d > 0.03 ? { surface: SIMCOE.waterY, depth: d, kind: 'lake' } : null; },
+    shallowDepth: SIMCOE.shallowDepth,
     noBigfoot: true,
     level: 3,
     playerStart: { x: PARKING.x - 3, z: PARKING.z - 4, yaw: 0.6 },
