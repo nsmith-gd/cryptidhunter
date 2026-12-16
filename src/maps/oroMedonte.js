@@ -1557,7 +1557,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const campFires = [];
   const campsite = (C, name) => {
     const F = C.fire, T = C.tent, yF = heightAt(F.x, F.z);
-    campFires.push({ x: F.x, z: F.z, name });
+    const ring = { x: F.x, z: F.z, name, seats: [] }; campFires.push(ring);   // #446 seats: the logs you can sit on
     // the cleared spot: bare trodden dirt round the fire
     const pad = new THREE.Mesh(new THREE.CircleGeometry(2.7, 12).rotateX(-Math.PI / 2), campFlat.cleared); pad.receiveShadow = true;
     pad.position.set(F.x, yF + 0.03, F.z); pad.name = `${name}-cleared`; scene.add(pad);
@@ -1578,6 +1578,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.9, 7).rotateZ(Math.PI / 2), [campMats.bench, campMats.woodEnd, campMats.woodEnd]);
       log.rotation.y = Math.atan2(-rx, -rz);   // lying across the line to the fire
       place(log, F.x + rx * 1.75, F.z + rz * 1.75, 0.2, i ? `${name}-bench-2` : `${name}-bench`);
+      ring.seats.push({ x: F.x + rx * 1.75, z: F.z + rz * 1.75, face: Math.atan2(rx, rz) });   // #446 sat on it, facing the fire (yaw 0 looks -z)
     });
     // the tent at the tree line, its door turned to the fire
     const tent = tentGroup();
@@ -1773,6 +1774,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
     roads: [{ name: 'LINE 7 SIDEROAD', pts: ORO_ROAD.pts.map((p) => ({ x: p.x, z: Math.min(p.z, ORO.half - 2) })) }],   // #436 the paper map's stub
     stops: road?.stops ?? [], road,   // #436 walking up to the gate: 'Nothing back that way but the drive home.'
+    campRings: campFires,   // #446 the fire rings and their log seats (survival/campsite.js)
     terrainGrid: { cell: 2, origin: -ORO.half }, noPrintsAt: (x, z) => onRoad(x, z, 0.3),   // #445 the drawn ground's 2 m grid (prints sit on it); no boot prints on the gravel
     ladders: [tower.ladderWorld],   // #431 the fire tower's ladder
     blazes,                         // #431 the trail's paint marks
