@@ -47,16 +47,16 @@ export function oroTerrainMaterial() {
     sh.uniforms.uTile = { value: 1 / TERRAIN_TEX.metres };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 aSplatA; attribute vec3 aSplatB; attribute float aTrail; attribute vec2 aTrailDir; attribute vec3 aFeat; attribute float aBank;
-varying float vBank; varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir; varying vec3 vFeat;`)
+attribute vec3 aSplatA; attribute vec3 aSplatB; attribute float aTrail; attribute vec2 aTrailDir; attribute vec3 aFeat; attribute float aBank; attribute float aLitter;
+varying float vBank; varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir; varying vec3 vFeat; varying float vLitter;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTrailDir = aTrailDir; vFeat = aFeat; vBank = aBank; vTerrW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+vSplatA = aSplatA; vSplatB = aSplatB; vTrail = aTrail; vTrailDir = aTrailDir; vFeat = aFeat; vBank = aBank; vLitter = aLitter; vTerrW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uT0; uniform sampler2D uT1; uniform sampler2D uT2; uniform sampler2D uT3; uniform sampler2D uT4; uniform sampler2D uT5;
 uniform sampler2D uF0; uniform sampler2D uF1; uniform sampler2D uF2; uniform sampler2D uF3;
 uniform float uTile;
-varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir; varying vec3 vFeat; varying float vBank;
+varying vec3 vSplatA; varying vec3 vSplatB; varying vec3 vTerrW; varying float vTrail; varying vec2 vTrailDir; varying vec3 vFeat; varying float vBank; varying float vLitter;
 float terrBayer(vec2 p) {   // 4x4 ordered threshold, 0..1
   const float B[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
   ivec2 q = ivec2(mod(floor(p), 4.0));
@@ -100,6 +100,10 @@ float terrNoise(vec2 p) {   // smooth value noise
     float slopeT = 1.0 - nW.y;                                          // 0 flat; 0.03 ~ a 1:4 slope
     if (k == 0 && vFeat.z + rag > 0.45) s = mix(texture2D(uT3, uv).rgb, texture2D(uT0, uv).rgb, 0.35) * 0.9;   // a damp hollow: dark wet litter
     if (k == 0 && terrNoise(P / 8.0 + 61.0) * 0.8 + terrNoise(P / 2.5) * 0.3 + rag * 0.4 > 0.64) s = texture2D(uF1, uv).rgb * vec3(0.78, 0.74, 0.8);   // a moss mat
+    // #437 a hardwood's own leaf fall round its foot: on sod, leaves over the grass; on the woods floor, fresher and
+    // warmer leaves than the old litter (the tile turned, so the ring doesn't repeat the floor's pattern)
+    float lit = vLitter + rag * 0.8 + (terrNoise(P / 0.8 + 3.0) - 0.5) * 0.25;
+    if (lit > 0.5) s = k == 1 ? texture2D(uT0, uv).rgb * vec3(1.02, 0.97, 0.92) : texture2D(uT0, vec2(uv.y, -uv.x) + 0.29).rgb * (lit > 0.85 ? vec3(1.1, 0.93, 0.82) : vec3(1.04, 0.95, 0.88));
     if (vFeat.x + rag > 0.45) s = texture2D(uF0, uv).rgb;              // the needle carpet under a pine or hemlock
     if (k == 0 && vFeat.y + rag > 0.5) s = texture2D(uF2, uv).rgb;     // the root mat round a big trunk
     if (vBank + rag * 0.4 < 0.5 && slopeT > 0.055 && terrNoise(P / 5.5 + 77.0) + rag * 0.5 + slopeT * 4.0 > 0.85) s = texture2D(uF3, uvG).rgb;   // rock poking through (#401 from slope 0.35, where the rock band starts)
@@ -115,7 +119,13 @@ float terrNoise(vec2 p) {   // smooth value noise
     bool woods = w[0] >= w[1];
     vec3 off = woods ? texture2D(uT0, uv).rgb : texture2D(uT1, uv).rgb;
     vec3 tread = texture2D(uT5, uv).rgb * 1.2;                           // #424 packed earth, a step paler than the litter
-    float e = vTrail + (terrNoise(P / 1.9 + 2.0) - 0.5) * 0.45;          // a ragged edge
+    vec2 D = normalize(vTrailDir + vec2(1e-4, 0.0)), N = vec2(-D.y, D.x);
+    float along = dot(P, D), across = dot(P, N);
+    // a ragged edge (#437 broken at two scales), and tongues of litter or trampled grass reaching in onto the tread,
+    // drawn out along the trail the way feet leave them
+    float e = vTrail + (terrNoise(P / 1.9 + 2.0) - 0.5) * 0.45 + (terrNoise(P / 0.45 + 8.0) - 0.5) * 0.2;
+    float tongue = terrNoise(vec2(along / 1.3, across / 0.3) + 21.0);
+    if (tongue > 0.62 && e > -0.55) e += (tongue - 0.62) * 1.6;
     float fade = 0.5 + 0.9 * terrNoise(P / 2.7 + 5.0);                  // trampled out unevenly (#424 wider: litter thins off the edge)
     float wear = e < 0.0 ? 1.0 : e < fade ? pow(1.0 - e / fade, 1.6) * 0.75 : 0.0;
     // #401 no side braids: a wobbly worn band 0.5-1 m off the trail read as a squiggle across open ground
@@ -125,10 +135,10 @@ float terrNoise(vec2 p) {   // smooth value noise
       if (drift > 0.78 + th * 0.2) g = off;                              // #424 fewer: the tread stays readable
     }
     // roots across the tread (woods only): every 2.5 m along the trail a cell may hold one, slanted and wiggling
-    vec2 D = normalize(vTrailDir + vec2(1e-4, 0.0)), N = vec2(-D.y, D.x);
-    float along = dot(P, D), across = dot(P, N), cell = floor(along / 2.5), h = terrHash(vec2(cell, 17.0));
-    // #401 fewer, on the tread only, and dark (the lit orange core read as long scratch lines across open ground)
-    if (woods && h > 0.62 && e < -0.1 + fract(h * 11.0) * 0.25) {      // #424 more of them (was 0.78)
+    float cell = floor(along / 2.5), h = terrHash(vec2(cell, 17.0));
+    // #401 fewer and dark (the lit orange core read as long scratch lines across open ground); #437 they run on out of
+    // the tread into the litter, so a root crosses the trail from the trees instead of stopping at the edge
+    if (woods && h > 0.62 && e < 0.35 + fract(h * 11.0) * 0.5) {      // #424 more of them (was 0.78)
       float a0 = cell * 2.5 + 0.5 + fract(h * 7.3) * 1.5 + sin(across * 2.3 + h * 20.0) * 0.12 + sin(across * 7.0) * 0.03;
       float r = abs(along - a0), thick = 0.045 + 0.03 * fract(h * 5.7);
       if (r < thick + 0.032) g = r < thick * 0.45 ? vec3(0.26, 0.17, 0.10) : r < thick ? vec3(0.18, 0.11, 0.07) : vec3(0.09, 0.06, 0.08);
@@ -142,6 +152,13 @@ float terrNoise(vec2 p) {   // smooth value noise
       vec2 q = vec2(along - (c2 * 1.7 + 0.35 + fract(h2 * 9.1) * 1.0), fract(across + fract(h2 * 5.3)) - 0.5);
       float rad = 0.12 + fract(h2 * 3.7) * 0.12, dd = length(q * vec2(1.0, 1.3));
       if (dd < rad) g = dd > rad - 0.035 ? vec3(0.16, 0.14, 0.13) : (q.y > rad * 0.35 ? vec3(0.62, 0.6, 0.56) : vec3(0.44, 0.42, 0.40));
+    }
+    // #437 stones half sunk along the edge itself: every 2.3 m a cell may hold one, breaking the line of the edge
+    float c3 = floor(along / 2.3), h3 = terrHash(vec2(c3, 59.0));
+    if (h3 > 0.6 && e > -0.2 && e < 0.3) {
+      vec2 q = vec2(along - (c3 * 2.3 + 0.4 + fract(h3 * 6.1) * 1.4), fract(across * 0.8 + fract(h3 * 4.7)) - 0.5);
+      float rad = 0.1 + fract(h3 * 2.9) * 0.1, dd = length(q * vec2(0.8, 1.4));
+      if (dd < rad) g = dd > rad - 0.03 ? vec3(0.15, 0.13, 0.12) : (q.y > rad * 0.3 ? vec3(0.58, 0.56, 0.52) : vec3(0.4, 0.38, 0.37));
     }
     s = g;
   }

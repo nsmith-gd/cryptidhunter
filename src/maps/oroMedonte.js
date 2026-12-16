@@ -535,6 +535,7 @@ export function buildOroMedonteMap(scene) {
   // #384 large ground features per vertex: x needle carpet (under pines and hemlocks), y root mat (round big trees), z damp
   // hollow (ground lying below its surroundings). x and y are filled once the trees stand (below).
   const bankW = new Float32Array(pos.count);   // #400 the creek banks (sod, moss mats, no rock poking through)
+  const litW = new Float32Array(pos.count);   // #437 the leaf-litter ring under each hardwood (filled once the trees stand)
   const feat = new Float32Array(pos.count * 3), cellM = (H * 2) / seg, vAt = new Int32Array((seg + 1) * (seg + 1)).fill(-1);
   const wetBank = ramp('dirt', 3), gravel = SHIELD[4], silt = ramp('dirt', 2);   // #386 silt: the deep bed   // #365
   const c = new THREE.Color(), grass = [ramp('grass', 2), ramp('grass', 3), ramp('moss', 3)], dirt = ramp('dirt', 3), rock = SHIELD[3], sand = ramp('dirt', 5), faceRock = [SHIELD[2], SHIELD[3], SHIELD[4]];   // #401 warm Shield granite, not blue-grey
@@ -591,6 +592,7 @@ export function buildOroMedonteMap(scene) {
   geo.setAttribute('aTrailDir', new THREE.BufferAttribute(trailDir, 2));
   geo.setAttribute('aFeat', new THREE.BufferAttribute(feat, 3));   // #384
   geo.setAttribute('aBank', new THREE.BufferAttribute(bankW, 1));   // #400
+  geo.setAttribute('aLitter', new THREE.BufferAttribute(litW, 1));   // #437
   geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, oroTerrainMaterial());   // #362 pixel ground textures
   ground.receiveShadow = true;
@@ -679,6 +681,10 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const liveTree = (t) => (liveSet ??= new Set([...kit.instances.values()].flat())).has(t.e);
   const plant = (x, z, y, r) => {
     const zone = zoneAt(x, z);
+    // #437 set down on the lowest ground round the foot (not its centre), so on a slope the downhill roots run into the
+    // ground instead of standing over it
+    for (let a = 0; a < 6.28; a += 1.047) y = Math.min(y, heightAt(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9));
+    y -= 0.03;
     if (rng2() < SNAG_SHARE) {   // a dead one
       const h = rnd2(9, 16);
       kit.add(rng2() < 0.5 ? 'snag:0' : 'snag:1', x, y, z, rng2() * 6.28, [h * 0.9, h * 0.85, h * 0.9]);
@@ -885,7 +891,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   // #384 needle carpets under the pines and hemlocks (4-6 m round, by height) and root mats round the big trees (2-3 m)
   for (const t of standing) {
-    const conifer = t.sp === 'whitePine' || t.sp === 'hemlock' || t.sp === 'cedar', Rn = conifer ? 3 + t.h * 0.12 : 0, Rr = t.h > 14 ? 1.6 + t.h * 0.05 : 0, R = Math.max(Rn, Rr);
+    const conifer = t.sp === 'whitePine' || t.sp === 'hemlock' || t.sp === 'cedar', Rn = conifer ? 3 + t.h * 0.12 : 0, Rr = t.h > 14 ? 1.6 + t.h * 0.05 : 0;
+    const Rl = !conifer && !t.key.startsWith('snag') ? 1.6 + t.h * 0.06 : 0, R = Math.max(Rn, Rr, Rl);   // #437 a hardwood's own leaf fall
     if (!R) continue;
     const i0 = Math.round((t.x + H) / cellM), j0 = Math.round((t.z + H) / cellM), n = Math.ceil(R / cellM);
     for (let j = j0 - n; j <= j0 + n; j++) for (let k = i0 - n; k <= i0 + n; k++) {
@@ -894,9 +901,11 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       const d = Math.hypot(-H + k * cellM - t.x, -H + j * cellM - t.z);
       if (Rn) feat[v * 3] = Math.max(feat[v * 3], Math.min(1, 1.4 * (1 - d / Rn)));
       if (Rr) feat[v * 3 + 1] = Math.max(feat[v * 3 + 1], Math.min(1, 1.6 * (1 - d / Rr)));
+      if (Rl) litW[v] = Math.max(litW[v], Math.min(1, 1.5 * (1 - d / Rl)));
     }
   }
   geo.attributes.aFeat.needsUpdate = true;
+  geo.attributes.aLitter.needsUpdate = true;
   for (let i = 0, n = 0; i < 24000 && n < 6000; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
     if (onTrail(x, z, 1.6) || nearCliff(x, z, 1.5) || lakeSD(x, z) < 0 || mask.at(x, z)) continue;
@@ -1145,6 +1154,28 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     }
   }
   ORO.gapCount = gaps.length;
+  // #437 Tree bases: one to three moss cushions tucked in at each trunk's foot (more on its north, shaded side), and now
+  // and then a seedling or two of its own species, kept off the trail tread, the road and the rocks.
+  {
+    const br = mulberry32(437), bu = (a, b) => a + br() * (b - a);
+    let moss = 0, seedlings = 0;
+    for (const t of standing) {
+      if (!liveTree(t)) continue;
+      const R = (t.sp === 'oak' ? 0.38 : t.sp === 'maple' ? 0.32 : t.sp === 'beech' ? 0.3 : t.sp === 'whitePine' ? 0.36 : t.sp === 'hemlock' ? 0.33 : t.sp === 'cedar' ? 0.24 : 0.17) * (t.s ?? 1);
+      const off = (x, z) => oroTreadEdge(x, z).e < 0.4 || onRoad(x, z) || mask.at(x, z) || lakeSD(x, z) < 0.5;
+      for (let k = 0, n = 1 + Math.floor(br() * 3); k < n; k++) {
+        const a = br() < 0.6 ? bu(-2.4, -0.7) : bu(0, 6.28), d = R * bu(1.1, 2.2), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;   // -z is north
+        if (off(x, z)) continue;
+        kit.add(`mossCushion:${Math.floor(br() * 3)}`, x, heightAt(x, z) - 0.02, z, br() * 6.28, bu(0.8, 1.5)); moss++;
+      }
+      if (br() < 0.22) for (let k = 0, n = br() < 0.3 ? 2 : 1; k < n; k++) {
+        const a = bu(0, 6.28), d = bu(0.7, 1.9), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d, key = `sapling:${t.sp}`;
+        if (off(x, z) || !TREE_H[key]) continue;
+        kit.add(key, x, heightAt(x, z), z, br() * 6.28, bu(0.25, 0.5) / TREE_H[key]); seedlings++;
+      }
+    }
+    ORO.treeBases = { moss, seedlings };
+  }
   kit.build(scene);
   const flora = layFlora();
   const wildlife = layWildlife();
@@ -1169,6 +1200,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     for (const t of standing) { if (t.sp !== sp || !liveTree(t)) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; b = t; } }
     return b && climbTrunk(b);
   };
+  ORO.liveTrees = () => standing.filter(liveTree);   // #437 (gym) the trees standing now: the tree-base look spot
   function layWildlife() {
     const wr = mulberry32(404), homes = [];
     const liveLogs = logs.filter((l) => !(clearingAt(l.x, l.z, 4) > 0));

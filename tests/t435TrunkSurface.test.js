@@ -34,7 +34,7 @@ test('#435 every species: the climbing surface is on the bark, all round, foot t
       new THREE.Vector3(s * (0.88 + rand() * 0.24), s, s * (0.88 + rand() * 0.24)));
     const surf = trunkSurface(kit, key, m, TREE_H[key]);
     const top = Math.min(h * 0.6, 7, surf.climbTop);
-    assert.ok(surf.climbTop > 1.8 && surf.climbFoot < 0.6, `${key}: a clean bole of only ${surf.climbTop.toFixed(1)} m`);
+    assert.ok(surf.climbTop > 1.8 && surf.climbFoot < 1.2, `${key}: a clean bole of only ${surf.climbTop.toFixed(1)} m`);   // #437 the foot sits above the root flare (beech's is highest)
     let worst = -Infinity, n = 0, out = 0;
     for (let y = Math.max(0.15, surf.climbFoot); y <= top; y += 0.3) for (let k = 0; k < 16; k++) {
       const res = surf.at(y, (k / 16) * Math.PI * 2), g = floatGap(surf, key, m, y, res.p);

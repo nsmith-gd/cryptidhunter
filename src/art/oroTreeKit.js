@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng, pixelMaterial } from './pixelTex.js';
 import { SaguenayKit } from './saguenayKit.js';
 import { scaleUV, boxUV, jitterVerts, topFaces } from './forestKit.js';
-import { pathDirtTexture } from './oroTerrainTex.js';
+import { pathDirtTexture, terrainMossTexture } from './oroTerrainTex.js';
 import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard, oroLeafCard } from './oroTreeTex.js';
 import { roundGraniteGeometry, outcropShelfGeometry, mossTop, lichenPatches, capFaces } from './oroRockKit.js';   // #391
 import { graniteFaceMaterials, rockMossTexture } from './graniteFaceKit.js';
@@ -137,6 +137,33 @@ export function limb(a, b, r0, r1, sides = 6) {
   return g;
 }
 
+/** #437 Each species' root flare: n buttress roots (n, reach and width in trunk radii, rise in metres up the trunk).
+ *  Maples and oaks spread a few strong buttresses; beech an elephant-foot flare that climbs high; pine a low ring;
+ *  hemlock many thin roots running out over the surface; birch and aspen a small few. Cedar keeps its fluted foot. */
+export const ROOT_FLARE = {
+  maple: { n: 5, reach: 3.2, rise: 0.55, wid: 0.42 },
+  oak: { n: 6, reach: 3.4, rise: 0.7, wid: 0.46 },
+  beech: { n: 5, reach: 2.8, rise: 0.85, wid: 0.5 },
+  aspen: { n: 3, reach: 2.8, rise: 0.3, wid: 0.36 },
+  birch: { n: 3, reach: 2.6, rise: 0.3, wid: 0.36 },
+  whitePine: { n: 5, reach: 3.0, rise: 0.4, wid: 0.38 },
+  hemlock: { n: 7, reach: 3.8, rise: 0.3, wid: 0.32 },
+};
+/** #437 The roots for a trunk of radius R (its own seed, so the crowns' draws are untouched): each leaves the trunk
+ *  `rise` up, bends over at a knee just proud of the ground half way out, and dives in at the tip, 0.22 m under. */
+export function rootFlare(sp, R, seed) {
+  const F = ROOT_FLARE[sp]; if (!F) return [];
+  const r = rng(seed), out = [], a0 = r() * TAU;
+  for (let i = 0; i < F.n; i++) {
+    const az = a0 + (i / F.n) * TAU + (r() - 0.5) * 0.9, c = Math.cos(az), s = Math.sin(az);
+    const reach = R * F.reach * (0.75 + r() * 0.5), rise = F.rise * (0.7 + r() * 0.5), w = R * F.wid * (0.8 + r() * 0.4);
+    const kr = R + (reach - R) * 0.45;
+    const top = new THREE.Vector3(c * R * 0.55, rise, s * R * 0.55), knee = new THREE.Vector3(c * kr, w * 0.25, s * kr);
+    out.push(limb(top, knee, w, w * 0.62, 5), limb(knee, new THREE.Vector3(c * reach, -0.22, s * reach), w * 0.62, 0.02, 4));
+  }
+  return out;
+}
+
 /** A faceted leaf clump: a jittered icosahedron, squashed, UVs boxed at 1 tile per metre. */
 function clump(at, s, r, { detail = 1, squash = 0.78, stretch = [1, 1] } = {}) {
   const c = new THREE.IcosahedronGeometry(1, detail);
@@ -175,6 +202,7 @@ export class OroTreeKit extends SaguenayKit {
     m.graniteLit = pixelMaterial(graniteTexture(0), { flatShading: true });
     m.graniteLit.color.setRGB(1.5, 1.42, 1.28);
     m.lichen = graniteFaceMaterials().lichen;   // #391 lichen patches on the rounded rocks' shoulders (the cliffs' own)
+    m.mossCushion = pixelMaterial(terrainMossTexture(), { flatShading: true, roughness: 1, color: 0xe8ecd8 });   // #437 moss at the tree bases
     m.rootPale = pixelMaterial(oroBarkTexture(TEX.birch ?? Object.values(TEX)[0]), { flatShading: true, roughness: 0.95, color: 0xc8b090 });   // torn roots: paler than the soil they hold
     return m;
   }
@@ -214,6 +242,12 @@ export class OroTreeKit extends SaguenayKit {
     [[4.2, 1.5, 2.4], [4.4, 2.0, 2.6]].forEach((d, v) => this.define(`rockBank:${v}`, rockPiece(d, 3930 + v, { mat: v ? 'granite1' : 'granite0', pluck: [0.34, 0.2] }, 'mossCap0', 0.5)));
     [0.28, 0.38, 0.45].forEach((sz, v) => this.define(`edgeRock:${v}`, { granite0: [roundGraniteGeometry([sz * (1 + v * 0.15), sz * 0.7, sz / (1 + v * 0.15)], { seed: 3940 + v, detail: 1, chips: 1 })] }));
     [7, 9, 5.5].forEach((len, v) => this.define(`outcropShelf:${v}`, rockPiece(len, 3950 + v, { shelf: true, mat: v === 1 ? 'granite1' : 'granite0' }, 'mossCap0', 0.5)));
+    // #437 moss cushions for the tree bases: low lumpy domes, tucked between the roots (no shadow: too small to cast one)
+    [[0.32, 0.09, 0.26], [0.5, 0.12, 0.36], [0.22, 0.08, 0.2]].forEach(([sx, sy, sz], v) => {
+      const g = new THREE.IcosahedronGeometry(1, 0), cr = rng(43710 + v);
+      g.scale(sx, sy, sz); jitterVerts(g, 0.035, cr); g.translate(0, sy * 0.35, 0); boxUV(g, 1);
+      this.define(`mossCushion:${v}`, { mossCushion: [g] }, { cast: false });
+    });
     this.define('ledgeBoulder:0', rockPiece([3.2, 1.6, 2.4], 3960, { bump: 0.06, base: 0.3 }, 'mossCap0', 0.42));
   }
 
@@ -255,6 +289,7 @@ export class OroTreeKit extends SaguenayKit {
     const b0 = new THREE.Vector3(0, -0.3, 0), b1 = at(bole), b2 = at(leader);
     bark.push(limb(b0, b1, R, R * 0.82, sides), limb(b1, b2, R * 0.82, R * 0.3, sides - 1));
     if (!young) bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.6, 0), R * 1.5, R, sides));
+    if (!young && !seed) bark.push(...rootFlare(sp, R, 43700 + SPECIES.indexOf(sp) * 31 + v));   // #437 (not on a stool's stems)
     // The crown envelope: an ellipsoid over the leader, pushed to one side on a lopsided tree.
     const cy = (y0 + y1) / 2, ry = (y1 - y0) / 2 * H, RX = rx * H;
     const centre = at(cy).add(new THREE.Vector3(Math.cos(lopDir) * RX * lop, 0, Math.sin(lopDir) * RX * lop));
@@ -368,6 +403,7 @@ export class OroTreeKit extends SaguenayKit {
     bark.push(limb(new THREE.Vector3(0, -0.3, 0), mid, P.R, P.R * 0.7, young ? 6 : 8), limb(mid, trunkTop, P.R * 0.7, P.R * 0.12, young ? 6 : 7));
     if (!young) {
       bark.push(limb(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 0.7, 0), P.R * 1.5, P.R, 8));
+      bark.push(...rootFlare(sp, P.R, 43700 + SPECIES.indexOf(sp) * 31 + v));   // #437
       for (let i = 0; i < 5; i++) {
         const y = H * pick(0.2, P.base * 0.95), az = r() * TAU, len = pick(0.4, 1.1);
         const a = new THREE.Vector3(0, y, 0), b2 = a.clone().add(new THREE.Vector3(Math.cos(az) * len, -len * 0.25, Math.sin(az) * len));
