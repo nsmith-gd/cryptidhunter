@@ -34,7 +34,7 @@ test('inside its territory: a threat display of about 1.8 s (side-on, head down,
   assert.equal(r.h.enter('again'), false, 'only once');
 });
 
-const toCharge = (r) => { r.h.enter('x'); r.step(2); r.h.next = 0; r.step(0.1); assert.equal(r.h.phase, 'approach'); };
+const toCharge = (r) => { r.h.enter('x'); r.step(2); r.h.next = 0; r.step(0.1); assert.ok(['approach', 'setup'].includes(r.h.phase), r.h.phase); };
 
 test('every charge is set up first (stopped, head down, scraping), then a straight line', () => {
   const r = rig();
@@ -94,4 +94,12 @@ test('reaching the car ends it: it gives up and goes', () => {
   car = true; r.step(0.1);
   assert.equal(r.h.phase, 'gone'); assert.equal(r.h.active, false); assert.equal(r.c.state, 'flee');
   assert.ok(r.types().includes('gouger-gives-up'));
+});
+
+test('a tree that just happens to be on its line (not by you): it works round to a clear line instead of charging into it', () => {
+  const r = rig({ trunks: [{ x: 0, z: -9, r: 0.8 }], at: { x: 0, z: -14 } });
+  toCharge(r);
+  r.step(12, 1 / 30, () => {});
+  assert.equal(r.h.dazes, 0, r.types().join(','));
+  assert.ok(r.h.charges >= 1, 'it still charged, from a clear line');
 });

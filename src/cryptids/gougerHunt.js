@@ -16,7 +16,7 @@ export const GOUGER_HUNT = {
   firstCharge: [25, 40],      // s after the display until the first charge
   interval: [40, 90],         // s between charges after that
   shadow: { keep: 22, slide: 6, walk: 2.4, catchUp: 4.5, far: 32, replan: 1.5 },
-  approach: { within: 15, speed: 3.6, maxTime: 20 },   // it closes to `within` m with a clear line at you
+  approach: { within: 15, speed: 3.6, maxTime: 20, shield: 3.5 },   // it closes to `within` m with a clear line at you; a trunk within `shield` m of you is yours to hide behind
   setup: 1.1,                 // s it stops, faces you, drops its head and scrapes before the charge (your warning)
   charge: { speed: 9, overrun: 6, maxDist: 32, hitWithin: 1.3 },
   daze: 3.5,                  // s dazed after running into a trunk or a rock
@@ -103,12 +103,20 @@ export class GougerHunt {
         break;
       }
       case 'approach': {
-        const clear = c.agent.grid.lineClear?.(c.agent.x, c.agent.z, p.x, p.z) ?? true;
-        // in range: it sets up on a clear line at once; behind your trunk it doesn't wait long (and charges into it)
-        if ((d <= C.approach.within && (clear || this.t > 2.5)) || this.t > C.approach.maxTime || d < 6) { this.startSetup(); break; }
+        // A clear line at you, in range: it sets up. A trunk or a rock close in front of you (you've put it between you):
+        // it sets up anyway and charges into it. Anything else in the way: it works round to a clear line first.
+        const block = this.blockedAt(p), shielded = block != null && block < C.approach.shield;
+        if ((d <= C.approach.within && (block == null || shielded)) || this.t > C.approach.maxTime || d < 6) { this.startSetup(); break; }
         if ((this.replan -= dt) <= 0 || !c.agent.hasPath) {
           this.replan = 1;
-          const k = Math.max(2, d - C.approach.within + 2), s = c.agent.grid.sample?.(c.agent.x + dx / d * k, c.agent.z + dz / d * k, 4);
+          let goal = null;
+          if (block == null || d > C.approach.within) { const k = Math.max(2, d - C.approach.within + 2); goal = { x: c.agent.x + dx / d * k, z: c.agent.z + dz / d * k }; }
+          else for (let i = 0; i < 12 && !goal; i++) {   // round you to a spot with a clear line
+            const a = Math.atan2(-dz, -dx) + (i % 2 ? 1 : -1) * (0.35 + Math.floor(i / 2) * 0.3), r = C.approach.within - 2;
+            const q = { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r };
+            if (c.agent.grid.isWalkable(q.x, q.z) && (c.agent.grid.lineClear?.(q.x, q.z, p.x, p.z) ?? true)) goal = q;
+          }
+          const s = goal && c.agent.grid.sample?.(goal.x, goal.z, 4);
           if (s) c.agent.setDestination(s.x, s.z);
         }
         break;
@@ -162,6 +170,13 @@ export class GougerHunt {
     const want = { x: c.p.x + ux * S.keep - uz * S.slide * side, z: c.p.z + uz * S.keep + ux * S.slide * side };
     const s = c.agent.grid.sample?.(want.x, want.z, 5);
     if (s) c.agent.setDestination(s.x, s.z);
+  }
+
+  /** How far from you the first trunk or rock on its line at you is (m), or null for a clear line. */
+  blockedAt(p) {
+    const c = this.c, g = c.agent.grid, dx = p.x - c.agent.x, dz = p.z - c.agent.z, d = Math.hypot(dx, dz), n = Math.ceil(d / 0.25);
+    for (let i = 1; i < n; i++) { const k = i / n; if (!g.isWalkable(c.agent.x + dx * k, c.agent.z + dz * k)) return d * (1 - k); }
+    return null;
   }
 
   startSetup() {

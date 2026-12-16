@@ -69,14 +69,14 @@ await page.waitForFunction(() => ['dazed', 'recover'].includes(window.__game.hun
 await look(); await shot('3-dazed-after-trunk');
 log('trunk dodge:', (await st()).dazes === 1 ? 'PASS dazed' : 'FAIL');
 // 3. the next charge: sidestep as it comes
-await page.evaluate(() => { window.__game.huntGym.hunt.next = 0.5; });
+await waitPhase('shadow'); await page.evaluate(() => { window.__game.huntGym.hunt.next = 0.5; });
 await page.waitForFunction(() => window.__game.huntGym.hunt.phase === 'charge', null, { timeout: 300000, polling: 50 });
 await page.evaluate(() => { const g = window.__game, c = g.huntGym.hunt, p = g.player.position, s = 3; const x = p.x - c.dir.z * s, z = p.z + c.dir.x * s; p.set(x, g.map.heightAt(x, z), z); });
 await look();
 await page.waitForFunction(() => window.__game.huntGym.hunt.phase !== 'charge', null, { timeout: 120000, polling: 50 });
 await shot('4-sidestepped-it-thunders-past');
 // 4. the next: stand still and take it
-await page.evaluate(() => { window.__game.huntGym.hunt.next = 0.5; });
+await waitPhase('shadow'); await page.evaluate(() => { window.__game.huntGym.hunt.next = 0.5; });
 await page.waitForFunction(() => window.__game.huntGym.hunt.phase === 'charge', null, { timeout: 300000, polling: 50 });
 await look(); await shot('5-charging-at-you');
 await page.waitForFunction(() => window.__game.huntGym.hunt.phase !== 'charge', null, { timeout: 120000, polling: 50 });
