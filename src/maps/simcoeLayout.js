@@ -171,3 +171,77 @@ export function viewDistance(o, max = 150, opts = {}) {
   for (let d = 10; d <= max; d += 10) if (lineOfSight(from, { x: o.x, y: 0.6, z: o.z - d }, opts)) best = d;
   return best;
 }
+
+// ---- wayfinding (#450) -------------------------------------------------------------------------
+/** The paper map's place names (nav/fieldMap.js reads these too), so every post says what the map says. */
+export const PLACE_NAMES = Object.freeze({
+  trailhead: 'Parking',
+  ...Object.fromEntries(CAMPS.map((c) => [c.id, c.name])),
+  ...Object.fromEntries(OBSERVATION.map((o) => [o.id, o.name.replace(/^the /, 'The ')])),
+});
+
+/** Nearest point on any of `lines` to (x, z): { x, z, d }. */
+function nearestOn(x, z, lines) {
+  let best = { d: Infinity };
+  for (const pts of lines) for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], abx = b.x - a.x, abz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / (abx * abx + abz * abz || 1)));
+    const px = a.x + abx * t, pz = a.z + abz * t, d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { x: px, z: pz, d };
+  }
+  return best;
+}
+
+/**
+ * #450 A name post where the trail reaches each place: the three camps, the three lookouts and the parking. Each stands
+ * just off the trail on the place's side (1.2 m, or halfway when the place is right on the trail), its board facing the
+ * trail so you read it as you arrive. { id, name, x, z, rotY, trail: { x, z } }. No colliders.
+ */
+export function planPlacePosts() {
+  const trails = Object.values(TRAILS);
+  // the parking's post stands at the lot's edge between the two trails that leave it (the map board is 3 m west)
+  const places = [{ id: 'trailhead', x: PARKING.x - 2.8, z: PARKING.z - 6.4 }, ...CAMPS, ...OBSERVATION];
+  return places.map((p) => {
+    const t = nearestOn(p.x, p.z, trails), off = Math.min(1.2, t.d / 2);
+    const ux = t.d > 1e-6 ? (p.x - t.x) / t.d : 0, uz = t.d > 1e-6 ? (p.z - t.z) / t.d : 1;
+    const x = +(t.x + ux * off).toFixed(2), z = +(t.z + uz * off).toFixed(2);
+    return { id: p.id, name: PLACE_NAMES[p.id], x, z, rotY: Math.atan2(t.x - x, t.z - z), trail: { x: +t.x.toFixed(2), z: +t.z.toFixed(2) } };
+  });
+}
+
+/** #450 Where to pitch at each camp: a flat pad on the far side from the fire ring. { id, x, z, w, d, slope }. */
+export function planCampPads() {
+  return CAMPS.map((c) => {
+    const x = c.x - 2.2, z = c.z + (c.sheltered ? -1.2 : 0.8);   // Open Beach's pad sits on the land side, off the wet sand
+    const slope = Math.max(Math.abs(heightAt(x + 1.3, z) - heightAt(x - 1.3, z)), Math.abs(heightAt(x, z + 1.1) - heightAt(x, z - 1.1)));
+    return { id: c.id, x: +x.toFixed(2), z: +z.toFixed(2), w: 2.6, d: 2.2, slope: +slope.toFixed(3) };
+  });
+}
+
+/**
+ * #450 Low marker posts along the loops so both can be followed at night with the torch: every `every` m, alternating
+ * sides `side` m off the centre line. The shore loop's posts carry a pale band, the woods loop and spur a red one.
+ * Skips water, the camps, the lookouts and the parking lot. [{ x, z, loop: 'shore' | 'woods' }].
+ */
+export function planTrailMarkers({ every = 11, side = 1.15 } = {}) {
+  const out = [], keep = [...CAMPS, ...OBSERVATION, { x: PARKING.x, z: PARKING.z, pad: 9 }];
+  for (const [name, pts] of Object.entries(TRAILS)) {
+    const loop = name === 'shoreLoop' ? 'shore' : 'woods';
+    let carry = every / 2, k = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+      for (let s = carry; s < L; s += every) {
+        let sgn = k++ % 2 ? 1 : -1, x = a.x + ux * s - uz * side * sgn, z = a.z + uz * s + ux * side * sgn;
+        carry = s + every - L;
+        if (heightAt(x, z) < SIMCOE.waterY + 0.06) {   // the lake side of the beach path is wet sand: use the land side
+          sgn = -sgn; x = a.x + ux * s - uz * side * sgn; z = a.z + uz * s + ux * side * sgn;
+          if (heightAt(x, z) < SIMCOE.waterY + 0.06) continue;
+        }
+        if (keep.some((p) => Math.hypot(x - p.x, z - p.z) < (p.pad ?? 6))) continue;
+        out.push({ x: +x.toFixed(2), z: +z.toFixed(2), loop });
+      }
+      if (carry >= L) carry -= L;
+    }
+  }
+  return out;
+}
