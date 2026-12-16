@@ -2,6 +2,7 @@ import { gameAudio } from './audio/audioRegistry.js';   // #456 first: registers
 import { cullOroKits } from './render/instanceCull.js';   // #420
 import { tileOroStatics } from './render/tileMesh.js';   // #433
 import { GougerHit } from './hunt/gougerHit.js';   // #434
+import { SteadySelf } from './survival/steady.js';   // #461
 import { gougerPhotoGrade } from './cryptids/dangerLadder.js';   // #434
 import { warmShaders } from './render/warmShaders.js';   // #433
 import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
@@ -818,6 +819,20 @@ function updateHush(dt) {
   woodsSound.quiet = hush.level;   // the squirrels' chatter and the birds' calls as they flush
 }
 dread.audio = () => dreadAudio;   // checks: the breathing/heartbeat the player hears matches the label (#131)
+// #461 Self-care calms fear: crouched and still, eating (Z) or drinking (Q) brings fear (and the heartbeat) down over 3 s,
+// even after an attack; standing it only takes the edge off. Not with a creature in view or charging at you.
+const steady = new SteadySelf({ fear, dread, player, notify: (m) => setTimeout(() => survival.toast(m), 1200),   // after the 'Ate a ...' line
+  threat: () => {
+    for (const c of cryptids.cryptids) {
+      if (!c.mesh.visible) continue;
+      if (['charge', 'bluff', 'display', 'threat', 'aggress'].includes(c.state) && c.playerDistance < 40) return `${c.profile.name} is coming at you`;
+      if (c.playerDistance < 40 && c.perception?.clearLine?.(c.agent.x, c.agent.z, player.position)) return `${c.profile.name} is right there`;
+    }
+    return null;
+  } });
+{ const eat = survival.eat.bind(survival); survival.eat = (...a) => { const r = eat(...a); if (r) steady.start('eat'); return r; }; }
+{ const drink = survival.drink.bind(survival); survival.drink = (...a) => { const r = drink(...a); if (r?.ok) steady.start('drink'); return r; }; }
+{ const H = survival.hydration, cup = H.cupHands.bind(H); H.cupHands = (...a) => { const r = cup(...a); if (r?.ok) steady.start('drink'); return r; }; }
 
 // Level flow: spawn this hunt's Bigfoot. On maps with spawn zones (the forest) it picks where it
 // beds down and where its fresh trail starts, and walks that route so the clues are real.
@@ -1527,6 +1542,7 @@ function simulateOnce(dt, extra = false) {
   }
   updateScent(dt);
   fear.update(dt);
+  steady?.update(dt);   // #461 eating or drinking, crouched and still: you steady yourself
   dread.update(dt, { active: hunt.stage === 'search' || hunt.stage === 'extract' });
   if (!vr?.presenting) fear.applySway(dt);    // after the player sets the view (never in VR: no forced camera motion)
   photo.update(dt);
@@ -1716,7 +1732,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
