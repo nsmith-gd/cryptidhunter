@@ -18,6 +18,8 @@ export const WILD = {
   range: 90,                  // m: beyond this a creature is hidden and not updated
   scare: { squirrel: 6, chipmunk: 5, bird: 6, heron: 16, butterfly: 2.2 },   // m: flees inside this (twice it if you run)
   calm: { squirrel: 22, chipmunk: 14, bird: 16, heron: 0, butterfly: 0 },     // m: comes back once you're this far off
+  pin: false,                 // #435 (gym) climbers hold still where they are on the bark, to look at them close up
+  grip: 0.03,                 // #435 m: a climber's splayed feet sink this far into the bark, so its belly lies on it
 };
 const C = {
   rust: '#6a2a1a', rustTip: '#a07a48', cream: '#e0dcd0', dark: '#3a2814', night: '#0c0b1e', umber: '#3a2a1a', fur: '#6a4a28',
@@ -163,7 +165,23 @@ class Critter {
   awayFrom(player) { return Math.atan2(this.pos.x - player.position.x, this.pos.z - player.position.z); }
 }
 
-class Squirrel extends Critter {   // home: { x, z, trunk: { x, z, r, h } }
+// #435 a climbing squirrel on its tree's bark: home.trunk.surf (trunkSurface.js) gives the real surface at any height
+// and side, with the taper, flare and lean of that species; without one (a bare { x, z, r, h }) a straight cylinder.
+const _res = { p: new THREE.Vector3(), n: new THREE.Vector3(), up: new THREE.Vector3() }, _f = new THREE.Vector3();
+export function barkAt(tr, h, ang, out = _res) {
+  if (tr.surf) return tr.surf.at(h, ang, out);
+  out.n.set(Math.sin(ang), 0, Math.cos(ang)); out.up.set(0, 1, 0);
+  out.p.set(tr.x + out.n.x * tr.r, (tr.y ?? 0) + h, tr.z + out.n.z * tr.r);
+  return out;
+}
+/** Lay a climber on the bark: feet into it by WILD.grip, belly along it, head up the trunk (dir 1) or down it (-1). */
+export function placeOnBark(o, b, dir) {
+  _f.copy(b.up).multiplyScalar(dir).addScaledVector(b.n, -_f.dot(b.n)).normalize();   // along the bark, square to its normal
+  o.position.copy(b.p).addScaledVector(b.n, -WILD.grip);
+  orient(o, _f, b.n);
+}
+
+class Squirrel extends Critter {   // home: { x, z, trunk: { x, z, r, h, surf? } }
   update(dt, player) {
     const c = this.ctx, tr = this.home.trunk, tail = this.o.getObjectByName('tail');
     this.t += dt;
@@ -180,26 +198,36 @@ class Squirrel extends Critter {   // home: { x, z, trunk: { x, z, r, h } }
       if (tail) tail.rotation.x = Math.sin(this.t * 7) * (this.state === 'idle' ? 0.15 : 0.35);
       return;
     }
-    if (this.state === 'run') {   // to the foot of the trunk, then straight up it in a spiral
-      const a = Math.atan2(this.pos.x - tr.x, this.pos.z - tr.z), tx = tr.x + Math.sin(a) * (tr.r + 0.06), tz = tr.z + Math.cos(a) * (tr.r + 0.06);
+    const foot = tr.surf?.climbFoot ?? 0.1;
+    if (this.state === 'run') {   // to the foot of the trunk, then a leap onto the bark and up it in a spiral
+      const a = Math.atan2(this.pos.x - tr.x, this.pos.z - tr.z), b = barkAt(tr, 0.1, a), tx = b.p.x + b.n.x * 0.12, tz = b.p.z + b.n.z * 0.12;
       const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz), v = 5 * dt;
       this.yaw = Math.atan2(dx, dz);
       if (d > v) { this.pos.x += dx / d * v; this.pos.z += dz / d * v; this.pos.y = c.heightAt(this.pos.x, this.pos.z) + Math.abs(Math.sin(this.t * 16)) * 0.05; this.o.position.copy(this.pos); this.o.rotation.set(0, this.yaw, 0); }
-      else { this.state = 'climb'; this.t = 0; this.ang = a; this.h = 0.1; this.top = Math.min(tr.h * 0.6, 4.5 + this.rand() * 2.5); }
+      else { this.state = 'climb'; this.t = 0; this.ang = a; this.h = foot; this.top = Math.min(tr.h * 0.6, 4.5 + this.rand() * 2.5, tr.surf?.climbTop ?? Infinity); }
       if (tail) tail.rotation.x = 0.5;
       return;
     }
     if (this.state === 'climb' || this.state === 'perch' || this.state === 'down') {
-      if (this.state === 'climb') { this.h += dt * 2.6; this.ang += dt * 0.9; if (this.h >= this.top) { this.state = 'perch'; this.t = 0; } }
-      else if (this.state === 'perch') { if (this.far(player, WILD.calm.squirrel) && this.t > 12) { this.state = 'down'; this.t = 0; } }
-      else { this.h -= dt * 1.6; if (this.h <= 0.1) { this.state = 'idle'; this.t = 0; this.pos.x = tr.x + Math.sin(this.ang) * (tr.r + 0.9); this.pos.z = tr.z + Math.cos(this.ang) * (tr.r + 0.9); this.pos.y = c.heightAt(this.pos.x, this.pos.z); return; } }
-      const n = _y.set(Math.sin(this.ang), 0, Math.cos(this.ang)).clone(), ground = c.heightAt(tr.x, tr.z);
-      this.pos.set(tr.x + n.x * (tr.r + 0.05), ground + this.h, tr.z + n.z * (tr.r + 0.05));
-      this.o.position.copy(this.pos);
-      // belly to the bark; head up on the way up and when perched, head down coming down (as they do)
-      orient(this.o, new THREE.Vector3(0, this.state === 'down' ? -1 : 1, 0), n);
+      if (!WILD.pin) {   // #435 pinned (gym): held where it is
+        if (this.state === 'climb') { this.h += dt * 2.6; this.ang += dt * 0.9; if (this.h >= this.top) { this.state = 'perch'; this.t = 0; } }
+        else if (this.state === 'perch') { if (this.far(player, WILD.calm.squirrel) && this.t > 12) { this.state = 'down'; this.t = 0; } }
+        else { this.h -= dt * 1.6; if (this.h <= foot) { this.state = 'idle'; this.t = 0; const b = barkAt(tr, 0.1, this.ang); this.pos.set(b.p.x + b.n.x * 0.9, 0, b.p.z + b.n.z * 0.9); this.pos.y = c.heightAt(this.pos.x, this.pos.z); return; } }
+      }
+      // #435 belly to the bark of this very tree (its taper, flare and lean); head up on the way up and when perched,
+      // head down coming down (as they do)
+      const b = barkAt(tr, this.h, this.ang);
+      placeOnBark(this.o, b, this.state === 'down' ? -1 : 1);
+      this.pos.copy(this.o.position);
       if (tail) tail.rotation.x = this.state === 'perch' ? 0.2 + Math.sin(this.t * 3) * 0.1 : 0.6;
     }
+  }
+  /** #435 (gym) put it on its trunk at height h on the side facing (x, z), perched. */
+  perchAt(h, x, z) {
+    const tr = this.home.trunk;
+    this.state = 'perch'; this.t = 0; this.h = Math.max(tr.surf?.climbFoot ?? 0.1, Math.min(h, tr.surf?.climbTop ?? h)); this.ang = Math.atan2(x - tr.x, z - tr.z);
+    this.o.visible = true;
+    this.update(0, { position: new THREE.Vector3(x, 0, z), sprinting: false });
   }
 }
 

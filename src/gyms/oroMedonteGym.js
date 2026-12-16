@@ -27,7 +27,8 @@ import { EXHAUST } from '../survival/exhaustion.js';   // #396
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
-import { ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { WILD } from '../art/oroWildlife.js';   // #435
 import { roughStoneGeometry } from '../maps/roughStone.js';
 import { graniteTexture } from '../art/saguenayTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
@@ -175,6 +176,7 @@ function mantleSpot(x, z) {
   return null;
 }
 function teleport(id) {
+  if (SPOTS[id]?.go) { SPOTS[id].go(); return; }   // #435 a spot that places itself (Squirrel on trunk)
   if (SPOTS[id]?.find) { const m = mantleSpot(SPOTS[id].x, SPOTS[id].z); if (m) Object.assign(SPOTS[id], m, { find: false, onTop: false, exact: true }); }
   const s0 = SPOTS[id], s = s0.onTop || s0.exact ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
   const top = s0.onTop ? map.colliders.reduce((y, b) => (s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), -Infinity) : -Infinity;
@@ -330,6 +332,52 @@ if (map.gaps?.cells?.length) {
   const r = Math.max(4, c.d - 4);
   SPOTS.bigGap = { name: 'Widest canopy gap', x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r, look: [c.x - Math.cos(a) * r, c.z - Math.sin(a) * r], pitch: -0.12 };
 }
+// #435 `Squirrel on trunk`: a squirrel perched at eye height on the trunk of the nearest maple, white pine or birch to
+// the car (each press goes on to the next species; ?look=squirrel&sp=maple|whitePine|birch picks one), you standing
+// 1.3 m off it, the climbers pinned so you can walk right up and round it.
+const CLIMB_SP = ['maple', 'whitePine', 'birch'];
+let climbI = 0;
+function setPin(on) {
+  WILD.pin = on;
+  const b = document.getElementById('og-pin');
+  if (b) { b.classList.toggle('on', on); b.textContent = `Wildlife: pin climbers: ${on ? 'on' : 'off'}`; }
+}
+function squirrelOnTrunk(sp, opts) {
+  const q = new URLSearchParams(location.search), viaLook = q.get('look') === 'squirrel' && !sp;
+  const want = sp ?? q.get('sp') ?? (viaLook ? 'maple' : CLIMB_SP[climbI++ % CLIMB_SP.length]);
+  const o = opts ?? (viaLook ? { old: q.has('oldclimb'), orbit: q.get('orbit'), d: q.get('d') } : {});
+  const sq = (map.wildlife?.critters ?? []).find((c) => c.kind === 'squirrel');
+  const tr = sq && ORO.climbTrunk?.(want, map.exit.x, map.exit.z);
+  if (!tr) return false;
+  // stand on the open side: the bearing whose spot 1.3 m off the bark has no rock, trunk or wall and the flattest ground
+  const b0 = tr.surf.at(1.5, 0), H0 = H(tr.x, tr.z);
+  let best = null, bs = Infinity;
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, b = tr.surf.at(1.5, a), x = b.p.x + b.n.x * 1.3, z = b.p.z + b.n.z * 1.3;
+    const hit = map.colliders.some((c) => !c.step && c.max.y > H(x, z) + 0.4 && x > c.min.x - 0.35 && x < c.max.x + 0.35 && z > c.min.z - 0.35 && z < c.max.z + 0.35);
+    const score = (hit ? 100 : 0) + Math.abs(H(x, z) - H0) * 3 + Math.hypot(x - map.exit.x, z - map.exit.z) * 0.01;
+    if (score < bs) { bs = score; best = { x, z, a }; }
+  }
+  sq.off = false;
+  // &oldclimb (for the before stills): the old guess, a plain cylinder of 0.18 m + 1.2 cm per metre of height, 5 cm out
+  const trunk = o.old ? { x: tr.x, z: tr.z, y: tr.y, r: 0.18 + tr.h * 0.012 + 0.05 + WILD.grip, h: tr.h } : tr;
+  sq.home = { ...sq.home, x: best.x, z: best.z, trunk };
+  setPin(true);
+  sq.perchAt(1.5, best.x, best.z);
+  // &orbit=deg &d=m (stills): stand round the trunk from it, d metres off the bark, still looking at it
+  let st = best;
+  if (o.orbit != null || o.d != null) {
+    const b = tr.surf.at(1.5, best.a + (Number(o.orbit) || 0) * Math.PI / 180), d = Number(o.d) || 1.3;
+    st = { x: b.p.x + b.n.x * d, z: b.p.z + b.n.z * d };
+  }
+  player.position.set(st.x, H(st.x, st.z), st.z); player.velocity.set(0, 0, 0);
+  player.yaw = face(st.x, st.z, sq.o.position.x, sq.o.position.z);
+  player.pitch = Math.atan2(sq.o.position.y - (H(st.x, st.z) + 1.65), Math.hypot(sq.o.position.x - st.x, sq.o.position.z - st.z));
+  G.gym435 = { go: squirrelOnTrunk, sp: want, trunk: { x: tr.x, z: tr.z, key: tr.surf.key }, squirrel: sq, h: sq.h, b0 };
+  return true;
+}
+G.gym435 = { go: squirrelOnTrunk };
+SPOTS.squirrel = { name: 'Squirrel on trunk', x: map.exit.x, z: map.exit.z, look: [map.exit.x + 1, map.exit.z], go: () => squirrelOnTrunk() };
 export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
@@ -337,6 +385,7 @@ export const LOOK_SPOTS = {
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
+  squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
 const LOOK_TIME = { day: 15 * 60 + 30, dusk: 18 * 60 + 15 };   // dusk: the sunset light
@@ -606,6 +655,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
+<h3>WILDLIFE (#435)</h3><button data-tp="squirrel">Squirrel on trunk</button><button id="og-pin">Wildlife: pin climbers: off</button><span class="hint"> each press: maple, pine, birch</span>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button>
@@ -656,6 +706,7 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tp) teleport(b.dataset.tp);
   if (b.dataset.drop) dropTest(Number(b.dataset.drop));
+  if (b.id === 'og-pin') setPin(!WILD.pin);   // #435
   if (b.id === 'og-hop') rockHop();
   if (b.id === 'og-cull' && G.kitCull) { const on = !b.classList.contains('on'); G.kitCull.setEnabled(on); b.classList.toggle('on', on); b.textContent = `Draw near only: ${on ? 'on' : 'off'}`; }   // #420
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); lapse.on = false; markClock(); }
