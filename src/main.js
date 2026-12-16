@@ -1391,7 +1391,7 @@ function simulateOnce(dt, extra = false) {
   terrainInjury?.update(dt);
   setFooting?.(terrainInjury.footingLevel, terrainInjury.footing);   // #430
   // Daylight follows the trip clock (sim time), not the frame rate (#129).
-  if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes));   // #415 the evening graded on the clock
+  if (daylight?.keys && map.eveningU) daylight.updateU(map.eveningU(hunt.clockMinutes), map.sunPath?.(hunt.clockMinutes));   // #415 the evening graded on the clock
   else if (daylight && hunt.clockCfg.sunsetMin != null) { const l = lightAt(hunt.clockMinutes, hunt.clockCfg, daylight.after); daylight.update(l.progress, l.past + Math.max(0, hunt.elapsed - hunt.clockCfg.seconds)); }   // #421
   else daylight?.update(hunt.elapsed / (map.clock?.seconds ?? 1), Math.max(0, hunt.elapsed - (map.clock?.seconds ?? 0)));
   if (torchBeam) {   // #415 the beam shows from about 7:30 PM, fully once it's dark
