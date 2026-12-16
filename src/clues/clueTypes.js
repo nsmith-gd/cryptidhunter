@@ -34,6 +34,10 @@ const unitDisc = new THREE.CircleGeometry(0.5, 10);
 const strand = new THREE.BoxGeometry(0.012, 0.012, 1);
 const slash = new THREE.BoxGeometry(0.035, 1, 0.02);
 
+/** #468 Clues stand out without glowing: pale under-fur in a tuft, dark turned soil round a fresh print, and a slight sheen
+ *  (roughness under 1) on hair and prints so a torch beam passing over them catches a glint. */
+export const CLUE_SHEEN = { hair: 0.45, print: 0.6, underFur: 0xe0d2b4, soil: 0x24180f };
+
 function mat(color, extra = {}) {
   return new THREE.MeshStandardMaterial({
     color, roughness: 1, transparent: true, depthWrite: false,
@@ -116,11 +120,12 @@ export function buildPrintPair(data) {
   const add = (geo, role) => { parts.push(geo); for (let i = 0; i < geo.attributes.position.count; i++) roles.push(role); };
   for (const side of [-1, 1]) {
     const len = side === Math.sign(data.up || 1) ? L * (data.uneven ?? 1) : L, x = side * W * 0.95, zf = side * W * 0.25;   // a half step apart
-    add(oval(W * 0.6 * rimScale, len * 0.56 * rimScale, x, zf, 0.03, dent), 0);   // the hollow, lifted clear of the flat-shaded ground's facets
+    add(oval(W * 0.6 * rimScale, len * 0.56 * rimScale, x, zf, 0.03, dent), 0);
+    if (!data.old) add(oval(W * 0.85 * rimScale, len * 0.74 * rimScale, x, zf, 0.026, CLUE_SHEEN.soil), 2);   // #468 freshly turned soil round a fresh print: darker (just under the hollow)   // the hollow, lifted clear of the flat-shaded ground's facets
     for (const t of [-1, 1]) add(oval(W * 0.2, len * 0.42, x + t * W * 0.13, zf - len * 0.04, 0.04, sole), 1);   // the two halves of the hoof
     add(oval(W * 0.14, W * 0.1, x, zf + len * 0.38, 0.04, sole), 1);   // dew-claw dimple behind
   }
-  const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true, roughness: CLUE_SHEEN.print }));   // #468 damp: a faint glint in the torch
   mesh.material.userData.baseOpacity = data.lead ? 1 : printColours(data.visibility, data.old).opacity;   // blends into the ground (ClueSystem fades on top)
   mesh.material.opacity = mesh.material.userData.baseOpacity;
   mesh.name = 'print-pair';
@@ -136,7 +141,8 @@ export function tintPrintPair(group, visibility) {
   const mesh = group.getObjectByName?.('print-pair');
   if (!mesh || mesh.userData.lead) return false;
   const { dent, sole, opacity } = printColours(visibility, mesh.userData.old), col = mesh.geometry.attributes.color, roles = mesh.userData.roles;
-  for (let i = 0; i < col.count; i++) { const c = roles[i] ? sole : dent; col.setXYZ(i, c.r, c.g, c.b); }
+  const soil = new THREE.Color(CLUE_SHEEN.soil);
+  for (let i = 0; i < col.count; i++) { const c = roles[i] === 2 ? soil : roles[i] ? sole : dent; col.setXYZ(i, c.r, c.g, c.b); }
   col.needsUpdate = true;
   mesh.material.userData.baseOpacity = opacity; mesh.material.opacity = opacity;
   return true;
@@ -192,7 +198,11 @@ export function buildGrazed(data, rand = stream('clueArt')) {
 export function buildHair(data, rand = stream('clueArt')) {
   const g = new THREE.Group();
   // a lead tuft is a bigger, warmer rust that reads against the green bush (director, #459 follow-up)
-  const m = mat(data.lead ? 0x9a5a2c : data.color ?? 0x5a3a22, { emissive: data.lead ? 0x2a1206 : 0x120a05 });
+  // #468 easier to see without glowing: a pale under-fur in among the darker guard hairs (contrast against the litter),
+  // and a little sheen (lower roughness) so the strands glint as a torch beam passes over them
+  const base = data.lead ? 0x9a5a2c : data.color ?? 0x5a3a22;
+  const m = mat(base, { emissive: data.lead ? 0x2a1206 : 0x120a05, roughness: CLUE_SHEEN.hair });
+  const pale = mat(new THREE.Color(base).lerp(new THREE.Color(CLUE_SHEEN.underFur), 0.6), { roughness: CLUE_SHEEN.hair });
   const tuft = new THREE.Group(); tuft.scale.setScalar((data.size ?? 1) * (data.lead ? 1.5 : 1)); g.add(tuft);
   if (data.lead && data.bush) {   // where it pushed out of the bush onto the trail
     const t = trampledPatch(rand, -0.55); if (data.toTrail) t.position.set(data.toTrail.x * 0.8, 0, data.toTrail.z * 0.8); g.add(t);
@@ -208,8 +218,8 @@ export function buildHair(data, rand = stream('clueArt')) {
       const b = new THREE.Mesh(lump, leaf); b.scale.setScalar(s * 2); b.position.set(x, y, z); b.userData.noFade = true; g.add(b);
     }
   }
-  for (let i = 0; i < 9; i++) {
-    const s = new THREE.Mesh(strand, m);
+  for (let i = 0; i < 12; i++) {
+    const s = new THREE.Mesh(strand, i % 3 === 0 ? pale : m);
     s.scale.z = 0.1 + rand() * 0.12;
     s.rotation.y = rand() * Math.PI;
     s.rotation.x = (rand() - 0.5) * 0.4;

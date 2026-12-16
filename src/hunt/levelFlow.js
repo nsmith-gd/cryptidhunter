@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { stream } from '../core/rng.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
-import { planLeadRoute, planPathLeadRoute, layLead, LEADS } from '../clues/leadSigns.js';
+import { planLeadRoute, planPathLeadRoute, planAreaRoute, areaIndexFor, layLead, LEADS } from '../clues/leadSigns.js';
+import { getSeed } from '../core/rng.js';
 import { TRACKER } from '../clues/trailHint.js';
 
 // Level flow (L1): at the start of a hunt, pick where the cryptid beds down and where its fresh
@@ -136,7 +137,8 @@ export class LevelFlow {
   /** #343 The lead route; #352 along the game paths where the map has them. */
   planLeads(grid, zones) {
     const sample = (x, z, r) => grid?.sample?.(x, z, r) ?? { x, z }, gp = this.map.leadSigns.gamePaths;
-    const ls = this.map.leadSigns, cfg = ls.tail ? { ...LEADS, tail: ls.tail, vary: ls.vary } : LEADS;   // #398 bed a short tail past the car-side lead; #459 a per-trip route
+    const ls = this.map.leadSigns, cfg = ls.tail ? { ...LEADS, tail: ls.tail, vary: ls.vary, areaIndex: ls.areas?.length ? areaIndexFor(getSeed(), ls.areas.length) : undefined } : LEADS;   // #398 bed a short tail past the car-side lead; #459 a per-trip route
+    if (ls.areas?.length) return planAreaRoute(ls.trails ?? [ls.trail], ls.areas, this.rand, sample, cfg);   // #468 a seeded start area, the signs on the trail nearest it
     return gp ? planPathLeadRoute(this.map.leadSigns.trail, gp, zones, this.rand, sample, cfg) : planLeadRoute(this.map.leadSigns.trail, this.rand, sample);
   }
 

@@ -8,7 +8,7 @@
 //   - Ordinary deer prints read as a straight line: the cone runs straight on, ignoring the slope.
 // The last 2 readings stay up; both clear when the trail is lost (no sign examined for 90 s, or you're 40 m away).
 import * as THREE from 'three';
-import { compassName, ageRead, storyAge, gaitRead } from './trailHint.js';
+import { compassName, ageRead, storyAge, gaitRead, freshLook } from './trailHint.js';
 import { DEER_READ } from '../wildlife/woodsLife.js';   // #410
 import { WEDGE, wedgeFor, buildWedgeMesh } from './signWedge.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
@@ -250,7 +250,8 @@ export class TrackReader {
   readWedge(clue, cur, r) {
     const ahead = this.aheadOf(clue), age = clue.age ?? 0;
     this.last = cur; this.since = 0;
-    const w = ahead ? wedgeFor({ id: clue.id, at: cur, ahead, age, earlier: this.wedges, now: this.clock, target: this.targetOf?.(clue) ?? null }) : null;
+    const target = this.targetOf?.(clue) ?? null;
+    const w = ahead || target ? wedgeFor({ id: clue.id, at: cur, ahead: ahead ?? target, age, earlier: this.wedges, now: this.clock, target, fresh: freshLook(storyAge(clue)) }) : null;   // #468 still points at it once the walked line has gone
     // #398 A tracker's read: how long ago it really left this (story age), which way the pair says it walks, its gait.
     const when = ageRead(storyAge(clue));
     let what = clue.type === 'baitTaken' ? 'your bait spot, torn up: crumbs scattered, the litter scraped' : noun(cur).toLowerCase();
@@ -268,6 +269,15 @@ export class TrackReader {
     while (this.readings.length > WEDGE.keep) this.drop(this.readings[0]);
     this.readings.forEach((x, i) => { x.mesh.material.opacity = i === this.readings.length - 1 ? 1 : 0.5; });
     return r;
+  }
+
+  /** #468 Reading a sign again: its wedge and words afresh, pointing at where the creature is now. */
+  reread(clue) {
+    const cur = { id: clue.id, type: clue.type, x: clue.x, z: clue.z, data: clue.data, rotationY: clue.rotationY ?? clue.object?.rotation.y ?? 0 };
+    if (!this.aheadOf || ORDINARY.has(cur.type)) return null;
+    const r = readTrack(cur, this.last, this.heightAt, this.cfg);
+    if (r.hint == null) return null;
+    return this.readWedge(clue, cur, r).hint;
   }
 
   /** The earlier wedges, for agreement (wedgeFor reads at, trueHeading, age, readAt). */
