@@ -27,7 +27,7 @@ import { EXHAUST } from '../survival/exhaustion.js';   // #396
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
-import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS, oroTreadEdge } from '../maps/oroMedonte.js';
 import { WILD } from '../art/oroWildlife.js';   // #435
 import { roughStoneGeometry } from '../maps/roughStone.js';
 import { graniteTexture } from '../art/saguenayTex.js';
@@ -301,6 +301,34 @@ if (map.road?.gate) {
   SPOTS.road = { name: 'Road behind the car', x: map.exit.x + 0.3, z: map.exit.z + 8.6, look: [g.x, g.z], pitch: -0.05, exact: true };
   SPOTS.roadGate = { name: 'Road gate (walking out)', x: g.x - g.dx * 5, z: g.z - g.dz * 5, look: [g.x + g.dx * 10, g.z + g.dz * 10], pitch: -0.08, exact: true };
 }
+// #437 `treebase`: a white pine and a sugar maple standing 3-6 m apart, 3-14 m off a trail, seen side by side from
+// 4.2 m out, looking down at the two bases (the root flares, the needle duff, the leaf litter): the pair nearest the car
+// with the camera clear of other trunks and nothing standing in the way of either base.
+const treeBaseSpot = () => {
+  if (!ORO.liveTrees) return null;
+  const T = ORO.liveTrees(), car = map.exit, cands = [];
+  for (const p of T) if (p.sp === 'whitePine') for (const m of T) {
+    if (m.sp !== 'maple') continue;
+    const d = Math.hypot(p.x - m.x, p.z - m.z), cx = (p.x + m.x) / 2, cz = (p.z + m.z) / 2, e = oroTreadEdge(cx, cz).e;
+    if (d >= 3 && d <= 6 && e > 3 && e < 14) cands.push({ p, m, cx, cz, d, far: Math.hypot(cx - car.x, cz - car.z) });
+  }
+  cands.sort((a, b) => a.far - b.far);
+  const near = (x, z, r, skip) => T.some((t) => !skip.includes(t) && Math.hypot(t.x - x, t.z - z) < r);
+  const blocks = (x0, z0, x1, z1, skip) => T.some((t) => {   // a trunk within 1.3 m of the sight line
+    if (skip.includes(t)) return false;
+    const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / L2));
+    return Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < 1.3;
+  });
+  for (const c of cands) for (const side of [1, -1]) {
+    const nx = -(c.m.z - c.p.z) / c.d * side, nz = (c.m.x - c.p.x) / c.d * side, x = c.cx + nx * 4.2, z = c.cz + nz * 4.2, skip = [c.p, c.m];
+    if (near(x, z, 2.5, skip) || blocks(x, z, c.p.x, c.p.z, skip) || blocks(x, z, c.m.x, c.m.z, skip) || oroTreadEdge(x, z).e < -0.5) continue;
+    return { name: 'Tree bases: pine and maple', x, z, look: [c.cx, c.cz], pitch: -0.42, exact: true, pair: c };
+  }
+  return null;
+};
+{ const tb = treeBaseSpot(); if (tb) SPOTS.treeBase = tb; }
+// #437 `trailedge`: the woods trail spot, looking down at the tread and its edges in front of your feet
+if (SPOTS.trailWoods) SPOTS.trailEdge = { ...SPOTS.trailWoods, name: 'Trail edge (looking down)', pitch: -0.62 };
 // #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
 // ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
 if (map.tower) {
@@ -389,6 +417,7 @@ export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
+  treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' }, trailedge: { id: 'trailEdge', name: 'Trail edge, looking down (#437)' },
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, road: { id: 'road', name: 'Road behind the car (#436)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
