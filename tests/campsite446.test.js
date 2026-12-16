@@ -118,33 +118,6 @@ test('sat on the log in the dark, fear still eases (the dark stops getting to yo
   assert.ok(fear.value > f0, 'something close still frightens');
 });
 
-test('the shadow warm-up compiles each caster kind with the depth material the shadow pass will use', async () => {
-  const { warmShadowDepth } = await import('../src/render/warmShaders.js');
-  const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x000000, 0.01);
-  scene.add(new THREE.DirectionalLight());
-  const tex = new THREE.Texture();
-  const moss = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }), granite = new THREE.MeshStandardMaterial({ map: tex });
-  const geo = new THREE.BoxGeometry();
-  const twin = new THREE.InstancedMesh(geo, moss, 4); twin.castShadow = true; twin.count = 0; twin.visible = false;   // a hidden near twin
-  const twin2 = new THREE.InstancedMesh(geo, moss, 4); twin2.castShadow = true;   // the same kind: compiled once
-  const rock = new THREE.Mesh(geo, granite); rock.castShadow = true;
-  const prop = new THREE.Mesh(geo, granite);   // casts no shadow: not compiled
-  scene.add(twin, twin2, rock, prop);
-  let call = null;
-  const renderer = { shadowMap: { enabled: true }, getRenderTarget: () => null, setRenderTarget() {},
-    compile(target, camera, lights) { call = { target, lights, fog: lights.fog }; } };
-  const n = warmShadowDepth(scene, renderer, new THREE.PerspectiveCamera());
-  assert.equal(n, 2);
-  assert.equal(call.lights, scene, 'with the scene\'s lights');
-  assert.equal(call.fog, null, 'no fog, as in the shadow pass');
-  assert.ok(scene.fog, 'fog put back');
-  const [a, b] = call.target.children;
-  assert.ok(a.isInstancedMesh && a.material.isMeshDepthMaterial);
-  assert.equal(a.material.alphaTest, 0.5); assert.equal(a.material.map, tex); assert.equal(a.material.side, THREE.BackSide);
-  assert.equal(a.material.depthPacking, THREE.RGBADepthPacking);
-  assert.ok(!b.isInstancedMesh && b.material.map === tex && b.material.alphaTest === 0);
-});
-
 test('the yard light strikes at dusk without leaving or joining the scene (no light-count change, no recompile)', async () => {
   const { addYardLight } = await import('../src/maps/oroYardLight.js');
   const scene = new THREE.Scene();

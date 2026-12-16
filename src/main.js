@@ -736,6 +736,18 @@ addEventListener('pointerdown', () => {      // browsers only start sound after 
 // #432 #443 The woods go quiet around the Gouger: awake (not lying up by day) and unseen, the crickets, birds and
 // squirrels fade from HUSH.near m (40) to silent by HUSH.full m (20); while it stalks you, silent out to about 45 m. Quiet in about HUSH.cut s, back in about
 // HUSH.back s once it moves off or you see it. Real events only: its true distance. hush.level is the fade (0..1).
+// #444 The time for a map pin: the trip clock where there is one, else the time out.
+const tripTime = () => hunt.clockMinutes != null ? clockText(hunt.clockMinutes) : `${Math.floor(hunt.elapsed / 60)} min in`;
+// #444 The first time the Gouger comes into view (in the middle of your view, a clear line, within 60 m), a pencil pin
+// goes on the map where it stood, with the time.
+const seenPin = { at: null };
+function updateSeenPin() {
+  if (seenPin.at) return;
+  const g = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
+  if (!g?.perception?.observed) return;
+  seenPin.at = { x: g.agent.x, z: g.agent.z, t: hunt.elapsed };
+  fieldMap.pin({ kind: 'seen', x: g.agent.x, z: g.agent.z, label: `SEEN ${tripTime()}` });
+}
 const hush = { on: false, level: 0, target: 0, since: 0, log: [] };
 function updateHush(dt) {
   const g = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
@@ -866,7 +878,7 @@ if (ladders) fieldMap.knownAt = () => { const l = ladders.onDeck(); return l ? {
     // warning display is the top pose. The grade and the reasons go on the record (the album shows them).
     if (go && shot.evidence?.quality) {
       const q = shot.evidence.quality, g = gougerPhotoGrade({ distance: shot.distance, sprinting: !!gougerHit?.shaky, exhausted: !!(exhaustion?.spent || player.exhausted), stage: go.ladder?.stage ?? 0 });
-      q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;
+      q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;      fieldMap.pin({ kind: 'photo', x: player.position.x, z: player.position.z, label: `PHOTO ${tripTime()}` });   // #444 where you took it
     }
     if (go?.slopeHere) { const s = go.slopeHere(), speed = go.agent.currentSpeed ?? 0; if (s.slope > 0.15 && speed > 0.3) evidence.addGait(go, { slope: s.slope, speed }); }
     return shot;
@@ -1253,6 +1265,7 @@ function setInGame(on) {
   overlay.classList.toggle('hidden', on);
   if (!on) refreshMoney();
   if (on) { hunt.start(); if (picker) picker.el.style.display = 'none'; }   // the night clock starts with the first click into the game
+  if (on) rewarmShaders();   // #440
   syncPauseScreen();
 }
 document.addEventListener('pointerlockchange', () => {
@@ -1537,6 +1550,7 @@ function present(dt) {
   journalUI.update(dt);
   dread.render();
   updateHush(dt);   // #432
+  updateSeenPin();   // #444
   if (dreadAudio) { dreadAudio.tick(); if ((dreadAudioAt -= dt) <= 0) { dreadAudioAt = 0.5; dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level);
     const wn = map.waterNear?.(player.position.x, player.position.z); if (wn) dreadAudio.setWater?.(wn.creek <= wn.lake ? wn.creek : wn.lake, { lake: wn.lake < wn.creek }); } }   // #414 the creek near water
   aiDebug.update(camera);
@@ -1594,7 +1608,18 @@ const profilerPanel = new ProfilerPanel(profiler, { live: () => {
 if (new URLSearchParams(location.search).has('profile')) { profiler.start(); profilerPanel.toggle(true); }
 // #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).
 const shaderWarm = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nowarm')
-  ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera)), camera) : null;   // #446 and every shadow caster's shadow shader
+  ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera))) : null;
+// #440 ...and once more the first time you step into the field. Shaders are keyed by the lights in the scene too, and
+// by the time you play the light set has changed (the viewmodel's fill lights, the gym's and the hunt's own setup), so
+// some of the load-time programs were for a scene that never draws: on the car -> lower campsite walk the boulders'
+// moss caps and the creek stones compiled their shadow shaders mid-walk. This one frame, as the briefing closes,
+// builds them in the play-time state instead.
+let shaderRewarm = null;
+function rewarmShaders() {
+  if (shaderRewarm || !shaderWarm) return;
+  shaderRewarm = warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera)));
+  if (window.__game) window.__game.shaderRewarm = shaderRewarm;
+}
 let lastFrameAt = null;
 renderer.setAnimationLoop((time, xrFrame) => {
   const frameStart = performance.now();
@@ -1611,7 +1636,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { campSite, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
