@@ -83,6 +83,13 @@ export class IgopogoSchedule {
     return this.state;
   }
 
+  /** #448 Step the timetable from hunt time `from` to `to` (a clock jump): every window in between still happens, in a quiet lake. */
+  fastForward(from, to, step = 0.5) {
+    for (let t = from + step; t < to; t += step) this.update(t);
+    if (to > from) this.update(to);
+    return this.windows.length;
+  }
+
   /** Where it is (always inside its zone, i.e. in the lake): a slow drift around the zone centre. */
   position(t) {
     const z = this.next.zone, a = t * 0.05 + z.x;

@@ -980,7 +980,9 @@ photo.onLoweredClick = () => loadout.use();
 // #448 Dev key ']' (only with &dev): the trip clock +30 minutes, to reach a time of night quickly.
 if (new URLSearchParams(location.search).has('dev')) addEventListener('keydown', (e) => {
   if (e.code !== 'BracketRight' || e.repeat || !(hunt.stage === 'search' || hunt.stage === 'extract')) return;
-  hunt.advanceClock(30); hunt.renderHud();
+  const from = hunt.elapsed;
+  if (hunt.advanceClock(30) > 0) igopogo?.schedule.fastForward(from, hunt.elapsed);   // the Igopogo's timetable runs through the jump
+  hunt.renderHud();
 });
 // The night's clock for 'sleep until dawn' (#137).
 fieldCamp.getClock = () => ({ dawned: hunt.dawned, elapsed: hunt.elapsed, dawnSeconds: hunt.clockCfg.seconds });   // #448 the map's own night (Lake Simcoe: 7:30 PM -> 6 AM)
