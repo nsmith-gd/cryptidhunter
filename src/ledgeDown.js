@@ -25,7 +25,7 @@ export class LedgeDown {
     this.count = 0;
     if (prompt && typeof document !== 'undefined') {
       this.el = Object.assign(document.createElement('div'), { id: 'ledge-prompt' });
-      this.el.style.cssText = 'position:fixed;left:50%;bottom:132px;transform:translateX(-50%);font:13px monospace;color:#ffe9c0;background:#2a1a10d8;'
+      this.el.style.cssText = 'position:fixed;left:50%;bottom:196px;transform:translateX(-50%);font:13px monospace;color:#ffe9c0;background:#2a1a10d8;'
         + 'border:1px solid #c07030;padding:3px 10px;display:none;pointer-events:none;z-index:20;letter-spacing:1px;text-align:center;white-space:nowrap';
       document.body.append(this.el);
     }

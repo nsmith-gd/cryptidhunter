@@ -15,7 +15,7 @@ import * as THREE from 'three';
 //   Effects  (real consequences; never a meter on screen, #131)
 //            · Sight: the fog closes in (you see less far: harder to spot it, harder to navigate);
 //              at Dread the torch stutters now and then.
-//            · Sound: the forest's night chorus thins and dies; your breathing and a heartbeat rise.
+//            · Sound: the forest's night chorus thins and dies; a heartbeat rises (#470: no breathing loop).
 //            · Your hands: a tremor on the torch and camera you hold (never the view itself).
 //            · Fear rises faster in the dark and near it (it builds on what you already feel).
 //            · The creature gets bolder: its escalation level rises (quicker to anger, more real
@@ -146,7 +146,7 @@ export class Dread {
   }
 
   // ---- presentation (#131): dread shows only in the world, never as a meter -----------------------
-  // No bar and no screen overlay. You hear it (breathing, heartbeat: buildDreadAudio), you see it in
+  // No bar and no screen overlay. You hear it (the heartbeat: buildDreadAudio), you see it in
   // your hands (tremor on the held tools: main reads `feedback.tremor`), and a short label says so
   // while it affects you. The label, the tremor and the sounds all come from dreadFeedback(), so the
   // label can never claim an effect that isn't happening (the UI never lies).
@@ -267,13 +267,8 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
   wind.connect(lp).connect(windVol).connect(master);
   // Heartbeat: a low sine thump, retriggered by a scheduler.
   const heartVol = ctx.createGain(); heartVol.gain.value = 0; heartVol.connect(master);
-  // Breathing (#131): your own breath, close and band-passed, each breath shaped in by the scheduler;
-  // louder and quicker the more dread affects you (dreadFeedback().breath).
-  const breathSrc = noise(), breathBp = ctx.createBiquadFilter(); breathBp.type = 'bandpass'; breathBp.frequency.value = 900; breathBp.Q.value = 0.9;
-  const breathEnv = ctx.createGain(); breathEnv.gain.value = 0;
-  const breathVol = ctx.createGain(); breathVol.gain.value = 0;
-  breathSrc.connect(breathBp).connect(breathEnv).connect(breathVol).connect(master);
-  breathSrc.start();
+  // #470 no breathing layer: fear, dread, injury and tiredness keep the heartbeat and the visual cues only (the #131
+  // breathing loop played on and on whenever you were hurt, tired or afraid).
   cr.start(); wind.start(); lfo.start();
   // #341 the day bed: wind gusts (the wind's level eased up and down at random times). #419 the canopy's leaves hiss
   // only inside a gust (a high band of the same noise, through the gust's gain), and the undergrowth rustles now and then.
@@ -304,13 +299,8 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
   let hush = 0;   // #432
   let minutes = null, rustles = [], nextRustle = ctx.currentTime + gap(DAY_SOUND.rustleGap) * 0.5, nextGust = ctx.currentTime + gap(DAY_SOUND.gustGap) * 0.4;   // #414 the first gust inside half a minute
   const cricketShare = () => (!daylight ? 1 : minutes == null ? 0 : Math.max(0, Math.min(1, (minutes - DAY_SOUND.cricketsFrom) / (DAY_SOUND.cricketsFull - DAY_SOUND.cricketsFrom))));
-  let k = 0, fb = dreadFeedback(0), next = ctx.currentTime + 0.2, nextBreath = ctx.currentTime + 0.3;
+  let k = 0, fb = dreadFeedback(0), next = ctx.currentTime + 0.2;
   let body = dreadFeedback(0);   // #456 what drives the heartbeat and breathing (dread, unless the game passes its own level)
-  const breath = (t, len) => {   // in (rising hiss), a pause, out (longer, softer)
-    const g = breathEnv.gain;
-    g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(0.9, t + len * 0.35); g.linearRampToValueAtTime(0.05, t + len * 0.45);
-    g.linearRampToValueAtTime(0.6, t + len * 0.6); g.linearRampToValueAtTime(0.0001, t + len);
-  };
   const thump = (t, amp) => {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(62, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.18);
@@ -322,11 +312,6 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
       const bpm = 58 + 70 * k;
       if (body.heart > 0) { thump(next, 0.9); thump(next + 0.24, 0.6); }
       next += 60 / bpm;
-    }
-    while (nextBreath < until) {
-      const len = 4.2 - 2.4 * body.breath;             // calm ~4 s a breath; badly shaken ~1.8 s
-      if (body.breath > 0) breath(nextBreath, len);
-      nextBreath += len;
     }
     if (!daylight) return;
     while (nextRustle < until) {
@@ -358,7 +343,6 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
       crVol.gain.setTargetAtTime(this.crickets = 0.5 * cricketShare() * Math.max(0, 1 - k * 1.6), at, 1.2);    // the chorus is gone by ~60% dread
       windVol.gain.setTargetAtTime((daylight ? DAY_SOUND.windBed : 0.25) + 0.15 * k, at, 1.5);
       heartVol.gain.setTargetAtTime(body.heart * 0.9, at, 1.0);
-      breathVol.gain.setTargetAtTime(body.breath * 0.55, at, 0.8);
     },
     tick(ahead = 0.5) { schedule(ctx.currentTime + ahead); },
     /** #432 #443 How hushed the woods are, 0..1 (true/false for all or nothing): the crickets and birds drop to 1 - h.
