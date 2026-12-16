@@ -57,7 +57,16 @@ export const ORO = {
   // #432 the clock follows the light (#426's grade, the director's timings): golden low sun at the 5:30 start, the sun
   // sets at 6:15, from last light at 6:45 the light fails (the Gouger wakes, darkness can frighten you, the torch
   // matters) and by 7:30 PM, about 10 real minutes in, it is night; the rest of the trip is in the dark.
-  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 18 * 60 + 15, failsMin: 18 * 60 + 45, darkMin: 19 * 60 + 30 },
+  // #441 the clock's pace on #438's light: dusk lingers (the first 5 real minutes cover only 5:30-5:31:30, the sun and its
+  // shadows still), then the clock runs so the light falls at an even rate in real time: it gives the quick sunset drop
+  // (7:15-8:00) more real minutes and the slow golden stretch fewer, weighted by how fast the light and the sun change at
+  // each minute plus an even share (the knots are baked from #438's curve; dayClock441 checks them). Last light 7:45 about
+  // 11.5 real minutes in, night at 8:15 PM at 13.5, the walk back in the dark. The gameplay times follow the light (#438
+  // recommended): the Gouger wakes and the dark can frighten you from last light, and it is night by 8:15.
+  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 19 * 60 + 15, failsMin: 19 * 60 + 45, darkMin: 20 * 60 + 15,
+    pace: [[0, 0], [300, 1.5], [328, 9], [357.4, 16.5], [383.2, 24], [400.9, 31.5], [414.9, 39], [428.4, 46.5], [441.6, 54], [454.5, 61.5],
+      [467.2, 69], [479.6, 76.5], [491.8, 84], [503.8, 91.5], [515.5, 99], [527.3, 106.5], [551.4, 114], [589.1, 121.5], [652.2, 129],
+      [694.3, 136.5], [742.7, 144], [776.9, 151.5], [788.6, 159], [810, 165], [1200, 250]] },
 };
 
 const L = {   // #346 every place twice as far from the middle as before
