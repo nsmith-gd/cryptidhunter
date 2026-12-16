@@ -56,12 +56,13 @@ export class DangerLadder {
 
   /**
    * s: { distance, hear (0..1), sees (it can see you), observed (you're looking at it), closing (m/s toward it,
-   * negative = backing off), crouching, onEscape }. Returns the stage (0..3). `why` lists what moved it this tick.
+   * negative = backing off), crouching, onEscape, still (#442 you've gone still: it lost you), stillDrain (per s) }. Returns the stage (0..3). `why` lists what moved it this tick.
    */
   update(dt, s) {
     const L = this.cfg, why = [];
     let rise = 0, calm = L.decay;
-    if (s.distance < L.reach) {
+    if (s.still) { calm += s.stillDrain ?? 0.5; why.push('you went still'); }   // #442 it has lost you: nothing you do (but noise) pushes it
+    else if (s.distance < L.reach) {
       const add = (v, k) => { if (v > 0.001) { rise += v; why.push(k); } };
       add(L.noise * (s.hear ?? 0), 'noise');
       if (s.observed && s.sees) add(L.stare, 'stare');

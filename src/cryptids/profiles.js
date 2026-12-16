@@ -25,6 +25,7 @@ export const DEFAULT_PROFILE = Object.freeze({
   turnRate: 7,             // radians / second
   lureRange: 45,           // smells bait this far away (metres)
   catchHits: 1,            // touches before you're caught (Danger & Hunt Failure)
+  stillness: null,        // #442 { enabled, holdSec, threatDrain, lockDrain }: crouched and still this long and it loses you
   postHitCooldownSec: 0,   // #442 after its attack connects, this many s before it can attack again (ladder species)
   // #345 Personal space (metres): step inside it and the cryptid stops, turns side-on and makes its display
   // (behavior.displayTime seconds: a huff and a stamp for the Gouger), then flees. 0 = none. Shared: any species can set it.
@@ -152,6 +153,10 @@ export const GOUGER = makeProfile({
   traits: Object.freeze({ fear: 0.85, curiosity: 0.35, aggression: 0, territoriality: 0, alertness: 0.8, habituation: 0.3 }),
   // #434 the danger ladder (dangerLadder.js LADDER): alert, display, attack replace the #422 bluff and the old huff-and-run.
   ladder: LADDER,
+  // #442 Stillness hides you: crouched, not moving and quiet for holdSec s and it loses its lock on you (awareness drains
+  // lockDrain per s), the danger meter drains threatDrain per s and it walks past or turns away instead of charging.
+  // Moving or making a noise breaks it.
+  stillness: Object.freeze({ enabled: true, holdSec: 2, threatDrain: 0.6, lockDrain: 1.5 }),
   postHitCooldownSec: 90,                  // #442 one hit, then it backs off: no second attack for 90 s (the ladder tops out at the display)
   actions: Object.freeze(['roam', 'feed', 'investigate', 'observe', 'stalk', 'alert', 'display', 'attack', 'flee', 'return']),
   // #356 Bait in reach beats shadowing you (feed scores over stalk) unless it has already made you out; it smells it 70 m off.

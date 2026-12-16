@@ -87,7 +87,7 @@ export function utilityBrain(c) {
       const dx = c.agent.x - pl.position.x, dz = c.agent.z - pl.position.z, n = Math.hypot(dx, dz) || 1;
       closing = ((pl.velocity?.x ?? 0) * dx + (pl.velocity?.z ?? 0) * dz) / n;
     }
-    return { distance: d, hear: pc().hearLevel ?? 0, sees: !!pc().seen, observed: !!pc().observed, closing, crouching: !!pl?.crouching,
+    return { distance: d, hear: pc().hearLevel ?? 0, sees: !!pc().seen, observed: !!pc().observed, closing, crouching: !!pl?.crouching, still: !!pc().still, stillDrain: c.profile.stillness?.threatDrain,
       onEscape: !!pl?.position && !!c.slopeHere && onEscapeLine(c.agent, pl.position, c.slopeHere()) };
   };
   const LADDER_ACTION = [null, 'alert', 'display', 'attack'];
