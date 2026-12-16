@@ -720,7 +720,9 @@ const trailReader = new TrailReader({ clues, clueTrails, journal, player });
 // line and a cone on the ground show your guess of where it went (from the signs alone, never the real next one).
 // #356 Now a wide, faint wedge from each sign roughly toward where it really went (20 m on along its walked route).
 const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, player, heightAt: map.heightAt, floorAt: map.markerFloorAt,   // #418
-  aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead) }) : null;
+  aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead),
+  // #459 the read leans toward where the creature that left it is now
+  targetOf: (clue) => { const c = cryptids.cryptids.find((k) => k.profile.id === clue.cryptidId); return c?.agent ? { x: c.agent.x, z: c.agent.z } : null; } }) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
   trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);

@@ -26,6 +26,7 @@ export const WEDGE = {
   keep: 3,             // wedges kept on the ground (the newest is brightest)
   lostAfter: 150,      // s without reading a sign: the wedges clear
   lostDist: 60,        // m from the last sign read: the wedges clear
+  lean: { blend: 0.5, clamp: 25 },   // #459 with a live target: halfway from the print line to the bearing at it, within 25 deg of it
 };
 
 const DEG = Math.PI / 180;
@@ -40,7 +41,7 @@ export function signJitter(id) { let h = (Number(id) || 0) * 2654435761 >>> 0; h
  * at: the sign {x, z}; ahead: where the true route leads from it {x, z}; age: s since it was left;
  * earlier: previous wedges [{ at, trueHeading, age, readAt }] (the agreement check), now: the game clock (s).
  */
-export function wedgeFor({ id, at, ahead, age = 0, earlier = [], now = 0 }, cfg = WEDGE) {
+export function wedgeFor({ id, at, ahead, age = 0, earlier = [], now = 0, target = null }, cfg = WEDGE) {
   const dx = ahead.x - at.x, dz = ahead.z - at.z;
   if (Math.hypot(dx, dz) < 0.5) return null;
   const trueHeading = headingOf(dx, dz);
@@ -56,9 +57,22 @@ export function wedgeFor({ id, at, ahead, age = 0, earlier = [], now = 0 }, cfg 
   if (age <= cfg.agreeAge) deg -= Math.min(cfg.agreeMax, agree) * cfg.agreeStep;
   deg = Math.max(cfg.min, deg);
   const angle = deg * DEG;
-  const heading = trueHeading + signJitter(id) * cfg.jitter * angle;
+  let heading = trueHeading + signJitter(id) * cfg.jitter * angle, bearing = null;
+  // #459 Signs lean toward the Gouger: with its current position (target) the wedge points between the old print line
+  // and the bearing to it, never more than lean.clamp degrees off that bearing.
+  if (target && Math.hypot(target.x - at.x, target.z - at.z) > 0.5) {
+    bearing = headingOf(target.x - at.x, target.z - at.z);
+    heading = leanHeading(heading, bearing, cfg.lean ?? WEDGE.lean);
+  }
   const opacity = cfg.opacityFresh + (cfg.opacityOld - cfg.opacityFresh) * old;
-  return { at: { x: at.x, z: at.z }, heading, angle, opacity, age, trueHeading, agree, readAt: now, id };
+  return { at: { x: at.x, z: at.z }, heading, angle, opacity, age, trueHeading, agree, readAt: now, id, bearing };
+}
+
+/** #459 A heading pulled from `line` toward `bearing` by lean.blend, then held within lean.clamp degrees of the bearing. */
+export function leanHeading(line, bearing, lean = WEDGE.lean) {
+  const off = ((line - bearing + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;   // signed, -PI..PI
+  const c = lean.clamp * DEG, d = Math.max(-c, Math.min(c, off * (1 - lean.blend)));
+  return bearing + d;
 }
 
 /** Is (x, z) inside the wedge (within its length and half-angle)? */
