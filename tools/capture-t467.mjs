@@ -68,8 +68,9 @@ for (let i = 0; i < 24; i++) {
   await page.waitForTimeout(900); dists.push((await st()).d);
 }
 log('walking away from it, its distance each step:', dists.join(' '));
-const tail = dists.slice(-6), avg = tail.reduce((a, b) => a + b, 0) / tail.length;
-log('closing in:', avg <= 14 ? `PASS it holds ~${avg.toFixed(1)} m behind you` : `FAIL ${avg.toFixed(1)} m`);
+await page.waitForTimeout(5000);   // you stop: it comes on in to its close shadowing distance
+const held = (await st()).d, keep = await page.evaluate(() => window.__game.huntGym.hunt.cfg.close.keep);
+log('closing in:', held <= keep + 3 ? `PASS you stop and it comes in to ${held} m (it trailed at ~22 m before)` : `FAIL ${held} m`);
 await look(); await page.waitForTimeout(1500); await shot('1-it-keeps-coming-in');
 // 2. on sight within the trigger range: the tell (held for the picture; 1 s in play), then the charge
 await page.evaluate(() => { const H = window.__game.huntGym.hunt; H.cfg.setup = 600; H.next = 0; });

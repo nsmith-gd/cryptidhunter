@@ -46,7 +46,9 @@ test('after its first charge it comes in to ~10 m and charges on sight within th
 test('every charge has the tell first: a snort-and-stamp huff and ~1 s stopped head-down', () => {
   const r = rig();
   r.h.closeIn('photo'); r.h.enter('x'); r.step(2); r.h.next = 0;
-  r.step(30, 1 / 30, () => { if (r.h.phase !== 'charge') r.c.p.z += 1.3 / 30; });
+  let headDown = 0;
+  r.step(30, 1 / 30, () => { if (r.h.phase !== 'charge') r.c.p.z += 1.3 / 30; if (r.h.phase === 'setup' && r.h.t > 0.1) headDown += r.c.state === 'threat' ? 0 : 1; });
+  assert.equal(headDown, 0, 'its head-down threat pose all through every tell');
   const ev = r.events;
   const charges = ev.filter((e) => e.type === 'gouger-charge');
   assert.ok(charges.length >= 2);

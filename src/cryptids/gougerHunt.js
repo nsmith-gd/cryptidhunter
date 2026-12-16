@@ -220,7 +220,8 @@ export class GougerHunt {
 
   startSetup() {
     const c = this.c; c.agent.stop(); this.set('setup', 'setting up'); this.stamped = false;
-    c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z, stamp: true });   // #467 the tell, from its direction c.setState('threat', 'setting up a charge: head down, scraping');
+    c.setState('threat', 'setting up a charge: head down, scraping');
+    c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z, stamp: true });   // #467 the tell, from its direction
     c.emit('gouger-setup', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z });
   }
 
