@@ -56,12 +56,14 @@ test('#347 tufts every ~30 m, droppings every ~60 m', () => {
 test('#347 prints are dim litter-brown dents with no pale rim; visibility slides them; leads keep their look', () => {
   const g = buildPrintPair({ length: 0.2, width: 0.13, uneven: 0.6, up: 1, visibility: 0.5 });
   const col = g.children[0].geometry.attributes.color;
-  let max = 0; for (let i = 0; i < col.count; i++) max = Math.max(max, lum(new THREE.Color(col.getX(i), col.getY(i), col.getZ(i))));
-  assert.ok(max < 0.35, `no pale rim (brightest ${max.toFixed(2)})`);
+  // #464 the disturbed edge flung up round a print (role 3) is meant to be lighter; the print itself stays dark
+  const roles = g.children[0].userData.roles, d0 = roles.indexOf(0);
+  let max = 0; for (let i = 0; i < col.count; i++) if (roles[i] !== 3) max = Math.max(max, lum(new THREE.Color(col.getX(i), col.getY(i), col.getZ(i))));
+  assert.ok(max < 0.35, `no pale rim on the print itself (brightest ${max.toFixed(2)})`);
   const dim = printColours(0), bright = printColours(1);
   assert.ok(lum(bright.sole) < lum(dim.sole) && lum(bright.dent) < lum(dim.dent), 'brighter visibility = darker, higher-contrast dents');
   assert.ok(tintPrintPair(g, 1));
-  assert.ok(Math.abs(col.getX(0) - bright.dent.r) < 1e-6, 'gym slider recolours a print already down');
+  assert.ok(Math.abs(col.getX(d0) - bright.dent.r) < 1e-6, 'gym slider recolours a print already down');
   const lead = buildPrintPair({ length: 0.2, width: 0.13, uneven: 0.6, up: 1, old: true, lead: true });
   const lc = lead.children[0].geometry.attributes.color;
   assert.ok(lum(new THREE.Color(lc.getX(0), lc.getY(0), lc.getZ(0))) > 0.4, 'lead print keeps its pale rim');

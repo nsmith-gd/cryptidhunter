@@ -32,6 +32,8 @@ export class ClueSystem {
    */
   spawn(type, { cryptidId, position, rotationY = 0, origin, data = {}, lifetime }) {
     const def = CLUE_TYPES[type];
+    // #464 the map can move a ground sign a little (out of a boulder's footprint) before it's laid
+    if (this.place && !position.y && !data.snag) { const p = this.place(position.x, position.z, type); if (p) position = { ...position, x: p.x, z: p.z }; }
     const object = BUILDERS[type](data);
     // y 0 (or none) means "on the ground": stand on the terrain (sunken trail ruts) and lie flat
     // against its slope, so a print on a rut's shoulder isn't half buried or floating.

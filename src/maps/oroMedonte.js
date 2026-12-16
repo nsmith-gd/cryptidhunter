@@ -447,6 +447,16 @@ ORO_TRAILS.push(
 );
 ORO_GAME_PATHS.forEach((p, i) => { p.keys = p.pts; p.pts = wander(p.pts, { seed: 3795 + i, amp: 5, step: 2, heightAt: oroHeight, ok: routeOk, switchback: 0.14 }); });
 export const ORO_GAME = new GamePaths(ORO_GAME_PATHS);
+// #468 Where the Gouger may be at the start of a trip (one picked per trip by the run seed): contour zones along the
+// ridges, the meadow's edge, under the den and down toward the lake, each 45-120 m off the nearest trail.
+export const ORO_GOUGER_AREAS = [
+  { name: 'the middle ridge', x: -150, z: 85, r: 14 },
+  { name: 'the west ridge', x: -160, z: 20, r: 14 },
+  { name: 'the meadow edge', x: -24, z: -145, r: 12 },
+  { name: 'the den side', x: -95, z: -255, r: 10 },
+  { name: 'the north ridge (east end)', x: 125, z: -180, r: 12 },
+  { name: 'the lake side', x: 130, z: -40, r: 14 },
+];
 // #431 The trail as the Gouger's leads know it: car to the upper campsite. The spur on up to the fire tower crosses the
 // loop once more; leaving it out keeps the hunt's lead signs (and its seeded layout) as they were.
 export const ORO_LEAD_TRAIL = (() => { const t = ORO_TRAILS[0], i = t.findIndex((p) => Math.hypot(p.x - L.upperCamp.x, p.z - L.upperCamp.z) < 0.01); return i > 0 ? t.slice(0, i + 1) : t; })();
@@ -1889,6 +1899,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     groundTypeAt, groundTypes: ['soil', 'leaf', 'rock', 'mud'],   // #350
     rocks: { mask, openings: rocks.openings, steps: rocks.steps, stats: rocks.stats }, overlook: rocks.overlook,   // #350
     keepClear: (x, z) => clear(x, z),
+    conifers: standing.filter((t) => t.sp === 'whitePine' || t.sp === 'hemlock').map(({ x, z, h }) => ({ x, z, h })),   // #464 the needle carpets (the gym's evidence sampler)
+    clearForSign: (x, z) => kit.clearAround(x, z, SIGN_CLEAR.r, (k) => SIGN_CLEAR.keys.test(k)),   // #464
+    signSpot: (x, z) => signSpotFrom(colliders, heightAt, x, z),   // #464
     terrainInjury: true,          // sprinting on steep ground can twist an ankle (S08, light)
     clock: ORO.dusk,              // #421 late afternoon into dark: be back at the car by 9:40 PM
     // #395 thirst bites inside the 2:30-7:40 day: you set off a little dry with one litre packed, and the hills and
@@ -1915,7 +1928,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
     gamePaths: ORO_GAME, pathSteps,   // #352
-    leadSigns: { cryptid: 'gouger', trail: ORO_LEAD_TRAIL, gamePaths: ORO_GAME, tail: [120, 150], vary: true, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
+    leadSigns: { cryptid: 'gouger', trail: ORO_LEAD_TRAIL, gamePaths: ORO_GAME, tail: [120, 150], vary: true, areas: ORO_GOUGER_AREAS, trails: ORO_TRAILS, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), keys: eveningKeys(), colorGrade: true } },
@@ -1957,6 +1970,21 @@ export function duskGrade() {
 // last third (8:15 PM). Before the start (the look spots' 3:30 PM day) it eases back to the day grade. Pure.
 // #438 the sunset lingers: golden to ~7:15, sunset light 7:30, last light 7:45, blue hour 8:00, night 8:15, deep ~8:55 PM
 // (cinematicLighting DUSK_NIGHT); the sun follows its own eased path (sunPath), nearly still 6:00-7:30 PM.
+// #464 Ground evidence stands clear: the small ground clutter (ferns, bushes, grass tufts, litter cards, cobbles, river
+// stones, moss cushions, half-buried slabs) within r of a sign is cleared when it is laid, and a sign that would land
+// inside a boulder, a trunk or a log is moved to the nearest open ground (searched out to `search` m, else left).
+export const SIGN_CLEAR = { r: 0.5, pad: 0.15, search: 3, keys: /^(fern|fernClump|bush|grass|litter|cobble|riverStone|mossCushion|slab|broadLeaf):/ };
+/** #464 (x, z), or the nearest point within SIGN_CLEAR.search m outside every solid collider (rocks, trunks, logs). Pure. */
+export function signSpotFrom(colliders, heightAt, x, z, C = SIGN_CLEAR) {
+  const inside = (px, pz) => { const y = heightAt(px, pz); return colliders.some((b) => !b.step && b.max.y > y + 0.25 && b.min.y < y + 0.5
+    && px > b.min.x - C.pad && px < b.max.x + C.pad && pz > b.min.z - C.pad && pz < b.max.z + C.pad); };
+  if (!inside(x, z)) return null;
+  for (let r = 0.25; r <= C.search; r += 0.25) for (let a = 0; a < 12; a++) {
+    const px = x + Math.cos(a / 12 * 2 * Math.PI) * r, pz = z + Math.sin(a / 12 * 2 * Math.PI) * r;
+    if (!inside(px, pz)) return { x: px, z: pz };
+  }
+  return null;
+}
 export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
 /** #438 The sun on its own eased path for a time of day (null before the trip: the day grade's sun). */
 export function sunPath(mins) { return sunOnClock(mins, ORO.dusk); }   // #453 the arc on real trip seconds (the clock is paced, #441)

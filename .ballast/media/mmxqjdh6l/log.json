@@ -1,0 +1,89 @@
+[
+ {
+  "tag": "01-start",
+  "left": null,
+  "right": null,
+  "raised": false,
+  "torchHeld": false,
+  "on": [],
+  "bar": [
+   442,
+   634,
+   396,
+   74
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "02-key1-camera-away",
+  "left": null,
+  "right": "camera",
+  "raised": true,
+  "torchHeld": false,
+  "on": [
+   "1"
+  ],
+  "bar": [
+   442,
+   634,
+   396,
+   74
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "03-key2-flashlight-away",
+  "left": "flashlight",
+  "right": null,
+  "raised": false,
+  "torchHeld": true,
+  "on": [
+   "2"
+  ],
+  "bar": [
+   442,
+   634,
+   396,
+   74
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "04-key3-bait-out",
+  "left": "flashlight",
+  "right": "bait",
+  "raised": false,
+  "torchHeld": true,
+  "on": [
+   "2",
+   "3"
+  ],
+  "bar": [
+   442,
+   634,
+   396,
+   74
+  ],
+  "over": [],
+  "hud": ""
+ },
+ {
+  "tag": "05-back-to-start",
+  "left": null,
+  "right": null,
+  "raised": false,
+  "torchHeld": false,
+  "on": [],
+  "bar": [
+   442,
+   634,
+   396,
+   74
+  ],
+  "over": [],
+  "hud": ""
+ }
+]

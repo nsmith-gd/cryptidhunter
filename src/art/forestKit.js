@@ -115,10 +115,12 @@ export class ForestKit {
     const group = new THREE.Group();
     group.name = 'forest-kit';
     let draws = 0, count = 0;
+    this.meshes = new Map();   // #464 key -> its instanced meshes (clearAround hides instances)
     for (const [key, proto] of this.protos) {
       const list = this.instances.get(key);
       if (!list.length) continue;
       count += list.length;
+      this.meshes.set(key, []);
       for (const part of proto.parts) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
         list.forEach((e, i) => im.setMatrixAt(i, e.m));
@@ -132,13 +134,39 @@ export class ForestKit {
         im.receiveShadow = true;
         im.computeBoundingSphere();
         im.name = `kit-${key}`;
-        group.add(im);
+        group.add(im); this.meshes.get(key).push(im);
         draws++;
       }
     }
     scene.add(group);
     this.stats = { draws, count };
     return group;
+  }
+
+  /** #464 Hide the built instances of the keys `test` accepts whose base lies within r (plus a little of their own size)
+   *  of (x, z): the ground clutter cleared round a sign so it is never hidden in a fern or under a stone. Returns the count. */
+  clearAround(x, z, r, test) {
+    if (!this.meshes) return 0;
+    const G = 2, grid = this.clutterGrid ??= (() => {
+      const m = new Map();
+      for (const [key, list] of this.instances) if (this.meshes.has(key) && test(key)) list.forEach((e, i) => {
+        const p = e.m.elements, c = `${Math.floor(p[12] / G)},${Math.floor(p[14] / G)}`;
+        if (!m.has(c)) m.set(c, []);
+        m.get(c).push({ key, i, x: p[12], z: p[14], s: Math.hypot(p[0], p[1], p[2]) });
+      });
+      return m;
+    })();
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0), dirty = new Set(), R = r + 1;
+    let n = 0;
+    for (let cx = Math.floor((x - R) / G); cx <= Math.floor((x + R) / G); cx++) for (let cz = Math.floor((z - R) / G); cz <= Math.floor((z + R) / G); cz++) {
+      for (const e of grid.get(`${cx},${cz}`) ?? []) {
+        if (e.gone || Math.hypot(e.x - x, e.z - z) > r + Math.min(0.6, 0.3 * e.s)) continue;
+        e.gone = true; n++;
+        for (const im of this.meshes.get(e.key)) { im.setMatrixAt(e.i, zero); dirty.add(im); }
+      }
+    }
+    for (const im of dirty) im.instanceMatrix.needsUpdate = true;
+    return n;
   }
 
   update(dt) { this.wind.value += dt; }

@@ -38,8 +38,8 @@ test('#459 different seeds start it in different places, on different paths and 
   assert.ok(beds.size >= 6, `${beds.size} distinct beds`);
   assert.notEqual(key(plan(1)), key(plan(2)));
   // where it crosses the trail moves too
-  const cs = plans.map((p) => p.leads.find((l) => l.last).s), spread = Math.max(...cs) - Math.min(...cs);
-  assert.ok(new Set(cs.map((v) => v.toFixed(1))).size >= 10 && spread > 15, `car-side crossing spread ${spread.toFixed(0)} m`);
+  const cs = plans.map((p) => p.leads[0].s), spread = Math.max(...cs) - Math.min(...cs);
+  assert.ok(new Set(cs.map((v) => v.toFixed(1))).size >= 10 && spread > 100, `first-sign spread ${spread.toFixed(0)} m up the trail`);
 });
 
 test('#459 every point of the route is valid on the fixed terrain', () => {
@@ -56,7 +56,11 @@ test('#459 every point of the route is valid on the fixed terrain', () => {
       assert.ok(Math.hypot(l.x - l.cross.x, l.z - l.cross.z) < VARY.shift[1] + 3, 'near the path crossing');
     }
     assert.ok(ORO_GAME.nearest(p.start.x, p.start.z).d < 3, 'it set out on a game path');
-    assert.equal(p.via.filter((v) => v.lead != null).at(-1).lead, p.leads.findIndex((l) => l.last), 'the car-side sign is its last crossing');
+    assert.equal(p.via.filter((v) => v.lead != null).at(-1).lead, p.leads.findIndex((l) => l.last), 'the sign marked last is the one it crossed last');
+    assert.equal(p.leads.filter((l) => l.last).length, 1);
+    assert.ok(p.leads.length >= 1 && p.leads.length <= 3);
+    const lastL = p.leads.find((l) => l.last), tailM = Math.hypot(p.zone.x - lastL.x, p.zone.z - lastL.z);
+    assert.ok(tailM < 155, `seed ${s}: its bed ${tailM.toFixed(0)} m from the sign it crossed last`);
     assert.ok(p.metres < 1850, `seed ${s}: ${p.metres} m fits the fast-forward`);
     const a = grid.sample(p.start.x, p.start.z, 2), b = grid.sample(p.zone.x, p.zone.z, 3);
     if (s <= 3) assert.ok(grid.findPath(p.via[0].x, p.via[0].z, p.via[8].x, p.via[8].z)?.length > 1, 'it can walk off from its start');
@@ -66,7 +70,7 @@ test('#459 every point of the route is valid on the fixed terrain', () => {
 
 test('#459 the lead signs are placed from the seed along its route: the first sign differs between seeds', () => {
   const plans = Array.from({ length: 10 }, (_, i) => plan(i + 1));
-  const first = (p) => p.leads.find((l) => l.last);   // the car-side sign: the first one a hiker comes to
+  const first = (p) => p.leads[0];   // the first sign a hiker comes to, walking up from the car
   const f1 = first(plan(1)), f2 = first(plan(2));
   assert.ok(Math.hypot(f1.x - f2.x, f1.z - f2.z) > 1 || f1.kind !== f2.kind, 'seed 1 and seed 2 first signs differ');
   const firsts = plans.map((p) => `${first(p).x.toFixed(1)},${first(p).z.toFixed(1)}`);
@@ -80,4 +84,11 @@ test('#459 the lead signs are placed from the seed along its route: the first si
     const v = p.via.find((w) => w.lead === p.leads.indexOf(l));
     assert.ok(v && v.x === l.x && v.z === l.z, 'the sign is a waypoint of its walk');
   }
+});
+
+test('director: the first sign can be any of the trail crossings, picked evenly', () => {
+  const n = 60, byCross = new Map();
+  for (let i = 1; i <= n; i++) { const f = plan(i).leads[0]; const k = `${Math.round(f.cross.x)},${Math.round(f.cross.z)}`; byCross.set(k, (byCross.get(k) ?? 0) + 1); }
+  assert.equal(byCross.size, ORO_GAME.crossings(LS.trail).length, [...byCross].join(' '));
+  for (const [k, c] of byCross) assert.ok(c >= n / 6, `${k}: ${c} of ${n}`);
 });
