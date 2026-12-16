@@ -107,7 +107,7 @@ import { TrailCameras } from './gear/trailCamera.js';
 import { AudioLures, synthWhoop } from './gear/audioLure.js';
 import { NightVision } from './gear/nightVision.js';
 import { Fear } from './hunt/fear.js';
-import { Dread, buildDreadAudio, HUSH, DAY_SOUND } from './hunt/dread.js';
+import { Dread, buildDreadAudio, HUSH, hushFor, DAY_SOUND } from './hunt/dread.js';
 import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
@@ -722,20 +722,26 @@ addEventListener('pointerdown', () => {      // browsers only start sound after 
   if (dreadAudio || new URLSearchParams(location.search).has('mute')) return;
   try { const ac = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); dreadAudio = buildDreadAudio(ac, ac.destination, { daylight: !!map.daylight }); dreadAudio.setTime(hunt.clockMinutes); dreadAudio.set(dread.level); } catch { /* no audio */ }
 });
-// #432 The woods go quiet: the Gouger within HUSH.near m and unseen (not in your view, or hidden) and the crickets and
-// the birds stop; they come back once it's past HUSH.clear m or you've seen it. Real events only: its true distance.
-const hush = { on: false, since: 0, log: [] };
+// #432 #443 The woods go quiet around the Gouger: awake (not lying up by day) and unseen, the crickets, birds and
+// squirrels fade from HUSH.near m (40) to silent by HUSH.full m (20); while it stalks you, silent out to about 45 m. Quiet in about HUSH.cut s, back in about
+// HUSH.back s once it moves off or you see it. Real events only: its true distance. hush.level is the fade (0..1).
+const hush = { on: false, level: 0, target: 0, since: 0, log: [] };
 function updateHush(dt) {
   const g = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
   hush.since += dt;
   if (!g) return;
   const d = Math.hypot(g.agent.x - player.position.x, g.agent.z - player.position.z), seen = !!g.perception?.observed;
-  const on = !seen && d < (hush.on ? HUSH.clear : HUSH.near);
+  hush.target = seen || g.lyingUp ? 0 : hushFor(d, g.state === 'stalk');
+  const tc = hush.target > hush.level ? HUSH.cut / 3 : HUSH.back / 3;
+  hush.level += (hush.target - hush.level) * (1 - Math.exp(-dt / tc));
+  if (hush.level < 0.005 && hush.target === 0) hush.level = 0;
+  const on = hush.level > (hush.on ? 0.3 : 0.5);
   if (on !== hush.on) {
     hush.on = on; hush.since = 0; hush.log.push({ on, d: +d.toFixed(1), t: +hunt.elapsed.toFixed(1) }); if (hush.log.length > 20) hush.log.shift();
-    if (on && (dreadAudio?.crickets > 0.02 || (hunt.clockMinutes ?? 0) < DAY_SOUND.birdsFade[1])) captions.say('the crickets and birds have gone quiet', null, 3);
+    if (on && (dreadAudio?.crickets > 0.02 || (hunt.clockMinutes ?? 0) < DAY_SOUND.birdsFade[1])) captions.say('the woods have gone quiet', null, 3);
   }
-  dreadAudio?.setHush?.(on);
+  dreadAudio?.setHush?.(hush.level);
+  woodsSound.quiet = hush.level;   // the squirrels' chatter and the birds' calls as they flush
 }
 dread.audio = () => dreadAudio;   // checks: the breathing/heartbeat the player hears matches the label (#131)
 

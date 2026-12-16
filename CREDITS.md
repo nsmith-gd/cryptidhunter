@@ -36,6 +36,14 @@ Recorded clips in public/audio/oro/, all from freesound.org under CC0 1.0 (publi
 | gust-1.ogg, gust-2.ogg, gust-3.ogg | Forest, close up of trees rustling in the wind.wav | Anya_Media | CC0 1.0 | https://freesound.org/people/Anya_Media/sounds/523389/ | 39.5–47, 61.5–71.5, 115.5–119.5 s, 0.9 s fades |
 | creek-loop.ogg | Gentle Stream Natural Stream Sound | BurghRecords | CC0 1.0 | https://freesound.org/people/BurghRecords/sounds/446019/ | 10–32 s, last 2 s crossfaded into the head: LOOP 0–20 s |
 
+## Audio: the stalking Gouger's twig snaps (#443)
+
+| File(s) | Made from | Author | Licence | Source |
+|---|---|---|---|---|
+| twig-snap-1.ogg, twig-snap-2.ogg, twig-snap-3.ogg, twig-snap-4.ogg (public/audio/oro/) | impactWood_medium_000/002/004 and impactWood_heavy_001/003 (as public/audio/knock/), sped up 2–2.8× and high-passed 1.4 kHz so they crack rather than knock, layered on the real cracks in "Animal footsteps on dry leaves" (as public/audio/oro/skitter-1..3.ogg, at 1.48, 1.92, 0.57 and 0.62 s) | Kenney (kenney.nl); melle_teich | CC0 1.0 (public domain) | https://kenney.nl/assets/impact-sounds; https://freesound.org/people/melle_teich/sounds/628400/ |
+
+Cut and layered from recordings already in the repo by tools/build-twig-snaps.py (mono 44.1 kHz, high-passed 300 Hz, faded, peak -1 dBFS). Nothing synthesised: freesound.org, OpenGameArt and Kenney couldn't be reached from the agent's network, so no new recordings were fetched. The Gouger's rustles while it stalks reuse rustle-1..4 and skitter-1..3 above.
+
 ## Audio: Oro-Medonte woods (#419)
 
 | Sounds | Licence | Source | Notes |
