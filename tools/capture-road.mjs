@@ -28,6 +28,12 @@ await page.waitForTimeout(1500);
 await page.click('#overlay'); await page.waitForFunction(() => __game.input.locked); await page.waitForTimeout(800);
 await page.addStyleTag({ content: 'body > div:not(#game-root):not(:has(canvas)) { visibility: hidden !important; } #oro-gym { display: none !important; }' });
 for (const spot of list.split(',')) {
+  if (spot === 'papermap') {   // the printed field map, straight off its canvas
+    const url = await page.evaluate(() => __game.fieldMap.base.toDataURL('image/png'));
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(`${out}/${prefix}-papermap.png`, Buffer.from(url.split(',')[1], 'base64'));
+    console.log('shot', spot); continue;
+  }
   const ok = await page.evaluate((s) => {
     const G = window.__game;
     if (G.gym361.LOOK_SPOTS[s]) return G.gym361.goLook(s);
