@@ -370,7 +370,9 @@ gradeNight();
 if (nightCycle && new URLSearchParams(location.search).has('dev')) addEventListener('keydown', (e) => {
   if (e.code !== 'BracketRight' || (hunt.stage !== 'search' && hunt.stage !== 'extract')) return;
   const C = hunt.clockCfg;
+  const from = hunt.elapsed;
   hunt.elapsed = Math.min(C.seconds, hunt.elapsed + 30 / (C.endMin - C.startMin) * C.seconds);
+  igopogo?.schedule.fastForward(from, hunt.elapsed);   // #448 the Igopogo's timetable runs through the jump instead of skipping it
   gradeNight(); survival.toast?.(`Dev: +30 min (${clockText(hunt.clockMinutes)})`);
 });
 const dayGradeWeight = daylight && map.environment.grades?.colorGrade ? installColorGrade(renderer) : null;
