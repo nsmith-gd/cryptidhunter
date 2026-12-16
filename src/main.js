@@ -123,7 +123,7 @@ import { applyUpgrades, showShopPanel } from './hunt/shop.js';
 import { formatCAD } from './economy/ledger.js';
 import { Loadout, showLoadoutPicker, ITEMS } from './gear/loadout.js';
 import { FieldMap } from './nav/fieldMap.js';
-import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
+import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext, tripFor } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
 import { Expedition, EXPEDITION, OUTCOMES, manifestText } from './hunt/expedition.js';
@@ -670,7 +670,7 @@ if (trackReader) {
 }
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
 // van: the way back is read from the map, the compass, the landmarks and the trail signs.
-const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : 'PINE HOLLOW' });
+const fieldMap = new FieldMap({ map, player, input, home: map.daylight ? 'car' : 'trailhead', title: mapId === 'swamp' ? 'BLACKWATER SWAMP' : mapId === 'oromedonte' ? 'ORO-MEDONTE WOODS' : mapId === 'simcoe' ? 'LAKE SIMCOE' : 'PINE HOLLOW' });
 // #397 Every sign you read is pencilled on the map where it lay: numbered, joined in order, the last one circled.
 journal.on((ev, entry) => { if (ev === 'record' && entry.position && !ORDINARY_SIGN.has(entry.type)) fieldMap.pencil({ x: entry.position.x, z: entry.position.z, label: entry.label, clueId: entry.clueId }); });   // #410 deer (fox, feather) aren't the quarry's trail
 wireReread({ clueFinder, journal, trailReader, fieldMap });   // #418 E on a sign you've read: its hint again, its mark lit on the map
@@ -1082,8 +1082,8 @@ function refreshMoney() {
 }
 // Prep panel (#98): plan numbers and capabilities, and the one COMMIT button that pays for the trip.
 expedition = new Expedition({ camp, loadout, target: huntTarget,
-  tripCents: MAP_CHOICES.find((m) => m.id === mapId)?.tripCents ?? EXPEDITION.tripCents,   // per-level operating cost (L02 $75)
-  mapName: MAP_CHOICES.find((m) => m.id === mapId)?.name ?? 'Test range',
+  tripCents: tripFor(mapId)?.tripCents ?? EXPEDITION.tripCents,   // per-level operating cost (L02 $75, #447 L03 $150)
+  mapName: tripFor(mapId)?.name ?? 'Test range',
   capabilities: () => {
     const g = camp.state.gear, carried = [...loadout.slots, ...loadout.pack];
     return [

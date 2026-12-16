@@ -1,0 +1,32 @@
+{
+ "entry": {
+  "text": "Level 3 · Lake Simcoe (greybox)the overnight shore from the roadside pull-off: camp, wait on the Point, photograph the Igopogo",
+  "href": "index.html?map=simcoe&dev"
+ },
+ "start": {
+  "map": "simcoe",
+  "slots": [
+   "tent",
+   "fireKit"
+  ],
+  "player": {
+   "x": 55,
+   "z": 66
+  },
+  "stage": "briefing",
+  "trip": 15000,
+  "overlay": true
+ },
+ "after": {
+  "stage": "search",
+  "locked": true,
+  "money": 100
+ },
+ "mapTitle": null,
+ "zone": true,
+ "end": {
+  "stage": "ended",
+  "outcome": "abandoned",
+  "text": "DEBRIEF · attempt A1\nGross revenue         $0\nBonus                 $0\nExpenses (trip)       -$150\nPayout cap            $1200 this trip\nLosses                none\nClosing cash          $100\n\nRESEARCH\nNew milestones        none\nCareer credibility    0\n\nTime out              3m 22s\nPHOTO ALBUM · 0/12 frames\nNo photos taken this hunt.\nClick or press Space to start a new hunt\n● FLASHLIGHT ONF: off\nCHARGED!\nSTAMINA\nBATTERY\n30% spares 0\nFEAR\ncalm\nHEALTH\n100 · aid 3 (X)\nENERGY\n80 · food 3 (Z)\nWATER\n74 · 3.0 L carried (Q) · 2.0 L in bottle, canteen 1.0 L (treated)\nBODY\n36.8°C · warming\nFATIGUE\n34 (rested)\n⚠"
+ }
+}

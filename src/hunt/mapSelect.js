@@ -28,6 +28,11 @@ export const MAP_CHOICES = [
     blurb: 'Boardwalks over black water and the old bridge. Something circles overhead.' },
 ];
 
+// #447 Levels reached only from the Developer page for now (not on the map list): their trip cost and name.
+export const DEV_TRIPS = { simcoe: { name: 'Lake Simcoe', tripCents: 15000 } };
+/** The operating cost (cents) and name of a trip to mapId: the map list, then the dev-only levels. */
+export function tripFor(mapId) { const c = MAP_CHOICES.find((m) => m.id === mapId) ?? DEV_TRIPS[mapId]; return c ? { name: c.name, tripCents: c.tripCents } : null; }
+
 export const TARGET_BY_MAP = { test: 'Bigfoot', forest: 'Bigfoot', swamp: 'Mothman', oromedonte: 'Sidehill Gouger', simcoe: 'Igopogo', l05: 'Mugwump', ozark: 'Ozark Howler', pointpleasant: 'Mothman', pinebarrens: 'Jersey Devil', cobaltgym: 'Old Yellow Top' };   // simcoe: L03 greybox, ?map=simcoe (#135)
 
 /** What the unlock rule reads from base camp. */
