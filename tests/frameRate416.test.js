@@ -49,7 +49,7 @@ test('far ground cover thins, the same plants every time; near cover is complete
   const again = [...kept]; cull.update(true); assert.deepEqual(zs(tw), again);
 });
 
-test('the fire lookout is a few merged draws, not one per strut', async () => {
+test('the fire tower is a few merged draws, not one per strut', async () => {
   const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
   const { buildRadioTower } = await import('../src/maps/oroLandmarks.js');

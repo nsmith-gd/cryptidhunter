@@ -8,24 +8,25 @@ import { WoodsLife, WOODS } from '../src/wildlife/woodsLife.js';
 // #421 The Oro-Medonte trip runs 5:30 PM into dark (9:40 PM) over 20 minutes; the Gouger lies up by day.
 const C = ORO.dusk, hm = (h, m = 0) => h * 60 + m;
 
-test('the trip clock: 5:30 PM to 9:40 PM in 20 real minutes, sunset 8:50, labelled dark', () => {
+test('the trip clock: 5:30 PM to 9:40 PM in 20 real minutes, labelled dark; #432 sunset 6:15, light failing from 6:45, night by 7:30', () => {
   assert.equal(C.startMin, hm(17, 30)); assert.equal(C.endMin, hm(21, 40)); assert.equal(C.seconds, 1200);
-  assert.equal(C.label, 'dark'); assert.equal(C.sunsetMin, hm(20, 50));
+  assert.equal(C.label, 'dark'); assert.equal(C.sunsetMin, hm(18, 15)); assert.equal(C.failsMin, hm(18, 45)); assert.equal(C.darkMin, hm(19, 30));
+  const realMin = (m) => (m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60;
+  assert.ok(realMin(C.darkMin) > 9 && realMin(C.darkMin) < 11, `night about 10 real minutes in (${realMin(C.darkMin).toFixed(1)})`);
 });
 
-test('light: afternoon, then the dusk grade to sunset, then fully dark by 9:40', () => {
-  assert.deepEqual(lightAt(C.startMin, C), { progress: 0, past: 0 });
-  assert.ok(lightAt(hm(19), C).progress < 0.7, 'still afternoon at 7 PM');
-  assert.ok(lightAt(hm(20, 10), C).progress > 0.7 && lightAt(hm(20, 10), C).progress < 1, 'dusk at 8:10');
+test('light (the generic curve, for trips without a grade of their own): dusk to sunset, then dark by the end', () => {
+  assert.ok(lightAt(C.startMin, C).progress >= 0.7, 'already the dusk grade at the start');
   assert.equal(lightAt(C.sunsetMin, C).progress, 1);
   assert.equal(lightAt(C.endMin, C, 180).past, 180, 'night at the deadline');
 });
 
-test('night: zero by day, rising from 8:30, full by 9:30', () => {
-  assert.equal(nightAt(hm(18), C), 0); assert.equal(nightAt(hm(20, 30), C), 0);
-  assert.ok(nightAt(hm(21), C) > 0.4 && nightAt(hm(21), C) < 1);
-  assert.equal(nightAt(hm(21, 30), C), 1);
+test('night: zero by day, rising from last light (6:45), full by 7:30', () => {
+  assert.equal(nightAt(hm(17, 30), C), 0); assert.equal(nightAt(hm(18, 45), C), 0);
+  assert.ok(nightAt(hm(19, 5), C) > 0.4 && nightAt(hm(19, 5), C) < 1);
+  assert.equal(nightAt(hm(19, 30), C), 1);
   assert.equal(nightAt(hm(21), { startMin: 0, endMin: 1 }), null, 'no sunset, no night');
+  assert.equal(nightAt(hm(20, 30), { sunsetMin: hm(20, 50) }), 0, 'without failsMin/darkMin: 20 min before sunset');
 });
 
 test('the Gouger is nocturnal: it wakes as the light fails and leaves few signs by day', () => {

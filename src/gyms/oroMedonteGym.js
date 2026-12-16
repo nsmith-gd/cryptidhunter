@@ -19,6 +19,7 @@
 //   sign-density sliders and a 'signs found / dropped' readout.
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
+import { nightAt } from '../maps/daylight.js';   // #432
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { EXHAUST } from '../survival/exhaustion.js';   // #396
@@ -78,6 +79,8 @@ const SPOTS = {
   car: { name: 'Car', x: map.exit.x + 1, z: map.exit.z - 2.5, look: [map.exit.x, map.exit.z - 40] },   // #405 inside the drive-out ring (H works here)
   trailEnd: campSpot(ORO_CAMPS.lower, 'Lower campsite'),   // #413 at the trail's way in, looking over the fire to the tent
   bank: { name: 'Rocky bank', x: ORO_BANK.x, z: ORO_BANK.shelf + 1, look: [ORO_BANK.x, ORO_BANK.foot + 20] },   // on top, facing down it
+  // #430 at its foot, facing up it: sprint up for the footing warning (stop and it clears; keep going ~1.5 s and you sprain)
+  bankFoot: { name: 'Rocky bank (foot, facing up)', x: ORO_BANK.x, z: ORO_BANK.foot + 3, look: [ORO_BANK.x, ORO_BANK.back] },
   // #358 mid-stream, in its channel, facing up it
   stream: { name: 'Stream', x: (map.creek[1].x + map.creek[2].x) / 2, z: (map.creek[1].z + map.creek[2].z) / 2, look: [map.creek[1].x, map.creek[1].z] },
   shore: { name: 'Lake shore', x: L.shore.x, z: L.shore.z, look: [map.lake.x, map.lake.z] },
@@ -201,10 +204,13 @@ for (const c of map.clearings ?? []) {
   let x, z, look, pitch = -0.04;
   if (c.view) { const vx = c.view.tx - c.x, vz = c.view.tz - c.z, vl = Math.hypot(vx, vz); x = c.x - vx / vl * c.r * 0.45; z = c.z - vz / vl * c.r * 0.45; look = [c.view.tx, c.view.tz]; pitch = -0.1; }
   else if (c.wet) { const dx = c.x - map.lake.x, dz = c.z - map.lake.z, dl = Math.hypot(dx, dz); x = c.x + dx / dl * c.r * 0.8; z = c.z + dz / dl * c.r * 0.8; look = [c.x - dx / dl * c.r * 2, c.z - dz / dl * c.r * 2]; }
-  else {   // a few steps in off the trail where it passes closest, looking across the glade
+  else {   // #424 on the trail, 9 m before it passes closest, looking along it with the glade opening beside it
     let best = null;
-    for (const t of map.trails) for (let i = 1; i < t.length; i++) for (let k = 0; k <= 20; k++) { const px = t[i - 1].x + (t[i].x - t[i - 1].x) * k / 20, pz = t[i - 1].z + (t[i].z - t[i - 1].z) * k / 20, d = Math.hypot(px - c.x, pz - c.z); if (!best || d < best.d) best = { x: px, z: pz, d }; }
-    x = c.x + (best.x - c.x) * 0.6; z = c.z + (best.z - c.z) * 0.6; look = [c.x - (best.x - c.x) * 1.2, c.z - (best.z - c.z) * 1.2];
+    map.trails.forEach((t, ti) => { for (let i = 1; i < t.length; i++) { const d = Math.hypot(t[i].x - c.x, t[i].z - c.z); if (!best || d < best.d) best = { t, i, d }; } });
+    const walk = (dir, m) => { let i = best.i, run = 0; while (i + dir >= 0 && i + dir < best.t.length && run < m) { run += Math.hypot(best.t[i + dir].x - best.t[i].x, best.t[i + dir].z - best.t[i].z); i += dir; } return best.t[i]; };
+    const from = walk(-1, 9), to = walk(1, 12);
+    x = from.x; z = from.z; look = [to.x + (c.x - to.x) * 0.25, to.z + (c.z - to.z) * 0.25]; pitch = -0.14;
+    SPOTS[`clearing_${c.id}`] = { name: c.name, x, z, look, pitch, exact: true }; continue;
   }
   SPOTS[`clearing_${c.id}`] = { name: c.name, x, z, look, pitch };
 }
@@ -299,12 +305,26 @@ if (map.tower) {
     return true;
   };
   const trail = map.trails[0], at = trail.find((p) => Math.hypot(p.x - tw.x, p.z - tw.z) < 190 && sees(p.x, p.z)) ?? trail.reduce((a, p) => (Math.hypot(p.x - tw.x, p.z - tw.z) < Math.hypot(a.x - tw.x, a.z - tw.z) ? p : a));
-  SPOTS.tower = { name: 'Fire lookout (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
+  SPOTS.tower = { name: 'Fire tower (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
   const gx = tw.x + gate.x, gz = tw.z + gate.z;
-  SPOTS.towerBase = { name: 'Fire lookout gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
+  SPOTS.towerBase = { name: 'Fire tower gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
+}
+// #424 The trail marks: `forkpost` walks up trail 0 to the fork's marker post; `blaze` stands on the trail facing the
+// first painted trunk past the lower campsite.
+if (map.trailMarks) {
+  const t0 = map.trails[0], back = (p, m) => { let i = t0.reduce((b, q, k) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(t0[b].x - p.x, t0[b].z - p.z) ? k : b), 0), run = 0; while (i > 0 && run < m) { run += Math.hypot(t0[i].x - t0[i - 1].x, t0[i].z - t0[i - 1].z); i--; } return t0[i]; };
+  const f = map.trailMarks.forks[0];
+  if (f) { const a = back(f, 8); SPOTS.forkPost = { name: 'Trail fork marker post', x: a.x, z: a.z, look: [f.post.x, f.post.z], pitch: -0.12, exact: true }; }
+  { const a = t0[0], b = t0.find((p) => Math.hypot(p.x - a.x, p.z - a.z) > 22) ?? t0[4]; SPOTS.trailStart = { name: 'Trail start (from the car)', x: a.x + (a.x - b.x) * 0.15, z: a.z + (a.z - b.z) * 0.15, look: [b.x, b.z], pitch: -0.12, exact: true }; }
+  const lc = map.places.find((p) => p.id === 'lowerCamp') ?? t0[0];
+  // the main trail's blazes are #431's (map.blazes.marks: { at, yaw }); the shore branch's are map.trailMarks.blazes
+  const m431 = (map.blazes?.marks ?? []).filter((q) => !q.post).map((q) => ({ x: q.at.x, z: q.at.z, nx: Math.sin(q.yaw), nz: Math.cos(q.yaw) }));
+  const b = m431.find((q) => Math.hypot(q.x - lc.x, q.z - lc.z) > 40 && q.z < lc.z) ?? m431[0] ?? map.trailMarks.blazes[0];
+  if (b) { const a = back({ x: b.x + b.nx * 4, z: b.z + b.nz * 4 }, 5); SPOTS.blaze = { name: 'Blaze on a trunk', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.02, exact: true }; }
 }
 export const LOOK_SPOTS = {
-  tower: { id: 'tower', name: 'Fire lookout (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire lookout gate' },   // #423
+  forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
+  tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
@@ -476,7 +496,7 @@ const SLIDERS = [
   ['Upset stomach starts after (game min, +0-2)', HYDRATION.illness, 'delayMin', 0, 10, 0.5],   // #407
   ['Upset stomach lasts (game min)', HYDRATION.illness, 'lastsMin', 1, 60, 1],   // #407
   ['Injury: steep threshold', TERRAIN_INJURY, 'steep', 0.1, 0.9, 0.01],
-  ['Injury: scripted delay (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
+  ['Injury: warning before sprain (s)', TERRAIN_INJURY, 'firstAfter', 0, 6, 0.1],
   ...(gouger ? [['Gouger contour speed (m/s)', gouger.profile, 'roamSpeed', 0.2, 4, 0.1], ['Gouger startle distance (m)', gouger.profile.stalk, 'startle', 2, 30, 0.5],
     // #345 stealth: crouch hearing (x the walking range on top of the quieter crouch gait), the crouched freeze, personal space
     ['Gouger crouch hearing multiplier', gouger.perception.cfg, 'crouchHearing', 0, 2, 0.05],
@@ -688,10 +708,16 @@ addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); 
 // ---- readouts --------------------------------------------------------------------------------------------------
 const C = hunt.clockCfg;
 const fmtTime = () => { const m = C.startMin + Math.min(1, hunt.elapsed / C.seconds) * (C.endMin - C.startMin) + Math.max(0, hunt.elapsed - C.seconds) * (C.endMin - C.startMin) / C.seconds; const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+// #432 the clock's speed: trip minutes per real minute (1x in play: 12.5), and the light it has reached
+const clockRate = () => (C.endMin - C.startMin) / (C.seconds / 60) * (clock.scale || 0);
+const lightWord = () => { const n = nightAt(hunt.clockMinutes, C); return n == null ? '' : n <= 0 ? (hunt.clockMinutes < (C.sunsetMin ?? 0) ? 'golden' : 'sunset') : n < 1 ? `light failing ${(n * 100).toFixed(0)}%` : 'night'; };
+const realMinAt = (m) => ((m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60).toFixed(1);
 const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 export function gougerState(g) {
   if (!g) return '-';
   if (g.state === 'flee') return 'flee';
+  // #434 the danger ladder's stages (alert, display, attack) show only in the F4 AI debug
+  if (g.ladder && ['alert', 'display', 'charge'].includes(g.state)) return G.aiDebug?.visible ? `${g.state} (danger ${g.ladder.stage})` : 'reacting to you (F4 shows how)';
   if (g.state === 'display') return 'huff + stamp (personal space)';   // #345
   if (g.state === 'bluff') return g.bluffPhase === 'rear' ? 'BLUFF: rearing up' : 'BLUFF: charging';   // #422
   if (g.state === 'stalk') return g.perception?.observed ? 'watched-freeze' : 'stalk (shadowing)';
@@ -716,14 +742,14 @@ const approach = { closest: Infinity, hiddenAt: null, last: null };
 function gougerAhead(d = 15) {
   if (!gouger) return;
   const x = player.position.x - Math.sin(player.yaw) * d, z = player.position.z - Math.cos(player.yaw) * d, s = gouger.agent.grid.sample?.(x, z, 6) ?? { x, z };
-  gouger.brain?.reset?.(); G.gymGouger.at(s.x, s.z); gouger.lastBluff = -1e9; gouger.rear = 0;
+  gouger.brain?.reset?.(); G.gymGouger.at(s.x, s.z); gouger.lastBluff = -1e9; gouger.rear = 0; gouger.selfMove = false;
   Object.assign(approach, { closest: Infinity, hiddenAt: null, last: null });
 }
 G.gougerAhead = gougerAhead; G.approach = approach;
 setInterval(() => {
   if (!gouger || approach.last) return;
   const d = Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z);
-  if (['flee', 'display', 'bluff'].includes(gouger.state) || gouger.perception?.detected) {
+  if (['flee', 'display', 'bluff', 'charge'].includes(gouger.state) || (!gouger.ladder && gouger.perception?.detected)) {   // #434 on the ladder, detected isn't a bolt
     if (approach.closest < Infinity) approach.last = { closest: approach.closest, hidden: !!approach.hiddenAt, how: gouger.state };
     return;
   }
@@ -751,6 +777,7 @@ function readouts() {
     ['Tired camera (#417)', (() => { const ex = G.exhaustion; if (!ex) return 'off'; return `sway ${Math.round(ex.swayK * 100)}% (from fatigue 85)${G.photo?.raise > 0.5 ? ` · ${ex.sway.speed.toFixed(1)}°/s` : ' · raise the camera'}${ex.spent ? ' · SPENT: photos blurred + tilted' : ''} · car ${ex.nearCar ? 'within 20 m: no stumbles' : 'over 20 m'}`; })()],
     ['Health', `${survival.health.value.toFixed(0)}`],
     ['Injuries', inj ? `${inj.count} · cooldown ${inj.cooldown.toFixed(1)} s${inj.scripted ? ` · scripted next${inj.warned ? ' (warned)' : ''}` : ''}` : 'off'],
+    ['Footing (#430)', inj ? `${inj.footing ? 'RISKY' : 'ok'} · warning ${inj.rushFor.toFixed(1)} / ${TERRAIN_INJURY.firstAfter.toFixed(1)} s · slope ${(Math.atan(inj.slope ?? 0) * 180 / Math.PI).toFixed(0)}° (${(inj.slope ?? 0).toFixed(2)}, risky from ${(Math.atan(TERRAIN_INJURY.steep) * 180 / Math.PI).toFixed(0)}° sprinting) · warnings ${inj.warnings ?? 0}` : 'off'],
     ['Gouger', gouger ? `${gougerState(gouger)} · ${gd.toFixed(0)} m` : 'none'],
     ['Woods (#410)', G.woods ? `${(G.woods.wildlife?.critters ?? []).filter((c) => !c.off).length} small + ${G.woods.deer.filter((d) => d.on).length} deer out · deer ${G.woods.deer.filter((d) => d.on).map((d) => `${d.state} ${Math.hypot(d.x - p.x, d.z - p.z).toFixed(0)} m`).join(', ') || '-'}${G.woods.heard.length ? ` · last heard: ${G.woods.heard.at(-1).kind}` : ''}` : '-'],
     ['Game path', gouger && map.gamePaths ? (() => { const n = map.gamePaths.nearest(gouger.agent.x, gouger.agent.z); return `${n.d < 4 ? 'on' : `${n.d.toFixed(0)} m off`} the ${map.gamePaths.pathAt(n.s)} · ${gouger.pathDir > 0 ? 'anticlockwise' : 'clockwise'}${gouger.state === 'flee' && gouger.fleeHow ? ` · fled ${gouger.fleeHow}` : ''}`; })() : '-'],
@@ -767,8 +794,8 @@ function readouts() {
       return pr ? (pr.climb ? `yes · ${pr.height.toFixed(1)} m` : `no · ${pr.height.toFixed(1)} m (${pr.why.toLowerCase()})`) : 'no'; })()],
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
-    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
-    ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'display' ? 'huffed' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · bluffs ${gouger?.bluffs ?? 0}`],
+    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}`],
+    ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
   ];
   ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated|ILL/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');
@@ -807,7 +834,9 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       const k = G.kitCull?.stats, crit = (G.map.wildlife?.critters ?? []).filter((c) => c.o.visible).length + (G.woods?.deer ?? []).filter((d) => d.on && d.o.visible).length;
       const signs = G.clues?.clues ?? [], drawn = signs.filter((c) => c.object.visible).length;
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
-        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}`;
+        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
+        + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
+        + (G.hush?.on ? ' · woods quiet' : '');
     }
     requestAnimationFrame(tick);
   };

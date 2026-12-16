@@ -30,8 +30,9 @@ export class Fear {
    * (cabin, tent). screenSway: share of the shake shown on screen (0 for VR).
    * scene: scanned for lamps (PointLights).
    */
-  constructor({ scene, player, flashlight, camera, getThreats, safeZone, safeZones = [], screenSway = FEAR.screenSway, daylit = () => false, gloom = () => 1 }) {
+  constructor({ scene, player, flashlight, camera, getThreats, safeZone, safeZones = [], screenSway = FEAR.screenSway, daylit = () => false, gloom = () => 1, far = null }) {
     this.daylit = daylit;         // #341 a daylight trip before dusk: no torch is no darkness
+    this.far = far;               // #432 0 at the car .. 1 deep in the woods: the dark frightens you more the further out you are
     this.gloom = gloom;           // #421 0..1 how far the light has failed: the dark frightens you more as it goes
     this.safeZones = safeZones;
     this.screenSway = screenSway;
@@ -115,7 +116,7 @@ export class Fear {
     const dark = !torch && lamp < 0.3 && !safe && !this.daylit(); // inside a tent/cabin/van the dark isn't frightening
     // Dread (#114) makes fear build faster as the night wears on (dreadMul 1 .. 1.8).
     const dm = this.dreadMul ?? 1;
-    if (dark) { rate += FEAR.darkRise * dm * Math.max(0.15, Math.min(1, this.gloom())); reasons.push('dark'); }
+    if (dark) { rate += FEAR.darkRise * dm * Math.max(0.15, Math.min(1, this.gloom())) * (this.far ? 0.35 + 0.65 * Math.max(0, Math.min(1, this.far())) : 1); reasons.push('dark'); }
     if (near > 0) { rate += FEAR.nearRise * near * near * dm; reasons.push('cryptid near'); }
     if (near === 0) {
       if (safe) { rate -= FEAR.safeFall; reasons.push('safe'); }

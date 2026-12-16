@@ -42,7 +42,7 @@ export function tileMesh(mesh, size) {
     tiles.push(tile);
   }
   mesh.visible = false;
-  mesh.userData.tiles = tiles;
+  mesh.userData.tiles = tiles; mesh.userData.drawnByTwins = true;   // #434 hidden but still solid for sight lines
   return tiles;
 }
 

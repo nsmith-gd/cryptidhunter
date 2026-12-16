@@ -41,7 +41,7 @@ function bucket(it, a, ox, oz) {
 }
 
 export class InstanceCull {
-  constructor(camera, scene = null) { this.camera = camera; this.scene = scene; this.items = []; this.at = null; this.yaw = 0; this.reach = Infinity; this.stats = { instances: 0, drawn: 0, tris: 0, shadowed: 0 }; }
+  constructor(camera, scene = null) { this.camera = camera; this.scene = scene; this.items = []; this.at = null; this.yaw = 0; this.reach = Infinity; this.lift = 1; this.liftAt = 1; this.stats = { instances: 0, drawn: 0, tris: 0, shadowed: 0 }; }
 
   /** Cull `im` (an InstancedMesh) to `radius` metres; `cover` thins it with distance (#416). Returns the twin. */
   add(im, radius, { cover = false } = {}) {
@@ -49,6 +49,7 @@ export class InstanceCull {
     const far = im.castShadow ? this.twin(im, '~far', false) : null;   // #416 the shadowless tier past CULL.shadowR
     const tris = (im.geometry.index ? im.geometry.index.count : im.geometry.attributes.position.count) / 3;
     this.items.push({ im, twin, far, radius, cover, tris, ver: -1, cver: -1 });
+    im.userData.drawnByTwins = true;   // #434 hidden but still solid: photo and trail-camera sight lines test it
     this.setEnabled(CULL.enabled);
     return twin;
   }
@@ -79,15 +80,16 @@ export class InstanceCull {
     const changed = this.items.some((it) => it.im.instanceMatrix.version !== it.ver);
     const fog = this.scene?.fog, reach = fog?.isFogExp2 && fog.density > 0 ? CULL.fogReach / fog.density : Infinity;   // #416
     const fogMoved = Math.abs(Math.min(reach, 1e4) - Math.min(this.reach, 1e4)) > 6;
-    if (!force && !changed && !fogMoved && this.at && Math.hypot(p.x - this.at.x, p.z - this.at.z) < CULL.step && turned < CULL.turn) return;
-    this.at = { x: p.x, z: p.z }; this.yaw = yaw; this.reach = reach;
+    const lifted = Math.abs(this.lift - this.liftAt) > 0.05;   // #431 the fire tower's deck stretches the reach
+    if (!force && !changed && !fogMoved && !lifted && this.at && Math.hypot(p.x - this.at.x, p.z - this.at.z) < CULL.step && turned < CULL.turn) return;
+    this.at = { x: p.x, z: p.z }; this.yaw = yaw; this.reach = reach; this.liftAt = this.lift;
     const fl = Math.hypot(d.x, d.z) || 1, fx = d.x / fl, fz = d.z / fl;
     let instances = 0, drawn = 0, tris = 0, shadowed = 0;
     const S2 = CULL.shadowR * CULL.shadowR, [t0, tk] = CULL.thin;
     for (const it of this.items) {
       const { im, twin, far, cover } = it, a = im.instanceMatrix.array, out = twin.instanceMatrix.array, outF = far?.instanceMatrix.array;
       const ca = im.instanceColor?.array, co = twin.instanceColor?.array, cf = far?.instanceColor?.array;
-      const radius = Math.min(it.radius, reach);
+      const radius = Math.min(it.radius * this.lift, reach);
       const e = im.matrixWorld.elements, ox = e[12], oz = e[14], R2 = radius * radius, N2 = CULL.near * CULL.near;
       let j = 0, jf = 0, m = 0;
       if (!it.pick || it.pick.length < im.count) it.pick = new Int32Array(im.count);

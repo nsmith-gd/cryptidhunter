@@ -80,6 +80,11 @@ export class AIDebug {
       }
       lines.push(`  ${c.playerDistance.toFixed(1)} m from you · level ${c.level} · agitation ${c.agitation.toFixed(2)}`);
       if (c.brain) lines.push(`  tree: ${c.brain.pathText}`);
+      if (c.ladder) {   // #434 the danger ladder: only shown here (F4)
+        const L = c.ladder, bar = (v) => '█'.repeat(Math.round(Math.min(1, v) * 10)).padEnd(10, '·');
+        lines.push(`  DANGER ${['0 UNAWARE', '1 ALERT', '2 DISPLAY', '3 ATTACK'][L.stage]}  threat ${bar(L.threat)} ${L.threat.toFixed(2)} (steps ${L.cfg.steps.join('/')})`);
+        lines.push(`    ${L.why.length ? L.why.join(', ') : 'nothing reaching it'}`);
+      }
       for (const h of c.history.slice(-5).reverse()) {
         lines.push(`  ${h.t.toFixed(1).padStart(6)}s ${h.from} → ${h.to}${h.why ? ` (${h.why})` : ''}`);
       }

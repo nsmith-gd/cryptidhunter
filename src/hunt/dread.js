@@ -235,6 +235,10 @@ export function dreadFeedback(value) {
  */
 export const DAY_SOUND = { cricketsFrom: 19 * 60, cricketsFull: 19 * 60 + 30, rustleGap: [6, 20], gustGap: [14, 40], windBed: 0.03, gustPeak: [2.0, 3.0],
   gustClip: [0.22, 0.4], birdGap: [6, 20], birdVol: [0.05, 0.14], birdsFade: [18 * 60 + 30, 19 * 60 + 30], creek: 0.22, creekNear: 4, creekFar: 30 };
+// #432 The woods go quiet: while the Gouger is within `near` metres and you can't see it, the crickets and the birds
+// stop (cut over ~`cut` s, as if something big just went still nearby) and come back over ~`back` s once it is further
+// than `clear` metres off (or you've seen it: then you know what it is). Wind, rustles and the creek carry on.
+export const HUSH = { near: 25, clear: 32, cut: 0.35, back: 3.0 };
 export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false, random = Math.random, bank = daylight ? clipBank(ctx) : null } = {}) {
   const master = ctx.createGain(); master.gain.value = 0.6; master.connect(dest);
   // Crickets: pulsed high band-passed noise. (A long noise buffer, so the wind under it never repeats audibly.)
@@ -247,7 +251,8 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
   const lfo = ctx.createOscillator(); lfo.frequency.value = 7; const lfoAmt = ctx.createGain(); lfoAmt.gain.value = 0.5;
   lfo.connect(lfoAmt).connect(crPulse.gain);
   const crVol = ctx.createGain(); crVol.gain.value = daylight ? 0 : 0.5;
-  cr.connect(crBp).connect(crPulse).connect(crVol).connect(master);
+  const hushGain = ctx.createGain(); hushGain.gain.value = 1; hushGain.connect(master);   // #432 the crickets and birds fall silent
+  cr.connect(crBp).connect(crPulse).connect(crVol).connect(hushGain);
   // Wind: low-passed noise.
   const wind = noise(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
   const windVol = ctx.createGain(); windVol.gain.value = daylight ? DAY_SOUND.windBed : 0.25;
@@ -278,7 +283,8 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
   const gap = ([a, b]) => a + random() * (b - a);
   // #414 recorded layers: canopy gusts and distant birds (panned, rolled off), and the creek loop (faded by distance)
   const clipVol = ctx.createGain(); clipVol.gain.value = daylight ? 1 : 0; clipVol.connect(master);
-  const birdVol = ctx.createGain(); birdVol.gain.value = 1; birdVol.connect(clipVol);
+  const birdVol = ctx.createGain(); birdVol.gain.value = 1;
+  const birdHush = ctx.createGain(); birdHush.gain.value = 1; birdVol.connect(birdHush).connect(clipVol);   // #432
   const creekVol = ctx.createGain(); creekVol.gain.value = 0; creekVol.connect(clipVol);
   let creekSrc = null, birds = [], gusts = [], nextBird = ctx.currentTime + gap(DAY_SOUND.birdGap) * 0.4;
   const placed = (into, { pan = (random() * 2 - 1) * 0.9, top = 6000 } = {}) => {
@@ -287,6 +293,7 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
     node.connect(into); return f;
   };
   const birdShare = () => (minutes == null ? 1 : Math.max(0, Math.min(1, 1 - (minutes - DAY_SOUND.birdsFade[0]) / (DAY_SOUND.birdsFade[1] - DAY_SOUND.birdsFade[0]))));
+  let hush = 0;   // #432
   let minutes = null, rustles = [], nextRustle = ctx.currentTime + gap(DAY_SOUND.rustleGap) * 0.5, nextGust = ctx.currentTime + gap(DAY_SOUND.gustGap) * 0.4;   // #414 the first gust inside half a minute
   const cricketShare = () => (!daylight ? 1 : minutes == null ? 0 : Math.max(0, Math.min(1, (minutes - DAY_SOUND.cricketsFrom) / (DAY_SOUND.cricketsFull - DAY_SOUND.cricketsFrom))));
   let k = 0, fb = dreadFeedback(0), next = ctx.currentTime + 0.2, nextBreath = ctx.currentTime + 0.3;
@@ -326,7 +333,7 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
     }
     while (nextBird < until) {   // #414 a songbird somewhere off in the trees (none once the light goes)
       const b = bank?.pick('birds', random), share = birdShare();
-      if (b && share > 0.02) { playClip(ctx, placed(birdVol, { top: 3500 + random() * 3000 }), b, nextBird, { vol: gap(DAY_SOUND.birdVol) * share, fadeIn: 0.05 }); birds.push(+nextBird.toFixed(2)); if (birds.length > 40) birds.shift(); }
+      if (b && share > 0.02 && hush < 0.5) { playClip(ctx, placed(birdVol, { top: 3500 + random() * 3000 }), b, nextBird, { vol: gap(DAY_SOUND.birdVol) * share, fadeIn: 0.05 }); birds.push(+nextBird.toFixed(2)); if (birds.length > 40) birds.shift(); }
       nextBird += gap(DAY_SOUND.birdGap);
     }
     if (!creekSrc && bank?.get('creek-loop')) { creekSrc = playClip(ctx, placed(creekVol, { pan: 0, top: 9000 }), bank.get('creek-loop'), ctx.currentTime, { loop: true, fadeIn: 0.5 }); }
@@ -341,6 +348,14 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
       breathVol.gain.setTargetAtTime(fb.breath * 0.55, at, 0.8);
     },
     tick(ahead = 0.5) { schedule(ctx.currentTime + ahead); },
+    /** #432 1: something is close and unseen, the crickets and birds go silent (fast); 0: they come back (slowly). */
+    setHush(h, at = ctx.currentTime) {
+      const v = h ? 1 : 0;
+      if (v === hush) return;
+      hush = v; this.hushed = !!v;
+      for (const g of [hushGain, birdHush]) { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(1 - v, at, v ? HUSH.cut / 3 : HUSH.back / 3); }
+    },
+    hushed: false,
     /** #341 the time of day (minutes since midnight) on a daylight trip: the crickets come in after 7:00 PM. */
     setTime(m) { minutes = m; },
     crickets: daylight ? 0 : 0.5,           // the chorus's target level (checks: 0 on a daylight afternoon)

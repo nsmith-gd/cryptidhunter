@@ -78,8 +78,10 @@ export class NightLighting {
         fragmentShader: `
           uniform vec3 horizon, zenith, glow, moonDir, band; varying vec3 vDir;
           void main() {
-            float h = max(vDir.y, 0.0);
-            vec3 col = mix(horizon, zenith, pow(h, 0.45));
+            // #431 a smooth max(y, 0): the gradient eases into the horizon instead of a crease (seen from up the fire
+            // tower, where the fogged-out edge of the world sits just under the horizon line)
+            float h = max(vDir.y, 0.0), hs = 0.5 * (vDir.y + sqrt(vDir.y * vDir.y + 0.0016));
+            vec3 col = mix(horizon, zenith, pow(hs, 0.45));
             float m = max(dot(vDir, moonDir), 0.0);
             col += glow * (pow(m, 6.0) * 0.55 + pow(m, 60.0) * 0.6);   // haze glow around the moon
             col += vec3(0.85, 0.9, 1.0) * smoothstep(0.99955, 0.9997, m); // the moon disc

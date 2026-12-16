@@ -37,6 +37,6 @@ test('#402 from the car (south end) the lookout is a little east of due north on
   assert.ok(b > 0 && b < 10, `about N: ${b.toFixed(1)}°`);
   assert.ok(diff(b, deg(Math.atan2(tx - px, -(ty - py)))) < 1);
   const src = readFileSync(new URL('../src/nav/fieldMap.js', import.meta.url), 'utf8');
-  assert.match(src, /an inked fire lookout/);
+  assert.match(src, /an inked fire tower/);
   assert.match(src, /heading, 0 = north/);
 });
