@@ -27,6 +27,7 @@ export const WEDGE = {
   lostAfter: 150,      // s without reading a sign: the wedges clear
   lostDist: 60,        // m from the last sign read: the wedges clear
   lean: { blend: 0.5, clamp: 25 },   // #459 with a live target: halfway from the print line to the bearing at it, within 25 deg of it
+  aim: { fresh: 4, old: 25 },        // #468 with a live target: the wedge points at it, off by up to this many degrees (fresh sign .. old sign)
 };
 
 const DEG = Math.PI / 180;
@@ -41,7 +42,7 @@ export function signJitter(id) { let h = (Number(id) || 0) * 2654435761 >>> 0; h
  * at: the sign {x, z}; ahead: where the true route leads from it {x, z}; age: s since it was left;
  * earlier: previous wedges [{ at, trueHeading, age, readAt }] (the agreement check), now: the game clock (s).
  */
-export function wedgeFor({ id, at, ahead, age = 0, earlier = [], now = 0, target = null }, cfg = WEDGE) {
+export function wedgeFor({ id, at, ahead, age = 0, earlier = [], now = 0, target = null, fresh = null }, cfg = WEDGE) {
   const dx = ahead.x - at.x, dz = ahead.z - at.z;
   if (Math.hypot(dx, dz) < 0.5) return null;
   const trueHeading = headingOf(dx, dz);
@@ -58,11 +59,13 @@ export function wedgeFor({ id, at, ahead, age = 0, earlier = [], now = 0, target
   deg = Math.max(cfg.min, deg);
   const angle = deg * DEG;
   let heading = trueHeading + signJitter(id) * cfg.jitter * angle, bearing = null;
-  // #459 Signs lean toward the Gouger: with its current position (target) the wedge points between the old print line
-  // and the bearing to it, never more than lean.clamp degrees off that bearing.
+  // #459 Signs lean toward the Gouger. #468 With its current position (target) the wedge points at it, off by a fixed
+  // per-sign error that shrinks as the sign is fresher (aim.old degrees for an old sign down to aim.fresh for a fresh
+  // one): never away from it. fresh: 0..1 how fresh the sign looks (else from its age).
   if (target && Math.hypot(target.x - at.x, target.z - at.z) > 0.5) {
     bearing = headingOf(target.x - at.x, target.z - at.z);
-    heading = leanHeading(heading, bearing, cfg.lean ?? WEDGE.lean);
+    const aim = cfg.aim ?? WEDGE.aim, f = fresh ?? 1 - old;
+    heading = bearing + signJitter(id) * (aim.old + (aim.fresh - aim.old) * Math.max(0, Math.min(1, f))) * DEG;
   }
   const opacity = cfg.opacityFresh + (cfg.opacityOld - cfg.opacityFresh) * old;
   return { at: { x: at.x, z: at.z }, heading, angle, opacity, age, trueHeading, agree, readAt: now, id, bearing };

@@ -1,0 +1,12 @@
+trip 1 (seed=4680): area "the den side"; first sign up the trail: print at (60.4, -216.7), 686 m from the car; the Gouger at (-102.1, -256.5)
+trip 2 (seed=4681): area "the lake side"; first sign up the trail: scat at (136, 17.5), 596 m from the car; the Gouger at (140, -38.1)
+two trips in a row: first sign 246 m apart, the Gouger 326 m apart: PASS
+read 1: print: 12.3 deg off the bearing to it; 20 m along it: 162 -> 143 m  "Heading NW, uphill side short. This afternoon: lopsided pair, short side uphill, so it's walking the contour heading north-west. Trampled round in a small circle: it stood here grazing. It went off roughly west."
+read 2: scat: 12.9 deg off the bearing to it; 20 m along it: 143 -> 123 m  "Heading NW from your last sign. This afternoon: droppings. Trampled round in a small circle: it stood here grazing. It went off roughly west, the way your last signs point."
+read 3: hair: 11 deg off the bearing to it; 20 m along it: 123 -> 104 m  "Heading NW from your last sign. This afternoon: hair snagged on a bush. Trampled round in a small circle: it stood here grazing. It went off roughly west, the way your last signs point."
+every read points at it and takes you closer: PASS
+re-read after it moved 50 m: 12.3 deg off the bearing to where it is now: PASS
+saved 1-fur-tuft-torch-off (hair (fresh); torch lit: false; clock 20:54)
+saved 2-fur-tuft-torch-on (hair (fresh); torch lit: true; clock 20:55)
+page errors: none
+(this trip's fresh sign was the tuft, so the fresh-print shots were the same tuft and are left out)
