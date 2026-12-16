@@ -3,6 +3,8 @@
 // panel reads out its phase, the distance, the time to its next charge and what it has done, with sliders
 // for the charge interval, the charge speed and the hide-to-lose-it / lost-you times, and buttons to charge now or start
 // over (top right, under the clock). Check: watch the display, then a charge; step behind the trunk as it sets up and it runs into it, dazed.
+// #467 After that first charge it closes the gap: sliders for its trigger range, the distance it shadows you at, the length
+// of the tell (snort, stamp, head down) and the cooldown between charges.
 const G = window.__game, { player, cryptids, map } = G;
 const gouger = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
 const H = gouger?.hunt;
@@ -52,25 +54,28 @@ export function startHunt() {
 if (H) {
   const C = H.cfg, mid = { get v() { return (C.interval[0] + C.interval[1]) / 2; }, set v(x) { C.interval = [Math.max(3, x - 25), x + 25]; } };
   const SL = [['Charge interval (s, ±25)', mid, 'v', 10, 120, 1], ['Charge speed (m/s)', C.charge, 'speed', 3, 16, 0.5],
-    ['Hide to lose it (s)', C, 'hideTime', 0.5, 10, 0.5], ['Lost you for (s)', C, 'lostTime', 3, 60, 1]];
+    ['Hide to lose it (s)', C, 'hideTime', 0.5, 10, 0.5], ['Lost you for (s)', C, 'lostTime', 3, 60, 1],
+    ['Trigger range (m)', C.close, 'trigger', 4, 25, 0.5], ['Shadow distance (m)', C.close, 'keep', 4, 30, 0.5],
+    ['Tell length (s)', C, 'setup', 0.3, 3, 0.1], ['Charge cooldown (s)', C.close, 'cooldown', 1, 30, 0.5]];
   const el = Object.assign(document.createElement('div'), { id: 'hunt-gym' });
   Object.assign(el.style, { position: 'fixed', top: '64px', right: '10px', zIndex: 14, background: 'rgba(10,8,6,0.82)',
     color: '#e8dcc8', font: '12px monospace', padding: '6px 10px', border: '1px solid #6a4a2a', borderRadius: '4px', width: '420px' });
-  el.innerHTML = `<b style="color:#f0a040">GOUGER HUNT GYM (#460)</b> <span style="color:#998">Esc for the mouse</span><div id="hg-ro" style="white-space:pre;margin:4px 0"></div>
+  el.innerHTML = `<b style="color:#f0a040">GOUGER HUNT GYM (#460 #467)</b> <span style="color:#998">Esc for the mouse</span><div id="hg-ro" style="white-space:pre;margin:4px 0"></div>
 ${SL.map(([n, o, k, a, b, s], i) => `<label style="display:flex;gap:6px;align-items:center"><span style="flex:1">${n}</span><input type="range" data-i="${i}" min="${a}" max="${b}" step="${s}" value="${o[k]}" style="width:120px"><span id="hg-v${i}" style="width:34px">${o[k]}</span></label>`).join('')}
-<button id="hg-charge">Charge now</button> <button id="hg-reset">Start over (display, 15 m)</button>`;
+<button id="hg-charge">Charge now</button> <button id="hg-close">Close in now</button> <button id="hg-reset">Start over (display, 15 m)</button>`;
   document.body.append(el);
   el.addEventListener('input', (e) => { const i = e.target.dataset.i; if (i == null) return; const [, o, k] = SL[i]; o[k] = +e.target.value; el.querySelector(`#hg-v${i}`).textContent = e.target.value; });
   el.addEventListener('click', (e) => {
     if (e.target.id === 'hg-charge' && H.phase === 'shadow') H.next = 0;
     if (e.target.id === 'hg-reset') startHunt();
+    if (e.target.id === 'hg-close') H.closeIn('gym');
   });
   for (const t of ['mousedown', 'click', 'keydown']) el.addEventListener(t, (e) => e.stopPropagation());
   const ro = el.querySelector('#hg-ro');
   setInterval(() => {
     const d = Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z);
-    ro.textContent = `phase  ${H.phase ?? 'not hostile'}  (${gouger.state})\ndistance  ${d.toFixed(1)} m    next charge  ${H.toCharge != null ? `${H.toCharge.toFixed(1)} s` : '-'}`
-      + `\ncharges ${H.charges}  dazed ${H.dazes}  hits ${H.hits}   hidden ${H.hidden.toFixed(1)} / ${C.hideTime} s`
+    ro.textContent = `phase  ${H.phase ?? 'not hostile'}  (${gouger.state})  ${H.close ? 'CLOSING IN' : 'hanging back'}\ndistance  ${d.toFixed(1)} m    next charge  ${H.toCharge != null ? `${H.toCharge.toFixed(1)} s` : '-'}`
+      + `\ncharges ${H.charges}  dazed ${H.dazes}  hits ${H.hits}   hidden ${H.hidden.toFixed(1)} / ${C.hideTime} s  not fooled ${H.notFooled}`
       + `\nlast  ${H.log.at(-1) ? `${H.log.at(-1).to}: ${H.log.at(-1).why}` : '-'}`;
   }, 150);
   // Into it as soon as you click into the game (the map and the Gouger are placed by then)

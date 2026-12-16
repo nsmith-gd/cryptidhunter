@@ -21,8 +21,8 @@ export const WEDGE = {
   agreeDist: 60,       // m: nor one further than this
   ageFull: 1200,       // s: a sign this old reads fully "old" (a Gouger sign's whole life)
   jitter: 0.15,        // the centre is off the true way by up to this share of the width
-  opacityFresh: 0.3,
-  opacityOld: 0.12,
+  opacityFresh: 0.42,  // director (#459 follow-up): the wedge toward it stands out more
+  opacityOld: 0.2,
   keep: 3,             // wedges kept on the ground (the newest is brightest)
   lostAfter: 150,      // s without reading a sign: the wedges clear
   lostDist: 60,        // m from the last sign read: the wedges clear

@@ -37,7 +37,7 @@ export function lockRefusedNotice() {
   if (!n) {
     n = document.createElement('div');
     n.id = 'lock-refused';
-    n.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:90;background:#000c;color:#ffd88a;font:14px monospace;padding:6px 14px;border:1px solid #ffd88a88;pointer-events:none;';
+    n.style.cssText = 'position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:90;background:#000c;color:#ffd88a;font:14px monospace;padding:6px 14px;border:1px solid #ffd88a88;pointer-events:none;';
     document.body.append(n);
     document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) n.style.display = 'none'; });
   }

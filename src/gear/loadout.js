@@ -346,19 +346,19 @@ export class Loadout {
 #loadout .slot.hand + .slot:not(.hand) { margin-left: 10px; }
 #loadout-load { position: fixed; right: 8px; bottom: 68px; font: 10px monospace; text-align: right; white-space: pre;
   text-shadow: 0 0 2px #000; pointer-events: none; z-index: 4; }
-#loadout.hotbar { left: 50%; right: auto; bottom: 12px; transform: translateX(-50%); gap: 12px; align-items: flex-end; }
-#loadout .hb { position: relative; width: 46px; height: 46px; margin-top: 15px; }
-#loadout .hb .n { position: absolute; left: 0; right: 0; top: -15px; text-align: center; font: bold 12px monospace; color: #e0dcd0;
+#loadout.hotbar { left: 50%; right: auto; bottom: 40px; transform: translateX(-50%); gap: 16px; align-items: flex-end; }
+#loadout .hb { position: relative; width: 64px; height: 64px; margin-top: 22px; }   /* #470 1.4x, raised off the edge */
+#loadout .hb .n { position: absolute; left: 0; right: 0; top: -22px; text-align: center; font: bold 17px monospace; color: #e0dcd0;
   text-shadow: 0 0 2px #0c0b1e, 1px 1px 0 #0c0b1e; }
-#loadout .hb i { position: absolute; width: 10px; height: 10px; border: 0 solid #e0dcd0; opacity: .7; filter: drop-shadow(1px 1px 0 #0c0b1e); }
+#loadout .hb i { position: absolute; width: 14px; height: 14px; border: 0 solid #e0dcd0; opacity: .7; filter: drop-shadow(1px 1px 0 #0c0b1e); }
 #loadout .hb i.a { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; } #loadout .hb i.b { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
 #loadout .hb i.c { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; } #loadout .hb i.d { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
-#loadout .hb.on i { border-color: #fff2c0; opacity: 1; width: 13px; height: 13px; } #loadout .hb.on i.a, #loadout .hb.on i.b { border-top-width: 3px; }
+#loadout .hb.on i { border-color: #fff2c0; opacity: 1; width: 18px; height: 18px; } #loadout .hb.on i.a, #loadout .hb.on i.b { border-top-width: 3px; }
 #loadout .hb.on i.a, #loadout .hb.on i.c { border-left-width: 3px; } #loadout .hb.on i.b, #loadout .hb.on i.d { border-right-width: 3px; }
 #loadout .hb.on i.c, #loadout .hb.on i.d { border-bottom-width: 3px; } #loadout .hb.on .n { color: #fff2c0; }
-#loadout .hb svg { position: absolute; left: 5px; top: 5px; image-rendering: pixelated; } #loadout .hb.dim svg { opacity: .35; }
-#loadout .hb .ct { position: absolute; right: 3px; bottom: 1px; font: bold 10px monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; }
-#loadout-load.hotbar { bottom: 30px; }
+#loadout .hb svg { position: absolute; left: 8px; top: 8px; image-rendering: pixelated; } #loadout .hb.dim svg { opacity: .35; }
+#loadout .hb .ct { position: absolute; right: 4px; bottom: 2px; font: bold 14px monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; }
+#loadout-load.hotbar { bottom: 36px; }
 #loadout-msg { position: fixed; right: 8px; bottom: 112px; font: 12px monospace;
   color: #ffd88a; text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 4; }`;
     document.head.append(css);
@@ -390,7 +390,7 @@ export class Loadout {
   renderHotbar() {
     const h = this.hands, lost = h.lost ?? new Set(), cells = [];
     const cell = (n, id, on, count, dim = false) => cells.push(`<div class="hb${on ? ' on' : ''}${dim ? ' dim' : ''}" data-n="${n}" data-id="${id ?? ''}"><span class="n">${n}</span>`
-      + `<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${id ? iconSvg(id, 36) : ''}${count != null && id ? `<span class="ct">${count}</span>` : ''}</div>`);
+      + `<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${id ? iconSvg(id, 48) : ''}${count != null && id ? `<span class="ct">${count}</span>` : ''}</div>`);
     cell(1, 'camera', h.has('camera'), this.toolCount?.camera?.() ?? null, lost.has('camera'));
     cell(2, 'flashlight', h.has('flashlight'), this.toolCount?.flashlight?.() ?? null, lost.has('flashlight'));
     for (let i = 0; i < HOTBAR - 2; i++) {
