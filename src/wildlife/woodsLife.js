@@ -1,6 +1,7 @@
 import { clipBank, playClip } from './woodsClips.js';   // #414
 import { rustle, litterThud } from './rustle.js';   // #419
 import * as THREE from 'three';
+import { deerModel, DEER_LEG, DEER_POSE } from '../art/oroWildlife.js';   // #439
 
 // #410 The woods are alive (greybox): on top of #404's small wildlife (squirrels that scamper up a trunk, birds that
 // flush to a branch) it adds a flutter of wings when birds flush and a skitter when a squirrel bolts, a density knob,
@@ -32,24 +33,8 @@ export const UNSTICK = { radius: 1.2, slack: 1.4, after: [0.5, 2], back: 0.6, ba
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const DEER_READ = 'Deer: prints even on both sides, not your quarry.';
 
-/** A greybox deer: capsule body and neck, a box head, four thin legs, a white tail flag. Faces +z, feet at y 0. */
-export function deerModel() {
-  const g = new THREE.Group(); g.name = 'wild-deer';
-  const brown = new THREE.MeshLambertMaterial({ color: 0x8a6440 }), pale = new THREE.MeshLambertMaterial({ color: 0xe8e0d0 }), dark = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.9, 4, 8), brown); body.rotation.x = Math.PI / 2; body.position.y = 1.0; g.add(body);
-  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 3, 6), brown); neck.position.set(0, 1.35, 0.55); neck.rotation.x = -0.6; neck.name = 'neck'; g.add(neck);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.36), brown); head.position.set(0, 1.62, 0.78); head.name = 'head'; g.add(head);
-  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.08), brown); ear.position.set(s * 0.1, 1.76, 0.7); ear.rotation.z = s * 0.5; head.attach(ear); }
-  const legs = [];
-  for (const [x, z] of [[-0.15, 0.45], [0.15, 0.45], [-0.15, -0.45], [0.15, -0.45]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.8, 5), dark); leg.geometry.translate(0, -0.4, 0);
-    leg.position.set(x, 0.82, z); g.add(leg); legs.push(leg);
-  }
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.06), pale); tail.position.set(0, 1.1, -0.72); tail.name = 'tail'; g.add(tail);
-  g.userData.legs = legs;
-  for (const m of g.children) m.castShadow = true;
-  return g;
-}
+/** #439 The deer's model lives with the other Oro wildlife models now (oroWildlife.js). */
+export { deerModel };
 
 /** How far a deer hears you this frame (m). Pure. */
 export function hearRange(player) {
@@ -219,18 +204,26 @@ export class Deer {
     this.sync(dt);
   }
 
-  sync() {
-    const o = this.o, legs = o.userData.legs, s = this.state;
+  sync(dt = 0) {
+    const o = this.o, s = this.state;
     o.position.copy(this.pos);
     if (s === 'bound') o.position.y += Math.abs(Math.sin(this.t * 9)) * 0.45;   // springing bounds
     o.rotation.set(s === 'bound' ? Math.sin(this.t * 9) * 0.15 : 0, this.yaw, 0, 'YXZ');
-    const head = o.getObjectByName('head'), neck = o.getObjectByName('neck'), tail = o.getObjectByName('tail');
-    const down = s === 'graze' && this.t % 5 < 3.5;   // head down to crop, up to look round
-    neck.rotation.x = down ? 0.7 : -0.6; neck.position.y = down ? 1.15 : 1.35;
-    head.position.set(0, down ? 0.75 : 1.62, down ? 0.95 : 0.78);
-    tail.rotation.x = s === 'bound' || s === 'alert' ? -1.2 : 0;   // the white flag goes up
-    const swing = s === 'bound' ? 0.9 : s === 'walk' ? 0.35 : 0, f = s === 'bound' ? 9 : 4.5;
-    legs.forEach((l, i) => { l.rotation.x = swing * Math.sin(this.t * f + (i % 2 ? Math.PI : 0) + (i > 1 ? (s === 'bound' ? 0 : Math.PI / 2) : 0)); });
+    // #439 the neck tips down from the withers to crop (head down 3.5 s in 5, up to look round), eases between poses
+    const neck = o.getObjectByName('neckPivot'), head = o.getObjectByName('head'), tail = o.getObjectByName('tail');
+    const want = s === 'graze' && this.t % 5 < 3.5 ? DEER_POSE.graze : s === 'alert' ? DEER_POSE.alert : s === 'bound' ? DEER_POSE.bound : DEER_POSE.up;
+    neck.rotation.x += (want - neck.rotation.x) * (dt > 0 ? Math.min(1, dt * 3) : 1);
+    head.rotation.x = neck.rotation.x * DEER_POSE.headFollow;   // the face stays nose-down while grazing, level when up
+    tail.rotation.x = s === 'bound' || s === 'alert' ? 2.3 : 0.1;   // the white flag goes up
+    // legs: two joints; walking, diagonal pairs; bounding, the fore pair and the hind pair together, folded in the air
+    const bound = s === 'bound', swing = bound ? 0.75 : s === 'walk' || s === 'backoff' ? 0.35 : 0, f = bound ? 9 : 4.5;
+    o.userData.legs.forEach((hp, i) => {
+      const front = hp.userData.end === 'front', L = DEER_LEG[hp.userData.end];
+      const ph = this.t * f + (bound ? (front ? 0 : Math.PI) : (i % 2 ? Math.PI : 0) + (front ? 0 : Math.PI / 2));
+      const lift = swing ? Math.max(0, -Math.cos(ph)) : 0;   // swinging forward: the knee / hock folds
+      hp.rotation.x = L.rest[0] + swing * Math.sin(ph);
+      hp.userData.lower.rotation.x = L.rest[1] + (front ? 1 : -1) * lift * (bound ? 1.1 : 0.6);
+    });
   }
 }
 
