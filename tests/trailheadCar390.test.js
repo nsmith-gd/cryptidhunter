@@ -27,15 +27,18 @@ test('the car fits the old van footprint (x +-1.05, z -3.15..2.45) and stays in 
   assert.ok(box.max.y < 2.15, `height ${box.max.y}`);
 });
 
-test('lamps and the dusk cones come on with setNight and go off by day', () => {
-  const { group, setNight, beacon } = buildTrailheadCar();
+test('#452 parked, the car stays dark at night; seated, the lamps and dusk cones come on', () => {
+  const { group, setNight, setInside, beacon } = buildTrailheadCar();
   const night = group.getObjectByName('car-night'), head = group.getObjectByName('car-headlamp');
-  setNight(0);
-  assert.equal(night.visible, false);
   setNight(1);
+  assert.equal(night.visible, false);
+  assert.equal(head.material.color.getHexString(), new THREE.Color('#8a88a8').getHexString());
+  setInside(true);
   assert.equal(night.visible, true);
   assert.equal(head.material.color.getHexString(), new THREE.Color('#fff2c0').getHexString());
-  assert.equal(beacon.children.length, 4);
+  setNight(0);
+  assert.equal(night.visible, false);
+  assert.equal(beacon.children.length, 4);   // the amber lamp meshes are kept (dark)
 });
 
 // #403 The cabin: open from the floor up (no body cap under the windows), and nothing inside the near plane round the
