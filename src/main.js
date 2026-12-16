@@ -345,6 +345,7 @@ showMapPicker({ current: mapId, ctx: unlockContext(camp), onPick: (id) => {
 } });
 scene.add(camera); // camera carries the flashlight
 const flashlight = new Flashlight(camera, input);
+hunt.flashlight = flashlight;   // #452 the parked car's reflectors catch the beam
 if (map.daylight) { flashlight.on = false; flashlight.setLit(false); }   // #341 a daylight trip starts with the torch off (F turns it on)
 const torchBadge = torchIndicator(flashlight, { style: 'left:auto;bottom:auto;right:10px;top:8px;' });   // always on screen: on/off/dead and the key (#113)
 // Outdoor maps can opt into the night lighting baseline (moon, haze, ambient, sky).
@@ -1472,7 +1473,7 @@ function simulateOnce(dt, extra = false) {
     torchBeam.material.uniforms.uOpacity.value = 0.1 * dark * Math.min(1, flashlight.light.intensity / flashlight.baseIntensity);
   }
   if (daylight && map.onGrade) map.onGrade(daylight, night.sky.children[0].material.uniforms.horizon.value);   // #415
-  if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 the parked car's lamps come on at dusk
+  if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 dusk for the car: #452 its lamps light only once you are seated (parked, it sits dark)
   updateTowerView(dt);   // #431
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies

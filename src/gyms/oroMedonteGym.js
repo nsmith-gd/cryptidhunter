@@ -21,6 +21,7 @@ import { PERF_BUDGET, FLY, flyPlan, flySample, perfVerdict, verdictText } from '
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
 import { nightAt } from '../maps/daylight.js';   // #432
+import { clockAt, elapsedAt, clockPace } from '../hunt/huntLoop.js';   // #441
 import { HitchMeter } from '../render/hitchMeter.js';   // #440
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
@@ -425,7 +426,7 @@ export const LOOK_SPOTS = {
   squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
-const LOOK_TIME = { day: 15 * 60 + 30, dusk: 18 * 60 + 15 };   // dusk: the sunset light
+const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 + 15 };   // dusk: the sunset light (#441 7:15 PM on #438's light)
 // #415 &t=HH:MM holds any time of day (18:00 golden hour, 19:00, 19:40 last light, 20:15 just after dark), on a look spot or anywhere.
 const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const LOOK_T = parseT(new URLSearchParams(location.search).get('t'));
@@ -434,7 +435,7 @@ const PERF_ON = new URLSearchParams(location.search).has('perf');   // #428 the 
 function holdClock(min) {
   const C = hunt.clockCfg; clock.scale = 0;
   G.daylight?.snap?.();   // #453 a jump in the clock takes its light at once (the light only eases while the clock runs)
-  hunt.elapsed = Math.max(0, (min - C.startMin) / (C.endMin - C.startMin) * C.seconds);
+  hunt.elapsed = elapsedAt(min, C);   // #441 on the clock's pace
 }
 // #427 The lake bed just past the weed line, under the water, looking out over the drop-off into deeper water. The look
 // holds you there (eyes 0.9 m over the bed, breath topped up) until you move or press Space or C; then you swim as usual.
@@ -728,10 +729,11 @@ ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><spa
 <div class="hint">Set 95 and sprint uphill until spent. Hold N standing still (out of the water) to sit and rest: watch the clock jump. 3 drinks a coffee.</div>
 ${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id="og-v${FAT0 + j}"></span><input type="range" min="${SLIDERS[FAT0 + j][3]}" max="${SLIDERS[FAT0 + j][4]}" step="${SLIDERS[FAT0 + j][5]}" value="${SLIDERS[FAT0 + j][1][SLIDERS[FAT0 + j][2]]}" data-i="${FAT0 + j}"></label>`).join('')}
 <h3>DUSK CLOCK &amp; LIGHT (#453)</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}<button id="og-timelapse">Sunset timelapse</button><button id="og-real">Real speed: off</button>
-<label><span>Time of day (#421)</span><span id="og-tod"></span><input type="range" id="og-time" min="${hunt.clockCfg.startMin}" max="${hunt.clockCfg.endMin}" step="1" value="${hunt.clockCfg.startMin}"></label>
+<label><span>Clock speed (#441, × play speed)</span><span id="og-speed"></span><input type="range" id="og-clockspeed" min="0" max="60" step="0.5" value="0"></label>
+<label><span>Time of day (#441: real minutes into the trip)</span><span id="og-tod"></span><input type="range" id="og-time" min="0" max="${hunt.clockCfg.seconds}" step="5" value="0"></label>
+<div class="hint">#441 Clock speed runs the trip clock (× play speed); the time slider is the trip's real minutes (drag through the whole trip, pauses the clock). Dusk holds for the first 5 real minutes (5:30-5:31 PM: the sun and its shadows still), then the clock runs so the light falls evenly: sunset light 7:15 (8.8 min), last light 7:45 (11.4 min), night 8:15 PM (13.5 min), deep night ~8:55. The Sun rows: the sun's path (#438) and how far it actually moved in the last real minute. #438 Sunset timelapse: 5:30 → 9 PM. F4 shows the Gouger's state.</div>
 <div class="ro" id="og-sun"></div>
-<div class="hint">#453 Scrub the clock, then Real speed (the game's own 1× rate) and watch the shadows: the sun's direction should change by under 1° per real minute while it casts shadows; the light's colour, haze and brightness carry the evening.</div>
-<div class="hint">#421 Drag to scrub 5:30 PM → 9:40 PM (pauses the clock). #438 the sun barely moves 6:00-7:30; sunset light ~7:30, last light 7:45, night 8:15 PM (the Gouger's night still starts 7:30). Sunset timelapse: 5:30 → 9 PM in ~34 s. F4 shows the Gouger's state.</div>
+<div class="hint">#453 Drag the time, then Real speed (the game's own 1× pace) and watch the shadows: while the sun casts them its direction should turn under 1° per real minute (the light's colour, haze and brightness carry the evening), and every light value eases over a few seconds.</div>
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: look at the water and press E to fill the canteen.</div>`;
 document.body.append(panel);
@@ -746,13 +748,18 @@ panel.addEventListener('change', (e) => {
 const showVals = () => SLIDERS.forEach(([, o, k, , , st], i) => { panel.querySelector(`#og-v${i}`).textContent = (+o[k]).toFixed(st < 0.01 ? 3 : 2); });
 showVals();
 panel.addEventListener('input', (e) => {
-  if (e.target.id === 'og-time') { holdClock(Number(e.target.value)); markClock(); return; }   // #421 the time knob
+  if (e.target.id === 'og-time') { clock.scale = 0; hunt.elapsed = Number(e.target.value); markClock(); return; }   // #441 the time knob, on the trip's real minutes
+  if (e.target.id === 'og-clockspeed') { clock.scale = Number(e.target.value); markClock(); return; }   // #441
   const i = e.target.dataset.i; if (i == null) return; const [, o, k] = SLIDERS[i]; o[k] = Number(e.target.value); showVals();
   if (o === WOODS) G.woods?.setDensity(o.density);   // #410
   if (o === C343?.footprint && k === 'visibility') for (const c of G.clues.clues) if (c.type === 'footprint') tintPrintPair(c.object, o.visibility);   // #347 live
 });
-const markClock = () => { panel.querySelectorAll('[data-clock]').forEach((b) => b.classList.toggle('on', Number(b.dataset.clock) === clock.scale));
-  const r = panel.querySelector('#og-real'); if (r) { r.classList.toggle('on', clock.scale === 1); r.textContent = `Real speed: ${clock.scale === 1 ? 'on' : 'off'}`; } };
+const markClock = () => {
+  panel.querySelectorAll('[data-clock]').forEach((b) => b.classList.toggle('on', Number(b.dataset.clock) === clock.scale));
+  const sp = panel.querySelector('#og-clockspeed'); if (sp && Number(sp.value) !== clock.scale) sp.value = clock.scale;   // #441
+  const r = panel.querySelector('#og-real'); if (r) { r.classList.toggle('on', clock.scale === 1); r.textContent = `Real speed: ${clock.scale === 1 ? 'on' : 'off'}`; }   // #453
+  const sv = panel.querySelector('#og-speed'); if (sv) sv.textContent = clock.scale ? `${clock.scale}×` : 'paused';
+};
 markClock();
 panel.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -855,9 +862,9 @@ addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); 
 
 // ---- readouts --------------------------------------------------------------------------------------------------
 const C = hunt.clockCfg;
-const fmtTime = () => { const m = C.startMin + Math.min(1, hunt.elapsed / C.seconds) * (C.endMin - C.startMin) + Math.max(0, hunt.elapsed - C.seconds) * (C.endMin - C.startMin) / C.seconds; const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+const fmtTime = () => { const m = clockAt(hunt.elapsed, C) + Math.max(0, hunt.elapsed - C.seconds) * (C.endMin - C.startMin) / C.seconds; /* #441 on the pace */ const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
 // #432 the clock's speed: trip minutes per real minute (1x in play: 12.5), and the light it has reached
-const clockRate = () => (C.endMin - C.startMin) / (C.seconds / 60) * (clock.scale || 0);
+const clockRate = () => clockPace(hunt.elapsed, C) * (clock.scale || 0);   // #441 the pace here (slow while dusk holds)
 const lightWord = () => { const n = nightAt(hunt.clockMinutes, C); return n == null ? '' : n <= 0 ? (hunt.clockMinutes < (C.sunsetMin ?? 0) ? 'golden' : 'sunset') : n < 1 ? `light failing ${(n * 100).toFixed(0)}%` : 'night'; };
 // #438 the sun: elevation and azimuth now, and how fast they move per real minute at the clock's speed (1× when paused).
 // The timelapse runs 5:30 PM → 9:00 PM at 30× (375 trip min a real min: about 34 real seconds), then pauses.
@@ -865,12 +872,20 @@ const lapse = { on: false, scale: 30, stopMin: 21 * 60 };
 const sunWord = () => {
   const m = hunt.clockMinutes, s = map.sunPath?.(m); if (!s) return '-';
   if (!s.sun) return `set · moon lights the scene${G.daylight ? ` · ${G.daylight.reaims ?? 0} shadow re-aims` : ''}`;
-  const s2 = map.sunPath(m + 1), rate = clockRate() || (C.endMin - C.startMin) / (C.seconds / 60);
+  const s2 = map.sunPath(m + 1), rate = clockRate() || clockPace(hunt.elapsed, C);   // #441 the pace here
   const dEl = s2?.sun ? (s2.el - s.el) * rate : 0, dAz = s2?.sun ? (s2.az - s.az) * rate : 0;
   return `el ${s.el.toFixed(1)}° az ${s.az.toFixed(1)}° · ${dEl >= 0 ? '+' : ''}${dEl.toFixed(2)}° el / ${dAz >= 0 ? '+' : ''}${dAz.toFixed(2)}° az a real min${clock.scale ? '' : ' (at 1×)'}`
     + `${s.dim < 1 ? ` · key ${Math.round(s.dim * 100)}%` : ''}${G.daylight ? ` · ${G.daylight.reaims ?? 0} shadow re-aims` : ''}`;
 };
-const realMinAt = (m) => ((m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60).toFixed(1);
+const realMinAt = (m) => (elapsedAt(m, C) / 60).toFixed(1);   // #441
+// #441 how far the sun (the key light) has moved over the last real minute, and its height: the shadow-creep check
+const sunLog = [];
+const sunWatch = () => {
+  const d = G.night?.moonDir; if (!d) return '-';
+  const now = performance.now() / 1000; sunLog.push([now, d.clone()]); while (sunLog.length > 2 && now - sunLog[1][0] > 60) sunLog.shift();
+  const moved = sunLog[0][1].angleTo(d) * 180 / Math.PI, span = now - sunLog[0][0];
+  return `sun ${(Math.asin(Math.max(-1, Math.min(1, d.y))) * 180 / Math.PI).toFixed(1)}° up · moved ${moved.toFixed(2)}° in the last ${Math.min(60, span).toFixed(0)} s · shadow re-aims ${G.daylight?.reaims ?? 0} · grade ${(G.daylight?.u ?? 0).toFixed(3)}`;
+};
 const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 export function gougerState(g) {
   if (!g) return '-';
@@ -956,7 +971,8 @@ function readouts() {
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Sun (#438)', sunWord()],
-    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}`],
+    ['Time', `${fmtTime()} · ${(hunt.elapsed / 60).toFixed(1)} real min in · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}${hunt.elapsed < 300 ? ' (dusk holding)' : ''}`],
+    ['Sun moved (#441)', sunWatch()],
     ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
   ];
@@ -984,7 +1000,7 @@ function sunReadout() {
 }
 setInterval(() => { readouts(); fallReadout(); sunReadout();
   if (lapse.on && hunt.clockMinutes >= lapse.stopMin) { lapse.on = false; clock.scale = 0; markClock(); }   // #438 the timelapse stops at 9 PM
-  { const t = panel.querySelector('#og-time'); panel.querySelector('#og-tod').textContent = fmtTime(); if (t && document.activeElement !== t) t.value = hunt.clockMinutes; }   // #421
+  { const t = panel.querySelector('#og-time'); panel.querySelector('#og-tod').textContent = fmtTime(); if (t && document.activeElement !== t) t.value = hunt.elapsed; }   // #421 (#441 real seconds into the trip)
   const fi = panel.querySelector(`input[data-i="${FAT0}"]`);   // #396 the fatigue slider follows the live value
   if (fi && document.activeElement !== fi) { fi.value = survival.fatigue.value; panel.querySelector(`#og-v${FAT0}`).textContent = survival.fatigue.value.toFixed(0); } }, 100);
 readouts(); fallReadout();

@@ -233,8 +233,8 @@ export function dreadFeedback(value) {
  * gusts, and each gust carries a recorded canopy gust; distant songbirds call now and then by day (fading out from
  * 6:30 PM as the crickets come in), and a creek loop comes up faintly near water (setWater(metres to the water)).
  */
-export const DAY_SOUND = { cricketsFrom: 19 * 60, cricketsFull: 19 * 60 + 30, rustleGap: [6, 20], gustGap: [14, 40], windBed: 0.03, gustPeak: [2.0, 3.0],
-  gustClip: [0.22, 0.4], birdGap: [6, 20], birdVol: [0.05, 0.14], birdsFade: [18 * 60 + 30, 19 * 60 + 30], creek: 0.22, creekNear: 4, creekFar: 30 };
+export const DAY_SOUND = { cricketsFrom: 19 * 60 + 45, cricketsFull: 20 * 60 + 15,   /* #441 with the light: last light 7:45, night 8:15 */ rustleGap: [6, 20], gustGap: [14, 40], windBed: 0.03, gustPeak: [2.0, 3.0],
+  gustClip: [0.22, 0.4], birdGap: [6, 20], birdVol: [0.05, 0.14], birdsFade: [19 * 60 + 15, 20 * 60 + 15], creek: 0.22, creekNear: 4, creekFar: 30 };
 // #432 The woods go quiet: while the Gouger is within `near` metres and you can't see it, the crickets and the birds
 // stop (cut over ~`cut` s, as if something big just went still nearby) and come back over ~`back` s once it is further
 // than `clear` metres off (or you've seen it: then you know what it is). Wind, rustles and the creek carry on.

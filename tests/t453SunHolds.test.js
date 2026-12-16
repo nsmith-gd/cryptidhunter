@@ -4,9 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { eveningKeys, eveningU, dayGrade, sunPath, ORO } from '../src/maps/oroMedonte.js';
+import { paceSeconds } from '../src/maps/cinematicLighting.js';
 import { DaylightCycle, SUN_SHADOW_STEP, LIGHT_EASE } from '../src/maps/daylight.js';
 
-const RATE = (ORO.dusk.endMin - ORO.dusk.startMin) / (ORO.dusk.seconds / 60);   // trip minutes per real minute at 1x
 const dirAt = (m) => new THREE.Vector3(...sunPath(m).dir);
 
 function rig() {
@@ -21,12 +21,15 @@ test('#453 the trip clock is untouched (20 real minutes, 5:30 PM to 9:40 PM)', (
   assert.equal(ORO.dusk.seconds, 1200); assert.equal(ORO.dusk.startMin, 17 * 60 + 30); assert.equal(ORO.dusk.endMin, 21 * 60 + 40);
 });
 
-test('#453 while the sun casts shadows its direction turns under 1 degree per real minute', () => {
+/** The clock reading `sec` real seconds into the trip, on its pace (#441): bisection on paceSeconds. */
+const clockAtSec = (sec) => { let a = ORO.dusk.startMin, b = ORO.dusk.endMin; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (paceSeconds(m, ORO.dusk) < sec) a = m; else b = m; } return (a + b) / 2; };
+
+test('#453 while the sun casts shadows its direction turns under 1 degree per real minute (on the paced clock)', () => {
   let worst = 0;
-  for (let m = ORO.dusk.startMin; ; m += 0.5) {
-    const a = sunPath(m), b = sunPath(m + RATE);   // one real minute later
+  for (let sec = 0; ; sec += 5) {
+    const m = clockAtSec(sec), m2 = clockAtSec(sec + 60), b = sunPath(m2);   // one real minute later
     if (!b.sun || b.dim < 0.5) break;               // the key light is fading out: no readable shadow
-    worst = Math.max(worst, THREE.MathUtils.radToDeg(dirAt(m).angleTo(dirAt(m + RATE))));
+    worst = Math.max(worst, THREE.MathUtils.radToDeg(dirAt(m).angleTo(dirAt(m2))));
   }
   assert.ok(worst > 0 && worst < 1, `worst ${worst.toFixed(2)} deg per real minute`);
   const total = THREE.MathUtils.radToDeg(dirAt(ORO.dusk.startMin).angleTo(dirAt(19 * 60 + 30)));

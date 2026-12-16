@@ -48,14 +48,15 @@ export class DaylightCycle {
   updateU(u, sun = null, dt = null) {
     // #453 the low-pass: u (all the grade's colours, intensities and fog come from it) and the sun's direction and dim
     // ease toward the clock's values; with no dt (tests, look spots) they are taken as they are
-    const fresh = !this.ease, ez = this.ease ??= { u, dir: sun?.dir ? new THREE.Vector3(...sun.dir) : null, dim: sun?.dim ?? 1 };
+    const fresh = !this.ease, ez = this.ease ??= { u, dir: sun?.dir ? new THREE.Vector3(...sun.dir) : null, dim: sun?.dim ?? 1, gain: sun?.gain ?? 1 };
     const a = fresh || dt == null || Math.abs(u - ez.u) > LIGHT_EASE.snapU ? 1 : 1 - Math.exp(-dt / LIGHT_EASE.tau);
     this.snapped = a === 1;
     ez.u += (u - ez.u) * a;
     ez.dim += ((sun?.dim ?? 1) - ez.dim) * a;
+    ez.gain += ((sun?.gain ?? 1) - ez.gain) * a;
     if (sun?.dir) { const t = new THREE.Vector3(...sun.dir); if (!ez.dir || a === 1) ez.dir = t; else ez.dir.lerp(t, a).normalize(); }
     else ez.dir = null;
-    if (sun) sun = { ...sun, dim: ez.dim, dir: ez.dir ? ez.dir.toArray() : null };
+    if (sun) sun = { ...sun, dim: ez.dim, gain: ez.gain, dir: ez.dir ? ez.dir.toArray() : null };
     u = ez.u;
     this.progress = Math.min(1, u); this.sun = sun;
     {
@@ -92,7 +93,7 @@ export class DaylightCycle {
     n.moonDir.copy(da.lerp(db, k).normalize());
     const sun = this.keys ? this.sun : null;   // #438 the sun's own eased path, and the dip at the sun-to-moon handover
     if (sun?.dir) n.moonDir.set(...sun.dir).normalize();
-    if (sun) moon.intensity *= sun.dim;
+    if (sun) moon.intensity *= sun.dim * (sun.gain ?? 1);   // #453 gain: the light on the ground carried by intensity
     if (this.scene.fog) { this.scene.fog.color.copy(col(A.fogColor, B.fogColor)); this.scene.fog.density = num(A.fogDensity, B.fogDensity); }
     this.scene.background?.copy?.(this.scene.fog.color);
     const u = n.sky.children[0]?.material?.uniforms;

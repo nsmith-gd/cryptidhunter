@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lightAt, nightAt } from '../src/maps/daylight.js';
+import { elapsedAt } from '../src/hunt/huntLoop.js';
 import { ORO } from '../src/maps/oroMedonte.js';
 import { GOUGER } from '../src/cryptids/profiles.js';
 import { WoodsLife, WOODS } from '../src/wildlife/woodsLife.js';
@@ -8,23 +9,25 @@ import { WoodsLife, WOODS } from '../src/wildlife/woodsLife.js';
 // #421 The Oro-Medonte trip runs 5:30 PM into dark (9:40 PM) over 20 minutes; the Gouger lies up by day.
 const C = ORO.dusk, hm = (h, m = 0) => h * 60 + m;
 
-test('the trip clock: 5:30 PM to 9:40 PM in 20 real minutes, labelled dark; #432 sunset 6:15, light failing from 6:45, night by 7:30', () => {
+test('the trip clock: 5:30 PM to 9:40 PM in 20 real minutes, labelled dark; #441 (on #438\'s light) sunset light 7:15, light failing from 7:45, night by 8:15', () => {
   assert.equal(C.startMin, hm(17, 30)); assert.equal(C.endMin, hm(21, 40)); assert.equal(C.seconds, 1200);
-  assert.equal(C.label, 'dark'); assert.equal(C.sunsetMin, hm(18, 15)); assert.equal(C.failsMin, hm(18, 45)); assert.equal(C.darkMin, hm(19, 30));
-  const realMin = (m) => (m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60;
-  assert.ok(realMin(C.darkMin) > 9 && realMin(C.darkMin) < 11, `night about 10 real minutes in (${realMin(C.darkMin).toFixed(1)})`);
+  assert.equal(C.label, 'dark'); assert.equal(C.sunsetMin, hm(19, 15)); assert.equal(C.failsMin, hm(19, 45)); assert.equal(C.darkMin, hm(20, 15));
+  const realMin = (m) => elapsedAt(m, C) / 60;
+  assert.ok(realMin(C.failsMin) > 11 && realMin(C.failsMin) < 13, `the light fails about 11.5 real minutes in (${realMin(C.failsMin).toFixed(1)})`);
+  assert.ok(realMin(C.darkMin) > 12.5 && realMin(C.darkMin) < 14.5, `night about 13.5 real minutes in (${realMin(C.darkMin).toFixed(1)})`);
 });
 
 test('light (the generic curve, for trips without a grade of their own): dusk to sunset, then dark by the end', () => {
+  const C = { ...ORO.dusk, sunsetMin: hm(18, 15) };   // a trip whose sunset comes within 75 min of its start
   assert.ok(lightAt(C.startMin, C).progress >= 0.7, 'already the dusk grade at the start');
   assert.equal(lightAt(C.sunsetMin, C).progress, 1);
   assert.equal(lightAt(C.endMin, C, 180).past, 180, 'night at the deadline');
 });
 
-test('night: zero by day, rising from last light (6:45), full by 7:30', () => {
-  assert.equal(nightAt(hm(17, 30), C), 0); assert.equal(nightAt(hm(18, 45), C), 0);
-  assert.ok(nightAt(hm(19, 5), C) > 0.4 && nightAt(hm(19, 5), C) < 1);
-  assert.equal(nightAt(hm(19, 30), C), 1);
+test('night: zero by day, rising from last light (7:45), full by 8:15', () => {
+  assert.equal(nightAt(hm(17, 30), C), 0); assert.equal(nightAt(hm(19, 45), C), 0);
+  assert.ok(nightAt(hm(20, 5), C) > 0.4 && nightAt(hm(20, 5), C) < 1);
+  assert.equal(nightAt(hm(20, 15), C), 1);
   assert.equal(nightAt(hm(21), { startMin: 0, endMin: 1 }), null, 'no sunset, no night');
   assert.equal(nightAt(hm(20, 30), { sunsetMin: hm(20, 50) }), 0, 'without failsMin/darkMin: 20 min before sunset');
 });
