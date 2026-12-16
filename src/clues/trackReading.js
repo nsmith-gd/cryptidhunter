@@ -133,6 +133,17 @@ export function readTrack(cur, prev, heightAt, cfg = READING) {
   const along = contour && dir ? alongSlope(heightAt, cur, dir, cfg) : 0;   // how far it bends (0 = straight)
   return { along, dir, ahead, contour, centre, from: linked ? { x: linked.x, z: linked.z } : null, at: { x: cur.x, z: cur.z }, hint, clueId: cur.id, type: cur.type };
 }
+/** #444 The clear heading that opens a read: the way from your last sign to this one (if it's within maxGap m), else a
+ *  pair's toes, in short compass points, plus 'uphill side short' for the Gouger's lopsided pair. '' when there's no way
+ *  to tell. The map's pencilled arrow runs the same way (FieldMap marks: from the last mark through this one). */
+export function headingLead(cur, prev, maxGap = 80) {
+  const pair = isPair(cur), d = prev ? Math.hypot(cur.x - prev.x, cur.z - prev.z) : 0;
+  const from = prev && d >= 1.5 && d <= maxGap, dir = from ? { x: cur.x - prev.x, z: cur.z - prev.z } : pair ? toeDir(cur) : null;
+  if (!dir) return '';
+  return `Heading ${shortCompass(dir.x, dir.z)}${from ? ' from your last sign' : ''}${pair ? ', uphill side short' : ''}. `;
+}
+const SHORT = { north: 'N', 'north-east': 'NE', east: 'E', 'south-east': 'SE', south: 'S', 'south-west': 'SW', west: 'W', 'north-west': 'NW' };
+export const shortCompass = (dx, dz) => SHORT[compassName(dx, dz)];
 function noun(c) {
   if (c.type === 'hair') return c.data?.bush ? 'Hair snagged on a bush' : c.data?.snag ? 'Hair snagged on the rock' : 'Pale hair';
   if (c.type === 'scat') return 'Droppings';
@@ -203,6 +214,19 @@ export class TrackReader {
 
   /** Read a just-examined sign. Returns the reading (its hint is the words to show). */
   read(clue) {
+    // #444 the read opens with the heading from the last sign you read (kept even once the trail's line is lost, as the
+    // map keeps its pencil marks), the same way the map's pencilled arrow points
+    const prev = this.prevSign, r = this.readSign(clue);
+    if (r.hint && !ORDINARY.has(r.type)) {
+      const cur = { type: clue.type, x: clue.x, z: clue.z, data: clue.data, rotationY: clue.rotationY ?? clue.object?.rotation.y ?? 0 };
+      r.lead = headingLead(cur, prev);
+      r.hint = r.lead + r.hint;
+      if (!prev || Math.hypot(prev.x - cur.x, prev.z - cur.z) >= 1.5) this.prevSign = cur;   // a pair read twice stays one sign
+    }
+    return r;
+  }
+
+  readSign(clue) {
     const cur = { id: clue.id, type: clue.type, x: clue.x, z: clue.z, data: clue.data, rotationY: clue.rotationY ?? clue.object?.rotation.y ?? 0 };
     const r = readTrack(cur, this.last, this.heightAt, this.cfg);
     if (r.hint == null) return r;   // not a sign we read (fox, feather): leaves the line as it is
