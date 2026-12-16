@@ -24,7 +24,7 @@ const state = (tag) => page.evaluate((tag) => { const g = __game, h = g.loadout.
     .map((e) => `${e.tagName.toLowerCase()}#${e.id}.${e.className}: ${e.textContent.trim().slice(0, 40)}`);
   return { tag, left: h.left, right: h.right, raised: !!g.photo.held, torchHeld: g.flashlight.held, on: [...document.querySelectorAll('#loadout .hb.on')].map((e) => e.dataset.n), bar: [bar.left, bar.top, bar.width, bar.height].map(Math.round), over, hud: document.getElementById('hud').textContent }; }, tag);
 const shot = async (name) => { await page.waitForTimeout(2500); const s = await state(name); log.push(s); console.log(JSON.stringify(s)); await page.screenshot({ path: `${out}/${name}.jpg`, quality: 88 });
-  await page.screenshot({ path: `${out}/${name}-hotbar.png`, clip: { x: 440, y: 600, width: 400, height: 120 } }); };
+  await page.screenshot({ path: `${out}/${name}-hotbar.png`, clip: { x: 420, y: 590, width: 440, height: 130 } }); };
 await shot('01-start');
 await page.keyboard.press('Digit1'); await shot('02-key1-camera-away');
 await page.keyboard.press('Digit1'); await page.keyboard.press('Digit2'); await shot('03-key2-flashlight-away');
