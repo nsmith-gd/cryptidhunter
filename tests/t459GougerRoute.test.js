@@ -63,3 +63,21 @@ test('#459 every point of the route is valid on the fixed terrain', () => {
     assert.ok(a && b);
   }
 });
+
+test('#459 the lead signs are placed from the seed along its route: the first sign differs between seeds', () => {
+  const plans = Array.from({ length: 10 }, (_, i) => plan(i + 1));
+  const first = (p) => p.leads.find((l) => l.last);   // the car-side sign: the first one a hiker comes to
+  const f1 = first(plan(1)), f2 = first(plan(2));
+  assert.ok(Math.hypot(f1.x - f2.x, f1.z - f2.z) > 1 || f1.kind !== f2.kind, 'seed 1 and seed 2 first signs differ');
+  const firsts = plans.map((p) => `${first(p).x.toFixed(1)},${first(p).z.toFixed(1)}`);
+  assert.equal(new Set(firsts).size, 10, 'ten seeds, ten first-sign spots');
+  assert.ok(new Set(plans.map((p) => first(p).kind)).size >= 2, 'its kind varies too');
+  assert.deepEqual(first(plan(5)), first(plan(5)), 'same seed, same first sign');
+  for (const p of plans) for (const l of p.leads) {
+    assert.ok(distToPolyline(l.x, l.z, LS.trail) <= VARY.tread + 0.01, 'on the tread');
+    assert.ok(l.route && Math.abs(Math.hypot(l.route.dx, l.route.dz) - 1) < 1e-6, 'it knows the line it crossed on');
+    assert.ok(Math.abs(l.off) <= VARY.signOff);
+    const v = p.via.find((w) => w.lead === p.leads.indexOf(l));
+    assert.ok(v && v.x === l.x && v.z === l.z, 'the sign is a waypoint of its walk');
+  }
+});

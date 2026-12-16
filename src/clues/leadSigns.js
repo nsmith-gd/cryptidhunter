@@ -138,6 +138,8 @@ export const VARY = {
   startMargin: 25,      // m round the loop past the car-side crossing before it may have set out
   anchorJitter: 40,     // m along the path either side of a den / meadow spawn zone's nearest point
   anchorReach: 45,      // m: a spawn zone counts as on its way only this close to the path
+  signOff: 1.8,         // m: each sign lies a seeded distance either way along its line across the trail (on the tread)
+  tread: 2,             // m from the trail's centre line a sign may sit
 };
 
 export function planSeededPathRoute(trail, gp, zones, rand, sample = (x, z) => ({ x, z }), cfg = LEADS) {
@@ -187,5 +189,29 @@ export function planSeededPathRoute(trail, gp, zones, rand, sample = (x, z) => (
     via.push(grazeAt.has(k) ? { ...pt(d), graze: cfg.graze } : pt(d));
   }
   while (li < order.length) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
+  // Step 3: each sign lies where its route crosses the tread: a seeded distance either way along the line it walked
+  // across the trail (from the waypoint before to the one after), kept on the tread. route: that line's direction.
+  via.forEach((v, i) => {
+    if (v.lead == null) return;
+    const a = via[i - 1] ?? v, b = via[i + 1] ?? v, rx = b.x - a.x, rz = b.z - a.z, rl = Math.hypot(rx, rz) || 1;
+    const l = leads[v.lead], dx = rx / rl, dz = rz / rl;
+    let off = (rand() * 2 - 1) * V.signOff;
+    for (let k = 0; k < 4 && distToLine(l.x + dx * off, l.z + dz * off, trail) > V.tread; k++) off /= 2;
+    const p = sample(l.x + dx * off, l.z + dz * off, 1) ?? { x: l.x + dx * off, z: l.z + dz * off };
+    if (distToLine(p.x, p.z, trail) <= V.tread) { l.x = p.x; l.z = p.z; }
+    l.route = { dx, dz }; l.off = Math.round(off * 10) / 10;
+    v.x = l.x; v.z = l.z;
+  });
   return { leads, via, zone, metres: Math.round(endD), dir, start: { x: via[0].x, z: via[0].z, path: gp.pathAt(loopAt(uStart)), near: nearZone, loopS: Math.round(gp.wrap(loopAt(uStart))), onLoop: { x: sp.x, z: sp.z } } };
+}
+
+/** Metres from (x, z) to a polyline. */
+function distToLine(x, z, pts) {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], ex = b.x - a.x, ez = b.z - a.z, L2 = ex * ex + ez * ez || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / L2));
+    best = Math.min(best, Math.hypot(x - a.x - ex * t, z - a.z - ez * t));
+  }
+  return best;
 }
