@@ -286,9 +286,16 @@ export function phaseU(mins, C) {
 // then barely moves through the golden hour (about half a degree per real minute on the 20-minute trip, 18:00-19:30),
 // then sets. The moon takes over only while the key light is dimmed almost to nothing, so the shadows never swing.
 //   el / az: [phase, degrees] knots (az: compass-like, 0 = +z, -90 = -x; the sun is in the west-north-west)
+// #453 Compressed (director: the light still shifts too fast): the sun starts already low (7.5 degrees) and sinks along a
+// small, nearly straight arc (about 5 degrees in all) to 2.5 degrees by the time the key light starts to dim. On the paced
+// clock (#441) sunOnClock runs that arc evenly in real seconds after the opening hold, so the shadows turn at about 0.7
+// degrees per real minute; the evening's change is carried by colour, intensity and haze, not shadow angle.
 export const SUN_PATH = {
-  el: [[0, 17.4], [0.12, 12], [0.48, 8.5], [0.56, 1], [0.6, -1]],
-  az: [[0, -111.8], [0.12, -113], [0.48, -116.5], [0.56, -119], [0.6, -119.5]],
+  el: [[0, 7.5], [0.56, 2.5], [0.6, 2.1]],
+  az: [[0, -115], [0.56, -117], [0.6, -117.15]],
+  // #453 #438's sun height on the clock, kept only for the light it put on open ground (the key's gain follows it), so
+  // the evening dims as before (and #441's pace, baked on that light, still holds) while the shadows hold their angle
+  lightEl: [[0, 17.4], [0.12, 12], [0.48, 8.5], [0.56, 1], [0.6, -1]],
   handover: 0.6,          // the phase the key light swaps from the sun to the moon
   dim: [0.56, 0.64, 0.04], // the key light dips to 4% over [from, to], lowest at the handover
 };
@@ -303,12 +310,34 @@ export function smoothKnots(K, x) {
   const h = K[i + 1][0] - K[i][0], t = (x - K[i][0]) / h, t2 = t * t, t3 = t2 * t;
   return (2 * t3 - 3 * t2 + 1) * K[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * K[i + 1][1] + (t3 - t2) * h * m[i + 1];
 }
-/** The sun at a phase: { el, az } in degrees, dir (unit [x, y, z] toward the sun), dim (key light multiplier), and
+/** #453 The real seconds into a paced trip (C.pace: [[real s, trip min], ...], #441) at which its clock reads `mins`;
+ *  without a pace the clock runs evenly. Pure (the inverse of the hunt's clock). */
+export function paceSeconds(mins, C) {
+  const P = C.pace ?? [[0, 0], [C.seconds, C.endMin - C.startMin]], m = Math.max(0, Math.min(C.endMin - C.startMin, mins - C.startMin));
+  let i = 0; while (i < P.length - 2 && m > P[i + 1][1]) i++;
+  const [s0, m0] = P[i], [s1, m1] = P[i + 1];
+  return s0 + (s1 - s0) * (m - m0) / Math.max(1e-9, m1 - m0);
+}
+/** #453 The sun on a paced trip clock: its arc runs evenly in real trip seconds up to the point the key light starts to
+ *  dim (so however the clock's pace speeds and slows, the shadows turn at one slow, steady rate); the dim and the
+ *  handover to the moon stay on the light phase with the grade. Null before the trip. Pure. */
+export function sunOnClock(mins, C) {
+  if (mins < C.startMin) return null;
+  const p = lightPhase(mins, C), d0 = SUN_PATH.dim[0];
+  if (p >= d0) return sunAt(p);
+  // the pace's opening hold (#441: its first knot covers under 2 trip minutes; dusk held still, the shadows with it)
+  const hold = C.pace && C.pace[1][1] < 2 ? C.pace[1][0] : 0;
+  const e0 = paceSeconds(C.startMin + d0 * (C.endMin - C.startMin), C) - hold;
+  return sunAt(p, d0 * Math.max(0, paceSeconds(mins, C) - hold) / e0);
+}
+/** The sun at a phase (arc: #453 where along its el/az path, the phase by default): { el, az } in degrees, dir (unit [x, y, z] toward the sun), dim (key light multiplier), and
  *  sun (false once the moon has the key). Before the trip's start returns null (the day grade's own sun). Pure. */
-export function sunAt(p) {
+export function sunAt(p, arc = p) {
   const P = SUN_PATH, [d0, d1, dk] = P.dim;
   const dim = p <= d0 || p >= d1 ? 1 : (() => { const h = P.handover, t = p < h ? (p - d0) / (h - d0) : (d1 - p) / (d1 - h), s = 1 - t; return dk + (1 - dk) * s * s; })();
   if (p >= P.handover) return { el: null, az: null, dir: null, dim, sun: false };
-  const el = smoothKnots(P.el, p), az = smoothKnots(P.az, p), e = Math.max(0.5, el) * Math.PI / 180, a = az * Math.PI / 180;
-  return { el, az, dir: [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], dim, sun: true };
+  const el = smoothKnots(P.el, arc), az = smoothKnots(P.az, arc), e = Math.max(0.5, el) * Math.PI / 180, a = az * Math.PI / 180;
+  // #453 gain: the key's intensity times this puts #438's light on level ground from the lower, steadier sun
+  const gain = Math.sin(Math.max(0.5, smoothKnots(P.lightEl, p)) * Math.PI / 180) / Math.sin(e);
+  return { el, az, dir: [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], dim, gain, sun: true };
 }

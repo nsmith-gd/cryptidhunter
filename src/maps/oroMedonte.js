@@ -1,4 +1,4 @@
-import { phaseU, sunAt, lightPhase } from './cinematicLighting.js';
+import { phaseU, sunOnClock } from './cinematicLighting.js';
 import { buildLakeBed } from './oroLakeBed.js';   // #427   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
@@ -1872,7 +1872,7 @@ export function duskGrade() {
 // (cinematicLighting DUSK_NIGHT); the sun follows its own eased path (sunPath), nearly still 6:00-7:30 PM.
 export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
 /** #438 The sun on its own eased path for a time of day (null before the trip: the day grade's sun). */
-export function sunPath(mins) { return mins < ORO.dusk.startMin ? null : sunAt(lightPhase(mins, ORO.dusk)); }
+export function sunPath(mins) { return sunOnClock(mins, ORO.dusk); }   // #453 the arc on real trip seconds (the clock is paced, #441)
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();

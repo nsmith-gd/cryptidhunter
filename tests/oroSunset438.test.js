@@ -19,7 +19,7 @@ test('#438 the sun barely moves 6:00-7:30 PM (under 4 degrees per real minute) a
   const el = [];
   for (let m = ORO.dusk.startMin; m <= 19 * 60 + 58; m += 2) el.push(sunPath(m).el);
   for (let i = 1; i < el.length; i++) assert.ok(el[i] <= el[i - 1] + 1e-9, 'the sun only sinks');
-  assert.ok(sunPath(19 * 60).el > 8, 'still a low warm sun at 7 PM');
+  assert.ok(sunPath(19 * 60).el > 3, 'still a low warm sun at 7 PM');   // #453 the path starts low (8.5 degrees) and holds
 });
 
 test('#438 the key dims to almost nothing before the sun hands over to the moon', () => {
