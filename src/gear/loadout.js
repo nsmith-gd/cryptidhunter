@@ -358,7 +358,7 @@ export class Loadout {
 #loadout .hb.on i.c, #loadout .hb.on i.d { border-bottom-width: 3px; } #loadout .hb.on .n { color: #fff2c0; }
 #loadout .hb svg { position: absolute; left: 8px; top: 8px; image-rendering: pixelated; } #loadout .hb.dim svg { opacity: .35; }
 #loadout .hb .ct { position: absolute; right: 4px; bottom: 2px; font: bold 14px monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; }
-#loadout-load.hotbar { bottom: 30px; }
+#loadout-load.hotbar { bottom: 36px; }
 #loadout-msg { position: fixed; right: 8px; bottom: 112px; font: 12px monospace;
   color: #ffd88a; text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 4; }`;
     document.head.append(css);
