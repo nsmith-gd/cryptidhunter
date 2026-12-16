@@ -1377,6 +1377,12 @@ function simulateOnce(dt, extra = false) {
   scramble?.update();
   ledge?.update(dt);                         // #354 high-drop warning, Hold C to climb down
   ladders?.update();                         // #431 the ladder prompt
+  // #436 places the map stops you on foot (the farm gate across the road behind the car): its line, once each time you come up
+  for (const st of map.stops ?? []) {
+    const d = Math.hypot(player.position.x - st.x, player.position.z - st.z);
+    if (d < st.r && !st.said) { st.said = true; survival.toast(st.msg); }
+    else if (d > st.r + 4) st.said = false;
+  }
   loadout.hands?.climbing(!!(scramble?.active || mantle?.active || ledge?.active || ladders?.active));   // #355 a climb needs both hands: stow them
   lake?.update(dt);                          // boat seats you; swim / dive / breath (#139), before survival reads it
   if (lake?.aquatic.inDeep && loadout.hands && !loadout.hands.empty) loadout.hands.stowAll('swim');   // #380 you swim with both hands

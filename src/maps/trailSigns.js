@@ -79,7 +79,7 @@ const fmt = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${
 
 // 3x5 pixel font for the carved letters: sized to the game's low render resolution, so the
 // signs stay crisp instead of turning to mush like a scaled-down system font.
-const GLYPHS = {
+export const GLYPHS = {
   'A': ['010', '101', '111', '101', '101'],
   'B': ['110', '101', '110', '101', '110'],
   'C': ['011', '100', '100', '100', '011'],

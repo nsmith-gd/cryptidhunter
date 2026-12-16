@@ -294,6 +294,13 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 }
 // #390 the trailhead look frames the parked car itself (3/4 from the front, about 8 m off), not the trail ahead of it.
 SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.exit.z - 2.65, look: [map.exit.x, map.exit.z + 3.85], pitch: -0.1 };
+// #436 `road`: from the back of the car, looking back down the sideroad you drove in on (the gate, the bend into the
+// trees); `Road gate`: up at the gate, where walking out stops.
+if (map.road?.gate) {
+  const g = map.road.gate;
+  SPOTS.road = { name: 'Road behind the car', x: map.exit.x + 0.3, z: map.exit.z + 8.6, look: [g.x, g.z], pitch: -0.05, exact: true };
+  SPOTS.roadGate = { name: 'Road gate (walking out)', x: g.x - g.dx * 5, z: g.z - g.dz * 5, look: [g.x + g.dx * 10, g.z + g.dz * 10], pitch: -0.08, exact: true };
+}
 // #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
 // ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
 if (map.tower) {
@@ -382,7 +389,7 @@ export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
-  trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
+  trailhead: { id: 'carView', name: 'Trailhead (car)' }, road: { id: 'road', name: 'Road behind the car (#436)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
   squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },

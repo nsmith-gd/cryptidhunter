@@ -216,6 +216,15 @@ export class FieldMap {
       }
     }
     if (m.cliffs?.length) { g.fillStyle = '#2e2620'; g.font = '7px monospace'; const c = m.cliffs[0], [cx, cy] = P(c.pts[Math.floor(c.pts.length * 0.2)]); g.fillText('CLIFFS', cx - 12, cy + 11); }
+    // #436 Roads: a cased double line (the gravel between two dark edges) running off the sheet, its name along it.
+    for (const rd of m.roads ?? []) {
+      const pts = rd.pts.map(P);
+      const line = (w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+      line(5, '#3a2a1a'); line(3, '#d8b878');
+      const [x0, y0] = pts[1] ?? pts[0], [x1, y1] = pts[2] ?? pts.at(-1);
+      g.save(); g.translate(x0 + 7, (y0 + y1) / 2); g.rotate(Math.atan2(y1 - y0, x1 - x0) + (y1 > y0 ? 0 : Math.PI));
+      g.fillStyle = '#3a2a1a'; g.font = '7px monospace'; g.textAlign = 'center'; g.fillText(rd.name, 0, -4); g.restore(); g.textAlign = 'left';
+    }
     // Trails: dashed.
     g.strokeStyle = '#7a2e1e'; g.lineWidth = 1.5; g.setLineDash([4, 3]);
     for (const t of m.trails ?? []) { g.beginPath(); t.forEach((p, i) => { const [x, y] = P(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); }
