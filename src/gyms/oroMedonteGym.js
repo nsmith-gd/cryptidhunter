@@ -321,7 +321,15 @@ if (map.trailMarks) {
   const b = m431.find((q) => Math.hypot(q.x - lc.x, q.z - lc.z) > 40 && q.z < lc.z) ?? m431[0] ?? map.trailMarks.blazes[0];
   if (b) { const a = back({ x: b.x + b.nx * 4, z: b.z + b.nz * 4 }, 5); SPOTS.blaze = { name: 'Blaze on a trunk', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.02, exact: true }; }
 }
+// #425 `gap`: the widest canopy gap in the woods (outside the meadow and the clearings), from 4 m in off its edge,
+// looking across it.
+if (map.gaps?.cells?.length) {
+  const c = map.gaps.cells.reduce((a, b) => (b.d > a.d ? b : a)), a = 0.6;
+  const r = Math.max(4, c.d - 4);
+  SPOTS.bigGap = { name: 'Widest canopy gap', x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r, look: [c.x - Math.cos(a) * r, c.z - Math.sin(a) * r], pitch: -0.12 };
+}
 export const LOOK_SPOTS = {
+  gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire lookout (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire lookout gate' },   // #423
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
@@ -431,6 +439,37 @@ G.gymReveal = { spot: REVEAL, go: gougerReveal, get lamp() { return revealLamp; 
     const go = () => gougerReveal({ dusk: !q.has('day') });
     setTimeout(go, 60);
     document.getElementById('overlay')?.addEventListener('click', () => setTimeout(go, 120), { once: true });
+  }
+}
+// #425 &gaps: the open-gap debug view. Gap cells (where the canopy opens 8 m or more) still bare of any plant are tinted
+// red, the filled ones faintly green, and the camera hangs 70 m over the player looking straight down (G toggles it
+// back to your own eyes; walk to pan). &nofill builds the level without the gap fill, for the before view.
+{
+  const q = new URLSearchParams(location.search), gp = map.gaps;
+  if (q.has('gaps') && gp) {
+    const grp = new THREE.Group(); grp.name = 'gap-overlay';
+    const quad = new THREE.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2), m4 = new THREE.Matrix4();
+    const bareSet = new Set(gp.bare);
+    for (const [list, color, op] of [[gp.bare, 0xe0302a, 0.7], [gp.cells.filter((c) => !bareSet.has(c)), 0x40c060, 0.28]]) {
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, fog: false }), list.length);
+      list.forEach((c, i) => im.setMatrixAt(i, m4.makeTranslation(c.x, map.heightAt(c.x, c.z) + 0.35, c.z)));
+      im.renderOrder = 5; im.frustumCulled = false; grp.add(im);
+    }
+    G.scene.add(grp);
+    let top = !q.has('eyes');
+    const cam = G.camera, saved = { fog: null };
+    G.scene.onBeforeRender = (r, sc, c) => {
+      if (!top || c !== cam) return;
+      cam.position.set(player.position.x, map.heightAt(player.position.x, player.position.z) + 70, player.position.z);
+      cam.rotation.set(-Math.PI / 2, 0, 0); cam.updateMatrixWorld(true);
+      saved.fog = sc.fog; sc.fog = null;
+      saved.kids = cam.children.filter((k) => k.visible); saved.kids.forEach((k) => { k.visible = false; });   // the hands
+    };
+    G.scene.onAfterRender = (r, sc) => { if (saved.fog) { sc.fog = saved.fog; saved.fog = null; } if (saved.kids) { saved.kids.forEach((k) => { k.visible = true; }); saved.kids = null; } };
+    G.kitCull?.setEnabled?.(false);
+    addEventListener('keydown', (e) => { if (e.code === 'KeyG') { top = !top; G.kitCull?.setEnabled?.(!top); } });
+    G.gym425 = { cells: gp.cells.length, bare: gp.bare.length, filled: gp.filled, get top() { return top; }, set top(v) { top = v; } };
   }
 }
 // ---- panel -----------------------------------------------------------------------------------------------------
