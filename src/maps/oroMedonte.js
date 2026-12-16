@@ -669,6 +669,9 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const rnd2 = (a, b) => a + rng2() * (b - a);
   const zoneCount = { hills: 0, ridge: 0, wet: 0, edge: 0, snag: 0 };
   const standing = [];   // #384
+  // #435
+  let liveSet = null;   // the planted trees still standing (clearings and gaps took some out)
+  const liveTree = (t) => (liveSet ??= new Set([...kit.instances.values()].flat())).has(t.e);
   const plant = (x, z, y, r) => {
     const zone = zoneAt(x, z);
     if (rng2() < SNAG_SHARE) {   // a dead one
@@ -1156,8 +1159,6 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     const surf = trunkSurface(kit, t.key, t.e.m, TREE_H[t.key]), base = surf.base;
     return { x: base.x, z: base.z, y: base.y, r: surf.radius(1), h: t.h, sp: t.sp, surf };
   }
-  let liveSet = null;   // the planted trees still standing (clearings and gaps took some out)
-  const liveTree = (t) => (liveSet ??= new Set([...kit.instances.values()].flat())).has(t.e);
   ORO.climbTrunk = (sp, x, z, max = 200) => {   // #435 (gym) the nearest standing tree of a species, as a climber's trunk
     let b = null, bd = max;
     for (const t of standing) { if (t.sp !== sp || !liveTree(t)) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; b = t; } }
