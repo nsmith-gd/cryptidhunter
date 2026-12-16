@@ -27,7 +27,8 @@ import { EXHAUST } from '../survival/exhaustion.js';   // #396
 import { HYDRATION } from '../survival/hydration.js';
 import { TERRAIN_INJURY, FALLS } from '../survival/terrainInjury.js';
 import * as THREE from 'three';
-import { ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { ORO, ORO_BANK, ORO_CLIFFS, ORO_CAMPS } from '../maps/oroMedonte.js';
+import { WILD } from '../art/oroWildlife.js';   // #435
 import { roughStoneGeometry } from '../maps/roughStone.js';
 import { graniteTexture } from '../art/saguenayTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
@@ -96,7 +97,7 @@ const SPOTS = {
   northCliffTop: { name: 'North cliff top', x: -120, z: ORO_CLIFFS[1].line(-120) - 6, look: [-120, ORO_CLIFFS[1].line(-120) + 40], pitch: -0.2 },
   ridgeTop: { name: 'Middle ridge ledge top', x: -5, z: ORO_CLIFFS[0].line(-5) - 6, look: [-5, ORO_CLIFFS[0].line(-5) + 40], pitch: -0.2 },
   // #351 the test face (built below) and the map's scramble spots
-  wall: { name: 'Scramble wall', x: -24, z: 324, look: [-24, 312] },
+  wall: { name: 'Scramble wall', x: -52, z: 324, look: [-52, 312] },
   overlookRock: { name: 'Overlook scramble rock', x: L.overlookRock.x - 4, z: L.overlookRock.z, look: [L.overlookRock.x, L.overlookRock.z] },
   // #354 on top of it, a step back from the west edge, facing out over the drop (jump off, or Hold C to climb down)
   overlookTop: { name: 'Overlook rock, on top (edge)', x: L.overlookRock.x - 1.9, z: L.overlookRock.z, look: [L.overlookRock.x - 20, L.overlookRock.z], onTop: true },
@@ -106,7 +107,7 @@ const SPOTS = {
 };
 // #351 The scramble wall, south of the car park: marked rocks 1.2, 2 and 3 m tall, climbed from the south (sunlit) side,
 // and a plain 6 m cliff block that refuses.
-const WALL = { z: 312, rocks: [[-34, 1.2], [-28, 2.0], [-22, 3.0]], cliff: -14 };
+const WALL = { z: 312, rocks: [[-62, 1.2], [-56, 2.0], [-50, 3.0]], cliff: -43 };   // #436 moved 28 m west, off the Line 7 sideroad
 if (map.climbables) {
   for (const [x, h] of WALL.rocks) scrambleRock(G.scene, map.colliders, map.climbables, H, { x, z: WALL.z, w: 4, d: 4, h, face: '+z', name: `scramble:wall-${h}m` });
   // #359 rough stone, not a box (the collider keeps the block's full size)
@@ -175,6 +176,7 @@ function mantleSpot(x, z) {
   return null;
 }
 function teleport(id) {
+  if (SPOTS[id]?.go) { SPOTS[id].go(); return; }   // #435 a spot that places itself (Squirrel on trunk)
   if (SPOTS[id]?.find) { const m = mantleSpot(SPOTS[id].x, SPOTS[id].z); if (m) Object.assign(SPOTS[id], m, { find: false, onTop: false, exact: true }); }
   const s0 = SPOTS[id], s = s0.onTop || s0.exact ? { ...s0 } : { ...s0, ...openGround(s0.x, s0.z) };
   const top = s0.onTop ? map.colliders.reduce((y, b) => (s.x > b.min.x && s.x < b.max.x && s.z > b.min.z && s.z < b.max.z ? Math.max(y, b.max.y + 0.01) : y), -Infinity) : -Infinity;
@@ -292,6 +294,13 @@ G.gym348 = { LEDGES, HOP, dropTest, rockHop, greybox };
 }
 // #390 the trailhead look frames the parked car itself (3/4 from the front, about 8 m off), not the trail ahead of it.
 SPOTS.carView = { name: 'Trailhead car (3/4 view)', x: map.exit.x - 5.5, z: map.exit.z - 2.65, look: [map.exit.x, map.exit.z + 3.85], pitch: -0.1 };
+// #436 `road`: from the back of the car, looking back down the sideroad you drove in on (the gate, the bend into the
+// trees); `Road gate`: up at the gate, where walking out stops.
+if (map.road?.gate) {
+  const g = map.road.gate;
+  SPOTS.road = { name: 'Road behind the car', x: map.exit.x + 0.3, z: map.exit.z + 8.6, look: [g.x, g.z], pitch: -0.05, exact: true };
+  SPOTS.roadGate = { name: 'Road gate (walking out)', x: g.x - g.dx * 5, z: g.z - g.dz * 5, look: [g.x + g.dx * 10, g.z + g.dz * 10], pitch: -0.08, exact: true };
+}
 // #423 The fire lookout: `tower` is where the hiking trail (walking in from the car) first sees the lookout's cab over the
 // ground and the trunks; `towerbase` stands in front of the locked gate, back far enough to take in all four footings.
 if (map.tower) {
@@ -330,13 +339,60 @@ if (map.gaps?.cells?.length) {
   const r = Math.max(4, c.d - 4);
   SPOTS.bigGap = { name: 'Widest canopy gap', x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r, look: [c.x - Math.cos(a) * r, c.z - Math.sin(a) * r], pitch: -0.12 };
 }
+// #435 `Squirrel on trunk`: a squirrel perched at eye height on the trunk of the nearest maple, white pine or birch to
+// the car (each press goes on to the next species; ?look=squirrel&sp=maple|whitePine|birch picks one), you standing
+// 1.3 m off it, the climbers pinned so you can walk right up and round it.
+const CLIMB_SP = ['maple', 'whitePine', 'birch'];
+let climbI = 0;
+function setPin(on) {
+  WILD.pin = on;
+  const b = document.getElementById('og-pin');
+  if (b) { b.classList.toggle('on', on); b.textContent = `Wildlife: pin climbers: ${on ? 'on' : 'off'}`; }
+}
+function squirrelOnTrunk(sp, opts) {
+  const q = new URLSearchParams(location.search), viaLook = q.get('look') === 'squirrel' && !sp;
+  const want = sp ?? q.get('sp') ?? (viaLook ? 'maple' : CLIMB_SP[climbI++ % CLIMB_SP.length]);
+  const o = opts ?? (viaLook ? { old: q.has('oldclimb'), orbit: q.get('orbit'), d: q.get('d') } : {});
+  const sq = (map.wildlife?.critters ?? []).find((c) => c.kind === 'squirrel');
+  const tr = sq && ORO.climbTrunk?.(want, map.exit.x, map.exit.z);
+  if (!tr) return false;
+  // stand on the open side: the bearing whose spot 1.3 m off the bark has no rock, trunk or wall and the flattest ground
+  const b0 = tr.surf.at(1.5, 0), H0 = H(tr.x, tr.z);
+  let best = null, bs = Infinity;
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, b = tr.surf.at(1.5, a), x = b.p.x + b.n.x * 1.3, z = b.p.z + b.n.z * 1.3;
+    const hit = map.colliders.some((c) => !c.step && c.max.y > H(x, z) + 0.4 && x > c.min.x - 0.35 && x < c.max.x + 0.35 && z > c.min.z - 0.35 && z < c.max.z + 0.35);
+    const score = (hit ? 100 : 0) + Math.abs(H(x, z) - H0) * 3 + Math.hypot(x - map.exit.x, z - map.exit.z) * 0.01;
+    if (score < bs) { bs = score; best = { x, z, a }; }
+  }
+  sq.off = false;
+  // &oldclimb (for the before stills): the old guess, a plain cylinder of 0.18 m + 1.2 cm per metre of height, 5 cm out
+  const trunk = o.old ? { x: tr.x, z: tr.z, y: tr.y, r: 0.18 + tr.h * 0.012 + 0.05 + WILD.grip, h: tr.h } : tr;
+  sq.home = { ...sq.home, x: best.x, z: best.z, trunk };
+  setPin(true);
+  sq.perchAt(1.5, best.x, best.z);
+  // &orbit=deg &d=m (stills): stand round the trunk from it, d metres off the bark, still looking at it
+  let st = best;
+  if (o.orbit != null || o.d != null) {
+    const b = tr.surf.at(1.5, best.a + (Number(o.orbit) || 0) * Math.PI / 180), d = Number(o.d) || 1.3;
+    st = { x: b.p.x + b.n.x * d, z: b.p.z + b.n.z * d };
+  }
+  player.position.set(st.x, H(st.x, st.z), st.z); player.velocity.set(0, 0, 0);
+  player.yaw = face(st.x, st.z, sq.o.position.x, sq.o.position.z);
+  player.pitch = Math.atan2(sq.o.position.y - (H(st.x, st.z) + 1.65), Math.hypot(sq.o.position.x - st.x, sq.o.position.z - st.z));
+  G.gym435 = { go: squirrelOnTrunk, sp: want, trunk: { x: tr.x, z: tr.z, key: tr.surf.key }, squirrel: sq, h: sq.h, b0 };
+  return true;
+}
+G.gym435 = { go: squirrelOnTrunk };
+SPOTS.squirrel = { name: 'Squirrel on trunk', x: map.exit.x, z: map.exit.z, look: [map.exit.x + 1, map.exit.z], go: () => squirrelOnTrunk() };
 export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
-  trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
+  trailhead: { id: 'carView', name: 'Trailhead (car)' }, road: { id: 'road', name: 'Road behind the car (#436)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
+  squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
 const LOOK_TIME = { day: 15 * 60 + 30, dusk: 18 * 60 + 15 };   // dusk: the sunset light
@@ -618,6 +674,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
+<h3>WILDLIFE (#435)</h3><button data-tp="squirrel">Squirrel on trunk</button><button id="og-pin">Wildlife: pin climbers: off</button><span class="hint"> each press: maple, pine, birch</span>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
@@ -639,9 +696,9 @@ ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><spa
 <h3>FATIGUE (#396)</h3><button data-fat="95">Fatigue 95</button><button data-fat="100">Spent (100)</button><button data-fat="30">Reset (30)</button><button id="og-coffee">+2 coffee</button>
 <div class="hint">Set 95 and sprint uphill until spent. Hold N standing still (out of the water) to sit and rest: watch the clock jump. 3 drinks a coffee.</div>
 ${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id="og-v${FAT0 + j}"></span><input type="range" min="${SLIDERS[FAT0 + j][3]}" max="${SLIDERS[FAT0 + j][4]}" step="${SLIDERS[FAT0 + j][5]}" value="${SLIDERS[FAT0 + j][1][SLIDERS[FAT0 + j][2]]}" data-i="${FAT0 + j}"></label>`).join('')}
-<h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}
+<h3>DUSK CLOCK</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}<button id="og-timelapse">Sunset timelapse</button>
 <label><span>Time of day (#421)</span><span id="og-tod"></span><input type="range" id="og-time" min="${hunt.clockCfg.startMin}" max="${hunt.clockCfg.endMin}" step="5" value="${hunt.clockCfg.startMin}"></label>
-<div class="hint">#421 Drag to scrub 5:30 PM → 9:40 PM (pauses the clock). Sunset 8:50 PM; the light fails from 8:30. F4 shows the Gouger's state.</div>
+<div class="hint">#421 Drag to scrub 5:30 PM → 9:40 PM (pauses the clock). #438 the sun barely moves 6:00-7:30; sunset light ~7:30, last light 7:45, night 8:15 PM (the Gouger's night still starts 7:30). Sunset timelapse: 5:30 → 9 PM in ~34 s. F4 shows the Gouger's state.</div>
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: look at the water and press E to fill the canteen.</div>`;
 document.body.append(panel);
@@ -668,9 +725,11 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tp) teleport(b.dataset.tp);
   if (b.dataset.drop) dropTest(Number(b.dataset.drop));
+  if (b.id === 'og-pin') setPin(!WILD.pin);   // #435
   if (b.id === 'og-hop') rockHop();
   if (b.id === 'og-cull' && G.kitCull) { const on = !b.classList.contains('on'); G.kitCull.setEnabled(on); b.classList.toggle('on', on); b.textContent = `Draw near only: ${on ? 'on' : 'off'}`; }   // #420
-  if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); markClock(); }
+  if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); lapse.on = false; markClock(); }
+  if (b.id === 'og-timelapse') { holdClock(C.startMin); clock.scale = lapse.scale; lapse.on = true; markClock(); }   // #438
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
   if (b.dataset.fat) { survival.fatigue.value = Number(b.dataset.fat); const ex = G.exhaustion; if (ex && b.dataset.fat === '30') { ex.caffeine = 0; ex.crashLeft = 0; ex.spent = false; } showVals(); }   // #396
@@ -765,6 +824,17 @@ const fmtTime = () => { const m = C.startMin + Math.min(1, hunt.elapsed / C.seco
 // #432 the clock's speed: trip minutes per real minute (1x in play: 12.5), and the light it has reached
 const clockRate = () => (C.endMin - C.startMin) / (C.seconds / 60) * (clock.scale || 0);
 const lightWord = () => { const n = nightAt(hunt.clockMinutes, C); return n == null ? '' : n <= 0 ? (hunt.clockMinutes < (C.sunsetMin ?? 0) ? 'golden' : 'sunset') : n < 1 ? `light failing ${(n * 100).toFixed(0)}%` : 'night'; };
+// #438 the sun: elevation and azimuth now, and how fast they move per real minute at the clock's speed (1× when paused).
+// The timelapse runs 5:30 PM → 9:00 PM at 30× (375 trip min a real min: about 34 real seconds), then pauses.
+const lapse = { on: false, scale: 30, stopMin: 21 * 60 };
+const sunWord = () => {
+  const m = hunt.clockMinutes, s = map.sunPath?.(m); if (!s) return '-';
+  if (!s.sun) return `set · moon lights the scene${G.daylight ? ` · ${G.daylight.reaims ?? 0} shadow re-aims` : ''}`;
+  const s2 = map.sunPath(m + 1), rate = clockRate() || (C.endMin - C.startMin) / (C.seconds / 60);
+  const dEl = s2?.sun ? (s2.el - s.el) * rate : 0, dAz = s2?.sun ? (s2.az - s.az) * rate : 0;
+  return `el ${s.el.toFixed(1)}° az ${s.az.toFixed(1)}° · ${dEl >= 0 ? '+' : ''}${dEl.toFixed(2)}° el / ${dAz >= 0 ? '+' : ''}${dAz.toFixed(2)}° az a real min${clock.scale ? '' : ' (at 1×)'}`
+    + `${s.dim < 1 ? ` · key ${Math.round(s.dim * 100)}%` : ''}${G.daylight ? ` · ${G.daylight.reaims ?? 0} shadow re-aims` : ''}`;
+};
 const realMinAt = (m) => ((m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60).toFixed(1);
 const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 export function gougerState(g) {
@@ -848,6 +918,7 @@ function readouts() {
       return pr ? (pr.climb ? `yes · ${pr.height.toFixed(1)} m` : `no · ${pr.height.toFixed(1)} m (${pr.why.toLowerCase()})`) : 'no'; })()],
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
+    ['Sun (#438)', sunWord()],
     ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}`],
     ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
@@ -863,6 +934,7 @@ function fallReadout() {
     + `<span>Jump</span><b>${player.airborne ? (player.jumped ? 'in the air' : 'falling') : 'grounded'}${player.jumpDenied > 0 ? ' · too tired' : ''}${player.jumpSprained > 0 ? ' · ankle sprained: can\'t jump' : ''}${player.limping ? ` · limping${player.sprained ? ' (sprain)' : ` ${player.limpFor.toFixed(0)} s`}` : ''}</b>`;
 }
 setInterval(() => { readouts(); fallReadout();
+  if (lapse.on && hunt.clockMinutes >= lapse.stopMin) { lapse.on = false; clock.scale = 0; markClock(); }   // #438 the timelapse stops at 9 PM
   { const t = panel.querySelector('#og-time'); panel.querySelector('#og-tod').textContent = fmtTime(); if (t && document.activeElement !== t) t.value = hunt.clockMinutes; }   // #421
   const fi = panel.querySelector(`input[data-i="${FAT0}"]`);   // #396 the fatigue slider follows the live value
   if (fi && document.activeElement !== fi) { fi.value = survival.fatigue.value; panel.querySelector(`#og-v${FAT0}`).textContent = survival.fatigue.value.toFixed(0); } }, 100);
