@@ -36,7 +36,8 @@ test('crouching shrinks how far the Gouger hears you to about a quarter of the w
   assert.ok(Math.abs(crouchR / walkR - 0.25) < 0.01, `crouch range ${crouchR.toFixed(1)} m is 25% of ${walkR.toFixed(1)} m`);
 });
 
-test('inside 5 m, even crouched and still, the Gouger goes alert, then turns side-on in its warning display (#434)', () => {
+// #442 crouched and *still* for 2 s now hides you (t442GougerStillness); here you shuffle, so it's not stillness
+test('inside 5 m, even crouched (but shuffling, not still), the Gouger goes alert, then turns side-on in its warning display (#434)', () => {
   const { player, m, run } = world();
   const events = [];
   m.onEvent = (t) => events.push(t);
@@ -45,7 +46,7 @@ test('inside 5 m, even crouched and still, the Gouger goes alert, then turns sid
   player.crouching = true;
   player.position.set(0, 0, -10 + 4);
   const states = [];
-  run(8, () => { if (g.state !== 'flee') player.position.set(g.agent.x, 0, g.agent.z + 4); states.push(g.state); });   // it grazes on: you keep 4 m off it
+  run(8, (t) => { if (g.state !== 'flee') player.position.set(g.agent.x + 0.25 * Math.sin(t * 3), 0, g.agent.z + 4); states.push(g.state); });   // it grazes on: you keep 4 m off it, shifting about
   const seq = states.filter((s, i) => states[i - 1] !== s);
   assert.ok(seq.indexOf('alert') >= 0 && seq.indexOf('alert') < seq.indexOf('display'), `alert, then display: ${seq}`);
   assert.ok(events.includes('huff') && events.includes('ear-flick'), `${events}`);
