@@ -1,0 +1,17 @@
+still 1 18:45
+still 2 19:00
+still 3 19:10
+still 4 19:20
+still 5 19:30
+still 6 19:40
+frames recorded: 702, 1110.0 -> 1180.1 trip minutes; shadow redraws flagged on 0
+sun direction (deg) per trip minute: median 2.06e-2, 99th pct 1.05e-1, worst frame 1.06e-1 (5.2x the median rate)
+key intensity per trip minute: median 1.15e-2, 99th pct 3.63e-1, worst frame 3.64e-1 (31.6x the median rate)
+key colour (rgb sum) per trip minute: median 3.54e-3, 99th pct 1.77e-2, worst frame 1.77e-2 (5.0x the median rate)
+ambient per trip minute: median 1.01e-2, 99th pct 3.99e-2, worst frame 3.99e-2 (4.0x the median rate)
+fog density per trip minute: median 0.00e+0, 99th pct 0.00e+0, worst frame 0.00e+0 (0.0x the median rate)
+frames where the clock didn't move but the light did: 0 of 0 (the light's low-pass settling, never a jump)
+largest change of sun direction in one frame: 0.0106 deg (clock ran 0.10 trip min in its longest frame)
+GIF: dusk-6-30-to-7-40.gif
+page errors: none
+note: 'shadow redraws flagged on 0' is a reading artefact (the frame's draw clears the redraw flag before this reads it); the unit test counts redraws directly. Fog density is held steady through this stretch (its colour carries the change), so its rate is 0.
