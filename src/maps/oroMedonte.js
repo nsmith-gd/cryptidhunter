@@ -1,4 +1,5 @@
 import { phaseU } from './cinematicLighting.js';
+import { steadyEvening } from './daylight.js';   // #441
 import { buildLakeBed } from './oroLakeBed.js';   // #427   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
@@ -54,8 +55,14 @@ export const ORO = {
   // #432 the clock follows the light (#426's grade, the director's timings): golden low sun at the 5:30 start, the sun
   // sets at 6:15, from last light at 6:45 the light fails (the Gouger wakes, darkness can frighten you, the torch
   // matters) and by 7:30 PM, about 10 real minutes in, it is night; the rest of the trip is in the dark.
-  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 18 * 60 + 15, failsMin: 18 * 60 + 45, darkMin: 19 * 60 + 30 },
+  // #441 the clock's pace: dusk lingers (the first 5 real minutes cover only 5:30-5:36, the sun all but still and its
+  // shadows fixed), then it runs steadily into the dark (night at 7:30 PM, 10.5 real minutes in) and on through the night.
+  dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 18 * 60 + 15, failsMin: 18 * 60 + 45, darkMin: 19 * 60 + 30,
+    pace: [[0, 0], [300, 6], [340, 9], [630, 120], [1200, 250]] },   // a 40 s ease out of the hold
 };
+/** #441 The lingering dusk: over the clock's first `minutes` the grade only creeps from 0.7 to `u` (the sun moves less than
+ *  one shadow re-aim); after it the light falls steadily (steadyEvening) through last light (6:45) to night (7:30) and deep night (8:15). */
+export const EVENING_HOLD = { minutes: 6, u: 0.715 };
 
 const L = {   // #346 every place twice as far from the middle as before
   car: { x: -20, z: 300 },
@@ -1752,7 +1759,14 @@ export function duskGrade() {
 // #426 (with the director's #415 follow-up timings) the grade runs on the trip's light phase, not clock times: u = 0.7
 // golden at the start (5:30 PM), 0.88 sunset (6:15), 1 last light (6:45), 2 full night (7:30 PM), deepening to 2.5 by the
 // last third (8:15 PM). Before the start (the look spots' 3:30 PM day) it eases back to the day grade. Pure.
-export function eveningU(mins) { return phaseU(mins, ORO.dusk); }
+let steady = null;
+export function eveningU(mins) {
+  const C = ORO.dusk, H = EVENING_HOLD, held = C.startMin + H.minutes;
+  if (mins < C.startMin) return phaseU(mins, C);   // the look spots' afternoon eases back to day
+  if (mins < held) return 0.7 + (H.u - 0.7) * (mins - C.startMin) / H.minutes;
+  steady ??= steadyEvening(eveningKeys(), [[held, H.u], [C.failsMin, 1], [C.darkMin, 2], [C.darkMin + 45, 2.5]]);   // #441
+  return steady(mins);
+}
 const DAY_HEMI = { i: dayGrade().ambientIntensity, c: new THREE.Color(dayGrade().ambientSky) };
 export function eveningKeys() {
   const day = dayGrade();

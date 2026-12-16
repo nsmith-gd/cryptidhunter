@@ -15,6 +15,27 @@ export const HUNT = {
   giveUpAfter: 20,              // seconds before "leave without a photo" is offered
 };
 
+/**
+ * #441 The trip clock on its pace: C.pace = [[real seconds, trip minutes since the start], ...] (piecewise linear, from
+ * [0, 0] to [C.seconds, endMin - startMin]); without one the clock runs evenly. Held at the end time after it. Pure.
+ */
+export function clockAt(elapsed, C) {
+  const P = C.pace, e = Math.max(0, Math.min(C.seconds, elapsed));
+  if (!P) return C.startMin + (e / C.seconds) * (C.endMin - C.startMin);
+  let i = 0; while (i < P.length - 2 && e > P[i + 1][0]) i++;
+  const [s0, m0] = P[i], [s1, m1] = P[i + 1];
+  return C.startMin + m0 + (m1 - m0) * (e - s0) / (s1 - s0);
+}
+/** #441 The real seconds into the trip at which the clock reads `mins` (the inverse of clockAt). Pure. */
+export function elapsedAt(mins, C) {
+  const P = C.pace ?? [[0, 0], [C.seconds, C.endMin - C.startMin]], m = Math.max(0, Math.min(C.endMin - C.startMin, mins - C.startMin));
+  let i = 0; while (i < P.length - 2 && m > P[i + 1][1]) i++;
+  const [s0, m0] = P[i], [s1, m1] = P[i + 1];
+  return s0 + (s1 - s0) * (m - m0) / Math.max(1e-9, m1 - m0);
+}
+/** #441 Trip minutes per real minute at a point in the trip. Pure. */
+export function clockPace(elapsed, C) { return (clockAt(Math.min(C.seconds, elapsed + 0.5), C) - clockAt(Math.max(0, elapsed - 0.5), C)) * 60 / ((Math.min(C.seconds, elapsed + 0.5) - Math.max(0, elapsed - 0.5)) || 1); }
+
 export class HuntLoop {
   constructor({ scene, player, journal, colliders = [], target = 'Bigfoot', onRestart = () => location.reload(), onEnd = null, onDawn = null, onStart = null, manifest = null, clock = null, vehicle = 'van', objective = null, ceilingT = null }) {
     // In-world clock (#129): night 11:00 PM -> dawn 5:30 AM by default; a map can run its own, e.g. a
@@ -134,7 +155,7 @@ export class HuntLoop {
   }
 
   /** #341 the in-world time of day in minutes since midnight (afternoon trips: 870 = 2:30 PM), held at the end time after it. */
-  get clockMinutes() { const C = this.clockCfg; return C.startMin + Math.min(1, this.elapsed / C.seconds) * (C.endMin - C.startMin); }
+  get clockMinutes() { return clockAt(this.elapsed, this.clockCfg); }   // #441 on the trip's pace
   get timeLeft() { return Math.max(0, this.clockCfg.seconds - this.elapsed); }
 
   canGiveUp() { return this.stage === 'search' && this.inZone && (this.elapsed >= HUNT.giveUpAfter || this.dawned); }
@@ -267,8 +288,9 @@ export class HuntLoop {
       font: '13px monospace', color: '#e8e8e8', textShadow: '0 0 3px #000', pointerEvents: 'none', whiteSpace: 'pre-line', lineHeight: '1.5' });
     document.body.appendChild(box);
     this.clock = document.createElement('div');
-    Object.assign(this.clock.style, { position: 'fixed', top: '8px', right: '10px', font: '13px monospace', color: '#cfd8ff',
-      textShadow: '0 0 3px #000', pointerEvents: 'none' });
+    // #441 the watch sits just under the flashlight chip (which took its old spot at the top right and hid it)
+    Object.assign(this.clock.style, { position: 'fixed', top: '38px', right: '10px', font: '13px monospace', color: '#cfd8ff',
+      textShadow: '0 0 3px #000', pointerEvents: 'none', zIndex: '6' });
     document.body.appendChild(this.clock);
   }
 
@@ -310,13 +332,17 @@ export class HuntLoop {
     // In-world clock (default 11:00 PM -> dawn 5:30 AM; a map can set its own, e.g. afternoon -> dusk).
     const C = this.clockCfg;
     const fmt = (mins) => { const h = Math.floor(mins / 60) % 24, m = Math.floor(mins % 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
-    const mins = C.startMin + Math.min(1, this.elapsed / C.seconds) * (C.endMin - C.startMin);
+    const mins = clockAt(this.elapsed, C);   // #441 on the trip's pace
     if (this.dawned) {
       this.clock.textContent = C.label === 'dark' ? `${fmt(C.endMin)}  ·  DARK: night has fallen` : C.label === 'dusk' ? `${fmt(C.endMin)}  ·  DUSK: it's getting dark` : `${fmt(C.endMin)}  ·  DAWN: the trail has gone cold`;
       this.clock.style.color = '#ffb070';
       return;
     }
-    this.clock.textContent = `${fmt(mins)}  ·  ${C.label} in ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const left = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    // #441 a trip with a sunset says where the light is, so you can plan the walk back around it
+    const sky = C.darkMin == null ? null : mins < (C.sunsetMin ?? C.failsMin) ? `sun sets ${fmt(C.sunsetMin ?? C.failsMin)}` : mins < (C.failsMin ?? C.darkMin) ? `sunset · last light ${fmt(C.failsMin ?? C.darkMin)}`
+      : mins < C.darkMin ? `light failing · dark by ${fmt(C.darkMin)}` : 'night';
+    this.clock.textContent = sky ? `${fmt(mins)}  ·  ${sky}  ·  trip ends in ${left}` : `${fmt(mins)}  ·  ${C.label} in ${left}`;
     this.clock.style.color = t < 60 ? '#ffb070' : t < 180 ? '#ffd9a0' : '#cfd8ff';
   }
 
