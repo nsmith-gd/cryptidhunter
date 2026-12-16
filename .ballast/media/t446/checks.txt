@@ -2,15 +2,15 @@ walk in: 73 m of trail into the lower campsite, 189 frames, shaders compiled on 
 saved 1-arrived-at-the-camp
 by the log: {"clock":"5:30 PM","mins":1050,"fear":55,"fatigue":72,"dread":0.6,"safe":null,"sitting":false,"lit":[false,false],"light":0,"matches":3,"prompt":"[E] Sit on the log: rest and calm down (the clock runs fast while you sit)"}
 saved 2-log-prompt
-after ~6 s sitting: {"clock":"5:33 PM","mins":1053.3,"fear":0,"fatigue":59.8,"dread":1.1,"safe":null,"sitting":true,"lit":[false,false],"light":0,"matches":3,"prompt":"Sitting by the fire (unlit) · the day goes by fast · [E] get up"}
+after ~6 s sitting: {"clock":"5:32 PM","mins":1053,"fear":37.9,"fatigue":61,"dread":1,"safe":null,"sitting":true,"lit":[false,false],"light":0,"matches":3,"prompt":"Sitting by the fire (unlit) · the day goes by fast · [E] get up"}
 saved 3-sitting-on-the-log
-got up: {"clock":"5:36 PM","mins":1057,"fear":0,"fatigue":46,"dread":1.5,"safe":null,"sitting":false,"lit":[false,false],"light":0,"matches":3,"prompt":"[E] Sit on the log: rest and calm down (the clock runs fast while you sit)"}
-sitting: fatigue 72 -> 59.8, fear 55 -> 0, clock 5:30 PM -> 5:33 PM (3.3 trip minutes in ~6 s)
-by the ring at dusk: {"clock":"7:05 PM","mins":1145,"fear":50.8,"fatigue":46,"dread":45.1,"safe":null,"sitting":false,"lit":[false,false],"light":0,"matches":3,"prompt":"[E] Build and light a fire: about 6 min of daylight (3 matches left)"}
+got up: {"clock":"5:36 PM","mins":1056.6,"fear":16.8,"fatigue":47.3,"dread":1.5,"safe":null,"sitting":false,"lit":[false,false],"light":0,"matches":3,"prompt":"[E] Sit on the log: rest and calm down (the clock runs fast while you sit)"}
+sitting: fatigue 72 -> 61, fear 55 -> 37.9, clock 5:30 PM -> 5:32 PM (3.0 trip minutes in ~6 s)
+by the ring at dusk: {"clock":"7:05 PM","mins":1145,"fear":53,"fatigue":47.3,"dread":45.2,"safe":null,"sitting":false,"lit":[false,false],"light":0,"matches":3,"prompt":"[E] Build and light a fire: about 6 min of daylight (3 matches left)"}
 saved 4-fire-ring-prompt-dusk
-fire lit: {"clock":"7:05 PM","mins":1145,"fear":92.5,"fatigue":47.7,"dread":47.3,"safe":"fire","sitting":false,"lit":[true,false],"light":7.71,"matches":2,"prompt":"[E] Sit on the log: rest and calm down (the clock runs fast while you sit)"}
-lighting the fire: clock 7:05 PM -> 7:05 PM (0.0 trip minutes), dread 45.1 -> 47.3 (safe: fire), matches 3 -> 2
+fire lit: {"clock":"7:11 PM","mins":1151.2,"fear":47.4,"fatigue":49,"dread":47.1,"safe":"fire","sitting":false,"lit":[true,false],"light":7.53,"matches":2,"prompt":"[E] Sit on the log: rest and calm down (the clock runs fast while you sit)"}
+lighting the fire: clock 7:05 PM -> 7:11 PM (6.2 trip minutes), dread 45.2 -> 47.1 (safe: fire), matches 3 -> 2
 saved 5-fire-lit
 saved 6-camp-in-firelight
-shaders compiled from walking in to the fire burning: 69 (sitting and lighting: 69)
+shaders compiled: sitting down and getting up 0 (includes the capture's jump of the clock to dusk), building and lighting the fire 0
 no page errors

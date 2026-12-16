@@ -69,7 +69,10 @@ export function addYardLight(scene, colliders, heightAt, { x, z, toward, height 
   /** k: 0 by day .. 1 at night. The sodium lamp strikes at dusk. */
   const setNight = (k) => {
     const lit = k > 0.05;
-    light.intensity = lit ? 55 * k : 0; light.visible = lit;
+    // #446 the light stays in the scene (visible) whether it's on or off: hiding it changed the scene's light count, and
+    // three.js recompiled every lit shader at once the moment it struck at dusk (a freeze of a second or more, ~66
+    // programs). Off, it is dark and its shadow map isn't redrawn.
+    light.intensity = lit ? 55 * k : 0; light.shadow.autoUpdate = lit; if (lit) light.shadow.needsUpdate = true;
     pool.visible = cone.visible = lit;
     pool.material.opacity = Math.min(1, k);
     cone.material.uniforms.uOpacity.value = Math.min(1, k);

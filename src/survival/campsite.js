@@ -164,6 +164,10 @@ export class CampSite {
     const p = this.player, mps = this.minutesPerSecond();
     if (this.building) {
       p.velocity?.set(0, 0, 0);
+      if (this.fear) {   // busy with the kindling: the dark doesn't build on you while you work (the creature still does)
+        const r = this.fear.reasons ?? [];
+        if (r.includes('dark') && !r.includes('cryptid near')) this.fear.value = Math.max(0, this.fear.value - Math.max(0, this.fear.rate ?? 0) * dt);
+      }
       // the build's real seconds: each sim step runs timeScale world steps (main's simulate), so count them back
       this.building.left -= dt / this.timeScale;
       if (this.building.left <= 0) { const r = this.building.ring; this.building = null; this.catchFire(r); }

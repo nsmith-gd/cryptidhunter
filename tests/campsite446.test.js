@@ -144,3 +144,16 @@ test('the shadow warm-up compiles each caster kind with the depth material the s
   assert.equal(a.material.depthPacking, THREE.RGBADepthPacking);
   assert.ok(!b.isInstancedMesh && b.material.map === tex && b.material.alphaTest === 0);
 });
+
+test('the yard light strikes at dusk without leaving or joining the scene (no light-count change, no recompile)', async () => {
+  const { addYardLight } = await import('../src/maps/oroYardLight.js');
+  const scene = new THREE.Scene();
+  const y = addYardLight(scene, [], () => 0, { x: 0, z: 0, toward: { x: 5, z: 0 } });
+  const visibleLights = () => { let n = 0; scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; };
+  const day = visibleLights();
+  assert.equal(y.light.intensity, 0); assert.equal(y.light.shadow.autoUpdate, false, 'off: its shadow is not redrawn');
+  y.setNight(0.8);
+  assert.ok(y.light.intensity > 0); assert.equal(y.light.shadow.autoUpdate, true);
+  assert.equal(visibleLights(), day, 'the same lights in the scene by day and night');
+  assert.equal(y.light.castShadow, true);
+});
