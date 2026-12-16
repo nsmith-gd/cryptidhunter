@@ -59,7 +59,7 @@ hunt.start();
 const clock = { scale: 0 };
 const huntUpdate = hunt.update.bind(hunt);
 // #396 sitting down to rest runs the clock (at least 1× per world step, ×12 world steps a second) even while it's paused here
-hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * (clock.scale || (G.exhaustion?.sitting ? 1 : 0)); };
+hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * (clock.scale || (G.exhaustion?.sitting || G.campSite?.building ? 1 : 0)); };   // #446 building a fire too
 
 // The Gouger at the meadow, grazing, with a profile of its own the sliders can change.
 const gouger = cryptids.cryptids.find((c) => c.profile.id === 'gouger');

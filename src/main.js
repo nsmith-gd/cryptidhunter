@@ -125,6 +125,7 @@ import { formatCAD } from './economy/ledger.js';
 import { Loadout, showLoadoutPicker, ITEMS } from './gear/loadout.js';
 import { FieldMap } from './nav/fieldMap.js';
 import { PlayerPrints } from './nav/playerPrints.js';   // #445
+import { CampSite } from './survival/campsite.js';   // #446
 import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
@@ -400,6 +401,7 @@ const bars = new Hud(player, flashlight, fear);
 // Survival (#68, GDD S01/S02): energy + food (Z eats) and body temperature + wetness. Heat:
 // the campfire, safe interiors (cabin, tent) and the van. Tutorial values: impairing, never lethal.
 let fieldKit = null;   // #87 field kit, built once the camera and evidence kit exist (below)
+let campSite = null;   // #446 the campsites' log seats and fire rings (built below, with the rest)
 let fieldCamp = null;  // #104 tent, sleep and camp (built with the field kit)
 // Rain (#104): ?rain or ?rain=0.5, or the map's environment.rain. Shelter: your tent, a bivy, the
 // cabin and other safe interiors, the van.
@@ -448,6 +450,7 @@ const survival = new Survival({ player, input, lethalCold: true,   // past the t
     { x: HUNT.exit.x, z: HUNT.exit.z, r: 6, name: 'the van' },
     ...(fieldKit?.heatSources() ?? []),   // your own fire and bivy (#87)
     ...(fieldCamp?.heatSources() ?? []),  // inside your pitched tent (#104)
+    ...(campSite?.heatSources() ?? []),   // #446 a campfire you lit
   ] });
 // Minor terrain injuries (#129): sprinting over steep ground can turn an ankle (Level 2 hills).
 const terrainInjury = map.terrainInjury ? new TerrainInjury({ player, health: survival.health, slopeAt: map.slopeAt, notify: (m) => survival.toast(m), rand: stream('terrain-injury') }) : null;
@@ -470,6 +473,11 @@ const exhaustion = new Exhaustion({ fatigue: survival.fatigue, player, hydration
   carAt: () => HUNT.exit });   // #417 near the parked car (or van) exhaustion never stops you reaching it
 exhaustion.minutesPerSecond = (hunt.clockCfg.endMin - hunt.clockCfg.startMin) / hunt.clockCfg.seconds;
 survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the upset stomach runs on the trip clock
+// #446 Sit on a camp log (E): fatigue and fear ease while the clock races. Light the fire ring (E, matches): firelight
+// and warmth, dread calms within ~8 m, a few minutes of daylight to build. Built now (its light too) so nothing stalls later.
+if (map.campRings?.length) campSite = new CampSite({ scene, rings: map.campRings, player, input, exhaustion, fear, heightAt: map.heightAt,
+  minutesPerSecond: () => exhaustion.minutesPerSecond ?? 0.25, notify: (m) => survival.toast(m) });
+if (campSite) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && campSite.use()) e.stopImmediatePropagation(); }, true);
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
 exhaustion.onCoffee = () => { camp.state.gear.coffee = exhaustion.coffee; camp.save(); };
@@ -708,6 +716,7 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
     const p = player.position, near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
     if (near(HUNT.exit.x, HUNT.exit.z, 8)) return 'vehicle';
     if (fieldCamp?.insideTent || (map.safeZones ?? []).some((z) => near(z.x, z.z, z.r))) return 'shelter';
+    if (campSite?.litFireNear(p.x, p.z)) return 'fire';   // #446 a lit campfire calms you within about 8 m
     if ((fieldKit?.fires ?? []).some((f) => near(f.x, f.z, 4)) || (map.landmarks?.campsite && near(map.landmarks.campsite.x, map.landmarks.campsite.z, 4.5))) return 'fire';
     if (fear.lampLight() > 0.5) return 'light';
     return false;
@@ -1310,7 +1319,7 @@ keyRemap.paused = () => !!settingsPanel?.waiting;
 
 const hud = document.getElementById('hud');
 // #406 Looking at the water within reach: what E and crouch + hold Q do there.
-const waterPromptEl = map.waterAt && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'drink-prompt' }) : null;
+const waterPromptEl = (map.waterAt || map.campRings) && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'drink-prompt' }) : null;
 if (waterPromptEl) {
   Object.assign(waterPromptEl.style, { position: 'fixed', left: '50%', top: '58%', transform: 'translateX(-50%)', font: '13px system-ui, sans-serif',
     color: '#e8f2ff', background: 'rgba(10,20,30,0.6)', padding: '6px 10px', borderRadius: '4px', lineHeight: '1.5', textAlign: 'center',
@@ -1358,7 +1367,7 @@ function waterPromptText() {
 function updateWaterPrompt() {
   if (fishBarEl) { fishBarEl.style.display = fishing.active ? '' : 'none'; fishBarEl.firstChild.style.width = `${Math.round(fishing.progress * 100)}%`; }
   if (!waterPromptEl) return;
-  const t = waterPromptText();
+  const t = [input.locked ? campSite?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #446 the camp's E too
   if (waterPromptEl.dataset.t !== t) { waterPromptEl.dataset.t = t; waterPromptEl.innerText = t; waterPromptEl.style.display = t ? '' : 'none'; }
 }
 const fillCanteen = (src) => { const r = survival.hydration.fill(src); survival.toast(r.text); };
@@ -1379,10 +1388,10 @@ if (fishing) addEventListener('keyup', (e) => {
 const ended = () => huntFailure.isCaught || hunt.stage === 'ended';
 // Sleep (#104) fast-forwards: every world system runs several steps per step while you're asleep.
 function simulate(dt) {
-  const n = fieldCamp?.sleeping ? fieldCamp.timeScale : exhaustion.timeScale;   // #396 sitting to rest fast-forwards too
+  const n = fieldCamp?.sleeping ? fieldCamp.timeScale : Math.max(exhaustion.timeScale, campSite?.timeScale ?? 1);   // #396 sitting to rest fast-forwards too; #446 so does building a fire
   for (let i = 0; i < n; i++) {
     simulateOnce(dt, i > 0);
-    if (!fieldCamp?.sleeping && !exhaustion.sitting) break;     // woke up / stood up: back to normal time at once
+    if (!fieldCamp?.sleeping && !exhaustion.sitting && !campSite?.building) break;     // woke up / stood up: back to normal time at once
   }
 }
 let gymHarness = null;   // gyms G02–G04 (#108), built once the game object exists (below)
@@ -1416,6 +1425,7 @@ function simulateOnce(dt, extra = false) {
   updateCameraWet(dt);   // #358
   updateInterference(dt);
   survival.update(dt);
+  campSite?.update(dt);    // #446 before the rest: a log seat keeps you sitting
   exhaustion.update(dt);   // #396
   gougerHit?.update(dt);   // #434
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
@@ -1626,7 +1636,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
