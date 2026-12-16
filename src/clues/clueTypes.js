@@ -88,6 +88,21 @@ function oval(rx, rz, x, z, y, color) {
   geo.deleteAttribute('uv');
   return geo.index ? geo.toNonIndexed() : geo;
 }
+/** Director (#459 follow-up): a lead sign stands out on the ground: the patch where it crossed the trail, trampled and
+ *  kicked up (raw dark soil scraped through the tread, pale litter and torn grass flung out along its line), about 1.6 by
+ *  1 m, so you spot the sign from 10-15 m up the trail and then look closer. Local -z along its walk; y: its ground. */
+export function trampledPatch(rand = stream('clueArt'), y = 0) {
+  const soil = LITTER[0].clone().lerp(new THREE.Color(0x120c08), 0.35), raw = LITTER[1], pale = new THREE.Color(0xc2b48a), torn = GRASS[4];
+  const parts = [oval(0.55, 0.85, 0, 0, y + 0.012, raw), oval(0.36, 0.6, 0.04, -0.05, y + 0.018, soil)];
+  for (let i = 0; i < 12; i++) {   // flung litter and torn grass, thrown along its line, more at the ends
+    const t = (rand() - 0.5) * 2, side = (rand() - 0.5) * 0.9;
+    parts.push(oval(0.05 + rand() * 0.05, 0.03 + rand() * 0.03, side, t * 0.95, y + 0.022, i % 3 ? pale : torn));
+  }
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
+  mesh.rotation.y = (rand() - 0.5) * 0.25;
+  mesh.name = 'trampled';
+  return mesh;
+}
 /**
  * A lopsided pair of cloven prints side by side (#343): the print on the uphill side (local +x when data.up > 0) is
  * shorter by data.uneven. Toes point along local -z. data: { length, width, uneven, up, old, visibility }
@@ -113,6 +128,7 @@ export function buildPrintPair(data) {
   mesh.userData.old = !!data.old;
   mesh.userData.lead = !!data.lead;
   const g = new THREE.Group(); g.add(mesh);
+  if (data.lead) g.add(trampledPatch());
   return g;
 }
 /** Recolour a print pair already on the ground for a new visibility (the gym slider). */
@@ -175,8 +191,12 @@ export function buildGrazed(data, rand = stream('clueArt')) {
 /** Small clump of strands lying on the ground. data: { color, size, bush } (bush: snagged on a low bush, #343) */
 export function buildHair(data, rand = stream('clueArt')) {
   const g = new THREE.Group();
-  const m = mat(data.color ?? 0x5a3a22, { emissive: 0x120a05 });
-  const tuft = new THREE.Group(); tuft.scale.setScalar(data.size ?? 1); g.add(tuft);
+  // a lead tuft is a bigger, warmer rust that reads against the green bush (director, #459 follow-up)
+  const m = mat(data.lead ? 0x9a5a2c : data.color ?? 0x5a3a22, { emissive: data.lead ? 0x2a1206 : 0x120a05 });
+  const tuft = new THREE.Group(); tuft.scale.setScalar((data.size ?? 1) * (data.lead ? 1.5 : 1)); g.add(tuft);
+  if (data.lead && data.bush) {   // where it pushed out of the bush onto the trail
+    const t = trampledPatch(rand, -0.55); if (data.toTrail) t.position.set(data.toTrail.x * 0.8, 0, data.toTrail.z * 0.8); g.add(t);
+  }
   if (data.snag) {   // #347 caught on a rock edge or a root, a hand's height up: a little lump of stone under it
     const stone = new THREE.Mesh(lump, new THREE.MeshStandardMaterial({ color: ramp('rock', 3), roughness: 1, flatShading: true }));
     stone.scale.set(0.36, 0.22, 0.28); stone.position.set(0, -0.06, 0); stone.userData.noFade = true; g.add(stone);
@@ -245,7 +265,8 @@ export function buildBranch(data, rand = stream('clueArt')) {
 export function buildScat(data, rand = stream('clueArt')) {
   const g = new THREE.Group();
   const m = mat(0x1c130b, { emissive: 0x0c0703, roughness: 0.5 });   // dark and a little glossy: reads under the torch
-  const k = data.size ?? 1;
+  const k = (data.size ?? 1) * (data.lead ? 1.3 : 1);
+  if (data.lead) g.add(trampledPatch(rand));
   for (let i = 0; i < 6; i++) {
     const p = new THREE.Mesh(lump, m);
     const s = (0.07 + rand() * 0.05) * k;

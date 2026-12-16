@@ -150,7 +150,7 @@ export class Survival {
 #survival .injury b { color: #ff7060; margin-right: 4px; }
 #hurt-flash { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, #c0000030 30%, #d00000b0 100%);
   opacity: 0; z-index: 15; }
-#survival-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); font: 13px monospace; color: #f1e6c8;
+#survival-toast { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); font: 13px monospace; color: #f1e6c8;
   text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .5s; }`;
     document.head.append(css);
     this.el = Object.assign(document.createElement('div'), { id: 'survival' });
