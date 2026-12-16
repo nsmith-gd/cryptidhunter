@@ -410,6 +410,9 @@ export function buildSimcoeMap(scene) {
     // #448 the overnight clock: dusk 7:30 PM, the moonlit night by 9 PM, first light at 6 AM (sleep in the tent to get there)
     clock: SIMCOE_CLOCK, nightU: simcoeU, nightStars: simcoeStars, nightLit: simcoeLit,
     nightSleepSpeed: SIMCOE_CLOCK.sleepSpeed,
+    mapName: 'Lake Simcoe',   // #447 the prep panel's trip name
+    tripCents: 15000,   // #447 L03 operating cost $150 (the debrief's 'Expenses (trip)')
+    vehicle: 'car',     // #447 the car at the roadside pull-off: the road exit ends the trip
     playerStart: { x: PARKING.x - 3, z: PARKING.z - 4, yaw: 0.6 },
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,
