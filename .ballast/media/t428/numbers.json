@@ -1,0 +1,340 @@
+{
+ "after": {
+  "frames": 33,
+  "fps": 1.1,
+  "avgMs": 926.2,
+  "worstMs": 1233.3,
+  "worstAt": "trail",
+  "p99Ms": 1233.3,
+  "draws": {
+   "avg": 462,
+   "max": 724,
+   "at": "glade"
+  },
+  "tris": {
+   "avg": 688313,
+   "max": 998086,
+   "at": "meadow>ridgegap"
+  },
+  "spots": {
+   "trailhead": {
+    "avg": 883.3,
+    "worst": 883.3,
+    "draws": 318,
+    "tris": 336883
+   },
+   "trailhead>trail": {
+    "avg": 833.3,
+    "worst": 850,
+    "draws": 579,
+    "tris": 835110
+   },
+   "trail": {
+    "avg": 1233.3,
+    "worst": 1233.3,
+    "draws": 633,
+    "tris": 917569
+   },
+   "trail>glade": {
+    "avg": 1166.6,
+    "worst": 1166.6,
+    "draws": 544,
+    "tris": 802888
+   },
+   "glade": {
+    "avg": 891.6,
+    "worst": 1033.3,
+    "draws": 724,
+    "tris": 900582
+   },
+   "glade>meadow": {
+    "avg": 1058.3,
+    "worst": 1133.3,
+    "draws": 489,
+    "tris": 876867
+   },
+   "meadow": {
+    "avg": 1149.9,
+    "worst": 1149.9,
+    "draws": 504,
+    "tris": 691691
+   },
+   "meadow>ridgegap": {
+    "avg": 1050,
+    "worst": 1099.9,
+    "draws": 627,
+    "tris": 998086
+   },
+   "ridgegap": {
+    "avg": 1166.6,
+    "worst": 1166.6,
+    "draws": 493,
+    "tris": 771022
+   },
+   "ridgegap>tower": {
+    "avg": 827.7,
+    "worst": 983.3,
+    "draws": 575,
+    "tris": 942362
+   },
+   "tower": {
+    "avg": 1166.7,
+    "worst": 1166.7,
+    "draws": 536,
+    "tris": 876716
+   },
+   "tower>overlook": {
+    "avg": 1041.6,
+    "worst": 1099.9,
+    "draws": 428,
+    "tris": 778813
+   },
+   "overlook": {
+    "avg": 1150,
+    "worst": 1150,
+    "draws": 424,
+    "tris": 661487
+   },
+   "overlook>shore": {
+    "avg": 666.6,
+    "worst": 666.6,
+    "draws": 315,
+    "tris": 538626
+   },
+   "shore": {
+    "avg": 566.6,
+    "worst": 633.3,
+    "draws": 321,
+    "tris": 478419
+   },
+   "shore>den": {
+    "avg": 805.5,
+    "worst": 1216.6,
+    "draws": 510,
+    "tris": 753092
+   },
+   "den": {
+    "avg": 950,
+    "worst": 1016.6,
+    "draws": 350,
+    "tris": 495614
+   }
+  },
+  "budget": {
+   "avgMs": 16.7,
+   "worstMs": 25,
+   "draws": 700,
+   "tris": 1000000
+  },
+  "pass": {
+   "avg": false,
+   "worst": false,
+   "draws": false,
+   "tris": true
+  },
+  "ok": false
+ },
+ "before_nolod": {
+  "frames": 39,
+  "fps": 1.3,
+  "avgMs": 784.2,
+  "worstMs": 1066.7,
+  "worstAt": "trail",
+  "p99Ms": 1066.7,
+  "draws": {
+   "avg": 475,
+   "max": 781,
+   "at": "meadow>ridgegap"
+  },
+  "tris": {
+   "avg": 1124992,
+   "max": 1643292,
+   "at": "ridgegap"
+  },
+  "spots": {
+   "trailhead": {
+    "avg": 683.3,
+    "worst": 749.9,
+    "draws": 348,
+    "tris": 613238
+   },
+   "trailhead>trail": {
+    "avg": 661.1,
+    "worst": 783.3,
+    "draws": 655,
+    "tris": 1346451
+   },
+   "trail": {
+    "avg": 1066.7,
+    "worst": 1066.7,
+    "draws": 574,
+    "tris": 1423791
+   },
+   "trail>glade": {
+    "avg": 933.3,
+    "worst": 933.3,
+    "draws": 615,
+    "tris": 1587112
+   },
+   "glade": {
+    "avg": 900,
+    "worst": 916.7,
+    "draws": 718,
+    "tris": 1635358
+   },
+   "glade>meadow": {
+    "avg": 891.6,
+    "worst": 900.1,
+    "draws": 533,
+    "tris": 1388947
+   },
+   "meadow": {
+    "avg": 916.6,
+    "worst": 933.3,
+    "draws": 641,
+    "tris": 1303323
+   },
+   "meadow>ridgegap": {
+    "avg": 833.3,
+    "worst": 933.3,
+    "draws": 781,
+    "tris": 1569848
+   },
+   "ridgegap": {
+    "avg": 916.6,
+    "worst": 966.6,
+    "draws": 491,
+    "tris": 1643292
+   },
+   "ridgegap>tower": {
+    "avg": 783.4,
+    "worst": 850,
+    "draws": 721,
+    "tris": 1529343
+   },
+   "tower": {
+    "avg": 866.6,
+    "worst": 866.6,
+    "draws": 506,
+    "tris": 1212293
+   },
+   "tower>overlook": {
+    "avg": 999.9,
+    "worst": 1016.6,
+    "draws": 537,
+    "tris": 1284343
+   },
+   "overlook": {
+    "avg": 883.3,
+    "worst": 950,
+    "draws": 470,
+    "tris": 1155407
+   },
+   "overlook>shore": {
+    "avg": 650,
+    "worst": 650,
+    "draws": 339,
+    "tris": 844656
+   },
+   "shore": {
+    "avg": 525,
+    "worst": 533.4,
+    "draws": 403,
+    "tris": 782824
+   },
+   "shore>den": {
+    "avg": 652.4,
+    "worst": 866.7,
+    "draws": 553,
+    "tris": 1273928
+   },
+   "den": {
+    "avg": 694.4,
+    "worst": 733.3,
+    "draws": 375,
+    "tris": 834448
+   }
+  },
+  "budget": {
+   "avgMs": 16.7,
+   "worstMs": 25,
+   "draws": 700,
+   "tris": 1000000
+  },
+  "pass": {
+   "avg": false,
+   "worst": false,
+   "draws": false,
+   "tris": false
+  },
+  "ok": false
+ },
+ "per_spot_before": {
+  "trailhead": [
+   320,
+   500000
+  ],
+  "trail": [
+   495,
+   1340000
+  ],
+  "meadow": [
+   394,
+   1160000
+  ],
+  "overlook": [
+   447,
+   890000
+  ],
+  "shore": [
+   272,
+   640000
+  ],
+  "tower": [
+   451,
+   1110000
+  ],
+  "den": [
+   252,
+   510000
+  ],
+  "ridgegap": [
+   483,
+   1380000
+  ]
+ },
+ "per_spot_after": {
+  "trailhead": [
+   445,
+   450000
+  ],
+  "trail": [
+   521,
+   770000
+  ],
+  "meadow": [
+   446,
+   590000
+  ],
+  "overlook": [
+   514,
+   530000
+  ],
+  "shore": [
+   299,
+   430000
+  ],
+  "tower": [
+   440,
+   740000
+  ],
+  "den": [
+   247,
+   330000
+  ],
+  "ridgegap": [
+   449,
+   680000
+  ]
+ }
+}

@@ -1153,7 +1153,7 @@ water?.applyToScene();
 // straight to the headset (no desktop pixel pass, night-vision post or water mirror pass).
 // #420 Oro-Medonte's forest kit and flora draw only what can be seen (near the camera, toward where it looks), not
 // every instance on the map; ?nocull turns it off for comparison.
-const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE }) : null;
+const kitCull = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nocull') ? cullOroKits(scene, camera, { floraFade: FLORA_FADE, renderer: new URLSearchParams(location.search).has('nolod') ? null : renderer }) : null;
 // #433 The ground and granite faces are each one huge mesh drawn whole every frame (half a million triangles, most
 // behind the camera); split into tiles, only the tiles in view are drawn. Looks identical. ?notile for comparison.
 const oroTiles = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('notile') ? tileOroStatics(scene) : null;
