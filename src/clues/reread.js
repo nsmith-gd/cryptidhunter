@@ -7,7 +7,9 @@ export const REREAD = { seconds: 4 };
 export function wireReread({ clueFinder, journal, trailReader, fieldMap, cfg = REREAD }) {
   const handler = (clue) => {
     const entry = journal.entries.find((e) => e.clueId === clue.id);
-    const hint = entry?.hint ?? trailReader.hintFor(clue);
+    const fresh = trailReader.rereading?.(clue);   // #468 a sign read again points at where it is now
+    if (fresh && entry) entry.hint = fresh;
+    const hint = fresh ?? entry?.hint ?? trailReader.hintFor(clue);
     trailReader.show(hint, cfg.seconds);
     fieldMap?.highlight(clue.id, cfg.seconds, { x: clue.x, z: clue.z });
     return hint;

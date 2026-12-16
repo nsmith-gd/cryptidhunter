@@ -47,6 +47,18 @@ export class NightLighting {
     // shadow map is only re-rendered when the player has moved a few metres (or every 2 s).
     moon.shadow.autoUpdate = false;
     moon.shadow.needsUpdate = true;
+    // #469 The light follows the sun every frame (its shading, colour and intensity never step), while its shadow map is
+    // still drawn from the stepped aim (aimDir, daylight.js): a redraw takes its matrices from that aim, so the shadows
+    // creep and hold texel-steady between redraws, and the light on the ground never waits for them.
+    const shadow = moon.shadow, drawShadow = shadow.updateMatrices.bind(shadow);
+    shadow.updateMatrices = (light, ...rest) => {
+      const aim = this.aimDir;
+      if (!aim || light !== moon) return drawShadow(light, ...rest);
+      const keep = light.position.clone(), t = light.target.position;
+      light.position.set(t.x + aim.x * 100, aim.y * 100, t.z + aim.z * 100); light.updateMatrixWorld();
+      drawShadow(light, ...rest);
+      light.position.copy(keep); light.updateMatrixWorld();
+    };
     this.shadowAt = null;
     this.shadowAge = 0;
     scene.add(moon.target);
@@ -117,16 +129,21 @@ export class NightLighting {
     this.sky.position.copy(this.camera.position);
     this.shadowAge += dt;
     const moved = !this.shadowAt || Math.hypot(focus.x - this.shadowAt.x, focus.z - this.shadowAt.z) > 4;
-    if (!moved && this.shadowAge < 2) return;
+    if (!moved && this.shadowAge < 2) { this.aimLight(); return; }
     // Re-centre the shadow box on the player, snapped to a grid so the shadows don't swim. #462 the grid is a whole number
     // of shadow texels, so a re-centre lands the shadows on the same texels (no flicker of every edge as the box moves).
     const tx = (this.moon.shadow.camera.right - this.moon.shadow.camera.left) / this.moon.shadow.mapSize.x, snap = tx * Math.max(1, Math.round(2 / tx)), fx = Math.round(focus.x / snap) * snap, fz = Math.round(focus.z / snap) * snap;
-    const s = this.aimDir ?? this.moonDir;   // #438 the stepped aim when a daylight cycle runs (daylight.js)
     this.moon.target.position.set(fx, 0, fz);
-    this.moon.position.set(fx + s.x * 100, s.y * 100, fz + s.z * 100);
     this.moon.target.updateMatrixWorld();
-    this.moon.shadow.needsUpdate = true;
+    this.aimLight();
+    this.moon.shadow.needsUpdate = true;   // drawn from the stepped aim (#438, see the constructor)
     this.shadowAt = { x: focus.x, z: focus.z };
     this.shadowAge = 0;
+  }
+
+  /** #469 The light points along the live sun (moonDir) every frame: no step in its direction between shadow redraws. */
+  aimLight() {
+    const s = this.moonDir, t = this.moon.target.position;
+    this.moon.position.set(t.x + s.x * 100, s.y * 100, t.z + s.z * 100);
   }
 }
