@@ -22,6 +22,17 @@ export function getSeed() { return worldSeed; }
 /** A fresh seed for runs that didn't ask for one (logged so the run can be replayed). */
 export function randomSeed() { return ((Date.now() ^ (performance.now() * 1000)) >>> 0) % 1000000000 || 1; }
 
+/** #459 The run seed from a page's query string: ?seed=N (a positive whole number) replays a run; else the map's fixed
+ *  gym seed (gymSeeds[?map]); else a fresh random one. Picked once per page load and kept for the whole run.
+ *  Returns { seed, from: 'url' | 'gym' | 'random' }. */
+export function runSeedFrom(search = '', gymSeeds = {}, fresh = randomSeed) {
+  const q = new URLSearchParams(search), n = Math.floor(Number(q.get('seed')));
+  if (n > 0) return { seed: n >>> 0, from: 'url' };
+  const g = gymSeeds[q.get('map')];
+  if (g) return { seed: g, from: 'gym' };
+  return { seed: fresh(), from: 'random' };
+}
+
 /** The named stream (created on first use from the world seed and the name). */
 export function stream(name) {
   let s = streams.get(name);
