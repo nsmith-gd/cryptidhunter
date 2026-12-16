@@ -22,7 +22,7 @@ export const CAMPSITE = {
   burnMinutes: 90,    // trip minutes a fire burns before it's embers
   matches: 3,         // fires the box of matches in the pack can light
   seatEye: 1.05,      // m: eye height sat on a log
-  seatFearFall: 5,    // fear per world second off while you sit (more than the dark adds)
+  seatFearFall: 1.2,  // fear per world second off while you sit (the world runs ~12x: about 15 a real second, more than the dark adds)
   light: { color: 0xff9448, intensity: 10, distance: 18, decay: 1.3, y: 0.7 },
 };
 
@@ -171,7 +171,10 @@ export class CampSite {
     if (this.seat) {
       const s = this.seat.seat;
       p.position.x = s.x; p.position.z = s.z; p.velocity?.set(0, 0, 0);
-      if (this.fear) this.fear.value = Math.max(0, this.fear.value - CAMPSITE.seatFearFall * dt);
+      if (this.fear) {   // sat down, the dark stops getting to you (not the creature: that still frightens)
+        const r = this.fear.reasons ?? [], dark = r.includes('dark') && !r.includes('cryptid near') ? Math.max(0, this.fear.rate ?? 0) : 0;
+        this.fear.value = Math.max(0, this.fear.value - (CAMPSITE.seatFearFall + dark) * dt);
+      }
       if (this.input?.down?.(...MOVE_KEYS)) this.standUp();
     }
     // the fires burn down; the light sits at the nearest lit one and flickers

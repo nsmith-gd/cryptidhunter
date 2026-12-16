@@ -232,11 +232,16 @@ export class Deer {
  * deerHomes [{ x, z }]; ctx { heightAt, walkable, clues, rand, captions, sound(kind, at) }.
  */
 /** #421 A grouse-sized flurry for the dusk startle: a brown body, two wings (greybox). */
+// #446 One material and three geometries for every flurry, and a small pool of them built with the level (hidden): the
+// first startle used to make a new material mid-walk, a shader compile (a hitch) right as it burst out.
+let burstParts = null;
 function burstModel() {
-  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x6a5238 });
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.34), m));
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.2), m); w.geometry.translate(s * 0.17, 0, 0); w.position.x = s * 0.08; g.add(w); }
-  g.name = 'dusk-burst';
+  burstParts ??= { m: new THREE.MeshLambertMaterial({ color: 0x6a5238 }), body: new THREE.BoxGeometry(0.2, 0.18, 0.34),
+    wings: [-1, 1].map((s) => new THREE.BoxGeometry(0.34, 0.03, 0.2).translate(s * 0.17, 0, 0)) };
+  const { m, body, wings } = burstParts, g = new THREE.Group();
+  g.add(new THREE.Mesh(body, m));
+  wings.forEach((geo, i) => { const w = new THREE.Mesh(geo, m); w.position.x = (i ? 1 : -1) * 0.08; g.add(w); });
+  g.name = 'dusk-burst'; g.visible = false;
   return g;
 }
 
@@ -250,6 +255,7 @@ export class WoodsLife {
     for (const d of this.deer) d.prewalk();
     this.night = 0; this.burstIn = WOODS.dusk.every[0]; this.bursts = [];
     this.scene = scene;
+    this.burstPool = [0, 1, 2].map(() => { const o = burstModel(); scene.add(o); return o; });   // #446 in the scene (hidden) from the start
     this.setDensity(WOODS.density);
   }
 
@@ -300,7 +306,7 @@ export class WoodsLife {
     for (const b of this.bursts) {   // the flurry: up and away, wings going, gone in about a second
       b.t += dt; b.o.position.addScaledVector(b.v, dt); b.v.y -= 2 * dt;
       b.o.children.forEach((w, i) => { if (i) w.rotation.z = (i === 1 ? 1 : -1) * Math.sin(b.t * 60) * 0.9; });
-      if (b.t > 1.4) { this.scene.remove(b.o); b.done = true; }
+      if (b.t > 1.4) { b.o.visible = false; b.done = true; }   // #446 back to the pool
     }
     this.bursts = this.bursts.filter((b) => !b.done);
     if (this.night <= 0.05 || !player) return;
@@ -316,10 +322,12 @@ export class WoodsLife {
     for (let i = 0; i < 8; i++) {
       const a = r() * Math.PI * 2, d = n0 + r() * (n1 - n0), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (this.ctx.walkable && !this.ctx.walkable(x, z)) continue;
-      const y = this.ctx.heightAt(x, z) + 0.3, o = burstModel(); o.position.set(x, y, z);
+      const o = this.burstPool.find((q) => !q.visible);
+      if (!o) return false;
+      const y = this.ctx.heightAt(x, z) + 0.3; o.position.set(x, y, z); o.visible = true;
       const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), v = out.multiplyScalar(6).add(new THREE.Vector3(0, 4.5, 0));
       o.rotation.y = Math.atan2(v.x, v.z);
-      this.scene.add(o); this.bursts.push({ o, v, t: 0 });
+      this.bursts.push({ o, v, t: 0 });
       this.event('burst', { x, z });
       this.ctx.startle?.(WOODS.dusk.scare, { x, z });
       return true;

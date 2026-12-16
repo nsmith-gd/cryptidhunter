@@ -1594,7 +1594,7 @@ const profilerPanel = new ProfilerPanel(profiler, { live: () => {
 if (new URLSearchParams(location.search).has('profile')) { profiler.start(); profilerPanel.toggle(true); }
 // #433 Compile every shader the map will need now, behind the briefing, instead of mid-walk (the frame-time spikes).
 const shaderWarm = mapId === 'oromedonte' && !new URLSearchParams(location.search).has('nowarm')
-  ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera))) : null;
+  ? warmShaders(scene, renderer, () => pixels.frame(() => renderer.render(scene, camera)), camera) : null;   // #446 and every shadow caster's shadow shader
 let lastFrameAt = null;
 renderer.setAnimationLoop((time, xrFrame) => {
   const frameStart = performance.now();
