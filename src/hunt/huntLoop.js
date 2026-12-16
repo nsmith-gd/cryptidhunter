@@ -158,7 +158,7 @@ export class HuntLoop {
   }
 
   update(dt) {
-    this.beacon.visible = Math.floor(performance.now() / 600) % 2 === 0;   // hazard lights blinking
+    this.car?.reflect?.(this.flashlight);   // #452 the parked car's reflectors catch your torch (no hazards blinking)
     const p = this.player.position;
     this.inZone = !!this.seated || Math.hypot(p.x - HUNT.exit.x, p.z - HUNT.exit.z) < HUNT.extractRadius;
     if (this.review && !this.inZone) this.closeReview();   // walked away from the van: keep investigating
@@ -193,8 +193,9 @@ export class HuntLoop {
 
   // ---------- world ----------
   // The extraction van: parked just behind the exit point, with a green ring (walk in to end the
-  // hunt). No beacon over the trees (#70): finding your way back is the task. Its amber hazard
-  // lights blink, which you only see once you're close (the fog swallows them).
+  // hunt). No beacon over the trees (#70): finding your way back is the task. #452 It is parked: the
+  // hazard lights are off and it sits dark. At night you find it by its shape and by your flashlight, which
+  // its tail lamps and plates reflect (the car's reflect()).
   buildVan(scene, colliders) {
     const g = new THREE.Group();
     const car = this.vehicle === 'car' ? buildTrailheadCar() : null;   // #390 (see below)
@@ -234,7 +235,7 @@ export class HuntLoop {
     if (car) { body.visible = nose.visible = false; this.carNight = car.setNight; this.car = car; }
     this.beacon = car ? car.beacon : new THREE.Group();
     this.beacon.name = 'hazard-lights';
-    const amber = new THREE.MeshBasicMaterial({ color: 0xffa020 });
+    const amber = new THREE.MeshBasicMaterial({ color: 0x3a2814 });   // #452 the van's hazards are off too
     if (!car) for (const x of [-0.98, 0.98]) for (const z of [-3.12, 2.46]) {
       const h = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.06), amber);
       h.position.set(x, z < 0 ? 0.95 : 1.4, z);
