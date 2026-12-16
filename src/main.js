@@ -403,7 +403,8 @@ const audioLures = new AudioLures({ scene, player, input, notify: (m) => photo?.
 // Fear: rises in the dark, near cryptids and on scares; light and the van calm you; high fear sways your aim.
 const fear = new Fear({
   scene, player, flashlight, camera, safeZone: HUNT.exit, safeZones: map.safeZones ?? [],
-  daylit: () => !!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0),   // #341 before dusk no torch isn't darkness
+  daylit: () => (!!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0))   // #341 before dusk no torch isn't darkness
+    || (!!nightCycle && map.nightLit?.(nightCycle.u ?? 0)),   // #448 the lake's early dusk and its dawn are light enough to see by
   gloom: () => nightFalls() ?? 1,   // #421 the dark frightens you more as the light fails
   far: map.daylight ? () => Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250 : null,   // #432 ...and the further you are from the car
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
@@ -744,6 +745,8 @@ const dread = new Dread({ player, fear, flashlight, scene, half: map.bounds ?? 1
   vr: () => !!renderer.xr?.isPresenting,
   daylight: map.daylight ? { clock: () => hunt.clockMinutes, dusk: hunt.clockCfg.failsMin ?? hunt.clockCfg.sunsetMin ?? hunt.clockCfg.endMin,   // #341 (#421 the sunset; #432 when the light fails)
     calmUntil: hunt.clockCfg.failsMin ?? (hunt.clockCfg.sunsetMin != null ? hunt.clockCfg.sunsetMin - 80 : undefined) } : null });
+// #448 inside your tent the dark isn't frightening (fear's own rule; the tent wasn't one of its safe places)
+{ const inSafe = fear.inSafeZone.bind(fear); fear.inSafeZone = () => inSafe() || !!fieldCamp?.insideTent; }
 { const scare = fear.scare.bind(fear); fear.scare = (amount, why) => { dread.onScare(amount); return scare(amount, why); }; }
 { const record = journal.record.bind(journal);
   journal.record = (clue) => { const e = record(clue); if (e && !['deerTrack', 'foxTrack', 'owlFeather'].includes(clue.type)) dread.onClue(); return e; }; }
@@ -985,7 +988,11 @@ survival.hydration.onTablet = () => { camp.state.gear.purTablets = Math.max(0, (
 loadout.extraPack = () => (survival.hydration.hasCanteen ? { canteen: 1, canteenWater: survival.hydration.canteen.litres } : {});
 photo.onLoweredClick = () => loadout.use();
 // The night's clock for 'sleep until dawn' (#137).
-fieldCamp.getClock = () => ({ dawned: hunt.dawned, elapsed: hunt.elapsed, dawnSeconds: hunt.clockCfg.seconds });   // #448 the map's own night (Lake Simcoe: 7:30 PM -> 6 AM)
+fieldCamp.getClock = () => ({ dawned: hunt.dawned, elapsed: hunt.elapsed, dawnSeconds: hunt.clockCfg.seconds,   // #448 the map's own night (Lake Simcoe: 7:30 PM -> 6 AM)
+  clock: clockText(hunt.clockMinutes), dawnAt: clockText(hunt.clockCfg.endMin) });
+if (map.nightSleepSpeed) fieldCamp.nightSpeed = map.nightSleepSpeed;
+// #448 you switch the torch off as you lie down (left on, a night's sleep ran the battery flat)
+{ const sleep = fieldCamp.sleep.bind(fieldCamp); fieldCamp.sleep = (...a) => { const ok = sleep(...a); if (ok && flashlight.on) { flashlight.on = false; flashlight.setLit(false); } return ok; }; }   // #448 the long lake night passes faster asleep (still stepped: the Igopogo keeps its schedule)
 // Level 3 (the first overnight trip, GDD 1.5 L03): it introduces sleep and campcraft, so the tent and
 // fire kit come with the trip and sit in your first slots, and sleep lasts until dawn or a cue.
 if (map.level === 3) {

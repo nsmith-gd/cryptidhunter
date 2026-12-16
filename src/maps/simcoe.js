@@ -10,7 +10,7 @@ import { needleLitterTexture } from '../art/forestKitTex.js';
 import { sandTexture, graniteTexture, signTexture, mapBoardTexture, addShorePrototypes, nameBoardTexture, nameBoardWidth, NAME_BOARD_H } from '../art/shoreArt.js';
 import { pixelMaterial, plankTexture, rng as seeded } from '../art/pixelTex.js';
 import { ramp } from '../art/palette.js';
-import { SIMCOE_CLOCK, simcoeU, simcoeStars, simcoeKeys } from './simcoeNight.js';
+import { SIMCOE_CLOCK, simcoeU, simcoeStars, simcoeLit, simcoeKeys } from './simcoeNight.js';
 
 // Lake Simcoe shore for L03, the Igopogo (GDD §1.5, §12.2). Built from the pure layout in
 // simcoeLayout.js. Art pass #157 (the director's review of #135 asked for much better assets):
@@ -408,7 +408,8 @@ export function buildSimcoeMap(scene) {
     noBigfoot: true,
     level: 3,
     // #448 the overnight clock: dusk 7:30 PM, the moonlit night by 9 PM, first light at 6 AM (sleep in the tent to get there)
-    clock: SIMCOE_CLOCK, nightU: simcoeU, nightStars: simcoeStars,
+    clock: SIMCOE_CLOCK, nightU: simcoeU, nightStars: simcoeStars, nightLit: simcoeLit,
+    nightSleepSpeed: SIMCOE_CLOCK.sleepSpeed,
     playerStart: { x: PARKING.x - 3, z: PARKING.z - 4, yaw: 0.6 },
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,

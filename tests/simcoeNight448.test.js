@@ -1,7 +1,7 @@
 // #448 Lake Simcoe's overnight clock: dusk at 7:30 PM, the moonlit night by 9 PM, first light at 6 AM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIMCOE_CLOCK as C, simcoeU, simcoeStars, simcoeKeys } from '../src/maps/simcoeNight.js';
+import { SIMCOE_CLOCK as C, simcoeU, simcoeStars, simcoeLit, simcoeKeys } from '../src/maps/simcoeNight.js';
 
 const hm = (h, m = 0) => h * 60 + m;
 const realMin = (m) => (m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60;
@@ -33,4 +33,9 @@ test('the keys: the night key is the map\'s own grade (both ends of the night); 
 
 test('stars: none at dusk, all night, gone by dawn', () => {
   assert.equal(simcoeStars(0), 0); assert.equal(simcoeStars(1), 1); assert.equal(simcoeStars(2), 1); assert.equal(simcoeStars(3), 0);
+});
+
+test('light enough to see by without a torch: arrival at dusk and first light, not the night', () => {
+  assert.ok(simcoeLit(simcoeU(hm(19, 30)))); assert.ok(!simcoeLit(simcoeU(hm(20, 15)))); assert.ok(!simcoeLit(simcoeU(hm(26))));
+  assert.ok(!simcoeLit(simcoeU(hm(29)))); assert.ok(simcoeLit(simcoeU(hm(29, 40)))); assert.ok(simcoeLit(simcoeU(hm(30))));
 });

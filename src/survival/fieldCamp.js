@@ -225,7 +225,9 @@ export class FieldCamp {
   }
 
   /** How many world steps to run per sim step: sleep fast-forwards time. */
-  get timeScale() { return this.sleeping ? (this.current?.until === 'dawn' ? CAMP_KIT.dawnSpeed : CAMP_KIT.sleepSpeed) : 1; }
+  get timeScale() { return this.sleeping ? (this.current?.until === 'dawn' ? this.dawnSpeed : CAMP_KIT.sleepSpeed) : 1; }
+  /** #448 a map with a long night can sleep through it faster (Lake Simcoe: 9 PM -> 6 AM); the world still steps through it all. */
+  get dawnSpeed() { return this.nightSpeed ?? CAMP_KIT.dawnSpeed; }
 
   update(dt) {
     this.time += dt;
@@ -257,7 +259,7 @@ export class FieldCamp {
     const s = this.survival, f = s.fatigue;
     const c = this.current?.until === 'dawn' && this.getClock ? this.getClock() : null;
     const left = c ? Math.max(0, c.dawnSeconds - c.elapsed) : 0;
-    const head = c ? `ASLEEP UNTIL DAWN  ·  time passing ×${CAMP_KIT.dawnSpeed}  ·  first light in ${Math.ceil(left / 60)} min\nAnything close, a splash or a call, will wake you`
+    const head = c ? `ASLEEP UNTIL DAWN  ·  time passing ×${this.dawnSpeed}  ·  ${c.clock ? `${c.clock}, first light at ${c.dawnAt}` : `first light in ${Math.ceil(left / 60)} min`}\nAnything close, a splash or a call, will wake you`
       : `ASLEEP  ·  time passing ×${CAMP_KIT.sleepSpeed}`;
     const text = `${head}\n\nFatigue ${Math.round(f.value)}   Body ${s.thermo.core.toFixed(1)}°C   Energy ${Math.round(s.nutrition.energy)}\n` +
       `Sleep quality ${Math.round(f.quality * 100)}%${this.campFire ? ' (fire)' : ''}${s.thermo.wetness >= 30 ? ' (wet clothes)' : ''}\n\nB to get up`;

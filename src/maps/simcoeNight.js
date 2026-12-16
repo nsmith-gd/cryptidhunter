@@ -9,7 +9,8 @@
 const hm = (h, m = 0) => h * 60 + m;
 
 /** The trip clock: 7:30 PM -> 6:00 AM (minutes since midnight; past 24 h is the next morning) over 20 real minutes. */
-export const SIMCOE_CLOCK = { startMin: hm(19, 30), endMin: hm(30), seconds: 20 * 60, label: 'dawn', nightMin: hm(21), greyMin: hm(28, 30) };
+export const SIMCOE_CLOCK = { startMin: hm(19, 30), endMin: hm(30), seconds: 20 * 60, label: 'dawn', nightMin: hm(21), greyMin: hm(28, 30),
+  sleepSpeed: 40 };   // asleep in the tent: 40x (9 PM to 6 AM in about 26 s; every world step still runs)
 
 /** The clock (minutes) -> the grade axis u (0 dusk, 1..2 night, 3 dawn). */
 export function simcoeU(mins, C = SIMCOE_CLOCK) {
@@ -21,6 +22,9 @@ export function simcoeU(mins, C = SIMCOE_CLOCK) {
 
 /** How much of the stars show for a u (none at dusk, all night, gone by dawn). */
 export function simcoeStars(u) { return u < 0.6 ? 0 : u < 1 ? (u - 0.6) / 0.4 : u <= 2.3 ? 1 : Math.max(0, 1 - (u - 2.3) / 0.5); }
+
+/** Light enough to see by without a torch: the first of the dusk (to about 7:50 PM) and the dawn (from about 5:30 AM). */
+export function simcoeLit(u) { return u < 0.25 || u >= 2.65; }
 
 /** The four keyed grades; `night` is the map's own moonlit-lake grade (environment.night). */
 export function simcoeKeys(night) {
