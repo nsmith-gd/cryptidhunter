@@ -7,7 +7,7 @@ import { mkdirSync, readFile, readFileSync, writeFileSync, existsSync } from 'no
 import { join, extname, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
-const dist = resolve(process.argv[2] || 'dist'), out = process.argv[3] || '.ballast/media/t464', pre = process.argv[4] || 'after';
+const dist = resolve(process.argv[2] || 'dist'), out = process.argv[3] || '.ballast/media/t464', pre = process.argv[4] || 'after', only = process.argv[5] ? process.argv[5].split(',') : null;   // only: e.g. meadow (and no trail shots)
 mkdirSync(out, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 const server = createServer((q, r) => { const p = join(dist, decodeURIComponent(q.url.split('?')[0])); readFile(p, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream' }); r.end(d); }); });
@@ -41,6 +41,7 @@ const clock = (m) => page.evaluate((m) => { const g = window.__game; g.gym361.ho
 await hide();
 // the sampler on each ground, at 15:30, 19:15 and 20:15 (torch on at 20:15)
 for (const [spot, name] of [['sampler', 'litter'], ['samplerneedles', 'needles'], ['samplermeadow', 'meadow']]) {
+  if (only && !only.includes(name)) continue;
   const ok = await page.evaluate((s) => !!window.__game.gym361.LOOK_SPOTS[s], spot); if (!ok) { console.log('no spot', spot); continue; }
   for (const [m, t] of [[15 * 60 + 30, '1530'], [19 * 60 + 15, '1915'], [20 * 60 + 15, '2015']]) {
     await page.evaluate(([s, m]) => window.__game.gym361.goLook(s, { t: m }), [spot, m]); await clock(m); await torch(m > 20 * 60);
@@ -49,7 +50,7 @@ for (const [spot, name] of [['sampler', 'litter'], ['samplerneedles', 'needles']
 }
 await torch(false);
 // two shots of the Gouger's own signs on the trail (the nearest lead hair or droppings, and a print pair), at 19:15
-const real = await page.evaluate(() => {
+const real = only ? [] : await page.evaluate(() => {
   const g = window.__game, own = g.clues.clues.filter((c) => c.cryptidId === 'gouger'), p = g.player.position;
   const pick = (f) => own.filter(f).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   return [pick((c) => c.type === 'hair' || c.type === 'scat'), pick((c) => c.type === 'footprint' && !c.data?.lead) ?? pick((c) => c.type === 'footprint')].filter(Boolean).map((c) => ({ type: c.type, x: c.x, z: c.z, y: c.y, lead: !!c.data?.lead }));

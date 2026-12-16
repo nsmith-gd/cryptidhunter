@@ -431,8 +431,9 @@ export const LOOK_SPOTS = {
 // (the same five), seen from 2.4 m with the eyes on them. Signs are laid when you go there (and cleared when you go again).
 {
   const tr = map.trails[0], at = (s) => pointAtArc(tr, s), nearConifer = (x, z) => map.conifers.some((c) => Math.hypot(c.x - x, c.z - z) < 3 + c.h * 0.12 + 1.5);
-  const soft = (x, z) => map.groundKind(x, z) === 'soil' && !(map.flora?.coverAt?.(x, z, 0.6) > 0.2) && !map.colliders.some((b) => !b.step && b.max.y > H(x, z) + 0.3 && x > b.min.x - 0.8 && x < b.max.x + 0.8 && z > b.min.z - 0.8 && z < b.max.z + 0.8);
-  const room = (x, z, ux, uz) => [-1.6, 0, 1.6].every((l) => [-1, 0, 1].every((f) => soft(x - uz * l + ux * f, z + ux * l + uz * f))) && soft(x - ux * 2.4, z - uz * 2.4);
+  const soft = (x, z, tall = false) => map.groundKind(x, z) === 'soil' && (tall || !(map.flora?.coverAt?.(x, z, 0.6) > 0.2)) && !map.colliders.some((b) => !b.step && b.max.y > H(x, z) + 0.3 && x > b.min.x - 0.8 && x < b.max.x + 0.8 && z > b.min.z - 0.8 && z < b.max.z + 0.8);
+  // (tall: the meadow, where laying a sign tramples the grass round it anyway)
+  const room = (x, z, ux, uz, tall = false) => [-1.6, 0, 1.6].every((l) => [-1, 0, 1].every((f) => soft(x - uz * l + ux * f, z + ux * l + uz * f, tall))) && soft(x - ux * 2.4, z - uz * 2.4, tall);
   const layoutAt = (x, z, ux, uz, name) => ({ name, x: x - ux * 2.4, z: z - uz * 2.4, look: [x, z], pitch: -0.62, exact: true, centre: { x, z, ux, uz } });
   // litter: just off the trail in the deep woods (the trail look spot's stretch), clear of needle carpets and tall cover
   for (let s = 175; s < 700 && !SPOTS.samplerLitter; s += 6) {
@@ -450,7 +451,7 @@ export const LOOK_SPOTS = {
     if (hit) { SPOTS.samplerNeedles = hit; break; }
   }
   // meadow: in the feeding meadow, looking across it
-  { const M = L.meadow; for (let r = 0; r < 20 && !SPOTS.samplerMeadow; r += 2) for (let k = 0; k < 8; k++) { const x = M.x + Math.cos(k) * r, z = M.z + Math.sin(k) * r; if (room(x, z, 1, 0)) { SPOTS.samplerMeadow = layoutAt(x, z, 1, 0, 'Evidence sampler (meadow)'); break; } } }
+  { const M = L.meadow; for (let r = 0; r < 20 && !SPOTS.samplerMeadow; r += 2) for (let k = 0; k < 8; k++) { const x = M.x + Math.cos(k) * r, z = M.z + Math.sin(k) * r; if (room(x, z, 1, 0, true)) { SPOTS.samplerMeadow = layoutAt(x, z, 1, 0, 'Evidence sampler (meadow)'); break; } } }
   const FP = gouger?.profile.clues.footprint ?? { length: 0.2, width: 0.13, uneven: 0.6, pair: true };
   const ROW = [
     ['footprint', { ...FP, pair: true, up: 1 }], ['hair', { size: 1 }], ['scat', { size: 1 }], ['scuff', { pebble: true }], ['grazed', { radius: 0.3 }], ['deerTrack', { pair: true, scale: 1.2 }, 'deer'],
