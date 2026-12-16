@@ -8,6 +8,7 @@ import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './o
 import { roundGraniteGeometry } from '../art/oroRockKit.js';   // #391
 import { buildTrailSigns } from './trailSigns.js';
 import { buildTrailMarks } from './oroTrailMarks.js';   // #424
+import { canopyField, gapCells, ringOf, coverGrid, GAP } from './oroGaps.js';   // #425
 import { makeFloorAt } from '../clues/markerFloor.js';   // #418
 import { ramp } from '../art/palette.js';
 import { distToPolyline } from './forest.js';
@@ -1081,6 +1082,60 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       n++;
     }
   }
+  // #425 Fill the open gaps (oroGaps.js): where the canopy opens 8 m or more over the woods floor, edge shrubs, then
+  // saplings, then (in the sunny middle) meadow grass and wildflowers; ferns on the shaded floor. The saplings go in the
+  // tree kit here; the shrubs, ferns and grass in layFlora (gapPlan). None of it is solid. &nofill (gym) leaves them out.
+  const NOFILL = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofill');
+  const slopeAt0 = (x, z) => Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
+  const gapAllowed = (x, z) => !(Math.abs(x) > H - 4 || Math.abs(z) > H - 4 || oroTreadEdge(x, z).e < 1 || ORO_GAME.near(x, z, 0.8)
+    || lakeSD(x, z) < 1.5 || distToPolyline(x, z, STREAM) < 3.5 || MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r + 1)
+    || nearCliff(x, z, 1.5) || slopeAt0(x, z) > 0.9 || rockAt(x, z) || inCamp(x, z)
+    // the levelled spots stay clear (the car park, the tent pads, the shore landing, the lookout's bench), except the den's
+    // apron and the camera post's, which fill in round them (the den's mouth kept clear 3.5 m)
+    || FLAT.some(([p, r]) => p !== L.den && p !== L.cameraPost && Math.hypot(x - p.x, z - p.z) < r + 1)
+    || Math.hypot(x - L.den.x, z - L.den.z) < 3.5 || Math.hypot(x - L.cameraPost.x, z - L.cameraPost.z) < 1.5
+    // the meadow and the clearings' fields are planted already; a clearing's view cut downhill is not (it fills, low)
+    || Math.hypot(x - L.meadow.x, z - L.meadow.z) < 25 || ORO_CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1));
+  // crowns measured off the kit's own tree models (their footprint's mean half-width, a little in from the tips)
+  const crownM = new Map(), crownOf = (key) => {
+    if (!crownM.has(key)) {
+      let r = 0;
+      for (const p of kit.protos.get(key)?.parts ?? []) { p.geo.computeBoundingBox(); const b = p.geo.boundingBox; r = Math.max(r, (b.max.x - b.min.x + b.max.z - b.min.z) / 4); }
+      crownM.set(key, r * 0.85);
+    }
+    return crownM.get(key);
+  };
+  const gaps = gapCells(canopyField(standing.map((t) => ({ x: t.x, z: t.z, R: crownOf(t.key) * (t.s ?? 1) })), H), gapAllowed);
+  const gapPlan = [];   // [key, x, z, scale] for layFlora
+  if (!NOFILL) {
+    const gr = mulberry32(425), gu = (a, b) => a + gr() * (b - a), C = GAP.cell;
+    const lowOnly = (x, z) => inHydroCut(x, z, 2) || inSightLane(x, z) || overlookView(x, z) || clearingAt(x, z) > 0;   // keep the views open: knee-high there (and in a clearing's view cut)
+    const fern = (x, z) => gapPlan.push([distToPolyline(x, z, STREAM) < 25 ? 'ostrich:0' : 'bracken:2', x, z, gu(0.8, 1.2)]);   // light cards: the floor of every gap
+    // sumac is the heavy one (3.5k verts): a tenth of the shrubs; juniper on the dry ridges, dogwood in the wet
+    const shrubFor = (x, z) => { const zn = zoneAt(x, z), q = gr(); return zn === 'wet' ? (q < 0.6 ? 'dogwood:0' : q < 0.92 ? 'raspberry:0' : 'sumac:0') : zn === 'ridge' ? (q < 0.5 ? 'juniper:0' : q < 0.6 ? 'sumac:0' : q < 0.85 ? 'raspberry:0' : 'dogwood:0') : q < 0.1 ? 'sumac:0' : q < 0.4 ? 'dogwood:0' : q < 0.75 ? 'raspberry:0' : 'juniper:0'; };
+    const SAPS = ['maple', 'aspen', 'birch', 'whitePine'];
+    for (const c of gaps) {
+      const j = () => [c.x + gu(-C / 2, C / 2), c.z + gu(-C / 2, C / 2)], ring = ringOf(c.d);
+      if (ring === 'edge') {
+        const n0 = gapPlan.length;
+        if (gr() < 0.22) { const [x, z] = j(), low = lowOnly(x, z); gapPlan.push([low ? (gr() < 0.5 ? 'juniper:0' : 'raspberry:0') : shrubFor(x, z), x, z, low ? gu(0.7, 0.9) : gu(0.75, 1.15)]); }
+        if (gr() < 0.75) fern(...j());
+        if (gapPlan.length === n0) gapPlan.push([gr() < 0.6 ? 'grass:2' : 'grass:1', c.x + gu(-0.5, 0.5), c.z + gu(-0.5, 0.5), gu(0.5, 0.7)]);   // never bare: a tuft at least
+      } else if (ring === 'sapling') {
+        if (gr() < 0.35) {
+          const [x, z] = j(), sp = SAPS[Math.floor(gr() * 4)], h = lowOnly(x, z) ? gu(0.8, 1.3) : gu(1.3, 2.6);
+          kit.add(`sapling:${sp}`, x, heightAt(x, z), z, gr() * 6.28, h / TREE_H[`sapling:${sp}`]);
+          ORO.gapSaplings = (ORO.gapSaplings ?? 0) + 1;
+        }
+        const n1 = gapPlan.length;
+        if (gr() < 0.8) fern(c.x + gu(-0.6, 0.6), c.z + gu(-0.6, 0.6)); if (gr() < 0.3) fern(...j());
+        if (gapPlan.length === n1) gapPlan.push(['grass:1', c.x + gu(-0.5, 0.5), c.z + gu(-0.5, 0.5), gu(0.5, 0.7)]);
+      } else {   // the sunny middle: a 1 m grid of meadow plants
+        for (let k = 0; k < 4; k++) { const x = c.x - C / 4 + (k % 2) * (C / 2) + gu(-0.3, 0.3), z = c.z - C / 4 + (k >> 1) * (C / 2) + gu(-0.3, 0.3); gapPlan.push(['meadow', x, z, gr()]); }
+      }
+    }
+  }
+  ORO.gapCount = gaps.length;
   kit.build(scene);
   const flora = layFlora();
   const wildlife = layWildlife();
@@ -1300,7 +1355,24 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
       ORO.lakeBed = buildLakeBed({ heightAt, lake: ORO.lake, waterY: WX.lakeLevel, shoreR, lakeSD, from: S, rand: mulberry32(4271) });
       scene.add(ORO.lakeBed.group);
     }
+    // #425 the gap fill planned above (meadow plants take the wildflower drifts sown over the sunny middles)
+    {
+      const gd = [], dr = mulberry32(4251), KEYS = ['goldenrod:0', 'aster:0', 'susan:0', 'milkweed:0', 'lace:0'];
+      for (const [key, x, z] of gapPlan) if (key === 'meadow' && dr() < 0.05) gd.push({ key: KEYS[Math.floor(dr() * 5)], x, z, r: 2.5 + dr() * 2.5, w: 0.8 + dr() * 0.2 });
+      for (const [key, x, z, v] of gapPlan) {
+        if (key === 'meadow') { const [k, sc] = meadowPlant(x, z, gd, v); at(k, x, z, sc); } else at(key, x, z, v);
+      }
+    }
+    // #425 what is still bare: gap cells with no plant (flora, sapling, shrub, tree) within GAP.bareR of the centre
+    {
+      const pts = [];
+      for (const [key, list] of fl.instances) if (!/^(lily|eelgrass|pondweed|lakeReed)/.test(key)) for (const e of list) pts.push(e);
+      for (const [, list] of kit.instances) for (const e of list) if (e.m) pts.push({ x: e.m.elements[12], z: e.m.elements[14] });
+      const cov = coverGrid(pts, H);
+      ORO.gaps = { cells: gaps, bare: gaps.filter((c) => !cov.covered(c.x, c.z)), filled: !NOFILL };
+    }
     fl.build(scene);
+    { let v = 0; for (const [key, list] of fl.instances) for (const p of fl.protos.get(key).parts) v += list.length * p.geo.attributes.position.count; ORO.floraVerts = v; }   // #425 the cover's vertex load
     return fl;
   }
 
@@ -1605,6 +1677,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     deerHomes: ORO_DEER,   // #410
     yardLight, windthrows, wildlife, colliders, climbables, unclimbable, bounds: H, signs, flora, clearings: ORO_CLEARINGS,   // #364 flora: the meadow and ground cover (trample, coverAt)
     places, trails: TRAILS, trailMarks,   // #424
+    gaps: ORO.gaps,   // #425 { cells, bare, filled }: the gym's &gaps view
     cliffs: ORO_CLIFFS, ridges: ORO_RIDGES, creek: STREAM,   // #397 ridges: for the paper map
     creekName: 'Bass Creek', lake: { ...lk, name: 'Bass Lake' },
     surfaceAt, speedAt, floorAt, waterAt: oroWaterAt, lakeShafts: ORO.lakeBed?.shafts ?? null, waterNear: oroWaterNear, water: { swimOnly: true, stroke: 0.06, tread: 0.02 }, wadeEffort: true, slopeAt, heightAt, trees, slopeEffort: true, groundKind, addOutcrop, clearOutcrops, canOutcrop, outcrops,

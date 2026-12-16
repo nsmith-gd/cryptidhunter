@@ -5,7 +5,7 @@ import { prep, boxUV, jitterVerts } from './forestKit.js';
 import { limb } from './oroTreeKit.js';
 import {
   meadowGrassCard, goldenrodCard, asterCard, susanCard, milkweedCard, laceCard, sedgeCard, brackenCard, pondweedCard, eelgrassCard, milfoilCard, tallPondweedCard,
-  shrubLeafTexture, shrubStemTexture, sumacFruitTexture, lilyPadTexture, waterStemTexture,
+  shrubLeafTexture, shrubStemTexture, sumacFruitTexture, lilyPadTexture, waterStemTexture, ostrichFernCard,
 } from './oroFloraTex.js';
 
 // #364 Oro-Medonte meadow fields and ground cover: tall grass with wildflower drifts (goldenrod, New England aster,
@@ -14,8 +14,9 @@ import {
 //
 //   grass:0..2   tall meadow grass 0.7-1 m (green, going to seed, dry)   goldenrod:0  1.1 m   aster:0  0.8 m
 //   susan:0      black-eyed Susan 0.6 m    milkweed:0  1 m    lace:0  Queen Anne's lace 0.8 m
-//   sedge:0      sedge tussock 0.5 m       bracken:0..1  fern beds 0.7-0.9 m
+//   sedge:0      sedge tussock 0.5 m       bracken:0..1  fern beds 0.7-0.9 m   bracken:2  a light spray (#425 gap floors)
 //   dogwood:0    red-osier dogwood 1.6 m   sumac:0      staghorn sumac 1.9 m
+//   raspberry:0  raspberry canes 1.1 m     juniper:0    common juniper, a low ring 0.5 m   ostrich:0  ostrich fern 1.1 m (#425)
 //
 // Instanced, one draw per prototype part. Plants are cutout cards (alphaTest, no blending) or flat-shaded leaf
 // clumps. Distance fade: each plant shrinks into its own base between FADE[key][0] and [1] metres from the camera (in
@@ -27,8 +28,8 @@ import {
 // never hidden in the meadow. TALL lists the plants that get flattened (all but the shrubs).
 
 const TAU = Math.PI * 2;
-export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], pondweed: [18, 26], eelgrass: [18, 26], milfoil: [20, 30], tallweed: [20, 30], lily: [45, 65], lakeReed: [40, 60], dogwood: [70, 95], sumac: [80, 110] };
-export const TALL = new Set(['grass', 'goldenrod', 'aster', 'susan', 'milkweed', 'lace', 'sedge', 'bracken']);
+export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], pondweed: [18, 26], eelgrass: [18, 26], milfoil: [20, 30], tallweed: [20, 30], lily: [45, 65], lakeReed: [40, 60], dogwood: [70, 95], sumac: [80, 110], raspberry: [60, 85], juniper: [60, 85], ostrich: [40, 60] };   // #425
+export const TALL = new Set(['grass', 'goldenrod', 'aster', 'susan', 'milkweed', 'lace', 'sedge', 'bracken', 'ostrich']);
 export const TRAMPLE = { r: 0.9, height: 0.12 };   // flattened to 12 cm: below a print's view line (prints are on the ground)
 
 /** n crossed cards w x h (base at y 0) round the Y axis, each turned a little and leaning out by `lean`. */
@@ -66,6 +67,9 @@ export class OroFlora {
       goldenrod: card(goldenrodCard(), 0.08, 'goldenrod'), aster: card(asterCard(), 0.08, 'aster'), susan: card(susanCard(), 0.1, 'susan'),
       milkweed: card(milkweedCard(), 0.05, 'milkweed'), lace: card(laceCard(), 0.1, 'lace'), sedge: card(sedgeCard(), 0.1, 'sedge'),
       bracken: card(brackenCard(), 0.05, 'bracken'),
+      ostrich: card(ostrichFernCard(), 0.05, 'ostrich'),   // #425
+      raspberryLeaf: solid(shrubLeafTexture('raspberry'), 'raspberry'), juniperLeaf: solid(shrubLeafTexture('juniper'), 'juniper'),
+      raspberryStem: this.fade(pixelMaterial(shrubStemTexture('raspberry'), { flatShading: true }), 'raspberry', 0),
       pondweed: card(pondweedCard(), 0.14, 'pondweed'), eelgrass: card(eelgrassCard(), 0.18, 'eelgrass'),   // #386 under the lake: slow sway
       milfoil: card(milfoilCard(), 0.07, 'milfoil'), tallweed: card(tallPondweedCard(), 0.08, 'tallweed'),   // #427 the tall stands past the weed line
       dogwoodLeaf: solid(shrubLeafTexture('dogwood'), 'dogwood'), sumacLeaf: solid(shrubLeafTexture('sumac'), 'sumac'),
@@ -121,6 +125,10 @@ export class OroFlora {
     for (let v = 0; v < 2; v++) this.define(`bracken:${v}`, { bracken: this.bracken(v, r) });
     this.define('dogwood:0', this.dogwood(r));
     this.define('sumac:0', this.sumac(r));
+    this.define('raspberry:0', this.raspberry(r));   // #425
+    this.define('juniper:0', this.juniper(r));
+    this.define('ostrich:0', { ostrich: cards(6, 0.45, 1.1, r, { lean: 0.5, spread: 0.12 }) });   // a vase of fronds
+    this.define('bracken:2', { bracken: cards(4, 0.75, 0.7, r, { lean: 0.5, spread: 0.25 }) });   // #425 a light spray (48 verts) for the gap floors
     this.define('pondweed:0', { pondweed: cards(3, 0.5, 0.9, r, { lean: 0.2, spread: 0.3 }) });   // #386
     this.define('eelgrass:0', { eelgrass: cards(4, 0.45, 1.3, r, { lean: 0.35, spread: 0.35 }) });
     this.define('milfoil:0', { milfoil: [...cards(3, 0.55, 2.4, r, { lean: 0.12, spread: 0.4 }), ...cards(2, 0.5, 1.7, r, { lean: 0.15, spread: 0.6 })] });   // #427
@@ -221,6 +229,35 @@ export class OroFlora {
       fruit.push(cone);
     }
     return { sumacStem: stems, sumacLeaf: leaves, sumacFruit: fruit };
+  }
+
+  /** #425 Raspberry: six canes arching out and over (two segments, the second bending down), leaf clusters along
+   *  the arch and a few red berries in them. */
+  raspberry(r) {
+    const stems = [], leaves = [];
+    for (let i = 0; i < 6; i++) {
+      const az = r() * TAU, out = 0.35 + r() * 0.35, h = 0.8 + r() * 0.4;
+      const a = new THREE.Vector3(Math.cos(az) * 0.12, -0.05, Math.sin(az) * 0.12), m = new THREE.Vector3(Math.cos(az) * out, h, Math.sin(az) * out);
+      const b = new THREE.Vector3(Math.cos(az) * (out + 0.35 + r() * 0.2), h - 0.3 - r() * 0.2, Math.sin(az) * (out + 0.35 + r() * 0.2));
+      stems.push(limb(a, m, 0.018, 0.012, 4), limb(m, b, 0.012, 0.008, 3));
+      for (let k = 0; k < 2; k++) {
+        const p = k < 1 ? a.clone().lerp(m, 0.85) : m.clone().lerp(b, 0.7), sz = 0.13 + r() * 0.06;
+        const c = new THREE.IcosahedronGeometry(1, 0); jitterVerts(c, 0.25, r);
+        c.scale(sz * 1.4, sz * 0.6, sz * 1.4); c.translate(p.x, p.y, p.z); boxUV(c, 1); leaves.push(c);
+      }
+    }
+    return { raspberryStem: stems, raspberryLeaf: leaves };
+  }
+
+  /** #425 Common juniper: a low spreading ring of flattened needle mounds, higher at the rim than the middle. */
+  juniper(r) {
+    const mounds = [];
+    for (let i = 0; i < 7; i++) {
+      const az = (i / 7) * TAU + r() * 0.4, d = 0.35 + r() * 0.35, sz = 0.34 + r() * 0.14;
+      const c = new THREE.IcosahedronGeometry(1, 0); jitterVerts(c, 0.12, r);
+      c.scale(sz * 1.3, sz * (0.75 + r() * 0.3), sz * 1.3); c.translate(Math.cos(az) * d, sz * 0.55, Math.sin(az) * d); boxUV(c, 1.5); mounds.push(c);
+    }
+    return { juniperLeaf: mounds };
   }
 
   add(key, x, y, z, rot = 0, s = 1) {

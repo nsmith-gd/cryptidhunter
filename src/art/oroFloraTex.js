@@ -126,27 +126,50 @@ export function brackenCard() {
   }, { seed: 3656, alpha: true });
 }
 
+// #425 raspberry: soft mid-green with pale leaf undersides and a few red berries; juniper: dense blue-green needles
+// with the odd frosted blue berry
+const SHRUB_LEAF = {
+  sumac: ['#141e14', '#2a3e1c', '#40602a', '#5a7c30', '#8a5a2a'], dogwood: ['#121c16', '#24381e', '#385628', '#527030', '#6e8a3a'],
+  raspberry: ['#16201a', '#2a4024', '#42602e', '#6a8048', '#8a2a2a'], juniper: ['#101a1c', '#1e3230', '#2e4a40', '#46604e', '#7a8a9a'],
+};
+const SHRUB_SEED = { sumac: 3657, dogwood: 3658, raspberry: 4251, juniper: 4252 };
+
 /** Shrub leaf masses, 32 x 32 (tiles): dogwood's opposite oval leaves, sumac's long leaflets turning at the tips. */
 export function shrubLeafTexture(kind) {
   return pixelTexture(`oroShrub_${kind}`, 32, 32, (g, px, r, w, h) => {
-    const P = kind === 'sumac' ? ['#141e14', '#2a3e1c', '#40602a', '#5a7c30', '#8a5a2a'] : ['#121c16', '#24381e', '#385628', '#527030', '#6e8a3a'];
+    const P = SHRUB_LEAF[kind] ?? SHRUB_LEAF.dogwood;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[1]);
-    for (let i = 0; i < 60; i++) {
+    if (kind === 'juniper') {   // short needle strokes on the diagonal, dark between
+      for (let i = 0; i < 140; i++) { const cx = Math.floor(r() * w), cy = Math.floor(r() * h), c = P[2 + (i % 2)]; px(cx, cy, c); px(cx + 1, cy - 1, c); }
+      for (let i = 0; i < 7; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[4]);
+    } else for (let i = 0; i < 60; i++) {
       const cx = Math.floor(r() * w), cy = Math.floor(r() * h);
       if (kind === 'sumac') { for (let k = 0; k < 4; k++) px(cx + k, cy - (k >> 1), k === 3 && r() < 0.3 ? P[4] : P[2 + (k % 2)]); }
+      else if (kind === 'raspberry') { px(cx, cy, P[2]); px(cx + 1, cy, P[3]); px(cx + 2, cy, P[2]); px(cx + 1, cy - 1, P[2]); if (i % 9 === 0) px(cx + 1, cy + 1, P[4]); }
       else { px(cx, cy, P[2]); px(cx + 1, cy, P[3]); px(cx, cy - 1, P[3]); px(cx + 1, cy - 1, P[4]); px(cx + 2, cy, P[2]); }
     }
     for (let i = 0; i < 20; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[0]);
-  }, { seed: kind === 'sumac' ? 3657 : 3658 });
+  }, { seed: SHRUB_SEED[kind] ?? 3658 });
+}
+
+/** #425 Ostrich fern, 16 x 32: a feather-shaped frond, widest two-thirds up, the pinnae paired off a pale rib. */
+export function ostrichFernCard() {
+  return pixelTexture('oroOstrichFern', 16, 32, (g, px, r, w, h) => {
+    for (let y = 1; y < h; y++) {
+      px(8, y, G[2]);
+      const t = 1 - y / h, half = Math.round(7 * Math.sin(Math.min(1, t * 1.35) * Math.PI) ** 0.8 * (y > h - 6 ? (h - y) / 6 : 1));
+      if (y % 2 === 1) for (let k = 1; k <= half; k++) { px(8 - k, y, k === half ? G[2] : G[3]); px(8 + k, y, k === half ? G[3] : G[4]); if (k < half) px(8 + k, y + 1, G[2]); }
+    }
+  }, { seed: 4253, alpha: true });
 }
 
 /** Red-osier dogwood stems / sumac's velvet branches, 16 x 16. */
 export function shrubStemTexture(kind) {
   return pixelTexture(`oroShrubStem_${kind}`, 16, 16, (g, px, r, w, h) => {
-    const P = kind === 'sumac' ? ['#2a1a14', '#4a3424', '#6a4e36', '#86684a'] : ['#2a0e10', '#5a1a18', '#8a2a20', '#a84030'];
+    const P = kind === 'sumac' ? ['#2a1a14', '#4a3424', '#6a4e36', '#86684a'] : kind === 'raspberry' ? ['#24141e', '#422430', '#62383e', '#80564e'] : ['#2a0e10', '#5a1a18', '#8a2a20', '#a84030'];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, P[x < 4 ? 1 : x > 11 ? 1 : 2]);
     for (let i = 0; i < 8; i++) px(Math.floor(r() * w), Math.floor(r() * h), P[r() < 0.5 ? 0 : 3]);
-  }, { seed: kind === 'sumac' ? 3659 : 3660 });
+  }, { seed: kind === 'sumac' ? 3659 : kind === 'raspberry' ? 4254 : 3660 });
 }
 
 /** Sumac's fruit cone, 8 x 8: dark crimson clusters. */

@@ -31,7 +31,7 @@ for (const spot of list.split(',')) {
   if (!ok) { console.log('no spot', spot); continue; }
   await page.waitForTimeout(3500);
   await page.screenshot({ path: `${out}/${prefix}-${spot}.png` });
-  console.log('shot', spot);
+  console.log('shot', spot, JSON.stringify(await page.evaluate(() => { const g = window.__game?.gym425; return g ? { cells: g.cells, bare: g.bare, filled: g.filled } : null; })));
 }
 await browser.close(); server.kill();
 console.log('errors', errors.length, errors.slice(0, 3));
