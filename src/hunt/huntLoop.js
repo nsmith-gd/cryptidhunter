@@ -135,6 +135,12 @@ export class HuntLoop {
 
   /** #341 the in-world time of day in minutes since midnight (afternoon trips: 870 = 2:30 PM), held at the end time after it. */
   get clockMinutes() { const C = this.clockCfg; return C.startMin + Math.min(1, this.elapsed / C.seconds) * (C.endMin - C.startMin); }
+  /** #448 Move the trip clock on by `minutes` of in-world time (dev key, sleep), stopping at its end. Returns the real seconds moved. */
+  advanceClock(minutes) {
+    const C = this.clockCfg, from = this.elapsed;
+    this.elapsed = Math.min(C.seconds, from + minutes / (C.endMin - C.startMin) * C.seconds);
+    return Math.max(0, this.elapsed - from);
+  }
   get timeLeft() { return Math.max(0, this.clockCfg.seconds - this.elapsed); }
 
   canGiveUp() { return this.stage === 'search' && this.inZone && (this.elapsed >= HUNT.giveUpAfter || this.dawned); }

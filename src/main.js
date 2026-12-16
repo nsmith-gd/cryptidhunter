@@ -977,6 +977,11 @@ survival.hydration.tablets = camp.state.gear.purTablets ?? 0;
 survival.hydration.onTablet = () => { camp.state.gear.purTablets = Math.max(0, (camp.state.gear.purTablets ?? 0) - 1); camp.save(); };
 loadout.extraPack = () => (survival.hydration.hasCanteen ? { canteen: 1, canteenWater: survival.hydration.canteen.litres } : {});
 photo.onLoweredClick = () => loadout.use();
+// #448 Dev key ']' (only with &dev): the trip clock +30 minutes, to reach a time of night quickly.
+if (new URLSearchParams(location.search).has('dev')) addEventListener('keydown', (e) => {
+  if (e.code !== 'BracketRight' || e.repeat || !(hunt.stage === 'search' || hunt.stage === 'extract')) return;
+  hunt.advanceClock(30); hunt.renderHud();
+});
 // The night's clock for 'sleep until dawn' (#137).
 fieldCamp.getClock = () => ({ dawned: hunt.dawned, elapsed: hunt.elapsed, dawnSeconds: hunt.clockCfg.seconds });   // #448 the map's own night (Lake Simcoe: 7:30 PM -> 6 AM)
 // Level 3 (the first overnight trip, GDD 1.5 L03): it introduces sleep and campcraft, so the tent and

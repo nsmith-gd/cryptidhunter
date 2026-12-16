@@ -1,6 +1,7 @@
 // #448 Lake Simcoe's overnight clock: dusk at 7:30 PM, the moonlit night by 9 PM, first light at 6 AM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { SIMCOE_CLOCK as C, simcoeU, simcoeStars, simcoeKeys } from '../src/maps/simcoeNight.js';
 
 const hm = (h, m = 0) => h * 60 + m;
@@ -33,4 +34,19 @@ test('the keys: the night key is the map\'s own grade (both ends of the night); 
 
 test('stars: none at dusk, all night, gone by dawn', () => {
   assert.equal(simcoeStars(0), 0); assert.equal(simcoeStars(1), 1); assert.equal(simcoeStars(2), 1); assert.equal(simcoeStars(3), 0);
+});
+
+test('#448 step 2: the clock moves on 30 minutes a press (dev key) and stops at first light; the HUD reads it', async () => {
+  const { HuntLoop } = await import('../src/hunt/huntLoop.js');
+  const h = { clockCfg: C, elapsed: 0 };
+  const advance = HuntLoop?.prototype.advanceClock;
+  assert.ok(advance, 'HuntLoop.advanceClock');
+  const mins = () => C.startMin + Math.min(1, h.elapsed / C.seconds) * (C.endMin - C.startMin);
+  advance.call(h, 30); assert.equal(Math.round(mins()), 20 * 60);       // 8:00 PM
+  advance.call(h, 60); assert.equal(Math.round(mins()), 21 * 60);       // 9:00 PM
+  for (let i = 0; i < 40; i++) advance.call(h, 30);
+  assert.equal(h.elapsed, C.seconds);                                    // held at 6:00 AM
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /has\('dev'\)\) addEventListener\('keydown'[^]*?BracketRight[^]*?hunt\.advanceClock\(30\)/);
+  assert.match(main, /clock: map\.clock \?\? null/);                     // Simcoe's clock reaches the HUD readout
 });
