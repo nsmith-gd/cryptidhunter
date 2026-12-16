@@ -2,6 +2,7 @@ import { phaseU } from './cinematicLighting.js';
 import { buildLakeBed } from './oroLakeBed.js';   // #427   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
+import { trunkSurface } from '../art/trunkSurface.js';   // #435
 import { OroTreeKit, TREE_H, GROWN, SNAG_SHARE, SAPLING_H, CROWN_COLLIDER, pickSpecies, WINDTHROW, windthrowAxisY, CROWN_FLOOR } from '../art/oroTreeKit.js';
 import { OroFlora, meadowPlant } from '../art/oroFlora.js';
 import { layOroRocks, trailHalfWidth, MASK_HELD, groundRock, tiltFor } from './oroRocks.js';
@@ -1151,11 +1152,24 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // by a trunk, a chipmunk on a fallen log and chickadees hopping by the trail; robins and butterflies at the meadow and
   // the clearings; at the lake, a heron wading the shallows between the shore and the creek mouth, a squirrel and a
   // chipmunk in the shore woods. A few at a time, scenery only (oroWildlife.js).
+  function climbTrunk(t) {
+    const surf = trunkSurface(kit, t.key, t.e.m, TREE_H[t.key]), base = surf.base;
+    return { x: base.x, z: base.z, y: base.y, r: surf.radius(1), h: t.h, sp: t.sp, surf };
+  }
+  let liveSet = null;   // the planted trees still standing (clearings and gaps took some out)
+  const liveTree = (t) => (liveSet ??= new Set([...kit.instances.values()].flat())).has(t.e);
+  ORO.climbTrunk = (sp, x, z, max = 200) => {   // #435 (gym) the nearest standing tree of a species, as a climber's trunk
+    let b = null, bd = max;
+    for (const t of standing) { if (t.sp !== sp || !liveTree(t)) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; b = t; } }
+    return b && climbTrunk(b);
+  };
   function layWildlife() {
     const wr = mulberry32(404), homes = [];
     const liveLogs = logs.filter((l) => !(clearingAt(l.x, l.z, 4) > 0));
     const nearest = (list, x, z, max = Infinity) => { let b = null, bd = max; for (const t of list) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; b = t; } } return b; };
-    const trunk = (x, z) => { const t = nearest(standing, x, z, 14); return t && { x: t.x, z: t.z, r: 0.18 + t.h * 0.012, h: t.h }; };
+    // #435 the climbers' tree: its real bark (trunkSurface: this species' taper, flare and lean, as planted)
+    const liveTrees = standing.filter(liveTree);
+    const trunk = (x, z) => { const t = nearest(liveTrees, x, z, 14); return t && climbTrunk(t); };
     const off = (s, side, d) => { const q = pointAtArc(TRAILS[0], s); return { x: q.x - q.dz * d * side, z: q.z + q.dx * d * side }; };
     const squirrel = (x, z) => { const t = trunk(x, z); if (!t) return; const a = Math.atan2(x - t.x, z - t.z); homes.push({ kind: 'squirrel', x: t.x + Math.sin(a) * (t.r + 1.2), z: t.z + Math.cos(a) * (t.r + 1.2), trunk: t }); };
     const chipmunk = (x, z) => { const l = nearest(liveLogs, x, z, 30); if (!l) return; const a = Math.atan2(l.x - x, l.z - z); homes.push({ kind: 'chipmunk', x: l.x, z: l.z, y: l.y, burrow: { x: l.x + Math.sin(a) * 3.5, z: l.z + Math.cos(a) * 3.5 } }); };
