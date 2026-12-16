@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { lodFadeMaterial, lodHash, thinAt, NO_FADE } from './lodFade.js';
+import { bakeImpostors, buildImpostorTiers, LOD, TREE_KIT, SHRUB_KIT } from './impostors.js';
 
 // #420 Distance and view culling for the big instanced kits (Oro-Medonte's forest kit and flora).
 // An InstancedMesh draws every instance, and its one bounding sphere spans the whole map, so three.js can never cull
@@ -43,12 +45,15 @@ function bucket(it, a, ox, oz) {
 export class InstanceCull {
   constructor(camera, scene = null) { this.camera = camera; this.scene = scene; this.items = []; this.at = null; this.yaw = 0; this.reach = Infinity; this.lift = 1; this.liftAt = 1; this.stats = { instances: 0, drawn: 0, tris: 0, shadowed: 0 }; }
 
-  /** Cull `im` (an InstancedMesh) to `radius` metres; `cover` thins it with distance (#416). Returns the twin. */
-  add(im, radius, { cover = false } = {}) {
+  /** Cull `im` (an InstancedMesh) to `radius` metres; `cover` thins it with distance (#416). Returns the twin.
+   *  #428 `from`: nothing nearer than this (an impostor tier); `lift`: false keeps the reach on the fire tower (the
+   *  faded tiers end where their fade ends). Thinning matches the material's dissolve (lodFade.js), with a margin. */
+  add(im, radius, { cover = false, from = 0, lift = true } = {}) {
     const twin = this.twin(im, '~near', im.castShadow);
     const far = im.castShadow ? this.twin(im, '~far', false) : null;   // #416 the shadowless tier past CULL.shadowR
     const tris = (im.geometry.index ? im.geometry.index.count : im.geometry.attributes.position.count) / 3;
-    this.items.push({ im, twin, far, radius, cover, tris, ver: -1, cver: -1 });
+    this.items.push({ im, twin, far, radius, cover, from, lift, tris, ver: -1, cver: -1 });
+    im.userData.drawnByTwins = true;   // #434 hidden but still solid: photo and trail-camera sight lines test it
     this.setEnabled(CULL.enabled);
     return twin;
   }
@@ -88,7 +93,7 @@ export class InstanceCull {
     for (const it of this.items) {
       const { im, twin, far, cover } = it, a = im.instanceMatrix.array, out = twin.instanceMatrix.array, outF = far?.instanceMatrix.array;
       const ca = im.instanceColor?.array, co = twin.instanceColor?.array, cf = far?.instanceColor?.array;
-      const radius = Math.min(it.radius * this.lift, reach);
+      const radius = Math.min(it.radius * (it.lift ? this.lift : 1), reach), F2 = it.from * it.from, M = CULL.step + 2;
       const e = im.matrixWorld.elements, ox = e[12], oz = e[14], R2 = radius * radius, N2 = CULL.near * CULL.near;
       let j = 0, jf = 0, m = 0;
       if (!it.pick || it.pick.length < im.count) it.pick = new Int32Array(im.count);
@@ -102,11 +107,11 @@ export class InstanceCull {
       for (let ci = 0; ci < cell.length; ci++) {
         const i = cell[ci], o = i * 16;
         const dx = a[o + 12] + ox - p.x, dz = a[o + 14] + oz - p.z, d2 = dx * dx + dz * dz;
-        if (d2 > R2) continue;
+        if (d2 > R2 || d2 < F2) continue;
         if (d2 > N2 && dx * fx + dz * fz < CULL.coneCos * Math.sqrt(d2)) continue;   // well off to the side or behind
-        if (cover && d2 > t0 * t0 && radius > t0) {   // #416 thin far ground cover: a fixed per-instance draw decides
-          const h = Math.sin(i * 12.9898 + 4.1) * 43758.5453, r = h - Math.floor(h);
-          if (r < tk * Math.min(1, (Math.sqrt(d2) - t0) / (radius - t0))) continue;
+        if (cover && d2 > t0 * t0) {   // #416 thin far ground cover; #428 each plant dissolves at its own distance (lodFade)
+          const td = thinAt(lodHash(a[o + 12], a[o + 14]), [t0, tk], it.radius) + M;
+          if (d2 > td * td) continue;
         }
         pick[m++] = i * 2 + (far && d2 > S2 ? 1 : 0);
       }
@@ -145,15 +150,55 @@ export class InstanceCull {
 const NEAR_KIT = /^kit-(fern|fernClump|bush|sapling|grass|cobble|slab|litter|riverStone|reeds|broadLeaf|stump|branch|twig|windthrowPit)(:|$)/;
 /** #416 ground cover that thins with distance (not rocks, stumps or logs: those are landmarks and cover). */
 const THIN_KIT = /^kit-(fern|fernClump|bush|sapling|grass|litter|reeds|broadLeaf|branch|twig)(:|$)/;
-export function cullOroKits(scene, camera, { trees = 260, cover = 80, floraFade = null } = {}) {
+/** #428 the small near kit fades out over its last END metres instead of stopping dead at its reach. */
+export const END_FADE = 10;
+/**
+ * #428 renderer: bake the tree and shrub impostors (the mid and far tiers) and crossfade every tier by distance.
+ * Without a renderer (tests) the kits are culled as before, with the soft fades but no impostors.
+ */
+export function cullOroKits(scene, camera, { trees = 260, cover = 80, floraFade = null, renderer = null } = {}) {
   const cull = new InstanceCull(camera, scene), list = [];
   scene.updateMatrixWorld(true);
+  let kitGroup = null;
   scene.traverse((o) => {
-    if (!o.isInstancedMesh || /~near$/.test(o.name)) return;
+    if (!o.isInstancedMesh || /~(near|far)$/.test(o.name)) return;
     const g = o.parent?.name;
-    if (g === 'forest-kit') { const c = NEAR_KIT.test(o.name); list.push([o, c ? cover : trees, c && THIN_KIT.test(o.name)]); }
-    else if (g === 'oro-flora') { const k = o.name.replace(/^flora-/, '').split(':')[0]; list.push([o, (floraFade?.[k]?.[1] ?? cover) + 6, true]); }
+    if (g === 'forest-kit') {
+      kitGroup = o.parent;
+      const c = NEAR_KIT.test(o.name), cls = TREE_KIT.test(o.name) ? 'tree' : SHRUB_KIT.test(o.name) ? 'shrub' : null;
+      list.push({ o, r: c ? cover : trees, thin: c && THIN_KIT.test(o.name) && cls !== 'shrub', near: c, cls });
+    } else if (g === 'oro-flora') { const k = o.name.replace(/^flora-/, '').split(':')[0]; list.push({ o, r: (floraFade?.[k]?.[1] ?? cover) + 6, thin: true, flora: true }); }
   });
-  for (const [o, r, thin] of list) cull.add(o, r, { cover: thin });
+  // the impostor tiers: one atlas for every tree and shrub prototype, the full meshes fade out as the cards fade in
+  const tiers = [];
+  if (renderer && kitGroup) {
+    const byKey = new Map();
+    for (const it of list) if (it.cls && it.o.count) { const k = it.o.name.replace(/^kit-/, ''); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(it.o); }
+    const atlas = bakeImpostors(renderer, [...byKey].map(([key, ims]) => ({ key, parts: ims.map((im) => ({ geo: im.geometry, mat: im.material })) })));
+    for (const cls of ['tree', 'shrub']) {
+      const firsts = [...byKey].filter(([, ims]) => (cls === 'tree' ? TREE_KIT : SHRUB_KIT).test(ims[0].name)).map(([, ims]) => ims[0]);
+      if (firsts.length) tiers.push(...buildImpostorTiers(atlas, firsts, cls, kitGroup));
+    }
+    cull.atlas = atlas;
+  }
+  const [t0, tk] = CULL.thin, fades = new Map();
+  const fade = (mat, lod, thin) => {
+    if (Array.isArray(mat)) return mat.map((m) => fade(m, lod, thin));
+    const k = `${mat.uuid}|${lod}|${thin}`;
+    if (!fades.has(k)) fades.set(k, lodFadeMaterial(mat, lod, thin));
+    return fades.get(k);
+  };
+  for (const it of list) {
+    const { o } = it;
+    let lod = NO_FADE, r = it.r, lift = true;
+    if (it.cls && tiers.length) { const b = LOD[it.cls].mid; lod = [-2, -1, b[0], b[1]]; r = b[1] + LOD.margin; lift = false; }
+    else if (it.near) { lod = [-2, -1, it.r - END_FADE, it.r]; lift = false; }
+    if (it.flora) lift = false;
+    const thin = it.thin ? [t0, tk, it.flora ? it.r - 6 : r] : null;
+    if (lod !== NO_FADE || thin) o.material = fade(o.material, lod, thin);
+    cull.add(o, it.flora ? it.r : r, { cover: it.thin, lift });
+  }
+  for (const t of tiers) cull.add(t.mesh, t.tier === 'mid' ? LOD[t.mesh.name.split('-')[1]].far[1] + LOD.margin : trees, { from: Math.max(0, t.from), lift: t.tier === 'far' });
+  cull.tiers = tiers;
   return cull;
 }

@@ -1,3 +1,5 @@
+import { gradeOf } from '../evidence/quality.js';
+
 // Photo album (L1): every shot on this hunt's roll as a thumbnail, shown at the end of the hunt.
 // Each card shows the frame number, HIT/MISS and score; the best one is starred. If the hunt's
 // photos were lost (caught, or still in the woods at dawn), the album is stamped LOST.
@@ -19,7 +21,9 @@ const CSS = `
 .album .ev .bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 2px 0; }
 .album .ev .bars span { display: block; height: 4px; background: #0002; position: relative; }
 .album .ev .bars span i { position: absolute; left: 0; top: 0; bottom: 0; background: #6a4a22; }
-.album .ev .prob { color: #8a2a1a; }`;
+.album .ev .prob { color: #8a2a1a; }
+.album .ev .note { color: #2b4a1a; }
+.album .ev .note.minus { color: #8a2a1a; }`;
 
 let styled = false;
 
@@ -63,6 +67,8 @@ function evidenceBlock(r, lost) {
   const q = r.quality, bar = (k, v) => `<span title="${k} ${Math.round(v * 100)}"><i style="width:${Math.round(v * 100)}%"></i></span>`;
   d.innerHTML = `${r.type} ${r.typeName.replace(' photograph', ' photo')}${lost ? ' · lost' : ` · <span class="q">Q ${q.Q}</span>`}` +
     (lost ? '' : `<div class="bars">${bar('clarity', q.C)}${bar('identification', q.I)}${bar('completeness', q.K)}${bar('provenance', q.P)}</div>` +
+      (q.notes ? `<div class="grade">grade ${gradeOf(q.Q).grade} · ${gradeOf(q.Q).name}</div>` : '') +   // #434 the Gouger grade and its reasons
+      (q.notes ?? []).map((n) => `<div class="note${n.startsWith('-') ? ' minus' : ''}">${n}</div>`).join('') +
       (q.problems.length ? `<div class="prob">${q.problems[0].split(':')[0]}</div>` : ''));
   d.dataset.q = q.Q;
   return d;

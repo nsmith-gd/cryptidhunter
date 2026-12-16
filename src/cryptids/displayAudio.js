@@ -60,4 +60,30 @@ export class DisplayAudio {
       src.connect(bp).connect(g).connect(lp); src.start(s, Math.random()); src.stop(s + 0.09);
     }
   }
+  /** #434 The alert: a soft double flick of its ears (two quick dry flutters), panned toward it. */
+  flick({ pan = 0, distance = 10 } = {}) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02, vol = Math.max(0.1, 1 - distance / 30);
+    let out = ctx.createGain(); out.gain.value = 0.35 * vol; out.connect(ctx.destination);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); out = p; }
+    const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (const at of [0, 0.11]) {
+      const st = t0 + at, src = ctx.createBufferSource(); src.buffer = n;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 1.2;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(1, st + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.05);
+      src.connect(bp).connect(g).connect(out); src.start(st); src.stop(st + 0.06);
+    }
+  }
+  /** #434 One hoof stamp and a short huff (the display's beat). */
+  stamp({ pan = 0, distance = 8 } = {}) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const s = ctx.currentTime + 0.02, vol = Math.max(0.15, 1 - distance / 30);
+    let out = ctx.createGain(); out.gain.value = 0.6 * vol; out.connect(ctx.destination);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); out = p; }
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.frequency.setValueAtTime(110, s); o.frequency.exponentialRampToValueAtTime(45, s + 0.12);
+    og.gain.setValueAtTime(0.0001, s); og.gain.exponentialRampToValueAtTime(1.2, s + 0.008); og.gain.exponentialRampToValueAtTime(0.0001, s + 0.18);
+    o.connect(og).connect(out); o.start(s); o.stop(s + 0.2);
+  }
 }

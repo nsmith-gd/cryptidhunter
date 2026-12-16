@@ -22,7 +22,8 @@ import { WaterHud } from './waterHud.js';
 export function cameraUnderWater(y, w) { return !!w && y < w.surface; }
 
 /** #386 Under the lake: green-brown murk, about 8 m to the point where things vanish (6-10 m reads). */
-export const UNDER_VIEW = { color: '#2e3518', near: 0.4, far: 8.5, density: 0.24 };
+export const UNDER_VIEW = { color: '#2e3518', near: 0.4, far: 8.5, density: 0.24,
+  darkAt: 6.5, deepDark: 0.55, thicken: 0.35 };   // #427 at 6.5 m down the murk is 55% darker and 35% thicker
 
 export function createWaterTraversal({ scene, map, player, input, survival, notify = () => {}, hasPfd = null, time = () => 0, tank = null }) {
   const W = map.water, log = [];
@@ -42,7 +43,7 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
   // night (scaled by the land fog's brightness); the land values come back the frame the camera surfaces.
   let saved = null;
   const murkCol = new THREE.Color(), murkBg = new THREE.Color(), base = new THREE.Color(UNDER_VIEW.color);
-  const murk = (on) => {
+  const murk = (on, depth = 0) => {
     const f = scene?.fog;
     if (on && !saved) saved = { fog: f && { color: f.color.clone(), near: f.near, far: f.far, density: f.density }, bg: scene?.background?.isColor ? scene.background.clone() : scene?.background ?? null };
     if (!on) {
@@ -53,8 +54,10 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
       return;
     }
     const land = saved.fog?.color ?? base, lum = 0.3 * land.r + 0.59 * land.g + 0.11 * land.b;
-    murkCol.copy(base).multiplyScalar(Math.max(0.35, Math.min(1, lum * 2.2)));
-    if (f) { f.color.copy(murkCol); if (f.isFogExp2) f.density = UNDER_VIEW.density; else { f.near = UNDER_VIEW.near; f.far = UNDER_VIEW.far; } }
+    // #427 deeper is darker and thicker: the murk loses light and closes in the further down the camera goes
+    const down = Math.max(0, Math.min(1, depth / UNDER_VIEW.darkAt)), thick = 1 + UNDER_VIEW.thicken * down;
+    murkCol.copy(base).multiplyScalar(Math.max(0.35, Math.min(1, lum * 2.2)) * (1 - UNDER_VIEW.deepDark * down));
+    if (f) { f.color.copy(murkCol); if (f.isFogExp2) f.density = UNDER_VIEW.density * thick; else { f.near = UNDER_VIEW.near; f.far = UNDER_VIEW.far / thick; } }
     if (scene) scene.background = murkBg.copy(murkCol).multiplyScalar(0.7);   // the sky through the murk: a step darker (it isn't tone-mapped)
   };
   const hud = typeof document !== 'undefined' ? new WaterHud() : null;
@@ -80,9 +83,12 @@ export function createWaterTraversal({ scene, map, player, input, survival, noti
      */
     view(camera) {
       camera.getWorldPosition(camPos);
-      api.under = map.waterAt ? cameraUnderWater(camPos.y, map.waterAt(camPos.x, camPos.z)) : aquatic.submerged;
+      const w = map.waterAt?.(camPos.x, camPos.z);
+      api.under = map.waterAt ? cameraUnderWater(camPos.y, w) : aquatic.submerged;
+      api.depth = api.under && w ? w.surface - camPos.y : 0;   // #427 how far under the camera is
       hud?.setUnder(api.under);
-      murk(api.under);
+      murk(api.under, api.depth);
+      if (map.lakeShafts) map.lakeShafts.visible = api.under;   // #427 the light shafts only show from under the water
       return api.under;
     },
     under: false,

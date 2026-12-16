@@ -1,4 +1,5 @@
 import { OK, RUN, FAIL } from './bt.js';
+import { DangerLadder, onEscapeLine } from '../dangerLadder.js';
 
 // Shared data-driven behaviour (GDD 5.2-5.3, #86). Any species without signature rules runs on
 // this: its profile supplies TRAITS (hidden, 0..1) and the ACTIONS its species adapter enables,
@@ -76,6 +77,20 @@ export function utilityBrain(c) {
   };
   const awayFromHome = () => Math.hypot(c.agent.x - c.home0.x, c.agent.z - c.home0.z);
   c.home0 ??= { ...c.home };      // where its range is centred (roaming re-homes, territory doesn't)
+  // #434 The danger ladder (profile.ladder): what you do moves it unaware -> alert -> display -> attack; the stage picks
+  // the action. It replaces the #422 bluff and the #345 huff-and-run, and being detected no longer sends it running.
+  const ladder = c.profile.ladder ? (c.ladder = new DangerLadder(c.profile.ladder)) : null;
+  const ladderInputs = () => {
+    const pl = pc().player, d = c.playerDistance;
+    let closing = 0;
+    if (pl?.position && d < Infinity) {
+      const dx = c.agent.x - pl.position.x, dz = c.agent.z - pl.position.z, n = Math.hypot(dx, dz) || 1;
+      closing = ((pl.velocity?.x ?? 0) * dx + (pl.velocity?.z ?? 0) * dz) / n;
+    }
+    return { distance: d, hear: pc().hearLevel ?? 0, sees: !!pc().seen, observed: !!pc().observed, closing, crouching: !!pl?.crouching,
+      onEscape: !!pl?.position && !!c.slopeHere && onEscapeLine(c.agent, pl.position, c.slopeHere()) };
+  };
+  const LADDER_ACTION = [null, 'alert', 'display', 'attack'];
 
   // Each action: eligible(), score(), start(), tick() -> RUN | OK (done).
   const A = {
@@ -124,7 +139,7 @@ export function utilityBrain(c) {
       tick: () => { if (c.state !== 'observe') return OK; c.tickObserve(c.dt, c.p); return c.state === 'observe' ? RUN : OK; },
     },
     flee: {
-      eligible: () => pc().detected || (c.state === 'flee' && (c.playerDistance < c.profile.fleeSafeDistance || pc().detected)),
+      eligible: () => (!ladder && pc().detected) || (c.state === 'flee' && (c.playerDistance < c.profile.fleeSafeDistance || pc().detected)),   // #434 on the ladder it bolts only when the ladder sends it
       score: () => T.fear * (0.6 + 0.4 * pc().awareness) + (c.playerDistance < 10 ? 0.25 : 0) - T.aggression * 0.3 + (c.state === 'flee' ? 0.2 : 0),
       start: () => { c.flees++; c.enterFlee(c.p, 'detected you'); },
       tick: () => {
@@ -170,13 +185,70 @@ export function utilityBrain(c) {
     },
     // Display (#345, shared): you stepped inside its personal space. It stops, turns side-on to you (showing its size),
     // huffs and stamps for behavior.displayTime, then flees (along the slope for contour fleers). Never an attack.
-    display: {
-      eligible: () => inPersonalSpace(c) && c.state !== 'flee',
-      score: () => 3,
-      start: () => { c.releaseLure(); c.agent.stop(); c.setState('display', 'you came too close'); c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z }); },
+    // #434 Ladder stage 1: it freezes, lifts its head and flicks its ears, watching you.
+    alert: {
+      eligible: () => !!ladder && ladder.stage === 1,
+      score: () => 4,
+      start: () => { c.releaseLure(); c.agent.stop(); c.rear = 0; c.setState('alert', `alert: ${ladder.why.filter((w) => !/looking away|crouched|backing/.test(w)).join(', ') || 'something'}`); c.emit('ear-flick', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z }); c.flickT = 0; },
       tick: () => {
+        if (ladder.stage !== 1) return OK;
+        c.agent.stop(); c.faceToward(c.p.x, c.p.z, c.dt, 2);
+        c.rear = Math.max(0, (c.rear ?? 0) - c.dt * 2);
+        if ((c.flickT += c.dt) > 2.2) { c.flickT = 0; c.emit('ear-flick', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z }); }
+        return RUN;
+      },
+    },
+    // #434 Ladder stage 3: it charges along the slope at you and, if it reaches you, hits you; then it flees downslope.
+    attack: {
+      eligible: () => !!ladder && ladder.stage === 3,
+      score: () => 6,
+      start: () => {
+        c.releaseLure(); c.agent.stop(); c.rear = 0; c.chargeT = 0; c.selfMove = true; c.attacks = (c.attacks ?? 0) + 1;
+        c.setState('charge', 'attack: charging'); c.emit('gouger-charge', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z });
+      },
+      tick: () => {
+        const K = ladder.cfg.charge;
+        c.chargeT += c.dt;
+        const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z, d = Math.hypot(dx, dz) || 1;
+        const done = (hit) => {
+          c.selfMove = false; c.peelDown = true; c.flees++; ladder.reset(0);
+          const side = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
+          c.agent.heading = Math.atan2(-dx, -dz) + side * Math.PI * 0.6; c.agent.currentSpeed = 0;
+          if (hit) { const up = c.slopeHere?.(c.p.x, c.p.z) ?? { ux: 0, uz: 0, slope: 0 }; c.hits = (c.hits ?? 0) + 1;
+            c.emit('gouger-hit', { distance: d, x: c.agent.x, z: c.agent.z, fromX: dx / d, fromZ: dz / d, downX: -up.ux, downZ: -up.uz, slope: up.slope }); }
+          else c.emit('gouger-miss', { distance: d, x: c.agent.x, z: c.agent.z });
+          c.enterFlee(c.p, hit ? 'hit you: bolts downslope' : 'charge missed: bolts');
+          return OK;
+        };
+        if (d <= K.hitWithin) return done(true);
+        if (c.chargeT > K.maxTime) return done(false);
+        const step = Math.min(d, K.speed * c.dt), nx = c.agent.x + dx / d * step, nz = c.agent.z + dz / d * step;
+        c.agent.heading = Math.atan2(-dx, -dz); c.agent.currentSpeed = K.speed;
+        // committed: the last few metres it follows through whatever the nav grid says (you're standing there)
+        if (d < 3 || c.agent.grid.isWalkable(nx, nz)) { c.agent.x = nx; c.agent.z = nz; } else return done(false);
+        return RUN;
+      },
+    },
+    display: {
+      eligible: () => (ladder ? ladder.stage === 2 : inPersonalSpace(c)) && c.state !== 'flee',
+      score: () => 3,
+      start: () => {
+        c.releaseLure(); c.agent.stop(); c.setState('display', ladder ? 'warning display: side-on, rears and stamps' : 'you came too close'); c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z }); c.stampT = 0;
+        // #434 which way it turns side-on is picked once (re-picking each tick jittered it in place when it started square on to you)
+        const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z; c.displaySide = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
+      },
+      tick: () => {
+        if (ladder) {   // #434 side-on, reared up on its long downhill legs, huffing and stamping
+          if (ladder.stage !== 2) { c.rear = 0; return OK; }
+          const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z, side = c.displaySide ?? 1;
+          c.faceToward(c.agent.x - dz * side, c.agent.z + dx * side, c.dt, 6);
+          c.rear = Math.min(0.55, (c.rear ?? 0) + c.dt * 2);
+          if ((c.stampT += c.dt) > 0.9) { c.stampT = 0; c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z, stamp: true }); }
+          if (c.stateTime < ladder.cfg.displayTime) return RUN;
+          c.rear = 0; c.flees++; ladder.reset(0); c.enterFlee(c.p, 'warned you off: bolts along the slope'); return OK;
+        }
         // Side-on: face a point 90 degrees round from you (whichever way it's already nearer to).
-        const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z, side = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
+        const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z, side = c.displaySide ?? 1;
         c.faceToward(c.agent.x - dz * side, c.agent.z + dx * side, c.dt, 6);
         if (c.stateTime < (B().displayTime ?? 1.4)) return RUN;
         c.flees++; c.enterFlee(c.p, 'too close: huffed and bolted'); return OK;
@@ -265,9 +337,13 @@ export function utilityBrain(c) {
     get pathText() { return this.path.join(' › '); },
     get current() { return current; },
     /** #422 Drop whatever it was doing (the gym moving it somewhere new). */
-    reset() { current = null; since = 0; },
+    reset() { current = null; since = 0; c.selfMove = false; c.rear = 0; ladder?.reset(0); },
     tick() {
       since += c.dt;
+      if (ladder) {   // #434 not while it's running off (or charging: the meter holds)
+        if (c.state === 'flee' || c.leavingAtDawn) { if (ladder.stage) ladder.reset(0); else ladder.threat = Math.max(0, ladder.threat - c.dt * 0.2); }
+        else ladder.update(c.dt, ladderInputs());
+      }
       for (const k of Object.keys(scores)) delete scores[k];
       let best = null, bestS = -Infinity;
       for (const [id, a] of Object.entries(A)) {
@@ -280,11 +356,14 @@ export function utilityBrain(c) {
       const curS = current != null ? scores[current] : undefined;
       // Urgent safety interrupt: detected and close, and it's the fearful kind.
       const rushed = enabled.has('bluff') && current !== 'bluff' && rushedBy(c);   // #422 sprinting at it: rear and charge, even mid-flight
-      const crowded = !rushed && current !== 'bluff' && enabled.has('display') && inPersonalSpace(c) && current !== 'display' && current !== 'flee' && c.state !== 'flee';   // #345
-      const urgent = rushed || crowded || (current !== 'bluff' && pc().detected && c.playerDistance < UTILITY.urgentDistance && T.fear > T.aggression && enabled.has('flee') && current !== 'flee');
+      const crowded = !ladder && !rushed && current !== 'bluff' && enabled.has('display') && inPersonalSpace(c) && current !== 'display' && current !== 'flee' && c.state !== 'flee';   // #345
+      const want = ladder ? LADDER_ACTION[ladder.stage] : null;   // #434 the ladder's stage overrides anything
+      const laddered = !!want && current !== want && c.state !== 'flee';
+      const urgent = laddered || rushed || crowded || (!ladder && current !== 'bluff' && pc().detected && c.playerDistance < UTILITY.urgentDistance && T.fear > T.aggression && enabled.has('flee') && current !== 'flee');
       const voluntary = curS === undefined || since >= UTILITY.minCommit;
-      if (best && best !== current && (urgent || curS === undefined || (voluntary && bestS > curS + UTILITY.hysteresis))) {
-        if (urgent) best = rushed ? 'bluff' : crowded ? 'display' : 'flee';
+      if (laddered && enabled.has(want)) { current = want; since = 0; A[current].start(); }
+      else if (best && best !== current && (urgent || curS === undefined || (voluntary && bestS > curS + UTILITY.hysteresis))) {
+        if (urgent) best = laddered ? want : rushed ? 'bluff' : crowded ? 'display' : 'flee';
         current = best; since = 0;
         A[current].start();
       }
@@ -292,7 +371,7 @@ export function utilityBrain(c) {
         const r = A[current].tick();
         if (r === OK) { current = null; since = 0; }
       }
-      this.path = [c.profile.name, current ?? 'idle', ...(urgent ? ['urgent'] : [])];
+      this.path = [c.profile.name, current ?? 'idle', ...(urgent ? ['urgent'] : []), ...(ladder ? [`ladder ${ladder.name} ${ladder.threat.toFixed(2)}`] : [])];
       return this.path;
     },
   };

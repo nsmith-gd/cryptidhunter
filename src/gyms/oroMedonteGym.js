@@ -17,8 +17,10 @@
 //   short legs uphill, the cover trampled 3 m round it, a lantern post's pool at its feet, you 6 m downhill looking up.
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
+import { PERF_BUDGET, FLY, flyPlan, flySample, perfVerdict, verdictText } from '../render/perfBudget.js';   // #428
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
+import { nightAt } from '../maps/daylight.js';   // #432
 import { SLOPE, JUMP, PLAYER } from '../player.js';
 import { FATIGUE } from '../survival/fatigue.js';   // #377
 import { EXHAUST } from '../survival/exhaustion.js';   // #396
@@ -304,9 +306,9 @@ if (map.tower) {
     return true;
   };
   const trail = map.trails[0], at = trail.find((p) => Math.hypot(p.x - tw.x, p.z - tw.z) < 190 && sees(p.x, p.z)) ?? trail.reduce((a, p) => (Math.hypot(p.x - tw.x, p.z - tw.z) < Math.hypot(a.x - tw.x, a.z - tw.z) ? p : a));
-  SPOTS.tower = { name: 'Fire lookout (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
+  SPOTS.tower = { name: 'Fire tower (first seen from the trail)', x: at.x, z: at.z, look: [tw.x, tw.z], pitch: Math.atan2(cab.y - (H(at.x, at.z) + 1.65), Math.hypot(tw.x - at.x, tw.z - at.z)) * 0.6, exact: true };
   const gx = tw.x + gate.x, gz = tw.z + gate.z;
-  SPOTS.towerBase = { name: 'Fire lookout gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
+  SPOTS.towerBase = { name: 'Fire tower gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
 }
 // #424 The trail marks: `forkpost` walks up trail 0 to the fork's marker post; `blaze` stands on the trail facing the
 // first painted trunk past the lower campsite.
@@ -331,7 +333,7 @@ if (map.gaps?.cells?.length) {
 export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
-  tower: { id: 'tower', name: 'Fire lookout (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire lookout gate' },   // #423
+  tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
   trailhead: { id: 'carView', name: 'Trailhead (car)' }, trail: { id: 'trailWoods', name: 'Trail (woods)' }, ridgegap: { id: 'ridgeGap', name: 'Middle ridge gap' },
   meadow: { id: 'cameraPost', name: 'Meadow (from the camera post)' }, overlook: { id: 'overlook', name: 'Lake overlook' },
   shore: { id: 'shore', name: 'Lake shore' }, glade: { id: 'clearing_glade', name: 'Glade (trail)' }, sedge: { id: 'clearing_sedge', name: 'Sedge meadow (creek mouth)' },
@@ -341,15 +343,46 @@ const LOOK_TIME = { day: 15 * 60 + 30, dusk: 18 * 60 + 15 };   // dusk: the suns
 // #415 &t=HH:MM holds any time of day (18:00 golden hour, 19:00, 19:40 last light, 20:15 just after dark), on a look spot or anywhere.
 const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const LOOK_T = parseT(new URLSearchParams(location.search).get('t'));
+const PERF_ON = new URLSearchParams(location.search).has('perf');   // #428 the budget line and the flythrough
 /** Hold the trip clock at a time of day (minutes since midnight). */
 function holdClock(min) {
   const C = hunt.clockCfg; clock.scale = 0;
   hunt.elapsed = Math.max(0, (min - C.startMin) / (C.endMin - C.startMin) * C.seconds);
 }
+// #427 The lake bed just past the weed line, under the water, looking out over the drop-off into deeper water. The look
+// holds you there (eyes 0.9 m over the bed, breath topped up) until you move or press Space or C; then you swim as usual.
+{
+  const S = L.shore, lk = map.lake, d = Math.hypot(lk.x - S.x, lk.z - S.z), ux = (lk.x - S.x) / d, uz = (lk.z - S.z) / d;
+  let m = 4; while (m < 60 && (map.waterAt(S.x + ux * m, S.z + uz * m)?.depth ?? 0) < 2.6) m += 0.5;
+  const x = S.x + ux * (m + 2), z = S.z + uz * (m + 2);
+  SPOTS.lakebed = { name: 'Lake bed (past the weed line)', x, z, look: [x + ux * 12, z + uz * 12], pitch: -0.14, exact: true, under: 0.9 };
+  LOOK_SPOTS.lakebed = { id: 'lakebed', name: 'Lake bed (under the water)' };
+}
+let lakeHold = null;
+/** #427 Hold the camera under the water over the bed (on), or let go (off). */
+G.gymLakebedHold = (on, over = 0.9) => {
+  const a = G.lake?.aquatic; if (!a) return false;
+  if (lakeHold) { a.update = lakeHold.update; removeEventListener('keydown', lakeHold.key); lakeHold = null; }
+  if (!on) return true;
+  const update = a.update;
+  const key = (e) => { if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ControlLeft'].includes(e.code)) G.gymLakebedHold(false); };
+  lakeHold = { update, key };
+  a.update = function () {
+    const p = player.position, w = map.waterAt(p.x, p.z);
+    if (!w) return update.apply(this, arguments);
+    p.y = map.floorAt(p.x, p.z); player.velocity.set(0, 0, 0);
+    this.breath = 100; this.sink = Math.max(0, 0.3 - (H(p.x, p.z) + over - w.surface));
+    this.setEye(this.eye); this.set('under', 'look');
+  };
+  addEventListener('keydown', key);
+  return true;
+};
 function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'), t = LOOK_T } = {}) {
   const L0 = LOOK_SPOTS[spot]; if (!L0 || !SPOTS[L0.id]) return false;
   holdClock(t ?? (dusk ? LOOK_TIME.dusk : LOOK_TIME.day));
+  G.gymLakebedHold?.(false);
   teleport(L0.id); player.velocity.set(0, 0, 0);
+  if (SPOTS[L0.id].under) G.gymLakebedHold(true, SPOTS[L0.id].under);
   G.gymLook = spot;
   return true;
 }
@@ -716,10 +749,16 @@ addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); 
 // ---- readouts --------------------------------------------------------------------------------------------------
 const C = hunt.clockCfg;
 const fmtTime = () => { const m = C.startMin + Math.min(1, hunt.elapsed / C.seconds) * (C.endMin - C.startMin) + Math.max(0, hunt.elapsed - C.seconds) * (C.endMin - C.startMin) / C.seconds; const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+// #432 the clock's speed: trip minutes per real minute (1x in play: 12.5), and the light it has reached
+const clockRate = () => (C.endMin - C.startMin) / (C.seconds / 60) * (clock.scale || 0);
+const lightWord = () => { const n = nightAt(hunt.clockMinutes, C); return n == null ? '' : n <= 0 ? (hunt.clockMinutes < (C.sunsetMin ?? 0) ? 'golden' : 'sunset') : n < 1 ? `light failing ${(n * 100).toFixed(0)}%` : 'night'; };
+const realMinAt = (m) => ((m - C.startMin) / (C.endMin - C.startMin) * C.seconds / 60).toFixed(1);
 const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 export function gougerState(g) {
   if (!g) return '-';
   if (g.state === 'flee') return 'flee';
+  // #434 the danger ladder's stages (alert, display, attack) show only in the F4 AI debug
+  if (g.ladder && ['alert', 'display', 'charge'].includes(g.state)) return G.aiDebug?.visible ? `${g.state} (danger ${g.ladder.stage})` : 'reacting to you (F4 shows how)';
   if (g.state === 'display') return 'huff + stamp (personal space)';   // #345
   if (g.state === 'bluff') return g.bluffPhase === 'rear' ? 'BLUFF: rearing up' : 'BLUFF: charging';   // #422
   if (g.state === 'stalk') return g.perception?.observed ? 'watched-freeze' : 'stalk (shadowing)';
@@ -744,14 +783,14 @@ const approach = { closest: Infinity, hiddenAt: null, last: null };
 function gougerAhead(d = 15) {
   if (!gouger) return;
   const x = player.position.x - Math.sin(player.yaw) * d, z = player.position.z - Math.cos(player.yaw) * d, s = gouger.agent.grid.sample?.(x, z, 6) ?? { x, z };
-  gouger.brain?.reset?.(); G.gymGouger.at(s.x, s.z); gouger.lastBluff = -1e9; gouger.rear = 0;
+  gouger.brain?.reset?.(); G.gymGouger.at(s.x, s.z); gouger.lastBluff = -1e9; gouger.rear = 0; gouger.selfMove = false;
   Object.assign(approach, { closest: Infinity, hiddenAt: null, last: null });
 }
 G.gougerAhead = gougerAhead; G.approach = approach;
 setInterval(() => {
   if (!gouger || approach.last) return;
   const d = Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z);
-  if (['flee', 'display', 'bluff'].includes(gouger.state) || gouger.perception?.detected) {
+  if (['flee', 'display', 'bluff', 'charge'].includes(gouger.state) || (!gouger.ladder && gouger.perception?.detected)) {   // #434 on the ladder, detected isn't a bolt
     if (approach.closest < Infinity) approach.last = { closest: approach.closest, hidden: !!approach.hiddenAt, how: gouger.state };
     return;
   }
@@ -796,8 +835,8 @@ function readouts() {
       return pr ? (pr.climb ? `yes · ${pr.height.toFixed(1)} m` : `no · ${pr.height.toFixed(1)} m (${pr.why.toLowerCase()})`) : 'no'; })()],
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
-    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}×` : 'paused'}`],
-    ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'display' ? 'huffed' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · bluffs ${gouger?.bluffs ?? 0}`],
+    ['Time', `${fmtTime()} · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}`],
+    ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
   ];
   ro.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b${/exhausted|flee|dehydrated|ILL/.test(v) ? ' class="warn"' : ''}>${v}</b>`).join('');
@@ -830,15 +869,57 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
   const tick = (t) => {
     if (last) { ts.push([t, t - last]); while (ts.length && t - ts[0][0] > 2000) ts.shift(); }
     last = t; calls = info.render.calls; tris = info.render.triangles; info.reset();
+    G.frameStats = { calls, tris };   // #428 the last whole frame, for the &perf flythrough
     if (t - shown > 250 && ts.length) {
       shown = t;
       const ms = ts.map((x) => x[1]), avg = ms.reduce((a, b) => a + b, 0) / ms.length, worst = Math.max(...ms);
       const k = G.kitCull?.stats, crit = (G.map.wildlife?.critters ?? []).filter((c) => c.o.visible).length + (G.woods?.deer ?? []).filter((d) => d.on && d.o.visible).length;
       const signs = G.clues?.clues ?? [], drawn = signs.filter((c) => c.object.visible).length;
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
-        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}`;
+        + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
+        + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
+        + (G.hush?.on ? ' · woods quiet' : '')
+        + (PERF_ON ? `\nbudget: avg ≤ ${PERF_BUDGET.avgMs} ms · worst ≤ ${PERF_BUDGET.worstMs} ms · draws ≤ ${PERF_BUDGET.draws} · tris ≤ ${(PERF_BUDGET.tris / 1e6).toFixed(2)} M${G.kitCull?.tiers?.length ? ` · impostors ${G.kitCull.tiers.map((x) => x.mesh.count && x.mesh.name.replace('lod-', '')).filter(Boolean).length} tiers` : ''}`
+          + (perfRun ? `\nFLYTHROUGH ${perfRun.at.toFixed(1)} / ${perfRun.plan.seconds.toFixed(0)} s · ${perfRun.spot}` : '') + (G.perfRun ? `\n${verdictText(G.perfRun)}` : '') : '');
+      if (PERF_ON) box.style.color = G.perfRun ? (G.perfRun.ok ? '#a0f0a0' : '#ffa080') : avg > PERF_BUDGET.avgMs || worst > PERF_BUDGET.worstMs ? '#ffc080' : '#d8e4ff';
     }
+    if (perfRun) perfStep(t);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  // #428 &perf: a 30 s flythrough of the look spots, after the briefing is clicked away (or press P to run it again).
+  // Each frame's time, draws and triangles are kept; at the end the corner box shows the verdict against the budget,
+  // and window.__game.perfRun holds it (the capture tool reads it).
+  let perfRun = null;
+  const perfStart = () => {
+    const keep = { p: player.position.clone(), yaw: player.yaw, pitch: player.pitch, look: G.gymLook };
+    const spots = FLY.spots.filter((k) => LOOK_SPOTS[k] && SPOTS[LOOK_SPOTS[k].id]).map((k) => {
+      goLook(k); return { name: k, x: player.position.x, z: player.position.z, yaw: player.yaw, pitch: player.pitch };
+    });
+    if (!spots.length) return false;
+    holdClock(LOOK_T ?? LOOK_TIME.day);
+    G.perfRun = null;
+    perfRun = { plan: flyPlan(spots), t0: null, at: 0, spot: spots[0].name, frames: [], last: 0, keep };
+    return true;
+  };
+  const perfStep = (t) => {
+    const r = perfRun;
+    if (r.t0 == null) r.t0 = t + FLY.warm * 1000;   // a moment to settle before counting
+    r.at = Math.max(0, (t - r.t0) / 1000);
+    const s = flySample(r.plan, r.at);
+    G.gymLakebedHold?.(false);
+    player.position.set(s.x, map.floorAt ? map.floorAt(s.x, s.z) : H(s.x, s.z), s.z); player.velocity.set(0, 0, 0);
+    player.yaw = s.yaw; player.pitch = s.pitch; r.spot = s.spot;
+    if (t >= r.t0 && r.last) r.frames.push({ ms: t - r.last, draws: calls, tris, spot: s.spot });
+    r.last = t;
+    if (s.done) {
+      G.perfRun = perfVerdict(r.frames); perfRun = null;
+      console.log('PERF', JSON.stringify(G.perfRun));
+    }
+  };
+  G.perfFly = { start: perfStart, get running() { return !!perfRun; } };
+  if (PERF_ON) {
+    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
+    addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !perfRun && document.pointerLockElement) perfStart(); });
+  }
 }

@@ -1,0 +1,230 @@
+{
+ "spots": {
+  "grass": {
+   "x": -42,
+   "z": -182,
+   "a": 3.9269908169872414,
+   "lc": 0.4716204774986572
+  },
+  "open": {
+   "x": -56,
+   "z": -206,
+   "a": 0,
+   "lc": 0
+  },
+  "tallShare": 0.3279766252739226,
+  "meadow": {
+   "x": -20,
+   "z": -170
+  }
+ },
+ "photo": {
+  "subject": "Sidehill Gouger",
+  "distance": 6.5,
+  "Q": 100,
+  "base": 92,
+  "notes": [
+   "+ close: ~7 m",
+   "+ top pose: its warning display"
+  ],
+  "pose": true
+ },
+ "hit": {
+  "thrown": 4,
+  "health": 75,
+  "sprained": 1,
+  "limping": true,
+  "camera": {
+   "x": -53.6,
+   "z": -211.1
+  },
+  "hand": null,
+  "gouger": "flee"
+ },
+ "key2": "lost",
+ "pickedUp": {
+  "dropped": false,
+  "hand": "camera"
+ },
+ "walk": [
+  {
+   "d": 11.34,
+   "state": "investigate",
+   "stage": 0,
+   "threat": 0.17,
+   "why": "noise+stare+closing+near+escape line",
+   "rear": 0,
+   "health": 100
+  },
+  {
+   "d": 10.43,
+   "state": "alert",
+   "stage": 1,
+   "threat": 0.32,
+   "why": "noise+stare+closing+near+escape line",
+   "rear": 0,
+   "health": 100
+  },
+  {
+   "d": 6.52,
+   "state": "display",
+   "stage": 2,
+   "threat": 0.72,
+   "why": "near+escape line",
+   "rear": 0.53,
+   "health": 100
+  },
+  {
+   "d": 6.52,
+   "state": "display",
+   "stage": 2,
+   "threat": 0.83,
+   "why": "near+escape line",
+   "rear": 0.55,
+   "health": 100
+  },
+  {
+   "d": 4.65,
+   "state": "charge",
+   "stage": 3,
+   "threat": 1,
+   "why": "stare+near+too close+escape line",
+   "rear": 0,
+   "health": 100
+  },
+  {
+   "d": 2.4,
+   "state": "flee",
+   "stage": 0,
+   "threat": 0,
+   "why": "near+too close+escape line+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 5.16,
+   "state": "flee",
+   "stage": 0,
+   "threat": 0,
+   "why": "near+too close+escape line+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 5.18,
+   "state": "flee",
+   "stage": 0,
+   "threat": 0,
+   "why": "near+too close+escape line+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 2.61,
+   "state": "flee",
+   "stage": 0,
+   "threat": 0,
+   "why": "near+too close+escape line+looking away",
+   "rear": 0,
+   "health": 75
+  }
+ ],
+ "ladderLog": [
+  {
+   "from": 0,
+   "to": 1,
+   "threat": 0.26,
+   "why": [
+    "noise",
+    "stare",
+    "closing",
+    "near",
+    "escape line"
+   ]
+  },
+  {
+   "from": 1,
+   "to": 2,
+   "threat": 0.65,
+   "why": [
+    "stare",
+    "near",
+    "escape line"
+   ]
+  },
+  {
+   "from": 2,
+   "to": 3,
+   "threat": 1,
+   "why": [
+    "near",
+    "escape line"
+   ]
+  },
+  {
+   "from": 3,
+   "to": 0,
+   "threat": 0,
+   "why": [
+    "reset"
+   ]
+  }
+ ],
+ "album": "PHOTO ALBUM \u00b7 1/12 frames\n#1 \u2605 Sidehill Gouger\n56\nEV03 Creature photo \u00b7 Q 100\ngrade 4 \u00b7 Exceptional\n+ close: ~7 m\n+ top pose: its warning display\nEV04 Disturbance photo \u00b7 Q 63\nToo far away to read the detail",
+ "calm": [
+  {
+   "d": 11.61,
+   "state": "roam",
+   "stage": 0,
+   "threat": 0.09,
+   "why": "noise+closing+near+escape line+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 10.48,
+   "state": "alert",
+   "stage": 1,
+   "threat": 0.28,
+   "why": "noise+closing+near+escape line+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 9.78,
+   "state": "alert",
+   "stage": 1,
+   "threat": 0.48,
+   "why": "near+escape line+backing off+crouched+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 12.58,
+   "state": "alert",
+   "stage": 1,
+   "threat": 0.35,
+   "why": "near+escape line+backing off+crouched+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 15.41,
+   "state": "alert",
+   "stage": 1,
+   "threat": 0.16,
+   "why": "escape line+backing off+crouched+looking away",
+   "rear": 0,
+   "health": 75
+  },
+  {
+   "d": 15.61,
+   "state": "investigate",
+   "stage": 0,
+   "threat": 0.14,
+   "why": "escape line+backing off+crouched+looking away",
+   "rear": 0,
+   "health": 75
+  }
+ ]
+}

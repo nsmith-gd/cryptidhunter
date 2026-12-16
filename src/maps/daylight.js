@@ -92,9 +92,10 @@ export function lightAt(mins, C, after = 180) {
   if (mins < sun) return { progress: 0.7 + 0.3 * (mins - gold) / NIGHTFALL.golden, past: 0 };
   return { progress: 1, past: Math.min(after, (mins - sun) / Math.max(1, C.endMin - sun) * after) };
 }
-/** 0 while there's daylight, rising as the light fails (20 min before sunset) to 1 by 40 min after it. Pure. */
+/** 0 while there's daylight, rising as the light fails (20 min before sunset, or C.failsMin) to 1 by 40 min after it (or C.darkMin). Pure. */
 export function nightAt(mins, C) {
   if (C?.sunsetMin == null) return null;
-  const a = C.sunsetMin - NIGHTFALL.failsBefore, b = C.sunsetMin + NIGHTFALL.darkAfter;
+  // #432 a trip can set the minutes its light starts to fail and is gone (failsMin, darkMin) to match its grade
+  const a = C.failsMin ?? C.sunsetMin - NIGHTFALL.failsBefore, b = C.darkMin ?? C.sunsetMin + NIGHTFALL.darkAfter;
   return Math.max(0, Math.min(1, (mins - a) / (b - a)));
 }

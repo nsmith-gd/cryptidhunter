@@ -4,7 +4,7 @@ import { rng, pixelMaterial } from './pixelTex.js';
 import { prep, boxUV, jitterVerts } from './forestKit.js';
 import { limb } from './oroTreeKit.js';
 import {
-  meadowGrassCard, goldenrodCard, asterCard, susanCard, milkweedCard, laceCard, sedgeCard, brackenCard, pondweedCard, eelgrassCard,
+  meadowGrassCard, goldenrodCard, asterCard, susanCard, milkweedCard, laceCard, sedgeCard, brackenCard, pondweedCard, eelgrassCard, milfoilCard, tallPondweedCard,
   shrubLeafTexture, shrubStemTexture, sumacFruitTexture, lilyPadTexture, waterStemTexture, ostrichFernCard,
 } from './oroFloraTex.js';
 
@@ -28,7 +28,7 @@ import {
 // never hidden in the meadow. TALL lists the plants that get flattened (all but the shrubs).
 
 const TAU = Math.PI * 2;
-export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], pondweed: [18, 26], eelgrass: [18, 26], lily: [45, 65], lakeReed: [40, 60], dogwood: [70, 95], sumac: [80, 110] , raspberry: [40, 60], juniper: [40, 60], ostrich: [40, 60] };
+export const FADE = { grass: [38, 58], goldenrod: [40, 60], aster: [32, 48], susan: [30, 45], milkweed: [40, 60], lace: [32, 48], sedge: [30, 45], bracken: [40, 60], pondweed: [18, 26], eelgrass: [18, 26], milfoil: [20, 30], tallweed: [20, 30], lily: [45, 65], lakeReed: [40, 60], dogwood: [70, 95], sumac: [80, 110], raspberry: [60, 85], juniper: [60, 85], ostrich: [40, 60] };   // #425
 export const TALL = new Set(['grass', 'goldenrod', 'aster', 'susan', 'milkweed', 'lace', 'sedge', 'bracken', 'ostrich']);
 export const TRAMPLE = { r: 0.9, height: 0.12 };   // flattened to 12 cm: below a print's view line (prints are on the ground)
 
@@ -71,6 +71,7 @@ export class OroFlora {
       raspberryLeaf: solid(shrubLeafTexture('raspberry'), 'raspberry'), juniperLeaf: solid(shrubLeafTexture('juniper'), 'juniper'),
       raspberryStem: this.fade(pixelMaterial(shrubStemTexture('raspberry'), { flatShading: true }), 'raspberry', 0),
       pondweed: card(pondweedCard(), 0.14, 'pondweed'), eelgrass: card(eelgrassCard(), 0.18, 'eelgrass'),   // #386 under the lake: slow sway
+      milfoil: card(milfoilCard(), 0.07, 'milfoil'), tallweed: card(tallPondweedCard(), 0.08, 'tallweed'),   // #427 the tall stands past the weed line
       dogwoodLeaf: solid(shrubLeafTexture('dogwood'), 'dogwood'), sumacLeaf: solid(shrubLeafTexture('sumac'), 'sumac'),
       dogwoodStem: this.fade(pixelMaterial(shrubStemTexture('dogwood'), { flatShading: true }), 'dogwood', 0),
       sumacStem: this.fade(pixelMaterial(shrubStemTexture('sumac'), { flatShading: true }), 'sumac', 0),
@@ -130,6 +131,8 @@ export class OroFlora {
     this.define('bracken:2', { bracken: cards(4, 0.75, 0.7, r, { lean: 0.5, spread: 0.25 }) });   // #425 a light spray (48 verts) for the gap floors
     this.define('pondweed:0', { pondweed: cards(3, 0.5, 0.9, r, { lean: 0.2, spread: 0.3 }) });   // #386
     this.define('eelgrass:0', { eelgrass: cards(4, 0.45, 1.3, r, { lean: 0.35, spread: 0.35 }) });
+    this.define('milfoil:0', { milfoil: [...cards(3, 0.55, 2.4, r, { lean: 0.12, spread: 0.4 }), ...cards(2, 0.5, 1.7, r, { lean: 0.15, spread: 0.6 })] });   // #427
+    this.define('tallweed:0', { tallweed: cards(3, 0.6, 2.6, r, { lean: 0.1, spread: 0.45 }) });
     this.define('lily:0', this.lily(r));        // #389 placed at the lake's surface; the stems hang down into the bed
     this.define('lakeReed:0', this.lakeReed(r));
   }

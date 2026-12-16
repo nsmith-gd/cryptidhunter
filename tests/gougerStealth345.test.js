@@ -36,7 +36,7 @@ test('crouching shrinks how far the Gouger hears you to about a quarter of the w
   assert.ok(Math.abs(crouchR / walkR - 0.25) < 0.01, `crouch range ${crouchR.toFixed(1)} m is 25% of ${walkR.toFixed(1)} m`);
 });
 
-test('inside 5 m the Gouger turns side-on, huffs, then flees; it never attacks', () => {
+test('inside 5 m, even crouched and still, the Gouger goes alert, then turns side-on in its warning display (#434)', () => {
   const { player, m, run } = world();
   const events = [];
   m.onEvent = (t) => events.push(t);
@@ -45,11 +45,11 @@ test('inside 5 m the Gouger turns side-on, huffs, then flees; it never attacks',
   player.crouching = true;
   player.position.set(0, 0, -10 + 4);
   const states = [];
-  run(4, () => { player.position.set(g.agent.x, 0, g.agent.z + 4 > 30 ? 30 : player.position.z); states.push(g.state); });
+  run(8, () => { if (g.state !== 'flee') player.position.set(g.agent.x, 0, g.agent.z + 4); states.push(g.state); });   // it grazes on: you keep 4 m off it
   const seq = states.filter((s, i) => states[i - 1] !== s);
-  assert.equal(seq[seq.indexOf('display') + 1], 'flee', `display then flee: ${seq}`);
-  assert.equal(events.filter((e) => e === 'huff').length, 1, `one huff: ${events}`);
-  assert.ok(!states.includes('aggress'), 'never attacks');
+  assert.ok(seq.indexOf('alert') >= 0 && seq.indexOf('alert') < seq.indexOf('display'), `alert, then display: ${seq}`);
+  assert.ok(events.includes('huff') && events.includes('ear-flick'), `${events}`);
+  assert.ok(!states.includes('aggress'), 'never the predator pursuit');
 });
 
 test('the noise pip reads quiet / heard / startled', () => {

@@ -15,6 +15,9 @@ export const WATER = {
   lakeLevel: LAKE.level + 0.55,  // the lake's water line (the old flat disc sat here)
   wadeDepth: 0.9,                // deeper than this is deep water: out of bounds (the old ring of bounds)
   shelf: 0.11, shelfCurve: 0.004, maxDepth: 3.4,   // the bed drops 0.11 m per metre out, steepening, to 3.4 m
+  // #427 past the weed line the shelf breaks: a drop-off from dropAt to dropAt + dropLen m out (to dropTo m deep), then
+  // the deep bed keeps falling gently toward the middle
+  dropAt: 17, dropLen: 6, dropTo: 6.2, deepSlope: 0.03,
   beach: 0.08,                   // the shore stands this far above the water line
   creekDepth: 0.32,              // water depth in the creek bed
   creekBed: 1.4,                 // half-width of the creek's flat bed (m)
@@ -49,8 +52,12 @@ export function lakeSD(x, z) {
 }
 /** Ground height out in the lake (sd < 0), matching the shore's height (beach) at sd = 0. */
 export function lakeBed(sd) {
-  const o = -sd;
-  return WATER.lakeLevel + WATER.beach - Math.min(WATER.maxDepth + WATER.beach, WATER.shelf * o + WATER.shelfCurve * o * o);
+  const o = -sd, W = WATER;
+  const shelf = Math.min(W.maxDepth + W.beach, W.shelf * o + W.shelfCurve * o * o);
+  if (o <= W.dropAt) return W.lakeLevel + W.beach - shelf;
+  const k = Math.min(1, (o - W.dropAt) / W.dropLen), lip = Math.min(W.maxDepth + W.beach, W.shelf * W.dropAt + W.shelfCurve * W.dropAt * W.dropAt);
+  const drop = (W.dropTo + W.beach - lip) * k * k * (3 - 2 * k);   // #427 the drop-off: a steep smooth step down
+  return W.lakeLevel + W.beach - Math.max(shelf, lip + drop + W.deepSlope * Math.max(0, o - W.dropAt - W.dropLen));
 }
 
 // --- the creek ----------------------------------------------------------------------------------

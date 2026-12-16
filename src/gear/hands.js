@@ -32,6 +32,7 @@ export class Hands {
 
   /** Key 1 / 2: take the camera / flashlight out into its own hand (bumping gear held there), or put it away. */
   toggle(tool) {
+    if (this.lost?.has(tool)) return 'lost';   // #434 knocked out of your hand: it's on the ground until you pick it up (E)
     const hand = TOOL_HAND[tool];
     if (this[hand] === tool) { this.set(hand, null, `stow ${tool}`); return false; }
     this.set(hand, tool, `equip ${tool}`);
