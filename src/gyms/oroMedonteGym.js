@@ -360,6 +360,21 @@ if (map.trailMarks) {
   // the main trail's blazes are #431's (map.blazes.marks: { at, yaw }); the shore branch's are map.trailMarks.blazes
   const m431 = (map.blazes?.marks ?? []).filter((q) => !q.post).map((q) => ({ x: q.at.x, z: q.at.z, nx: Math.sin(q.yaw), nz: Math.cos(q.yaw) }));
   const b = m431.find((q) => Math.hypot(q.x - lc.x, q.z - lc.z) > 40 && q.z < lc.z) ?? m431[0] ?? map.trailMarks.blazes[0];
+  // #463 the lit campfire: the lower campsite from the trail's way in, and from 80 m back along the trail (toward the car)
+  // (the campsite from the trail side, 6 m off the fire, looking over it to the log seat and the tent; the far view from the
+  // trail point 60-100 m off (straight line) with the clearest sight of the flames between the trunks, nearest 80 m)
+  { const C = ORO_CAMPS.lower, F = C.fire, fy = H(F.x, F.z) + 0.6;
+    SPOTS.campFire = { name: 'Campsite (fire lit)', x: F.x - C.m.x * 6, z: F.z - C.m.z * 6, look: [(F.x * 2 + C.tent.x) / 3, (F.z * 2 + C.tent.z) / 3], pitch: -0.16 };
+    const blocked = (x, z) => { const ey = H(x, z) + 1.65, d = Math.hypot(F.x - x, F.z - z); let n = 0;
+      for (let t = 2; t < d - 3; t += 0.5) { const k = t / d, px = x + (F.x - x) * k, pz = z + (F.z - z) * k, py = ey + (fy - ey) * k;
+        if (H(px, pz) > py - 0.1 || map.colliders.some((b) => !b.step && py > b.min.y && py < b.max.y && px > b.min.x - 0.05 && px < b.max.x + 0.05 && pz > b.min.z - 0.05 && pz < b.max.z + 0.05)) n++; }
+      return n; };
+    let best = null;
+    for (const T of map.trails) for (const q of T) { const d = Math.hypot(q.x - F.x, q.z - F.z); if (d < 60 || d > 100) continue;
+      const sc = blocked(q.x, q.z) * 10 + Math.abs(d - 80) / 10; if (!best || sc < best.sc) best = { x: q.x, z: q.z, sc, d }; }
+    const a = best ?? back(F, 80);
+    SPOTS.campFire80 = { name: 'Campfire from the trail, 80 m', x: a.x, z: a.z, look: [F.x, F.z], pitch: Math.atan2(fy - (H(a.x, a.z) + 1.65), Math.hypot(F.x - a.x, F.z - a.z)), exact: true };
+    G.gym463 = { far: best }; }
   if (b) { const a = back({ x: b.x + b.nx * 4, z: b.z + b.nz * 4 }, 5); SPOTS.blaze = { name: 'Blaze on a trunk', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.02, exact: true }; }
 }
 // #425 `gap`: the widest canopy gap in the woods (outside the meadow and the clearings), from 4 m in off its edge,
@@ -417,6 +432,7 @@ G.gym435 = { go: squirrelOnTrunk };
 SPOTS.squirrel = { name: 'Squirrel on trunk', x: map.exit.x, z: map.exit.z, look: [map.exit.x + 1, map.exit.z], go: () => squirrelOnTrunk() };
 export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
+  campfire: { id: 'campFire', name: 'Campsite (fire lit)', fire: true }, campfire80: { id: 'campFire80', name: 'Campfire from the trail, 80 m', fire: true },   // #463
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
   treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' }, trailedge: { id: 'trailEdge', name: 'Trail edge, looking down (#437)' },
@@ -465,9 +481,19 @@ G.gymLakebedHold = (on, over = 0.9) => {
   addEventListener('keydown', key);
   return true;
 };
+// #463 light the lower campsite's fire and hold it lit (the gym only: how long a fire burns is the game's rule)
+function lightCampFire() {
+  const cs = G.campSite, F = ORO_CAMPS.lower.fire; if (!cs) return null;
+  const ring = cs.rings.reduce((b, r) => (Math.hypot(r.x - F.x, r.z - F.z) < Math.hypot(b.x - F.x, b.z - F.z) ? r : b), cs.rings[0]);
+  if (!ring) return null;
+  ring.lit = true; ring.left = 1e9; ring.fire.group.visible = true;
+  return ring;
+}
+G.gymLightFire = lightCampFire;
 function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'), t = LOOK_T } = {}) {
   const L0 = LOOK_SPOTS[spot]; if (!L0 || !SPOTS[L0.id]) return false;
-  holdClock(t ?? (dusk ? LOOK_TIME.dusk : LOOK_TIME.day));
+  if (L0.fire) lightCampFire();
+  holdClock(t ?? (L0.fire ? 20 * 60 + 15 : dusk ? LOOK_TIME.dusk : LOOK_TIME.day));   // #463 the fire spots open at night
   G.gymLakebedHold?.(false);
   teleport(L0.id); player.velocity.set(0, 0, 0);
   if (SPOTS[L0.id].under) G.gymLakebedHold(true, SPOTS[L0.id].under);
