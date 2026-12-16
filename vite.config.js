@@ -25,6 +25,7 @@ export default defineConfig({
         apartmentGym: fileURLToPath(new URL('./gyms/apartment.html', import.meta.url)),   // #304 spare room greybox
         tunnelCreatureGym: fileURLToPath(new URL('./gyms/tunnel-creature.html', import.meta.url)),   // #189
         oroMedonteGym: fileURLToPath(new URL('./gyms/oro-medonte.html', import.meta.url)),   // #340 the Level 2 hill loop, live tuning
+        oroWildlifeGym: fileURLToPath(new URL('./gyms/oro-wildlife.html', import.meta.url)),   // #439 the wildlife turntable
       },
     },
   },
