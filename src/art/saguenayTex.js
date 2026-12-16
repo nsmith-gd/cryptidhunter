@@ -19,8 +19,12 @@ export const BIRCH = ['#2a2030', '#3a2a1a', '#6a6478', '#a8a4a8', '#c8c4bc', '#e
 export const LITTER = ['#24151a', '#3a2a1a', '#5b2c20', '#7a3e24', '#98552b', '#b56f36', '#c89a48'];
 
 /** Speckled granite, 32 x 32 (tiles). v 0 boulder grey, 1 a darker shaded grey (banks), 2 flat slab (lighter, worn). */
-export function graniteTexture(v = 0) {
-  return pixelTexture(`sagGranite${v}`, 32, 32, (g, px, r, w, h) => {
+// #455 Oro-Medonte's granite: the same painting on a warm ramp (violet-brown shadows, warm grey lights), so at dusk the
+// rocks read as stone, not as blue-lavender blobs.
+export const ORO_GRANITE = ['#1e1a22', '#2f282e', '#463c3e', '#5e5450', '#786c64', '#8e8276', '#a89a8a'];
+export function graniteTexture(v = 0, { ramp = GRANITE, key = 'sagGranite' } = {}) {
+  const GRANITE = ramp;
+  return pixelTexture(`${key}${v}`, 32, 32, (g, px, r, w, h) => {
     const base = v === 1 ? 2 : v === 2 ? 4 : 3;
     // Broad blotches in 3 values (not all-over noise): low-frequency bands with a Bayer-ish edge.
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
