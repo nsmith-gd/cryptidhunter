@@ -138,6 +138,7 @@ export const VARY = {
   startMargin: 25,      // m round the loop past the car-side crossing before it may have set out
   anchorJitter: 40,     // m along the path either side of a den / meadow spawn zone's nearest point
   anchorReach: 45,      // m: a spawn zone counts as on its way only this close to the path
+  crossMore: 0.6,      // chance it also crossed each crossing further up the trail than the first sign
   signOff: 1.8,         // m: each sign lies a seeded distance either way along its line across the trail (on the tread)
   tread: 2,             // m from the trail's centre line a sign may sit
 };
@@ -145,40 +146,52 @@ export const VARY = {
 export function planSeededPathRoute(trail, gp, zones, rand, sample = (x, z) => ({ x, z }), cfg = LEADS) {
   const V = { ...VARY, ...(typeof cfg.vary === 'object' ? cfg.vary : {}) }, L = polylineLength(trail);
   const dir = rand() < 0.5 ? 1 : -1;
-  const cr = gp.crossings(trail);
-  while (cr.length > cfg.count) cr.splice(Math.floor(rand() * cr.length), 1);
+  const all = gp.crossings(trail);   // by distance up the trail from the car
   const kinds = [...cfg.kinds];
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
-  const leads = cr.map((c, i) => {
+  // The director's call (#459 follow-up): the first sign a hiker meets is ANY of the trail crossings, picked evenly. It
+  // crossed that one, and some of the crossings further up the trail; the ones nearer the car it never went near.
+  const fi = Math.floor(rand() * all.length), S = new Set([all[fi]]);
+  for (const c of all.slice(fi + 1)) if (rand() < V.crossMore) S.add(c);
+  // The crossing it crossed last (it beds a tail's walk past it): one of those, the one that keeps its walk off the others.
+  const uFrom = (ref) => (c) => (c === ref ? gp.length : gp.wrap(dir * (c.s - ref.s)) || gp.length);
+  const extra = (ref) => { const u = uFrom(ref), first = Math.min(...[...S].map(u)); return all.filter((c) => !S.has(c) && u(c) > first).length; };
+  const cands = [...S], best = Math.min(...cands.map(extra)), lastC = cands.filter((c) => extra(c) === best)[Math.floor(rand() * cands.filter((c) => extra(c) === best).length)];
+  const u = uFrom(lastC);
+  const firstU = Math.min(...[...S].map(u));
+  for (const c of all) if (!S.has(c) && u(c) > firstU) S.add(c);   // on its way anyway: it crossed there too
+  const crossed = all.filter((c) => S.has(c));
+  const leads = crossed.map((c, i) => {
     const shift = (rand() < 0.5 ? -1 : 1) * (V.shift[0] + rand() * (V.shift[1] - V.shift[0]));
     const ts = Math.max(2, Math.min(L - 2, c.trailS + shift)), t = pointAtArc(trail, ts), p = sample(t.x, t.z, 2) ?? t;
-    return { x: p.x, z: p.z, dx: t.dx, dz: t.dz, s: ts, loopS: c.s, cross: { x: c.x, z: c.z }, shift: Math.round(shift * 10) / 10, kind: kinds[i % kinds.length] };
+    return { x: p.x, z: p.z, dx: t.dx, dz: t.dz, s: ts, loopS: c.s, cross: { x: c.x, z: c.z }, shift: Math.round(shift * 10) / 10, kind: kinds[i % kinds.length], last: c === lastC || undefined, u: u(c) };
   });
-  // The car-side crossing (the first sign a hiker meets) is the last one it crossed: it beds a tail past it.
-  const near = leads.reduce((a, b) => (b.s < a.s ? b : a)); near.last = true;
-  const u = (s) => gp.wrap(dir * (s - near.loopS));           // metres round the loop from the car-side crossing, its way
-  const loopAt = (uu) => near.loopS + dir * uu;
-  const order = leads.filter((l) => l !== near).sort((a, b) => u(a.loopS) - u(b.loopS)).concat([near]);
-  const lo = V.startMargin, hi = Math.max(lo + 1, u(order[0].loopS) - cfg.startOff);
-  // Where it set out: near a spawn zone on that stretch, or anywhere along a seeded game path there.
-  const anchors = zones.map((z) => ({ z, n: gp.nearest(z.x, z.z) })).filter((a) => a.n.d < V.anchorReach && u(a.n.s) >= lo && u(a.n.s) <= hi);
+  const order = [...leads].sort((a, b) => a.u - b.u);   // the order it walked them (the last one last)
+  // Where it set out: past the crossing before its first (one it never crossed), short of its first.
+  const before = Math.max(0, ...all.filter((c) => !S.has(c)).map(u).filter((x) => x < firstU));
+  const lo = before + V.startMargin, hi = Math.max(lo + 1, firstU - cfg.startOff);
+  const loopAt = (uu) => lastC.s + dir * uu;
+  // near a spawn zone on that stretch (the den, the meadow), or anywhere along a seeded game path there
+  const uz = (s) => gp.wrap(dir * (s - lastC.s));
+  const anchors = zones.map((z) => ({ z, n: gp.nearest(z.x, z.z) })).filter((a) => a.n.d < V.anchorReach && uz(a.n.s) >= lo && uz(a.n.s) <= hi);
   const onPath = new Map();
   for (let uu = lo; uu <= hi; uu += 5) { const name = gp.pathAt(loopAt(uu)); if (!onPath.has(name)) onPath.set(name, []); onPath.get(name).push(uu); }
   let uStart, nearZone = null;
   if (anchors.length && rand() < 0.5) {
     const a = anchors[Math.floor(rand() * anchors.length)];
     nearZone = a.z.name ?? null;
-    uStart = Math.max(lo, Math.min(hi, u(a.n.s) + (rand() * 2 - 1) * V.anchorJitter));
+    uStart = Math.max(lo, Math.min(hi, uz(a.n.s) + (rand() * 2 - 1) * V.anchorJitter));
   } else {
-    const names = [...onPath.keys()], us = onPath.get(names[Math.floor(rand() * names.length)]);
+    const names = [...onPath.keys()], us = onPath.get(names[Math.floor(rand() * names.length)]) ?? [lo];
     uStart = Math.min(hi, us[Math.floor(rand() * us.length)] + rand() * 5);
   }
   const tail = cfg.tail[0] + rand() * (cfg.tail[1] - cfg.tail[0]);
-  const ld = (l) => (l === near ? gp.length : u(l.loopS)) - uStart;   // metres walked when it crosses
+  const ld = (l) => l.u - uStart;   // metres walked when it crosses
   const lastD = gp.length - uStart, endD = lastD + tail, bp = gp.at(loopAt(uStart + endD));
   const zone = { name: 'tail', x: bp.x, z: bp.z, r: 3, tail: Math.round(tail) };
   const step = 6, grazeAt = new Set(order.slice(0, -1).map((l, i) => Math.round((ld(l) + ld(order[i + 1])) / 2 / step)));
   grazeAt.add(Math.round((lastD + endD) / 2 / step));
+  if (order.length === 1) grazeAt.add(Math.round(Math.max(1, ld(order[0]) - 20) / step));   // one crossing: it grazed short of it
   const pt = (d) => { const p = gp.at(loopAt(uStart + d)); return sample(p.x, p.z, 2) ?? { x: p.x, z: p.z }; };
   const sp = gp.at(loopAt(uStart));
   const via = [{ ...pt(0), start: true }];
@@ -189,8 +202,8 @@ export function planSeededPathRoute(trail, gp, zones, rand, sample = (x, z) => (
     via.push(grazeAt.has(k) ? { ...pt(d), graze: cfg.graze } : pt(d));
   }
   while (li < order.length) { const l = order[li++]; via.push({ x: l.x, z: l.z, lead: leads.indexOf(l) }); }
-  // Step 3: each sign lies where its route crosses the tread: a seeded distance either way along the line it walked
-  // across the trail (from the waypoint before to the one after), kept on the tread. route: that line's direction.
+  // Each sign lies where its route crosses the tread: a seeded distance either way along the line it walked across the
+  // trail (from the waypoint before to the one after), kept on the tread. route: that line's direction.
   via.forEach((v, i) => {
     if (v.lead == null) return;
     const a = via[i - 1] ?? v, b = via[i + 1] ?? v, rx = b.x - a.x, rz = b.z - a.z, rl = Math.hypot(rx, rz) || 1;
@@ -202,7 +215,8 @@ export function planSeededPathRoute(trail, gp, zones, rand, sample = (x, z) => (
     l.route = { dx, dz }; l.off = Math.round(off * 10) / 10;
     v.x = l.x; v.z = l.z;
   });
-  return { leads, via, zone, metres: Math.round(endD), dir, start: { x: via[0].x, z: via[0].z, path: gp.pathAt(loopAt(uStart)), near: nearZone, loopS: Math.round(gp.wrap(loopAt(uStart))), onLoop: { x: sp.x, z: sp.z } } };
+  for (const l of leads) delete l.u;
+  return { leads, via, zone, metres: Math.round(endD), dir, first: leads[0], start: { x: via[0].x, z: via[0].z, path: gp.pathAt(loopAt(uStart)), near: nearZone, loopS: Math.round(gp.wrap(loopAt(uStart))), onLoop: { x: sp.x, z: sp.z } } };
 }
 
 /** Metres from (x, z) to a polyline. */
