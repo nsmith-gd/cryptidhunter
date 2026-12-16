@@ -1,0 +1,5 @@
+1-crouched-eat: KeyZ, crouched and still: fear 90 -> 72, dread (heartbeat) 70 -> 62.1; {"what":"eat","full":true,"fearBefore":90,"fearAfter":72}
+2-standing-drink: KeyQ, standing: fear 90 -> 85.5, dread (heartbeat) 70 -> 68.1; {"what":"drink","full":false,"fearBefore":90,"fearAfter":85.5}
+3-gouger-in-view: Z crouched with it 10 m off: {"what":"eat","blocked":"Sidehill Gouger is right there"}; fear 90 -> 90
+crouched calm 18.0 vs standing 4.5: PASS
+page errors: none
