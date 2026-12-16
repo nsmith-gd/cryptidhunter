@@ -25,6 +25,7 @@ export default defineConfig({
         apartmentGym: fileURLToPath(new URL('./gyms/apartment.html', import.meta.url)),   // #304 spare room greybox
         tunnelCreatureGym: fileURLToPath(new URL('./gyms/tunnel-creature.html', import.meta.url)),   // #189
         oroMedonteGym: fileURLToPath(new URL('./gyms/oro-medonte.html', import.meta.url)),   // #340 the Level 2 hill loop, live tuning
+        igopogoGym: fileURLToPath(new URL('./gyms/igopogo.html', import.meta.url)),   // #451 Igopogo surfacing, shore noise, photo
       },
     },
   },
