@@ -10,6 +10,9 @@ import { timeOfDayConfig } from './atmosphere.js';
 //   1.0 -> 1.0 + after  night falls
 /** #342 how far (radians) the sun moves before its shadow is re-aimed. */
 export const DAYLIGHT_SHADOW_STEP = 0.008;
+/** #457 ...but a slowly moving sun is followed in tiny steps instead (any movement, re-aimed at most every `every` updates:
+ *  15 sim steps = 0.25 s, one extra shadow pass in 15 frames at most), so the shadows creep with it rather than jumping half a degree every few seconds. */
+export const DAYLIGHT_SHADOW_CREEP = { every: 15, min: 2e-5 };
 
 export class DaylightCycle {
   /** grades: optional { dusk, night } configs for this map (#368 Oro-Medonte's own bible grades); the forest's otherwise. */
@@ -83,7 +86,10 @@ export class DaylightCycle {
     // re-rendered the whole forest's shadow map every frame, a full extra scene pass on the daylight map.
     // #438 ...and the light itself is aimed at that stepped direction (night.aimDir), so the 2 s shadow-box refresh
     // can't drag the shadows along with the live sun: they hold still, then step, instead of crawling.
-    if (!this.aimedDir || this.aimedDir.angleTo(n.moonDir) > DAYLIGHT_SHADOW_STEP) {
+    this.sinceAim = (this.sinceAim ?? 0) + 1;
+    const off = this.aimedDir ? this.aimedDir.angleTo(n.moonDir) : Infinity;
+    if (off > DAYLIGHT_SHADOW_STEP || (off > DAYLIGHT_SHADOW_CREEP.min && this.sinceAim >= DAYLIGHT_SHADOW_CREEP.every)) {   // #457 a jump at once; a creep 4x a second
+      this.sinceAim = 0; this.lastAimStep = off;
       (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir); (n.aimDir ??= new THREE.Vector3()).copy(n.moonDir); n.shadowAge = 99;
       this.reaims = (this.reaims ?? 0) + 1;
     }

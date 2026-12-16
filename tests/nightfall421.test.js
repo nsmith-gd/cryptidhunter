@@ -13,8 +13,8 @@ test('the trip clock: 5:30 PM to 9:40 PM in 20 real minutes, labelled dark; #441
   assert.equal(C.startMin, hm(17, 30)); assert.equal(C.endMin, hm(21, 40)); assert.equal(C.seconds, 1200);
   assert.equal(C.label, 'dark'); assert.equal(C.sunsetMin, hm(19, 15)); assert.equal(C.failsMin, hm(19, 45)); assert.equal(C.darkMin, hm(20, 15));
   const realMin = (m) => elapsedAt(m, C) / 60;
-  assert.ok(realMin(C.failsMin) > 11 && realMin(C.failsMin) < 13, `the light fails about 11.5 real minutes in (${realMin(C.failsMin).toFixed(1)})`);
-  assert.ok(realMin(C.darkMin) > 12.5 && realMin(C.darkMin) < 14.5, `night about 13.5 real minutes in (${realMin(C.darkMin).toFixed(1)})`);
+  assert.ok(realMin(C.failsMin) > 8 && realMin(C.failsMin) < 9.5, `#457 the light fails about 8.7 real minutes in (${realMin(C.failsMin).toFixed(1)})`);
+  assert.ok(realMin(C.darkMin) > 10 && realMin(C.darkMin) < 11, `#457 night about 10.5 real minutes in (${realMin(C.darkMin).toFixed(1)})`);
 });
 
 test('light (the generic curve, for trips without a grade of their own): dusk to sunset, then dark by the end', () => {

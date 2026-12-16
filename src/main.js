@@ -421,6 +421,17 @@ const fear = new Fear({
   ],
 });
 const bars = new Hud(player, flashlight, fear);
+// #457 the watch line (top left, always there while out): the time, and what the light does next on a trip with a sunset
+bars.watch = () => {
+  if (hunt.stage !== 'search' && hunt.stage !== 'extract') return '';
+  const C = hunt.clockCfg, m = hunt.clockMinutes;
+  const t = (x) => { const h = Math.floor(x / 60) % 24, mm = Math.floor(x % 60); return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  if (C.darkMin == null) return t(m);
+  if (m < (C.sunsetMin ?? C.failsMin)) return `${t(m)} · sunset ${t(C.sunsetMin ?? C.failsMin)}`;
+  if (m < (C.failsMin ?? C.darkMin)) return `${t(m)} · last light ${t(C.failsMin ?? C.darkMin)}`;
+  if (m < C.darkMin) return `${t(m)} · dark by ${t(C.darkMin)}`;
+  return `${t(m)} · night`;
+};
 // Survival (#68, GDD S01/S02): energy + food (Z eats) and body temperature + wetness. Heat:
 // the campfire, safe interiors (cabin, tent) and the van. Tutorial values: impairing, never lethal.
 let fieldKit = null;   // #87 field kit, built once the camera and evidence kit exist (below)

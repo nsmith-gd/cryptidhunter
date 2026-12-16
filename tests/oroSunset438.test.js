@@ -48,6 +48,6 @@ test('#438 the daylight cycle aims the light at the sun path, and re-aims the sh
   const r0 = d.reaims ?? 0;
   for (let m = 18 * 60; m <= 19 * 60 + 30; m += 0.25) go(m);   // 90 trip min in quarter-minute ticks
   const steps = (d.reaims ?? 0) - r0;
-  assert.ok(steps > 0 && steps < 30, `a handful of stepped re-aims, not one a frame (${steps})`);
+  assert.ok(steps > 0 && steps <= 361 / 15 + 2, `stepped re-aims, at most one in 15 updates (#457 a creep), not one a frame (${steps})`);
   assert.ok(night.aimDir.angleTo(night.moonDir) <= DAYLIGHT_SHADOW_STEP + 1e-9, 'the aim never lags more than a step');
 });
