@@ -71,6 +71,12 @@ test('a trunk between you: it runs into it and stands dazed for a few seconds, t
   assert.ok(t0 >= 0 && r.h.dazes === 1);
 });
 
+test('hugging the far side of the trunk (inside its reach) still counts: the trunk stops it, no hit through the wood', () => {
+  const r = rig({ trunks: [{ x: 0, z: -1.2, r: 0.6 }], at: { x: 0, z: -14 } });
+  toCharge(r); r.step(10);
+  assert.equal(r.h.hits, 0); assert.ok(r.h.dazes === 1, r.types().join(','));
+});
+
 test('crouched, still and hidden for a few seconds it loses you, then picks your trail back up', () => {
   let hidden = false;
   const r = rig({ env: { hidden: () => hidden } });

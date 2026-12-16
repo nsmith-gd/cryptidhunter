@@ -51,8 +51,9 @@ export class GougerHunt {
   }
 
   /** Into its territory (or photographed it): the threat display, then hostile for the rest of the trip. */
-  enter(why = 'too close') {
+  enter(why = 'too close', { firstCharge = null } = {}) {
     if (this.phase) return false;
+    this.firstCharge = firstCharge;   // s to the first charge (the gym's quick one), else firstCharge's range
     const c = this.c;
     c.releaseLure?.(); c.agent.stop(); c.rear = 0; c.selfMove = false;
     const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z;
@@ -91,7 +92,7 @@ export class GougerHunt {
       case 'display': {   // side-on, head down and tusks forward, pawing and snorting
         c.agent.stop(); c.faceToward(c.agent.x - dz * this.side, c.agent.z + dx * this.side, dt, 6);
         if ((this.snort += dt) > 0.6) { this.snort = 0; c.emit('huff', { distance: d, x: c.agent.x, z: c.agent.z, stamp: true }); }
-        if (this.t >= C.displayTime) { this.next = this.rand(C.firstCharge); this.toShadow('display over: hostile'); }
+        if (this.t >= C.displayTime) { this.next = this.firstCharge ?? this.rand(C.firstCharge); this.toShadow('display over: hostile'); }
         break;
       }
       case 'shadow': {
@@ -120,8 +121,9 @@ export class GougerHunt {
       case 'charge': {
         const K = C.charge, step = K.speed * dt, nx = c.agent.x + this.dir.x * step, nz = c.agent.z + this.dir.z * step;
         c.agent.heading = Math.atan2(-this.dir.x, -this.dir.z); c.agent.currentSpeed = K.speed;
-        if (d <= K.hitWithin) { this.endCharge('hit', d, dx, dz); break; }
+        // a trunk or a rock in its way stops it first, even with you just the other side of it
         if (!c.agent.grid.isWalkable(nx, nz)) { this.endCharge(this.run > 1.5 ? 'trunk' : 'blocked', d, dx, dz); break; }
+        if (d <= K.hitWithin) { this.endCharge('hit', d, dx, dz); break; }
         c.agent.x = nx; c.agent.z = nz; this.run += step;
         const past = (c.agent.x - this.at.x) * this.dir.x + (c.agent.z - this.at.z) * this.dir.z;   // along its line, past where you stood
         if (past > K.overrun || this.run > K.maxDist) this.endCharge('missed', d, dx, dz);
