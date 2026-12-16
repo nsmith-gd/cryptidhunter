@@ -209,6 +209,7 @@ export function deerModel() {
     const low = mesh([T([0, 0, 0], [0, -L.lower + 0.04, 0], 0.03, 0.022, coat, 5), K(0.03, 0.05, 4, dark, 0, -L.lower + 0.025, 0.01, 0)], 'deer-shank', tx);
     const lp = pivot(0, -L.upper, 0, low); lp.rotation.x = L.rest[1];
     const hp = pivot(s * L.hip[0], L.hip[1], L.hip[2], up); hp.add(lp); hp.rotation.x = L.rest[0];
+    up.castShadow = false; low.castShadow = false;   // (thin legs: their shadows aren't worth 8 more shadow draws a deer, #428 budget)
     hp.userData.lower = lp; hp.userData.end = end; g.add(hp); legs.push(hp);
   }
   g.userData.legs = legs;

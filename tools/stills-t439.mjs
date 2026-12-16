@@ -18,7 +18,7 @@ await page.addInitScript(() => { let l = null; Object.defineProperty(Document.pr
 await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html?nodebugai&look=meadow&t=17:30`);
 await page.waitForFunction(() => window.__game?.gym361); await page.waitForTimeout(1500); await page.click('#overlay'); await page.waitForTimeout(3000);
 await page.evaluate(() => { for (const id of ['oro-gym', 'og-fps']) { const p = document.getElementById(id); if (p) p.style.display = 'none'; } for (const el of document.querySelectorAll('#hud, .hud, [id^="hud"]')) el.style.visibility = 'hidden'; });
-const SHOTS = [['deer', 7.5, 0.6], ['heron', 9, 0.9], ['squirrel', 2.6, 0.3]];
+const SHOTS = [['deer', 5, 0.6], ['heron', 5.5, 0.9], ['squirrel', 1.6, 0.3]];
 for (const [kind, dist, side] of SHOTS) {
   const ok = await page.evaluate(([kind, dist, side]) => {
     const G = window.__game, H = G.map.heightAt, p = G.player;
@@ -26,10 +26,12 @@ for (const [kind, dist, side] of SHOTS) {
     if (kind === 'deer') { c = G.woods.deer[0]; c.on = true; c.state = 'graze'; c.t = 1; c.update = (dt) => { c.t = (c.t + dt) % 3; c.sync(dt); }; o = c.o; }
     else { c = G.map.wildlife.critters.find((x) => x.kind === kind); if (!c) return false; c.update = () => {}; o = c.o; }
     o.visible = true;
-    const yaw = c.yaw ?? 0, a = yaw + Math.PI / 2 * (1 + side * 0.4);   // off its flank, a little ahead
+    // off its flank, a little ahead; for the heron, whichever side has the highest ground (the shore, not the lake)
+    const yaw = c.yaw ?? 0; let a = yaw + Math.PI / 2 * (1 + side * 0.4);
+    if (kind === 'heron') { let best = -Infinity; for (let i = 0; i < 16; i++) { const b = i / 16 * Math.PI * 2, h = H(c.pos.x + Math.sin(b) * dist, c.pos.z + Math.cos(b) * dist); if (h > best) { best = h; a = b; } } }
     const x = c.pos.x + Math.sin(a) * dist, z = c.pos.z + Math.cos(a) * dist;
     p.position.set(x, H(x, z), z); p.velocity.set(0, 0, 0);
-    p.yaw = Math.atan2(-(c.pos.x - x), -(c.pos.z - z)); p.pitch = kind === 'squirrel' ? -0.35 : -0.08;
+    p.yaw = Math.atan2(-(c.pos.x - x), -(c.pos.z - z)); p.pitch = kind === 'squirrel' ? -0.5 : kind === 'heron' ? -0.12 : -0.1;
     return true;
   }, [kind, dist, side]);
   if (!ok) { console.log('no', kind); continue; }

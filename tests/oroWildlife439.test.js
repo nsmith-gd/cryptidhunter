@@ -59,3 +59,8 @@ test('#439 within the #428 budget: a few hundred triangles and at most a dozen m
   for (const [k, f] of Object.entries(WILD_MODELS)) { const { m, t } = count(f()); assert.ok(t <= 600 && m <= 4, `${k}: ${m} meshes, ${t} tris`); }
   const { m, t } = count(deerModel()); assert.ok(t <= 800 && m <= 12, `deer: ${m} meshes, ${t} tris`);
 });
+
+test('#439 the deer casts its shadow from the body, neck, head and tail only (4 shadow draws, was 10)', () => {
+  let n = 0; deerModel().traverse((x) => { if (x.isMesh && x.castShadow) n++; });
+  assert.equal(n, 4);
+});
