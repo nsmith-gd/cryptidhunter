@@ -400,6 +400,9 @@ export function buildSimcoeMap(scene) {
     shallowDepth: SIMCOE.shallowDepth,
     noBigfoot: true,
     level: 3,
+    mapName: 'Lake Simcoe',   // #447 the prep panel's trip name
+    tripCents: 15000,   // #447 L03 operating cost $150 (the debrief's 'Expenses (trip)')
+    vehicle: 'car',     // #447 the car at the roadside pull-off: the road exit ends the trip
     playerStart: { x: PARKING.x - 3, z: PARKING.z - 4, yaw: 0.6 },
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,
