@@ -120,7 +120,8 @@ export class Loadout {
     this.dig = null;               // { id, t } while rummaging in the pack
     this.caches = [];              // stacks left on the ground: { id, n, mesh }
     // #355 cameraSlot (Level 2): two hands instead of a camera slot.
-    this.hands = cameraSlot ? new Hands({ onChange: (what) => { this.syncHands(); this.render(); this.onHands?.(this.hands, what); } }) : null;
+    // #456 the trip starts with both hands empty: you take the camera and flashlight out from the hotbar (1, 2)
+    this.hands = cameraSlot ? new Hands({ right: null, left: null, onChange: (what) => { this.syncHands(); this.render(); this.onHands?.(this.hands, what); } }) : null;
     this.buildHud();
     this.setSlots(slots, pack);
 
