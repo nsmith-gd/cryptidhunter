@@ -305,6 +305,7 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
   let minutes = null, rustles = [], nextRustle = ctx.currentTime + gap(DAY_SOUND.rustleGap) * 0.5, nextGust = ctx.currentTime + gap(DAY_SOUND.gustGap) * 0.4;   // #414 the first gust inside half a minute
   const cricketShare = () => (!daylight ? 1 : minutes == null ? 0 : Math.max(0, Math.min(1, (minutes - DAY_SOUND.cricketsFrom) / (DAY_SOUND.cricketsFull - DAY_SOUND.cricketsFrom))));
   let k = 0, fb = dreadFeedback(0), next = ctx.currentTime + 0.2, nextBreath = ctx.currentTime + 0.3;
+  let body = dreadFeedback(0);   // #456 what drives the heartbeat and breathing (dread, unless the game passes its own level)
   const breath = (t, len) => {   // in (rising hiss), a pause, out (longer, softer)
     const g = breathEnv.gain;
     g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(0.9, t + len * 0.35); g.linearRampToValueAtTime(0.05, t + len * 0.45);
@@ -319,12 +320,12 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
   const schedule = (until) => {
     while (next < until) {
       const bpm = 58 + 70 * k;
-      if (fb.heart > 0) { thump(next, 0.9); thump(next + 0.24, 0.6); }
+      if (body.heart > 0) { thump(next, 0.9); thump(next + 0.24, 0.6); }
       next += 60 / bpm;
     }
     while (nextBreath < until) {
-      const len = 4.2 - 2.4 * fb.breath;               // calm ~4 s a breath; badly shaken ~1.8 s
-      if (fb.breath > 0) breath(nextBreath, len);
+      const len = 4.2 - 2.4 * body.breath;             // calm ~4 s a breath; badly shaken ~1.8 s
+      if (body.breath > 0) breath(nextBreath, len);
       nextBreath += len;
     }
     if (!daylight) return;
@@ -347,13 +348,17 @@ export function buildDreadAudio(ctx, dest = ctx.destination, { daylight = false,
     if (!creekSrc && bank?.get('creek-loop')) { creekSrc = playClip(ctx, placed(creekVol, { pan: 0, top: 9000 }), bank.get('creek-loop'), ctx.currentTime, { loop: true, fadeIn: 0.5 }); }
   };
   return {
-    set(level, at = ctx.currentTime) {
+    /** level 0..1 dread (the chorus thins, the wind rises). #456 bodyLevel (0..100, optional): what your heartbeat and
+     *  breathing follow instead of dread; they come up above DREAD_FEEDBACK_AT and fade out (about 1 s) below it. */
+    set(level, at = ctx.currentTime, bodyLevel = null) {
       k = Math.max(0, Math.min(1, level));
       fb = dreadFeedback(k * 100);
+      body = bodyLevel == null ? fb : dreadFeedback(Math.max(0, Math.min(100, bodyLevel)));
+      this.body = body;
       crVol.gain.setTargetAtTime(this.crickets = 0.5 * cricketShare() * Math.max(0, 1 - k * 1.6), at, 1.2);    // the chorus is gone by ~60% dread
       windVol.gain.setTargetAtTime((daylight ? DAY_SOUND.windBed : 0.25) + 0.15 * k, at, 1.5);
-      heartVol.gain.setTargetAtTime(fb.heart * 0.9, at, 1.0);
-      breathVol.gain.setTargetAtTime(fb.breath * 0.55, at, 0.8);
+      heartVol.gain.setTargetAtTime(body.heart * 0.9, at, 1.0);
+      breathVol.gain.setTargetAtTime(body.breath * 0.55, at, 0.8);
     },
     tick(ahead = 0.5) { schedule(ctx.currentTime + ahead); },
     /** #432 #443 How hushed the woods are, 0..1 (true/false for all or nothing): the crickets and birds drop to 1 - h.

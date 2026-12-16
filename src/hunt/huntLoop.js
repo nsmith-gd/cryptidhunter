@@ -158,7 +158,7 @@ export class HuntLoop {
   }
 
   update(dt) {
-    this.beacon.visible = Math.floor(performance.now() / 600) % 2 === 0;   // hazard lights blinking
+    this.beacon.visible = false;   // #456 hazards off: a parked car sits dark, nothing flashing (was a 0.6 s blink)
     const p = this.player.position;
     this.inZone = !!this.seated || Math.hypot(p.x - HUNT.exit.x, p.z - HUNT.exit.z) < HUNT.extractRadius;
     if (this.review && !this.inZone) this.closeReview();   // walked away from the van: keep investigating
