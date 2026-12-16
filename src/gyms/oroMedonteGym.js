@@ -17,6 +17,7 @@
 //   short legs uphill, the cover trampled 3 m round it, a lantern post's pool at its feet, you 6 m downhill looking up.
 // #343 The sign trail: 'Show true route' (its real walk and the 3 lead rings), 'Reroll lead signs', 'Go to next lead',
 //   sign-density sliders and a 'signs found / dropped' readout.
+import { PERF_BUDGET, FLY, flyPlan, flySample, perfVerdict, verdictText } from '../render/perfBudget.js';   // #428
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
 import { nightAt } from '../maps/daylight.js';   // #432
@@ -334,6 +335,7 @@ const LOOK_TIME = { day: 15 * 60 + 30, dusk: 18 * 60 + 15 };   // dusk: the suns
 // #415 &t=HH:MM holds any time of day (18:00 golden hour, 19:00, 19:40 last light, 20:15 just after dark), on a look spot or anywhere.
 const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const LOOK_T = parseT(new URLSearchParams(location.search).get('t'));
+const PERF_ON = new URLSearchParams(location.search).has('perf');   // #428 the budget line and the flythrough
 /** Hold the trip clock at a time of day (minutes since midnight). */
 function holdClock(min) {
   const C = hunt.clockCfg; clock.scale = 0;
@@ -828,6 +830,7 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
   const tick = (t) => {
     if (last) { ts.push([t, t - last]); while (ts.length && t - ts[0][0] > 2000) ts.shift(); }
     last = t; calls = info.render.calls; tris = info.render.triangles; info.reset();
+    G.frameStats = { calls, tris };   // #428 the last whole frame, for the &perf flythrough
     if (t - shown > 250 && ts.length) {
       shown = t;
       const ms = ts.map((x) => x[1]), avg = ms.reduce((a, b) => a + b, 0) / ms.length, worst = Math.max(...ms);
@@ -836,9 +839,48 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
         + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
         + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
-        + (G.hush?.on ? ' · woods quiet' : '');
+        + (G.hush?.on ? ' · woods quiet' : '')
+        + (PERF_ON ? `\nbudget: avg ≤ ${PERF_BUDGET.avgMs} ms · worst ≤ ${PERF_BUDGET.worstMs} ms · draws ≤ ${PERF_BUDGET.draws} · tris ≤ ${(PERF_BUDGET.tris / 1e6).toFixed(2)} M${G.kitCull?.tiers?.length ? ` · impostors ${G.kitCull.tiers.map((x) => x.mesh.count && x.mesh.name.replace('lod-', '')).filter(Boolean).length} tiers` : ''}`
+          + (perfRun ? `\nFLYTHROUGH ${perfRun.at.toFixed(1)} / ${perfRun.plan.seconds.toFixed(0)} s · ${perfRun.spot}` : '') + (G.perfRun ? `\n${verdictText(G.perfRun)}` : '') : '');
+      if (PERF_ON) box.style.color = G.perfRun ? (G.perfRun.ok ? '#a0f0a0' : '#ffa080') : avg > PERF_BUDGET.avgMs || worst > PERF_BUDGET.worstMs ? '#ffc080' : '#d8e4ff';
     }
+    if (perfRun) perfStep(t);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  // #428 &perf: a 30 s flythrough of the look spots, after the briefing is clicked away (or press P to run it again).
+  // Each frame's time, draws and triangles are kept; at the end the corner box shows the verdict against the budget,
+  // and window.__game.perfRun holds it (the capture tool reads it).
+  let perfRun = null;
+  const perfStart = () => {
+    const keep = { p: player.position.clone(), yaw: player.yaw, pitch: player.pitch, look: G.gymLook };
+    const spots = FLY.spots.filter((k) => LOOK_SPOTS[k] && SPOTS[LOOK_SPOTS[k].id]).map((k) => {
+      goLook(k); return { name: k, x: player.position.x, z: player.position.z, yaw: player.yaw, pitch: player.pitch };
+    });
+    if (!spots.length) return false;
+    holdClock(LOOK_T ?? LOOK_TIME.day);
+    G.perfRun = null;
+    perfRun = { plan: flyPlan(spots), t0: null, at: 0, spot: spots[0].name, frames: [], last: 0, keep };
+    return true;
+  };
+  const perfStep = (t) => {
+    const r = perfRun;
+    if (r.t0 == null) r.t0 = t + FLY.warm * 1000;   // a moment to settle before counting
+    r.at = Math.max(0, (t - r.t0) / 1000);
+    const s = flySample(r.plan, r.at);
+    G.gymLakebedHold?.(false);
+    player.position.set(s.x, map.floorAt ? map.floorAt(s.x, s.z) : H(s.x, s.z), s.z); player.velocity.set(0, 0, 0);
+    player.yaw = s.yaw; player.pitch = s.pitch; r.spot = s.spot;
+    if (t >= r.t0 && r.last) r.frames.push({ ms: t - r.last, draws: calls, tris, spot: s.spot });
+    r.last = t;
+    if (s.done) {
+      G.perfRun = perfVerdict(r.frames); perfRun = null;
+      console.log('PERF', JSON.stringify(G.perfRun));
+    }
+  };
+  G.perfFly = { start: perfStart, get running() { return !!perfRun; } };
+  if (PERF_ON) {
+    document.getElementById('overlay')?.addEventListener('click', () => setTimeout(perfStart, 1500), { once: true });
+    addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !perfRun && document.pointerLockElement) perfStart(); });
+  }
 }
