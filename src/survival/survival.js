@@ -217,7 +217,7 @@ export class Survival {
     const box = this.el.querySelector('.warn');
     if (box.innerHTML !== html) box.innerHTML = html;
     // A new warning also flashes once in the middle of the screen.
-    for (const x of w) if (x.level >= 1 && !this.shown.has(x.id)) { this.shown.add(x.id); this.toast(x.text); }
+    for (const x of w) if (x.level >= 1 && !this.shown.has(x.id)) { this.shown.add(x.id); if (this.warnToasts !== false) this.toast(x.text); }   // #458 off with the hotbar
     for (const id of [...this.shown]) if (!w.some((x) => x.id === id)) this.shown.delete(id);
   }
 

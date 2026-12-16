@@ -10,9 +10,11 @@ import { timeOfDayConfig } from './atmosphere.js';
 //   1.0 -> 1.0 + after  night falls
 /** #342 how far (radians) the sun moves before its shadow is re-aimed. */
 export const DAYLIGHT_SHADOW_STEP = 0.008;
-/** #453 on a keyed evening (Oro-Medonte's sun path) a tiny step (0.1 degree): with the sun under 1 degree a real minute,
- *  the shadows re-aim every few seconds by an amount below a render pixel at the shadow's base, and a bigger move (a
- *  scrub, the sun-to-moon handover) is walked over in such steps, one a frame, so they never pop. */
+/** #457 ...but a slowly moving sun is followed in tiny steps instead (any movement, re-aimed at most every `every` updates:
+ *  15 sim steps = 0.25 s, one extra shadow pass in 15 frames at most), so the shadows creep with it rather than jumping half a degree every few seconds. */
+export const DAYLIGHT_SHADOW_CREEP = { every: 15, min: 2e-5 };
+/** #453 on a keyed evening (Oro-Medonte's sun path) a big move of the sun (a scrub, the sun-to-moon handover) is walked
+ *  over in steps this size (0.1 degree), one a frame, so the shadows never pop. */
 export const SUN_SHADOW_STEP = 0.0017;
 /** #453 the light's low-pass: every key, sky, fog and ambient value follows the clock through this time constant (real
  *  seconds), so a kink in the grade's keys or a clock step never shows as a jump. A jump bigger than SNAP_U on the grade
@@ -106,12 +108,17 @@ export class DaylightCycle {
     // re-rendered the whole forest's shadow map every frame, a full extra scene pass on the daylight map.
     // #438 ...and the light itself is aimed at that stepped direction (night.aimDir), so the 2 s shadow-box refresh
     // can't drag the shadows along with the live sun: they hold still, then step, instead of crawling.
-    // #453 ...in tiny steps: a move bigger than a step (a scrub, the handover) is walked over one step a frame (a blend),
-    // unless the light was just snapped (a teleport or look spot), when it is aimed at once.
-    const step = this.keys ? SUN_SHADOW_STEP : DAYLIGHT_SHADOW_STEP, off = this.aimedDir ? this.aimedDir.angleTo(n.moonDir) : Infinity;
-    if (off > step) {
-      if (!this.aimedDir || this.snapped || !this.keys) (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir);
-      else this.aimedDir.lerp(n.moonDir, Math.min(1, 2 * step / off)).normalize();
+    // #457 a creep: any small move is followed at most every CREEP.every updates. #453 a big move on a keyed evening (a
+    // scrub, the sun-to-moon handover) is walked over in SUN_SHADOW_STEP-sized steps, one a frame, so the shadows never
+    // pop; a snapped light (a teleport or look spot) is aimed at once.
+    this.sinceAim = (this.sinceAim ?? 0) + 1;
+    const off = this.aimedDir ? this.aimedDir.angleTo(n.moonDir) : Infinity, big = off > DAYLIGHT_SHADOW_STEP;
+    if (big && this.keys && this.aimedDir && !this.snapped) this.blending = true;
+    if (this.blending && (off <= 2 * SUN_SHADOW_STEP || this.snapped)) this.blending = false;
+    if (this.blending || big || (off > DAYLIGHT_SHADOW_CREEP.min && this.sinceAim >= DAYLIGHT_SHADOW_CREEP.every)) {
+      this.sinceAim = 0; this.lastAimStep = off;
+      if (this.blending) this.aimedDir.lerp(n.moonDir, Math.min(1, 2 * SUN_SHADOW_STEP / off)).normalize();
+      else (this.aimedDir ??= new THREE.Vector3()).copy(n.moonDir);
       (n.aimDir ??= new THREE.Vector3()).copy(this.aimedDir); n.shadowAge = 99;
       this.reaims = (this.reaims ?? 0) + 1;
     }

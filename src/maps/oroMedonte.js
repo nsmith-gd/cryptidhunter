@@ -60,13 +60,15 @@ export const ORO = {
   // #441 the clock's pace on #438's light: dusk lingers (the first 5 real minutes cover only 5:30-5:31:30, the sun and its
   // shadows still), then the clock runs so the light falls at an even rate in real time: it gives the quick sunset drop
   // (7:15-8:00) more real minutes and the slow golden stretch fewer, weighted by how fast the light and the sun change at
-  // each minute plus an even share (the knots are baked from #438's curve; dayClock441 checks them). Last light 7:45 about
-  // 11.5 real minutes in, night at 8:15 PM at 13.5, the walk back in the dark. The gameplay times follow the light (#438
+  // each minute plus an even share (the knots are baked from #438's curve; dayClock441 checks them). Last light 7:45 (#457: now
+  // 8.7 real minutes in), night at 8:15 PM (#457: 10.5), the walk back in the dark. The gameplay times follow the light (#438
   // recommended): the Gouger wakes and the dark can frighten you from last light, and it is night by 8:15.
   dusk: { startMin: 17 * 60 + 30, endMin: 21 * 60 + 40, seconds: 20 * 60, label: 'dark', sunsetMin: 19 * 60 + 15, failsMin: 19 * 60 + 45, darkMin: 20 * 60 + 15,
-    pace: [[0, 0], [300, 1.5], [328, 9], [357.4, 16.5], [383.2, 24], [400.9, 31.5], [414.9, 39], [428.4, 46.5], [441.6, 54], [454.5, 61.5],
-      [467.2, 69], [479.6, 76.5], [491.8, 84], [503.8, 91.5], [515.5, 99], [527.3, 106.5], [551.4, 114], [589.1, 121.5], [652.2, 129],
-      [694.3, 136.5], [742.7, 144], [776.9, 151.5], [788.6, 159], [810, 165], [1200, 250]] },
+    // #457 dark sooner (the flashlight needed under the canopy by the photo, ~10-12 real minutes): a 3-minute hold, night at
+    // 8:15 PM 10.5 real minutes in and deepest (8:55) at 12; sunset light 6.3, last light 8.7
+    pace: [[0, 0], [180, 1.5], [204.7, 9], [230.6, 16.5], [253.4, 24], [269, 31.5], [281.3, 39], [293.3, 46.5], [304.9, 54], [316.3, 61.5],
+      [327.5, 69], [338.5, 76.5], [349.2, 84], [359.8, 91.5], [370.1, 99], [380.6, 106.5], [401.8, 114], [435.1, 121.5], [490.7, 129],
+      [527.9, 136.5], [570.6, 144], [600.8, 151.5], [611.2, 159], [630, 165], [720, 205], [1200, 250]] },
 };
 
 const L = {   // #346 every place twice as far from the middle as before

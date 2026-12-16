@@ -9,6 +9,11 @@ export class Hud {
     Object.assign(root.style, { position: 'fixed', left: '8px', top: '8px', font: '11px monospace', color: '#ccc',
       textShadow: '0 0 2px #000', pointerEvents: 'none' });
     document.body.appendChild(root);
+    // #457 the watch: the time of day and how much light is left, always on screen (main.js sets watch to a text source)
+    this.watchRow = document.createElement('div');
+    Object.assign(this.watchRow.style, { display: 'none', margin: '3px 0', color: '#e8dcc0' });
+    root.appendChild(this.watchRow);
+    this.watch = null;
     this.stamina = this.bar(root, 'STAMINA', '#7fc8ff');
     this.battery = this.bar(root, 'BATTERY', '#ffe27a');
     this.noise = this.bar(root, 'NOISE', '#c9a0ff');   // debug readout of what cryptids can hear
@@ -39,6 +44,8 @@ export class Hud {
 
   update() {
     const p = this.player, f = this.flashlight;
+    const w = this.watch?.() ?? '';   // #457
+    if (w !== this.watchText) { this.watchText = w; this.watchRow.textContent = w ? `WATCH   ${w}` : ''; this.watchRow.style.display = w ? 'block' : 'none'; }
     this.stamina.fill.style.width = `${(p.stamina * 100).toFixed(1)}%`;
     // #348 too tired to jump: the bar flashes red/white for a moment.
     const flash = p.jumpDenied > 0 && Math.floor(p.jumpDenied * 10) % 2 === 0;
