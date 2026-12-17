@@ -258,6 +258,7 @@ export function buildSimcoeMap(scene) {
       new THREE.MeshLambertMaterial({ map: signTexture(text) }), new THREE.MeshLambertMaterial({ map: signTexture(text) })]));
     board.position.set(x, y + 1.32, z); board.rotation.y = rotY;
   };
+  const campRings = [], cairns = [];   // #494 Level 2's camp rules: fire rings and seats (survival/campsite.js); knockable cairns
   for (const cp of CAMPS) {
     const y = heightAt(cp.x, cp.z);
     const pad = new THREE.Object3D(); pad.position.set(cp.x, y, cp.z); pad.name = `camp-${cp.id}`; root.add(pad);
@@ -277,15 +278,20 @@ export function buildSimcoeMap(scene) {
     // A log bench beside the ring.
     const bench = add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 2.2, 8).rotateZ(Math.PI / 2), pixelMaterial(plankTexture(2))));
     bench.position.set(fx + 0.2, heightAt(fx, fz + 1.6) + 0.2, fz + 1.6); bench.rotation.y = rng() * 0.4;
+    // #494 sat on the log, facing the fire (yaw 0 looks -z): E builds the fire in the ring, E sits you on the log
+    campRings.push({ x: fx, z: fz, name: PLACE_NAMES[cp.id] ?? cp.name, seats: [{ x: fx + 0.2, z: fz + 1.6, face: Math.atan2(0.2, 1.6) }] });
   }
   // Observation points: a stone cairn and a name board (the Point also gets a weathered bench).
   for (const o of OBSERVATION) {
     const y = heightAt(o.x + 1.6, o.z + 0.6) - 0.05;
+    const stones = [];
     for (let k = 0; k < 4; k++) {
       const s = 0.36 - k * 0.07;
       const st = add(new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), stoneMat));
       st.position.set(o.x + 1.6, y + 0.15 + k * 0.32, o.z + 0.6); st.scale.y = 0.6; st.rotation.y = k * 0.9;
+      st.name = `cairn-${o.id}-${k}`; stones.push(st);
     }
+    cairns.push({ id: o.id, name: PLACE_NAMES[o.id] ?? o.name, x: o.x + 1.6, z: o.z + 0.6, y, stones });   // #494 E knocks it over
   }
   {
     // A weathered bench on the Point, off to the east side of the lookout, facing the bay.
@@ -296,6 +302,8 @@ export function buildSimcoeMap(scene) {
     part(new THREE.BoxGeometry(1.8, 0.3, 0.06), plank, 0, 0.75, 0.2, -0.15);
     for (const dx of [-0.75, 0.75]) part(new THREE.BoxGeometry(0.08, 0.45, 0.35), wood, dx, 0.22, 0);
     solid(bx - 1, bz - 0.4, bx + 1, bz + 0.4, y, y + 0.5);
+    // #494 the bench is a seat like a camp log (no fire): sat facing the way its back faces away from, out over the bay
+    campRings.push({ x: bx, z: bz, name: 'the Point bench', bench: true, seats: [{ x: bx, z: bz, face: 0.15 }] });
   }
   // Parking pull-off: log barriers round the gravel, a trailhead map board and a sodium lamp.
   {
@@ -419,6 +427,7 @@ export function buildSimcoeMap(scene) {
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,
     camps: CAMPS, observation: OBSERVATION, surfacing: SURFACING,
+    campRings, cairns,   // #494 the Level 2 camp rules (fire, log and bench seats) and the cairns E knocks over
     forestKit: kit.stats,
     // For the paper field map (nav/fieldMap.js): trail lines and named places ('trailhead' is home).
     trails: [...Object.values(TRAILS), ROAD],

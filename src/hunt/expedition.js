@@ -178,8 +178,8 @@ export class Expedition {
 }
 
 /** Extraction manifest (GDD 6.3) shown at the van before the irreversible departure. */
-export function manifestText({ evidence = [], photos = 0, targetPhotos = 0, targetShots = null, target, leftBehind = [], kg = null, estimate = null }) {
-  const lines = ['EXTRACTION · the van at the trailhead parking', ''];
+export function manifestText({ evidence = [], photos = 0, targetPhotos = 0, targetShots = null, target, leftBehind = [], kg = null, estimate = null, vehicle = 'van' }) {
+  const lines = [`EXTRACTION · the ${vehicle} at the trailhead parking`, ''];   // #494 the car on the daylight and lake trips
   lines.push('LOADING');
   lines.push(`  Photos on your camera: ${photos}${targetPhotos ? ` (${targetPhotos} of ${target})` : ''}`);
   // #465 every photo of the target, how far and its score, and plainly whether you have one, before you commit

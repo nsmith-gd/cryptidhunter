@@ -134,6 +134,7 @@ export class CampSite {
     minutesPerSecond = () => 0.25, notify = () => {}, matches = CAMPSITE.matches }) {
     Object.assign(this, { scene, player, input, exhaustion, fear, heightAt, minutesPerSecond, notify, matches });
     this.rings = rings.map((r) => {
+      if (r.bench) return { ...r, y: heightAt(r.x, r.z), fire: null, lit: false, left: 0 };   // #494 a seat with no fire (Simcoe's Point bench)
       const f = fireMesh(), y = heightAt(r.x, r.z);
       f.group.position.set(r.x, y, r.z); scene.add(f.group);
       return { ...r, y, fire: f, lit: false, left: 0 };
@@ -175,7 +176,7 @@ export class CampSite {
     let best = null, bd = Infinity;
     for (const g of this.rings) {
       for (const s of g.seats ?? []) { const d = score(s.x, s.z, CAMPSITE.seatReach); if (d < bd) { bd = d; best = { kind: 'seat', ring: g, seat: s }; } }
-      const d = g.lit ? Infinity : score(g.x, g.z, CAMPSITE.fireReach);
+      const d = g.lit || g.bench ? Infinity : score(g.x, g.z, CAMPSITE.fireReach);
       if (d < bd) { bd = d; best = { kind: 'fire', ring: g }; }
     }
     return best;
@@ -184,10 +185,10 @@ export class CampSite {
   /** The prompt line for the HUD, or ''. */
   prompt() {
     if (this.building) return 'Building the fire…';
-    if (this.seat) return `Sitting by the fire${this.seat.ring.lit ? '' : ' (unlit)'} · time passing · [E] get up`;
+    if (this.seat) return this.seat.ring.bench ? 'Sitting on the bench · time passing · [E] get up' : `Sitting by the fire${this.seat.ring.lit ? '' : ' (unlit)'} · time passing · [E] get up`;
     const o = this.offer();
     if (!o) return '';
-    if (o.kind === 'seat') return '[E] Sit on the log: rest and calm down (time passes faster while you sit)';
+    if (o.kind === 'seat') return `[E] Sit on the ${o.ring.bench ? 'bench' : 'log'}: rest and calm down (time passes faster while you sit)`;
     return this.matches > 0 ? `[E] Build and light a fire: about ${CAMPSITE.buildMinutes} min of daylight (${this.matches} match${this.matches === 1 ? '' : 'es'} left)` : 'Fire ring · no matches left';
   }
 
@@ -212,7 +213,8 @@ export class CampSite {
     this.sat = { fatigue: this.exhaustion?.fatigue?.value ?? null, fear: this.fear?.value ?? null };
     this.log.push({ what: 'sit', at: this.time });
     if (ring.lit && !this.hinted) { this.hinted = true; this.notify(CAMPSITE.hint); }   // #466 once, the first time by a lit fire
-    else this.notify('You sit down on the log. Fatigue and nerves ease, but the day goes by fast while you sit. E to get up.');
+    else this.notify(ring.bench ? 'You sit on the bench, looking out over the lake. Fatigue and nerves ease; time passes faster while you sit. E to get up.'
+      : 'You sit down on the log. Fatigue and nerves ease, but time passes faster while you sit. E to get up.');
     return true;
   }
 
