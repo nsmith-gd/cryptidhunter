@@ -349,6 +349,17 @@ if (map.tower) {
   const gx = tw.x + gate.x, gz = tw.z + gate.z;
   SPOTS.towerBase = { name: 'Fire tower gate', x: gx + 8.5, z: gz - 0.5, look: [tw.x + 1.5, tw.z + 1.5], pitch: 0.1, exact: true };
 }
+// #471 The lookout deck: four compass views from the walkway round the cab (the cab at your back), 7:16 PM like the review.
+// North is -z. Each stands halfway between the cab wall and the railing on its side, looking out level-ish over the canopy.
+const DECK = map.ladders?.find((l) => /tower|lookout/i.test(l.name ?? '')) ?? map.tower?.ladderWorld ?? null;
+if (DECK?.deck && map.tower) {
+  const d = DECK.deck, c = map.tower.cabHalf ?? 1.5, r = map.tower.railHalf ?? d.half, mid = (c + r) / 2;
+  for (const [k, ux, uz, name] of [['N', 0, -1, 'north'], ['E', 1, 0, 'east'], ['S', 0, 1, 'south'], ['W', -1, 0, 'west']]) {
+    const x = d.x + ux * mid, z = d.z + uz * mid;
+    SPOTS[`deck${k}`] = { name: `Lookout deck ${k}`, x, z, look: [x + ux * 50, z + uz * 50], heading: name,
+      go: () => { player.position.set(x, d.y + 0.02, z); player.velocity.set(0, 0, 0); player.yaw = face(x, z, x + ux * 50, z + uz * 50); player.pitch = -0.08; } };
+  }
+}
 // #424 The trail marks: `forkpost` walks up trail 0 to the fork's marker post; `blaze` stands on the trail facing the
 // first painted trunk past the lower campsite.
 if (map.trailMarks) {
@@ -432,6 +443,7 @@ G.gym435 = { go: squirrelOnTrunk };
 SPOTS.squirrel = { name: 'Squirrel on trunk', x: map.exit.x, z: map.exit.z, look: [map.exit.x + 1, map.exit.z], go: () => squirrelOnTrunk() };
 export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
+  ...(SPOTS.deckN ? Object.fromEntries(['N', 'E', 'S', 'W'].map((k) => [`deck${k.toLowerCase()}`, { id: `deck${k}`, name: `Lookout deck ${k}`, t: 19 * 60 + 16 }])) : {}),   // #471 7:16 PM
   campfire: { id: 'campFire', name: 'Campsite (fire lit)', fire: true }, campfire80: { id: 'campFire80', name: 'Campfire from the trail, 80 m', fire: true },   // #463
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
@@ -539,7 +551,7 @@ G.gymLightFire = lightCampFire;
 function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'), t = LOOK_T } = {}) {
   const L0 = LOOK_SPOTS[spot]; if (!L0 || !SPOTS[L0.id]) return false;
   if (L0.fire) lightCampFire();
-  holdClock(t ?? (L0.fire ? 20 * 60 + 15 : dusk ? LOOK_TIME.dusk : LOOK_TIME.day));   // #463 the fire spots open at night
+  holdClock(t ?? L0.t ?? (L0.fire ? 20 * 60 + 15 : dusk ? LOOK_TIME.dusk : LOOK_TIME.day));   // #463 the fire spots open at night; #471 a spot's own time
   G.gymLakebedHold?.(false);
   teleport(L0.id); player.velocity.set(0, 0, 0);
   if (L0.sampler) G.gymSampler(L0.id);   // #464
@@ -777,7 +789,7 @@ const FAT0 = SLIDERS.length;
 SLIDERS.push(...FAT_SLIDERS);
 panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hint">· #340 #343 #344 #345 #347 #348 #351 #356 #357 · F1 panel · F9 reset · H drive out (at the car) · Ctrl crouch (hold at a ledge: climb down) · Q drink · Z eat · X first aid · Space jump / climb · hold Space into a waist-high rock: mantle</span>
 <h3>LIVE</h3><div class="ro" id="og-ro"></div>
-<h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
+<h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
 <h3>WILDLIFE (#435)</h3><button data-tp="squirrel">Squirrel on trunk</button><button id="og-pin">Wildlife: pin climbers: off</button><span class="hint"> each press: maple, pine, birch</span>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
