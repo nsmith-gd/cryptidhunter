@@ -98,7 +98,7 @@ export class ClueSystem {
       if (c.look && Math.abs(c.look[0] - o * fo) < 0.004 && Math.abs(c.look[1] - fc) < 0.004) continue;
       c.look = [o * fo, fc];
       c.object.traverse((m) => {
-        const mat = m.material; if (!mat || m.name === 'trampled') return;   // #479 the trampled patch keeps its full look
+        const mat = m.material; if (!mat || m.name === 'trampled' || m.name === 'clue-outline') return;   // #487 the rim keeps its own fade   // #479 the trampled patch keeps its full look
         mat.opacity = o * fo * (mat.userData.baseOpacity ?? 1);   // #347 base: a print's blend
         if (f != null && mat.color) { mat.userData.baseColour ??= mat.color.clone(); mat.color.copy(mat.userData.baseColour).multiplyScalar(fc); }
       });

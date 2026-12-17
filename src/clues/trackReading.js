@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { compassName, ageRead, storyAge, gaitRead, freshLook } from './trailHint.js';
 import { DEER_READ } from '../wildlife/woodsLife.js';   // #410
-import { WEDGE, wedgeFor, buildWedgeMesh } from './signWedge.js';
+import { WEDGE, wedgeFor } from './signWedge.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
 
 export const READING = {
@@ -144,6 +144,8 @@ export function headingLead(cur, prev, maxGap = 80) {
 }
 const SHORT = { north: 'N', 'north-east': 'NE', east: 'E', 'south-east': 'SE', south: 'S', 'south-west': 'SW', west: 'W', 'north-west': 'NW' };
 export const shortCompass = (dx, dz) => SHORT[compassName(dx, dz)];
+/** #487 The short name the heading arc shows. */
+const CLUE_NAME = { footprint: 'Print', hair: 'Hair', scat: 'Droppings', scuff: 'Scuffed moss', grazed: 'Grazed grass', baitTaken: 'Bait spot' };
 function noun(c) {
   if (c.type === 'hair') return c.data?.bush ? 'Hair snagged on a bush' : c.data?.snag ? 'Hair snagged on the rock' : 'Pale hair';
   if (c.type === 'scat') return 'Droppings';
@@ -200,7 +202,8 @@ export class TrackReader {
     this.scene = scene; this.clues = clues; this.player = player; this.heightAt = heightAt; this.cfg = cfg;
     this.floorAt = floorAt;   // #418 rock and outcrop tops: the hint marker lies above them (markerFloor.js)
     // #356 aheadOf(clue) -> where the cryptid really went from that sign ({x, z}, or null once it's gone). With it, a read
-    // lays a rough direction wedge (signWedge.js) instead of the line back to the last sign and the predicted cone.
+    // gives a rough direction (signWedge.js) instead of the line back to the last sign and the predicted cone. #487 it is
+    // no longer drawn on the ground: onHeading({ heading, name, fresh }) hands it to the on-screen arc (headingArc.js).
     this.aheadOf = aheadOf;
     this.targetOf = targetOf;   // #459 targetOf(clue) -> where the creature that left it is now ({x, z}): the wedge leans that way
     this.clock = 0;
@@ -262,12 +265,11 @@ export class TrackReader {
     const way = compassName(Math.sin(w.heading), Math.cos(w.heading));
     r.hint = `${when}: ${what}.${gait} It went off roughly ${way}${w.agree ? ', the way your last signs point' : ''}.`;
     Object.assign(r, { wedge: w, centre: null, from: null });
-    r.mesh = buildWedgeMesh(w, this.heightAt, undefined, undefined, { floorAt: this.floorAt, signY: clue.y ?? null });
-    if (this.overlay) { r.mesh.material.depthTest = false; r.mesh.renderOrder = 12; }
-    this.group.add(r.mesh);
+    // #487 nothing on the ground any more: the way it went shows as a heading arc at the top of the screen (headingArc.js)
+    r.heading = { heading: w.heading, name: CLUE_NAME[clue.type] ?? noun(cur), fresh: when.split(',')[0], clueId: clue.id };
+    this.onHeading?.(r.heading);
     this.readings.push(r);
     while (this.readings.length > WEDGE.keep) this.drop(this.readings[0]);
-    this.readings.forEach((x, i) => { x.mesh.material.opacity = i === this.readings.length - 1 ? 1 : 0.5; });
     return r;
   }
 
@@ -285,6 +287,7 @@ export class TrackReader {
 
   drop(r) {
     this.readings.splice(this.readings.indexOf(r), 1);
+    if (!r.mesh) return;
     r.mesh.removeFromParent();
     r.mesh.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
   }

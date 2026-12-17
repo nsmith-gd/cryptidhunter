@@ -788,8 +788,8 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-leadspots">Show lead spots</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
-<h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
-<div class="hint">E on a sign: a wide faint wedge fans out roughly the way it really went (narrower when your last fresh signs agree, wider and dimmer on old signs). This shows the real route beside it and how much of its next stretch the wedge holds.</div>
+<h3>TRACK READING (#344, #356, #487)</h3><button id="og-fit">Heading vs true route</button><button id="og-rims" class="on">Sign rims: on</button>
+<div class="hint">Unread signs carry a soft pale rim within ~8 m (deer prints a blue one). E on a sign: a heading arc at the top of the screen shows roughly the way it went (no cone on the ground). This shows the real route beside it and how much of its next stretch the heading's wedge holds.</div>
 <h3>BAIT (#356)</h3><button id="og-baitg">Gouger 50 m behind me</button>
 <div class="hint">G drops bait. Walk ~20 m off and wait: out of sight you hear it taken, and the spot becomes a torn-up sign with fresh prints leading off.</div>
 <h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
@@ -873,12 +873,13 @@ panel.addEventListener('click', (e) => {
     const s = gouger.agent.grid.sample?.(bx, bz, 12) ?? { x: bx, z: bz };
     G.gymGouger.at(s.x, s.z);
   }
+  if (b.id === 'og-rims' && G.clueOutlines) { G.clueOutlines.enabled = !G.clueOutlines.enabled; b.classList.toggle('on', G.clueOutlines.enabled); b.textContent = `Sign rims: ${G.clueOutlines.enabled ? 'on' : 'off'}`; }   // #487 compare
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
   if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); showLeadSpots(); teleport('car'); }
   if (b.id === 'og-lead') goToLead();
   if (b.id === 'og-leadspots') { signs.spots = !signs.spots; b.classList.toggle('on', signs.spots); showLeadSpots(); }   // #479
   if (b.id === 'og-onrock' && C343) { C343.footprint.onRock = !C343.footprint.onRock; b.classList.toggle('on', C343.footprint.onRock); }   // #347 new prints only
-  if (b.id === 'og-fit') { signs.fit = !signs.fit; if (G.trackReader) { G.trackReader.overlay = signs.fit; for (const r of G.trackReader.readings) r.mesh.traverse((m) => { if (m.material) { m.material.depthTest = !signs.fit; m.renderOrder = signs.fit ? 12 : 0; } }); } b.classList.toggle('on', signs.fit); signs.route = signs.fit || signs.route; panel.querySelector('#og-route').classList.toggle('on', signs.route); showRoute(); }
+  if (b.id === 'og-fit') { signs.fit = !signs.fit; if (G.trackReader) { G.trackReader.overlay = signs.fit; for (const r of G.trackReader.readings) r.mesh?.traverse((m) => { if (m.material) { m.material.depthTest = !signs.fit; m.renderOrder = signs.fit ? 12 : 0; } }); } b.classList.toggle('on', signs.fit); signs.route = signs.fit || signs.route; panel.querySelector('#og-route').classList.toggle('on', signs.route); showRoute(); }
   b.blur();
 });
 // ---- #343 the sign trail ---------------------------------------------------------------------------------------
