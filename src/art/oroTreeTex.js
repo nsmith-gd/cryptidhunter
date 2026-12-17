@@ -152,9 +152,14 @@ export function oroSprayCard(species) {
  * outline is a ragged clump of twig tips with sky between, never a wedge, so a crown of them reads as needles.
  */
 export function oroNeedleCard(species) {
-  const P = LEAF[species === 'whitePine' ? 'pine' : species] ?? LEAF.pine;
   const pine = species !== 'hemlock';
-  return pixelTexture(`oroNeedle_${species}`, 48, 48, (g, px0, r, w, h) => {
+  return needleTuftTexture(`oroNeedle_${species}`, LEAF[pine ? 'pine' : 'hemlock'], pine, 4720 + (pine ? 0 : 1));
+}
+
+/** #472 The needle-tuft painter shared by the Oro-Medonte conifers and the forest kit's pines. P: a 5-value ramp
+ *  [gap, shade, mid, lit, new growth]; pine: long soft needles slanting forward (else short rows square to the twig). */
+export function needleTuftTexture(key, P, pine, seed) {
+  return pixelTexture(key, 48, 48, (g, px0, r, w, h) => {
     const px = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < w && y < h) px0(x, y, c); };
     const cx = w / 2, cy = h / 2;
     const tone = (y, k = 0) => { const t = y / h + (r() - 0.5) * 0.2; return t < 0.32 ? P[3 + k] : t < 0.58 ? P[2 + k] : t < 0.8 ? P[2] : P[1]; };
@@ -179,10 +184,9 @@ export function oroNeedleCard(species) {
           for (let k = 1; k <= nl; k++) px(x + nc * k, y + ns * k, k === nl && r() < 0.5 ? tone(y + ns * k, 1) : tone(y + ns * k));
         }
       }
-      // the tip: a small bright bud of new growth
-      px(cx + ca * len, cy + sa * len, P[4]);
+      px(cx + ca * len, cy + sa * len, P[4]);   // the tip: a small bright bud of new growth
     }
-  }, { seed: 4720 + (pine ? 0 : 1), alpha: true, mips: false });   // no mips: averaged alpha would cut far crowns away
+  }, { seed, alpha: true, mips: false });   // no mips: averaged alpha would cut far crowns away
 }
 
 /** Stump top / log end, 16 x 16: rings round a dark pith, a radial check crack, the bark ring outlined. */

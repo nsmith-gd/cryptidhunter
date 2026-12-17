@@ -233,30 +233,29 @@ export class ForestKit {
     const flare = new THREE.CylinderGeometry(trunkR * 1.05, trunkR * 1.9, 0.035, 7, 1, true);
     flare.translate(0, 0.0175, 0); scaleUV(flare, 2, 0.4); bark.push(flare);
 
-    // One branch spray: a drooping, tapering card along +x, plus a smaller vertical fin across it
-    // so it has volume from the side. Placed at height y, pointing out at azimuth az, length L.
-    const spray = (y, az, L, droop, fin = true) => {
-      const w = Math.max(0.04, L * pick(0.75, 0.95));
-      const mk = (vertical) => {
-        const g = new THREE.PlaneGeometry(L, vertical ? w * 0.55 : w, 2, 1);
-        g.translate(L / 2, 0, 0);
-        if (!vertical) g.rotateX(-Math.PI / 2);           // lie flat
-        const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const u = p.getX(i) / L;
-          const side = vertical ? 0 : p.getZ(i);
-          const lift = vertical ? p.getY(i) : 0;
-          // taper toward the tip, droop down the length, cup the sides up a little
-          p.setXYZ(i, p.getX(i), (lift * (1 - 0.6 * u)) + L * (0.06 * u - droop * u * u) + Math.abs(side) * 0.18, side * (1 - 0.65 * u));
+    // #472 One branch spray: needle tufts along a drooping twig (crossed alpha-cut tuft cards, each turned its own way,
+    // smaller toward the tip), no longer a tapering wedge card that read as a green triangle. Placed at height y,
+    // pointing out at azimuth az, length L. Normals point out and up, so a whorl shades like a round mass.
+    const Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0);
+    const spray = (y, az, L, droop) => {
+      const [cx, cz] = center(y), ca = Math.cos(az), sa = Math.sin(az);
+      const k = Math.max(1, Math.round(L / 0.05));
+      for (let j = 0; j < k; j++) {
+        const u = (j + (k === 1 ? 0.62 : 0.45)) / k;
+        const s = Math.min(0.11, 0.045 + L * 0.3) * (1 - 0.35 * u) * pick(0.85, 1.1);
+        const at = new THREE.Vector3(cx + ca * L * u, y + L * (0.06 * u - droop * u * u) + s * 0.12, cz + sa * L * u);
+        const d = new THREE.Vector3(ca * 0.75, 0.65, sa * 0.75).normalize(), a2 = az + pick(-0.25, 0.25);
+        for (let q = 0; q < 2; q++) {
+          const g = new THREE.PlaneGeometry(s, s * pick(0.75, 0.95));
+          g.rotateZ(r() * TAU);
+          const n = q === 0
+            ? new THREE.Vector3(Math.cos(a2) * pick(0.2, 0.55) + pick(-0.3, 0.3), 1, Math.sin(a2) * pick(0.2, 0.55) + pick(-0.3, 0.3))
+            : new THREE.Vector3(-Math.sin(a2), pick(-0.25, 0.35), Math.cos(a2)).applyAxisAngle(UP, pick(-0.7, 0.7));
+          g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Z, n.normalize()));
+          g.translate(at.x, at.y, at.z);
+          const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, d.x, d.y, d.z);
+          branch.push(g);
         }
-        g.computeVertexNormals();
-        return g;
-      };
-      const [cx, cz] = center(y);
-      for (const g of fin ? [mk(false), mk(true)] : [mk(false)]) {
-        g.rotateY(-az);
-        g.translate(cx, y, cz);
-        branch.push(g);
       }
     };
     // A branch: the main spray plus two side sprays forking off halfway, so the crown is a mass of
@@ -293,11 +292,15 @@ export class ForestKit {
     }
     // A dark inner core so you can't see daylight straight through the middle of the crown.
     const coreH = (top - P.base) * 0.9;
-    const cone = new THREE.ConeGeometry(P.r0 * 0.4, coreH * 0.78, 6, 1, true);   // fills the crown's heart, stops short of the top
-    cone.translate(0, P.base + coreH * 0.36, 0);
-    { const p = cone.attributes.position; for (let i = 0; i < p.count; i++) { const [cx, cz] = center(p.getY(i)); p.setX(i, p.getX(i) + cx); p.setZ(i, p.getZ(i) + cz); } }
-    scaleUV(cone, 3, 4);
-    core.push(cone);
+    // #472 a column of faceted needle clumps (not a 6-sided cone that showed between the whorls as a green spike)
+    const nCore = Math.max(2, Math.round(coreH * 0.78 / 0.11));
+    for (let k = 0; k < nCore; k++) {
+      const t = (k + 0.5) / nCore, y = P.base + coreH * 0.78 * t, [cx, cz] = center(y), s = Math.max(0.012, P.r0 * 0.4 * (1 - 0.8 * t));
+      const c = new THREE.IcosahedronGeometry(1, 0);
+      jitterVerts(c, 0.16, r); c.scale(s * pick(0.9, 1.15), s * 1.1, s * pick(0.9, 1.15)); c.translate(cx, y, cz);
+      scaleUV(c, 3, 3);
+      core.push(c);
+    }
 
     // Top: a leader, a broken snapped top with a side shoot curling up, or a fork.
     const [tx, tz] = center(top);
