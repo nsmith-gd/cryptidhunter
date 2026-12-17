@@ -1,0 +1,16 @@
+trip start: spare batteries 2 PASS | torch slot reads: "100%" / "spares 2" PASS
+saved 1-trip-start-spares-2 {"spares":2,"battery":1,"slot":"spares 2","count":"100%"}
+saved 2-battery-low-R-hint {"spares":2,"battery":0.08,"slot":"spares 2 [R]","count":"8%"}
+R swaps one in: PASS {"spares":1,"battery":1,"slot":"spares 1","count":"100%"}
+saved 3-after-R-spares-1 {"spares":1,"battery":1,"slot":"spares 1","count":"100%"}
+F4 readout samples (sprinting, then walking):
+  FATIGUE 50.1  +10.6/min = awake 3.0 + pack 3.2 + exertion 3.0 + fear 1.4 + flat bar 0.0 /   stamina 88% of 92% · draining (sprint) · fear 80
+  FATIGUE 50.2  +10.6/min = awake 3.0 + pack 3.2 + exertion 3.0 + fear 1.4 + flat bar 0.0 /   stamina 85% of 92% · draining (sprint) · fear 80
+  FATIGUE 50.2  +10.6/min = awake 3.0 + pack 3.2 + exertion 3.0 + fear 1.4 + flat bar 0.0 /   stamina 82% of 91% · draining (sprint) · fear 80
+  FATIGUE 50.3  +10.6/min = awake 3.0 + pack 3.2 + exertion 3.0 + fear 1.4 + flat bar 0.0 /   stamina 79% of 91% · draining (sprint) · fear 80
+  FATIGUE 50.4  +10.6/min = awake 3.0 + pack 3.2 + exertion 3.0 + fear 1.4 + flat bar 0.0 /   stamina 76% of 91% · draining (sprint) · fear 80
+  FATIGUE 50.4  +10.6/min = awake 3.0 + pack 3.2 + exertion 3.0 + fear 1.4 + flat bar 0.0 /   stamina 73% of 91% · draining (sprint) · fear 80
+  FATIGUE 51.0  +6.4/min = awake 3.0 + pack 1.6 + exertion 0.0 + fear 1.8 + flat bar 0.0 /   stamina 51% of 91% · fear 100
+  FATIGUE 51.0  +6.3/min = awake 3.0 + pack 1.6 + exertion 0.0 + fear 1.7 + flat bar 0.0 /   stamina 52% of 91% · fear 94
+  FATIGUE 51.1  +6.2/min = awake 3.0 + pack 1.6 + exertion 0.0 + fear 1.6 + flat bar 0.0 /   stamina 56% of 91% · fear 88
+page errors: none

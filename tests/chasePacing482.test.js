@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { Fatigue, FATIGUE } from '../src/survival/fatigue.js';
 import { Exhaustion } from '../src/survival/exhaustion.js';
 import { PLAYER, SLOPE } from '../src/player.js';
+import { CAMP } from '../src/hunt/camp.js';
 
 globalThis.addEventListener ??= () => {};
 const { FLASHLIGHT } = await import('../src/flashlight.js');
@@ -64,6 +65,7 @@ test('a rest clears what was still to seep in; uphill sprinting still drains sta
 
 test('two spare batteries in the starting kit, shown under the torch slot; F4 shows what drives fatigue', () => {
   assert.equal(FLASHLIGHT.startSpares, 2);
+  assert.equal(CAMP.starter.spareBatteries, 2);   // the packed kit the trip starts from
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /toolSub = \{ flashlight: \(\) => `spares \$\{flashlight\.spares\}/);
   assert.match(main, /aiDebug\.extra = \(\) => \[survival\.fatigue\.driverText\(\)/);

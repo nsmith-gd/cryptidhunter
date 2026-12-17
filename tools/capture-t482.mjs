@@ -49,6 +49,11 @@ await page.keyboard.down('KeyW'); await page.keyboard.down('ShiftLeft');
 const samples = [];
 for (let i = 0; i < 6; i++) { await page.waitForTimeout(2000); samples.push(await page.evaluate(() => window.__game.aiDebug.extra().join(' / '))); }
 await page.screenshot({ path: `${out}/4-f4-fatigue-drivers-sprinting.jpg`, quality: 85 });
+// the gym panels sit over the F4 panel: hide them a moment for a clean picture of it
+await page.evaluate(() => { for (const el of document.body.children) if (el.tagName === 'DIV' && el.id !== 'ai-debug' && el.id !== 'overlay' && !el.contains(document.getElementById('ai-debug'))) el.dataset.hid = el.style.visibility, el.style.visibility = 'hidden'; });
+{ const r = await page.evaluate(() => { const b = document.getElementById('ai-debug').getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
+  await page.screenshot({ path: `${out}/4b-f4-panel.png`, clip: { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(960 - r.x, r.w), height: Math.min(540 - r.y, r.h) } }); }
+await page.evaluate(() => { for (const el of document.body.children) if (el.dataset.hid != null) { el.style.visibility = el.dataset.hid; delete el.dataset.hid; } });
 await page.keyboard.up('ShiftLeft');
 for (let i = 0; i < 3; i++) { await page.waitForTimeout(2000); samples.push(await page.evaluate(() => window.__game.aiDebug.extra().join(' / '))); }
 await page.screenshot({ path: `${out}/5-f4-fatigue-drivers-walking.jpg`, quality: 85 });
