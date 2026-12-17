@@ -214,6 +214,9 @@ if (map.environment) {
   scene.fog.near = map.environment.fog.near;
   scene.fog.far = map.environment.fog.far;
 }
+// #491 A map with a long view (Lake Simcoe's far shore) asks for a longer camera range.
+const BASE_FAR = Math.max(200, map.viewFar ?? 0);
+if (BASE_FAR !== camera.far) { camera.far = BASE_FAR; camera.updateProjectionMatrix(); }
 if (spawns?.mothman) MOTHMAN.home.set(spawns.mothman.x, 0, spawns.mothman.z);
 // Default is the greybox hunt (Bigfoot only). ?sandbox (and the swamp map) also bring in the other cryptid placeholders.
 const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId === 'swamp';
@@ -1366,7 +1369,7 @@ function updateTowerView(dt) {
   const want = ladders.onDeck() ? 1 : 0;
   towerView.k += Math.sign(want - towerView.k) * Math.min(Math.abs(want - towerView.k), dt / TOWER_VIEW.ease);
   const k = towerView.k * towerView.k * (3 - 2 * towerView.k);
-  const far = 200 + (TOWER_VIEW.far - 200) * k;
+  const far = BASE_FAR + (Math.max(BASE_FAR, TOWER_VIEW.far) - BASE_FAR) * k;
   if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
   if (kitCull) kitCull.lift = 1 + (TOWER_VIEW.reach - 1) * k;
   const day = daylight ? 1 - Math.min(1, Math.max(0, (daylight.progress - 0.6) / 0.3)) : 0;   // the glint needs the sun

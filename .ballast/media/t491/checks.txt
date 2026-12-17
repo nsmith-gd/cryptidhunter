@@ -1,0 +1,13 @@
+dusk point left {"far":600,"shoreDist":212,"inClip":true,"colour":"#613e32","fog":"#424758"}
+dusk point centre {"far":600,"shoreDist":212,"inClip":true,"colour":"#603d32","fog":"#424657"}
+dusk point right {"far":600,"shoreDist":212,"inClip":true,"colour":"#5f3d32","fog":"#414557"}
+dusk openBeach left {"far":600,"shoreDist":226,"inClip":true,"colour":"#5e3c32","fog":"#404556"}
+dusk openBeach centre {"far":600,"shoreDist":226,"inClip":true,"colour":"#5d3b32","fog":"#404455"}
+dusk openBeach right {"far":600,"shoreDist":226,"inClip":true,"colour":"#5c3b31","fog":"#3f4454"}
+night point left {"far":600,"shoreDist":212,"inClip":true,"colour":"#121829","fog":"#101a26"}
+night point centre {"far":600,"shoreDist":212,"inClip":true,"colour":"#121829","fog":"#101a26"}
+night point right {"far":600,"shoreDist":212,"inClip":true,"colour":"#121829","fog":"#101a26"}
+night openBeach left {"far":600,"shoreDist":226,"inClip":true,"colour":"#121829","fog":"#101a26"}
+night openBeach centre {"far":600,"shoreDist":226,"inClip":true,"colour":"#121829","fog":"#101a26"}
+night openBeach right {"far":600,"shoreDist":226,"inClip":true,"colour":"#121829","fog":"#101a26"}
+page errors: none
