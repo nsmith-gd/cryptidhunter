@@ -117,6 +117,8 @@ export class AIDebug {
       lines.push('', `${o.name}  [${o.state.toUpperCase()}]  level ${o.level}`);
       lines.push(`  tree: ${o.pathText ?? ''}`);
     }
+    const extra = this.extra?.();   // #482 the player's side (e.g. what is driving fatigue)
+    if (extra?.length) lines.push('', ...extra);
     this.panel.textContent = lines.join('\n');
   }
 }

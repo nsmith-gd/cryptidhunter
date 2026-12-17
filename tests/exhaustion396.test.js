@@ -107,6 +107,9 @@ test('keys: N rests and 3 drinks coffee, both remappable; the noise-ring debug m
 test('exhausted: each time you run the stamina bar flat it costs extra fatigue (a couple of uphill sprints from 95 = spent)', () => {
   const r = rig(95);
   for (let k = 0; k < 3; k++) { r.player.exhausted = true; r.step(0.1); r.player.exhausted = false; r.step(0.1); }
+  // #482 it seeps in under the cap rather than landing at once: no jump, but it all arrives
+  assert.ok(r.fatigue.value < 95.5 && r.fatigue.owed > 5, `${r.fatigue.value} owed ${r.fatigue.owed}`);
+  r.step(60);
   assert.equal(r.ex.spent, true, `${r.fatigue.value}`);
   const calm = rig(50); calm.player.exhausted = true; calm.step(0.1);
   assert.ok(calm.fatigue.value < 51);

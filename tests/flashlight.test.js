@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 globalThis.addEventListener ??= () => {};
-const { Flashlight, clicks } = await import('../src/flashlight.js');
+const { Flashlight, FLASHLIGHT, clicks } = await import('../src/flashlight.js');
 
 const make = () => new Flashlight(new THREE.PerspectiveCamera(), { locked: true });
 
@@ -22,7 +22,7 @@ test('battery runs flat: it clicks dead and says so; F then puts in a spare and 
   assert.equal(f.on, false); assert.equal(f.status, 'dead-spare');
   assert.deepEqual(seen.at(-1), ['dead-spare', 'ran-out']);
   f.toggle();
-  assert.equal(f.on, true); assert.equal(f.battery, 1); assert.equal(f.spares, 0);
+  assert.equal(f.on, true); assert.equal(f.battery, 1); assert.equal(f.spares, FLASHLIGHT.startSpares - 1);
   assert.deepEqual(clicks, ['dead', 'swap']);
 });
 

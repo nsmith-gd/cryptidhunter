@@ -708,6 +708,9 @@ const noisePip = new NoisePip();   // #345
 const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
   others: () => [...(sandbox ? [mothman, chupacabra] : []), ...(jerseyDevil ? [{ name: 'Jersey Devil', state: jerseyDevil.state, level: 9, pathText: `aware ${jerseyDevil.awareness.toFixed(2)} · sees you ${jerseyDevil.visible > 0 ? 'YES' : 'no'}${jerseyDevil.tagWindow ? ' · TAG WINDOW' : ''}` }] : [])] });
 aiDebug.seed = runSeed;   // #459 the F4 panel shows the run seed
+// #482 fear adds to fatigue (capped with sprinting, never a jump); F4 shows what is driving it
+survival.fatigue.fearLevel = () => fear.value;
+aiDebug.extra = () => [survival.fatigue.driverText(), `  stamina ${Math.round(player.stamina * 100)}% of ${Math.round(player.staminaCap * 100)}%${player.staminaDraining ? ` · draining (${player.staminaDraining})` : ''}${player.exhausted ? ' · bar flat' : ''} · fear ${Math.round(fear.value)}`];
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
@@ -1243,6 +1246,7 @@ if (loadout.hands) {
     if (what === 'swim') loadout.flash('You can\'t swim holding anything: you put it away (1 and 2 work again once you can stand)'); };
   syncHands(loadout.hands);
   loadout.toolCount = { camera: () => photo.film, flashlight: () => `${Math.round(flashlight.battery * 100)}%` };   // #458 the hotbar's counts
+  loadout.toolSub = { flashlight: () => `spares ${flashlight.spares}${flashlight.spares && flashlight.battery < 0.15 ? ' [R]' : ''}` };   // #482 spare batteries (R swaps one in)
   survival.warnToasts = false;   // #458 the warnings stay in the top-left list only: no duplicate line over the hotbar
   photo.onStowed = () => loadout.flash('Camera put away: press 1 to take it out');
   flashlight.onStowed = () => loadout.flash('Flashlight put away: press 2 to take it out');

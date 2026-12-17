@@ -168,7 +168,7 @@ export class Exhaustion {
     if (this.crashLeft > 0) { const d = Math.min(this.crashLeft, E.coffee.crash / E.coffee.crashTime * dt); this.crashLeft -= d; f.value = Math.min(100, f.value + d); }
 
     // Running the stamina bar flat while already exhausted pushes you toward spent.
-    if (p?.exhausted && !this.wasEmpty && f.value > FATIGUE.impaired && !f.asleep) { f.value = Math.min(100, f.value + E.emptyBar); this.emptied = (this.emptied ?? 0) + 1; }
+    if (p?.exhausted && !this.wasEmpty && f.value > FATIGUE.impaired && !f.asleep) { if (f.push) f.push(E.emptyBar); else f.value = Math.min(100, f.value + E.emptyBar); this.emptied = (this.emptied ?? 0) + 1; }   // #482 it seeps in (fatigue.js extraCap), never a jump
     this.wasEmpty = !!p?.exhausted;
     // Spent at 100, until it's back under unspentAt.
     const wasSpent = this.spent;
