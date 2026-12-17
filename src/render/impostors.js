@@ -142,6 +142,9 @@ export function buildImpostorTiers(atlas, sources, cls, parent) {
     mesh.name = `lod-${cls}-${tier}`; mesh.castShadow = false; mesh.receiveShadow = true;
     mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
+    // #465 Drawing only: the kit's own trees answer sight lines. These cards are each tree's whole crown wide (10-17 m),
+    // so with the hidden sources counted as solid (#434) the card of a tree beside you blocked every photo past it.
+    mesh.raycast = () => {};
     parent.add(mesh);
     list.push({ mesh, lod, from: (tier === 'mid' ? band.mid[0] : band.far[0]) - LOD.margin, tier });
   }
