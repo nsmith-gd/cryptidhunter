@@ -78,7 +78,7 @@ export class SurvivalTeacher {
   step(dt, s) {
     const c = this.cfg;
     this.sincePlace = s.newPlace ? 0 : this.sincePlace + dt;
-    if (s.energy <= c.hunger && !this.shown.hunger) return this.once('hunger', s.food > 0 ? 'Your stomach growls. Eat something from your pack (Z): HUNGER refills over a few seconds.' : 'Your stomach growls and your pack has no food. Look for food on the way: the junction locker, the pump room.');
+    if (s.energy <= c.hunger && !this.shown.hunger) return this.once('hunger', s.food > 0 ? 'Your stomach growls. Eat something from your pack (Z): ENERGY refills over a few seconds.' : 'Your stomach growls and your pack has no food. Look for food on the way: the junction locker, the pump room.');
     if (s.wetness >= c.wet && !this.shown.wet) return this.once('wet', 'Soaked through. Wet clothes steal your warmth: get out of the water and change into dry clothes (X).');
     if (s.core <= c.cold && !this.shown.cold) return this.once('cold', 'You\'re getting cold. Warm up by the steam main in the warm alcove, and stay out of the water.');
     if (s.torchOn && (s.torchOnFor ?? 0) >= c.torchFirst && !this.shown.torchFirst) return this.once('torchFirst', `${BATTERY_WARNING} It only drains while on.`);

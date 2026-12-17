@@ -1,7 +1,12 @@
 import { scareSounds } from './scareSounds.js';
 import { installPixelType } from '../ui/pixelType.js';   // #308 the hub screens' pixel type
 import { ceiling } from './oneShotCeiling.js';
-import { Faint } from './faint.js';   // #322 fainting: the hard limit (fear held at 100, or hunger, thirst or cold at the bottom)
+import { Faint } from './faint.js';
+import { Knockdown } from './knockdown.js';
+import { Hud } from '../hud.js';   // Level 2's HUD in Level 1: the same bars, hotbar and torch badge
+import { SurvivalHud } from '../ui/survivalHud.js';
+import { Fatigue } from '../survival/fatigue.js';
+import { L01Hotbar } from './l01Hotbar.js';   // the charge runs you down (Level 2's hit)   // #322 fainting: the hard limit (fear held at 100, or hunger, thirst or cold at the bottom)
 import { nervesFor } from './frayedNerves.js';   // #321 hungry or thirsty: fear climbs faster
 import { FearAudio } from './fearSounds.js';   // #301 hear your fear: heartbeat, breathing, band cues
 import { RevealStaging } from './revealStaging.js';
@@ -253,8 +258,7 @@ player.speedAt = map.speedAt;
 player.sprintFloor = map.speedAt(map.playerStart.x, map.playerStart.z);   // the dry tunnel floor: Shift hurries here, not in the water (#167)
 player.position.set(map.playerStart.x, 0, map.playerStart.z);
 player.yaw = map.playerStart.yaw;
-// No stamina in the tutorial (GDD 2.10): sprinting never runs out (it just burns food faster).
-player.updateStamina = function () { this.stamina = 1; this.exhausted = false; };
+// Stamina is on, as in Level 2: Shift runs it down, hunger, thirst and cold slow its recovery, fatigue caps it.
 const flashlight = new Flashlight(camera, input);
 // #126 the torch is a gentle meter in Level 1: ~7 min of light per battery, one spare (R); it drains only
 // while on, and the wall lamps let you walk with it off. ?torch=fast: 20 s batteries (test option).
@@ -262,8 +266,7 @@ flashlight.batteryLife = CREATURE_GYM ? Infinity : q.get('torch') === 'fast' ? 2
 flashlight.spares = TEACH126.torch.spares;
 flashlight.baseIntensity = TORCH_LOOK.beam.intensity;   // #258 the shared torch look (46: close brick walls soak up light)
 flashlight.light.angle = THREE.MathUtils.degToRad(30);
-const torchSlot = document.createElement('div');   // filled into the HUD column below the meters
-const torchBadge = torchIndicator(flashlight, { parent: torchSlot });   // always on screen: on/off and the key (#113)
+const torchBadge = torchIndicator(flashlight, { style: 'left:auto;bottom:auto;right:10px;top:8px;' });   // always on screen, top right, as in Level 2 (#113)
 let torchOffHinted = false, torchOnFor = 0;   // #330 torchOnFor: seconds the flashlight has been on (the first battery warning)
 flashlight.onChange = (st) => { if (st === 'off' && !torchOffHinted) { torchOffHinted = true; toast('Flashlight off. Press F to turn it back on.', 3); } };
 // #208 ?pixel=0: the pixel filter off (full-resolution render, no dither) for comparison; the grade stays.
@@ -430,25 +433,14 @@ const creature = new TunnelMonster({ scene, colliders: map.colliders, rand: stre
   threat: q.get('threat'),                // #200 ?threat=fast
   darkFear: () => ({ fear: fear.value, lit: !!inPool || flashlight.on }),   // #200 the dark trigger
   onEvent: (type, d) => {
-    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'lunge-start', 'lunge', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'swipe', 'drain', 'grate-pop', 'grate-duck', 'grate-hold', 'idle', 'exit', 'grate-open', 'left'].includes(type)) return;   // #293 idle; #297 exit, grate-open; #294 left
+    if (!['showing', 'flinch', 'startled', 'slipped-away', 'gone', 'emerging', 'reveal', 'reveal-gone', 'backed-off', 'lured', 'lure-hold', 'lure-broken', 'stalk', 'stalk-glimpse', 'stalk-end', 'bluff-warning', 'bluff-broken', 'bluff-charge', 'bluff-pulled-up', 'charge-hit', 'swipe', 'drain', 'grate-pop', 'grate-duck', 'grate-hold', 'grate-gone', 'idle', 'exit', 'grate-open', 'left'].includes(type)) return;   // #293 idle; #297 exit, grate-open; #294 left
     const { cryptid, name, ...data } = d; void cryptid; void name;
     voice.event(type);   // #213 flinch / startled / reveal / gone: the creature's own sounds at its mesh
     if (!['idle', 'showing', 'left', 'lure-hold', 'lured', 'emerging', 'bluff-warning'].includes(type)) fearAudio.duck();   // #301 your heart and breath sit under its sounds
     // #297 the drain grate: a clank as the lid swings up, a slam as it drops shut (quieter further off).
     if (type === 'grate-open' || type === 'drain') fx.play(type === 'drain' ? 'grate-slam' : 'grate-open', { gain: Math.max(0.15, 1 - (d.distance ?? 10) / 30) });
     log(`creature-${type}`, data);
-    if (type.startsWith('bluff') || type === 'swipe') { onBluff(type, data); return; }   // #200
-    if (type === 'lunge-start') { audio.hiss(); fear.scare(LUNGE.fear, 'it lunged at you'); }
-    if (type === 'lunge') {
-      if (data.hit) {
-        // Threatening, never lethal on Level 1: a small hit that never takes you below LUNGE.floor.
-        const dmg = Math.max(0, Math.min(LUNGE.damage, health - LUNGE.floor));
-        health -= dmg; shake = 0.6; fear.scare(LUNGE.hitFear, 'it struck you');
-        toast('It lunges out of the light and rakes your arm, then it\'s gone. Don\'t rush it.', 5);
-        log('creature-hit', { damage: +dmg.toFixed(1), health: Math.round(health) });
-      } else toast('It lunges at you, hissing, and veers off into the dark. Don\'t crowd it.', 4);
-      return;   // the bolt that follows says nothing more
-    }
+    if (type.startsWith('bluff') || type === 'swipe' || type === 'charge-hit') { onBluff(type, data); return; }   // #200
     if (type === 'startled' && /struck|lunged/.test(data.why)) return;
     if (type === 'startled') { toast(data.why === 'your light' ? 'It flinches from your light, chitters and scuttles away.' : `Something chitters and scuttles away into the dark (${data.why}).`); }
     if (type === 'flinch' && data.during !== 'reveal') toast('Eyes flare in your flashlight beam. It rears back. Quick.', 2);
@@ -600,15 +592,27 @@ function onBluff(type, data) {
   }
   if (type === 'bluff-broken') { fear.value = Math.max(0, fear.value - BLUFF.brokenRelief); fear.lastReason = 'it broke off'; }   // #323 your fear starts to settle
   if (type === 'bluff-broken') toast(data.why === 'into the lamp' ? 'You step back into the lamplight, flashlight off. It sinks down and slinks off into the dark.' : data.why === 'light off' ? 'Your light goes out. It sinks down and slinks off into the dark.' : data.why === 'too soon to charge' ? 'It holds its ground a moment longer, then slinks off past you.' : 'You back off. It drops down and slinks off into the dark.', 3);
-  if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); toast('It charges!', 1.5); }   // #331 the jump is when it connects
-  if (type === 'bluff-pulled-up' && data.connected === false) { toast('It skids up short, well clear of you, and wheels away.', 2.5); return; }   // #331 you got out of its way
-  if (type === 'bluff-pulled-up' && chargeConnects('it charged you')) return;
-  if (type === 'bluff-pulled-up') {   // #299 it pulls up short: a jolt, and the torch knocked out of your hand for a few seconds
-    shake = Math.max(shake, 1.0); knockTorch();
-    toast(`It slams up an arm's length short and roars in your face. Your flashlight goes dark and your heart hammers. ${fear.value > bluffTune().faintAbove ? 'Take another one this shaken and you\'ll faint. ' : ''}Next time, back off or kill your light.`, 4.5, 2.5);   // over the field note
-  }
-  if (type === 'swipe') swipeHit();
+  if (type === 'bluff-charge') { audio.roar(); shake = Math.max(shake, 0.8); toast('It charges! Get out of its line!', 1.5); }   // #331 the jump is when it connects
+  // Level 2's charge in the tunnels: you stepped out of its line (or a wall stopped it) and it thunders past.
+  if (type === 'bluff-pulled-up') { toast(data.how === 'wall' ? 'It slams into the wall short of you and wheels away into the dark.' : 'It thunders past you, skids, and wheels away into the dark.', 3); return; }
+  if (type === 'charge-hit') chargeHit(data);
 }
+/** Its charge runs you down (Level 2's hit): knocked off your feet and thrown back, health (floored, never lethal
+ *  here), the torch knocked out of your hand, then the fear jump: +50, or the faint if you were already past 60. */
+function chargeHit(data) {
+  const before = health, floor = CREATURE_BEHAVIOUR.healthFloor;
+  health = before <= floor ? before : Math.max(floor, before - (bluffTune().hitDamage ?? 20));
+  audio.thud(); shake = Math.max(shake, 1.3); knockTorch();
+  knockdown.hit({ dirX: data.dirX, dirZ: data.dirZ });
+  hurtFlash();
+  log('creature-hit', { damage: +(before - health).toFixed(1), health: Math.round(health), knockedDown: true });
+  if (chargeConnects('it ran you down')) return;
+  toast(`It runs you down! You're thrown off your feet (-${Math.round(before - health)} health) and your flashlight goes flying. ${fear.value > bluffTune().faintAbove ? 'One more like that and you\'ll black out. ' : ''}Next time, get out of its line, back off, or kill your light.`, 5, 2.5);
+}
+const knockdown = new Knockdown({ player });
+{ const before = player.motionOverride; player.motionOverride = (dt) => knockdown.override(dt) || !!before?.(dt); }
+// The red flash of being hurt: Level 2's #hurt-flash, from the shared survival view.
+function hurtFlash() { survivalHud.flash(); }
 /** #331 The charge connects: fear +BLUFF.chargeFear (50). If you were already above BLUFF.faintAbove (60), you faint
  *  on the spot. Returns true when you fainted. (The guaranteed photo windows stay owed either way.) */
 const bluffTune = () => creature.ai.bluff ?? BLUFF;
@@ -637,28 +641,6 @@ function knockTorch() {
 }
 // #285 F while the swipe has the torch knocked out: say so (it used to look like the key did nothing).
 addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && torchKnock > 0 && input.locked && !ended) toast('It won\'t come on: it got knocked out of your hand. Give it a second.', 1.5); });
-function swipeHit() {
-  // Never below BLUFF.healthFloor from the creature (if you're already lower, it costs nothing).
-  const before = health;
-  health = Math.max(Math.min(health, BLUFF.healthFloor), health - BLUFF.swipeDamage);
-  audio.thud(); shake = Math.max(shake, 1.1); if (chargeConnects('it swiped you')) return;
-  // The torch is knocked off for a few seconds.
-  knockTorch();
-  // One food item out of the pack, onto the floor at your feet.
-  const kind = Object.keys(nutrition.food).find((k) => nutrition.food[k] > 0);
-  let lost = null;
-  if (kind) {
-    nutrition.food[kind]--;
-    const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
-    const at = new THREE.Vector3(player.position.x + f.x * 0.7, 0.04, player.position.z + f.z * 0.7);
-    const obj = buildFood(kind);   // #229: what spills is what you lost (a chocolate bar, the flask...)
-    obj.position.set(at.x, 0, at.z); obj.rotation.y = Math.random() * 3; obj.name = `dropped:${kind}`; scene.add(obj);
-    lost = NUTRITION.foods[kind]?.name ?? kind;
-    dropped.push({ kind, name: lost, obj });
-  }
-  toast(`It swipes you! Claws across your arm (-${Math.round(before - health)} health), your flashlight goes dark${lost ? `, your ${lost.toLowerCase()} spills on the floor` : ''}. Then it's gone.`, 5);
-  log('swiped', { damage: +(before - health).toFixed(1), health: Math.round(health), dropped: lost, torchOff: BLUFF.torchOff });
-}
 
 // ---- fear (#168) ------------------------------------------------------------------------------
 // The shared Fear meter (hunt/fear.js): it climbs in the dark (torch off, away from the beat lights),
@@ -718,8 +700,6 @@ settings.onChange((st) => {
   shakeScale = st.reducedShake ? 0.2 : 1;
 });
 // The teaching line (#189), once, a few seconds after the reveal.
-// The lunge (director, cycle 2): threatening, not deadly on Level 1.
-const LUNGE = { fear: 20, hitFear: 15, damage: 12, get floor() { return CREATURE_BEHAVIOUR.healthFloor; } };   // #202: one health floor for every hit it lands (gym slider)
 const LAMP_POOL_R = 2.2;   // a wall lamp's pool on the floor, metres (inside its painted rings, radius 3)
 const RULE_TOAST = 'It watches from the dark. Stand still in the light, flashlight off, and it may come to the edge of it.';
 let ruleToastIn = -1;
@@ -738,57 +718,60 @@ let lastFearBand = 'calm';
 // ---- HUD ---------------------------------------------------------------------------------------
 const css = document.createElement('style');
 css.textContent = `
-/* #261 Readable text: bigger, bolder, higher contrast, each block on a dark ultramarine backing
-   (#0c0b1e, the bible's night floor) so it holds over the torch hotspot and the lit brick. Sizes follow the
-   window height (1.6vh = 17 px at 1080p), never smaller than 15 px. */
-#l01-hud { position: fixed; left: 10px; top: 10px; color: #e0dcd0; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 6px 12px 8px; border-left: 3px solid #c89a20; }
-#l01-hud .lbl { display: inline-block; width: 10ch; }   /* #274 one label column, wide enough for FLASHLIGHT */
-#l01-hud .bar { display: inline-block; width: 7.5em; height: 0.6em; background: #0c0b1e; border: 1px solid #8a88a8; vertical-align: middle; margin: 0 8px; }
-#l01-hud .bar i { display: block; height: 100%; }
-#l01-warn { position: fixed; left: 10px; top: 136px; font: bold clamp(15px, 1.6vh, 30px)/1.45 monospace; color: #f0b040; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; max-width: 46vw; }
-#l01-warn:not(:empty) { background: rgba(12, 11, 30, 0.8); padding: 4px 12px; }
-#l01-warn .n2 { color: #ff9070; }
+/* Level 2's HUD (hud.js, ui/survivalHud.js, the hotbar) draws the meters; #l01-hud is now only the objective line at
+   the top centre, in Level 2's #hunt-objective look: the compass strip (#126) and the goal (#287). */
+#l01-hud { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 520px; font: 13px/1.5 monospace; color: #e8e8e8; text-shadow: 0 0 3px #000; pointer-events: none; white-space: nowrap; }
+#l01-hud #l01-compass { color: #cfd8ff; }
 #l01-prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font: bold clamp(17px, 1.9vh, 36px) monospace; color: #fff2c0; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; text-align: center; }
 #l01-prompt:not(:empty) { background: rgba(12, 11, 30, 0.86); padding: 6px 16px; border: 1px solid #5a5ab0; }   /* #125, #261: readable over the torch hotspot */
 #l01-prompt small { display: block; margin-top: 4px; font-size: 0.8em; color: #d8c8a0; }
-#l01-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); font: bold clamp(16px, 1.75vh, 34px)/1.4 monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
+#l01-toast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); font: bold clamp(16px, 1.75vh, 34px)/1.4 monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; text-align: center; max-width: 70vw; transition: opacity .6s; }
 #l01-toast:not(:empty) { background: rgba(12, 11, 30, 0.84); padding: 6px 16px; }
-#l01-pack { position: fixed; left: 10px; bottom: 10px; font: bold clamp(14px, 1.45vh, 28px) monospace; color: #d0c8b4; text-shadow: 1px 1px 0 #0c0b1e; pointer-events: none; background: rgba(12, 11, 30, 0.8); padding: 4px 10px; }
 #l01-cross { position: fixed; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1px; background: #fff7; }
 .l01-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(12, 11, 30, 0.9); color: #e0dcd0; font: clamp(16px, 1.75vh, 32px) monospace; text-align: center; line-height: 1.6; z-index: 5; overflow-y: auto; }
 .l01-screen.hidden { display: none; }
 .l01-screen > div { max-width: min(860px, 92vw); padding: 16px 16px 56px; margin: auto; }   /* #285 margin:auto + overflow: a tall screen scrolls instead of clipping, and its last button clears the Quit to title link */
 .l01-screen b.t { font-size: 1.45em; letter-spacing: 3px; }
 #l01-notes { position: fixed; right: 12px; top: 40px; font: bold clamp(15px, 1.6vh, 30px) monospace; color: #e0dcd0; background: rgba(12, 11, 30, 0.9); padding: 10px 14px; border: 1px solid #fff2; display: none; line-height: 1.6; }
-#l01-gym { position: fixed; right: 10px; top: 8px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
+#l01-gym { position: fixed; right: 10px; top: 40px; font: 11px monospace; color: #9fd; text-shadow: 0 0 3px #000; text-align: right; pointer-events: none; white-space: pre; }
 `;
 css.textContent += DEBRIEF_CSS + CAMP_CSS + PREMISE_CSS;
 installPixelType();
 document.head.append(css);
 const el = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; document.body.append(e); return e; };
-const hud = el('l01-hud'), warnEl = el('l01-warn'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), packEl = el('l01-pack'), notesEl = el('l01-notes');
+const hud = el('l01-hud'), promptEl = el('l01-prompt'), toastEl = el('l01-toast'), notesEl = el('l01-notes');
+// Level 2's HUD: STAMINA / BATTERY / FEAR top left, the survival meters and the warning list under them, the hotbar
+// along the bottom with the pack line, the flashlight badge top right. Every bar is live here: stamina runs down
+// when you hurry, fatigue builds with time, fear and exertion and caps your stamina; health takes the charge's hit.
+const hudBars = new Hud(player, flashlight, fear);
+const fatigue = new Fatigue({ player });
+fatigue.fearLevel = () => fear.value;
+const hudHealth = { get value() { return health; }, bleeding: [], sprains: [], firstAid: 0, bandaging: null };
+const survivalHud = new SurvivalHud({ player, health: hudHealth, nutrition, hydration, thermo, fatigue, exhaustion: null }, { notes: {
+  health: () => `${Math.ceil(health)}${draining ? ' · falling' : ''}`,
+  energy: () => `${Math.round(nutrition.energy)} · ${nutrition.band} · food ${nutrition.foodLeft} (Z)`,
+  water: () => `${Math.round(hydration.value)} · ${hydration.band} · ${pack.waterL == null ? 'bottle left by the stair' : `bottle ${pack.waterL.toFixed(2)} L (Q)`}`,
+  body: () => `${thermo.core.toFixed(1)}°C ${thermo.band}${thermo.wetness >= 5 ? ` · wet ${Math.round(thermo.wetness)}%${pack.dryChanges ? ' (X)' : ''}` : ''}${thermo.nearHeat ? ' · warming' : ''}`,
+} });
+const hotbar = new L01Hotbar({ photo, flashlight, nutrition, pack, packLine: () => {
+  const samples = [pack.furSample && 'fur', pack.hairSample && 'black hair', pack.trackSketch && 'track sketch'].filter(Boolean);
+  return `PACK ${packLitres(packState()).toFixed(1)}/${TEACH126.pack.capacity} L${samples.length ? ` · ${samples.join(', ')}` : ''}${pack.lunch ? '' : ' · packed lunch dropped by the stair!'}\nZ eat · Q drink · X dry clothes · Tab notes`;
+} });
 el('l01-cross');
 let toastTimer = 0, toastLock = 0;
 // lock: keep this message up for at least `lock` seconds; other toasts meanwhile are dropped (#287: the clearing photo).
 function toast(text, secs = 4, lock = 0) { if (toastLock > 0 && !lock) return; toastEl.textContent = text; toastEl.style.opacity = '1'; toastTimer = secs; toastLock = lock; }
 
 function renderHud() {
-  const e = nutrition.energy, core = thermo.core;
-  const bar = (v, col) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${col}"></i></span>`;
-  const fv = fear.value;
-  const lbl = (t) => `<span class="lbl">${t}</span>`;   // #274 a fixed label column (FLASHLIGHT is the longest)
-  let h = `${lbl('FEAR')}${bar(fv, fv < FEAR.swayStart ? '#8a9ab0' : fv < 70 ? '#d9a24a' : '#e0503a')} ${fearBand(fv)}${inPool ? ' <span id="l01-inlight" style="color:#1a140c;background:#ffd88a;padding:0 5px;font-size:0.8em">IN LIGHT</span>' : ''}${nerves.reason && fear.reasons?.includes(nerves.reason) ? `<span id="l01-nerves" style="color:#e0a070;font-size:0.8em"> · ${nerves.reason}</span>` : ''}<br>`;   // #321
-  h += `${lbl('HUNGER')}${bar(e, e > 50 ? '#9c6' : e > 25 ? '#dc6' : '#e64')} ${nutrition.band}<br>`;
-  { const v = hydration.value; h += `${lbl('THIRST')}${bar(v, v > 50 ? '#6ad' : v > 25 ? '#dc6' : '#e64')} ${hydration.band}<br>`; }
-  h += `${lbl('BODY')}${bar((core - 34) / 3.6 * 100, core >= THERMO.comfortLow ? '#7bd' : core >= THERMO.coldBelow ? '#9ad' : '#c9f')} ${core.toFixed(1)}°C ${thermo.band}${thermo.nearHeat ? ' · warming' : ''}<br>`;
-  if (thermo.wetness > 1) h += `${lbl('WET')}${bar(thermo.wetness, '#58a')} ${Math.round(thermo.wetness)}%<br>`;
-  { const b = flashlight.battery; h += `${lbl('FLASHLIGHT')}${bar(b * 100, b > 0.5 ? '#ffd88a' : b > TEACH126.hints.torchLow ? '#dc6' : '#e64')} ${flashlight.batteryLife === Infinity ? 'full' : `${Math.round(b * 100)}%`}${flashlight.on ? '' : ' · off'} · spare ×${flashlight.spares}${flashlight.spares ? ' (R)' : ''}<br>`; }
-  { const l = packLitres(packState()), cap = TEACH126.pack.capacity; h += `${lbl('PACK')}${bar(l / cap * 100, l / cap < TEACH126.pack.nearlyFull ? '#a9a' : '#dc6')} ${l.toFixed(1)} / ${cap} L<br>`; }
-  { const d = new THREE.Vector3(); camera.getWorldDirection(d); h += `<span id="l01-compass">COMPASS ${compassStrip(bearingDeg(d.x, d.z))}</span><br>`; }
-  h += levelPhotoDone ? `<span id="l01-goal" style="color:#9dff9a">GOAL ✓ clear photo · now find the way out</span><br>` : `<span id="l01-goal">GOAL photograph it: head and eyes clear</span><br>`;   // #287
-  if (health < 100 || draining) h += `${lbl('HEALTH')}${bar(health, '#e55')} ${Math.round(health)}${draining ? ' · falling' : ''}<br>`;
-  hud.innerHTML = h; hud.appendChild(torchSlot);   // the torch badge rides under the meters (#113)
-  // Warnings name their cause (GDD 2.11).
+  hudBars.update();
+  // #321 hungry or thirsty: fear climbs faster; said after the fear bar's band
+  if (nerves.reason && fear.reasons?.includes(nerves.reason)) hudBars.fearBar.note.textContent += ` · ${nerves.reason}`;
+  // The objective line: the compass strip (#126) and the goal (#287).
+  { const d = new THREE.Vector3(); camera.getWorldDirection(d);
+    const goal = levelPhotoDone ? '<span id="l01-goal" style="color:#9dff9a">GOAL ✓ clear photo · now find the way out</span>' : '<span id="l01-goal">GOAL photograph it: head and eyes clear</span>';
+    const h = `<span id="l01-compass">${compassStrip(bearingDeg(d.x, d.z))}</span><br>${goal}`;
+    if (h !== hud.dataset.h) { hud.dataset.h = h; hud.innerHTML = h; } }
+  // Warnings name their cause (GDD 2.11), in the survival view's list under the meters.
   const w = [...thermo.warnings(), ...nutrition.warnings().map((x) => ({ ...x, text: x.text.replace('stamina recovers slower', 'you tire and slow down').replace('stamina recovers much slower', 'you are slow and weak') }))];
   if (thermo.warnings().some((x) => x.id === 'cold')) w.forEach((x) => { if (x.id === 'cold') x.text = x.text.replace('stamina recovers slower', 'you move slower').replace('find a fire', 'find somewhere warm'); });
   // Thirst (#167), in Level 1's words: the cause and the fix (Q from the bottle, or the clean standpipe).
@@ -796,16 +779,14 @@ function renderHud() {
     const fix = (pack.waterL ?? 0) >= HYDRATION.sip - 1e-6 ? 'Drink from your bottle (Q)' : 'Find clean water: the dripping standpipes at the painted junction and in the pump room (E)';
     w.push({ id: 'thirst', level: hydration.value <= 25 ? 2 : 1, text: `${hydration.value <= 25 ? 'Dehydrated: you are slow and weak' : 'Thirsty: you tire and slow down'}. ${fix}` });
   }
+  w.push(...fatigue.warnings());
   if (exposed() && !faintState.warning) w.unshift({ id: 'freezing', level: 2, text: 'FREEZING: the cold water is overwhelming you. Get out of the water now and get warm' });
   if (faintState.warning) w.unshift({ id: 'faint', level: 2, text: `${faintState.warning.text} (${Math.ceil(faintState.warning.left)} s)` });   // #322
   // #322 The screen edges close in as you're about to faint.
   faintEl.style.opacity = faintState.warning ? (0.35 + 0.65 * faintState.progress).toFixed(3) : '0';
   faintEl.style.background = `radial-gradient(ellipse at center, transparent ${Math.round(62 - 42 * faintState.progress)}%, rgba(0,0,0,0.96) ${Math.round(100 - 30 * faintState.progress)}%)`;
-  warnEl.innerHTML = w.map((x) => `<div class="n${x.level}">${x.level >= 2 ? '⚠ ' : ''}${x.text}</div>`).join('');
-  warnEl.style.top = `${hud.offsetTop + hud.offsetHeight + 8}px`;   // #261: below the (now bigger) HUD, whatever its height
-  // The pack line lists only the food you carry (#186).
-  const kit = [`water bottle${pack.waterL == null ? ' (left by the stair)' : ` ${pack.waterL.toFixed(2)} L (Q)`}`, `food: ${Object.entries(nutrition.food).filter(([, n]) => n > 0).map(([k, n]) => `${NUTRITION.foods[k].name.toLowerCase()} ×${n}`).join(', ') || 'none'}${pack.lunch ? '' : ' (packed lunch dropped by the stair!)'}`, pack.dryChanges ? `dry clothes${pack.dryChanges > 1 ? ` ×${pack.dryChanges}` : ''} (X)` : 'clothes: changed', `sample pouch${[pack.furSample && 'fur', pack.hairSample && 'black hair'].filter(Boolean).map((x) => `: ${x}`).join(',') || ''}`, 'flashlight (F)', 'camera', `sketchbook${pack.trackSketch ? ': track' : ''}`];
-  packEl.textContent = `PACK ${packLitres(packState()).toFixed(1)}/${TEACH126.pack.capacity} L · ${kit.join(' · ')}   ·   Z eat · Q drink · Tab notes`;
+  survivalHud.render(w);
+  hotbar.render();
 }
 /** #126 what's in the pack, for its litres. */
 function packState() { return { food: nutrition.food, bottles: (pack.waterL != null ? 1 : 0) + (pack.bottle2 ? 1 : 0), dryChanges: pack.dryChanges, spares: flashlight.spares }; }
@@ -961,15 +942,15 @@ function interact() {
     toast(`Another sealed bottle, ${L01_WATER.bottle2L} L, under the mural. ${pack.waterL.toFixed(2)} L of water now. (Q to drink)`); log('pickup', { item: 'water bottle', litres: L01_WATER.bottle2L, where: 'the junction' });
   } else if (target.id === 'tap') {
     const r = hydration.drinkSource('tap', L01_WATER.tapGulp);
-    toast(`You drink from the dripping tap. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s.`, 5);
+    toast(`You drink from the dripping tap. Cold and clean. +${Math.round(r.gain)} WATER back over ${HYDRATION.absorbTime} s.`, 5);
     log('drink', { src: 'tap', gain: r.gain, before: Math.round(hydration.value) });
   } else if (target.id === 'junction-water') {   // #320
     const r = hydration.drinkSource('junction standpipe', L01_WATER.junctionGulp);
-    toast(`You drink from the standpipe under the little caged bulb. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
+    toast(`You drink from the standpipe under the little caged bulb. Cold and clean. +${Math.round(r.gain)} WATER back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
     log('drink', { src: 'junction', gain: r.gain, before: Math.round(hydration.value) });
   } else if (target.id === 'standpipe') {
     const r = hydration.drinkSource('standpipe', L01_WATER.standpipeGulp);
-    toast(`You cup your hands under the tap and drink. Cold and clean. +${Math.round(r.gain)} THIRST back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
+    toast(`You cup your hands under the tap and drink. Cold and clean. +${Math.round(r.gain)} WATER back over ${HYDRATION.absorbTime} s. Drink as much as you like.`, 5);
     log('drink', { src: 'standpipe', gain: r.gain, before: Math.round(hydration.value) });
   } else if (target.id === 'foul') {
     toast('Too foul to drink: oily, stagnant culvert water. Find clean water: the standpipe in the pump room drips clean.', 5);
@@ -1002,14 +983,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyZ') {
     const r = nutrition.eat();
-    toast(r ? `You eat your ${r.name.toLowerCase()}. +${r.energy} HUNGER back over the next ${NUTRITION.absorbTime} seconds.` : nutrition.foodLeft === 0 && !pack.lunch ? 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.' : 'Nothing left to eat.', 5);
+    toast(r ? `You eat your ${r.name.toLowerCase()}. +${r.energy} ENERGY back over the next ${NUTRITION.absorbTime} seconds.` : nutrition.foodLeft === 0 && !pack.lunch ? 'Your lunch isn\'t in your pack. You dropped it somewhere near the stair.' : 'Nothing left to eat.', 5);
     if (r) { log('eat', { food: r.name, energy: r.energy, before: Math.round(nutrition.energy) }); checkpoint('ate'); }
   }
   if (e.code === 'KeyQ') {
     if (pack.waterL == null) toast('No water on you: your bottle is by the stair. The pump-room standpipe is clean (E).');
     else {
       const r = hydration.drink();
-      toast(r.ok ? `A swallow of cold water. +${Math.round(HYDRATION.sip * HYDRATION.perLitre)} THIRST back over ${HYDRATION.absorbTime} s. ${pack.waterL.toFixed(2)} L left.` : 'The bottle is empty. The pump-room standpipe is clean (E).', 4);
+      toast(r.ok ? `A swallow of cold water. +${Math.round(HYDRATION.sip * HYDRATION.perLitre)} WATER back over ${HYDRATION.absorbTime} s. ${pack.waterL.toFixed(2)} L left.` : 'The bottle is empty. The pump-room standpipe is clean (E).', 4);
       if (r.ok) { log('drink', { src: 'bottle', left: pack.waterL, before: Math.round(hydration.value) }); checkpoint('drank'); }
     }
   }
@@ -1193,7 +1174,7 @@ function checkpoint(why) {
     photo: { film: photo.film, records: photo.records,
       log: photo.log.map(({ result, subject, distance, score, frame, thumb, evidence }) => ({ result, subject, distance, score, frame, thumb: evidence ? null : thumb, evidenceId: evidence?.id ?? null })) },
     where: { x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) },
-    meters: { energy: +nutrition.energy.toFixed(2), hydration: +hydration.value.toFixed(2), core: +thermo.core.toFixed(3), wetness: +thermo.wetness.toFixed(2), health: +health.toFixed(2) },
+    meters: { energy: +nutrition.energy.toFixed(2), hydration: +hydration.value.toFixed(2), core: +thermo.core.toFixed(3), wetness: +thermo.wetness.toFixed(2), health: +health.toFixed(2), fatigue: +fatigue.value.toFixed(2) },
     torch: { battery: Number.isFinite(flashlight.battery) ? +flashlight.battery.toFixed(4) : 1, spares: flashlight.spares, on: flashlight.on },
     collapsed, found: [...found],
     threat: THREAT_STATES.includes(creature.state) ? { x: +creature.mesh.position.x.toFixed(1), z: +creature.mesh.position.z.toFixed(1), state: creature.state } : null,
@@ -1232,6 +1213,7 @@ function restoreCheckpoint() {
   if (cp.meters) {
     nutrition.energy = cp.meters.energy; hydration.value = cp.meters.hydration; thermo.core = cp.meters.core; thermo.wetness = cp.meters.wetness;
     if (cp.meters.health != null) health = cp.meters.health;
+    if (cp.meters.fatigue != null) fatigue.value = cp.meters.fatigue;
   }
   if (cp.torch) { flashlight.battery = cp.torch.battery; flashlight.spares = cp.torch.spares; if (!cp.torch.on && flashlight.on) { flashlight.on = false; flashlight.setLit(false); } }
   for (const n of cp.found ?? []) found.add(n);
@@ -1377,6 +1359,12 @@ function simulate(dt) {
   nutrition.update(dt);
   // Hunger and cold slow you a little (capability; the GDD's floor still applies in the player).
   player.thermalPenalty = thermo.coldDeficit * 0.25 + nutrition.hungerDeficit * 0.15 + hydration.thirstDeficit * 0.15;   // thirst slows you too (#167)
+  // Level 2's stamina rules (GDD 2.8): hunger, thirst and cold slow its recovery (floor 0.25); fatigue (sleep debt,
+  // built by time, exertion and fear) caps it; the charge's hit caps it too while you're hurt.
+  fatigue.update(dt);
+  player.recoveryScale = Math.max(0.25, 1 - nutrition.hungerDeficit * 0.5 - hydration.thirstDeficit * 0.5 - thermo.coldDeficit * 0.6);
+  player.fatiguePenalty = fatigue.penalty;
+  player.injuryPenalty = Math.max(0, (70 - health) / 70) * 0.35;
   if (exposed() && !wasExposed) log('exposure', { core: +thermo.core.toFixed(2), surface: thermo.inWater });
   if (thermo.band === 'very cold' && !warnedVeryCold) { warnedVeryCold = true; log('warning', { text: 'very cold' }); }
   wasExposed = exposed();
@@ -1494,6 +1482,8 @@ function present(dt) {
     else { flashlight.on = torchWasOn || flashlight.on; flashlight.setLit(flashlight.on); if (flashlight.on) toast('Your flashlight flickers back on.', 2); }
   }
   torchBadge.update();
+  // As in Level 2 (#341): the greybox 'noticing you' meter over the creature is a debug aid, shown only in the creature gym.
+  if (creature.ai.awarenessBar && !CREATURE_GYM) creature.ai.awarenessBar.visible = false;
   if (torchModel.userData.on !== flashlight.on) torchModel.userData.setOn(flashlight.on);
   airDust.update(dt, player.position);   // #298: never reads the torch
   water.update(dt);              // the standpipe's drip

@@ -130,15 +130,20 @@ export const TUNNEL_MONSTER = {
     glimpse: 0.8,         // s it stays in sight while ducking away before it's gone
     // tunnel.html?play&threat=fast: a stalk (and #199's scare events) about every 20 s
     fast: { cooldown: 20, chance: 1, darkMin: 1, length: [14, 18] },
+    // Once you have your shot (director: Level 2's stalking after the photo, but very light here): it follows you out
+    // more often and for longer, and always well back: down the hall behind you, never close. Eyes at the far end of
+    // your torch, footsteps that stop when you stop. Beam it and it ducks away, then it's back a little later.
+    afterPhoto: { follow: [18, 28], chance: 0.3, darkMin: 2, cooldown: 15, length: [20, 35], depthLength: 10, darkLength: 10 },
   },
 };
 
 // #163: the guaranteed beats.
 /**
- * #333 The drain-grate pop-out, a pattern you can learn. After the reveal, walk near a drain grate it hasn't
- * used yet and it bursts up out of it (lid clank, hiss), ducks back down, and 5-10 s later comes up again
- * from the same grate (or the nearest other one, if you're standing on it) and holds half-out, still, for
- * about 4 s in the glow from the drain: a photograph you can take, and one of the guaranteed windows.
+ * #333 The drain-grate pop-out. After the reveal, walk near a drain grate it hasn't used yet and it bursts up
+ * out of it (lid clank, hiss) and ducks back down. It never comes back up that grate (director): 5-10 s later it
+ * rises out of a different grate in your sight a few metres on (VENT.popApart..popReach), if there is one, and
+ * holds half-out, still, for about 4 s in the glow from the drain (a photograph you can take); otherwise it has
+ * gone on through the drains to a den well away (VENT), and its next showing is somewhere else.
  * At least twice per run, each on a different grate. Your torch on it during the hold is the light-hold
  * rule (it climbs out and rears at you), never the end of your windows.
  */
@@ -157,6 +162,16 @@ export const GRATE_POP = {
   holdOut: 0.6,       // ...and during the hold
   avoid: 2.5,         // m: standing this close to the grate, it comes back up from the nearest other one
   glow: 2.4,          // the drain glow's strength during a pop (a warm work light down in the drain)
+};
+
+/** Down a drain, it goes somewhere else (director): never straight back up the grate it went down. */
+export const VENT = {
+  reuse: 90,        // s before it may come up a grate it went down (or came up) again
+  apart: 12,        // m: ...nor one this close to that grate in that time
+  denFrom: 20,      // m: the den the drain leads to is at least this far from the grate
+  rest: 8,          // s at least in that den before it shows again
+  popApart: 6,      // m: the pop-out's second rise is from a different grate at least this far from the first
+  popReach: 22,     // m from you at most (so you can see it)
 };
 
 export const GUARANTEE = {
@@ -259,9 +274,22 @@ export const BLUFF = {
   beamWarnDist: 10,       // m (#331: superseded by holdTime/holdDist; kept for older tools)
   fearSpike: 35,          // fear added by a charge (a swipe adds the same)
   rest: 20,               // s it rests after a charge
+  // Level 2's charge, in the tunnels (director: the distance equation: the closer you get the better the photo, and
+  // the more danger you're in). Once charges are open, coming within crowdDist of it while it's out sets off the
+  // rear-up (the tell) instead of a quiet bolt. Its line is fixed on where you stood when it reared up: step out of
+  // that line (a side passage, the far wall) and it thunders past; back off or kill your light and it breaks off as
+  // before. Stand there and it runs you down: knocked off your feet and thrown back (knockdown.js), the hit to health
+  // (never below CREATURE_BEHAVIOUR.healthFloor), your torch knocked out, and the fear jump (or the faint, above
+  // faintAbove). Then it's away to a den, and no second charge for `grace` s.
+  crowdDist: 6,           // m
+  chargeOverrun: 4,       // m past where you stood before it gives up the run
+  chargeMaxDist: 22,      // m of run at most
+  hitWithin: 1.3,         // m: closer than this on its run and it hits you
+  hitDamage: 20,          // health, floored
+  grace: 25,              // s after a hit with no charge (it never hits twice back to back)
 };
 // ?threat=fast (director test): shorter waits, and walking straight at it counts as cornering it.
-export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 5 };
+export const BLUFF_FAST = { ...BLUFF, darkTime: 8, afterReveal: 5, swipeEvery: 20, rest: 6, swipeBase: 1, swipeMax: 1, fastCorner: true, noChargeBefore: 5, grace: 8 };
 
 export const TUNNEL_PROFILE = makeProfile({
   id: 'tunnelMonster',
@@ -334,6 +362,17 @@ export function tunnelMonsterBrain(c) {
 const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
   const goTo = (pt, speed, state, why) => { c.setState(state, why); c.agent.speed = speed; c.goal = pt; c.agent.setDestination(pt.x, pt.z); };
   const nearestDen = (from) => [...c.tunnel.dens].sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0];
+  // Down a drain it goes somewhere else (director): the drains run on to a den well away from that grate and from you,
+  // never the one beside it, so it doesn't come straight back up where it went down. Remembered per grate (VENT).
+  const ventDen = (g) => {
+    const p = P() ?? g, far = [...c.tunnel.dens].filter((d) => Math.hypot(d.x - g.x, d.z - g.z) >= VENT.denFrom);
+    const pool = (far.length ? far : [...c.tunnel.dens]).sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z));
+    return pool[Math.floor(c.rand() * Math.min(2, pool.length))] ?? nearestDen(g);
+  };
+  const usedVent = (g) => { (c.ventsUsed ??= {})[g.id] = c.clock; c.lastVent = { id: g.id, x: g.x, z: g.z, at: c.clock }; };
+  /** A grate it may come up out of now: not one it went down (or came up) lately, and not right by the last one. */
+  const ventFree = (g) => c.clock - (c.ventsUsed?.[g.id] ?? -1e9) >= VENT.reuse
+    && !(c.lastVent && c.clock - c.lastVent.at < VENT.reuse && Math.hypot(g.x - c.lastVent.x, g.z - c.lastVent.z) < VENT.apart);
   const G = GUARANTEE;
   c.windows ??= 0; c.grateShown ??= false;
   const F = FIRST_PHOTO;
@@ -368,7 +407,7 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
     let grate = null;
     if (!best) {   // up out of the grate nearest the spot whose way in doesn't pass you
       const gs = [...(c.tunnel.grates?.list ?? [])].sort((a, b) => Math.hypot(a.x - vp.x, a.z - vp.z) - Math.hypot(b.x - vp.x, b.z - vp.z));
-      grate = gs.find((g) => Math.hypot(g.x - vp.x, g.z - vp.z) <= T.comeOutMax && way(g).near >= Math.min(need, T.closest)) ?? null;
+      grate = gs.find((g) => ventFree(g) && Math.hypot(g.x - vp.x, g.z - vp.z) <= T.comeOutMax && way(g).near >= Math.min(need, T.closest)) ?? null;
     }
     const start = best ? best.start : grate ? grate : fallback ? fallback.start : (c.agent.grid.sample(vp.den.x, vp.den.z, 2) ?? vp.den);
     c.agent.x = start.x; c.agent.z = start.z; c.agent.path = null; c.agent.stop?.();
@@ -376,6 +415,7 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
     c.comeOutHow = grate ? 'up out of a drain grate' : 'out of sight';
     if (grate) {
       c.riseGrate = grate; c.riseLeft = T.riseTime; c.squeeze = 1;
+      usedVent(grate);
       c.setState('rise', 'climbing out of a drain grate'); c.afterRise = () => goTo(vp, speed, state, why);
       log('grate-open', { grate: grate.id, distance: +c.playerDistance.toFixed(1), rising: true });
     } else goTo(vp, speed, state, why);
@@ -459,7 +499,8 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
   const B = () => c.bluff ?? BLUFF;
   c.ignored ??= 0; c.heeded ??= 0;
   const sinceReveal = () => (c.revealed && c.revealedAt != null ? c.clock - c.revealedAt : -Infinity);
-  const canCharge = () => sinceReveal() >= Math.max(B().afterReveal, B().noChargeBefore ?? 0);   // #299 both from the reveal
+  const canCharge = () => sinceReveal() >= Math.max(B().afterReveal, B().noChargeBefore ?? 0)   // #299 both from the reveal
+    && c.clock - (c.lastHitAt ?? -1e9) >= (B().grace ?? 0);   // never two hits back to back
   // #299 Cornered, it warns you any time after the reveal (it never drops out of sight while cornered); before
   // charges are allowed the warning ends with it slinking off past you instead of a charge.
   const canWarn = () => c.revealed && c.revealedAt != null && c.state !== 'reveal';
@@ -485,10 +526,13 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
   const warn = (trigger) => {
     c.agent.stop?.(); c.agent.path = null; c.mesh.visible = true;
     c.warnLeft = forgiving() ? B().warnFirst : B().warn; c.warnFrom = c.playerDistance; c.warnTrigger = trigger; c.warnFor = 0; c.warnInLamp = !!c.playerInLight;
+    // Its line is fixed now, on where you stand as it rears up (Level 2's rule): get out of it and it runs past you.
+    { const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1; c.chargeDir = { x: dx / d, z: dz / d }; c.chargeAt = { x: P().x, z: P().z }; }
     c.setState('warn', trigger);
     log('bluff-warning', { trigger, distance: +c.playerDistance.toFixed(1), seconds: c.warnLeft, ignoredBefore: c.ignored });
     return RUN;
   };
+  c.forceWarn = (trigger = 'test') => warn(trigger);   // tools and the gym: rear up (and charge) now
   const fleeHome = (state, why, rest) => {
     c.bluffEndAt = c.clock;   // #331 the light-hold rule waits holdCooldown s after this
     const den = denAway() ?? nearestDen(c.agent);
@@ -499,7 +543,7 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
   };
   const R = () => c.tunnel?.reveal;   // set after the brain is built
   // #198 Stalking --------------------------------------------------------------------------------
-  const S = () => (c.threatFast ? { ...T.stalk, ...T.stalk.fast } : T.stalk);
+  const S = () => (c.threatFast ? { ...T.stalk, ...T.stalk.fast } : c.firstPhoto ? { ...T.stalk, ...T.stalk.afterPhoto } : T.stalk);
   const dread = () => {   // 0..1 each: how deep you are, how long you've been in the dark
     const e = c.tunnel?.entrance, depth = e ? Math.min(1, Math.hypot(P().x - e.x, P().z - e.z) / S().depthFull) : 0;
     return { depth, dark: Math.min(1, (c.tunnel?.darkTime?.() ?? 0) / S().darkFull) };
@@ -703,12 +747,12 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
       if ((c.pops ?? 0) >= P2.max || c.clock - (c.lastPopAt ?? -Infinity) < P2.gap) return false;
       const used = c.poppedGrates ??= [];
       c.popGrate = (c.tunnel.grates?.list ?? []).filter((g) => !used.includes(g.id)).find((g) => {
-        const d = Math.hypot(g.x - P().x, g.z - P().z); return d >= P2.near[0] && d <= P2.near[1] && pc().clearLine(g.x, g.z, P());
+        const d = Math.hypot(g.x - P().x, g.z - P().z); return ventFree(g) && d >= P2.near[0] && d <= P2.near[1] && pc().clearLine(g.x, g.z, P());
       }) ?? null;
       return !!c.popGrate;
     }), act('burst up out of the grate', () => {
       const g = c.popGrate, P2 = POP();
-      c.poppedGrates.push(g.id); c.pops = (c.pops ?? 0) + 1; c.lastPopAt = c.clock;
+      c.poppedGrates.push(g.id); usedVent(g); c.pops = (c.pops ?? 0) + 1; c.lastPopAt = c.clock;
       if (c.state === 'stalk') c.stalkEndAt = c.clock;
       c.pop = { g, phase: 'burst', t: 0, first: c.pops === 1 };
       c.agent.x = g.x; c.agent.z = g.z; c.agent.path = null; c.agent.stop?.();
@@ -743,16 +787,24 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
           }
         } else if (pp.phase === 'wait') {
           if (pp.t >= pp.wait) {
-            // The same grate, or the nearest other one if you're standing on it (always one you can see).
-            let to = g;
-            if (dist < P2.avoid) {
-              to = [...(c.tunnel.grates?.list ?? [])].filter((x) => x !== g && pc().clearLine(x.x, x.z, P()))
-                .sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z))[0] ?? g;
+            // Never back up the grate it ducked into (director): up out of a different one in your sight, a few metres
+            // on, as if it went along the drain under your feet. No such grate: it's gone on through the drains to a den
+            // well away, and its next showing is somewhere else.
+            const to = [...(c.tunnel.grates?.list ?? [])].filter((x) => x !== g && ventFree(x) && Math.hypot(x.x - g.x, x.z - g.z) >= VENT.popApart
+              && pc().clearLine(x.x, x.z, P())).map((x) => ({ x, d: Math.hypot(x.x - P().x, x.z - P().z) }))
+              .filter((o) => o.d >= POP().near[0] && o.d <= VENT.popReach).sort((a, b) => a.d - b.d)[0]?.x;
+            if (!to) {
+              c.mesh.visible = false; c.popSink = 0; c.pop = null;
+              const den = ventDen(g); c.agent.x = den.x; c.agent.z = den.z; c.agent.path = null;
+              c.setState('den', 'on through the drains'); c.restLeft = restFor(6 + c.rand() * 6);
+              log('grate-gone', { grate: g.id, den: { x: +den.x.toFixed(1), z: +den.z.toFixed(1) }, distance: +dist.toFixed(1) });
+              return RUN;
             }
+            usedVent(to);
             pp.g = to; c.agent.x = to.x; c.agent.z = to.z;
             c.vantage = { key: `drain:${to.id}`, light: 'drain', den: nearestDen(to), x: to.x, z: to.z };
             c.mesh.visible = true; c.popSink = H; c.shown = false;
-            log('grate-open', { grate: to.id, distance: +Math.hypot(to.x - P().x, to.z - P().z).toFixed(1), pop: true, back: true });
+            log('grate-open', { grate: to.id, distance: +Math.hypot(to.x - P().x, to.z - P().z).toFixed(1), pop: true, back: true, from: g.id });
             next('rise');
           }
         } else if (pp.phase === 'rise') {
@@ -776,8 +828,8 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
           if (pp.t >= P2.down) {
             g.lid = 0; c.mesh.visible = false; c.popSink = 0; c.pop = null;
             log('grate-duck', { grate: g.id, distance: +dist.toFixed(1), after: 'hold' });
-            c.setState('den', 'back down the drain');
-            const den = nearestDen(c.agent); c.agent.x = den.x; c.agent.z = den.z;
+            c.setState('den', 'back down the drain'); usedVent(g);
+            const den = ventDen(g); c.agent.x = den.x; c.agent.z = den.z;
             c.restLeft = 4 + c.rand() * 4;
           }
         }
@@ -817,39 +869,38 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
           return RUN;
         }
         c.ignored++;
-        // The charge: straight at where you stand now, stopping short of you. It never follows you after.
-        const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1;
-        const stop = Math.max(0, d - B().pullUp);
-        const to = c.agent.grid.sample(c.agent.x + (dx / d) * stop, c.agent.z + (dz / d) * stop, 1) ?? { x: c.agent.x, z: c.agent.z };
-        c.chargeLeft = B().chargeMax;
-        goTo(to, B().chargeSpeed, 'charge', 'you ignored its warning');
+        // The charge: a straight run down the line it fixed when it reared up, past where you stood. It never follows you after.
+        c.chargeLeft = B().chargeMax + 1; c.chargeRun = 0; c.selfMove = true; c.agent.stop?.(); c.agent.path = null;
+        c.setState('charge', 'you ignored its warning'); c.agent.speed = B().chargeSpeed;
         log('bluff-charge', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, trigger: c.warnTrigger, warned: +c.warnFor.toFixed(1) });
         return RUN;
       })),
     seq('Charging', when('charging', () => c.state === 'charge'),
-      act('rush you, then pull up or swipe', () => {
-        c.faceToward(P().x, P().z, c.dt, 10);
+      act('run you down, or thunder past', () => {
+        const K = B(), dir = c.chargeDir ?? { x: 0, z: 1 }, step = K.chargeSpeed * c.dt;
         c.chargeLeft -= c.dt;
-        if (c.agent.hasPath && c.agent.remainingDistance > 0.4 && c.chargeLeft > 0 && c.playerDistance > B().pullUp) return RUN;
-        c.agent.stop?.(); c.agent.path = null;
-        const sinceSwipe = c.lastSwipeAt == null ? Infinity : c.clock - c.lastSwipeAt;
-        const chance = Math.min(B().swipeMax, B().swipeBase + B().swipePerIgnore * (c.ignored - 1));
-        if (sinceSwipe >= B().swipeEvery && c.playerDistance < B().pullUp + 1.5 && c.rand() < chance) {
-          c.lastSwipeAt = c.clock;
-          c.setState('swipe', 'it lashes out');
-          c.swipeLeft = 0.45;
-          log('swipe', { distance: +c.playerDistance.toFixed(1), ignored: c.ignored, chance: +chance.toFixed(2) });
-        } else {
-          log('bluff-pulled-up', { distance: +c.playerDistance.toFixed(1), connected: c.playerDistance <= B().pullUp + B().connectReach, ignored: c.ignored, swipeIn: sinceSwipe >= B().swipeEvery ? 0 : Math.round(B().swipeEvery - sinceSwipe) });
-          fleeHome('withdraw', 'pulled up short', B().rest);
-        }
-        return RUN;
-      })),
-    seq('Swiping', when('swiping', () => c.state === 'swipe'),
-      act('one sweep of the arm, then away', () => {
-        c.faceToward(P().x, P().z, c.dt, 10);
-        if ((c.swipeLeft -= c.dt) > 0) return RUN;
-        fleeHome('withdraw', 'after the swipe', B().rest);
+        c.agent.heading = Math.atan2(-dir.x, -dir.z); c.agent.currentSpeed = K.chargeSpeed;
+        const end = (how) => {
+          c.selfMove = false; c.agent.currentSpeed = 0; c.agent.stop?.(); c.agent.path = null;
+          const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1;
+          if (how === 'hit') {
+            c.lastHitAt = c.clock; c.hits = (c.hits ?? 0) + 1;
+            log('charge-hit', { distance: +d.toFixed(1), dirX: +dir.x.toFixed(3), dirZ: +dir.z.toFixed(3), ignored: c.ignored, run: +c.chargeRun.toFixed(1) });
+            fleeHome('withdraw', 'after the hit', Math.max(B().rest, B().grace ?? 0));
+          } else {
+            log('bluff-pulled-up', { distance: +d.toFixed(1), connected: false, how, ignored: c.ignored, run: +c.chargeRun.toFixed(1) });
+            fleeHome('withdraw', 'pulled up short', B().rest);
+          }
+          return RUN;
+        };
+        if (Math.hypot(P().x - c.agent.x, P().z - c.agent.z) <= K.hitWithin) return end('hit');
+        const nx = c.agent.x + dir.x * step, nz = c.agent.z + dir.z * step;
+        if (!c.agent.grid.isWalkable(nx, nz)) return end('wall');   // a wall in its way: it pulls up against it
+        c.agent.x = nx; c.agent.z = nz; c.chargeRun += step;
+        // Past you along its line (you stepped out of it), or a long run: it gives it up and wheels away.
+        const at = c.chargeAt ?? P(), past = (c.agent.x - at.x) * dir.x + (c.agent.z - at.z) * dir.z;
+        if (Math.hypot(P().x - c.agent.x, P().z - c.agent.z) <= K.hitWithin) return end('hit');
+        if (past > K.chargeOverrun || c.chargeRun > K.chargeMaxDist || c.chargeLeft <= 0) return end('missed');
         return RUN;
       })),
     // #200 Cornered: you're close and its way home runs through you (not while lured, not during the reveal).
@@ -937,8 +988,9 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
         if (t < tm.shut) return RUN;
         g.lid = 0; c.squeeze = 0; c.exitGrate = null;
         log('drain', { grate: g.id, distance: +c.playerDistance.toFixed(1) });   // the lid slams: it's gone
-        c.setState('den', 'gone down a drain');
-        const den = nearestDen(c.agent); c.agent.x = den.x; c.agent.z = den.z;   // the drains run to its dens
+        c.setState('den', 'gone down a drain'); usedVent(g);
+        const den = ventDen(g); c.agent.x = den.x; c.agent.z = den.z;   // the drains run on to a den well away (never back up this one)
+        c.restLeft = Math.max(c.restLeft ?? 0, restFor(VENT.rest));
         return RUN;
       })),
     // #188: backing off (no photo yet): a few metres away from you, still facing you, then it watches again.
@@ -948,22 +1000,6 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
         if (c.agent.hasPath && c.agent.remainingDistance > 0.4) return RUN;
         c.setState('linger', 'watching you again'); c.lingerLeft = Math.max(c.lingerLeft ?? 0, T.linger); c.flinchLeft = flinchTime();
         return RUN;
-      })),
-    // The lunge: a short dash at you, a swipe, then it bolts.
-    seq('Lunging', when('lunging', () => c.state === 'lunge'),
-      act('dash and swipe', () => {
-        c.lungeLeft -= c.dt;
-        c.faceToward(P().x, P().z, c.dt, 12);
-        const dx = P().x - c.agent.x, dz = P().z - c.agent.z, d = Math.hypot(dx, dz) || 1;
-        if (d > 1.2) {
-          const step = Math.min(T.lungeSpeed * c.dt, d - 1.2);
-          const to = c.agent.grid.sample(c.agent.x + (dx / d) * step, c.agent.z + (dz / d) * step, 0.5);
-          if (to) { c.agent.x = to.x; c.agent.z = to.z; }
-        }
-        if (c.lungeLeft > 0 && d > 1.25) return RUN;
-        const hit = d <= T.lungeReach;
-        log('lunge', { hit, distance: +d.toFixed(1), why: c.lungeWhy });
-        return startle(hit ? 'it struck at you' : 'it lunged at you');
       })),
     // Out in the open (creeping or lingering): anything careless startles it.
     seq('Spooked', when('out and you are careless', () => {
@@ -981,14 +1017,10 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
       // (#331 ?threat=fast's "anything counts as cornered" is for walking at it, not for your beam from afar.)
       if (canWarn() && cornered() && !(B().fastCorner && c.spookWhy === 'your light')) return warn('cornered');
       // #331 (#299's beam-up-close warning is now the light-hold rule above: hold the beam on it for B().holdTime s.)
-      // Crowded or rushed at close range (after your first photo): it lunges at you before it bolts.
-      if (!forgiving() && (c.spookWhy === 'you came too close' || c.spookWhy === 'you rushed it') && c.playerDistance < T.lungeRange
-        && c.clock - (c.lastLunge ?? -Infinity) > T.lungeCooldown) {
-        c.lastLunge = c.clock; c.lungeLeft = T.lungeTime; c.lungeWhy = c.spookWhy;
-        c.agent.path = null; c.agent.stop?.();
-        c.setState('lunge', c.spookWhy);
-        log('lunge-start', { why: c.spookWhy, distance: +c.playerDistance.toFixed(1) });
-        return RUN;
+      // The distance equation (Level 2's rule): crowd it or rush it once charges are open and it rears up at you (the
+      // tell), then charges down that line. Before then (the first moments after the reveal) it just goes.
+      if (canWarn() && canCharge() && (c.spookWhy === 'you came too close' || c.spookWhy === 'you rushed it') && c.playerDistance < Math.max(B().crowdDist ?? 0, boltInside())) {
+        return warn(c.spookWhy === 'you rushed it' ? 'you rushed it' : 'too close');
       }
       // #293 No free pass before the first photo: it goes (the window is lost; the next one is still owed).
       return startle(c.spookWhy);
@@ -1076,8 +1108,9 @@ const POP_FROM = new Set(['den', 'withdraw', 'startled', 'stalk']);
         if (darkSinceReveal() < G.firstStalkDark) return RUN;
         if (tryStalk({ force: true })) return RUN;
       }
-      // #198 In the dark, past the reveal: it may come after you instead (checked every 1.5 s).
-      if ((c.stalkCheck = (c.stalkCheck ?? 0) - c.dt) <= 0) { c.stalkCheck = 1.5; if ((c.restLeft <= 0 || c.threatFast) && !c.lightLure && tryStalk()) return RUN; }
+      // #198 In the dark, past the reveal: it may come after you instead (checked every 1.5 s). Once you have your shot
+      // it checks all through its rest (afterPhoto): it is down the hall behind you on your way out, often.
+      if ((c.stalkCheck = (c.stalkCheck ?? 0) - c.dt) <= 0) { c.stalkCheck = 1.5; if ((c.restLeft <= 0 || c.threatFast || c.firstPhoto) && !c.lightLure && tryStalk()) return RUN; }
       // #288 A guaranteed window running late: stop resting and waiting; at the deadline, a floor spot in sight.
       const due = c.revealed && owed() ? (c.lastWindowAt ?? c.revealedAt) + G.deadline - G.deadlineLead : Infinity;
       if (c.clock >= due) c.restLeft = Math.min(c.restLeft, 0);

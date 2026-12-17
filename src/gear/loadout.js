@@ -98,6 +98,41 @@ ITEMS.tagLauncher = {
 
 export const DEFAULT_LOADOUT = ['bait', 'trailCamera', 'audioLure', 'spareBatteries'];
 
+/** #458 The hotbar's look, shared with Level 1's hotbar (l01/l01Hotbar.js). */
+export const LOADOUT_CSS = `
+#loadout { position: fixed; right: 8px; bottom: 44px; display: flex; gap: 4px;
+  pointer-events: none; font: 11px monospace; color: #ddd; z-index: 4; }
+#loadout .slot { padding: 3px 6px; background: #0009; border: 1px solid #666; text-shadow: 0 0 2px #000; white-space: nowrap; }
+#loadout .slot.active { border-color: #ffd88a; background: #2b2116cc; color: #fff; }
+#loadout .slot .k { color: #999; } #loadout .slot.empty { opacity: .4; }
+#loadout .slot.hand { border-color: #7aa0c8; min-width: 92px; } #loadout .slot.hand.active { border-color: #9fd0ff; background: #142030cc; }
+#loadout .slot.hand + .slot:not(.hand) { margin-left: 10px; }
+#loadout-load { position: fixed; right: 8px; bottom: 68px; font: 10px monospace; text-align: right; white-space: pre;
+  text-shadow: 0 0 2px #000; pointer-events: none; z-index: 4; }
+#loadout.hotbar { left: 50%; right: auto; bottom: 40px; transform: translateX(-50%); gap: 16px; align-items: flex-end; }
+#loadout .hb { position: relative; width: 64px; height: 64px; margin-top: 22px; }   /* #470 1.4x, raised off the edge */
+#loadout .hb .n { position: absolute; left: 0; right: 0; top: -22px; text-align: center; font: bold 17px monospace; color: #e0dcd0;
+  text-shadow: 0 0 2px #0c0b1e, 1px 1px 0 #0c0b1e; }
+#loadout .hb i { position: absolute; width: 14px; height: 14px; border: 0 solid #e0dcd0; opacity: .7; filter: drop-shadow(1px 1px 0 #0c0b1e); }
+#loadout .hb i.a { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; } #loadout .hb i.b { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
+#loadout .hb i.c { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; } #loadout .hb i.d { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
+#loadout .hb.on i { border-color: #fff2c0; opacity: 1; width: 18px; height: 18px; } #loadout .hb.on i.a, #loadout .hb.on i.b { border-top-width: 3px; }
+#loadout .hb.on i.a, #loadout .hb.on i.c { border-left-width: 3px; } #loadout .hb.on i.b, #loadout .hb.on i.d { border-right-width: 3px; }
+#loadout .hb.on i.c, #loadout .hb.on i.d { border-bottom-width: 3px; } #loadout .hb.on .n { color: #fff2c0; }
+#loadout .hb svg { position: absolute; left: 8px; top: 8px; image-rendering: pixelated; } #loadout .hb.dim svg { opacity: .35; }
+#loadout .hb .ct { position: absolute; right: 4px; bottom: 2px; font: bold 14px monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; }
+#loadout .hb .sub { position: absolute; left: -8px; right: -8px; bottom: -15px; text-align: center; font: bold 11px monospace; color: #ffd88a; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; white-space: nowrap; }   /* #482 spare batteries under the torch slot */
+#loadout-load.hotbar { bottom: 36px; }
+#loadout-msg { position: fixed; right: 8px; bottom: 112px; font: 12px monospace;
+  color: #ffd88a; text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 4; }`;
+
+/** #458 One hotbar slot: four corner brackets, its key above, an icon inside, a count where it stacks, a line under it. */
+export function hotbarCell(n, id, on, count, dim = false, sub = null) {
+  return `<div class="hb${on ? ' on' : ''}${dim ? ' dim' : ''}" data-n="${n}" data-id="${id ?? ''}"><span class="n">${n}</span>`
+    + `<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${id ? iconSvg(id, 48) : ''}${count != null && id ? `<span class="ct">${count}</span>` : ''}`
+    + `${sub != null ? `<span class="sub">${sub}</span>` : ''}</div>`;
+}
+
 export class Loadout {
   /**
    * owned: { itemId: count } from base camp. slots: itemIds (up to 4). gear: live systems.
@@ -336,32 +371,7 @@ export class Loadout {
   // --- HUD: four slots along the bottom centre --------------------------------------------
   buildHud() {
     const css = document.createElement('style');
-    css.textContent = `
-#loadout { position: fixed; right: 8px; bottom: 44px; display: flex; gap: 4px;
-  pointer-events: none; font: 11px monospace; color: #ddd; z-index: 4; }
-#loadout .slot { padding: 3px 6px; background: #0009; border: 1px solid #666; text-shadow: 0 0 2px #000; white-space: nowrap; }
-#loadout .slot.active { border-color: #ffd88a; background: #2b2116cc; color: #fff; }
-#loadout .slot .k { color: #999; } #loadout .slot.empty { opacity: .4; }
-#loadout .slot.hand { border-color: #7aa0c8; min-width: 92px; } #loadout .slot.hand.active { border-color: #9fd0ff; background: #142030cc; }
-#loadout .slot.hand + .slot:not(.hand) { margin-left: 10px; }
-#loadout-load { position: fixed; right: 8px; bottom: 68px; font: 10px monospace; text-align: right; white-space: pre;
-  text-shadow: 0 0 2px #000; pointer-events: none; z-index: 4; }
-#loadout.hotbar { left: 50%; right: auto; bottom: 40px; transform: translateX(-50%); gap: 16px; align-items: flex-end; }
-#loadout .hb { position: relative; width: 64px; height: 64px; margin-top: 22px; }   /* #470 1.4x, raised off the edge */
-#loadout .hb .n { position: absolute; left: 0; right: 0; top: -22px; text-align: center; font: bold 17px monospace; color: #e0dcd0;
-  text-shadow: 0 0 2px #0c0b1e, 1px 1px 0 #0c0b1e; }
-#loadout .hb i { position: absolute; width: 14px; height: 14px; border: 0 solid #e0dcd0; opacity: .7; filter: drop-shadow(1px 1px 0 #0c0b1e); }
-#loadout .hb i.a { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; } #loadout .hb i.b { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
-#loadout .hb i.c { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; } #loadout .hb i.d { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
-#loadout .hb.on i { border-color: #fff2c0; opacity: 1; width: 18px; height: 18px; } #loadout .hb.on i.a, #loadout .hb.on i.b { border-top-width: 3px; }
-#loadout .hb.on i.a, #loadout .hb.on i.c { border-left-width: 3px; } #loadout .hb.on i.b, #loadout .hb.on i.d { border-right-width: 3px; }
-#loadout .hb.on i.c, #loadout .hb.on i.d { border-bottom-width: 3px; } #loadout .hb.on .n { color: #fff2c0; }
-#loadout .hb svg { position: absolute; left: 8px; top: 8px; image-rendering: pixelated; } #loadout .hb.dim svg { opacity: .35; }
-#loadout .hb .ct { position: absolute; right: 4px; bottom: 2px; font: bold 14px monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; }
-#loadout .hb .sub { position: absolute; left: -8px; right: -8px; bottom: -15px; text-align: center; font: bold 11px monospace; color: #ffd88a; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; white-space: nowrap; }   /* #482 spare batteries under the torch slot */
-#loadout-load.hotbar { bottom: 36px; }
-#loadout-msg { position: fixed; right: 8px; bottom: 112px; font: 12px monospace;
-  color: #ffd88a; text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 4; }`;
+    css.textContent = LOADOUT_CSS;
     document.head.append(css);
     this.el = Object.assign(document.createElement('div'), { id: 'loadout' });
     this.msg = Object.assign(document.createElement('div'), { id: 'loadout-msg' });
@@ -390,9 +400,7 @@ export class Loadout {
    *  icon inside and a count where it stacks. A slot whose thing is in your hand gets bright, thick brackets. */
   renderHotbar() {
     const h = this.hands, lost = h.lost ?? new Set(), cells = [];
-    const cell = (n, id, on, count, dim = false, sub = null) => cells.push(`<div class="hb${on ? ' on' : ''}${dim ? ' dim' : ''}" data-n="${n}" data-id="${id ?? ''}"><span class="n">${n}</span>`
-      + `<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${id ? iconSvg(id, 48) : ''}${count != null && id ? `<span class="ct">${count}</span>` : ''}`
-      + `${sub != null ? `<span class="sub">${sub}</span>` : ''}</div>`);
+    const cell = (n, id, on, count, dim = false, sub = null) => cells.push(hotbarCell(n, id, on, count, dim, sub));
     cell(1, 'camera', h.has('camera'), this.toolCount?.camera?.() ?? null, lost.has('camera'));
     cell(2, 'flashlight', h.has('flashlight'), this.toolCount?.flashlight?.() ?? null, lost.has('flashlight'), this.toolSub?.flashlight?.() ?? null);   // #482 spares under it
     for (let i = 0; i < HOTBAR - 2; i++) {

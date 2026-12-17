@@ -67,5 +67,5 @@ test('#406 wiring: the look-at prompt, E fills, Q waits for the release when cro
   assert.match(main, /\[Hold Q \+ crouch\] Cup hands and drink: untreated/);
   assert.match(main, /survival\.hydration\.fill\(/);   // #449 fill(src): the lake faced from the shore
   const surv = readFileSync(new URL('../src/survival/survival.js', import.meta.url), 'utf8');
-  assert.match(surv, /qDeferred/); assert.match(surv, /hy\.waterSummary\(\)/);   // #417 the canteen state now comes with every container
+  assert.match(surv, /qDeferred/); assert.match(readFileSync(new URL('../src/ui/survivalHud.js', import.meta.url), 'utf8'), /hy\.waterSummary\(\)/);   // #417 the canteen state now comes with every container
 });

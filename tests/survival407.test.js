@@ -64,7 +64,7 @@ test('upset stomach: ~35% a drink, 2-4 game min later, ~20 game min, thirst ×2,
   // the player is held crouched in a cramp, and the sway and tint are wired
   const src = readFileSync(new URL('../src/player.js', import.meta.url), 'utf8');
   assert.match(src, /crampFor > 0/); assert.match(src, /sickSway/);
-  assert.match(readFileSync(new URL('../src/survival/survival.js', import.meta.url), 'utf8'), /sick-tint/);
+  assert.match(readFileSync(new URL('../src/ui/survivalHud.js', import.meta.url), 'utf8'), /sick-tint/);
   const gym = readFileSync(new URL('../src/gyms/oroMedonteGym.js', import.meta.url), 'utf8');
   for (const k of ['Illness chance', 'Upset stomach lasts', 'Coffee count']) assert.match(gym, new RegExp(k));
 });

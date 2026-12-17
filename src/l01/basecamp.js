@@ -19,11 +19,11 @@ import { pixelIcon } from '../ui/pixelIcons.js';
 
 export const CAMP_ITEMS = Object.freeze([
   { id: 'A01', key: 'lunch', name: 'Packed lunch', kind: 'supply', cents: 800, unlock: 'L01', max: 3,
-    what: 'One more packed lunch in your pack from the start (a big meal: +40 HUNGER).' },
+    what: 'One more packed lunch in your pack from the start (a big meal: +40 ENERGY).' },
   { id: 'B04', key: 'dryClothes', name: 'Spare dry clothing bundle', kind: 'gear', cents: 2000, unlock: 'L01', max: 1,
     what: 'A second change of dry clothes on every trip: X works twice.' },
   { id: 'A02', key: 'snack', name: 'Trail snack', kind: 'supply', cents: 400, unlock: 'L02', max: 4,
-    what: 'Quick energy in your pocket from the start (+15 HUNGER).' },
+    what: 'Quick energy in your pocket from the start (+15 ENERGY).' },
   { id: 'B05', key: 'boots', name: 'Hiking boots', kind: 'gear', cents: 9000, unlock: 'L02', max: 1,
     what: 'Replace the walking shoes: wading soaks you half as fast.' },
 ]);
