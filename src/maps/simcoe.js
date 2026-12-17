@@ -380,9 +380,11 @@ export function buildSimcoeMap(scene) {
   }
 
   const surfaceAt = (x, z) => {
-    const h = heightAt(x, z);
-    if (h > SIMCOE.waterY + 0.05) return 'dry';
-    return SIMCOE.waterY - h < SIMCOE.shallowDepth ? 'shallow' : 'deep';
+    // #490 Water only where your feet are under the surface (the same 3 cm as waterAt): the damp beach just above the
+    // waterline is dry ground, so it doesn't slow, soak or tire you.
+    const d = SIMCOE.waterY - heightAt(x, z);
+    if (d <= SIMCOE.wetDepth) return 'dry';
+    return d < SIMCOE.shallowDepth ? 'shallow' : 'deep';
   };
   const speedAt = (x, z) => ({ dry: 1, shallow: SIMCOE.shallowSpeed, deep: 0.35 })[surfaceAt(x, z)];
   const landmarks = Object.fromEntries([...CAMPS, ...OBSERVATION].map((p) => [p.id, { x: p.x, z: p.z }]));
@@ -403,7 +405,7 @@ export function buildSimcoeMap(scene) {
     waterHeight: SIMCOE.waterY,
     // #449 The lake under (x, z): the canteen refill (#406), cupped hands and placeholder fishing read it. No `water`
     // (no swimming or boat here): the wade limit still stops you before deep water.
-    waterAt: (x, z) => { const d = SIMCOE.waterY - heightAt(x, z); return d > 0.03 ? { surface: SIMCOE.waterY, depth: d, kind: 'lake' } : null; },
+    waterAt: (x, z) => { const d = SIMCOE.waterY - heightAt(x, z); return d > SIMCOE.wetDepth ? { surface: SIMCOE.waterY, depth: d, kind: 'lake' } : null; },
     shallowDepth: SIMCOE.shallowDepth,
     noBigfoot: true,
     level: 3,
