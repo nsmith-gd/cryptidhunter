@@ -50,6 +50,12 @@ await page.evaluate(() => { const g = window.__game, cam = g.camera, a = g.crypt
 await frames(2); await shot('windup-pose-low-head-down');
 await page.evaluate(() => { const cam = window.__game.camera, s = cam.userData.save; cam.position.copy(s.p); cam.quaternion.copy(s.q); });
 await face(); await hold(false);
+// open ground for the rest (the gym's spot is beside a trunk, so a charge from most sides runs into it): no blocked cell
+// within 3 m, the Gouger kept where it is
+await page.evaluate(() => { const g = window.__game, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger'), grid = c.agent.grid, P = g.player.position;
+  const open = (x, z) => { for (let r = 0; r <= 3; r += 0.5) for (let a = 0; a < 6.283; a += 0.4) if (!grid.isWalkable(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; return true; };
+  for (let r = 4; r < 60; r += 2) for (let a = 0; a < 6.283; a += 0.3) { const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
+    if (open(x, z) && Math.abs(g.map.heightAt(x, z) - g.map.heightAt(P.x, P.z)) < 2) { P.set(x, g.map.heightAt(x, z), z); return; } } });
 // 2) stand still: the hit, then "It's circling — move"
 await until(() => { const g = window.__game, H = g.huntGym.hunt, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger');
   if (H.phase === 'shadow' && H.grace <= 0 && !H.hits && c.p && H.blockedAt(c.p) == null) H.startSetup(); return H.hits >= 1; });
