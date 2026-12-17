@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import {
   pixelMaterial, gripTexture, oliveCaseTexture, gloveLeatherTexture, canvasTexture, anodizedTexture, leatheretteTexture,
 } from '../art/pixelTex.js';
-import { buildTorchHand, buildCameraHand, buildGoggles, buildTrailCam } from './viewmodelModels.js';
+import { buildTorchHand, buildGoggles, buildTrailCam } from './viewmodelModels.js';
+import { buildCameraModel } from '../l01/handGear.js';   // #486 the same camera as Level 1
 
 // First-person hands and held gear (#44, rebuilt #57): sculpted low-poly models (viewmodelModels.js),
 // flat-shaded with pixel textures.
@@ -80,8 +81,8 @@ export class Viewmodel {
     // --- left: hands the camera model to the photo camera's raise animation ---------------
     this.left = new THREE.Group();
     this.left.name = 'viewmodel-left';
-    const camHand = buildCameraHand(M);
-    camHand.rotation.set(0.3, 0.85, 0.12);            // held low, lens turned out to the right, as if ready to raise
+    // #486 Level 1's camera (paintCameraBody): same body, strap and lens, held square like Level 1 holds it.
+    const camHand = this.cameraModel = buildCameraModel();
     this.left.add(camHand);
     if (photo?.body) {
       // Replace the greybox block inside the photo camera's animated group with this model.
@@ -181,7 +182,7 @@ export class Viewmodel {
     // Left hand idles with the same breath and bob (the photo camera moves its parent group).
     this.left.position.set(bobX * 0.8 - this.sway.x * 0.7 - shakeX * 0.9, breathe * 1.2 - bobY * 0.8 + shakeY * 1.1, 0);
     this.left.rotation.z = -shakeR * 0.8;
-    this.left.scale.x = this.swapHands ? -1 : 1;   // #355 the camera in the right hand
+    // #355 the camera in the right hand: photo.side already moves it there. #486 never mirrored, so it reads as Level 1's camera.
     this.left.visible = this.photo?.held !== false && !this.player?.seatedIn;
 
     // Goggles: down over the eyes while night vision is on.

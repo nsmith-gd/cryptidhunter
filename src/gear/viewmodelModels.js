@@ -79,41 +79,7 @@ export function buildTorchHand(M) {
   return g;
 }
 
-/** Left hand cradling the camera: body + grip + prism hump + turned lens, fingers round the lens. */
-export function buildCameraHand(M) {
-  const g = new THREE.Group();
-  const body = blend([
-    [roundBox([0, 0, 0], [0.072, 0.045, 0.03], 0.009), 0.01],
-    [ellipsoid([0.063, -0.004, -0.02], [0.02, 0.046, 0.022]), 0.012],         // hand grip
-    [roundBox([-0.004, 0.05, 0.002], [0.026, 0.016, 0.026], 0.007), 0.01],    // viewfinder prism
-    [capsule([-0.047, 0.044, 0.004], [-0.047, 0.057, 0.004], 0.012), 0.004],  // mode dial
-    [capsule([0.045, 0.045, 0.0], [0.045, 0.052, 0.0], 0.007), 0.003],        // shutter collar
-  ], 0.008);
-  g.add(sculpt(body, [-0.09, -0.06, -0.05], [0.1, 0.08, 0.045], 0.0035, M.leatherette));
-  const lens = turned([[0.031, 0.025], [0.034, 0.03], [0.034, 0.05], [0.032, 0.053], [0.032, 0.075], [0.035, 0.08], [0.035, 0.098], [0.031, 0.1]], M.grip, 16, 40);
-  g.add(lens);
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.027, 16), M.glass); glass.position.z = -0.099; glass.rotation.y = Math.PI;
-  const mount = new THREE.Mesh(new THREE.CircleGeometry(0.031, 16), M.metal); mount.position.z = -0.026;   // closes the barrel's back
-  const ring = turned([[0.0335, 0.05], [0.0352, 0.052], [0.0352, 0.06], [0.0335, 0.062]], M.metal, 16);     // focus ring
-  g.add(glass, mount, ring);
-  const shutter = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 8), M.red); shutter.position.set(0.045, 0.055, 0);
-  g.add(shutter);
-  // Left glove: palm under the lens, fingers curling up round it, thumb on the left side.
-  const fingers = curledFingers({ R: 0.043, zs: [-0.048, -0.0665, -0.085], from: -2.6, to: -0.4, radius: 0.0098 });
-  const glove = blend([
-    [ellipsoid([-0.012, -0.05, -0.06], [0.034, 0.016, 0.04]), 0.018],                // palm under the lens
-    ...fingers.map((f) => [f, 0.0025]),
-    [capsule([-0.04, -0.02, -0.055], [-0.041, 0.012, -0.075], 0.012, 0.0105), 0.01], // thumb up the left side
-    [capsule([-0.03, -0.06, -0.02], [-0.11, -0.13, 0.12], 0.028, 0.032), 0.02],      // wrist
-  ], 0.012);
-  g.add(sculpt(glove, [-0.14, -0.16, -0.11], [0.07, 0.02, 0.14], 0.0032, M.glove));
-  const sleeve = blend([
-    [capsule([-0.1, -0.12, 0.1], [-0.2, -0.24, 0.42], 0.044, 0.058), 0.02],
-    [ellipsoid([-0.1, -0.12, 0.1], [0.048, 0.048, 0.022]), 0.015],
-  ]);
-  g.add(sculpt(sleeve, [-0.28, -0.32, 0.06], [-0.04, -0.06, 0.45], 0.008, M.sleeve));
-  return g;
-}
+// #486 The camera in hand is Level 1's model now (buildCameraModel in src/l01/handGear.js).
 
 /** Night-vision goggles: twin turned tubes, a moulded bridge and a head-mount arm. */
 export function buildGoggles(M) {
