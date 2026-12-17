@@ -4,7 +4,7 @@
 //   Exhausted (fatigue above 70): each time you run the stamina bar flat you pay `emptyBar` fatigue for it.
 //   Spent (fatigue 100): sprint is locked, walking pace drops and the view drifts. While spent, even a walk over rock can turn an ankle: the one exception to "walking is safe" (#375).
 //   Rest (hold N, standing still, out of the water): you sit down and fatigue falls fast, but the trip clock races while
-//   you sit (the whole world runs `rest.speed` times faster, like sleep), so daylight goes, the Gouger walks on and its
+//   you sit (the whole world runs `rest.speed` times faster: #488 3x, with a 'Resting · time passing' note and the clock), so daylight goes, the Gouger walks on and its
 //   signs age. A sit only gets you down to `rest.floor`: below that takes a night's sleep.
 //   #417 Within `carSafe` m of the parked car exhaustion never stops you: no stumbles, no turned ankles, no drift, and the
 //   vignette holds back so you can see the car. Stagger over and press H. From fatigue `swayFrom` the raised camera and
@@ -42,7 +42,8 @@ export const EXHAUST = {
     sitAfter: 0.3,          // seconds N is held (standing still) before you sit
     rate: 0.55,             // fatigue per world second sitting (where the trip has no clock)
     gameMinutes: 20,        // #407 a full sit (100 down to the floor) burns this many minutes of daylight
-    speed: 12,              // the world runs this many times faster while you sit (12 s of trip clock a second)
+    fireGameMinutes: 8,     // #488 ...but by a lit campfire only this many: fatigue falls 2.5x faster per minute there
+    speed: 3,               // #488 the world runs this many times faster while you sit (was 12: the world raced)
     floor: 25,              // a sit gets you this far; lower needs sleep
   },
   coffee: {
@@ -86,6 +87,8 @@ export class Exhaustion {
   get band() { return this.spent ? 'spent' : this.fatigue.value > FATIGUE.impaired ? 'exhausted' : null; }
   /** World steps per sim step: sitting down makes the trip clock race. */
   get timeScale() { return this.sitting ? EXHAUST.rest.speed : 1; }
+  /** #488 sat within a lit campfire's calm (main sets fireNear: () => is a lit fire close by). */
+  get byFire() { return !!(this.sitting && this.fireNear?.()); }
   get resting() { return this.sitting; }
 
   /** Coffee (3): drink a thermos. Returns { ok, text }. */
@@ -151,7 +154,7 @@ export class Exhaustion {
       if (!canSit) { if (!this.toldWhy) { this.toldWhy = true; this.notify(this.inWater() ? 'You can\'t sit down in the water' : 'Stop walking to sit and rest'); } }
       else if (this.heldFor >= R.sitAfter) {
         if (f.value <= R.floor) { if (!this.toldWhy) { this.toldWhy = true; this.notify(`A sit won't rest you below ${R.floor}: only sleep does`); } }
-        else { this.sitting = true; this.restedFrom = f.value; this.restClock = 0; this.notify('Sitting down to rest (hold N). The day goes by fast while you sit.'); }
+        else { this.sitting = true; this.restedFrom = f.value; this.restClock = 0; this.notify('Sitting down to rest (hold N). Time passes faster while you sit; a lit campfire rests you quicker.'); }
       }
     }
     if (!this.restHeld) { this.heldFor = 0; this.toldWhy = false; this.needRelease = false; }
@@ -203,7 +206,10 @@ export class Exhaustion {
   }
 
   /** #407 Fatigue off per world second sitting: a full sit (100 to the floor) burns `rest.gameMinutes` of daylight. */
-  get restRate() { const R = EXHAUST.rest; return this.minutesPerSecond ? (100 - R.floor) / (R.gameMinutes / this.minutesPerSecond) : R.rate; }
+  get restRate() {
+    const R = EXHAUST.rest, fire = this.byFire, mins = fire ? R.fireGameMinutes : R.gameMinutes;   // #488 a lit fire rests you faster
+    return this.minutesPerSecond ? (100 - R.floor) / (mins / this.minutesPerSecond) : R.rate * (R.gameMinutes / mins);
+  }
 
   standUp(why) {
     if (!this.sitting) return;

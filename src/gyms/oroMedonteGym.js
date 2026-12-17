@@ -59,8 +59,10 @@ const L = map.landmarks, H = map.heightAt;
 if (expedition && !expedition.committed) expedition.commit();
 hunt.start();
 const clock = { scale: 0 };
+// #488 the world's multiplier while you sit (3x), shown in the clock readouts
+const restX = () => (G.exhaustion?.sitting ? ` · RESTING world ×${G.exhaustion.timeScale}${G.exhaustion.byFire ? ' by the fire' : ' (no fire)'}` : '');
 const huntUpdate = hunt.update.bind(hunt);
-// #396 sitting down to rest runs the clock (at least 1× per world step, ×12 world steps a second) even while it's paused here
+// #396 sitting down to rest runs the clock (at least 1× per world step, #488 ×3 world steps a second) even while it's paused here
 hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * (clock.scale || (G.exhaustion?.sitting || G.campSite?.building ? 1 : 0)); };   // #446 building a fire too
 
 // The Gouger at the meadow, grazing, with a profile of its own the sliders can change.
@@ -1101,7 +1103,7 @@ function readouts() {
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Sun (#438)', sunWord()],
-    ['Time', `${fmtTime()} · ${(hunt.elapsed / 60).toFixed(1)} real min in · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}${hunt.elapsed < 300 ? ' (dusk holding)' : ''}`],
+    ['Time', `${fmtTime()} · ${(hunt.elapsed / 60).toFixed(1)} real min in · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}${hunt.elapsed < 300 ? ' (dusk holding)' : ''}${restX()}`],
     ['Sun moved (#441)', sunWatch()],
     ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
@@ -1164,7 +1166,7 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       const signs = G.clues?.clues ?? [], drawn = signs.filter((c) => c.object.visible).length;
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
         + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
-        + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
+        + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min${restX()}`   // #432
         + `\nambient fade ${Math.round((G.hush?.level ?? 0) * 100)}%${G.hush?.on ? ' (woods quiet)' : ''} · Gouger ${gouger ? `${gougerState(gouger)} ${Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z).toFixed(0)} m` : '-'}`   // #443
           + (G.gougerSounds?.mode === 'stalk' && G.gougerSounds.every ? ` · next sound every ${G.gougerSounds.every.map((x) => x.toFixed(1)).join('-')} s` : '')
         + (PERF_ON ? `\n${hitches.text()}` : '')   // #440

@@ -25,7 +25,7 @@ export const CAMPSITE = {
   fireFearFall: 2.5,  // #466 fear per world second off within `safe` m of a lit fire (on top of the seat's), whatever is out there
   safe: 12,           // #466 m: the fire's safe haven (the Gouger keeps out of it: GOUGER_HUNT.fireRadius)
   hint: 'Fire keeps it back',   // #466 the first time you sit by a lit fire
-  seatFearFall: 1.2,  // fear per world second off while you sit (the world runs ~12x: about 15 a real second, more than the dark adds)
+  seatFearFall: 1.2,  // fear per world second off while you sit (#488 the world runs 3x: with a lit fire's 2.5 about 11 a real second)
   light: { color: 0xff9448, intensity: 10, distance: 18, decay: 1.3, y: 0.7 },
 };
 
@@ -184,10 +184,10 @@ export class CampSite {
   /** The prompt line for the HUD, or ''. */
   prompt() {
     if (this.building) return 'Building the fire…';
-    if (this.seat) return `Sitting by the fire${this.seat.ring.lit ? '' : ' (unlit)'} · the day goes by fast · [E] get up`;
+    if (this.seat) return `Sitting by the fire${this.seat.ring.lit ? '' : ' (unlit)'} · time passing · [E] get up`;
     const o = this.offer();
     if (!o) return '';
-    if (o.kind === 'seat') return '[E] Sit on the log: rest and calm down (the clock runs fast while you sit)';
+    if (o.kind === 'seat') return '[E] Sit on the log: rest and calm down (time passes faster while you sit)';
     return this.matches > 0 ? `[E] Build and light a fire: about ${CAMPSITE.buildMinutes} min of daylight (${this.matches} match${this.matches === 1 ? '' : 'es'} left)` : 'Fire ring · no matches left';
   }
 
