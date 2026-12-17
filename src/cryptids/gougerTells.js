@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 
 export const TELLS = {
-  dust: { every: 0.16, life: 0.9, rise: 0.5, spread: 0.7, size: [0.25, 0.75], color: 0x8a7256, opacity: 0.55 },
-  breath: { every: 0.65, life: 1.1, out: 1.1, size: [0.2, 0.6], color: 0xd8d2c4, opacity: 0.45 },
+  dust: { every: 0.16, life: 0.9, rise: 0.5, spread: 0.7, size: [0.35, 1.0], color: 0x8a7256, opacity: 0.6 },
+  breath: { every: 0.65, life: 1.1, out: 1.1, size: [0.3, 0.8], color: 0xd8d2c4, opacity: 0.45 },
   circle: { every: 0.55, dustEvery: 0.12 },
   pool: 48,
 };

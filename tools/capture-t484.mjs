@@ -35,9 +35,15 @@ const state = () => page.evaluate(() => { const H = window.__game.huntGym.hunt; 
 await page.evaluate(() => { const g = window.__game; g.gym361.holdClock(17 * 60 + 30); g.daylight?.snap?.(); g.scene.onBeforeRender = () => { for (const c of g.camera.children) if (!c.isLight) c.visible = false; }; });
 await until(() => window.__game.huntGym.hunt.phase === 'shadow');
 const face = () => page.evaluate(() => { const g = window.__game, P = g.player, a = g.cryptids.cryptids.find((c) => c.profile.id === 'gouger').agent; P.yaw = Math.atan2(-(a.x - P.position.x), -(a.z - P.position.z)); P.pitch = -0.08; });
+// open ground for the rest (the gym's spot is beside a trunk, so a charge from most sides runs into it): no blocked cell
+// within 3 m, the Gouger kept where it is
+await page.evaluate(() => { const g = window.__game, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger'), grid = c.agent.grid, P = g.player.position;
+  const open = (x, z) => { for (let r = 0; r <= 3; r += 0.5) for (let a = 0; a < 6.283; a += 0.4) if (!grid.isWalkable(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; return true; };
+  for (let r = 4; r < 60; r += 2) for (let a = 0; a < 6.283; a += 0.3) { const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
+    if (open(x, z) && Math.abs(g.map.heightAt(x, z) - g.map.heightAt(P.x, P.z)) < 2) { P.set(x, g.map.heightAt(x, z), z); return; } } });
 // 1) the wind-up, square on to you (forced once it has a clear line at you); the sim held still for the stills
 const windupNow = () => until(() => { const g = window.__game, H = g.huntGym.hunt, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger');
-  if (H.phase === 'shadow' && H.grace <= 0 && c.p && H.blockedAt(c.p) == null && Math.hypot(c.agent.x - c.p.x, c.agent.z - c.p.z) > 8) H.startSetup(); return H.phase === 'setup'; });
+  if (H.phase === 'shadow' && H.grace <= 0 && c.p && H.blockedAt(c.p) == null && Math.hypot(c.agent.x - c.p.x, c.agent.z - c.p.z) > 8) H.startSetup(); return H.phase === 'setup' && c.p && H.blockedAt(c.p) == null; });
 const hold = (on) => page.evaluate((on) => { window.__game.sim.paused = on; }, on);
 await windupNow(); await until(() => window.__game.huntGym.hunt.phase !== 'setup' || window.__game.huntGym.hunt.windup > 0.9); await hold(true); await face(); await frames(2); await shot('windup-from-where-you-stand'); console.log(await state(), await page.evaluate(() => JSON.stringify(window.__game.gougerTells()?.stats)));
 await page.evaluate(() => { const g = window.__game, cam = g.camera, a = g.cryptids.cryptids.find((c) => c.profile.id === 'gouger').agent, P = g.player.position;
@@ -47,12 +53,6 @@ await page.evaluate(() => { const g = window.__game, cam = g.camera, a = g.crypt
 await frames(2); await shot('windup-close-dust-and-breath');
 await page.evaluate(() => { const cam = window.__game.camera, s = cam.userData.save; cam.position.copy(s.p); cam.quaternion.copy(s.q); });
 await face(); await hold(false);
-// open ground for the rest (the gym's spot is beside a trunk, so a charge from most sides runs into it): no blocked cell
-// within 3 m, the Gouger kept where it is
-await page.evaluate(() => { const g = window.__game, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger'), grid = c.agent.grid, P = g.player.position;
-  const open = (x, z) => { for (let r = 0; r <= 3; r += 0.5) for (let a = 0; a < 6.283; a += 0.4) if (!grid.isWalkable(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; return true; };
-  for (let r = 4; r < 60; r += 2) for (let a = 0; a < 6.283; a += 0.3) { const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
-    if (open(x, z) && Math.abs(g.map.heightAt(x, z) - g.map.heightAt(P.x, P.z)) < 2) { P.set(x, g.map.heightAt(x, z), z); return; } } });
 // 2) stand still: the hit, then "It's circling — move"
 await until(() => { const g = window.__game, H = g.huntGym.hunt, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger');
   if (H.phase === 'shadow' && H.grace <= 0 && !H.hits && c.p && H.blockedAt(c.p) == null) H.startSetup(); return H.hits >= 1; });
