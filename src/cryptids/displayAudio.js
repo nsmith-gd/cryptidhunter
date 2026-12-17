@@ -86,4 +86,23 @@ export class DisplayAudio {
     og.gain.setValueAtTime(0.0001, s); og.gain.exponentialRampToValueAtTime(1.2, s + 0.008); og.gain.exponentialRampToValueAtTime(0.0001, s + 0.18);
     o.connect(og).connect(out); o.start(s); o.stop(s + 0.2);
   }
+  /** #484 It runs round you: four heavy hoof thuds in a gallop's rhythm and a crash of brush, from where it is. */
+  hoofbeats({ pan = 0, distance = 10 } = {}) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02, vol = Math.max(0.2, 1 - distance / 40);
+    let out = ctx.createGain(); out.gain.value = 0.7 * vol; out.connect(ctx.destination);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); out = p; }
+    for (const at of [0, 0.09, 0.27, 0.36]) {
+      const s = t0 + at, o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.setValueAtTime(95, s); o.frequency.exponentialRampToValueAtTime(40, s + 0.1);
+      og.gain.setValueAtTime(0.0001, s); og.gain.exponentialRampToValueAtTime(1, s + 0.006); og.gain.exponentialRampToValueAtTime(0.0001, s + 0.14);
+      o.connect(og).connect(out); o.start(s); o.stop(s + 0.16);
+    }
+    const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = n;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.7;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+    src.connect(bp).connect(g).connect(out); src.start(t0); src.stop(t0 + 0.5);
+  }
 }
