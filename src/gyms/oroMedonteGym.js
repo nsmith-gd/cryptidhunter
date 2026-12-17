@@ -20,6 +20,7 @@
 import { PERF_BUDGET, FLY, flyPlan, flySample, perfVerdict, verdictText } from '../render/perfBudget.js';   // #428
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
+import { buildForestLodPanel } from './forestLodPanel.js';   // #473
 import { nightAt } from '../maps/daylight.js';   // #432
 import { clockAt, elapsedAt, clockPace } from '../hunt/huntLoop.js';   // #441
 import { HitchMeter } from '../render/hitchMeter.js';   // #440
@@ -812,6 +813,11 @@ ${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id
 <h3>TUNING</h3>${SLIDERS.slice(0, CLIMB0).map(([n, o, k, a, b, st], i) => `<label><span>${n}</span><span id="og-v${i}"></span><input type="range" min="${a}" max="${b}" step="${st}" value="${o[k]}" data-i="${i}"></label>`).join('')}
 <div class="hint">Esc frees the mouse for the panel; click the view to play again. Stream: look at the water and press E to fill the canteen.</div>`;
 document.body.append(panel);
+// #473 the FOREST LOD section (tree LOD distances, tier tint, draw calls and frame time, the four deck views)
+buildForestLodPanel(G, panel, { goDeck: ([, ox, oz, yaw]) => {
+  const d = G.map.tower?.ladderWorld?.deck; if (!d) return;
+  const p = G.player; p.position.set(d.x + ox * (d.half - 0.5), d.y, d.z + oz * (d.half - 0.5)); p.velocity.set(0, 0, 0); p.yaw = yaw; p.pitch = -0.1;
+} });
 // #361 F1 toggles the panel (#405: was H, which ate Drive home; H drives out as in the game); with ?look= it starts hidden.
 if (LOOK_SPOTS[(new URLSearchParams(location.search).get('look') ?? '').toLowerCase()]) panel.style.display = 'none';
 addEventListener('keydown', (e) => { if (e.code === 'F1' && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); panel.style.display = panel.style.display === 'none' ? '' : 'none'; } }, { capture: true });

@@ -10,13 +10,39 @@ import { lodFadeMaterial, NO_FADE } from './lodFade.js';
 // not a flat board), so they follow the day and the night. Each instance's colour carries its atlas cell and its tint.
 
 export const LOD = {
-  tree: { mid: [60, 75], far: [130, 150] },    // full tree -> 4 cards over 60-75 m, 4 -> 2 cards over 130-150 m
-  shrub: { mid: [38, 48], far: [60, 70] },     // bushes and saplings (gone by the cover reach, 80 m)
+  tree: { mid: [60, 75], far: [130, 150], cull: 260 },    // full tree -> 4 cards over 60-75 m, 4 -> 2 cards over 130-150 m
+  shrub: { mid: [38, 48], far: [60, 70], cull: 260 },     // bushes and saplings
   margin: 6,                                   // the cull hands an instance to both tiers this far round a band
+  // #473 the far cards no longer stop dead at the cull's reach (which moves: the fog, and the fire tower's deck stretches
+  // it 1.8x as you step off the ladder): they dissolve through the same ordered dither over their last `end` metres
+  end: 40,
+  // #473 on the fire tower deck the bands move out with the reach: at the deck's full lift (1.8x) by `deck` (1.5x), so the
+  // hand-over is 90-110 m and 195-225 m, out where a tree is a few render pixels across (at 60-75 m it was a ring right
+  // under the deck where the dither read as a hatch). On the ground they stay put (the 1 M triangle budget).
+  deck: 1.5, deckLift: 1.8,
 };
+/** #473 How far the bands are stretched at a cull lift (1 on the ground .. LOD.deck at the deck's full lift). */
+export function bandScale(lift = 1) { return 1 + (LOD.deck - 1) * Math.min(1, Math.max(0, (lift - 1) / (LOD.deckLift - 1))); }
+
+/**
+ * #473 The tiers of one class as drawn: for each, its fade (lod: [lo0, lo1, hi0, hi1] metres) and the cull's window
+ * (from, r: the instances it is sent). `reach`: the cull's live reach for the far tier (its cull x the deck's lift,
+ * capped by the fog). The far tier's dissolve ends `margin` short of it, so a tree the cull hasn't re-sent yet (it
+ * rebuilds every few metres) has already faded. The same numbers drive the shaders, the cull and the tests.
+ */
+export function tierPlan(cls, reach = LOD[cls].cull, scale = 1) {
+  const c = LOD[cls], b = { mid: c.mid.map((v) => v * scale), far: c.far.map((v) => v * scale) }, M = LOD.margin, endHi = Math.max(b.far[1] + 1, reach - M), endLo = Math.max(b.far[1], endHi - LOD.end);
+  return {
+    full: { lod: [-2, -1, b.mid[0], b.mid[1]], from: 0, r: b.mid[1] + M },
+    mid: { lod: [b.mid[0], b.mid[1], b.far[0], b.far[1]], from: Math.max(0, b.mid[0] - M), r: b.far[1] + M },
+    far: { lod: [b.far[0], b.far[1], endLo, endHi], from: Math.max(0, b.far[0] - M), r: reach },
+  };
+}
 export const TREE_KIT = /^kit-(maple|oak|beech|whitePine|hemlock|birch|aspen|cedar|pine|snag|youngPine)(:|$)/;
 export const SHRUB_KIT = /^kit-(bush|sapling)(:|$)/;
 export const ATLAS = { cell: [64, 128], cols: 20 };
+/** #473 the card's soft edge: atlas alpha below [0] is cut, above [1] kept, between dithered (see impostorMaterial). */
+export const IMP_EDGE = [0.25, 0.75];
 export const VIEWS = 4;   // pictures per prototype, every 45 degrees round it
 export const TIER_VIEWS = { mid: [0, 1, 2, 3], far: [0, 2] };
 
@@ -96,6 +122,12 @@ export function bakeImpostors(renderer, protos) {
 export function impostorMaterial(atlas) {
   const mat = new THREE.MeshLambertMaterial({ map: atlas.texture, alphaTest: 0.5, side: THREE.FrontSide });
   mat.onBeforeCompile = (sh) => {
+    // #473 a soft silhouette without blending: the atlas is mipmapped, so a crown's edge carries part alpha; it is cut by
+    // the screen-locked 4x4 ordered dither (the look's own) instead of one hard 0.5 step, so far crowns stay feathery
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        float impBayer(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int m[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[q.x + q.y * 4]) + 0.5) / 16.0; }`)
+      .replace('#include <alphatest_fragment>', `if (clamp((diffuseColor.a - ${IMP_EDGE[0].toFixed(2)}) / ${(IMP_EDGE[1] - IMP_EDGE[0]).toFixed(2)}, 0.0, 1.0) <= impBayer(gl_FragCoord.xy)) discard;`);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aView;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -108,7 +140,7 @@ export function impostorMaterial(atlas) {
           vColor.xyz = vec3(fract(instanceColor.r) / 0.999, instanceColor.g, instanceColor.b);
         #endif`);
   };
-  mat.customProgramCacheKey = () => `oroImpostor${atlas.cols}x${atlas.rows}`;
+  mat.customProgramCacheKey = () => `oroImpostor${atlas.cols}x${atlas.rows}|soft`;
   return mat;
 }
 
@@ -120,7 +152,7 @@ export function packCell(cell, tint) { return new THREE.Color(cell + 0.999 * Mat
  * part; parts of a prototype share their instances). Returns [{ mesh, lod, from, tier }] for the cull.
  */
 export function buildImpostorTiers(atlas, sources, cls, parent) {
-  const band = LOD[cls], base = impostorMaterial(atlas), list = [];
+  const base = impostorMaterial(atlas), list = [];
   const m = new THREE.Matrix4(), t = new THREE.Matrix4(), c = new THREE.Color(), white = new THREE.Color(1, 1, 1);
   for (const tier of ['mid', 'far']) {
     let n = 0; for (const im of sources) n += im.count;
@@ -137,7 +169,7 @@ export function buildImpostorTiers(atlas, sources, cls, parent) {
       }
     }
     mesh.count = j;
-    const lod = tier === 'mid' ? [band.mid[0], band.mid[1], band.far[0], band.far[1]] : [band.far[0], band.far[1], 1e5, 1e5 + 1];
+    const plan = tierPlan(cls), lod = plan[tier].lod;
     mesh.material = lodFadeMaterial(base, lod);
     mesh.name = `lod-${cls}-${tier}`; mesh.castShadow = false; mesh.receiveShadow = true;
     mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -146,8 +178,50 @@ export function buildImpostorTiers(atlas, sources, cls, parent) {
     // so with the hidden sources counted as solid (#434) the card of a tree beside you blocked every photo past it.
     mesh.raycast = () => {};
     parent.add(mesh);
-    list.push({ mesh, lod, from: (tier === 'mid' ? band.mid[0] : band.far[0]) - LOD.margin, tier });
+    list.push({ mesh, lod, from: plan[tier].from, tier, cls });
   }
   return list;
 }
 export { NO_FADE };
+
+/**
+ * #473 How close each species' impostor comes to its model, lit by the map's own lights (`lights`: the scene's
+ * hemisphere / ambient / directional lights, cloned here). Each prototype is drawn alone at `dist` metres, once as the
+ * real model (its kit material, one instance) and once as its mid-tier card, into a small target; the mean colour
+ * (0..255) of the covered pixels of each is compared. Returns [{ key, model, card, diff, cover }] (diff: the largest
+ * channel difference; cover: the card's covered pixels over the model's, its silhouette area ratio).
+ */
+export function impostorColourCheck(renderer, atlas, protos, lights, { dist = 70, size = 96 } = {}) {
+  const rt = new THREE.WebGLRenderTarget(size, size), scene = new THREE.Scene(), buf = new Uint8Array(size * size * 4);
+  for (const l of lights) {
+    const c = l.clone();
+    if (l.isDirectionalLight) { const dir = new THREE.Vector3().subVectors(l.getWorldPosition(new THREE.Vector3()), l.target.getWorldPosition(new THREE.Vector3())).normalize(); c.position.copy(dir.multiplyScalar(100)); c.castShadow = false; scene.add(c.target); c.target.position.set(0, 0, 0); }
+    scene.add(c);
+  }
+  const was = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+  const cardMat = impostorMaterial(atlas), cam = new THREE.PerspectiveCamera(20, 1, 1, dist * 3), id = new THREE.Matrix4(), white = new THREE.Color(1, 1, 1);
+  const mean = (obj) => {
+    scene.add(obj); renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf); scene.remove(obj);
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < buf.length; i += 4) if (buf[i + 3] > 0) { r += buf[i]; g += buf[i + 1]; b += buf[i + 2]; n++; }
+    return n ? { rgb: [r / n, g / n, b / n], n } : { rgb: [0, 0, 0], n: 0 };
+  };
+  const out = [];
+  for (const { key, parts } of protos) {
+    const bnd = atlas.bounds.get(key), cell = atlas.cell.get(key);
+    if (!bnd || cell == null) { out.push({ key, missing: true }); continue; }
+    const h = bnd.y1 - bnd.y0, cy = (bnd.y0 + bnd.y1) / 2, fov = 2 * Math.atan(Math.max(h, 2 * bnd.r) * 0.55 / dist) * 180 / Math.PI;
+    cam.fov = fov; cam.position.set(0, cy, dist); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const model = new THREE.Group();
+    for (const { geo, mat } of parts) { const im = new THREE.InstancedMesh(geo, mat, 1); im.setMatrixAt(0, id); im.setColorAt(0, white); model.add(im); }
+    const card = new THREE.InstancedMesh(impostorGeometry(TIER_VIEWS.mid), cardMat, 1);
+    card.setMatrixAt(0, new THREE.Matrix4().makeScale(2 * bnd.r, h, 2 * bnd.r).setPosition(0, bnd.y0, 0)); card.setColorAt(0, packCell(cell, white));
+    const a = mean(model), c = mean(card);
+    card.geometry.dispose(); card.dispose();
+    out.push({ key, model: a.rgb.map(Math.round), card: c.rgb.map(Math.round), diff: Math.round(Math.max(...a.rgb.map((v, i) => Math.abs(v - c.rgb[i])))), cover: a.n ? +(c.n / a.n).toFixed(2) : 0 });
+  }
+  renderer.setRenderTarget(was.target); renderer.setClearColor(was.color, was.alpha);
+  rt.dispose(); cardMat.dispose();
+  return out;
+}
