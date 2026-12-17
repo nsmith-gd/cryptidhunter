@@ -27,25 +27,39 @@ await page.waitForFunction(() => window.__game?.overlay && window.__game.gym361 
 await page.waitForTimeout(3000);
 await page.click('#overlay'); await page.waitForTimeout(2000); await page.keyboard.press('F1');
 const frames = (n = 2) => page.evaluate((n) => new Promise((ok) => { let k = 0; const f = () => (++k >= n ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
-const until = (fn, arg, ms = 600000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 250 });
+const until = async (fn, arg, ms = 900000) => { const t0 = Date.now(); for (;;) {   // polls, and every 30 s prints where the hunt is
+  try { await page.waitForFunction(fn, arg, { timeout: 30000, polling: 250 }); return; } catch (e) { if (!/Timeout/i.test(e.message) || Date.now() - t0 > ms) throw e; }
+  console.log('  ...', await page.evaluate(() => { const g = window.__game, H = g.huntGym.hunt, a = g.cryptids.cryptids.find((c) => c.profile.id === 'gouger').agent; return `${H.phase} d ${Math.hypot(a.x - g.player.position.x, a.z - g.player.position.z).toFixed(1)} ${H.log.slice(-2).map((l) => `${l.t}:${l.to}:${l.why}`).join(' / ')}`; })); } };
 const shot = async (name) => { await page.screenshot({ path: `${out}/${name}.jpg`, quality: 88 }); console.log('shot', name); };
 const state = () => page.evaluate(() => { const H = window.__game.huntGym.hunt; return `${H.phase} hits ${H.hits} charges ${H.charges} grace ${H.grace.toFixed(1)} last wind-up ${H.lastWindup?.toFixed(2)}`; });
 // light to see it by, the view on it, the held tools out of the way
 await page.evaluate(() => { const g = window.__game; g.gym361.holdClock(17 * 60 + 30); g.daylight?.snap?.(); g.scene.onBeforeRender = () => { for (const c of g.camera.children) if (!c.isLight) c.visible = false; }; });
 await until(() => window.__game.huntGym.hunt.phase === 'shadow');
 const face = () => page.evaluate(() => { const g = window.__game, P = g.player, a = g.cryptids.cryptids.find((c) => c.profile.id === 'gouger').agent; P.yaw = Math.atan2(-(a.x - P.position.x), -(a.z - P.position.z)); P.pitch = -0.08; });
-// 1) the wind-up, square on to you
-await until(() => { const H = window.__game.huntGym.hunt; if (H.phase === 'shadow' && H.grace <= 0) H.startSetup(); return H.phase === 'setup'; });
-await face(); await frames(2); await shot('windup-low-head-down-red-cue'); console.log(await state());
+// 1) the wind-up, square on to you (forced once it has a clear line at you); the sim held still for the stills
+const windupNow = () => until(() => { const g = window.__game, H = g.huntGym.hunt, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger');
+  if (H.phase === 'shadow' && H.grace <= 0 && c.p && H.blockedAt(c.p) == null && Math.hypot(c.agent.x - c.p.x, c.agent.z - c.p.z) > 8) H.startSetup(); return H.phase === 'setup'; });
+const hold = (on) => page.evaluate((on) => { window.__game.sim.paused = on; }, on);
+await windupNow(); await hold(true); await face(); await frames(2); await shot('windup-red-cue-ahead'); console.log(await state());
+await page.evaluate(() => { const g = window.__game, P = g.player; P.yaw += 1.6; });   // look away: the cue still points at it
+await frames(2); await shot('windup-red-cue-it-is-to-your-left');
+await page.evaluate(() => { const g = window.__game, cam = g.camera, a = g.cryptids.cryptids.find((c) => c.profile.id === 'gouger').agent, P = g.player.position;
+  cam.userData.save = { p: cam.position.clone(), q: cam.quaternion.clone() };
+  const dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz), sx = -dz / d, sz = dx / d, x = a.x + dx / d * 3.2 + sx * 1.6, z = a.z + dz / d * 3.2 + sz * 1.6;
+  cam.position.set(x, g.map.heightAt(x, z) + 0.9, z); cam.lookAt(a.x, g.map.heightAt(a.x, a.z) + 0.45, a.z); });
+await frames(2); await shot('windup-pose-low-head-down');
+await page.evaluate(() => { const cam = window.__game.camera, s = cam.userData.save; cam.position.copy(s.p); cam.quaternion.copy(s.q); });
+await face(); await hold(false);
 // 2) stand still: the hit, then "It's circling — move"
-await until(() => window.__game.huntGym.hunt.hits >= 1, null, 600000);
-await face(); await frames(2); await shot('after-hit-its-circling-move'); console.log(await state());
-await page.waitForTimeout(4000); await face(); await frames(2); await shot('grace-circling-readout'); console.log(await state());
+await until(() => { const g = window.__game, H = g.huntGym.hunt, c = g.cryptids.cryptids.find((k) => k.profile.id === 'gouger');
+  if (H.phase === 'shadow' && H.grace <= 0 && !H.hits && c.p && H.blockedAt(c.p) == null) H.startSetup(); return H.hits >= 1; });
+await hold(true); await face(); await frames(2); await shot('after-hit-its-circling-move'); console.log(await state()); await hold(false);
+await page.waitForTimeout(6000); await hold(true); await face(); await frames(2); await shot('grace-circling-readout'); console.log(await state()); await hold(false);
 // 3) once the grace is up: a wind-up, and you step 3 m off its line: it thunders past
-await until(() => { const H = window.__game.huntGym.hunt; if (H.phase === 'shadow' && H.grace <= 0) H.startSetup(); return H.phase === 'setup'; }, null, 600000);
-await face(); await frames(1);
+await windupNow(); await hold(true);
 await page.evaluate(() => { const g = window.__game, P = g.player, H = g.huntGym.hunt, px = -H.line.z, pz = H.line.x;
-  for (const s of [1, -1]) { const x = P.position.x + px * 3 * s, z = P.position.z + pz * 3 * s; if (g.cryptids.cryptids[0].agent.grid?.isWalkable?.(x, z) ?? true) { P.position.set(x, g.map.heightAt(x, z), z); break; } } });
+  for (const s of [1, -1]) { const x = P.position.x + px * 3 * s, z = P.position.z + pz * 3 * s; if (g.cryptids.cryptids.find((c) => c.profile.id === 'gouger').agent.grid?.isWalkable?.(x, z) ?? true) { P.position.set(x, g.map.heightAt(x, z), z); break; } } });
+await hold(false);
 await until(() => { const H = window.__game.huntGym.hunt; return H.phase !== 'setup' && H.phase !== 'charge'; }, null, 600000);
 await face(); await frames(2); await shot('sidestep-it-missed'); console.log(await state(), await page.evaluate(() => window.__game.huntGym.hunt.log.slice(-3).map((l) => `${l.to}: ${l.why}`).join(' / ')));
 console.log('errors', errors.length, errors.slice(0, 3).join(' | '));

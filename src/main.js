@@ -685,7 +685,7 @@ function cryptidEvent(type, e) {
   if (type === 'gouger-grunt') { displayAudio.stamp(huntPan()); captions.say(e.distance < 25 ? 'a low grunt, close' : 'a low grunt somewhere behind you', { x: e.x, z: e.z }, 1.6); }
   if (type === 'gouger-setup') {   // #480 the wind-up: a loud snort from its direction, and the direction cue pulsing red on it
     const hp = huntPan(); displayAudio.play({ pan: hp.pan, distance: Math.min(hp.distance, 3) });
-    captions.say('a loud snort, a hoof stamps: it\'s lining up a charge', { x: e.x, z: e.z }, e.windup ?? 1.6, { danger: true, track: () => ({ x: e.cryptid.agent.x, z: e.cryptid.agent.z }) });
+    captions.say('a loud snort, a hoof stamps: it\'s lining up a charge', { x: e.x, z: e.z }, e.windup ?? 1.6, { danger: true, track: () => ({ x: e.cryptid.agent.x, z: e.cryptid.agent.z }), while: () => e.cryptid.hunt?.phase === 'setup' });
   }
   if (type === 'gouger-circling') huntStatus.show('It\'s circling — move', e.grace);   // #480 its post-hit grace
   if (type === 'gouger-startled') { captions.say('a startled snort, hooves scrambling back', { x: e.x, z: e.z }, 2); photo?.toast(`The flash goes off in its face: ${e.name} rears up and breaks off the charge.`); }

@@ -39,7 +39,8 @@ export class Captions {
   }
 
   /** Show a caption. at: { x, z } to add a direction cue and distance words (opts.plain: the arrow only, the text says where).
-   *  #480 opts.danger: the arrow pulses red; opts.track() -> { x, z }: the arrow keeps pointing at it as you turn and it moves. */
+   *  #480 opts.danger: the arrow pulses red; opts.track() -> { x, z }: the arrow keeps pointing at it as you turn and it moves;
+   *  opts.while() -> bool: it stays up while that holds. */
   say(text, at = null, seconds = 4, opts = {}) {
     const where = at ? this.locate(at.x, at.z) : null;
     this.log.push({ text, bearing: where?.bearing ?? null, at: performance.now() });
@@ -56,7 +57,9 @@ export class Captions {
       requestAnimationFrame(follow);
     }
     while (this.el.children.length > 3) this.el.firstChild.remove();
-    setTimeout(() => { row.style.opacity = '0'; setTimeout(() => row.remove(), 600); }, seconds * 1000);
+    // #480 opts.while() -> bool: the row stays up while it holds (the wind-up's cue lasts the wind-up, whatever the frame rate)
+    const fade = () => { if (opts.while?.() && row.isConnected) { setTimeout(fade, 100); return; } row.style.opacity = '0'; setTimeout(() => row.remove(), 600); };
+    setTimeout(fade, seconds * 1000);
     return row;
   }
 }
