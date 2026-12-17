@@ -8,10 +8,11 @@ import * as THREE from 'three';
 
 export const WORLD_EDGE = {
   rings: 4,          // concentric rings
-  gap: 55,           // m between rings
+  gap: 40,           // m between rings (four rings stay inside the camera's 200 m reach from the boundary)
   segments: 16,      // arc meshes per ring
   step: 22,          // m between silhouette vertices along a ring
-  rise: [[14, 26], [20, 36], [28, 48], [36, 62]],   // [min, max] hill height per ring, near -> far (m above baseY)
+  rise: [[4, 15], [10, 26], [16, 36], [22, 46]],   // [min, max] hill height per ring, near -> far (m above baseY): each
+                     // ring stands a little higher in view than the one in front, so the crests layer
   sink: 14,          // m the skirt runs below baseY, so no gap shows at the foot
   squareP: 8,        // superellipse exponent for `square` rings (higher = squarer)
 };
@@ -55,10 +56,10 @@ export function buildWorldEdge({ radius, fogColor = 0x5a4070, hazeColor = 0xd08a
     const R = radius + ri * gap, [lo, hi] = WORLD_EDGE.rise[Math.min(ri, WORLD_EDGE.rise.length - 1)];
     // the ring's silhouette: one height per vertex all the way round (two octaves of rolling hills plus facet jitter)
     const n = Math.max(segments * 3, Math.round(2 * Math.PI * R / WORLD_EDGE.step)), per = Math.ceil(n / segments);
-    const ph1 = rnd() * 6.283, ph2 = rnd() * 6.283, k1 = 3 + Math.floor(rnd() * 3), k2 = 9 + Math.floor(rnd() * 5);
+    const ph1 = rnd() * 6.283, ph2 = rnd() * 6.283, ph3 = rnd() * 6.283, k1 = 7 + Math.floor(rnd() * 5), k2 = 19 + Math.floor(rnd() * 7), k3 = 41 + Math.floor(rnd() * 9);
     const tops = Array.from({ length: n + 1 }, (_, i) => {
       const a = (i % n) / n * Math.PI * 2;
-      const u = 0.5 + 0.32 * Math.sin(a * k1 + ph1) + 0.14 * Math.sin(a * k2 + ph2) + (i % n ? (rnd() - 0.5) * 0.18 : 0);
+      const u = 0.5 + 0.28 * Math.sin(a * k1 + ph1) + 0.16 * Math.sin(a * k2 + ph2) + 0.08 * Math.sin(a * k3 + ph3) + (i % n ? (rnd() - 0.5) * 0.16 : 0);
       return lo + (hi - lo) * Math.min(1, Math.max(0, u));
     });
     tops[n] = tops[0];

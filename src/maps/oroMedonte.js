@@ -1912,7 +1912,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   cabin.toWorld = (x, y, z) => new THREE.Vector3(CABIN_AT.x + x * cc + z * cs, cabY + y, CABIN_AT.z - x * cs + z * cc);
 
   // #474 the far hill ring past the boundary (scenery only: no colliders, not walkable; the boundary is unchanged)
-  const worldEdge = buildWorldEdge({ radius: H + 40, square: true, fogColor: duskGrade().fogColor, hazeColor: duskGrade().skyHorizon, baseY: 0 }); scene.add(worldEdge);
+  const worldEdge = buildWorldEdge({ radius: H + 50, square: true, fogColor: duskGrade().fogColor, hazeColor: duskGrade().skyHorizon, baseY: 0 }); scene.add(worldEdge);
 
   return {
     tower, cabin, worldEdge, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
