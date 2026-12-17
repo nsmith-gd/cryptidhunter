@@ -1513,8 +1513,8 @@ const fishing = hasLake ? new ShoreFishing({ food: survival.nutrition.food, seed
 const castLand = () => { camera.getWorldDirection(_lookDir); const h = Math.hypot(_lookDir.x, _lookDir.z) || 1; return { x: player.position.x + _lookDir.x / h * FISH.reach, z: player.position.z + _lookDir.z / h * FISH.reach }; };
 // #492 the float where the line lands: bobbing while you wait, ducking under when it bites
 const fishFloat = fishing ? (() => { const g = new THREE.Group(); g.name = 'fish-float';
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8), new THREE.MeshLambertMaterial({ color: 0x7a2018 })); top.position.y = 0.06;
-  const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.03, 0.08, 8), new THREE.MeshLambertMaterial({ color: 0xe0dcd0 }));
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.18, 8), new THREE.MeshLambertMaterial({ color: 0xb8402c })); top.position.y = 0.13;
+  const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.07, 0.18, 8), new THREE.MeshLambertMaterial({ color: 0xe0dcd0 }));
   g.add(top, bot); g.visible = false; scene.add(g); return g; })() : null;
 const fishBarEl = fishing && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'fish-bar' }) : null;
 if (fishBarEl) {
@@ -1662,10 +1662,11 @@ function simulateOnce(dt, extra = false) {
   if (fishing && !extra) {   // #449 holding E at the lake
     const f = fishing.update(dt, input.locked && lookLake(), player.position, castLand());
     if (f?.text) survival.toast(f.text);
+    if (f?.bite && fishing.float) fishRises?.splash(fishing.float.x, fishing.float.z);   // #492 the bite splashes
     if (f?.bite) displayAudio.stamp({ pan: 0, distance: 12 });   // #492 a plop as the float goes under
     if (fishFloat) {   // #492 the float: out while the line is, bobbing; under when it bites
       fishFloat.visible = !!fishing.float && fishing.state !== 'cast';
-      if (fishFloat.visible) fishFloat.position.set(fishing.float.x, (map.waterHeight ?? 0) + (fishing.state === 'bite' ? -0.07 : Math.sin(hunt.elapsed * 3) * 0.015), fishing.float.z);
+      if (fishFloat.visible) fishFloat.position.set(fishing.float.x, (map.waterHeight ?? 0) + (fishing.state === 'bite' ? -0.1 + Math.sin(hunt.elapsed * 19) * 0.06 : Math.sin(hunt.elapsed * 3) * 0.02), fishing.float.z);
     }
   }
   knocks.update(dt);

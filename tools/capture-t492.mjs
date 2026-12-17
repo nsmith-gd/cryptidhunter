@@ -39,30 +39,33 @@ const stand = (x, z) => page.evaluate(([x, z]) => { const g = window.__game, P =
 await frames(3); await shot('01-objective-on-arrival');
 // 2) the tell, from the Point: skip to the next window (it rises in ~7 s, its tell from ~5 s before)
 await page.evaluate(() => document.getElementById('igo-skip').click());
+await until(() => window.__game.igopogo.schedule?.next || true);
+const obs = await page.evaluate(() => { const g = window.__game, z = g.igopogo.schedule?.next?.zone ?? g.igopogo.zone; const o = Object.values(g.map.observation ?? {}); const tgt = z ?? { x: 6, z: -55 }; o.sort((a, b) => Math.hypot(a.x - tgt.x, a.z - tgt.z) - Math.hypot(b.x - tgt.x, b.z - tgt.z)); return o[0] ?? { x: 6, z: -17.8 }; });
+console.log('obs', JSON.stringify(obs)); await stand(obs.x, obs.z);
 await until(() => window.__game.igopogo.tellLevel > 0.9);
 await hold(true);
 const ig = await page.evaluate(() => ({ ...window.__game.igopogo.pos }));
 await look(ig.x, ig.z, -0.1); await frames(2); await shot('02-tell-v-wake-and-swell-from-the-point');
-await page.evaluate(() => { const c = window.__game.camera; c.userData.fov0 = c.fov; c.fov = 22; c.updateProjectionMatrix(); }); await frames(2); await shot('03-tell-zoomed');
-await page.evaluate(() => { const c = window.__game.camera; c.fov = c.userData.fov0; c.updateProjectionMatrix(); });
 await hold(false);
 await until(() => window.__game.igopogo.riseLevel > 0.95);
 await hold(true); const ig2 = await page.evaluate(() => ({ ...window.__game.igopogo.pos })); await look(ig2.x, ig2.z, -0.06); await frames(2); await shot('04-surfaced'); await hold(false);
 // 3) fish rising off the open beach, and fishing there
 const spots = await page.evaluate(() => window.__game.map.fishSpots);
-const sp = spots[1], shore = await page.evaluate((x) => { const g = window.__game; let z = 0; for (z = 10; z > -40; z -= 0.25) if (g.map.heightAt(x, z) < 0.1) break; return z + 0.8; }, sp.x);
-await stand(sp.x, shore); await look(sp.x, sp.z, -0.22);
+const shoreAt = (x) => page.evaluate((x) => { const m = window.__game.map; for (let z = 10; z > -60; z -= 0.25) { const w = m.waterAt(x, z); if (w && w.kind === 'lake' && w.depth > 0.05) return z + 2.5; } return 0; }, x);
+const sp = spots[1], shore = await shoreAt(sp.x);
+await stand(sp.x, shore); await look(sp.x, sp.z, -0.3); await frames(2);
 await page.waitForTimeout(4000); await hold(true); await frames(2); await shot('05-fish-rising-small-rings'); console.log('rings live', await page.evaluate(() => window.__game.fishRises.live.length)); await hold(false);
 console.log('lookLake', await page.evaluate(() => window.__game.lookLake()));
 await page.keyboard.down('KeyE'); await page.waitForTimeout(2500); await page.keyboard.up('KeyE');
-await until(() => window.__game.fishing.state === 'waiting');
+await until(() => window.__game.fishing.state === 'waiting', null, 60000);
 await page.evaluate(() => { const f = window.__game.fishing; console.log('near', f.near, 'wait', f.wait); f.t = f.wait - 1.5; });   // the capture skips most of the 20-40 s wait
-await until(() => window.__game.fishing.state === 'bite'); await hold(true); await panel(false); await frames(2); await shot('06-bite-float-under-press-E'); await hold(false);
-await page.keyboard.press('KeyE'); await frames(2); await shot('07-caught-a-fish'); console.log('fish', await page.evaluate(() => window.__game.survival.nutrition.food.fish));
+await until(() => window.__game.fishing.state === 'bite'); await frames(1); await hold(true); await panel(false); await frames(2); await shot('06-bite-float-under-press-E'); await hold(false);
+await page.evaluate(() => { const s = window.__game.survival, t = s.toast.bind(s); s.toast = (m) => { t(m); clearTimeout(s.toastTimer); }; });   // the capture keeps each message up
+await page.keyboard.press('KeyE'); await frames(1); await shot('07-caught-a-fish'); console.log('fish', await page.evaluate(() => window.__game.survival.nutrition.food.fish));
 // 4) a random spot: Nothing biting
 await page.waitForTimeout(3000);
-const far = { x: -2 }; const shore2 = await page.evaluate((x) => { const g = window.__game; let z = 0; for (z = 10; z > -40; z -= 0.25) if (g.map.heightAt(x, z) < 0.1) break; return z + 0.8; }, far.x);
-await stand(far.x, shore2); await look(far.x, shore2 - 10, -0.22); await frames(2);
+const far = { x: -2 }; const shore2 = await shoreAt(far.x);
+await stand(far.x, shore2); await look(far.x, shore2 - 10, -0.3); await frames(2);
 await page.keyboard.down('KeyE'); await page.waitForTimeout(2500); await page.keyboard.up('KeyE');
 await until(() => window.__game.fishing.state === 'waiting');
 await page.evaluate(() => { const f = window.__game.fishing; f.t = f.wait - 1; });

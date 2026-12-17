@@ -21,7 +21,7 @@ export const IGOPOGO = {
   cancelLead: 15,            // s before a rise that shore noise can still call it off
   wary: [80, 140],           // extra s of rest after it was disturbed
   rise: 3,                   // s to come up or go down
-  tell: 5,                   // #492 s before every rise: a dark V-wake closing on the spot and a low swell, with a low surge sound
+  tell: 5,                   // #492 s before every rise: a pale V-wake closing on the spot and a low swell, with a low surge sound
   hearOverWater: 3,          // noise carries this many times further across water than through woods
   hearFloor: 15,             // metres: anything this close to the zone is heard
 };
@@ -119,7 +119,7 @@ export class Igopogo {
     this.mesh = g;
     this.head = head;
     scene.add(g);
-    // #492 The tell: a broad V-wake of churned water running in to where it will rise, over a low dark swell lifting the water there.
+    // #492 The tell: a broad V-wake of churned water running in to where it will rise, over a low swell lifting the water there.
     const dark = new THREE.MeshBasicMaterial({ color: 0x8090d0, transparent: true, opacity: 0,   // churned water catching the sky (reads by day and moonlight)
       depthWrite: false, side: THREE.DoubleSide });
     const tell = new THREE.Group(); tell.name = 'igopogo-tell';
@@ -127,7 +127,7 @@ export class Igopogo {
       const arm = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 7), dark); arm.rotation.x = -Math.PI / 2;
       const pivot = new THREE.Group(); pivot.rotation.y = sgn * 0.42; arm.position.z = -3.5; pivot.add(arm); tell.add(pivot);
     }
-    const swell = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x1a2440, flatShading: true }));
+    const swell = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x56649a, flatShading: true }));
     swell.scale.set(2.2, 0.35, 3.2); swell.name = 'igopogo-swell';
     this.tellMesh = tell; this.swell = swell; this.tellMat = dark; this.tellLevel = 0; this.tells = 0;
     tell.visible = swell.visible = false; scene.add(tell); scene.add(swell);

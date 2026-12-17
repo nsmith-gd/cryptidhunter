@@ -53,7 +53,7 @@ test('#492 fish rises: small pale rings, scattered over the spots, every few sec
   let maxSize = 0;
   for (let t = 0; t < 20; t += 1 / 30) { r.update(1 / 30); for (const q of r.live) { maxSize = Math.max(maxSize, q.m.scale.x); assert.ok(FISH_SPOTS.some((s) => Math.hypot(q.m.position.x - s.x, q.m.position.z - s.z) <= s.r + 1e-6)); } }
   assert.ok(r.count >= FISH_SPOTS.length * 4, `rings ${r.count}`);
-  assert.ok(maxSize <= RISES.size[1] + 1e-6 && RISES.size[1] < 1, 'under a metre');
+  assert.ok(maxSize <= RISES.size[1] + 1e-6 && RISES.size[1] <= 1, 'a metre at most');
 });
 
 test('#492 every surfacing has a tell first: a few seconds of V-wake and swell (and one tell event) before it rises', () => {
