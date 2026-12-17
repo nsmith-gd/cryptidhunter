@@ -1,0 +1,104 @@
+{
+ "all": [
+  {
+   "x": -20,
+   "z": 300,
+   "here": "Trailhead / P",
+   "boards": [
+    {
+     "dir": -2.8364460350298466,
+     "lines": [
+      "Lower campsite 205 m"
+     ],
+     "home": false
+    }
+   ]
+  },
+  {
+   "x": -120,
+   "z": 140,
+   "here": "Lower campsite",
+   "boards": [
+    {
+     "dir": 0.33874500158862747,
+     "lines": [
+      "Trailhead / P 205 m"
+     ],
+     "home": true
+    },
+    {
+     "dir": 1.8105249356137119,
+     "lines": [
+      "Lake shore 449 m"
+     ],
+     "home": false
+    }
+   ]
+  },
+  {
+   "x": -20,
+   "z": 0,
+   "here": null,
+   "boards": [
+    {
+     "dir": -0.11817580197071685,
+     "lines": [
+      "Lower campsite 209 m",
+      "Trailhead / P 414 m"
+     ],
+     "home": true
+    },
+    {
+     "dir": 3.0364028215044856,
+     "lines": [
+      "Upper campsite 251 m"
+     ],
+     "home": false
+    },
+    {
+     "dir": 1.7606272444858644,
+     "lines": [
+      "Lake shore 240 m"
+     ],
+     "home": false
+    }
+   ]
+  },
+  {
+   "x": 80,
+   "z": -210,
+   "here": "Upper campsite",
+   "boards": [
+    {
+     "dir": -0.2940214179353521,
+     "lines": [
+      "Lower campsite 459 m",
+      "Trailhead / P 664 m"
+     ],
+     "home": true
+    }
+   ]
+  },
+  {
+   "x": 190,
+   "z": 14,
+   "here": "Lake shore",
+   "boards": [
+    {
+     "dir": -1.3415344048009612,
+     "lines": [
+      "Lower campsite 449 m",
+      "Trailhead / P 654 m"
+     ],
+     "home": true
+    }
+   ]
+  }
+ ],
+ "shot": [
+  "board-0-trailhead-p-200-m",
+  "board-1-trailhead-p-400-m",
+  "board-2-trailhead-p-650-m",
+  "board-3-trailhead-p-650-m"
+ ]
+}

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LADDER } from '../cryptids/dangerLadder.js';
+import { buildCameraModel } from '../l01/handGear.js';   // #486 the camera you dropped is the one you held
 
 // #434 What the Gouger's attack does to you. Its charge connects: you're thrown a few metres down the slope (the body is
 // moved for you, along the ground, stopped by anything solid), lose health, your ankle is sprained (you limp until you
@@ -54,17 +55,10 @@ export class GougerHit {
 
   cameraMesh(x, z, a) {
     if (!this.scene) return null;
-    const g = new THREE.Group(); g.name = 'dropped-camera';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.07), new THREE.MeshLambertMaterial({ color: 0x1d1d20 }));
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 10), new THREE.MeshLambertMaterial({ color: 0x3a3a40 }));
-    lens.rotation.x = Math.PI / 2; lens.position.set(0, 0, 0.06);
-    // the strap and the lens ring catch the eye in the dusk (unlit colours), so you can find it in the litter
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 4, 12), new THREE.MeshBasicMaterial({ color: 0xd8642a }));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 4, 12), new THREE.MeshBasicMaterial({ color: 0xc8c8c0 }));
-    ring.position.set(0, 0, 0.09);
-    strap.rotation.x = Math.PI / 2; strap.position.set(0.05, -0.04, -0.08);
-    g.add(body, lens, strap, ring); g.scale.setScalar(1.3);
-    g.rotation.set(0.2, a, Math.PI / 2 * 0.9);   // on its side in the litter
+    // #486 Level 1's camera model (the one in your hand), lying on its side in the litter.
+    const g = buildCameraModel(); g.name = 'dropped-camera';
+    g.traverse((o) => { o.renderOrder = 0; if (o.isMesh) o.castShadow = true; });
+    g.rotation.set(0.2, a, Math.PI / 2 * 0.9);
     g.position.set(x, (this.floorAt?.(x, z) ?? 0) + 0.05, z);
     this.scene.add(g);
     return g;

@@ -575,6 +575,21 @@ function cameraLensTexture(rows, H) {
 }
 
 /**
+ * #486 The photo camera on its own, as a fresh group: the same greybox parts PhotoCamera.buildBody makes
+ * (body box, lens cylinder, strap-lug cube) passed through paintCameraBody, so every level shows one camera
+ * (Level 2's hand model and the camera the Gouger knocks out of your hand).
+ */
+export function buildCameraModel() {
+  const g = new THREE.Group();
+  g.name = 'camera-model';
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.07));
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.07, 10));
+  const lug = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02));
+  g.add(body, lens, lug);
+  return paintCameraBody(g);
+}
+
+/**
  * Repaint the photo camera's body group in place: the box becomes a chamfered compact body (metal top
  * cover over leatherette), the lens cylinder a 10-segment barrel with a ridged focus ring, a bezel ring
  * and glass, the red cube a steel strap lug with a woven strap hanging off it. Adds a grip, a viewfinder
