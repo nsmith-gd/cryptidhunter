@@ -5,6 +5,8 @@
 // over (top right, under the clock). Check: watch the display, then a charge; step behind the trunk as it sets up and it runs into it, dazed.
 // #467 After that first charge it closes the gap: sliders for its trigger range, the distance it shadows you at, the length
 // of the tell (snort, stamp, head down) and the cooldown between charges.
+// #481 Fighting back: raise the camera (1) and take a photo within 8 m while it winds up or charges and it breaks off;
+// scroll to bait and click to drop one between you and it, and it goes to feed. The panel counts both.
 const G = window.__game, { player, cryptids, map } = G;
 const gouger = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
 const H = gouger?.hunt;
@@ -77,6 +79,7 @@ ${SL.map(([n, o, k, a, b, s], i) => `<label style="display:flex;gap:6px;align-it
     const d = Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z);
     ro.textContent = `phase  ${H.phase ?? 'not hostile'}  (${gouger.state})  ${H.close ? 'CLOSING IN' : 'hanging back'}\ndistance  ${d.toFixed(1)} m    next charge  ${H.toCharge != null ? `${H.toCharge.toFixed(1)} s` : '-'}`
       + `\ncharges ${H.charges}  dazed ${H.dazes}  hits ${H.hits}   hidden ${H.hidden.toFixed(1)} / ${C.hideTime} s  not fooled ${H.notFooled}`
+      + `\nflash startles ${H.startles ?? 0} (recharge ${(G.flashStartle?.recharge ?? 0).toFixed(1)} s)  baits taken ${H.baitsTaken ?? 0}  bait carried ${G.bait?.carried ?? 0}`
       + `\nlast  ${H.log.at(-1) ? `${H.log.at(-1).to}: ${H.log.at(-1).why}` : '-'}`;
   }, 150);
   // Into it as soon as you click into the game (the map and the Gouger are placed by then)

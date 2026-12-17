@@ -31,6 +31,11 @@ export const GOUGER_HUNT = {
   gruntEvery: [9, 16],        // s between grunts while it shadows you
   carRange: 8,                // m from the car: it gives up the hunt
   close: { trigger: 12, keep: 10, cooldown: 6, slide: 3, loseChance: 0.6 },   // #467 after the first charge: shadows at `keep` m, charges on sight within `trigger` m, `cooldown` s apart; a hide loses it `loseChance` of the time
+  // #481 Fighting back without a weapon: a camera flash within `startle.within` m while it sets up or charges breaks the
+  // charge off (it rears, then backs off for `startle.away` s); bait within `bait.within` m of it while it hunts you
+  // draws it off to feed for `bait.feed` s.
+  startle: { within: 8, rear: 1, away: [6, 10] },
+  bait: { within: 15, feed: 10, speed: 3.2 },
   fireRadius: 12,             // m round a lit fire it never enters (#466 the fire is a safe haven; the hunt gym has a slider)
   // #466 at the fire: it paces round the edge of the light and snorts, waiting for you to leave
   pace: { out: 1.5, step: 0.35, speed: 1.6, snort: [3, 6] },
@@ -135,6 +140,11 @@ export class GougerHunt {
         c.emit('gouger-lost', { distance: d, x: c.agent.x, z: c.agent.z });
       }
     }
+    // #481 bait within reach of it while it hunts you (not mid-charge): it goes for the bait
+    if (['shadow', 'approach', 'setup', 'recover'].includes(this.phase)) {
+      const b = (this.env.baits?.() ?? []).find((l) => !l.gone && Math.hypot(l.x - c.agent.x, l.z - c.agent.z) <= C.bait.within);
+      if (b) this.goForBait(b);
+    }
     switch (this.phase) {
       case 'display': {   // side-on, head down and tusks forward, pawing and snorting
         c.agent.stop(); c.faceToward(c.agent.x - dz * this.side, c.agent.z + dx * this.side, dt, 6);
@@ -203,6 +213,23 @@ export class GougerHunt {
         if (this.t >= C.recover || !c.agent.hasPath) { this.next = this.close ? C.close.cooldown : this.rand(C.interval); this.toShadow('back to shadowing you'); }
         break;
       }
+      case 'startled': {   // reared up in the flash, then off away from you, then it comes back to shadowing
+        if (this.t < C.startle.rear) { c.agent.stop(); c.selfMove = false; c.setState('display', 'startled by the flash: rears'); break; }
+        if (!this.fled) { this.fled = true; c.setState('flee', 'startled by the flash: backing off'); c.agent.speed = C.shadow.catchUp;
+          const k = C.shadow.keep, s = c.agent.grid.sample?.(c.agent.x - dx / d * k, c.agent.z - dz / d * k, 6); if (s) c.agent.setDestination(s.x, s.z); }
+        if (this.t >= C.startle.rear + this.awayFor) { this.next = Math.max(this.next, C.close.cooldown); this.toShadow('over the flash'); }
+        break;
+      }
+      case 'bait': {   // off to the bait, head down feeding there, then back on your trail
+        const b = this.baitAt;
+        if (!b || b.gone) { this.next = Math.max(this.next, C.close.cooldown); this.toShadow('the bait is gone'); break; }
+        const bd = Math.hypot(b.x - c.agent.x, b.z - c.agent.z);
+        if (bd > 1.5 && this.feeding == null) { if (!c.agent.hasPath) { const s = c.agent.grid.sample?.(b.x, b.z, 2); if (s) c.agent.setDestination(s.x, s.z); else this.feeding = 0; } break; }
+        if (this.feeding == null) { this.feeding = 0; c.agent.stop(); c.setState('feed', 'feeding on your bait'); c.emit('gouger-feeding', { distance: d, x: c.agent.x, z: c.agent.z }); }
+        c.agent.stop(); this.feeding += dt;
+        if (this.feeding >= C.bait.feed) { this.env.eatBait?.(b); this.next = Math.max(this.next, C.close.cooldown); this.toShadow('ate the bait'); }
+        break;
+      }
       case 'lost': {   // it walks to where it last had you and casts about, then picks the trail up again
         if (!c.agent.hasPath && this.lastKnown) {
           const a = (c.rand?.() ?? Math.random()) * Math.PI * 2, s = c.agent.grid.sample?.(this.lastKnown.x + Math.cos(a) * 8, this.lastKnown.z + Math.sin(a) * 8, 4);
@@ -213,6 +240,30 @@ export class GougerHunt {
       }
     }
     return true;
+  }
+
+  /** #481 A camera flash at it: within startle.within m while it sets up or charges, the charge breaks off. True if it did. */
+  startle(why = 'camera flash') {
+    const c = this.c, C = this.cfg.startle;
+    if (!['setup', 'charge'].includes(this.phase) || !c.p) return false;
+    const d = Math.hypot(c.p.x - c.agent.x, c.p.z - c.agent.z);
+    if (d > C.within) return false;
+    c.selfMove = false; c.agent.stop(); c.agent.currentSpeed = 0;
+    this.awayFor = this.rand(C.away); this.fled = false; this.startles = (this.startles ?? 0) + 1;
+    this.set('startled', why);
+    c.emit('gouger-startled', { distance: d, x: c.agent.x, z: c.agent.z });
+    return true;
+  }
+
+  /** #481 It leaves you for the bait. */
+  goForBait(b) {
+    const c = this.c; c.selfMove = false; c.agent.stop(); this.pacing = false;
+    this.baitAt = b; this.feeding = null; this.baitsTaken = (this.baitsTaken ?? 0) + 1;
+    b.claimedBy = c;
+    this.set('bait', 'went for the bait'); c.setState('investigate', 'going for your bait');
+    c.agent.speed = this.cfg.bait.speed;
+    const s = c.agent.grid.sample?.(b.x, b.z, 2); if (s) c.agent.setDestination(s.x, s.z);
+    c.emit('gouger-bait', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z });
   }
 
   toShadow(why) { const c = this.c; this.pacing = false; this.set('shadow', why); c.selfMove = false; c.setState('stalk', 'hunting you: shadowing'); this.replan = 0; this.grunt ??= this.rand(this.cfg.gruntEvery); }
