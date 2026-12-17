@@ -1,0 +1,54 @@
+{
+ "sign": {
+  "id": 17,
+  "type": "footprint",
+  "at": [
+   -124,
+   100
+  ],
+  "d": 6
+ },
+ "read": {
+  "heading": {
+   "heading": 2.8764522981552605,
+   "name": "Print",
+   "fresh": "This afternoon",
+   "clueId": 17
+  },
+  "hint": "Heading NW, uphill side short. This afternoon: lopsided pair, short side uphill, so it's walking the contour heading north-west. An even, easy stride: it was walking. It went off roughly north.",
+  "groundMarks": 0
+ },
+ "follow": {
+  "ahead": [
+   {
+    "type": "footprint",
+    "d": 0.9,
+    "off": 127
+   },
+   {
+    "type": "footprint",
+    "d": 2,
+    "off": 127
+   },
+   {
+    "type": "hair",
+    "d": 13.5,
+    "off": 127
+   },
+   {
+    "type": "scuff",
+    "d": 27.2,
+    "off": 128
+   }
+  ]
+ },
+ "deer": {
+  "id": 480,
+  "type": "deerTrack",
+  "at": [
+   -82,
+   189
+  ],
+  "d": 3.5
+ }
+}

@@ -6,9 +6,14 @@
 
 export const FATIGUE = {
   start: 30,              // you arrive after a working day
-  awake: 0.05,            // per second awake (~3 per minute)
-  drainMul: 2,            // #377 while stamina is draining (sprint, uphill, wading) fatigue builds this many times the walking rate
-  load: 0.04,             // extra per second per unit of load ratio while moving
+  // #488 slower build: an ordinary walk up the trail to Oro-Medonte's upper campsite (with stops to read signs) now ends
+  // around 50 from the 30 you start at, not 77. Standing and walking build half as fast as before; sprinting and wading
+  // still add the same 0.05 a second on top (drainMul rose to keep it), and walking uphill adds that in proportion to the
+  // grade, all of it from `climbFull` (a real climb), so a gentle trail rise costs little and a scramble costs a lot.
+  awake: 0.025,           // per second awake (1.5 per minute; was 3)
+  drainMul: 3,            // #377 while stamina is draining (sprint, uphill, wading) fatigue builds this many times the walking rate
+  climbFull: 0.35,        // #488 uphill grade at which walking up counts as fully exerting (less in proportion below it)
+  load: 0.02,             // extra per second per unit of load ratio while moving (was 0.04)
   sleep: 1.0,             // per second of good sleep (quality 1); poorer sleep recovers less
   strained: 40, impaired: 70,
   maxPenalty: 0.5,        // at 100 fatigue the stamina cap reaches the 0.50 floor
@@ -60,7 +65,9 @@ export class Fatigue {
       const p = this.player;
       const moving = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) > 0.3;
       const base = this.walkRate(moving), load = base - FATIGUE.awake;
-      const exert = p?.staminaDraining || p?.sprinting ? FATIGUE.drainMul - 1 : 0;
+      // #488 a walk uphill exerts in proportion to the grade (a scramble fully); sprinting and wading fully
+      const climb = p?.staminaDraining === 'uphill' && !p?.sprinting ? Math.max(0, Math.min(1, (p.grade ?? FATIGUE.climbFull) / FATIGUE.climbFull)) : 1;
+      const exert = p?.staminaDraining || p?.sprinting ? (FATIGUE.drainMul - 1) * climb : 0;
       const sprint = FATIGUE.awake * exert, pack = load * (1 + exert);   // #482 the pack's share of exertion (#377) stays outside the cap
       const fear = FATIGUE.fear * Math.max(0, Math.min(100, this.fearLevel() ?? 0)) / 100;
       // #482 sprint and fear first, then whatever room is left under the cap lets the owed extra seep in

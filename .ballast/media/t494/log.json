@@ -1,0 +1,70 @@
+{
+ "fire": {
+  "fear": 38.7,
+  "seat": null,
+  "lit": [
+   "Cedar Cove"
+  ],
+  "prompt": null,
+  "clock": "1177.9"
+ },
+ "sit0": {
+  "fear": 55.4,
+  "seat": "Cedar Cove",
+  "lit": [
+   "Cedar Cove"
+  ],
+  "prompt": null,
+  "clock": "1179.2"
+ },
+ "sit1": {
+  "fear": 0.5,
+  "seat": "Cedar Cove",
+  "lit": [
+   "Cedar Cove"
+  ],
+  "prompt": null,
+  "clock": "1181.7"
+ },
+ "up": {
+  "fear": 0,
+  "seat": null,
+  "lit": [
+   "Cedar Cove"
+  ],
+  "prompt": null,
+  "clock": "1184.0"
+ },
+ "bench": {
+  "fear": 0,
+  "seat": "the Point bench",
+  "lit": [
+   "Cedar Cove"
+  ],
+  "prompt": null,
+  "clock": "1186.8"
+ },
+ "cairn": [
+  {
+   "id": "point",
+   "down": true
+  },
+  {
+   "id": "westDune",
+   "down": false
+  },
+  {
+   "id": "eastRocks",
+   "down": false
+  }
+ ],
+ "review": {
+  "text": "EXTRACTION · the van at the trailhead parking\n\nLOADING\n  Photos on your camera: 0\n  Photo of the Igopogo: no\n  No physical evidence collected\n  Carried: 16 kg\n\nLEFT BEHIND\n  Nothing: everything you brought is with you\n\nDriving away is final: anything left out here is gone.\n[H] Drive out      [C] Keep investigating",
+  "inZone": true,
+  "notice": null
+ },
+ "ended": {
+  "stage": "ended",
+  "outcome": "abandoned"
+ }
+}

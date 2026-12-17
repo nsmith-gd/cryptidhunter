@@ -1,0 +1,58 @@
+{
+ "oro": {
+  "torch": {
+   "gameSeconds": 1.2,
+   "drop": 0.01,
+   "secondsPerBattery": 120
+  },
+  "spares": 2
+ },
+ "simcoe": {
+  "start": {
+   "hands": true,
+   "torchInHand": true,
+   "torchOn": true,
+   "slots": [
+    "tent",
+    "fireKit",
+    "bait",
+    "spareBatteries"
+   ],
+   "pack": [
+    "trailCamera",
+    "audioLure"
+   ],
+   "spares": 2
+  },
+  "torch": {
+   "gameSeconds": 2.4,
+   "drop": 0.02,
+   "secondsPerBattery": 120
+  },
+  "swap": {
+   "battery": 1,
+   "spares": 1
+  },
+  "fillCanteen": {
+   "ok": true,
+   "crouching": true,
+   "fearBefore": 60,
+   "fearAfter": 44,
+   "steady": {
+    "what": "drink",
+    "full": true,
+    "fearBefore": 60
+   }
+  },
+  "tent": {
+   "inHand": "tent",
+   "pitching": true,
+   "pitched": false,
+   "use": {
+    "item": "tent",
+    "ok": true,
+    "via": "use"
+   }
+  }
+ }
+}

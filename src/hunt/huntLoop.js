@@ -286,6 +286,7 @@ export class HuntLoop {
   // ---------- HUD ----------
   buildHud() {
     const box = this.hud = document.createElement('div');
+    box.id = 'hunt-objective';   // #487 the heading arc nudges it down while it shows
     Object.assign(box.style, { position: 'fixed', top: '60px', left: '50%', transform: 'translateX(-50%)', textAlign: 'center', maxWidth: '440px',
       font: '13px monospace', color: '#e8e8e8', textShadow: '0 0 3px #000', pointerEvents: 'none', whiteSpace: 'pre-line', lineHeight: '1.5' });
     document.body.appendChild(box);

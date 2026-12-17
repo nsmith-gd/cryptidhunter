@@ -59,8 +59,10 @@ const L = map.landmarks, H = map.heightAt;
 if (expedition && !expedition.committed) expedition.commit();
 hunt.start();
 const clock = { scale: 0 };
+// #488 the world's multiplier while you sit (3x), shown in the clock readouts
+const restX = () => (G.exhaustion?.sitting ? ` · RESTING world ×${G.exhaustion.timeScale}${G.exhaustion.byFire ? ' by the fire' : ' (no fire)'}` : '');
 const huntUpdate = hunt.update.bind(hunt);
-// #396 sitting down to rest runs the clock (at least 1× per world step, ×12 world steps a second) even while it's paused here
+// #396 sitting down to rest runs the clock (at least 1× per world step, #488 ×3 world steps a second) even while it's paused here
 hunt.update = (dt) => { const t = hunt.elapsed; huntUpdate(dt); if (hunt.stage === 'search' || hunt.stage === 'extract') hunt.elapsed = t + dt * (clock.scale || (G.exhaustion?.sitting || G.campSite?.building ? 1 : 0)); };   // #446 building a fire too
 
 // The Gouger at the meadow, grazing, with a profile of its own the sliders can change.
@@ -794,8 +796,8 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
 <h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-leadspots">Show lead spots</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
-<h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
-<div class="hint">E on a sign: a wide faint wedge fans out roughly the way it really went (narrower when your last fresh signs agree, wider and dimmer on old signs). This shows the real route beside it and how much of its next stretch the wedge holds.</div>
+<h3>TRACK READING (#344, #356, #487)</h3><button id="og-fit">Heading vs true route</button><button id="og-rims" class="on">Sign rims: on</button>
+<div class="hint">Unread signs carry a soft pale rim within ~8 m (deer prints a blue one). E on a sign: a heading arc at the top of the screen shows roughly the way it went (no cone on the ground). This shows the real route beside it and how much of its next stretch the heading's wedge holds.</div>
 <h3>BAIT (#356)</h3><button id="og-baitg">Gouger 50 m behind me</button>
 <div class="hint">G drops bait. Walk ~20 m off and wait: out of sight you hear it taken, and the spot becomes a torn-up sign with fresh prints leading off.</div>
 <h3>JUMP &amp; FALLS (#348)</h3><button data-drop="2">Drop test ledge 2 m</button><button data-drop="4">4 m</button><button data-drop="8">8 m</button><button id="og-hop">Rock hop (1 m step, 2 m gap)</button>
@@ -879,12 +881,13 @@ panel.addEventListener('click', (e) => {
     const s = gouger.agent.grid.sample?.(bx, bz, 12) ?? { x: bx, z: bz };
     G.gymGouger.at(s.x, s.z);
   }
+  if (b.id === 'og-rims' && G.clueOutlines) { G.clueOutlines.enabled = !G.clueOutlines.enabled; b.classList.toggle('on', G.clueOutlines.enabled); b.textContent = `Sign rims: ${G.clueOutlines.enabled ? 'on' : 'off'}`; }   // #487 compare
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
   if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); showLeadSpots(); teleport('car'); }
   if (b.id === 'og-lead') goToLead();
   if (b.id === 'og-leadspots') { signs.spots = !signs.spots; b.classList.toggle('on', signs.spots); showLeadSpots(); }   // #479
   if (b.id === 'og-onrock' && C343) { C343.footprint.onRock = !C343.footprint.onRock; b.classList.toggle('on', C343.footprint.onRock); }   // #347 new prints only
-  if (b.id === 'og-fit') { signs.fit = !signs.fit; if (G.trackReader) { G.trackReader.overlay = signs.fit; for (const r of G.trackReader.readings) r.mesh.traverse((m) => { if (m.material) { m.material.depthTest = !signs.fit; m.renderOrder = signs.fit ? 12 : 0; } }); } b.classList.toggle('on', signs.fit); signs.route = signs.fit || signs.route; panel.querySelector('#og-route').classList.toggle('on', signs.route); showRoute(); }
+  if (b.id === 'og-fit') { signs.fit = !signs.fit; if (G.trackReader) { G.trackReader.overlay = signs.fit; for (const r of G.trackReader.readings) r.mesh?.traverse((m) => { if (m.material) { m.material.depthTest = !signs.fit; m.renderOrder = signs.fit ? 12 : 0; } }); } b.classList.toggle('on', signs.fit); signs.route = signs.fit || signs.route; panel.querySelector('#og-route').classList.toggle('on', signs.route); showRoute(); }
   b.blur();
 });
 // ---- #343 the sign trail ---------------------------------------------------------------------------------------
@@ -1106,7 +1109,7 @@ function readouts() {
     ['Climbs / slips', G.scramble ? `${G.scramble.count} / ${G.scramble.slips}${G.scramble.lastFall ? ` · last fall ${G.scramble.lastFall.drop} m ${G.scramble.lastFall.out}` : ''}` : '-'],
     ['Car', `${Math.hypot(cx, cz).toFixed(0)} m · ${Math.round(brg)}° ${compass(brg)}`],
     ['Sun (#438)', sunWord()],
-    ['Time', `${fmtTime()} · ${(hunt.elapsed / 60).toFixed(1)} real min in · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}${hunt.elapsed < 300 ? ' (dusk holding)' : ''}`],
+    ['Time', `${fmtTime()} · ${(hunt.elapsed / 60).toFixed(1)} real min in · clock ${clock.scale ? `${clock.scale}× = ${clockRate().toFixed(1)} trip min a real min` : 'paused'} · ${lightWord()}${hunt.elapsed < 300 ? ' (dusk holding)' : ''}${restX()}`],
     ['Sun moved (#441)', sunWatch()],
     ['Stealth (#422)', `${player.inCover ? 'HIDDEN (crouched in cover)' : player.crouching ? 'crouched, in the open' : 'standing'} · cover here ${(map.flora?.coverAt?.(p.x, p.z, 0.9) ?? 0).toFixed(2)} m · ${approach.last ? `got to ${approach.last.closest.toFixed(1)} m ${approach.last.hidden ? 'hidden' : 'in the open'} before it ${approach.last.how === 'bluff' ? 'bluff-charged' : approach.last.how === 'charge' ? 'charged you' : approach.last.how === 'display' ? 'warned you off' : 'bolted'}` : approach.closest < Infinity ? `closest so far ${approach.closest.toFixed(1)} m` : 'Gouger 15 m ahead to start'} · charges ${gouger?.attacks ?? 0}, hits ${gouger?.hits ?? 0}`],
     ['Night (#421)', (() => { const n = gouger?.night ?? null, f = G.fear; return `${n == null ? '-' : `${Math.round(n * 100)}% dark${n <= 0 ? ' (day)' : n >= 1 ? ' (night)' : ' (light failing)'}`} · fear ${f ? f.value.toFixed(0) : '-'}${f?.reasons?.length ? ` (${f.reasons.join(', ')})` : ''} · woods out ${G.woods ? Math.round(G.woods.out * 100) : '-'}%`; })()],
@@ -1169,7 +1172,7 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
       const signs = G.clues?.clues ?? [], drawn = signs.filter((c) => c.object.visible).length;
       box.textContent = `${(1000 / avg).toFixed(0).padStart(3)} fps  ${avg.toFixed(1)} ms (worst ${worst.toFixed(0)})\n${calls} draws  ${(tris / 1e6).toFixed(2)} M tris\n`
         + `kit ${k && CULL.enabled ? `${k.drawn}/${k.instances} (${k.shadowed ?? '-'} shadowed, to ${k.reach ?? '-'} m)` : 'all'} · critters ${crit} · signs ${drawn}/${signs.length}\n`
-        + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min`   // #432
+        + `clock ${fmtTime()} · ${clock.scale ? `${clock.scale}× (${clockRate().toFixed(1)} trip min / real min)` : 'paused'} · ${lightWord()} · night at ${realMinAt(C.darkMin ?? C.endMin)} real min${restX()}`   // #432
         + `\nambient fade ${Math.round((G.hush?.level ?? 0) * 100)}%${G.hush?.on ? ' (woods quiet)' : ''} · Gouger ${gouger ? `${gougerState(gouger)} ${Math.hypot(gouger.agent.x - player.position.x, gouger.agent.z - player.position.z).toFixed(0)} m` : '-'}`   // #443
           + (G.gougerSounds?.mode === 'stalk' && G.gougerSounds.every ? ` · next sound every ${G.gougerSounds.every.map((x) => x.toFixed(1)).join('-')} s` : '')
         + (PERF_ON ? `\n${hitches.text()}` : '')   // #440

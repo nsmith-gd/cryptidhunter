@@ -56,7 +56,8 @@ import { Ladders } from './ladder.js';   // #431 the fire tower's ladder
 import { buildSimcoeMap } from './maps/simcoe.js';
 import { buildOzarkMap } from './maps/ozark.js';   // L07 greybox (#144)
 import { buildPointPleasantMap } from './maps/pointPleasant.js';   // L08 greybox (#146)
-import { Igopogo, heardAt } from './cryptids/igopogo.js';
+import { Igopogo, heardAt, IGOPOGO } from './cryptids/igopogo.js';
+import { FishRises } from './water/fishRises.js';   // #492
 import { buildTimiskamingMap } from './maps/timiskaming.js';   // L05 greybox (#139)
 import { createWaterTraversal } from './water/index.js';         // boat, swimming, breath (#139)
 import { createPowerSystem } from './power/index.js';             // batteries, devices, fuel (#140)
@@ -73,7 +74,7 @@ import { AIDebug } from './cryptids/aiDebug.js';
 import { Rocks } from './cryptids/rocks.js';
 import { WoodKnocks } from './cryptids/woodKnock.js';
 import { DisplayAudio } from './cryptids/displayAudio.js';   // #345 the personal-space huff and stamp
-import { HuntStatusLine } from './ui/huntStatusLine.js';   // #480
+import { GougerTells } from './cryptids/gougerTells.js';   // #484 its tells in the world, not on the screen
 import { NoisePip } from './hunt/noisePip.js';               // #345 QUIET / HEARD / STARTLED
 import { ClueSystem } from './clues/clueSystem.js';
 import { ClueTrails } from './clues/clueTrail.js';
@@ -96,6 +97,8 @@ import { JournalUI } from './journal/journalUI.js';
 import { TrailReader } from './clues/trailReader.js';
 import { TrackReader } from './clues/trackReading.js';
 import { WEDGE } from './clues/signWedge.js';   // #356
+import { HeadingArc } from './ui/headingArc.js';   // #487
+import { wireOutlines } from './clues/clueOutline.js';   // #487
 import { Mothman, MOTHMAN } from './cryptids/mothman.js';
 import { Chupacabra, CHUPA } from './cryptids/chupacabra.js';
 import { BatteryPickups } from './pickups.js';
@@ -130,7 +133,9 @@ import { formatCAD } from './economy/ledger.js';
 import { Loadout, showLoadoutPicker, ITEMS } from './gear/loadout.js';
 import { FieldMap } from './nav/fieldMap.js';
 import { PlayerPrints } from './nav/playerPrints.js';   // #445
-import { CampSite } from './survival/campsite.js';   // #446
+import { CampSite, CAMPSITE } from './survival/campsite.js';   // #446
+import { buildRestNote } from './survival/restNote.js';   // #488
+import { Cairns } from './maps/cairns.js';   // #494
 import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
@@ -211,6 +216,9 @@ if (map.environment) {
   scene.fog.near = map.environment.fog.near;
   scene.fog.far = map.environment.fog.far;
 }
+// #491 A map with a long view (Lake Simcoe's far shore) asks for a longer camera range.
+const BASE_FAR = Math.max(200, map.viewFar ?? 0);
+if (BASE_FAR !== camera.far) { camera.far = BASE_FAR; camera.updateProjectionMatrix(); }
 if (spawns?.mothman) MOTHMAN.home.set(spawns.mothman.x, 0, spawns.mothman.z);
 // Default is the greybox hunt (Bigfoot only). ?sandbox (and the swamp map) also bring in the other cryptid placeholders.
 const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId === 'swamp';
@@ -264,10 +272,10 @@ function clockText(m) { const h = Math.floor(m / 60) % 24, mm = Math.round(m % 6
 const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: huntTarget,
   // Level 2 (#129): a daylight trip from the parked car, back before dusk.
   clock: map.clock ?? null, vehicle: map.vehicle ?? (map.daylight ? 'car' : 'van'), ceilingT: SETTLEMENT.ceilingByMap[mapId] ?? null,   // #339 the debrief shows the cap
-  objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before ${map.clock?.label === 'dark' ? 'dark' : 'dusk'}`,
+  objective: map.objective ?? (map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before ${map.clock?.label === 'dark' ? 'dark' : 'dusk'}`,
     map.clock?.label === 'dark' ? `It lies up by day and comes out as night falls (about ${clockText(map.clock.failsMin ?? map.clock.sunsetMin)}): its signs are old until then. Drink (Q) before you are thirsty, keep your map and compass (M) handy, and your flashlight (F) for the dark.`   // #421, #432 from the clock
-      : 'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
-  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : 'M: map and compass. The van is marked; you are not.', 8), 1500);   // #397
+      : 'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null),   // #492 a map's own objective first
+  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : `M: map and compass. The ${map.vehicle ?? 'van'} is marked; you are not.`, 8), 1500);   // #397
     expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
   manifest: () => {
     const carried = evidence.carried;
@@ -275,7 +283,7 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
     return manifestText({ evidence: carried.map((i) => i.name),   // what it really is stays unknown until HQ (#99)
       photos: photo.log?.length ?? hunt.shotsTaken,   // #465 this had slipped into the comment above (the manifest said 0 photos)
       targetPhotos: hunt.photos.length, targetShots: hunt.photos, target: huntTarget, leftBehind: leftBehindNow(), kg: +loadout.load.total.toFixed(1),
-      estimate: est && `${est} of evidence plus your photos, valued at base camp` });
+      estimate: est && `${est} of evidence plus your photos, valued at base camp`, vehicle: hunt.vehicle });
   },
   onEnd: (outcome) => {
     // Tag telemetry (#148): the records are yours only if you got out with them; valid intervals are evidence.
@@ -529,6 +537,12 @@ survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the
 // and warmth, dread calms within ~8 m, a few minutes of daylight to build. Built now (its light too) so nothing stalls later.
 if (map.campRings?.length) campSite = new CampSite({ scene, rings: map.campRings, player, input, exhaustion, fear, heightAt: map.heightAt,
   minutesPerSecond: () => exhaustion.minutesPerSecond ?? 0.25, notify: (m) => survival.toast(m) });
+// #488 a lit campfire close by rests you faster (and the world runs no more than 3x while you sit, with a note saying so)
+exhaustion.fireNear = () => !!campSite?.litFireNear(player.position.x, player.position.z, CAMPSITE.calm);
+const setRestNote = buildRestNote();
+// #494 Simcoe's cairns: E knocks one over, and it stays down
+const cairns = map.cairns?.length ? new Cairns({ cairns: map.cairns, player, heightAt: map.heightAt, notify: (m) => survival.toast(m) }) : null;
+if (cairns) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && !campSite?.seat && cairns.use()) e.stopImmediatePropagation(); }, true);
 if (campSite) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && campSite.use()) e.stopImmediatePropagation(); }, true);
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
@@ -603,7 +617,7 @@ if (escalation) { mothman.level = escalation; chupacabra.level = escalation; }
 // What cryptids do that the player should feel: captions, sound and fear.
 const cryptidEvents = [];   // recent events, for the debug hook / checks
 const displayAudio = new DisplayAudio();
-const huntStatus = new HuntStatusLine();   // #480 "It's circling — move"
+let gougerTells = null;   // #484 (made once the map is up, below)
 let gougerHit = null;   // #434 (made once the hands exist, below)
 function cryptidEvent(type, e) {
   cryptidEvents.push({ type, name: e.name, distance: e.distance, why: e.why, bluff: e.bluff, t: performance.now() });
@@ -685,11 +699,11 @@ function cryptidEvent(type, e) {
   const huntPan = () => { const dx = e.x - player.position.x, dz = e.z - player.position.z, d = Math.hypot(dx, dz) || 1; return { pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d }; };
   if (type === 'gouger-hostile') { fear.scare(15, 'threat display'); photo?.toast('It stops side-on, drops its head and paws the ground. You\'re in its territory now.'); setTimeout(() => captions.say('the woods have gone quiet', null, 3), 2500); }
   if (type === 'gouger-grunt') { displayAudio.stamp(huntPan()); captions.say(e.distance < 25 ? 'a low grunt, close' : 'a low grunt somewhere behind you', { x: e.x, z: e.z }, 1.6); }
-  if (type === 'gouger-setup') {   // #480 the wind-up: a loud snort from its direction, and the direction cue pulsing red on it
+  if (type === 'gouger-setup') {   // #480 the wind-up: a loud snort from its direction (#484 the dust and breath you see are gougerTells)
     const hp = huntPan(); displayAudio.play({ pan: hp.pan, distance: Math.min(hp.distance, 3) });
-    captions.say('a loud snort, a hoof stamps: it\'s lining up a charge', { x: e.x, z: e.z }, e.windup ?? 1.6, { danger: true, track: () => ({ x: e.cryptid.agent.x, z: e.cryptid.agent.z }), while: () => e.cryptid.hunt?.phase === 'setup' });
+    captions.say('a loud snort, a hoof scraping', { x: e.x, z: e.z }, 1.6);
   }
-  if (type === 'gouger-circling') huntStatus.show('It\'s circling — move', e.grace);   // #480 its post-hit grace
+  if (type === 'gouger-circling') captions.say('hooves pounding, crashing round you', { x: e.x, z: e.z }, 2);   // #484 you hear it go round (gougerTells)
   if (type === 'gouger-startled') { captions.say('a startled snort, hooves scrambling back', { x: e.x, z: e.z }, 2); photo?.toast(`The flash goes off in its face: ${e.name} rears up and breaks off the charge.`); }
   if (type === 'gouger-bait') photo?.toast('It\'s gone for the bait.');
   if (type === 'gouger-feeding') captions.say('crunching and snuffling at the bait', { x: e.x, z: e.z }, 2);
@@ -755,9 +769,14 @@ const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, pla
   aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead),
   // #459 the read leans toward where the creature that left it is now
   targetOf: (clue) => { const c = cryptids.cryptids.find((k) => k.profile.id === clue.cryptidId); return c?.agent ? { x: c.agent.x, z: c.agent.z } : null; } }) : null;
+// #487 unread signs get a soft pale rim within 8 m (deer prints a cooler one), so they stand out from flowers and moss
+const headingArc = trackReader ? new HeadingArc() : null;
+const clueOutlines = trackReader ? wireOutlines(clues) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
   trailReader.rereading = (clue) => trackReader.reread(clue);   // #468
+  // #487 the way a read sign points shows as an arc at the top of the screen (no cone on the ground); E again re-shows it
+  trackReader.onHeading = (h) => headingArc.show(h);
   trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
 }
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
@@ -870,6 +889,7 @@ const steady = new SteadySelf({ fear, dread, player, notify: (m) => setTimeout((
 { const eat = survival.eat.bind(survival); survival.eat = (...a) => { const r = eat(...a); if (r) steady.start('eat'); return r; }; }
 { const drink = survival.drink.bind(survival); survival.drink = (...a) => { const r = drink(...a); if (r?.ok) steady.start('drink'); return r; }; }
 { const H = survival.hydration, cup = H.cupHands.bind(H); H.cupHands = (...a) => { const r = cup(...a); if (r?.ok) steady.start('drink'); return r; }; }
+{ const H = survival.hydration, fill = H.fill.bind(H); H.fill = (...a) => { const r = fill(...a); if (r?.ok) steady.start('drink'); return r; }; }   // #495 filling the canteen at the water counts as drinking
 
 // Level flow: spawn this hunt's Bigfoot. On maps with spawn zones (the forest) it picks where it
 // beds down and where its fresh trail starts, and walks that route so the clues are real.
@@ -890,7 +910,17 @@ const oyt = map.oytRoutes ? new OldYellowTop({ scene, routes: map.oytRoutes, col
 const igopogo = map.surfacing ? new Igopogo({ scene, zones: map.surfacing, seed: getSeed(), waterY: map.waterHeight ?? 0 }) : null;
 // #133: at night it shadows you along the shore from the water; its surfacings leave a call (the field
 // recorder can take it) and, near the shore, a trace at the water's edge.
+// #492 fish rising in the shallows: small pale rings, nothing like its tell
+const fishRises = map.fishSpots ? new FishRises({ scene, spots: map.fishSpots, waterY: map.waterHeight ?? 0, seed: getSeed() }) : null;
+// #492 The first time your own noise reaches where it means to surface: a one-time hint
+let noiseHinted = false;
+const noiseHint = (zone, v) => { if (!noiseHinted && v >= IGOPOGO.diveNoise && hunt.stage === 'search') { noiseHinted = true; survival.toast('Too much noise: it won\'t come up near you'); } return v; };
 const igopogoCtx = igopogo ? { player, heightAt: map.heightAt, onEvent: (type, e) => {
+  if (type === 'tell') {   // #492 a few seconds before it rises: a low surge across the water (the V-wake and swell are on the water)
+    const dx = e.x - player.position.x, dz = e.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    displayAudio.surge({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d });
+    captions.say('a low surge out on the water', { x: e.x, z: e.z }, 3);
+  }
   if (type === 'call') fieldKit?.hear({ kind: 'call', x: e.x, z: e.z, cryptid: 'igopogo', name: 'Igopogo' });
   if (type === 'shoreTrace') { const c = clues.spawn('shoreTrace', { cryptidId: 'igopogo', position: { x: e.at.x, y: 0, z: e.at.z }, rotationY: 0, data: {} }); c.lifetime = 1e9; }
 } } : null;
@@ -1079,7 +1109,9 @@ const tags = { carried: 0, log: [],
     this.carried = Math.max(0, this.carried - 1);
     return true;
   } };
-const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: mapId === 'oromedonte',   // #341
+// #495 Level 3 (Lake Simcoe) uses Level 2's kit too: two hands and the six-slot hotbar, spare batteries under the torch
+const LEVEL2_KIT = mapId === 'oromedonte' || mapId === 'simcoe';
+const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: LEVEL2_KIT,   // #341
   pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? map.packWater ?? 2,
   gear: { bait, trailCams, audioLures, nightVision, knocks, flashlight, fieldKit, tags, equipment, repairKit: { uses: 0 }, notify: (m) => photo.toast(m) } });
 exhaustion.showCoffee = !!loadout.hands;   // #396 the coffee count shows where 3 drinks it (Level 2)
@@ -1105,7 +1137,11 @@ if (map.level === 3) {
   fieldCamp.sleepUntil = 'dawn';
   loadout.owned.tent = Math.max(loadout.owned.tent ?? 0, 1); loadout.owned.fireKit = Math.max(loadout.owned.fireKit ?? 0, 6);
   fieldKit.carried.tent = Math.max(fieldKit.carried.tent ?? 0, 1); fieldKit.carried.fireKit = Math.max(fieldKit.carried.fireKit ?? 0, 6);
-  loadout.setSlots(['tent', 'fireKit', ...loadout.slots.filter((id) => id !== 'tent' && id !== 'fireKit')].slice(0, 4), loadout.pack);
+  // #495 the tent and fire kit lead the hotbar (3, 4); the spare batteries keep their slot (R swaps one in, the count shows
+  // under the torch); what no longer fits goes in the pack, still carried
+  const rest = loadout.slots.filter((id) => id !== 'tent' && id !== 'fireKit'), keep = (loadout.owned.spareBatteries ?? 0) > 0 ? ['spareBatteries'] : [];
+  const others = rest.filter((id) => !keep.includes(id)), room = 4 - 2 - keep.length;
+  loadout.setSlots(['tent', 'fireKit', ...others.slice(0, room), ...keep], [...loadout.pack, ...others.slice(room)]);
 }
 const picker = showLoadoutPicker({ owned: packed, slots: loadout.slots, pack: loadout.pack, water: loadout.water, getFood,
   onChange: ({ slots, pack, water }) => {
@@ -1273,6 +1309,7 @@ if (loadout.hands) {
   loadout.onHands = (h, what) => { syncHands(h); if (what === 'climb') loadout.flash('Both hands on the rock: 1 and 2 take the camera and flashlight out again');
     if (what === 'swim') loadout.flash('You can\'t swim holding anything: you put it away (1 and 2 work again once you can stand)'); };
   syncHands(loadout.hands);
+  if (!map.daylight && (flashlight.on || flashlight.wasOn)) loadout.hands.toggle('flashlight');   // #495 a night trip (Lake Simcoe) starts with the torch in hand, on
   loadout.toolCount = { camera: () => photo.film, flashlight: () => `${Math.round(flashlight.battery * 100)}%` };   // #458 the hotbar's counts
   loadout.toolSub = { flashlight: () => `spares ${flashlight.spares}${flashlight.spares && flashlight.battery < 0.15 ? ' [R]' : ''}` };   // #482 spare batteries (R swaps one in)
   survival.warnToasts = false;   // #458 the warnings stay in the top-left list only: no duplicate line over the hotbar
@@ -1351,7 +1388,7 @@ function updateTowerView(dt) {
   const want = ladders.onDeck() ? 1 : 0;
   towerView.k += Math.sign(want - towerView.k) * Math.min(Math.abs(want - towerView.k), dt / TOWER_VIEW.ease);
   const k = towerView.k * towerView.k * (3 - 2 * towerView.k);
-  const far = 200 + (TOWER_VIEW.far - 200) * k;
+  const far = BASE_FAR + (Math.max(BASE_FAR, TOWER_VIEW.far) - BASE_FAR) * k;
   if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
   if (kitCull) kitCull.lift = 1 + (TOWER_VIEW.reach - 1) * k;
   const day = daylight ? 1 - Math.min(1, Math.max(0, (daylight.progress - 0.6) / 0.3)) : 0;   // the glint needs the sun
@@ -1497,7 +1534,14 @@ const lookLake = () => {
   for (const d of [1, 2, 3, 4]) if (lake(p.x + _lookDir.x / hl * d, p.z + _lookDir.z / hl * d)) return true;
   return false;
 };
-const fishing = hasLake ? new ShoreFishing({ food: survival.nutrition.food, seed: getSeed() }) : null;
+const fishing = hasLake ? new ShoreFishing({ food: survival.nutrition.food, seed: getSeed(), spots: map.fishSpots ?? [] }) : null;
+// #492 where a cast lands: FISH.reach m out along the view, on the water
+const castLand = () => { camera.getWorldDirection(_lookDir); const h = Math.hypot(_lookDir.x, _lookDir.z) || 1; return { x: player.position.x + _lookDir.x / h * FISH.reach, z: player.position.z + _lookDir.z / h * FISH.reach }; };
+// #492 the float where the line lands: bobbing while you wait, ducking under when it bites
+const fishFloat = fishing ? (() => { const g = new THREE.Group(); g.name = 'fish-float';
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.18, 8), new THREE.MeshLambertMaterial({ color: 0xb8402c })); top.position.y = 0.13;
+  const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.07, 0.18, 8), new THREE.MeshLambertMaterial({ color: 0xe0dcd0 }));
+  g.add(top, bot); g.visible = false; scene.add(g); return g; })() : null;
 const fishBarEl = fishing && typeof document !== 'undefined' ? Object.assign(document.createElement('div'), { id: 'fish-bar' }) : null;
 if (fishBarEl) {
   Object.assign(fishBarEl.style, { position: 'fixed', left: '50%', top: '64%', transform: 'translateX(-50%)', width: '160px', height: '8px',
@@ -1508,7 +1552,7 @@ if (fishBarEl) {
 function waterPromptText() {
   const hy = survival.hydration;
   if (!hy.enabled || !input.locked) return '';
-  if (fishing?.active) return 'Fishing… keep holding E';
+  if (fishing?.active) return fishing.prompt;   // #492 casting / waiting / bite
   const src = lookWater(), lake = lookLake(); if (!src && !lake) return '';
   const name = (src ?? 'lake') === 'lake' ? 'lake' : 'creek', lines = [];
   const full = hy.hasCanteen && hy.canteen.litres >= HYDRATION.canteenL - 1e-6;
@@ -1518,14 +1562,15 @@ function waterPromptText() {
   return lines.join('\n');
 }
 function updateWaterPrompt() {
-  if (fishBarEl) { fishBarEl.style.display = fishing.active ? '' : 'none'; fishBarEl.firstChild.style.width = `${Math.round(fishing.progress * 100)}%`; }
+  if (fishBarEl) { fishBarEl.style.display = fishing.state === 'cast' ? '' : 'none'; fishBarEl.firstChild.style.width = `${Math.round(fishing.progress * 100)}%`; }
   if (!waterPromptEl) return;
-  const t = [input.locked ? campSite?.prompt() : '', input.locked ? cabinSupplies?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #446 the camp's E too
+  const t = [input.locked ? campSite?.prompt() || cairns?.prompt() : '', input.locked ? cabinSupplies?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #494 cairns too   // #446 the camp's E too
   if (waterPromptEl.dataset.t !== t) { waterPromptEl.dataset.t = t; waterPromptEl.innerText = t; waterPromptEl.style.display = t ? '' : 'none'; }
 }
 const fillCanteen = (src) => { const r = survival.hydration.fill(src); survival.toast(r.text); };
 if (map.waterAt) addEventListener('keydown', (e) => {
   if (e.code !== 'KeyE' || e.repeat || !input.locked || !survival.hydration.enabled) return;
+  if (fishing?.active) { const r = fishing.press(); if (r?.text) survival.toast(r.text); return; }   // #492 E with a line out: strike or reel in
   if (fishing && lookLake()) { fishing.press(); return; }   // #449 tap (on release) fills, hold fishes
   if (!survival.hydration.hasCanteen || !lookWater()) return;
   fillCanteen();
@@ -1534,7 +1579,6 @@ if (fishing) addEventListener('keyup', (e) => {
   if (e.code !== 'KeyE') return;
   const r = fishing.release();
   if (r === 'tap' && survival.hydration.hasCanteen) fillCanteen(lookWater() ?? 'lake');
-  else if (r === 'lost') survival.toast('You let go: the line came in empty');
 });
 // Fixed-step loop (#66): the world simulates in exact 1/60 s steps whatever the frame rate;
 // rendering, HUD and post effects run once per drawn frame with positions interpolated.
@@ -1578,10 +1622,10 @@ function simulateOnce(dt, extra = false) {
   updateCameraWet(dt);   // #358
   updateInterference(dt);
   survival.update(dt);
+  cairns?.update(dt);   // #494
   campSite?.update(dt);    // #446 before the rest: a log seat keeps you sitting
   exhaustion.update(dt);   // #396
   gougerHit?.update(dt);   // #434
-  huntStatus.update(dt);   // #480
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
   attackGlow = Math.max(0, attackGlow - dt);   // #456 the heart's pounding after a hit wears off (sim time: not while paused)
@@ -1627,21 +1671,31 @@ function simulateOnce(dt, extra = false) {
   bait.update(dt);
   flashRecharge = Math.max(0, flashRecharge - dt);   // #481
   cryptids.update(dt);
+  if (!gougerTells && cryptids.cryptids.some((c) => c.hunt)) gougerTells = new GougerTells({ scene, heightAt: (x, z) => map.heightAt(x, z),   // #484
+    onHoofbeats: ({ x, z }) => { const dx = x - player.position.x, dz = z - player.position.z, d = Math.hypot(dx, dz) || 1; displayAudio.hoofbeats({ pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d }); } });
+  gougerTells?.update(dt, cryptids.cryptids.find((c) => c.hunt));
   howler?.update(dt);
   oyt?.update(dt, { player, cams: trailCams.cams.map((c) => ({ x: c.group.position.x, z: c.group.position.z })), camp: fieldCamp?.tent ? { x: fieldCamp.tent.x, z: fieldCamp.tent.z } : null });
   dogman?.update(dt, { player, camps: [...(fieldCamp?.tent ? [{ x: fieldCamp.tent.x, z: fieldCamp.tent.z, what: 'tent' }] : []),
     ...(fieldKit?.fires ?? []).map((f) => ({ x: f.x, z: f.z, what: 'fire' }))] });
+  fishRises?.update(dt);   // #492
   if (igopogo) {
     const P = player.position;
     igopogo.update(hunt.elapsed, dt, (zone) => Math.max(
-      heardAt(zone, { x: P.x, z: P.z, level: player.noise, radius: player.noiseRadius }),
+      noiseHint(zone, heardAt(zone, { x: P.x, z: P.z, level: player.noise, radius: player.noiseRadius })),
       fieldCamp?.pitching ? heardAt(zone, { x: P.x, z: P.z, level: 0.5, radius: 8 }) : 0,          // hammering tent pegs
       ...(fieldKit?.fires ?? []).map((f) => heardAt(zone, { x: f.x, z: f.z, level: 0.35, radius: 6 })),   // crackle and glow
       fishing?.noise() ? heardAt(zone, fishing.noise()) : 0), igopogoCtx);   // #449 a line in the water at the shore
   }
   if (fishing && !extra) {   // #449 holding E at the lake
-    const f = fishing.update(dt, input.locked && lookLake(), player.position);
+    const f = fishing.update(dt, input.locked && lookLake(), player.position, castLand());
     if (f?.text) survival.toast(f.text);
+    if (f?.bite && fishing.float) fishRises?.splash(fishing.float.x, fishing.float.z);   // #492 the bite splashes
+    if (f?.bite) displayAudio.stamp({ pan: 0, distance: 12 });   // #492 a plop as the float goes under
+    if (fishFloat) {   // #492 the float: out while the line is, bobbing; under when it bites
+      fishFloat.visible = !!fishing.float && fishing.state !== 'cast';
+      if (fishFloat.visible) fishFloat.position.set(fishing.float.x, (map.waterHeight ?? 0) + (fishing.state === 'bite' ? -0.1 + Math.sin(hunt.elapsed * 19) * 0.06 : Math.sin(hunt.elapsed * 3) * 0.02), fishing.float.z);
+    }
   }
   knocks.update(dt);
   clueTrails.update(dt);
@@ -1702,6 +1756,7 @@ function present(dt) {
   });
   survival.render();
   setVignette(exhaustion.vignette);   // #405 tiredness: dark edges closing in from fatigue 60
+  setRestNote({ sitting: exhaustion.sitting, byFire: exhaustion.byFire, minutes: hunt.clockMinutes, speed: exhaustion.timeScale });   // #488
   lake?.render();
   power?.render();
   weather.update(dt);
@@ -1743,6 +1798,8 @@ function present(dt) {
   cine?.update(dt);
   trailReader.update(dt);
   trackReader?.update(dt);
+  headingArc?.update(dt, player.yaw);   // #487
+  clueOutlines?.update(dt, player.position);   // #487
   drawFrame();
 }
 const sim = new FixedStepLoop({ simulate, present,
@@ -1820,7 +1877,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { cabinSupplies, huntStatus, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { cabinSupplies, cairns, fishRises, fishFloat, gougerTells: () => gougerTells, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, headingArc, clueOutlines, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
