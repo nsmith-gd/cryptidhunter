@@ -1761,7 +1761,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const lk = ORO.lake;
   // #358 Water by depth: wading up to WATER.swim, swimming deeper. The marsh pools stay ankle-deep shallows.
   const decks = [];   // #489 boards over the water you stand on (the cabin's dock): dry footing while your feet are on them
-  const onDeck = (x, z, y) => y != null && decks.some((d) => x >= d.min.x && x <= d.max.x && z >= d.min.z && z <= d.max.z && y >= d.max.y - 0.3);
+  const onDeck = (x, z, y) => y != null && decks.some((d) => x >= d.min.x - 0.35 && x <= d.max.x + 0.35 && z >= d.min.z - 0.35 && z <= d.max.z + 0.35 && y >= d.max.y - 0.3);   // the body's width: standing at the very edge is still on it
   const surfaceAt = (x, z, y) => {
     if (onDeck(x, z, y)) return 'dry';
     const w = oroWaterAt(x, z);
@@ -1900,6 +1900,13 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   cabin.colliders = [];
   for (const b of cabin.solids) for (const box of cabinWorldBoxes(b)) { colliders.push(box); cabin.colliders.push(box); if (b.kind === 'deck') decks.push(box); }
   cabin.doorBoxes = cabinWorldBoxes(cabin.door.box); for (const b of cabin.doorBoxes) colliders.push(b);   // shut: the doorway is closed (cabinSupplies.js opens it)
+  { // #489 nothing grows through its floor or its porch deck: the ground cover inside the footprint is cleared
+    const inside = (x, z, pad = 0.3) => { const dx = x - CABIN_AT.x, dz = z - CABIN_AT.z, lx = dx * cc - dz * cs, lz = dx * cs + dz * cc; return Math.abs(lx) < CABIN.w / 2 + pad && lz > -CABIN.d / 2 - pad && lz < CABIN.d / 2 + CABIN.porch + pad; };
+    flora.hideWhere?.((x, z) => inside(x, z));
+    for (let lx = -CABIN.w / 2; lx <= CABIN.w / 2; lx += 1.5) for (let lz = -CABIN.d / 2; lz <= CABIN.d / 2 + CABIN.porch; lz += 1.5) {
+      const x = CABIN_AT.x + lx * cc + lz * cs, z = CABIN_AT.z - lx * cs + lz * cc;
+      kit.clearAround(x, z, 1.2, (k) => SIGN_CLEAR.keys.test(k) || /^(sapling|reeds):/.test(k));   // saplings have no collider either
+    } }
   cabin.toWorld = (x, y, z) => new THREE.Vector3(CABIN_AT.x + x * cc + z * cs, cabY + y, CABIN_AT.z - x * cs + z * cc);
 
   return {
