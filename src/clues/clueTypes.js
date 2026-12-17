@@ -120,9 +120,9 @@ export function trampledPatch(rand = stream('clueArt'), y = 0) {
   // #479 about 1.5 m across (was 1.1 by 1.7), so a walker spots it from 8 m in dusk light: the scraped soil, the darker
   // churned middle, and a ring of pale litter and torn grass flung out round it
   const parts = [oval(0.74, 0.8, 0, 0, y + 0.012, raw), oval(0.48, 0.55, 0.04, -0.05, y + 0.018, soil)];
-  for (let i = 0; i < 20; i++) {   // flung litter and torn grass, thrown along its line, more at the ends
+  for (let i = 0; i < 30; i++) {   // flung litter and torn grass, thrown along its line, more at the ends: big pale flecks that read in shade
     const t = (rand() - 0.5) * 2, side = (rand() - 0.5) * 1.3;
-    parts.push(oval(0.06 + rand() * 0.06, 0.04 + rand() * 0.04, side, t * 0.85, y + 0.022, i % 3 ? pale : torn));
+    parts.push(oval(0.08 + rand() * 0.08, 0.05 + rand() * 0.05, side, t * 0.82, y + 0.022, i % 4 ? pale : torn));
   }
   const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
   mesh.rotation.y = (rand() - 0.5) * 0.25;
