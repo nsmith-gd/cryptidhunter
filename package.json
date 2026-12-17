@@ -15,6 +15,9 @@
     "play": "vite --open /tunnel.html?play",
     "build": "vite build",
     "preview": "vite preview",
+    "desktop": "vite build && electron desktop/main.cjs",
+    "package:desktop": "node tools/package-desktop.mjs",
+    "package:win": "node tools/package-desktop.mjs --platform=win32 --arch=x64",
     "check:t1": "vite build && node tools/check-t1.mjs",
     "check:t2": "vite build && node tools/check-t2.mjs",
     "check:t5": "vite build && node tools/check-t5.mjs",
@@ -185,6 +188,8 @@
     "three-mesh-bvh": "0.8.3"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.1",
     "vite": "^6.0.7"
   },
   "private": true,

@@ -17,6 +17,8 @@
 // parse or fails validation is replaced by the backup (rewritten as current) and a one-line notice is
 // left for the main menu. If both are bad the save loads as defaults (no career) and nothing throws.
 
+import { gameStorage } from './gameStorage.js';
+
 export const SAVE_VERSION = 2;
 export const SAVE_KEY = 'cryptidhunter.save.json';
 export const NOTICE_KEY = 'cryptidhunter.save.notice';
@@ -141,5 +143,5 @@ export function memoryBackend(initial = null, backup = null) {
 }
 
 function safeStorage() {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
+  return gameStorage();   // desktop build: real files; browser: local storage
 }

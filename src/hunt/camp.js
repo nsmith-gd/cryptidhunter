@@ -23,6 +23,7 @@ export const GEAR_NAMES = { camera: 'camera', flashlight: 'flashlight', bait: 'b
   dryClothes: 'dry clothes bundle', fireKit: 'fire kit', tent: 'tent', canteen: 'canteen', purTablets: 'purification tablets', coffee: 'thermos of coffee' };
 
 import { SaveService } from '../save/saveService.js';
+import { gameStorage } from '../save/gameStorage.js';
 import { addAttempt, emptyResearch, dossierLine, researchLines, buyersFor } from '../research/dossier.js';
 import { MAP_CHOICES, unlockContext, isUnlocked } from './mapSelect.js';
 import { BountyBoard } from './bounties.js';
@@ -301,7 +302,7 @@ export function showCampPanel(camp, root = document.querySelector('#overlay > di
 }
 
 function safeStorage() {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
+  return gameStorage();
 }
 
 /** HQ verification lines (#99): every entry with its grade, verdict and reason, and what it paid. */

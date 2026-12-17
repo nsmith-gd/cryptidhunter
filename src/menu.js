@@ -1,6 +1,7 @@
-// Main menu (#111, #221): the title screen at the site root. Just the name, the tagline and four stacked
+// Main menu (#111, #221): the title screen at the site root. Just the name and four stacked
 // entries (Continue, New career, Settings, Quit); arrow keys move between them, Enter picks. The quick test
-// and the test areas (gyms) live on a separate Developer page (developer.html), reached by a quiet corner link.
+// and the test areas (gyms) live on a separate Developer page (developer.html), reached by a quiet corner link
+// (left out of the desktop playtest build).
 // The outdoor prototype (the old Pine Hollow hunt and its maps) loads only when chosen (?outdoor or
 // any ?map=...), so the menu itself is instant and never shows the outdoor HUD behind it.
 
@@ -13,6 +14,7 @@ import { showSettingsPanel } from './settings/settingsPanel.js';
 import { mountTitleBackdrop, paintLogo } from './ui/titleArt.js';
 import { SoundPlayer, SOUND } from './l01/soundPlayer.js';   // #254 the title sound bed
 import { TitleBed, applyTitleVolumes } from './l01/titleBed.js';   // #255 the stair mouth under Riverdale Park
+import { isDesktop } from './save/gameStorage.js';
 
 export const MENU_ITEMS = {
   // #178: resume the saved career in the Level 1 tunnels; greyed out until there is one.
@@ -44,10 +46,9 @@ const CSS = `
 /* #255: the entries sit on a dark panel over the painting, off to the right so the stair mouth stays in view. */
 #main-menu .box { position: relative; z-index: 1; width: min(500px, calc(100vw - 32px)); padding: 22px 26px 18px; box-sizing: border-box;
   background: rgba(12, 11, 30, 0.86); border: 2px solid #2a1a6a; box-shadow: 0 0 0 2px #0c0b1e; }
-#main-menu h1 { font-size: 30px; letter-spacing: 6px; margin: 0 0 4px; color: #f0b040; }
+#main-menu h1 { font-size: 30px; letter-spacing: 6px; margin: 0 0 22px; color: #f0b040; }
 #main-menu h1 canvas.title-logo { display: block; margin: 0 auto; image-rendering: pixelated; }
 #main-menu h1 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-#main-menu .tag { color: #c8a888; margin-bottom: 22px; }
 #main-menu .big { display: block; width: 100%; box-sizing: border-box; padding: 16px; background: #ffd88a; color: #1a140c; font: bold 20px monospace; letter-spacing: 3px; text-decoration: none; border: 1px solid #7a6440; cursor: pointer; margin-bottom: 10px; }
 #main-menu .big:hover, #main-menu .big:focus { background: #ffe7b0; outline: 2px solid #fff; }
 #main-menu .big small, #main-menu a.play small { display: block; font: 12px monospace; letter-spacing: 0; margin-top: 4px; }
@@ -88,15 +89,16 @@ export function continueHtml(career) {
 }
 
 /** The title markup (pure, for tests). career: savedCareer() (save/careerSummary.js) or null.
- *  Four stacked entries, top to bottom: Continue, New career, Settings, Quit (#221). */
-export function menuHtml({ career = null, notice = null } = {}) {
-  return `<div class="box"><h1>CRYPTID HUNTER</h1><div class="tag">Toronto. Something lives under the park.</div>` +
+ *  Four stacked entries, top to bottom: Continue, New career, Settings, Quit (#221). Just the title above them,
+ *  no tagline. developer: show the corner link to the Developer page (off in the desktop playtest build). */
+export function menuHtml({ career = null, notice = null, developer = true } = {}) {
+  return `<div class="box"><h1>CRYPTID HUNTER</h1>` +
     (notice ? `<div id="save-notice" style="margin:0 0 12px;padding:8px 10px;border:1px solid #a08040;background:#2a2010;color:#ffe0a0;font-size:12px">${notice}</div>` : '') +
     continueHtml(career) +
     `<button class="big" id="new-career">NEW CAREER<small>$250 in savings, a hand-me-down kit, and the Cabbagetown tunnels</small></button>` +
     `<button class="big quit" id="open-settings">SETTINGS</button>` +
     `<button class="big quit" id="quit-game">QUIT</button>` +
-    `</div><a id="developer-link" href="developer.html">Developer</a>`;
+    `</div>` + (developer ? `<a id="developer-link" href="developer.html">Developer</a>` : '');
 }
 
 /** The Developer page markup (#221, pure): the quick test and every gym, with a way back to the title. */
@@ -135,7 +137,7 @@ export function showMainMenu() {
   m.id = 'main-menu';
   const career = savedCareer();      // null when missing or unreadable: Continue stays greyed out (#178)
   const notice = takeSaveNotice();   // #191: once, after a damaged save was restored from its kept copy
-  m.innerHTML = menuHtml({ career, notice });
+  m.innerHTML = menuHtml({ career, notice, developer: !isDesktop() });
   document.body.append(m);
   document.title = 'Cryptid Hunter';
   // #255 The painting behind the title, and the stencilled logo (the h1 keeps its words for screen readers and the checks).

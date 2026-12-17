@@ -16,6 +16,12 @@ npm run play       # Level 1 play test: opens the Cabbagetown tunnels straight a
 npm run build      # production build into dist/
 ```
 
+## Desktop playtest build (Windows)
+```
+npm run package:win   # -> release/CryptidHunter-win-x64.zip
+```
+The zip is the whole game: players unzip it and double-click `Cryptid Hunter.exe`. No browser, no install, no server. It opens on the title (Continue, New career, Settings, Quit) without the Developer link; F11 toggles fullscreen. The career saves as real files in `%APPDATA%\Cryptid Hunter\saves\` (`cryptidhunter.save.json` and its kept copy `.bak`), outside the game folder, so a newer build can replace the folder and Continue keeps working. `npm run desktop` runs the same app from the repo; `npm run package:desktop` packages for the machine you're on. The wrapper is `desktop/` (Electron); the game picks its save storage in `src/save/gameStorage.js`.
+
 Controls: WASD move · mouse look · Shift sprint · Ctrl or C crouch (hold) · F flashlight · E examine clue · J journal · hold right mouse to raise the camera, left click to snap · G drop bait · K knock back (wood knock) · R swap battery · Esc releases the mouse.
 
 ## Maps

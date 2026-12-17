@@ -9,7 +9,7 @@ test('the title has just Continue, New career, Settings and Quit, in that order'
   assert.ok(order.every((i) => i >= 0), 'all four entries');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'stacked in order');
   assert.match(h, /CRYPTID HUNTER/);
-  assert.match(h, /Something lives under the park/);
+  assert.doesNotMatch(h, /Something lives under the park|class="tag"/, 'just the title, no tagline');
 });
 
 test('the title has no quick test or gym list, only a quiet Developer link', () => {
@@ -17,6 +17,10 @@ test('the title has no quick test or gym list, only a quiet Developer link', () 
   assert.doesNotMatch(h, /quick test|TEST AREAS|class="gym"/);
   for (const g of MENU_ITEMS.gyms) assert.ok(!h.includes(`id="${g.id}"`), g.id);
   assert.match(h, /<a id="developer-link" href="developer\.html">Developer<\/a>/);
+});
+
+test('the desktop playtest build leaves the Developer link off the title', () => {
+  assert.doesNotMatch(menuHtml({ developer: false }), /developer-link/);
 });
 
 test('the Developer page lists the quick test and every gym with its description, and links back to the title', () => {

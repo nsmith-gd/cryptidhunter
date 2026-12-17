@@ -1,5 +1,6 @@
 import { SAVE_KEY, NOTICE_KEY, SaveService, localStorageBackend } from './saveService.js';
 import { Ledger, formatCAD } from '../economy/ledger.js';
+import { gameStorage } from './gameStorage.js';
 
 // The saved career, as the main menu needs it (#178 Continue). Reads the one career save file (#191)
 // through the save service, so a damaged file is restored from its kept copy exactly as the game would:
@@ -47,5 +48,5 @@ export function continueGate(storage = defaultStorage()) {
 }
 
 function defaultStorage() {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
+  return gameStorage();
 }

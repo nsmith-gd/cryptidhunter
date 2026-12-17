@@ -10,6 +10,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'   # the desktop wrapper isn't needed to build and test the game
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
