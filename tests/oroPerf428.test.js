@@ -131,3 +131,30 @@ test('#473 bakeImpostors gives every species a cell, bounds and VIEWS pictures (
   assert.ok(atlas.cols * atlas.rows * VIEWS >= keys.length * VIEWS / VIEWS && atlas.rows * atlas.cols >= keys.length * VIEWS);
   assert.ok(IMP_EDGE[0] > 0 && IMP_EDGE[1] < 1 && IMP_EDGE[0] < 0.5 && IMP_EDGE[1] > 0.5, 'the soft edge straddles the old 0.5 cut');
 });
+
+// #473 the crossfade bands: each tier's share of the screen rises and falls monotonically across its bands, and at
+// every distance the tiers the cull actually sends cover the screen exactly once (no tree drawn by neither tier), from
+// the player out to the far dissolve, for the ground's reach and the fire tower deck's stretched one
+test('#473 tier shares are monotonic across each band and no tree is ever drawn by neither tier', async () => {
+  const { tierPlan } = await import('../src/render/impostors.js');
+  for (const cls of ['tree', 'shrub']) for (const lift of [1, 1.4, 1.8]) {
+    const reach = LOD[cls].cull * lift, P = tierPlan(cls, reach), b = LOD[cls], M = LOD.margin;
+    const sent = (t, d) => d >= P[t].from && d <= (t === 'far' ? reach : P[t].r) - M;   // the cull's window, less its rebuild drift
+    let prev = { full: 1, mid: 0, far: 0 };
+    for (let d = 0; d <= reach; d += 0.25) {
+      const s = { full: tierShare(d, P.full.lod), mid: tierShare(d, P.mid.lod), far: tierShare(d, P.far.lod) };
+      for (const t of ['full', 'mid', 'far']) if (s[t] > 0) assert.ok(sent(t, d), `${cls} x${lift}: ${t} shows at ${d} m but the cull doesn't send it`);
+      const sum = s.full + s.mid + s.far;
+      if (d < P.far.lod[2]) assert.ok(Math.abs(sum - 1) < 1e-9, `${cls} x${lift}: covered once at ${d} m (${sum})`);
+      else assert.ok(sum <= 1 + 1e-9 && s.far <= prev.far + 1e-9, `${cls} x${lift}: the far dissolve only fades out (${d} m)`);
+      // monotonic: full only falls, mid rises through its lo band then falls, far rises then (dissolve) falls
+      assert.ok(s.full <= prev.full + 1e-9, 'full never comes back');
+      if (d <= b.mid[1]) assert.ok(s.mid >= prev.mid - 1e-9, 'mid rises across the near band');
+      if (d >= b.far[0]) assert.ok(s.mid <= prev.mid + 1e-9, 'mid falls across the far band');
+      if (d <= b.far[1]) assert.ok(s.far >= prev.far - 1e-9, 'far rises across its band');
+      prev = s;
+    }
+    assert.equal(tierShare(reach - M + 0.01, P.far.lod), 0, 'gone before the cull drops it');
+    assert.ok(P.far.lod[3] - P.far.lod[2] >= Math.min(LOD.end, reach - M - b.far[1]) - 1e-9, 'a real dissolve band, not a cut');
+  }
+});

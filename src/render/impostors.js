@@ -10,10 +10,28 @@ import { lodFadeMaterial, NO_FADE } from './lodFade.js';
 // not a flat board), so they follow the day and the night. Each instance's colour carries its atlas cell and its tint.
 
 export const LOD = {
-  tree: { mid: [60, 75], far: [130, 150] },    // full tree -> 4 cards over 60-75 m, 4 -> 2 cards over 130-150 m
-  shrub: { mid: [38, 48], far: [60, 70] },     // bushes and saplings (gone by the cover reach, 80 m)
+  tree: { mid: [60, 75], far: [130, 150], cull: 260 },    // full tree -> 4 cards over 60-75 m, 4 -> 2 cards over 130-150 m
+  shrub: { mid: [38, 48], far: [60, 70], cull: 260 },     // bushes and saplings
   margin: 6,                                   // the cull hands an instance to both tiers this far round a band
+  // #473 the far cards no longer stop dead at the cull's reach (which moves: the fog, and the fire tower's deck stretches
+  // it 1.8x as you step off the ladder): they dissolve through the same ordered dither over their last `end` metres
+  end: 40,
 };
+
+/**
+ * #473 The tiers of one class as drawn: for each, its fade (lod: [lo0, lo1, hi0, hi1] metres) and the cull's window
+ * (from, r: the instances it is sent). `reach`: the cull's live reach for the far tier (its cull x the deck's lift,
+ * capped by the fog). The far tier's dissolve ends `margin` short of it, so a tree the cull hasn't re-sent yet (it
+ * rebuilds every few metres) has already faded. The same numbers drive the shaders, the cull and the tests.
+ */
+export function tierPlan(cls, reach = LOD[cls].cull) {
+  const b = LOD[cls], M = LOD.margin, endHi = Math.max(b.far[1] + 1, reach - M), endLo = Math.max(b.far[1], endHi - LOD.end);
+  return {
+    full: { lod: [-2, -1, b.mid[0], b.mid[1]], from: 0, r: b.mid[1] + M },
+    mid: { lod: [b.mid[0], b.mid[1], b.far[0], b.far[1]], from: Math.max(0, b.mid[0] - M), r: b.far[1] + M },
+    far: { lod: [b.far[0], b.far[1], endLo, endHi], from: Math.max(0, b.far[0] - M), r: reach },
+  };
+}
 export const TREE_KIT = /^kit-(maple|oak|beech|whitePine|hemlock|birch|aspen|cedar|pine|snag|youngPine)(:|$)/;
 export const SHRUB_KIT = /^kit-(bush|sapling)(:|$)/;
 export const ATLAS = { cell: [64, 128], cols: 20 };
@@ -128,7 +146,7 @@ export function packCell(cell, tint) { return new THREE.Color(cell + 0.999 * Mat
  * part; parts of a prototype share their instances). Returns [{ mesh, lod, from, tier }] for the cull.
  */
 export function buildImpostorTiers(atlas, sources, cls, parent) {
-  const band = LOD[cls], base = impostorMaterial(atlas), list = [];
+  const base = impostorMaterial(atlas), list = [];
   const m = new THREE.Matrix4(), t = new THREE.Matrix4(), c = new THREE.Color(), white = new THREE.Color(1, 1, 1);
   for (const tier of ['mid', 'far']) {
     let n = 0; for (const im of sources) n += im.count;
@@ -145,7 +163,7 @@ export function buildImpostorTiers(atlas, sources, cls, parent) {
       }
     }
     mesh.count = j;
-    const lod = tier === 'mid' ? [band.mid[0], band.mid[1], band.far[0], band.far[1]] : [band.far[0], band.far[1], 1e5, 1e5 + 1];
+    const plan = tierPlan(cls), lod = plan[tier].lod;
     mesh.material = lodFadeMaterial(base, lod);
     mesh.name = `lod-${cls}-${tier}`; mesh.castShadow = false; mesh.receiveShadow = true;
     mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -154,7 +172,7 @@ export function buildImpostorTiers(atlas, sources, cls, parent) {
     // so with the hidden sources counted as solid (#434) the card of a tree beside you blocked every photo past it.
     mesh.raycast = () => {};
     parent.add(mesh);
-    list.push({ mesh, lod, from: (tier === 'mid' ? band.mid[0] : band.far[0]) - LOD.margin, tier });
+    list.push({ mesh, lod, from: plan[tier].from, tier, cls });
   }
   return list;
 }
