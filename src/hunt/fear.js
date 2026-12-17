@@ -12,6 +12,7 @@ export const FEAR = {
   nearRise: 16,           // per second with a cryptid right next to you (scaled by closeness)
   torchFall: 2,           // per second with your torch on and nothing near
   lampFall: 9,            // per second standing in lamp/fire light
+  lightHold: 12,          // #477 m: in light (lamp, fire, torch) a cryptid further off than this no longer frightens you
   safeFall: 15,           // per second in a safe interior (van, cabin, tent)
   safeRadius: 8,          // around the van (other safe zones carry their own radius)
   scareRange: 10,         // a cryptid coming this close is a jump scare...
@@ -28,9 +29,11 @@ export class Fear {
    * getThreats: () => [{ id, x, z, state? }] — cryptids that can frighten you.
    * safeZone: { x, z } (the extraction point). safeZones: [{ x, z, r, name }] safe interiors
    * (cabin, tent). screenSway: share of the shake shown on screen (0 for VR).
-   * scene: scanned for lamps (PointLights).
+   * scene: scanned for lamps (PointLights, and #477 spot lamps that carry userData.pool { x, z, r }).
+   * fires: () => [{ x, z, r }] lit fires (#477): their light calms you like a lamp's within about r m.
    */
-  constructor({ scene, player, flashlight, camera, getThreats, safeZone, safeZones = [], screenSway = FEAR.screenSway, daylit = () => false, gloom = () => 1, far = null }) {
+  constructor({ scene, player, flashlight, camera, getThreats, safeZone, safeZones = [], screenSway = FEAR.screenSway, daylit = () => false, gloom = () => 1, far = null, fires = null }) {
+    this.fires = fires;
     this.daylit = daylit;         // #341 a daylight trip before dusk: no torch is no darkness
     this.far = far;               // #432 0 at the car .. 1 deep in the woods: the dark frightens you more the further out you are
     this.gloom = gloom;           // #421 0..1 how far the light has failed: the dark frightens you more as it goes
@@ -57,22 +60,33 @@ export class Fear {
   /** Re-scan the scene for fixed lamps (call if lights are added later). */
   refreshLamps() {
     this.lamps = [];
-    this.scene.traverse((o) => { if (o.isPointLight && o.distance > 0) this.lamps.push(o); });
+    this.spots = [];
+    this.scene.traverse((o) => {
+      if (o.isPointLight && o.distance > 0) this.lamps.push(o);
+      else if (o.isSpotLight && o.userData?.pool) this.spots.push(o);   // #477 the meadow yard lamp
+    });
   }
 
   get level() { return this.value / 100; }
 
-  /** 0..1 how lit the player is by fixed lamps (not the torch). */
+  /** 0..1 how lit the player is by fixed lamps and lit fires (not the torch). lightKind: 'lamplight' | 'firelight'. */
   lampLight() {
     const p = this.player.position;
-    let best = 0;
-    const w = new THREE.Vector3();
+    let best = 0, kind = null;
+    const w = new THREE.Vector3(), take = (v, k) => { if (v > best) { best = v; kind = k; } };
     for (const l of this.lamps) {
       if (!l.visible || l.intensity <= 0) continue;
       l.getWorldPosition(w);
-      const d = Math.hypot(w.x - p.x, w.z - p.z);
-      best = Math.max(best, 1 - d / (l.distance * 0.6));
+      take(1 - Math.hypot(w.x - p.x, w.z - p.z) / (l.distance * 0.6), 'lamplight');
     }
+    // #477 a spot lamp by its pool: full at the pool's centre, still 0.3+ a little past its edge (r * 1.4)
+    for (const l of this.spots ?? []) {
+      const c = l.userData.pool; if (!(l.userData.night > 0.05) || !l.visible) continue;
+      take(1 - Math.hypot(c.x - p.x, c.z - p.z) / (c.r * 2), 'lamplight');
+    }
+    // #477 a lit fire: 0.3+ within about r m of it
+    for (const f of this.fires?.() ?? []) take(1 - Math.hypot(f.x - p.x, f.z - p.z) / ((f.r ?? 6) / 0.7), 'firelight');
+    this.lightKind = best >= 0.3 ? kind : null;
     return Math.max(0, Math.min(1, best));
   }
 
@@ -93,12 +107,13 @@ export class Fear {
   update(dt) {
     this.time += dt;
     const p = this.player.position;
-    let rate = 0, near = 0;
+    let rate = 0, near = 0, closest = Infinity;
     const reasons = [];
 
     for (const t of this.getThreats()) {
       const d = Math.hypot(t.x - p.x, t.z - p.z);
       if (d < FEAR.nearRange) near = Math.max(near, 1 - d / FEAR.nearRange);
+      closest = Math.min(closest, d);
       // Jump scare: crossing into scare range (per cryptid, with a cooldown).
       const inside = d < FEAR.scareRange;
       const last = this.lastScare.get(t.id) ?? -Infinity;
@@ -117,11 +132,16 @@ export class Fear {
     // Dread (#114) makes fear build faster as the night wears on (dreadMul 1 .. 1.8).
     const dm = this.dreadMul ?? 1;
     if (dark) { rate += FEAR.darkRise * dm * Math.max(0.15, Math.min(1, this.gloom())) * (this.far ? 0.35 + 0.65 * Math.max(0, Math.min(1, this.far())) : 1); reasons.push('dark'); }
-    if (near > 0) { rate += FEAR.nearRise * near * near * dm; reasons.push('cryptid near'); }
-    if (near === 0) {
+    // #477 Light beats its distant pressure: in lamp or fire light (or safe) fear falls unless it's within lightHold m; with
+    // only the torch on a distant one doesn't push fear up and it eases slowly. Closer than lightHold it frightens you as ever.
+    const close = closest < FEAR.lightHold, lit = lamp >= 0.3, held = (safe || lit || torch) && !close;
+    if (near > 0 && !held) { rate += FEAR.nearRise * near * near * dm; reasons.push('cryptid near'); }
+    else if (near > 0) reasons.push('cryptid near (held off by the light)');
+    this.lightEasing = null;
+    if (!close) {
       if (safe) { rate -= FEAR.safeFall; reasons.push('safe'); }
-      else if (lamp >= 0.3) { rate -= FEAR.lampFall * lamp; reasons.push('lamplight'); }
-      else if (torch) { rate -= FEAR.torchFall; reasons.push('torch'); }
+      else if (lit) { rate -= FEAR.lampFall * lamp; reasons.push(this.lightKind ?? 'lamplight'); this.lightEasing = this.lightKind ?? 'lamplight'; }
+      else if (torch) { rate -= FEAR.torchFall * (near > 0 ? 0.5 : 1); reasons.push('torch'); this.lightEasing = 'torch'; }
     }
     // riseMul (#321, L1: hungry or thirsty) scales a rise only; lamps, the torch and safe places ease fear as before.
     if (rate > 0) rate *= this.riseMul ?? 1;

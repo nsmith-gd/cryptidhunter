@@ -420,6 +420,9 @@ const fear = new Fear({
   daylit: () => (!!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0))   // #341 before dusk no torch isn't darkness
     || (!!nightCycle && map.nightLit?.(nightCycle.u ?? 0)),   // #448 the lake's early dusk and its dawn are light enough to see by
   gloom: () => nightFalls() ?? 1,   // #421 the dark frightens you more as the light fails
+  // #477 a lit campfire (or your field-kit fire, or a map's own fire) calms you like a lamp within about 8 m
+  fires: () => [...(campSite?.rings ?? []).filter((g) => g.lit).map((g) => ({ x: g.x, z: g.z, r: 8 })), ...(fieldKit?.fires ?? []).map((f) => ({ x: f.x, z: f.z, r: 5 })),
+    ...(map.landmarks?.campsite ? [{ x: map.landmarks.campsite.x, z: map.landmarks.campsite.z, r: 5 }] : [])],
   far: map.daylight ? () => Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250 : null,   // #432 ...and the further you are from the car
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
   getThreats: () => [
@@ -711,6 +714,7 @@ const noisePip = new NoisePip();   // #345
 const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
   others: () => [...(sandbox ? [mothman, chupacabra] : []), ...(jerseyDevil ? [{ name: 'Jersey Devil', state: jerseyDevil.state, level: 9, pathText: `aware ${jerseyDevil.awareness.toFixed(2)} · sees you ${jerseyDevil.visible > 0 ? 'YES' : 'no'}${jerseyDevil.tagWindow ? ' · TAG WINDOW' : ''}` }] : [])] });
 aiDebug.seed = runSeed;   // #459 the F4 panel shows the run seed
+aiDebug.fear = fear;   // #477 and why fear is moving
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
