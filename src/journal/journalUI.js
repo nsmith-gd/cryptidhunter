@@ -1,3 +1,4 @@
+import { LEAD_NOTICE } from './clueFinder.js';   // #479
 import { CLUES_FOR_VERDICT, confidenceWord } from './clueEvidence.js';
 import { formatAge } from './journal.js';
 
@@ -75,7 +76,9 @@ export class JournalUI {
 
   update(dt) {
     const t = this.finder.target;
-    this.prompt.style.display = t && !this.open ? 'block' : 'none';
+    const lead = !t && this.finder.disturbed;   // #479 a lead sign close by, before it's in reach
+    this.prompt.style.display = (t || lead) && !this.open ? 'block' : 'none';
+    if (lead) this.prompt.textContent = LEAD_NOTICE.text;
     if (t) this.prompt.textContent = `[E] ${t.read ? 'Read again:' : 'Examine'} ${({ scratch: 'scratch marks', hair: 'hair', footprint: 'footprint', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' })[t.type] ?? t.type}`;
     this.hint.textContent = `[J] Journal (${this.journal.entries.length})`;
     // Ages tick while the journal is open.

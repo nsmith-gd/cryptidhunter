@@ -2,6 +2,9 @@ import * as THREE from 'three';
 
 const REACH = 3.5;                         // metres from the eye
 const AIM_CONE = THREE.MathUtils.degToRad(9); // how close to the crosshair a clue must be
+/** #479 A lead sign announces itself: within `near` metres and roughly in view (within `cone` either side of where you
+ *  face, on the ground plane), the prompt says something disturbed the ground here, before you're close enough to read it. */
+export const LEAD_NOTICE = { near: 5, cone: THREE.MathUtils.degToRad(30), text: 'Something disturbed the ground here' };
 
 // Lets the player examine clues: aim near one within reach and press E to log it in the journal.
 // #418 A sign you have already read (clue.read) can be looked at again: E on it calls onReread(clue) (the hint shown
@@ -35,7 +38,22 @@ export class ClueFinder {
       else if (angle < bestAngle) { bestAngle = angle; best = c; }
     }
     this.target = best ?? again;
+    this.disturbed = this.target ? null : this.leadNear(eye, this._fwd);
     return this.target;
+  }
+
+  /** #479 The nearest unread lead sign within LEAD_NOTICE.near (flat distance) that you're roughly facing, or null. */
+  leadNear(eye, fwd, L = LEAD_NOTICE) {
+    const fl = Math.hypot(fwd.x, fwd.z) || 1;
+    let best = null, bd = L.near;
+    for (const c of this.clues.clues) {
+      if (!c.data?.lead || c.read || c.found || c.object?.visible === false) continue;
+      const dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz);
+      if (d > bd) continue;
+      if (d > 0.8 && Math.acos(Math.max(-1, Math.min(1, (dx * fwd.x + dz * fwd.z) / (d * fl)))) > L.cone) continue;
+      best = c; bd = d;
+    }
+    return best;
   }
 
   examine() {
