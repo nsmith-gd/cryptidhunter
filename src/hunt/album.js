@@ -1,4 +1,5 @@
 import { gradeOf } from '../evidence/quality.js';
+import { isPhotoOf } from './photoCamera.js';
 
 // Photo album (L1): every shot on this hunt's roll as a thumbnail, shown at the end of the hunt.
 // Each card shows the frame number, HIT/MISS and score; the best one is starred. If the hunt's
@@ -33,7 +34,7 @@ export function renderAlbum(entries, { filmTotal, lost = false, target = null } 
   const el = document.createElement('div');
   el.className = `album${lost ? ' lost' : ''}`;
   el.id = 'photo-album';
-  const best = entries.filter((e) => e.result === 'HIT' && (!target || e.subject === target))
+  const best = entries.filter((e) => e.result === 'HIT' && (!target || isPhotoOf(e, target)))   // #465 the hunt's rule
     .reduce((b, e) => (!b || e.score > b.score ? e : b), null);
   el.innerHTML = `<h3>PHOTO ALBUM · ${entries.length}/${filmTotal ?? entries.length} frames${lost ? '<span class="stamp">LOST</span>' : ''}</h3>`;
   if (!entries.length) {
@@ -50,7 +51,7 @@ export function renderAlbum(entries, { filmTotal, lost = false, target = null } 
     img.alt = e.subject ? `${e.subject}, score ${e.score}` : 'empty frame';
     const cap = document.createElement('div');
     cap.className = 'cap';
-    cap.innerHTML = `<span>#${e.frame ?? '?'} ${e === best ? '★ ' : ''}${e.subject ?? 'nothing'}</span><span>${e.result === 'HIT' ? e.score : 'miss'}</span>`;
+    cap.innerHTML = `<span>#${e.frame ?? '?'} ${e === best ? '★ ' : ''}${e.subject ?? 'nothing'}</span><span>${e.result === 'HIT' ? `${Number.isFinite(e.distance) ? `${Math.round(e.distance)} m · ` : ''}${e.score}` : 'miss'}</span>`;   // #465 how far, then the score
     card.append(img, cap);
     // Evidence on this frame (#85): type, quality and its four components, and what went wrong.
     for (const r of [e.evidence, e.clueEvidence].filter(Boolean)) card.append(evidenceBlock(r, lost));

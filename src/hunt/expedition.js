@@ -178,10 +178,15 @@ export class Expedition {
 }
 
 /** Extraction manifest (GDD 6.3) shown at the van before the irreversible departure. */
-export function manifestText({ evidence = [], photos = 0, targetPhotos = 0, target, leftBehind = [], kg = null, estimate = null }) {
+export function manifestText({ evidence = [], photos = 0, targetPhotos = 0, targetShots = null, target, leftBehind = [], kg = null, estimate = null }) {
   const lines = ['EXTRACTION · the van at the trailhead parking', ''];
   lines.push('LOADING');
   lines.push(`  Photos on your camera: ${photos}${targetPhotos ? ` (${targetPhotos} of ${target})` : ''}`);
+  // #465 every photo of the target, how far and its score, and plainly whether you have one, before you commit
+  if (targetShots) {
+    lines.push(`  Photo of the ${target}: ${targetShots.length ? 'yes' : 'no'}`);
+    targetShots.forEach((p, i) => lines.push(`    ${i + 1}. ${Number.isFinite(p.distance) ? `${Math.round(p.distance)} m` : '?'}, score ${p.score}${p.source && p.source !== 'handheld camera' ? ` (${p.source})` : ''}`));
+  }
   if (evidence.length) for (const e of evidence) lines.push(`  ${e}`);
   else lines.push('  No physical evidence collected');
   if (kg != null) lines.push(`  Carried: ${kg} kg`);

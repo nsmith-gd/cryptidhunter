@@ -269,8 +269,9 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
   manifest: () => {
     const carried = evidence.carried;
     const est = carried.length ? `${carried.length} item${carried.length > 1 ? 's' : ''}` : null;
-    return manifestText({ evidence: carried.map((i) => i.name),   // what it really is stays unknown until HQ (#99) photos: photo.log?.length ?? hunt.shotsTaken,
-      targetPhotos: hunt.photos.length, target: huntTarget, leftBehind: leftBehindNow(), kg: +loadout.load.total.toFixed(1),
+    return manifestText({ evidence: carried.map((i) => i.name),   // what it really is stays unknown until HQ (#99)
+      photos: photo.log?.length ?? hunt.shotsTaken,   // #465 this had slipped into the comment above (the manifest said 0 photos)
+      targetPhotos: hunt.photos.length, targetShots: hunt.photos, target: huntTarget, leftBehind: leftBehindNow(), kg: +loadout.load.total.toFixed(1),
       estimate: est && `${est} of evidence plus your photos, valued at base camp` });
   },
   onEnd: (outcome) => {
@@ -952,6 +953,19 @@ fieldMap.getUnfoldDelay = () => dread.effects.mapDelay;  // ...and slower to unf
 fieldMap.notify = (m) => photo.toast(m);
 // #431 on the fire tower's deck the map marks where you are
 if (ladders) fieldMap.knownAt = () => { const l = ladders.onDeck(); return l ? { x: player.position.x, z: player.position.z, label: `YOU ARE HERE (${l.name.toUpperCase()})` } : null; };
+// #434 The Gouger photo grade: closer is better, shaking hands (exhausted, or sprinting just now) cost it, and its
+// warning display is the top pose. The grade and the reasons go on the record (the album shows them). #465 Applied
+// inside the shot, before the hunt hears of it: the graded number is the photo's one score (album, hunt, manifest).
+photo.gradeShot = (entry) => {
+  if (entry.subject !== 'Sidehill Gouger') return;
+  const go = cryptids.cryptids.find((c) => c.profile.id === 'gouger');
+  if (!go) return;
+  const g = gougerPhotoGrade({ distance: entry.distance, sprinting: !!gougerHit?.shaky, exhausted: !!(exhaustion?.spent || player.exhausted), stage: go.hunt?.phase === 'display' ? 2 : go.ladder?.stage ?? 0 });   // #460 the threat display is the top pose
+  const lim = (v) => Math.max(0, Math.min(100, Math.round(v * g.mul + g.bonus)));
+  entry.base465 = entry.score; entry.score = lim(entry.score); entry.notes = g.notes; entry.pose = g.pose;
+  const q = entry.evidence?.quality;
+  if (q) { q.base434 = q.Q; q.Q = lim(q.Q); q.notes = g.notes; q.pose = g.pose; }
+};
 {
   const snap = photo.snap.bind(photo);
   photo.snap = () => {
@@ -959,12 +973,7 @@ if (ladders) fieldMap.knownAt = () => { const l = ladders.onDeck(); return l ? {
     if (shot) evidence.photographed(shot, photo);
     // #130: the Gouger caught walking across a slope is distinctive-locomotion evidence.
     const go = shot?.subject === 'Sidehill Gouger' ? cryptids.cryptids.find((c) => c.profile.id === 'gouger') : null;
-    // #434 The Gouger photo grade: closer is better, shaking hands (exhausted, or sprinting just now) cost it, and its
-    // warning display is the top pose. The grade and the reasons go on the record (the album shows them).
-    if (go && shot.evidence?.quality) {
-      const q = shot.evidence.quality, g = gougerPhotoGrade({ distance: shot.distance, sprinting: !!gougerHit?.shaky, exhausted: !!(exhaustion?.spent || player.exhausted), stage: go.hunt?.phase === 'display' ? 2 : go.ladder?.stage ?? 0 });   // #460 the threat display is the top pose
-      q.base434 = q.Q; q.Q = Math.max(0, Math.min(100, Math.round(q.Q * g.mul + g.bonus))); q.notes = g.notes; q.pose = g.pose;      fieldMap.pin({ kind: 'photo', x: player.position.x, z: player.position.z, label: `PHOTO ${tripTime()}` });   // #444 where you took it
-    }
+    if (go && shot.evidence?.quality) fieldMap.pin({ kind: 'photo', x: player.position.x, z: player.position.z, label: `PHOTO ${tripTime()}` });   // #444 where you took it
     if (go?.hunt && shot.evidence?.quality && !go.hunt.phase && go.p) go.hunt.enter('you photographed it');   // #460 a graded photo enters its territory
     if (go?.hunt?.active && shot.evidence?.quality && (shot.distance ?? 99) <= go.hunt.cfg.close.trigger + 3) go.hunt.closeIn('you photographed it up close');   // #467
     if (go?.slopeHere) { const s = go.slopeHere(), speed = go.agent.currentSpeed ?? 0; if (s.slope > 0.15 && speed > 0.3) evidence.addGait(go, { slope: s.slope, speed }); }
