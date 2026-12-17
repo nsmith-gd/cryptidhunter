@@ -117,7 +117,7 @@ export class StatusModel {
     if (s?.fatigue) {   // S09 (#104): sleep debt caps stamina; only sleep at camp fixes it
       const fa = s.fatigue, cap = Math.round(Math.max(0.5, 1 - fa.penalty) * 100);
       const fixSleep = 'Pitch your tent somewhere dry and flat (B), step inside and sleep (B). A fire nearby helps';
-      const fixNow = 'Sit and rest (hold N, standing still out of the water): fast, but the day races by. Or drink a coffee (3). Or sleep at camp';
+      const fixNow = 'Sit and rest (hold N, standing still out of the water), best by a lit campfire: time passes faster while you sit. Or drink a coffee (3). Or sleep at camp';
       if (fa.value >= 99.5) {   // #396 spent
         // #417 there is no blackout: near the car nothing stops you reaching it, so say that instead
         const atCar = !!s.exhaustion?.nearCar;

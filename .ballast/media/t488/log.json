@@ -1,0 +1,42 @@
+{
+ "fire0": {
+  "fatigue": 76.3,
+  "fear": 56,
+  "clock": "1170.1",
+  "x": 3,
+  "byFire": true,
+  "real": 440.5474000000004
+ },
+ "fire1": {
+  "fatigue": 69.3,
+  "fear": 15,
+  "clock": "1170.9",
+  "x": 3,
+  "byFire": true,
+  "real": 448.83810000000057
+ },
+ "woods0": {
+  "fatigue": 76.4,
+  "fear": 0,
+  "clock": "1171.7",
+  "x": 3,
+  "byFire": false,
+  "real": 461.4485
+ },
+ "woods1": {
+  "fatigue": 73.3,
+  "fear": 0,
+  "clock": "1172.3",
+  "x": 3,
+  "byFire": false,
+  "real": 470.1062999999998
+ },
+ "firePer": {
+  "fatiguePerRealSec": 0.84,
+  "clockMinPerRealSec": 0.1
+ },
+ "woodsPer": {
+  "fatiguePerRealSec": 0.36,
+  "clockMinPerRealSec": 0.07
+ }
+}

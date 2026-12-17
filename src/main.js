@@ -130,7 +130,8 @@ import { formatCAD } from './economy/ledger.js';
 import { Loadout, showLoadoutPicker, ITEMS } from './gear/loadout.js';
 import { FieldMap } from './nav/fieldMap.js';
 import { PlayerPrints } from './nav/playerPrints.js';   // #445
-import { CampSite } from './survival/campsite.js';   // #446
+import { CampSite, CAMPSITE } from './survival/campsite.js';   // #446
+import { buildRestNote } from './survival/restNote.js';   // #488
 import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
@@ -529,6 +530,9 @@ survival.hydration.minutesPerSecond = exhaustion.minutesPerSecond;   // #407 the
 // and warmth, dread calms within ~8 m, a few minutes of daylight to build. Built now (its light too) so nothing stalls later.
 if (map.campRings?.length) campSite = new CampSite({ scene, rings: map.campRings, player, input, exhaustion, fear, heightAt: map.heightAt,
   minutesPerSecond: () => exhaustion.minutesPerSecond ?? 0.25, notify: (m) => survival.toast(m) });
+// #488 a lit campfire close by rests you faster (and the world runs no more than 3x while you sit, with a note saying so)
+exhaustion.fireNear = () => !!campSite?.litFireNear(player.position.x, player.position.z, CAMPSITE.calm);
+const setRestNote = buildRestNote();
 if (campSite) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && campSite.use()) e.stopImmediatePropagation(); }, true);
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
@@ -1699,6 +1703,7 @@ function present(dt) {
   });
   survival.render();
   setVignette(exhaustion.vignette);   // #405 tiredness: dark edges closing in from fatigue 60
+  setRestNote({ sitting: exhaustion.sitting, byFire: exhaustion.byFire, minutes: hunt.clockMinutes, speed: exhaustion.timeScale });   // #488
   lake?.render();
   power?.render();
   weather.update(dt);
