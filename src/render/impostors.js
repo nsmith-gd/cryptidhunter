@@ -16,7 +16,13 @@ export const LOD = {
   // #473 the far cards no longer stop dead at the cull's reach (which moves: the fog, and the fire tower's deck stretches
   // it 1.8x as you step off the ladder): they dissolve through the same ordered dither over their last `end` metres
   end: 40,
+  // #473 on the fire tower deck the bands move out with the reach: at the deck's full lift (1.8x) by `deck` (1.5x), so the
+  // hand-over is 90-110 m and 195-225 m, out where a tree is a few render pixels across (at 60-75 m it was a ring right
+  // under the deck where the dither read as a hatch). On the ground they stay put (the 1 M triangle budget).
+  deck: 1.5, deckLift: 1.8,
 };
+/** #473 How far the bands are stretched at a cull lift (1 on the ground .. LOD.deck at the deck's full lift). */
+export function bandScale(lift = 1) { return 1 + (LOD.deck - 1) * Math.min(1, Math.max(0, (lift - 1) / (LOD.deckLift - 1))); }
 
 /**
  * #473 The tiers of one class as drawn: for each, its fade (lod: [lo0, lo1, hi0, hi1] metres) and the cull's window
@@ -24,8 +30,8 @@ export const LOD = {
  * capped by the fog). The far tier's dissolve ends `margin` short of it, so a tree the cull hasn't re-sent yet (it
  * rebuilds every few metres) has already faded. The same numbers drive the shaders, the cull and the tests.
  */
-export function tierPlan(cls, reach = LOD[cls].cull) {
-  const b = LOD[cls], M = LOD.margin, endHi = Math.max(b.far[1] + 1, reach - M), endLo = Math.max(b.far[1], endHi - LOD.end);
+export function tierPlan(cls, reach = LOD[cls].cull, scale = 1) {
+  const c = LOD[cls], b = { mid: c.mid.map((v) => v * scale), far: c.far.map((v) => v * scale) }, M = LOD.margin, endHi = Math.max(b.far[1] + 1, reach - M), endLo = Math.max(b.far[1], endHi - LOD.end);
   return {
     full: { lod: [-2, -1, b.mid[0], b.mid[1]], from: 0, r: b.mid[1] + M },
     mid: { lod: [b.mid[0], b.mid[1], b.far[0], b.far[1]], from: Math.max(0, b.mid[0] - M), r: b.far[1] + M },

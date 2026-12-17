@@ -26,10 +26,12 @@ const stand = (spec) => page.evaluate((spec) => {
   p.position.set(x, d.y, z); p.velocity.set(0, 0, 0); p.yaw = spec.yaw; p.pitch = spec.pitch;
   return [x, d.y, z].map((v) => +v.toFixed(1));
 }, spec);
-const perf = () => page.evaluate(() => { const r = window.__game.renderer.info.render; return { calls: r.calls, tris: r.triangles }; });
+const perf = () => page.evaluate(() => { const G = window.__game, f = G.frameStats ?? {}, l = G.forestLod?.ro?.textContent; return { calls: f.calls, tris: f.tris, lod: l }; });
 // yaw: the view looks along (-sin yaw, -cos yaw), so N (-z) is 0, W (-x) is pi/2, S is pi, E is -pi/2
 const SPOTS = [['N', 0, -1, 0], ['E', 1, 0, -Math.PI / 2], ['S', 0, 1, Math.PI], ['W', -1, 0, Math.PI / 2]];
 const log = [];
+if (process.env.TINT) await page.evaluate(() => window.__game.kitCull.setTint(true));
+if (process.env.LODCFG) console.log('lod', JSON.stringify(await page.evaluate((c) => window.__game.kitCull.setLod(JSON.parse(c)), process.env.LODCFG)));
 await stand({ ox: 0, oz: -1, yaw: 0, pitch: -0.1 }); await page.waitForTimeout(9000);   // the deck view eases in
 if (!process.env.PAN) for (const [n, ox, oz, yaw] of SPOTS) {
   const at = await stand({ ox, oz, yaw, pitch: -0.1 }); await page.waitForTimeout(6000);

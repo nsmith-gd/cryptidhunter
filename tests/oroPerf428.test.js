@@ -23,7 +23,7 @@ test('tiers hand over: full + mid + far always fill the screen exactly once', ()
     assert.ok(Math.abs(sum - 1) < 1e-9, `d ${d}: ${sum}`);
   }
   assert.equal(tierShare(30, full), 1); assert.equal(tierShare(30, mid), 0);
-  assert.equal(tierShare(100, mid), 1); assert.equal(tierShare(200, far), 1);
+  assert.equal(tierShare((b.mid[1] + b.far[0]) / 2, mid), 1); assert.equal(tierShare(b.far[1] + 10, far), 1);
   // and the fade is gradual: no step bigger than a few percent per half metre
   let prev = 1; for (let d = b.mid[0]; d <= b.mid[1]; d += 0.5) { const s = tierShare(d, full); assert.ok(prev - s < 0.06); prev = s; }
 });
@@ -136,9 +136,11 @@ test('#473 bakeImpostors gives every species a cell, bounds and VIEWS pictures (
 // every distance the tiers the cull actually sends cover the screen exactly once (no tree drawn by neither tier), from
 // the player out to the far dissolve, for the ground's reach and the fire tower deck's stretched one
 test('#473 tier shares are monotonic across each band and no tree is ever drawn by neither tier', async () => {
-  const { tierPlan } = await import('../src/render/impostors.js');
+  const { tierPlan, bandScale } = await import('../src/render/impostors.js');
+  assert.equal(bandScale(1), 1, 'the ground keeps its bands'); assert.equal(bandScale(LOD.deckLift), LOD.deck, 'the deck stretches them');
   for (const cls of ['tree', 'shrub']) for (const lift of [1, 1.4, 1.8]) {
-    const reach = LOD[cls].cull * lift, P = tierPlan(cls, reach), b = LOD[cls], M = LOD.margin;
+    const sc = bandScale(lift), reach = LOD[cls].cull * lift, P = tierPlan(cls, reach, sc), M = LOD.margin;
+    const b = { mid: LOD[cls].mid.map((v) => v * sc), far: LOD[cls].far.map((v) => v * sc) };
     const sent = (t, d) => d >= P[t].from && d <= (t === 'far' ? reach : P[t].r) - M;   // the cull's window, less its rebuild drift
     let prev = { full: 1, mid: 0, far: 0 };
     for (let d = 0; d <= reach; d += 0.25) {

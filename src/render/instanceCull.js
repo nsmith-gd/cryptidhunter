@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lodFadeMaterial, lodHash, thinAt, NO_FADE } from './lodFade.js';
-import { bakeImpostors, buildImpostorTiers, impostorColourCheck, tierPlan, LOD, TREE_KIT, SHRUB_KIT } from './impostors.js';
+import { bakeImpostors, buildImpostorTiers, impostorColourCheck, tierPlan, bandScale, LOD, TREE_KIT, SHRUB_KIT } from './impostors.js';
 
 // #420 Distance and view culling for the big instanced kits (Oro-Medonte's forest kit and flora).
 // An InstancedMesh draws every instance, and its one bounding sphere spans the whole map, so three.js can never cull
@@ -87,6 +87,7 @@ export class InstanceCull {
     const lifted = Math.abs(this.lift - this.liftAt) > 0.05;   // #431 the fire tower's deck stretches the reach
     if (!force && !changed && !fogMoved && !lifted && this.at && Math.hypot(p.x - this.at.x, p.z - this.at.z) < CULL.step && turned < CULL.turn) return;
     this.at = { x: p.x, z: p.z }; this.yaw = yaw; this.reach = reach; this.liftAt = this.lift;
+    if (lifted || force) this.onLift?.(this.lift);   // #473 the LOD bands follow the deck's lift
     const fl = Math.hypot(d.x, d.z) || 1, fx = d.x / fl, fz = d.z / fl;
     let instances = 0, drawn = 0, tris = 0, shadowed = 0;
     const S2 = CULL.shadowR * CULL.shadowR, [t0, tk] = CULL.thin;
@@ -95,7 +96,7 @@ export class InstanceCull {
       const ca = im.instanceColor?.array, co = twin.instanceColor?.array, cf = far?.instanceColor?.array;
       const radius = Math.min(it.radius * (it.lift ? this.lift : 1), reach), F2 = it.from * it.from, M = CULL.step + 2;
       const e = im.matrixWorld.elements, ox = e[12], oz = e[14], R2 = radius * radius, N2 = CULL.near * CULL.near;
-      if (it.endFade) { const l = tierPlan(it.endFade, radius).far.lod, u = im.material.userData.lod; if (u) { u.z = l[2]; u.w = l[3]; } }   // #473 the far cards dissolve before the reach
+      if (it.endFade) { const l = tierPlan(it.endFade, radius, this.scale ?? 1).far.lod, u = im.material.userData.lod; if (u) { u.z = l[2]; u.w = l[3]; } }   // #473 the far cards dissolve before the reach
       let j = 0, jf = 0, m = 0;
       if (!it.pick || it.pick.length < im.count) it.pick = new Int32Array(im.count);
       const pick = it.pick;
@@ -213,20 +214,27 @@ export function cullOroKits(scene, camera, { trees = LOD.tree.cull, cover = 80, 
   cull.setLod = ({ near = LOD.tree.mid[0], band = LOD.tree.mid[1] - LOD.tree.mid[0], far = LOD.tree.far[0], cull: reach = LOD.tree.cull, end = LOD.end } = {}) => {
     band = Math.max(1, band); far = Math.max(near + band + 1, far); reach = Math.max(far + band + end + LOD.margin + 1, reach);
     Object.assign(LOD.tree, { mid: [near, near + band], far: [far, far + band], cull: reach }); LOD.end = Math.max(1, end);
-    for (const { m, cls } of fullMats) m.userData.lod?.set(...tierPlan(cls).full.lod);
-    for (const it of cull.items) {
-      if (!it.im.isInstancedMesh) continue;
-      const fm = fullMats.find((f) => f.it.o === it.im);
-      if (fm) { it.radius = tierPlan(fm.cls).full.r; continue; }
-      const t = tiers.find((x) => x.mesh === it.im);
-      if (!t) continue;
-      const pl = tierPlan(t.cls)[t.tier];
-      it.from = pl.from; it.radius = t.tier === 'mid' ? pl.r : LOD[t.cls].cull;
-      t.mesh.material.userData.lod?.set(...pl.lod);
-    }
+    applyPlan();
     cull.update(true);
     return cull.lodConfig();
   };
+  // every faded material and cull window from tierPlan at the current band scale (the deck's lift stretches it)
+  const applyPlan = () => {
+    const sc = cull.scale ?? 1;
+    for (const { m, cls } of fullMats) m.userData.lod?.set(...tierPlan(cls, undefined, sc).full.lod);
+    for (const it of cull.items) {
+      const fm = fullMats.find((f) => f.it.o === it.im);
+      if (fm) { it.radius = tierPlan(fm.cls, undefined, sc).full.r; continue; }
+      const t = tiers.find((x) => x.mesh === it.im);
+      if (!t) continue;
+      const pl = tierPlan(t.cls, undefined, sc)[t.tier];
+      it.from = pl.from; it.radius = t.tier === 'mid' ? pl.r : LOD[t.cls].cull;
+      if (t.tier === 'mid') t.mesh.material.userData.lod?.set(...pl.lod);
+      else { const u = t.mesh.material.userData.lod; if (u) { u.x = pl.lod[0]; u.y = pl.lod[1]; } }   // its dissolve end is set per update
+    }
+  };
+  cull.scale = 1;
+  cull.onLift = (lift) => { const sc = bandScale(lift); if (Math.abs(sc - cull.scale) < 1e-3) return; cull.scale = sc; applyPlan(); };
   // #473 tint each tier (the gym's check): full trees warm, mid cards blue, far cards pink; off restores their colours
   const TINT = { full: 0xffb060, mid: 0x60a0ff, far: 0xff70c0 }, tinted = new Map();
   cull.setTint = (on) => {
