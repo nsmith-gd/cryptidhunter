@@ -19,6 +19,10 @@ export class Hud {
     this.noise = this.bar(root, 'NOISE', '#c9a0ff');   // debug readout of what cryptids can hear
     this.showNoise = false;
     if (fear) this.fearBar = this.bar(root, 'FEAR', '#e0604a');
+    // #477 a mid-sized line under the fear bar while light is bringing fear down (lamp, fire or torch)
+    this.lightRow = document.createElement('div');
+    Object.assign(this.lightRow.style, { display: 'none', margin: '2px 0 4px', font: 'bold 14px monospace', color: '#f0c060' });
+    root.appendChild(this.lightRow);
     // Fear vignette: the screen edges darken and redden as fear climbs.
     this.vignette = document.createElement('div');
     Object.assign(this.vignette.style, { position: 'fixed', inset: '0', pointerEvents: 'none', opacity: '0',
@@ -71,6 +75,9 @@ export class Hud {
       this.fearBar.fill.style.background = v > 70 ? '#ff3a2a' : this.fearBar.color;
       this.fearBar.note.textContent = v < 20 ? 'calm' : v < 45 ? 'uneasy' : v < 70 ? 'scared' : 'terrified';
       this.vignette.style.opacity = String(Math.max(0, (v - 30) / 70) * 0.9);
+      const ease = this.fear.lightEasing && v > 0.5 && (this.fear.rate ?? 0) < 0 ? this.fear.lightEasing : null;   // #477
+      const t = ease ? `Light: easing fear (${ease === 'torch' ? 'your flashlight' : ease})` : '';
+      if (t !== this.lightText) { this.lightText = t; this.lightRow.textContent = t; this.lightRow.style.display = t ? 'block' : 'none'; }
     }
     this.battery.note.textContent = `${Math.ceil(f.battery * 100)}%  spares ${f.spares}${f.battery < 0.15 && f.spares ? '  [R] swap' : ''}`;
   }

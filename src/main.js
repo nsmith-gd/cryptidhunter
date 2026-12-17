@@ -115,7 +115,7 @@ import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
-import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
+import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers, layTeachingDeerTrack } from './clues/deerTracks.js';
 import { polylineLength, pointAtArc, areaIndexFor } from './clues/leadSigns.js';
 import { StatusModel } from './ui/statusModel.js';
 import { StatusScreen } from './ui/statusScreen.js';
@@ -420,6 +420,9 @@ const fear = new Fear({
   daylit: () => (!!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0))   // #341 before dusk no torch isn't darkness
     || (!!nightCycle && map.nightLit?.(nightCycle.u ?? 0)),   // #448 the lake's early dusk and its dawn are light enough to see by
   gloom: () => nightFalls() ?? 1,   // #421 the dark frightens you more as the light fails
+  // #477 a lit campfire (or your field-kit fire, or a map's own fire) calms you like a lamp within about 8 m
+  fires: () => [...(campSite?.rings ?? []).filter((g) => g.lit).map((g) => ({ x: g.x, z: g.z, r: 8 })), ...(fieldKit?.fires ?? []).map((f) => ({ x: f.x, z: f.z, r: 5 })),
+    ...(map.landmarks?.campsite ? [{ x: map.landmarks.campsite.x, z: map.landmarks.campsite.z, r: 5 }] : [])],
   far: map.daylight ? () => Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250 : null,   // #432 ...and the further you are from the car
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
   getThreats: () => [
@@ -713,7 +716,8 @@ const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].som
 aiDebug.seed = runSeed;   // #459 the F4 panel shows the run seed
 // #482 fear adds to fatigue (capped with sprinting, never a jump); F4 shows what is driving it
 survival.fatigue.fearLevel = () => fear.value;
-aiDebug.extra = () => [survival.fatigue.driverText(), `  stamina ${Math.round(player.stamina * 100)}% of ${Math.round(player.staminaCap * 100)}%${player.staminaDraining ? ` · draining (${player.staminaDraining})` : ''}${player.exhausted ? ' · bar flat' : ''} · fear ${Math.round(fear.value)}`];
+aiDebug.extra = () => [survival.fatigue.driverText(), `  stamina ${Math.round(player.stamina * 100)}% of ${Math.round(player.staminaCap * 100)}%${player.staminaDraining ? ` · draining (${player.staminaDraining})` : ''}${player.exhausted ? ' · bar flat' : ''}`];   // (#477's fear line sits just above)
+aiDebug.fear = fear;   // #477 and why fear is moving
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
@@ -906,6 +910,7 @@ if (mapId === 'forest' || mapId === 'oromedonte') {
     const r = stream('deer:trail'), T = map.leadSigns.trail, len = polylineLength(T);
     const starts = [0, 1, 2].map(() => { const p = pointAtArc(T, 8 + r() * (len - 16)), sd = r() < 0.5 ? 1 : -1, d = 3 + r() * 5; return { x: p.x - p.dz * d * sd, z: p.z + p.dx * d * sd }; });
     spawnDeerTracks({ ...wild, rand: r, starts, length: [18, 30], data: { scale: 1.5 } });
+    layTeachingDeerTrack(clues, T);   // #478 the same fresh deer track across the trail just past the car, every trip
   }
 }
 // Sponsor survey (#105): flagged stakes with fresh sign at the two survey points.

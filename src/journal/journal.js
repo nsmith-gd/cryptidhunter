@@ -1,4 +1,5 @@
 import { CLUE_TYPES } from '../clues/clueTypes.js';
+import { DEER_TIP } from '../wildlife/woodsLife.js';   // #478
 import { assess, describeClue, CLUES_FOR_VERDICT } from './clueEvidence.js';
 
 // The field journal's data: clues the player has examined, with type and age, and the
@@ -6,6 +7,7 @@ import { assess, describeClue, CLUES_FOR_VERDICT } from './clueEvidence.js';
 export class Journal {
   constructor() {
     this.entries = []; // newest last
+    this.tips = [];    // #478 one-time field tips: [{ id, text, at }]
     this.time = 0;     // game seconds
     this.listeners = new Set();
   }
@@ -33,7 +35,17 @@ export class Journal {
     };
     this.entries.push(entry);
     for (const fn of this.listeners) fn('record', entry);
+    if (clue.type === 'deerTrack') this.addTip('deer', DEER_TIP);   // #478 the first deer read teaches the difference
     return entry;
+  }
+
+  /** #478 Add a one-time tip (once per id per trip). Returns it, or null if it was already given. */
+  addTip(id, text) {
+    if (this.tips.some((t) => t.id === id)) return null;
+    const tip = { id, text, at: this.time };
+    this.tips.push(tip);
+    for (const fn of this.listeners) fn('tip', tip);
+    return tip;
   }
 
   /** How old the clue is now (seconds since the cryptid left it). */
