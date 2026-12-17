@@ -45,6 +45,31 @@ export function spawnDeerTracks({ clues, bounds, blocked = () => false, avoid = 
   return trails;
 }
 
+// #478 The trailhead teaching moment: one fixed, fresh deer track crossing the hiking trail TEACH.at m from the car on
+// every trip (no seed): TEACH.pairs even cloven pairs, a stride apart, walked straight across the tread. They're the first
+// prints you meet, crisp and dark on the pale tread, with their own prompt; reading them says how a deer's even pairs
+// differ from the Gouger's lopsided ones.
+export const TEACH = { at: 14, pairs: 7, stride: 0.95, scale: 1.6, angle: 0.25 };
+
+/** Lay the teaching track across `trail` (a polyline from the car). Returns the clues. */
+export function layTeachingDeerTrack(clues, trail, cfg = TEACH) {
+  let s = cfg.at, a = trail[0];
+  let i = 1;
+  for (; i < trail.length; i++) { const b = trail[i], l = Math.hypot(b.x - a.x, b.z - a.z); if (s <= l) break; s -= l; a = b; }
+  const b = trail[Math.min(i, trail.length - 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / L, tz = (b.z - a.z) / L;
+  const cx = a.x + tx * s, cz = a.z + tz * s;
+  // walking across the trail (its perpendicular), a little skewed, from one side to the other
+  const c = Math.cos(cfg.angle), sn = Math.sin(cfg.angle), wx = -tz * c + tx * sn, wz = tx * c + tz * sn, h = Math.atan2(wx, -wz);
+  const out = [];
+  for (let k = 0; k < cfg.pairs; k++) {
+    const d = (k - (cfg.pairs - 1) / 2) * cfg.stride, x = cx + wx * d, z = cz + wz * d;
+    const clue = clues.spawn('deerTrack', { cryptidId: 'deer', position: { x, y: 0, z }, rotationY: -h, origin: { x, z }, data: { pair: true, fresh: true, teach: true, scale: cfg.scale } });
+    clue.lifetime = 1e9; clue.age = 0;
+    out.push(clue);
+  }
+  return out;
+}
+
 // More ordinary-animal sign (#99, GDD 4.4): a fox's neat single-file trail and owl feathers
 // dropped under the pines. Seeded like the deer trails.
 export const FOX = { trails: 3, length: [20, 40], stride: 0.35, turn: 0.15 };
