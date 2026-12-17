@@ -292,7 +292,7 @@ export class FieldMap {
       const [x, y] = P(p);
       if (p.id === this.home) {
         g.fillStyle = '#1f4f8a'; g.fillRect(x - 6, y - 6, 12, 12); g.fillStyle = '#e8e0c8'; g.fillText('P', x - 3, y + 3);
-        g.fillStyle = '#1f2a3a'; g.fillText(m.daylight ? 'PARKING · CAR' : 'PARKING · VAN', x + 9, y + 3);
+        g.fillStyle = '#1f2a3a'; g.fillText(m.daylight ? 'TRAILHEAD PARKING' : 'PARKING · VAN', x + 9, y + 3);   // #485 no sign names your car
         continue;
       }
       g.fillStyle = '#2a2018'; g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = '#d9c9a0'; g.fillRect(x - 1, y - 1, 3, 3);
