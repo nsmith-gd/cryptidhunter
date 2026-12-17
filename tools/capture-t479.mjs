@@ -37,19 +37,22 @@ const light = () => page.evaluate(() => {
 });
 const clock = (m) => page.evaluate((m) => { const g = window.__game; g.gym361.holdClock(m); g.daylight?.snap?.(); }, m);
 await hide();
+// the held tools (the camera's children) stay out of the shots; the camera stands on the trail 8 m before each lead
+await page.evaluate(() => { const g = window.__game; g.scene.onBeforeRender = () => { for (const c of g.camera.children) if (!c.isLight) c.visible = false; };
+  g.arcAt = (s) => { const T = g.map.trails[0]; let acc = 0; for (let i = 1; i < T.length; i++) { const d = Math.hypot(T[i].x - T[i - 1].x, T[i].z - T[i - 1].z); if (acc + d >= s) { const t = (s - acc) / (d || 1); return { x: T[i - 1].x + (T[i].x - T[i - 1].x) * t, z: T[i - 1].z + (T[i].z - T[i - 1].z) * t }; } acc += d; } return T.at(-1); }; });
 for (let trip = 1; trip <= 2; trip++) {
   if (trip > 1) { await page.evaluate(() => document.getElementById('og-reroll')?.click()); await frames(3); }
   const leads = await page.evaluate(() => [...window.__game.levelFlow.leadPlan.leads].sort((a, b) => a.s - b.s).map((l) => ({ s: l.s, kind: l.kind, x: (l.clue ?? l).x, z: (l.clue ?? l).z, y: (l.clue ?? l).y, dx: l.dx, dz: l.dz })));
   console.log('trip', trip, leads.map((l) => `${l.kind} ${l.s.toFixed(0)} m`).join(' · '));
   for (const [i, l] of leads.entries()) for (const [m, t] of [[17 * 60 + 45, '1745'], [19 * 60 + 15, '1915']]) {
     await clock(m);
-    await page.evaluate((l) => { const g = window.__game, P = g.player, x = l.x - l.dx * 8, z = l.z - l.dz * 8, y = g.map.heightAt(x, z);
-      P.position.set(x, y, z); P.velocity?.set(0, 0, 0); P.yaw = Math.atan2(-(l.x - x), -(l.z - z)); P.pitch = Math.atan2(g.map.heightAt(l.x, l.z) - (y + 1.65), 8); }, l);
+    await page.evaluate((l) => { const g = window.__game, P = g.player, c = g.arcAt(Math.max(0, l.s - 8)), x = c.x, z = c.z, y = g.map.heightAt(x, z);
+      P.position.set(x, y, z); P.velocity?.set(0, 0, 0); P.yaw = Math.atan2(-(l.x - x), -(l.z - z)); P.pitch = Math.atan2(g.map.heightAt(l.x, l.z) - (y + 1.65), Math.hypot(l.x - x, l.z - z)); }, l);
     await frames(4); await page.screenshot({ path: `${out}/trip${trip}-lead${i + 1}-${Math.round(l.s)}m-${l.kind}-from8m-${t}.jpg`, quality: 88 }); console.log('shot', trip, i + 1, t);
   }
   // the prompt within 5 m (panel shown again for the prompt only), and the gym's lead spots from the car
   const l = leads[0];
-  await page.evaluate((l) => { const g = window.__game, P = g.player, x = l.x - l.dx * 4.5, z = l.z - l.dz * 4.5, y = g.map.heightAt(x, z);
+  await page.evaluate((l) => { const g = window.__game, P = g.player, c = g.arcAt(Math.max(0, l.s - 4.5)), x = c.x, z = c.z, y = g.map.heightAt(x, z);
     P.position.set(x, y, z); P.yaw = Math.atan2(-(l.x - x), -(l.z - z)); P.pitch = -0.3; for (const el of document.querySelectorAll('body > div')) el.style.visibility = ''; }, l);
   await clock(18 * 60); await frames(4); await page.screenshot({ path: `${out}/trip${trip}-lead1-prompt-4m5.jpg`, quality: 88 }); await hide();
 }

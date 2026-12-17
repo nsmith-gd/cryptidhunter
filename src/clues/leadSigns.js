@@ -254,7 +254,27 @@ export const EARLY = {
   gap: 30,              // m at least between two leads
   tread: 0.5,           // m: a sign sits this close to the centre line (the worn tread is 0.75-1.25 m either side)
   hairEdge: 0.9,        // m: the hair's bush stands at the tread's edge, its trampled patch round it over the tread
+  avoid: [],            // [[s0, s1]] m stretches of trail no lead sits in (the map's: Oro's rock staircases, which hide a sign beyond them)
 };
+
+/** #479 Stretches of the main trail to keep leads out of: from `before` m short of each rock step on it to `past` m beyond
+ *  (a sign just over a staircase is hidden from below it). steps: [{ trail, s }]. Merged, in order. */
+export function stepRuns(steps, before = 2, past = 10) {
+  const runs = [];
+  for (const s of steps.filter((q) => q.trail === 0).map((q) => q.s).sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last && s - before <= last[1]) last[1] = Math.max(last[1], s + past); else runs.push([s - before, s + past]);
+  }
+  return runs;
+}
+
+/** #479 s, or the nearest arc in [lo, hi] outside every avoided stretch (s itself if there is none). */
+export function clearOfRuns(s, lo, hi, runs = []) {
+  const inside = (v) => runs.some(([a, b]) => v > a && v < b);
+  if (!inside(s)) return s;
+  const cands = runs.flatMap(([a, b]) => [a, b]).concat([lo, hi]).filter((v) => v >= lo && v <= hi && !inside(v));
+  return cands.length ? cands.reduce((b, v) => (Math.abs(v - s) < Math.abs(b - s) ? v : b)) : s;
+}
 
 /** #468 Which of n start areas a run seed picks (its own stream: nothing else shifts it). */
 export function areaIndexFor(seed, n) { return Math.floor(mulberry32(hash32(`${seed >>> 0}:gougerArea`))() * n); }
@@ -292,9 +312,9 @@ export function planAreaRoute(trails, areas, rand, sample = (x, z) => ({ x, z })
   const base = ti ? nearestOnLine(trails[0], T[0].x, T[0].z).s : 0;   // a branch: metres from the car to where it leaves the trail
   let arcs3;
   if (E) {   // #479 lead 1 early; the fresh one toward its area inside the walked stretch; one more between them
-    const s1 = span(E.first), walk = Math.min(E.walk, L - A.end);
-    const sF = Math.max(s1 + 2 * E.gap, Math.min(walk, near.s + (rand() * 2 - 1) * A.freshShift));
-    const s2 = s1 + E.gap + rand() * Math.max(0, sF - s1 - 2 * E.gap);
+    const s1 = clearOfRuns(span(E.first), E.first[0], E.first[1], E.avoid), walk = Math.min(E.walk, L - A.end);
+    const sF = clearOfRuns(Math.max(s1 + 2 * E.gap, Math.min(walk, near.s + (rand() * 2 - 1) * A.freshShift)), s1 + 2 * E.gap, walk, E.avoid);
+    const s2 = clearOfRuns(s1 + E.gap + rand() * Math.max(0, sF - s1 - 2 * E.gap), s1 + E.gap, sF - E.gap, E.avoid);
     arcs3 = [s1, s2, sF];
   } else {
     const sFresh = clamp(near.s + (rand() * 2 - 1) * A.freshShift);

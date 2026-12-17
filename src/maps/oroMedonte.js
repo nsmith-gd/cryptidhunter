@@ -25,7 +25,7 @@ import { tentTexture, benchTexture, pyramidGeometry } from '../art/oroCampTex.js
 import { oroWoodEndTexture } from '../art/oroTreeTex.js';
 import { pixelMaterial } from '../art/pixelTex.js';
 import { wander, PolyIndex } from './wander.js';
-import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
+import { pointAtArc, polylineLength, stepRuns } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
 import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
@@ -1928,7 +1928,7 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     spawns: { gouger: { x: L.meadow.x, z: L.meadow.z } },
     // #343 Its route crosses the hiking trail at 3 seeded spots before you arrive; each crossing has a lead sign.
     gamePaths: ORO_GAME, pathSteps,   // #352
-    leadSigns: { cryptid: 'gouger', trail: ORO_LEAD_TRAIL, gamePaths: ORO_GAME, tail: [120, 150], vary: true, early: true, areas: ORO_GOUGER_AREAS, trails: ORO_TRAILS, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
+    leadSigns: { cryptid: 'gouger', trail: ORO_LEAD_TRAIL, gamePaths: ORO_GAME, tail: [120, 150], vary: true, early: { avoid: stepRuns(rocks.steps) }, areas: ORO_GOUGER_AREAS, trails: ORO_TRAILS, outcrops: { leads: [0, 1], after: [8, 14], length: [12, 17], width: 4.5 } },   // #347 gap from last print to next ~15-22 m
     landmarks: { ...L },
     safeZones: [{ x: L.car.x - 5, z: L.car.z, r: 3, name: 'the car' }],
     environment: { background: 0x8aa39a, fog: { color: 0x8aa39a, near: 30, far: 160 }, lightLevel: 0.6, night: dayGrade(), grades: { dusk: duskGrade(), night: nightGrade(), keys: eveningKeys(), colorGrade: true } },
