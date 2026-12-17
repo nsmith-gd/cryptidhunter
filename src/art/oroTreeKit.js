@@ -3,7 +3,7 @@ import { rng, pixelMaterial } from './pixelTex.js';
 import { SaguenayKit } from './saguenayKit.js';
 import { scaleUV, boxUV, jitterVerts, topFaces } from './forestKit.js';
 import { pathDirtTexture, terrainMossTexture } from './oroTerrainTex.js';
-import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroSprayCard, oroLeafCard } from './oroTreeTex.js';
+import { oroBarkTexture, oroLeafTexture, oroWoodEndTexture, oroNeedleCard, oroLeafCard } from './oroTreeTex.js';
 import { roundGraniteGeometry, outcropShelfGeometry, mossTop, lichenPatches, capFaces } from './oroRockKit.js';   // #391
 import { graniteFaceMaterials, rockMossTexture } from './graniteFaceKit.js';
 import { graniteTexture, ORO_GRANITE } from './saguenayTex.js';
@@ -181,7 +181,7 @@ export class OroTreeKit extends SaguenayKit {
       m[`bark_${sp}`] = pixelMaterial(oroBarkTexture(t), { flatShading: true, roughness: 0.95 });
       m[`leaf_${sp}`] = new THREE.MeshLambertMaterial({ map: oroLeafTexture(t), flatShading: true });
     }
-    for (const sp of ['whitePine', 'hemlock']) m[`spray_${sp}`] = new THREE.MeshLambertMaterial({ map: oroSprayCard(TEX[sp]), side: THREE.DoubleSide, alphaTest: 0.5 });
+    for (const sp of ['whitePine', 'hemlock']) m[`spray_${sp}`] = new THREE.MeshLambertMaterial({ map: oroNeedleCard(sp), side: THREE.DoubleSide, alphaTest: 0.5 });   // #472 needle tufts
     m.leaf_birch = m.canopy1;   // the Saguenay birch crown
     // #392 the broadleaf crowns' leaf-cluster cards (alpha-cut, both sides, nothing blended)
     for (const sp of BROADLEAF) m[`card_${sp}`] = new THREE.MeshLambertMaterial({ map: oroLeafCard(sp), side: THREE.DoubleSide, alphaTest: 0.5 });
@@ -420,24 +420,37 @@ export class OroTreeKit extends SaguenayKit {
       }
     }
     const axis = (y) => trunkTop.clone().multiplyScalar(y / top);
-    // One spray: a card along the branch, drooping toward the tip and cupped up at the sides, plus a smaller
-    // vertical fin across it so it has body from the side.
-    const card = (at, az, L, droop, fin = true) => {
-      const w = Math.max(0.3, L * pick(0.7, 0.9));
-      const mk = (vertical) => {
-        const g = new THREE.PlaneGeometry(L, vertical ? w * 0.5 : w, 2, 1);
-        g.translate(L / 2, 0, 0);
-        if (!vertical) g.rotateX(-Math.PI / 2);
-        const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const u = p.getX(i) / L, side = vertical ? 0 : p.getZ(i), lift = vertical ? p.getY(i) : 0;
-          p.setXYZ(i, p.getX(i), lift * (1 - 0.6 * u) + L * (0.05 * u - droop * u * u) + Math.abs(side) * 0.16, side * (1 - 0.65 * u));
-        }
-        g.computeVertexNormals();
-        g.rotateY(-az); g.translate(at.x, at.y, at.z);
-        return g;
-      };
-      spray.push(mk(false)); if (fin) spray.push(mk(true));
+    // #472 One spray: no longer a wedge-shaped card (a green triangle from below and from the side) but a twig set
+    // with needle tufts along it: crossed alpha-cut needle cards (oroNeedleCard), each turned its own way, set every
+    // metre or so down the drooping branch, smaller toward the tip. Their normals point out and up from the trunk, so
+    // the whorl shades like a round mass (lit on top, darker beneath) while its outline breaks into twig tips.
+    const up = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+    const tuft = (c, az, s, out) => {
+      const d = new THREE.Vector3(Math.cos(az) * 0.75, 0.65, Math.sin(az) * 0.75).normalize();   // shading normal
+      for (let q = 0; q < 2; q++) {
+        const g = new THREE.PlaneGeometry(s, s * pick(0.75, 0.95));
+        g.rotateZ(r() * TAU);
+        // the first card lies near flat (tilted out and about), the second stands across the branch
+        const n = q === 0
+          ? new THREE.Vector3(Math.cos(az) * pick(0.2, 0.55), 1, Math.sin(az) * pick(0.2, 0.55)).add(new THREE.Vector3(pick(-0.3, 0.3), 0, pick(-0.3, 0.3)))
+          : new THREE.Vector3(-Math.sin(az), pick(-0.25, 0.35), Math.cos(az)).applyAxisAngle(up, pick(-0.7, 0.7));
+        g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Z, n.normalize()));
+        g.translate(c.x, c.y, c.z);
+        const nm = g.attributes.normal;
+        for (let i = 0; i < nm.count; i++) nm.setXYZ(i, d.x, d.y, d.z);
+        out.push(g);
+      }
+    };
+    const card = (at, az, L, droop, main = true) => {
+      const ca = Math.cos(az), sa = Math.sin(az), k = Math.max(1, Math.round(L / (pine ? 0.9 : 0.75)));
+      const pt = (u) => new THREE.Vector3(at.x + ca * L * u, at.y + L * (0.05 * u - droop * u * u), at.z + sa * L * u);
+      if (main && L > 2.0) bark.push(limb(at, pt(0.92), 0.05, 0.015, 3));   // the bare twig the tufts sit on
+      for (let j = 0; j < k; j++) {
+        const u = (j + (k === 1 ? 0.62 : 0.45)) / k;
+        const s = Math.min(pine ? 2.3 : 1.6, (pine ? 1.0 : 0.7) + L * 0.3) * (1 - 0.35 * u) * pick(0.85, 1.1);
+        const c = pt(Math.min(0.97, u)); c.y += s * 0.12;   // sit the tuft on its twig, not hanging under it
+        tuft(c, az + pick(-0.25, 0.25), s, spray);
+      }
     };
     // A branch: the main spray and two side sprays forking off it, so the layer is a mat of twigs, not sticks.
     const branch = (y, az, L, droop) => {
@@ -451,12 +464,14 @@ export class OroTreeKit extends SaguenayKit {
       }
     };
     const y0 = H * P.base, y1 = top * 0.97;
+    const tierY = [];
     if (pine) {
       // Flat tiers: each a whorl of near-level branches in two close layers, the tiers apart so the sky shows.
       for (let k = 0; k < P.tiers; k++) {
         const t = k / (P.tiers - 1), y = y0 + (y1 - y0) * Math.pow(t, 0.9) + pick(-0.3, 0.3);
         const R = H * P.r0 * Math.pow(1 - t * 0.82, P.shape) + 0.4;
         const per = 5 + Math.floor(r() * 3), az0 = k * 2.39996 + r();
+        tierY.push(y);
         for (const dy of young ? [0] : [0, 0.45]) for (let j = 0; j < per; j++) {
           if (r() < 0.16 && t < 0.85) continue;   // gaps in the layer
           const az = az0 + (j / per) * TAU + pick(-0.35, 0.35) + dy;
@@ -477,13 +492,24 @@ export class OroTreeKit extends SaguenayKit {
         }
       }
     }
-    // The dark core: no daylight straight through the middle of the crown.
-    const ch = (y1 - y0) * 0.85, cone = new THREE.ConeGeometry(H * P.r0 * (pine ? 0.3 : 0.42), ch, 6, 1, true);
-    cone.translate(0, y0 + ch / 2 + (pine ? 0.5 : 0.2), 0); boxUV(cone, 1); core.push(cone);
-    // The top: white pine's leader tuft, hemlock's leader nodding over.
-    const tip = new THREE.ConeGeometry(pine ? 0.35 : 0.22, H * (pine ? 0.05 : 0.07), 5, 1, false);
-    tip.translate(0, H * 0.03, 0); if (!pine) tip.rotateZ(-1.0); tip.translate(trunkTop.x, top - H * 0.02, trunkTop.z); boxUV(tip, 1);
-    core.push(tip);
+    // The dark core: no daylight straight through the middle of the crown. #472 a column of faceted needle clumps up
+    // the trunk (narrowing to the top), not a 6-sided cone that showed between the whorls as a green spike.
+    const ch = (y1 - y0) * 0.85, cr = H * P.r0 * (pine ? 0.3 : 0.42), nCore = Math.max(2, Math.round(ch / (pine ? 2.6 : 1.9)));
+    // (white pine: a flat pad in each tier, so the sky still shows between the tiers and no lump hangs in the gaps)
+    if (pine) tierY.forEach((y, k) => core.push(clump(axis(y + 0.25), Math.max(0.25, cr * 0.75 * (1 - 0.7 * k / tierY.length)), r, { detail: 0, squash: 0.45 })));
+    else for (let k = 0; k < nCore; k++) {
+      const t = (k + 0.5) / nCore, y = y0 + 0.2 + ch * t;
+      core.push(clump(axis(y), Math.max(0.25, cr * (1 - 0.8 * t)), r, { detail: 0, squash: 1.1 }));
+    }
+    // The top: white pine's leader tuft standing up, hemlock's leader nodding over: crossed needle cards on the leader.
+    const lead = trunkTop.clone().add(new THREE.Vector3(0, H * 0.02, 0));
+    for (let q = 0; q < 2; q++) {
+      const s = pine ? 1.4 : 1.0, g = new THREE.PlaneGeometry(s * 0.7, s);
+      g.rotateY(q * Math.PI / 2 + wind); if (!pine) g.rotateZ(-0.6);
+      g.translate(lead.x, lead.y, lead.z);
+      const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
+      spray.push(g);
+    }
     return { [`bark_${sp}`]: bark, [`spray_${sp}`]: spray, [`leaf_${sp}`]: core };
   }
 

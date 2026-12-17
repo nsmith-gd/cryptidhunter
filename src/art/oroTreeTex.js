@@ -145,6 +145,50 @@ export function oroSprayCard(species) {
   }, { seed: 3810 + (species === 'hemlock' ? 1 : 0), alpha: true });
 }
 
+/**
+ * #472 A conifer needle-tuft card, 48 x 48 alpha (1.5 m across at 32 texels/m), replacing the wedge spray: a few
+ * twigs fanning out from the middle in no set direction, each bristling with needle strokes (white pine long, soft
+ * bundles; hemlock short flat rows), a dense dark heart so the tuft has body, lit on top and violet-olive beneath. The
+ * outline is a ragged clump of twig tips with sky between, never a wedge, so a crown of them reads as needles.
+ */
+export function oroNeedleCard(species) {
+  const pine = species !== 'hemlock';
+  return needleTuftTexture(`oroNeedle_${species}`, LEAF[pine ? 'pine' : 'hemlock'], pine, 4720 + (pine ? 0 : 1));
+}
+
+/** #472 The needle-tuft painter shared by the Oro-Medonte conifers and the forest kit's pines. P: a 5-value ramp
+ *  [gap, shade, mid, lit, new growth]; pine: long soft needles slanting forward (else short rows square to the twig). */
+export function needleTuftTexture(key, P, pine, seed) {
+  return pixelTexture(key, 48, 48, (g, px0, r, w, h) => {
+    const px = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < w && y < h) px0(x, y, c); };
+    const cx = w / 2, cy = h / 2;
+    const tone = (y, k = 0) => { const t = y / h + (r() - 0.5) * 0.2; return t < 0.32 ? P[3 + k] : t < 0.58 ? P[2 + k] : t < 0.8 ? P[2] : P[1]; };
+    // the heart: an irregular dark blob, a third of the card, gaps in it
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = Math.hypot((x - cx) / 1.15, y - cy) / (9 + 3 * Math.sin(Math.atan2(y - cy, x - cx) * 3 + 1));
+      if (d < 1 && r() < 0.85) px(x, y, r() < 0.25 ? P[0] : y > cy + 2 ? P[1] : P[2]);
+    }
+    // twigs: 6-8 fanning out, each with needles on both sides, tips ragged
+    const n = 6 + Math.floor(r() * 3), a0 = r() * 6.28;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * 6.28 + (r() - 0.5) * 0.6, len = 13 + r() * 9, ca = Math.cos(a), sa = Math.sin(a);
+      for (let s = 2; s < len; s += 1) {
+        const x = cx + ca * s, y = cy + sa * s;
+        px(x, y, P[1]);
+        if (s % (pine ? 2 : 1)) continue;
+        const nl = pine ? 3 + Math.floor(r() * 3) : 2 + (r() < 0.5 ? 1 : 0), fade = 1 - (s / len) * 0.4;
+        for (const side of [-1, 1]) {
+          if (r() > 0.85 * fade + 0.1) continue;
+          // needles slant forward along the twig (pine: forward and soft, hemlock: square to it)
+          const na = a + side * (pine ? 0.55 : 1.35) + (r() - 0.5) * 0.3, nc = Math.cos(na), ns = Math.sin(na);
+          for (let k = 1; k <= nl; k++) px(x + nc * k, y + ns * k, k === nl && r() < 0.5 ? tone(y + ns * k, 1) : tone(y + ns * k));
+        }
+      }
+      px(cx + ca * len, cy + sa * len, P[4]);   // the tip: a small bright bud of new growth
+    }
+  }, { seed, alpha: true, mips: false });   // no mips: averaged alpha would cut far crowns away
+}
+
 /** Stump top / log end, 16 x 16: rings round a dark pith, a radial check crack, the bark ring outlined. */
 export function oroWoodEndTexture() {
   return pixelTexture('oroWoodEnd', 16, 16, (g, px, r, w, h) => {
