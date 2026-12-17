@@ -76,6 +76,10 @@ export const SURFACING = [
   { id: 'eastBay', name: 'the east bay', x: 44, z: +(shoreZ(44) - 22).toFixed(2), r: 6 },
 ];
 
+/** #492 Where fish rise: small, scattered rings in the shallows a cast off the beach (well clear of the surfacing zones).
+ *  Fishing with the line landing within r + 3 m of one bites within about 20-40 s. */
+export const FISH_SPOTS = [-32, -14, 24, 50].map((x, i) => ({ id: `fish${i}`, x, z: +(shoreZ(x) - 7).toFixed(2), r: 3 }));
+
 // Trails: closed loops (first point = last). Shore loop: beach path west to east, back along the
 // woods edge. Woods loop: from the parking around the inland woods and back.
 // #490 The beach path follows the shoreline's curves (a point every 2.5 m) instead of cutting straight across the coves,

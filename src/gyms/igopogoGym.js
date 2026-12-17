@@ -3,7 +3,7 @@
 //   · the seed (change it and Restart), time scale 1× / 4× / 16× (the hunt clock and the Igopogo run faster together)
 //   · sliders for the IGOPOGO schedule: first window, gap, duration and wary (min-max), diveNoise and cancelLead
 //   · a 'Shore noise' slider (a steady noise at you) and a 'Clap' button (one loud burst), both heard over the water
-//   · 'Skip to next window' (it rises in ~2 s where it is) and teleports to the Point, West Dune, East Rocks, Open Beach
+//   · 'Skip to next window' (it rises in ~7 s where it is, after its tell) and teleports to the Point, West Dune, East Rocks, Open Beach
 //   · readouts: state (down / up / wary / shadowing), next zone and the countdown to the rise, noise heard at that zone,
 //     the last photo's subject and score, and a scrolling trace log (plan / surface / dive / withdraw / cancel, with why).
 // F1 hides / shows the panel, F9 restarts, Esc frees the mouse for the panel.
@@ -55,7 +55,7 @@ teleport('point');
 function skipToWindow() {
   const t = hunt.elapsed;
   if (S.state === 'up') return;
-  S.next.start = +(t + 2).toFixed(1);
+  S.next.start = +(t + 7).toFixed(1);   // #492 room for its 5 s tell first
   S.trace.push({ t: +t.toFixed(1), type: 'plan', zone: S.next.zone.id, at: S.next.start, why: 'gym: skip to next window' });
   igopogo.waryUntil = 0; igopogo.fleeTo = null;
 }

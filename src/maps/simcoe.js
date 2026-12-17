@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, TRAILS, ROAD, PARKING, EXIT, planPlacePosts, planCampPads, planTrailMarkers, PLACE_NAMES,
+  SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, FISH_SPOTS, TRAILS, ROAD, PARKING, EXIT, planPlacePosts, planCampPads, planTrailMarkers, PLACE_NAMES,
   planTrees, planRocks, distToPolyline, visibilityReport,
 } from './simcoeLayout.js';
 import { ForestKit } from '../art/forestKit.js';
@@ -83,9 +83,10 @@ export function buildSimcoeMap(scene) {
 
   // ---- lake -------------------------------------------------------------------------------------
   // Named 'water-deep' so the pixel-water pass (reflections, ripples, moon sheen) picks it up.
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2 * H + 260, 2 * H + 200),
+  // #491 out past the far shore and wide to both sides, so its edge never shows now the camera sees 600 m
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1200, 660),
     new THREE.MeshStandardMaterial({ color: 0x14283a, roughness: 0.3, metalness: 0, transparent: true, opacity: 0.9 }));
-  water.rotation.x = -Math.PI / 2; water.position.set(0, SIMCOE.waterY, -90); water.name = 'water-deep';
+  water.rotation.x = -Math.PI / 2; water.position.set(0, SIMCOE.waterY, -230); water.name = 'water-deep';
   water.userData.lake = 'simcoe';
   root.add(water);
   // Too deep to wade: a low wall where the lake bed drops past the wade limit (you watch from
@@ -98,36 +99,56 @@ export function buildSimcoeMap(scene) {
   // Boundary walls (the woods carry on beyond them as a tree line).
   solid(-H, H, H, H + 1, -5, 8); solid(-H - 1, -H, -H, H, -5, 8); solid(H, -H, H + 1, H, -5, 8);
 
-  // ---- the far shore: a low black tree line across the bay with cottage lights ----------------
-  // Past the fog, so these ignore it: a silhouette a shade darker than the horizon haze.
+  // ---- the far shore: a long, low tree line across the bay with cottage lights ------------------
+  // #491 Simcoe's far shore is flat: a wooded line a few metres high with a gentle rise or two, its crowns broken
+  // into tree tips. It sits past the fog, so it ignores it and takes its colour from the horizon instead (a few shades
+  // darker than the sky band behind it, at every time of day). The map asks for a long camera range (viewFar) so the
+  // whole line is drawn whether it's centred or at the edge of the screen.
   {
     const farZ = -230, pts = [];
-    for (let x = -360; x <= 360; x += 6) pts.push(x, 6 + 4 * Math.sin(x / 41) + 3 * Math.sin(x / 13) + 2 * Math.sin(x / 5.3) * (Math.sin(x / 70) > 0 ? 1 : 0.4));
+    const tip = (x) => { const k = Math.floor(x / 1.5); const r = Math.sin(k * 12.9898) * 43758.5453; return r - Math.floor(r); };
+    for (let x = -330; x <= 330; x += 1.5) {
+      const rise = 2.4 * Math.exp(-(((x + 95) / 70) ** 2)) + 1.6 * Math.exp(-(((x - 150) / 55) ** 2));   // two gentle rises
+      const t = tip(x), crown = (k) => (k % 2 ? 0.35 + 0.5 * t : 0.15 * t) + (t > 0.86 ? 0.9 : 0);          // spruce tips over a ragged canopy
+      pts.push(x, 3.8 + rise + 0.3 * Math.sin(x / 23) + crown(Math.round(x / 1.5)));
+    }
     const sil = [];
     for (let k = 0; k < pts.length - 2; k += 2) {
       const [x0, y0, x1, y1] = [pts[k], pts[k + 1], pts[k + 2], pts[k + 3]];
       sil.push(x0, -1, farZ, x1, -1, farZ, x1, y1, farZ, x0, -1, farZ, x1, y1, farZ, x0, y0, farZ);
     }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sil, 3));
-    const farShore = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x0a121c, fog: false }));
+    const shoreMat = new THREE.MeshBasicMaterial({ color: 0x141a40, fog: false });
+    const farShore = new THREE.Mesh(sg, shoreMat);
     farShore.name = 'simcoe-far-shore';
+    farShore.frustumCulled = false;
+    farShore.userData.viewFar = 600;
+    // Follow the horizon: the sky band (night sky dome) or else the fog colour, pulled toward the night floor.
+    const FLOOR = new THREE.Color(0x0c0b1e), DARKEN = 0.72;   // a dark silhouette against the sky band, as the tree line in a dusk window
+    let horizon = null, look = 0;
+    farShore.onBeforeRender = (renderer, scene) => {
+      if (!horizon && look++ % 120 === 0) { const dome = scene.getObjectByName('night-sky')?.children?.[0]; horizon = dome?.material?.uniforms?.horizon?.value ?? null; }
+      const src = horizon ?? scene.fog?.color;
+      if (src) shoreMat.color.copy(src).lerp(FLOOR, DARKEN);
+    };
     root.add(farShore);
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xffc070, fog: false });
     const glints = [];
     for (let k = 0; k < 14; k++) {
       const x = -300 + rng() * 600, w = rng() < 0.3 ? 1.6 : 0.9;
-      glints.push(new THREE.PlaneGeometry(w, 0.8).translate(x, 1 + rng() * 2.5, farZ + 1));
+      glints.push(new THREE.PlaneGeometry(w, 0.8).translate(x, 0.6 + rng() * 1.4, farZ + 1));   // #491 at the foot of the low tree line
       // Its streak on the water: a long, thin, broken reflection toward the shore.
       for (let s = 0; s < 6; s++) glints.push(new THREE.PlaneGeometry(w * (0.9 - s * 0.1), 0.25).rotateX(-Math.PI / 2).translate(x + (rng() - 0.5) * 0.6, 0.03, farZ + 6 + s * 7 + rng() * 3));
     }
     const gl = new THREE.Mesh(mergeAll(glints), new THREE.MeshBasicMaterial({ color: 0xd89a50, fog: false, transparent: true, opacity: 0.85 }));
-    gl.name = 'simcoe-cottage-lights';
+    gl.name = 'simcoe-cottage-lights'; gl.frustumCulled = false;
     root.add(gl);
     lightMat.dispose();
     const beacon = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ color: 0xff3020, fog: false, transparent: true }));
     beacon.position.set(120, 26, farZ + 1); beacon.name = 'simcoe-tower-beacon';
     const mast = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 26), new THREE.MeshBasicMaterial({ color: 0x0c141e, fog: false }));
     mast.position.set(120, 13, farZ + 0.5);
+    mast.frustumCulled = false; beacon.frustumCulled = false;
     root.add(mast, beacon);
     beacon.onBeforeRender = () => { beacon.material.opacity = (performance.now() % 2400) < 900 ? 1 : 0.08; };
   }
@@ -378,8 +399,8 @@ export function buildSimcoeMap(scene) {
     for (const im of [stakes, ...Object.values(bands)]) { im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); }
     Object.entries(bands).forEach(([k, im]) => { im.name = `simcoe-trail-bands-${k}`; });
   }
-  // Faint rings on the water where it surfaces (greybox aid, hidden with ?nozones).
-  if (!new URLSearchParams(globalThis.location?.search ?? '').has('nozones')) {
+  // Faint rings on the water where it surfaces (greybox debug aid, ?zones only: #492 players took them for fish rising).
+  if (new URLSearchParams(globalThis.location?.search ?? '').has('zones')) {
     for (const s of SURFACING) {
       const r = new THREE.Mesh(new THREE.RingGeometry(s.r - 0.15, s.r, 40), new THREE.MeshBasicMaterial({ color: 0x5a7a8a, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
       r.rotation.x = -Math.PI / 2; r.position.set(s.x, SIMCOE.waterY + 0.04, s.z); r.name = `surfacing-${s.id}`;
@@ -415,6 +436,7 @@ export function buildSimcoeMap(scene) {
     // (no swimming or boat here): the wade limit still stops you before deep water.
     waterAt: (x, z) => { const d = SIMCOE.waterY - heightAt(x, z); return d > SIMCOE.wetDepth ? { surface: SIMCOE.waterY, depth: d, kind: 'lake' } : null; },
     shallowDepth: SIMCOE.shallowDepth,
+    viewFar: 600,   // #491 the camera draws out past the far shore (230 m across the bay), centred or not
     noBigfoot: true,
     level: 3,
     // #448 the overnight clock: dusk 7:30 PM, the moonlit night by 9 PM, first light at 6 AM (sleep in the tent to get there)
@@ -427,6 +449,9 @@ export function buildSimcoeMap(scene) {
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,
     camps: CAMPS, observation: OBSERVATION, surfacing: SURFACING,
+    fishSpots: FISH_SPOTS,   // #492 where fish rise (and fishing bites)
+    // #492 the objective, with what to do under it
+    objective: ['OBJECTIVE: Photograph the Igopogo', 'It surfaces out past the Point for a short while at a time. Keep the shore quiet, wait and watch. (Hold E at the water to fish.)'],
     campRings, cairns,   // #494 the Level 2 camp rules (fire, log and bench seats) and the cairns E knocks over
     forestKit: kit.stats,
     // For the paper field map (nav/fieldMap.js): trail lines and named places ('trailhead' is home).
