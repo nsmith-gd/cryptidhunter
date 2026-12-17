@@ -4,7 +4,7 @@ export const FLASHLIGHT = {
   intensity: 14,
   batteryLife: 120,      // seconds of light per battery
   lowLevel: 0.15,        // below this the beam dims and flickers
-  startSpares: 1,
+  startSpares: 2,         // #482 the Oro-Medonte kit starts with two spare batteries (R swaps one in; shown on the torch slot)
 };
 
 // Handheld flashlight: a spotlight parented to the camera. F toggles it, R swaps in a spare battery.

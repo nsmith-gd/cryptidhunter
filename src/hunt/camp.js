@@ -14,7 +14,7 @@ export const CAMP = {
   greatPhoto: 70,           // a target photo scoring this much earns double reputation
   targetBonus: 3,           // the hunt's target cryptid is worth this many times more
   // Starter kit: consumables are topped back up to this at camp before every hunt.
-  starter: { camera: 1, flashlight: 1, bait: 3, spareBatteries: 1, trailCamera: 2, audioLure: 1, nightVision: 1, knockStick: 1, dryClothes: 1, whistle: 1, canteen: 1, coffee: 2 },   // #396 two thermoses of coffee
+  starter: { camera: 1, flashlight: 1, bait: 3, spareBatteries: 2, trailCamera: 2, audioLure: 1, nightVision: 1, knockStick: 1, dryClothes: 1, whistle: 1, canteen: 1, coffee: 2 },   // #396 two thermoses of coffee   // #482 two spare batteries
 };
 
 export const GEAR_NAMES = { camera: 'camera', flashlight: 'flashlight', bait: 'bait', spareBatteries: 'spare battery',

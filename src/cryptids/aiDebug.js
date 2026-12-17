@@ -55,6 +55,8 @@ export class AIDebug {
     const lines = ['CRYPTID AI  (F4 hides)'];
     if (this.fear) { const f = this.fear; lines.push(`fear ${f.value.toFixed(0)} ${(f.rate ?? 0) >= 0 ? '+' : ''}${(f.rate ?? 0).toFixed(1)}/s: ${(f.reasons ?? []).join(', ') || '-'}${f.lightEasing ? '  · Light: easing fear' : ''}`); }   // #477
     if (this.seed) lines.push(`seed: ${this.seed.seed}  (${this.seed.from === 'url' ? 'from the URL' : this.seed.from === 'gym' ? "the gym's fixed seed" : 'random this load'}; ?seed=${this.seed.seed} replays it)`);   // #459
+    const extra = this.extra?.();   // #482 the player's side (what is driving fatigue), near the top so a tall panel never hides it
+    if (extra?.length) lines.push(...extra);
     // #107: scent traces in the world (source, strength, time left) and the wind.
     const sf = SCENT_WORLD.field;
     if (sf) {

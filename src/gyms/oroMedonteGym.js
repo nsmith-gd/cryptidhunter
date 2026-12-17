@@ -700,6 +700,8 @@ const SLIDERS = [
   ['Critter density (#410, #420: share of squirrels, birds and deer out; 0 = none)', WOODS, 'density', 0, 1, 0.05],
   ['Sprint bar lasts (× the old 6 s)', sprintLasts, 'v', 0.5, 3, 0.05],
   ['Fatigue while draining (× walking)', FATIGUE, 'drainMul', 1, 6, 0.1],
+  ['Fatigue from fear (/s at full fear, #482)', FATIGUE, 'fear', 0, 0.2, 0.01],
+  ['Fatigue extra cap (/s, fear + exertion, #482)', FATIGUE, 'extraCap', 0.02, 0.5, 0.01],
   ['Uphill drain (stamina/s per grade)', SLOPE, 'uphillDrain', 0, 0.5, 0.01],
   ['Min slope speed', SLOPE, 'minSpeed', 0.2, 1, 0.01],
   ['Thirst drain (per s)', HYDRATION, 'baseDrain', 0, 0.5, 0.005],
@@ -1033,7 +1035,7 @@ function readouts() {
     ['Grade', `${gr.toFixed(2)} ${dir}${gr > SLOPE.minGrade ? ' · costs stamina' : ''}`],
     ['Speed factor', `${(player.speedFactor * player.slopeFactor).toFixed(2)} (ground ${player.speedFactor.toFixed(2)} × slope ${player.slopeFactor.toFixed(2)})`],
     ['Stamina', `${Math.round(player.stamina * 100)}%${player.exhausted ? ' · exhausted' : ''}${player.sprinting ? ' · sprinting' : ''} · flat sprint ${(1 / (PLAYER.staminaDrain * PLAYER.sprintDrainMul * (player.loadFactor ?? 1))).toFixed(1)} s/bar`],
-    ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${player.staminaDraining ? ` (${player.staminaDraining} ×${FATIGUE.drainMul})` : ''}` : 'off'; })()],   // #377
+    ['Fatigue', (() => { const f = survival.fatigue; return f ? `${f.value.toFixed(1)} / 100 · ${f.band} · +${((f.rate ?? 0) * 60).toFixed(1)}/min${(() => { const d = f.drivers ?? {}, m = (x) => ((x ?? 0) * 60).toFixed(1); return ` (exertion ${m(d.sprint)} · fear ${m(d.fear)}${d.owed ? ` · flat bar ${m(d.owed)}` : ''}${d.capped ? ' · capped' : ''})`; })()}` : 'off'; })()],   // #377 #482 what is driving it
     ['Exhaustion', (() => { const ex = G.exhaustion; if (!ex) return 'off'; const last = ex.log.filter((l) => l.what === 'rest').at(-1);   // #396
       return `${ex.band ?? 'fine'}${ex.sitting ? ` · SITTING ${(ex.restClock / 60).toFixed(1)} world min` : ''} · coffee ${ex.coffee}${ex.caffeine > 0 ? ` (on: ${ex.caffeine.toFixed(0)} s left)` : ''}${ex.crashLeft > 0 ? ` · crash +${ex.crashLeft.toFixed(1)} to come` : ''} · vignette ${Math.round(ex.vignette * 100)}% · stumbles ${ex.stumbles ?? 0} · rock sprains ${ex.sprains}${last ? ` · last rest ${Math.round(last.from)}→${Math.round(last.to)} in ${Math.round(last.world * (ex.minutesPerSecond ?? 0))} trip min` : ''}`; })()],
     ['Thirst', `${hy.value.toFixed(1)} / 100 · ${hy.band} · −${(HYDRATION.baseDrain * hy.drainMul * 60).toFixed(1)}/min walking${hy.cupping ? ` · DRINKING FROM HANDS (${hy.cupping.left} swallows to go)` : ''}`],

@@ -358,6 +358,7 @@ export class Loadout {
 #loadout .hb.on i.c, #loadout .hb.on i.d { border-bottom-width: 3px; } #loadout .hb.on .n { color: #fff2c0; }
 #loadout .hb svg { position: absolute; left: 8px; top: 8px; image-rendering: pixelated; } #loadout .hb.dim svg { opacity: .35; }
 #loadout .hb .ct { position: absolute; right: 4px; bottom: 2px; font: bold 14px monospace; color: #e0dcd0; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; }
+#loadout .hb .sub { position: absolute; left: -8px; right: -8px; bottom: -15px; text-align: center; font: bold 11px monospace; color: #ffd88a; text-shadow: 1px 1px 0 #0c0b1e, 0 0 2px #0c0b1e; white-space: nowrap; }   /* #482 spare batteries under the torch slot */
 #loadout-load.hotbar { bottom: 36px; }
 #loadout-msg { position: fixed; right: 8px; bottom: 112px; font: 12px monospace;
   color: #ffd88a; text-shadow: 0 0 3px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 4; }`;
@@ -389,10 +390,11 @@ export class Loadout {
    *  icon inside and a count where it stacks. A slot whose thing is in your hand gets bright, thick brackets. */
   renderHotbar() {
     const h = this.hands, lost = h.lost ?? new Set(), cells = [];
-    const cell = (n, id, on, count, dim = false) => cells.push(`<div class="hb${on ? ' on' : ''}${dim ? ' dim' : ''}" data-n="${n}" data-id="${id ?? ''}"><span class="n">${n}</span>`
-      + `<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${id ? iconSvg(id, 48) : ''}${count != null && id ? `<span class="ct">${count}</span>` : ''}</div>`);
+    const cell = (n, id, on, count, dim = false, sub = null) => cells.push(`<div class="hb${on ? ' on' : ''}${dim ? ' dim' : ''}" data-n="${n}" data-id="${id ?? ''}"><span class="n">${n}</span>`
+      + `<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${id ? iconSvg(id, 48) : ''}${count != null && id ? `<span class="ct">${count}</span>` : ''}`
+      + `${sub != null ? `<span class="sub">${sub}</span>` : ''}</div>`);
     cell(1, 'camera', h.has('camera'), this.toolCount?.camera?.() ?? null, lost.has('camera'));
-    cell(2, 'flashlight', h.has('flashlight'), this.toolCount?.flashlight?.() ?? null, lost.has('flashlight'));
+    cell(2, 'flashlight', h.has('flashlight'), this.toolCount?.flashlight?.() ?? null, lost.has('flashlight'), this.toolSub?.flashlight?.() ?? null);   // #482 spares under it
     for (let i = 0; i < HOTBAR - 2; i++) {
       const id = this.slots[i], n = id ? ITEMS[id].count(this.gear) : null;
       cell(i + 3, id, !!id && h.has(id), id === 'nightVision' && this.gear.nightVision.on ? 'ON' : n, n === 0);

@@ -12,6 +12,14 @@ export const FATIGUE = {
   sleep: 1.0,             // per second of good sleep (quality 1); poorer sleep recovers less
   strained: 40, impaired: 70,
   maxPenalty: 0.5,        // at 100 fatigue the stamina cap reaches the 0.50 floor
+  // #482 pacing the chase: fear and exertion add to fatigue, but never in a jump. Fear (0..100, the game's fear meter) adds
+  // up to `fear` a second at full fright; sprinting / uphill / wading add (drainMul - 1) × the walking rate (a heavy pack's
+  // share of that stays on top, as #377 set it); and the extra
+  // owed for running the bar flat while exhausted (exhaustion.js `push`) seeps in instead of landing at once. All of that
+  // together is capped at `extraCap` a second, so 50 → 100 at a flat-out run with full fear (a normal pack) takes at least
+  // 50 / (awake + extraCap) = 333 s (about 5.5 minutes, more than the 4 asked).
+  fear: 0.03,
+  extraCap: 0.1,
 };
 
 export class Fatigue {
@@ -23,7 +31,13 @@ export class Fatigue {
     this.rate = 0;          // last per-second change (gym readout)
     this.resting = 0;       // #396 fatigue per second off while sitting (exhaustion.js sets it)
     this.hold = false;      // #396 coffee: no build while it lasts
+    this.fearLevel = () => 0;   // #482 the game's fear meter, 0..100 (main wires it)
+    this.owed = 0;          // #482 fatigue still to seep in (pushed by exhaustion.js), under the extra cap
+    this.drivers = { awake: 0, load: 0, sprint: 0, fear: 0, owed: 0, capped: false };   // #482 per-second shares (F4 readout)
   }
+
+  /** #482 Add fatigue gradually: it seeps in under `extraCap` instead of jumping. */
+  push(n) { if (n > 0) this.owed += n; }
 
   get band() { return this.value >= 99.5 ? 'spent' : this.value > FATIGUE.impaired ? 'exhausted' : this.value >= FATIGUE.strained ? 'tired' : 'rested'; }
 
@@ -45,10 +59,31 @@ export class Fatigue {
     } else {
       const p = this.player;
       const moving = Math.hypot(p?.velocity?.x ?? 0, p?.velocity?.z ?? 0) > 0.3;
-      this.rate = this.walkRate(moving) * (p?.staminaDraining || p?.sprinting ? FATIGUE.drainMul : 1);
+      const base = this.walkRate(moving), load = base - FATIGUE.awake;
+      const exert = p?.staminaDraining || p?.sprinting ? FATIGUE.drainMul - 1 : 0;
+      const sprint = FATIGUE.awake * exert, pack = load * (1 + exert);   // #482 the pack's share of exertion (#377) stays outside the cap
+      const fear = FATIGUE.fear * Math.max(0, Math.min(100, this.fearLevel() ?? 0)) / 100;
+      // #482 sprint and fear first, then whatever room is left under the cap lets the owed extra seep in
+      const room = Math.max(0, FATIGUE.extraCap - sprint - fear);
+      const owed = dt > 0 ? Math.min(this.owed / dt, room) : 0;
+      const extra = Math.min(FATIGUE.extraCap, sprint + fear) + owed;
+      this.owed = Math.max(0, this.owed - owed * dt);
+      const k = sprint + fear > FATIGUE.extraCap ? FATIGUE.extraCap / (sprint + fear) : 1;
+      this.drivers = { awake: FATIGUE.awake, load: pack, sprint: sprint * k, fear: fear * k, owed, capped: extra >= FATIGUE.extraCap - 1e-9 };
+      this.rate = FATIGUE.awake + pack + extra;
       this.value += this.rate * dt;
     }
     this.value = Math.max(0, Math.min(100, this.value));
+    if (this.asleep || this.resting) this.owed = 0;   // #482 a rest or sleep clears what was still to come
+  }
+
+  /** #482 One line for the F4 readout: what is building fatigue right now, per minute. */
+  driverText() {
+    const d = this.drivers, m = (x) => (x * 60).toFixed(1);
+    if (this.asleep || this.resting) return `FATIGUE ${this.value.toFixed(1)}  ${(this.rate * 60).toFixed(1)}/min (${this.asleep ? 'asleep' : 'resting'})`;
+    if (this.hold) return `FATIGUE ${this.value.toFixed(1)}  holding (coffee)`;
+    return `FATIGUE ${this.value.toFixed(1)}  +${m(this.rate)}/min = awake ${m(d.awake)} + pack ${m(d.load)} + exertion ${m(d.sprint)} + fear ${m(d.fear)}`
+      + ` + flat bar ${m(d.owed)}${this.owed > 0.05 ? ` (${this.owed.toFixed(1)} to come)` : ''}${d.capped ? `  [capped at +${m(FATIGUE.extraCap)}/min extra]` : ''}`;
   }
 
   warnings() {
