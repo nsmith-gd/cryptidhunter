@@ -21,6 +21,7 @@ export const SIMCOE = {
   shallowDepth: 0.9,         // deeper than this is 'deep' (you can't wade out there)
   wadeLimit: 1.1,            // invisible wall where the lake bed drops below this
   shallowSpeed: 0.6,
+  wetDepth: 0.03,            // #490 you're in the water (slowed, soaked) only once your feet are this far under the surface
   eye: 1.6,
   tripCents: 15000,          // GDD 1.5 L03: $150 operating cost
   ceilingCents: 120000,      // $1,200 maximum payout
@@ -47,7 +48,7 @@ export function heightAt(x, z) {
   return h;
 }
 
-export const isDry = (x, z) => heightAt(x, z) > SIMCOE.waterY + 0.05;
+export const isDry = (x, z) => SIMCOE.waterY - heightAt(x, z) <= SIMCOE.wetDepth;   // #490 the same rule as the map's surfaceAt
 
 // ---- places -----------------------------------------------------------------------------------
 const at = (x, inland) => ({ x, z: +(shoreZ(x) + inland).toFixed(2) });
@@ -77,7 +78,11 @@ export const SURFACING = [
 
 // Trails: closed loops (first point = last). Shore loop: beach path west to east, back along the
 // woods edge. Woods loop: from the parking around the inland woods and back.
-const shoreOut = [-60, -45, -30, -15, 0, 15, 30, 45, 60].map((x) => at(x, x === 0 ? 14 : 3.5));
+// #490 The beach path follows the shoreline's curves (a point every 2.5 m) instead of cutting straight across the coves,
+// so it stays on dry sand; it still climbs over the Point (14 m inland at x = 0).
+const SHORE_XS = [];
+for (let x = -60; x <= 60; x += 2.5) if (x === 0 || x <= -7.5 || x >= 15) SHORE_XS.push(x);
+const shoreOut = SHORE_XS.map((x) => at(x, x === 0 ? 14 : 3.5));
 const shoreBack = [60, 40, 20, 0, -20, -40, -60].map((x) => at(x, 24));
 export const TRAILS = {
   shoreLoop: [...shoreOut, ...shoreBack, shoreOut[0]],
@@ -238,6 +243,7 @@ export function planTrailMarkers({ every = 11, side = 1.15 } = {}) {
           if (heightAt(x, z) < SIMCOE.waterY + 0.06) continue;
         }
         if (keep.some((p) => Math.hypot(x - p.x, z - p.z) < (p.pad ?? 6))) continue;
+        if (Object.values(TRAILS).some((tr) => distToPolyline(x, z, tr) < side * 0.6)) continue;   // #490 not on the tread where a loop turns its corner
         out.push({ x: +x.toFixed(2), z: +z.toFixed(2), loop });
       }
       if (carry >= L) carry -= L;
