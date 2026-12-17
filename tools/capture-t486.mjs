@@ -45,8 +45,9 @@ await page.waitForTimeout(1500); await shot('oro-dropped');
 // Level 1, for comparison: the same camera in the left hand.
 await page.goto(`http://localhost:${PORT}/tunnel.html?gym&cleared&seed=101`);
 await page.waitForFunction(() => window.__l01, null, { timeout: 1800000 });
-await page.evaluate(() => { __l01.input.locked = true; __l01.flashlight.on = true; });
-await page.waitForTimeout(2500); await shot('level1-held');
+await page.waitForFunction(() => /Click to start/.test(document.body.innerText), null, { timeout: 1800000 }).catch(() => {});
+await page.evaluate(() => { for (const el of document.querySelectorAll('.l01-screen, #back-to-menu')) el.style.display = 'none'; __l01.input.locked = true; __l01.player.pitch = -0.1; if (!__l01.flashlight.on) __l01.flashlight.toggle(); });
+await page.waitForTimeout(3000); await shot('level1-held');
 res.errors = errors;
 writeFileSync(`${out}/t486.json`, JSON.stringify(res, null, 1));
 console.log(JSON.stringify(res));

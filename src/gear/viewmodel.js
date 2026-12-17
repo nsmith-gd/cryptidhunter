@@ -83,6 +83,7 @@ export class Viewmodel {
     this.left.name = 'viewmodel-left';
     // #486 Level 1's camera (paintCameraBody): same body, strap and lens, held square like Level 1 holds it.
     const camHand = this.cameraModel = buildCameraModel();
+    camHand.position.y = 0.05;   // a little higher than Level 1, so it sits above Level 2's hotbar
     this.left.add(camHand);
     if (photo?.body) {
       // Replace the greybox block inside the photo camera's animated group with this model.

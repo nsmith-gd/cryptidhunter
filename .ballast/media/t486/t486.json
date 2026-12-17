@@ -1,0 +1,13 @@
+{
+ "held": {
+  "right": "camera",
+  "held": true
+ },
+ "dropped": {
+  "x": -23.5,
+  "z": 299.4,
+  "hand": null,
+  "parts": 9
+ },
+ "errors": []
+}
