@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lodFadeMaterial, lodHash, thinAt, NO_FADE } from './lodFade.js';
-import { bakeImpostors, buildImpostorTiers, LOD, TREE_KIT, SHRUB_KIT } from './impostors.js';
+import { bakeImpostors, buildImpostorTiers, impostorColourCheck, LOD, TREE_KIT, SHRUB_KIT } from './impostors.js';
 
 // #420 Distance and view culling for the big instanced kits (Oro-Medonte's forest kit and flora).
 // An InstancedMesh draws every instance, and its one bounding sphere spans the whole map, so three.js can never cull
@@ -174,7 +174,10 @@ export function cullOroKits(scene, camera, { trees = 260, cover = 80, floraFade 
   if (renderer && kitGroup) {
     const byKey = new Map();
     for (const it of list) if (it.cls && it.o.count) { const k = it.o.name.replace(/^kit-/, ''); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(it.o); }
-    const atlas = bakeImpostors(renderer, [...byKey].map(([key, ims]) => ({ key, parts: ims.map((im) => ({ geo: im.geometry, mat: im.material })) })));
+    const protos = [...byKey].map(([key, ims]) => ({ key, parts: ims.map((im) => ({ geo: im.geometry, mat: im.material })) }));
+    const atlas = bakeImpostors(renderer, protos);
+    cull.protos = protos;   // #473 kept for the colour check (impostorColourCheck)
+    cull.colourCheck = (opts) => { const lights = []; scene.traverse((o) => { if (o.isHemisphereLight || o.isAmbientLight || o.isDirectionalLight) lights.push(o); }); return impostorColourCheck(renderer, atlas, protos, lights, opts); };
     for (const cls of ['tree', 'shrub']) {
       const firsts = [...byKey].filter(([, ims]) => (cls === 'tree' ? TREE_KIT : SHRUB_KIT).test(ims[0].name)).map(([, ims]) => ims[0]);
       if (firsts.length) tiers.push(...buildImpostorTiers(atlas, firsts, cls, kitGroup));

@@ -111,3 +111,23 @@ test('the flythrough visits every look spot in 30 s and the verdict checks the b
   assert.equal(bad.pass.worst, false); assert.equal(bad.worstAt, 'b'); assert.equal(bad.pass.draws, false); assert.equal(bad.ok, false);
   assert.match(verdictText(bad), /OVER BUDGET/);
 });
+
+// #473 every tree and shrub species in the kit gets its impostor: an atlas cell, bounds, and a picture from each side
+test('#473 bakeImpostors gives every species a cell, bounds and VIEWS pictures (whatever the kit models are)', async () => {
+  const { bakeImpostors, VIEWS, IMP_EDGE } = await import('../src/render/impostors.js');
+  const renders = [];
+  const fake = { getRenderTarget: () => null, getClearColor: (c) => c, getClearAlpha: () => 1, autoClear: true, shadowMap: { autoUpdate: true },
+    setRenderTarget() {}, setClearColor() {}, clear() {}, render: (sc, cam) => renders.push({ n: sc.children.length, l: cam.left, t: cam.top }) };
+  const keys = ['maple:0', 'oak:0', 'whitePine:1', 'hemlock:0', 'birch:0', 'bush:0', 'sapling:2'];
+  const protos = keys.map((key, i) => ({ key, parts: [{ geo: new THREE.CylinderGeometry(1 + i, 1 + i, 8 + i), mat: new THREE.MeshLambertMaterial({ color: 0x4a6a30 }) }, { geo: new THREE.BoxGeometry(0.3, 2, 0.3), mat: [new THREE.MeshLambertMaterial()] }] }));
+  const atlas = bakeImpostors(fake, protos);
+  for (const k of keys) {
+    assert.ok(atlas.cell.has(k), `${k} has a cell`);
+    const b = atlas.bounds.get(k); assert.ok(b && b.r > 0.9 && b.y1 > b.y0, `${k} has bounds`);
+  }
+  assert.equal(new Set(atlas.cell.values()).size, keys.length, 'one cell per species');
+  assert.equal(renders.length, keys.length * VIEWS, 'every species drawn from every side');
+  assert.ok(renders.every((r) => r.n === 2), 'each picture draws that species\' whole model');
+  assert.ok(atlas.cols * atlas.rows * VIEWS >= keys.length * VIEWS / VIEWS && atlas.rows * atlas.cols >= keys.length * VIEWS);
+  assert.ok(IMP_EDGE[0] > 0 && IMP_EDGE[1] < 1 && IMP_EDGE[0] < 0.5 && IMP_EDGE[1] > 0.5, 'the soft edge straddles the old 0.5 cut');
+});

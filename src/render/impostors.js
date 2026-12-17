@@ -17,6 +17,8 @@ export const LOD = {
 export const TREE_KIT = /^kit-(maple|oak|beech|whitePine|hemlock|birch|aspen|cedar|pine|snag|youngPine)(:|$)/;
 export const SHRUB_KIT = /^kit-(bush|sapling)(:|$)/;
 export const ATLAS = { cell: [64, 128], cols: 20 };
+/** #473 the card's soft edge: atlas alpha below [0] is cut, above [1] kept, between dithered (see impostorMaterial). */
+export const IMP_EDGE = [0.25, 0.75];
 export const VIEWS = 4;   // pictures per prototype, every 45 degrees round it
 export const TIER_VIEWS = { mid: [0, 1, 2, 3], far: [0, 2] };
 
@@ -96,6 +98,12 @@ export function bakeImpostors(renderer, protos) {
 export function impostorMaterial(atlas) {
   const mat = new THREE.MeshLambertMaterial({ map: atlas.texture, alphaTest: 0.5, side: THREE.FrontSide });
   mat.onBeforeCompile = (sh) => {
+    // #473 a soft silhouette without blending: the atlas is mipmapped, so a crown's edge carries part alpha; it is cut by
+    // the screen-locked 4x4 ordered dither (the look's own) instead of one hard 0.5 step, so far crowns stay feathery
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        float impBayer(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int m[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[q.x + q.y * 4]) + 0.5) / 16.0; }`)
+      .replace('#include <alphatest_fragment>', `if (clamp((diffuseColor.a - ${IMP_EDGE[0].toFixed(2)}) / ${(IMP_EDGE[1] - IMP_EDGE[0]).toFixed(2)}, 0.0, 1.0) <= impBayer(gl_FragCoord.xy)) discard;`);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aView;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -108,7 +116,7 @@ export function impostorMaterial(atlas) {
           vColor.xyz = vec3(fract(instanceColor.r) / 0.999, instanceColor.g, instanceColor.b);
         #endif`);
   };
-  mat.customProgramCacheKey = () => `oroImpostor${atlas.cols}x${atlas.rows}`;
+  mat.customProgramCacheKey = () => `oroImpostor${atlas.cols}x${atlas.rows}|soft`;
   return mat;
 }
 
@@ -151,3 +159,45 @@ export function buildImpostorTiers(atlas, sources, cls, parent) {
   return list;
 }
 export { NO_FADE };
+
+/**
+ * #473 How close each species' impostor comes to its model, lit by the map's own lights (`lights`: the scene's
+ * hemisphere / ambient / directional lights, cloned here). Each prototype is drawn alone at `dist` metres, once as the
+ * real model (its kit material, one instance) and once as its mid-tier card, into a small target; the mean colour
+ * (0..255) of the covered pixels of each is compared. Returns [{ key, model, card, diff, cover }] (diff: the largest
+ * channel difference; cover: the card's covered pixels over the model's, its silhouette area ratio).
+ */
+export function impostorColourCheck(renderer, atlas, protos, lights, { dist = 70, size = 96 } = {}) {
+  const rt = new THREE.WebGLRenderTarget(size, size), scene = new THREE.Scene(), buf = new Uint8Array(size * size * 4);
+  for (const l of lights) {
+    const c = l.clone();
+    if (l.isDirectionalLight) { const dir = new THREE.Vector3().subVectors(l.getWorldPosition(new THREE.Vector3()), l.target.getWorldPosition(new THREE.Vector3())).normalize(); c.position.copy(dir.multiplyScalar(100)); c.castShadow = false; scene.add(c.target); c.target.position.set(0, 0, 0); }
+    scene.add(c);
+  }
+  const was = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+  const cardMat = impostorMaterial(atlas), cam = new THREE.PerspectiveCamera(20, 1, 1, dist * 3), id = new THREE.Matrix4(), white = new THREE.Color(1, 1, 1);
+  const mean = (obj) => {
+    scene.add(obj); renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf); scene.remove(obj);
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < buf.length; i += 4) if (buf[i + 3] > 0) { r += buf[i]; g += buf[i + 1]; b += buf[i + 2]; n++; }
+    return n ? { rgb: [r / n, g / n, b / n], n } : { rgb: [0, 0, 0], n: 0 };
+  };
+  const out = [];
+  for (const { key, parts } of protos) {
+    const bnd = atlas.bounds.get(key), cell = atlas.cell.get(key);
+    if (!bnd || cell == null) { out.push({ key, missing: true }); continue; }
+    const h = bnd.y1 - bnd.y0, cy = (bnd.y0 + bnd.y1) / 2, fov = 2 * Math.atan(Math.max(h, 2 * bnd.r) * 0.55 / dist) * 180 / Math.PI;
+    cam.fov = fov; cam.position.set(0, cy, dist); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const model = new THREE.Group();
+    for (const { geo, mat } of parts) { const im = new THREE.InstancedMesh(geo, mat, 1); im.setMatrixAt(0, id); im.setColorAt(0, white); model.add(im); }
+    const card = new THREE.InstancedMesh(impostorGeometry(TIER_VIEWS.mid), cardMat, 1);
+    card.setMatrixAt(0, new THREE.Matrix4().makeScale(2 * bnd.r, h, 2 * bnd.r).setPosition(0, bnd.y0, 0)); card.setColorAt(0, packCell(cell, white));
+    const a = mean(model), c = mean(card);
+    card.geometry.dispose(); card.dispose();
+    out.push({ key, model: a.rgb.map(Math.round), card: c.rgb.map(Math.round), diff: Math.round(Math.max(...a.rgb.map((v, i) => Math.abs(v - c.rgb[i])))), cover: a.n ? +(c.n / a.n).toFixed(2) : 0 });
+  }
+  renderer.setRenderTarget(was.target); renderer.setClearColor(was.color, was.alpha);
+  rt.dispose(); cardMat.dispose();
+  return out;
+}
