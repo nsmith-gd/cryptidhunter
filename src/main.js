@@ -269,7 +269,7 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
   objective: map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before ${map.clock?.label === 'dark' ? 'dark' : 'dusk'}`,
     map.clock?.label === 'dark' ? `It lies up by day and comes out as night falls (about ${clockText(map.clock.failsMin ?? map.clock.sunsetMin)}): its signs are old until then. Drink (Q) before you are thirsty, keep your map and compass (M) handy, and your flashlight (F) for the dark.`   // #421, #432 from the clock
       : 'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null,
-  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : 'M: map and compass. The van is marked; you are not.', 8), 1500);   // #397
+  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : `M: map and compass. The ${map.vehicle ?? 'van'} is marked; you are not.`, 8), 1500);   // #397
     expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
   manifest: () => {
     const carried = evidence.carried;
@@ -883,6 +883,7 @@ const steady = new SteadySelf({ fear, dread, player, notify: (m) => setTimeout((
 { const eat = survival.eat.bind(survival); survival.eat = (...a) => { const r = eat(...a); if (r) steady.start('eat'); return r; }; }
 { const drink = survival.drink.bind(survival); survival.drink = (...a) => { const r = drink(...a); if (r?.ok) steady.start('drink'); return r; }; }
 { const H = survival.hydration, cup = H.cupHands.bind(H); H.cupHands = (...a) => { const r = cup(...a); if (r?.ok) steady.start('drink'); return r; }; }
+{ const H = survival.hydration, fill = H.fill.bind(H); H.fill = (...a) => { const r = fill(...a); if (r?.ok) steady.start('drink'); return r; }; }   // #495 filling the canteen at the water counts as drinking
 
 // Level flow: spawn this hunt's Bigfoot. On maps with spawn zones (the forest) it picks where it
 // beds down and where its fresh trail starts, and walks that route so the clues are real.
@@ -1092,7 +1093,9 @@ const tags = { carried: 0, log: [],
     this.carried = Math.max(0, this.carried - 1);
     return true;
   } };
-const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: mapId === 'oromedonte',   // #341
+// #495 Level 3 (Lake Simcoe) uses Level 2's kit too: two hands and the six-slot hotbar, spare batteries under the torch
+const LEVEL2_KIT = mapId === 'oromedonte' || mapId === 'simcoe';
+const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: LEVEL2_KIT,   // #341
   pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? map.packWater ?? 2,
   gear: { bait, trailCams, audioLures, nightVision, knocks, flashlight, fieldKit, tags, equipment, repairKit: { uses: 0 }, notify: (m) => photo.toast(m) } });
 exhaustion.showCoffee = !!loadout.hands;   // #396 the coffee count shows where 3 drinks it (Level 2)
@@ -1118,7 +1121,11 @@ if (map.level === 3) {
   fieldCamp.sleepUntil = 'dawn';
   loadout.owned.tent = Math.max(loadout.owned.tent ?? 0, 1); loadout.owned.fireKit = Math.max(loadout.owned.fireKit ?? 0, 6);
   fieldKit.carried.tent = Math.max(fieldKit.carried.tent ?? 0, 1); fieldKit.carried.fireKit = Math.max(fieldKit.carried.fireKit ?? 0, 6);
-  loadout.setSlots(['tent', 'fireKit', ...loadout.slots.filter((id) => id !== 'tent' && id !== 'fireKit')].slice(0, 4), loadout.pack);
+  // #495 the tent and fire kit lead the hotbar (3, 4); the spare batteries keep their slot (R swaps one in, the count shows
+  // under the torch); what no longer fits goes in the pack, still carried
+  const rest = loadout.slots.filter((id) => id !== 'tent' && id !== 'fireKit'), keep = (loadout.owned.spareBatteries ?? 0) > 0 ? ['spareBatteries'] : [];
+  const others = rest.filter((id) => !keep.includes(id)), room = 4 - 2 - keep.length;
+  loadout.setSlots(['tent', 'fireKit', ...others.slice(0, room), ...keep], [...loadout.pack, ...others.slice(room)]);
 }
 const picker = showLoadoutPicker({ owned: packed, slots: loadout.slots, pack: loadout.pack, water: loadout.water, getFood,
   onChange: ({ slots, pack, water }) => {
@@ -1286,6 +1293,7 @@ if (loadout.hands) {
   loadout.onHands = (h, what) => { syncHands(h); if (what === 'climb') loadout.flash('Both hands on the rock: 1 and 2 take the camera and flashlight out again');
     if (what === 'swim') loadout.flash('You can\'t swim holding anything: you put it away (1 and 2 work again once you can stand)'); };
   syncHands(loadout.hands);
+  if (!map.daylight && (flashlight.on || flashlight.wasOn)) loadout.hands.toggle('flashlight');   // #495 a night trip (Lake Simcoe) starts with the torch in hand, on
   loadout.toolCount = { camera: () => photo.film, flashlight: () => `${Math.round(flashlight.battery * 100)}%` };   // #458 the hotbar's counts
   loadout.toolSub = { flashlight: () => `spares ${flashlight.spares}${flashlight.spares && flashlight.battery < 0.15 ? ' [R]' : ''}` };   // #482 spare batteries (R swaps one in)
   survival.warnToasts = false;   // #458 the warnings stay in the top-left list only: no duplicate line over the hotbar
