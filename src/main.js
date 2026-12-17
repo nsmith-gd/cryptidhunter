@@ -8,6 +8,8 @@ import { warmShaders } from './render/warmShaders.js';   // #433
 import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
 import { tickTower, tickCabin } from './maps/oroLandmarks.js';   // #409
+import { CabinSupplies } from './survival/cabinSupplies.js';   // #489
+import { HEALTH } from './survival/health.js';
 import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
 import { WoodsLife, makeWoodsSound, makeWalkable } from './wildlife/woodsLife.js';   // #410
 import { setSeed, runSeedFrom, getSeed, stream } from './core/rng.js';
@@ -214,6 +216,9 @@ if (map.environment) {
   scene.fog.near = map.environment.fog.near;
   scene.fog.far = map.environment.fog.far;
 }
+// #491 A map with a long view (Lake Simcoe's far shore) asks for a longer camera range.
+const BASE_FAR = Math.max(200, map.viewFar ?? 0);
+if (BASE_FAR !== camera.far) { camera.far = BASE_FAR; camera.updateProjectionMatrix(); }
 if (spawns?.mothman) MOTHMAN.home.set(spawns.mothman.x, 0, spawns.mothman.z);
 // Default is the greybox hunt (Bigfoot only). ?sandbox (and the swamp map) also bring in the other cryptid placeholders.
 const sandbox = new URLSearchParams(location.search).has('sandbox') || mapId === 'swamp';
@@ -270,7 +275,7 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
   objective: map.objective ?? (map.daylight ? [`OBJECTIVE: Find signs of the ${huntTarget} and get back to the car before ${map.clock?.label === 'dark' ? 'dark' : 'dusk'}`,
     map.clock?.label === 'dark' ? `It lies up by day and comes out as night falls (about ${clockText(map.clock.failsMin ?? map.clock.sunsetMin)}): its signs are old until then. Drink (Q) before you are thirsty, keep your map and compass (M) handy, and your flashlight (F) for the dark.`   // #421, #432 from the clock
       : 'Leave the trail to search. Drink (Q) before you are thirsty, take steep slopes slowly, and keep your map and compass (M) handy.'] : null),   // #492 a map's own objective first
-  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : 'M: map and compass. The van is marked; you are not.', 8), 1500);   // #397
+  onStart: () => { setTimeout(() => trailReader?.show(map.daylight ? 'M: map and compass. The car is marked; you are not.' : `M: map and compass. The ${map.vehicle ?? 'van'} is marked; you are not.`, 8), 1500);   // #397
     expedition?.commit(); supplier.commit(expedition?.attemptId ?? null); sponsorSurvey.bind(expedition?.attemptId ?? null); },   // purchases and rentals are final once you set off (#88)
   manifest: () => {
     const carried = evidence.carried;
@@ -884,6 +889,7 @@ const steady = new SteadySelf({ fear, dread, player, notify: (m) => setTimeout((
 { const eat = survival.eat.bind(survival); survival.eat = (...a) => { const r = eat(...a); if (r) steady.start('eat'); return r; }; }
 { const drink = survival.drink.bind(survival); survival.drink = (...a) => { const r = drink(...a); if (r?.ok) steady.start('drink'); return r; }; }
 { const H = survival.hydration, cup = H.cupHands.bind(H); H.cupHands = (...a) => { const r = cup(...a); if (r?.ok) steady.start('drink'); return r; }; }
+{ const H = survival.hydration, fill = H.fill.bind(H); H.fill = (...a) => { const r = fill(...a); if (r?.ok) steady.start('drink'); return r; }; }   // #495 filling the canteen at the water counts as drinking
 
 // Level flow: spawn this hunt's Bigfoot. On maps with spawn zones (the forest) it picks where it
 // beds down and where its fresh trail starts, and walks that route so the clues are real.
@@ -1103,7 +1109,9 @@ const tags = { carried: 0, log: [],
     this.carried = Math.max(0, this.carried - 1);
     return true;
   } };
-const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: mapId === 'oromedonte',   // #341
+// #495 Level 3 (Lake Simcoe) uses Level 2's kit too: two hands and the six-slot hotbar, spare batteries under the torch
+const LEVEL2_KIT = mapId === 'oromedonte' || mapId === 'simcoe';
+const loadout = new Loadout({ owned: packed, slots: urlLoadout ?? camp.state.loadout, input, player, scene, getFood, cameraSlot: LEVEL2_KIT,   // #341
   pack: urlPack ?? camp.state.pack ?? [], water: qs.has('water') ? +qs.get('water') : camp.state.water ?? map.packWater ?? 2,
   gear: { bait, trailCams, audioLures, nightVision, knocks, flashlight, fieldKit, tags, equipment, repairKit: { uses: 0 }, notify: (m) => photo.toast(m) } });
 exhaustion.showCoffee = !!loadout.hands;   // #396 the coffee count shows where 3 drinks it (Level 2)
@@ -1129,7 +1137,11 @@ if (map.level === 3) {
   fieldCamp.sleepUntil = 'dawn';
   loadout.owned.tent = Math.max(loadout.owned.tent ?? 0, 1); loadout.owned.fireKit = Math.max(loadout.owned.fireKit ?? 0, 6);
   fieldKit.carried.tent = Math.max(fieldKit.carried.tent ?? 0, 1); fieldKit.carried.fireKit = Math.max(fieldKit.carried.fireKit ?? 0, 6);
-  loadout.setSlots(['tent', 'fireKit', ...loadout.slots.filter((id) => id !== 'tent' && id !== 'fireKit')].slice(0, 4), loadout.pack);
+  // #495 the tent and fire kit lead the hotbar (3, 4); the spare batteries keep their slot (R swaps one in, the count shows
+  // under the torch); what no longer fits goes in the pack, still carried
+  const rest = loadout.slots.filter((id) => id !== 'tent' && id !== 'fireKit'), keep = (loadout.owned.spareBatteries ?? 0) > 0 ? ['spareBatteries'] : [];
+  const others = rest.filter((id) => !keep.includes(id)), room = 4 - 2 - keep.length;
+  loadout.setSlots(['tent', 'fireKit', ...others.slice(0, room), ...keep], [...loadout.pack, ...others.slice(room)]);
 }
 const picker = showLoadoutPicker({ owned: packed, slots: loadout.slots, pack: loadout.pack, water: loadout.water, getFood,
   onChange: ({ slots, pack, water }) => {
@@ -1297,6 +1309,7 @@ if (loadout.hands) {
   loadout.onHands = (h, what) => { syncHands(h); if (what === 'climb') loadout.flash('Both hands on the rock: 1 and 2 take the camera and flashlight out again');
     if (what === 'swim') loadout.flash('You can\'t swim holding anything: you put it away (1 and 2 work again once you can stand)'); };
   syncHands(loadout.hands);
+  if (!map.daylight && (flashlight.on || flashlight.wasOn)) loadout.hands.toggle('flashlight');   // #495 a night trip (Lake Simcoe) starts with the torch in hand, on
   loadout.toolCount = { camera: () => photo.film, flashlight: () => `${Math.round(flashlight.battery * 100)}%` };   // #458 the hotbar's counts
   loadout.toolSub = { flashlight: () => `spares ${flashlight.spares}${flashlight.spares && flashlight.battery < 0.15 ? ' [R]' : ''}` };   // #482 spare batteries (R swaps one in)
   survival.warnToasts = false;   // #458 the warnings stay in the top-left list only: no duplicate line over the hotbar
@@ -1308,6 +1321,15 @@ gougerHit = new GougerHit({ player, hands: loadout.hands, health: survival.healt
   floorAt: (x, z) => (player.floorAt ? player.floorAt(x, z) : groundAt(x, z)) });
 { const before = player.motionOverride; player.motionOverride = (dt) => gougerHit.override(dt) || !!before?.(dt); }
 addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && gougerHit.pickUp()) e.stopImmediatePropagation(); }, true);
+// #489 The ranger cabin (Level 2): E opens its door; inside, E takes the supplies into the pack, each once per trip.
+const cabinSupplies = map.cabin?.door ? new CabinSupplies({ cabin: map.cabin, player, notify: (m) => photo.toast(m), give: (id) => {
+  if (id === 'water') { loadout.water = +(loadout.water + 1).toFixed(2); loadout.render(); return `Took the water bottle: +1 L in the pack (${loadout.water} L)`; }
+  if (id === 'batteries') { flashlight.addSpare(2); loadout.render(); return `Took a pack of batteries: ${flashlight.spares} spares (R swaps one in)`; }
+  if (id === 'coffee') { exhaustion.coffee += 1; loadout.render(); return `Took a thermos of coffee: ${exhaustion.coffee} in the pack (3 drinks one)`; }
+  if (id === 'firstAid') { survival.health.firstAid += HEALTH.firstAidUses; return `Took a first-aid kit: aid ${survival.health.firstAid} (X)`; }
+  return '';
+} }) : null;
+if (cabinSupplies) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && cabinSupplies.use()) e.stopImmediatePropagation(); }, true);
 
 // A cryptid's contact is an injury event (S08); the hunt ends when health reaches 0.
 const huntFailure = new HuntFailure({
@@ -1366,7 +1388,7 @@ function updateTowerView(dt) {
   const want = ladders.onDeck() ? 1 : 0;
   towerView.k += Math.sign(want - towerView.k) * Math.min(Math.abs(want - towerView.k), dt / TOWER_VIEW.ease);
   const k = towerView.k * towerView.k * (3 - 2 * towerView.k);
-  const far = 200 + (TOWER_VIEW.far - 200) * k;
+  const far = BASE_FAR + (Math.max(BASE_FAR, TOWER_VIEW.far) - BASE_FAR) * k;
   if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
   if (kitCull) kitCull.lift = 1 + (TOWER_VIEW.reach - 1) * k;
   const day = daylight ? 1 - Math.min(1, Math.max(0, (daylight.progress - 0.6) / 0.3)) : 0;   // the glint needs the sun
@@ -1542,7 +1564,7 @@ function waterPromptText() {
 function updateWaterPrompt() {
   if (fishBarEl) { fishBarEl.style.display = fishing.state === 'cast' ? '' : 'none'; fishBarEl.firstChild.style.width = `${Math.round(fishing.progress * 100)}%`; }
   if (!waterPromptEl) return;
-  const t = [input.locked ? campSite?.prompt() || cairns?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #494 cairns too   // #446 the camp's E too
+  const t = [input.locked ? campSite?.prompt() || cairns?.prompt() : '', input.locked ? cabinSupplies?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #494 cairns too   // #446 the camp's E too
   if (waterPromptEl.dataset.t !== t) { waterPromptEl.dataset.t = t; waterPromptEl.innerText = t; waterPromptEl.style.display = t ? '' : 'none'; }
 }
 const fillCanteen = (src) => { const r = survival.hydration.fill(src); survival.toast(r.text); };
@@ -1624,6 +1646,7 @@ function simulateOnce(dt, extra = false) {
   if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 dusk for the car: #452 its lamps light only once you are seated (parked, it sits dark)
   updateTowerView(dt);   // #431
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
+  cabinSupplies?.update(dt);   // #489 the door swings
   if (map.cabin) tickCabin(map.cabin, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, camera);   // #475 the cabin's windows light at dusk
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies
   if (hunt.stage !== 'ended') { woods?.setNight(nightFalls() ?? 0); woods?.update(dt, player); }   // #410 the deer; #421 fewer at dusk, and the odd startle
@@ -1854,7 +1877,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { cairns, fishRises, fishFloat, gougerTells: () => gougerTells, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, headingArc, clueOutlines, input, scene, camera, renderer, overlay };
+window.__game = { cabinSupplies, cairns, fishRises, fishFloat, gougerTells: () => gougerTells, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, headingArc, clueOutlines, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

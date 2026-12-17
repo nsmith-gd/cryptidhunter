@@ -317,6 +317,18 @@ export class OroFlora {
     return n;
   }
 
+  /** #489 Hide every plant whose base `inside(x, z)` accepts (the floor of a building). Returns how many. */
+  hideWhere(inside) {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    let n = 0;
+    for (const [key, list] of this.instances) {
+      const meshes = this.meshes.get(key); if (!meshes) continue;
+      list.forEach((e, i) => { if (!e.gone && inside(e.x, e.z)) { e.gone = e.flat = true; n++; for (const im of meshes) im.setMatrixAt(i, zero); } });
+      for (const im of meshes) im.instanceMatrix.needsUpdate = true;
+    }
+    return n;
+  }
+
   /** The prototype's height in metres (its geometry's top). */
   heightOf(key) {
     const p = this.protos.get(key);

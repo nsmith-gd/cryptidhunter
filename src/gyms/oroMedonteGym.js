@@ -200,6 +200,12 @@ function teleport(id) {
   search: for (let r = 0; r <= 10; r += 1) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 16 * 6.283) * r, z = P.z + Math.sin(a / 16 * 6.283) * r; if (clearView(x, z)) { at = { x, z }; break search; } }
   SPOTS.cameraPost = { name: 'Camera post', ...at, look: [M.x, M.z], pitch: -0.05 };
 }
+// #489 the ranger cabin: on the path a few steps below its porch, facing the door (E opens it; the supplies are inside)
+if (map.cabin?.toWorld) SPOTS.cabin = { name: 'Ranger cabin', go: () => {
+  const C = map.cabin, at = C.toWorld(0, 0, C.door.z + 2.2 + 3), door = C.toWorld(0, 0, C.door.z);
+  player.position.set(at.x, H(at.x, at.z) + 0.02, at.z); player.velocity.set(0, 0, 0);
+  player.yaw = face(at.x, at.z, door.x, door.z); player.pitch = 0.02;
+} };
 // #388 A windthrow: a fallen tree with its root plate standing up and the pit it tore out (the one nearest the car),
 // seen three-quarter from the pit side, so the plate's roots, the pit and the trunk behind it all show.
 if (map.windthrows?.length) {
@@ -800,7 +806,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>CLIMB (#351)</h3><button data-tp="wall">Scramble wall</button><button id="og-tired">Tire me out</button>
 <div class="hint">Face a marked rock (light stone, dark notches) holding W and press Space or E. Under the slip threshold you can come off part way. Tire me out: stamina to 10%.</div>
 ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><span id="og-v${CLIMB0 + j}"></span><input type="range" min="${SLIDERS[CLIMB0 + j][3]}" max="${SLIDERS[CLIMB0 + j][4]}" step="${SLIDERS[CLIMB0 + j][5]}" value="${SLIDERS[CLIMB0 + j][1][SLIDERS[CLIMB0 + j][2]]}" data-i="${CLIMB0 + j}"></label>`).join('')}
-<h3>WATER (#395)</h3><button data-tp="stream">Stream</button><button data-tp="shore">Lake shore</button><button id="og-dry">Empty my water</button><button data-thirst="30">Start thirsty (30)</button><button data-thirst="80">Thirst 80</button><button id="og-cure">Cure illness</button>
+<h3>WATER (#395)</h3><button data-tp="stream">Stream</button><button data-tp="shore">Lake shore</button><button data-tp="cabin">Ranger cabin</button><button id="og-dry">Empty my water</button><button data-thirst="30">Start thirsty (30)</button><button data-thirst="80">Thirst 80</button><button id="og-cure">Cure illness</button>
 <button id="og-canteen">Empty canteen</button><button id="og-bottle">Bottle 1 L</button>
 <div class="hint">#406 Q always drinks what you carry (bottle, then canteen), even in the water. Crouch (or stand in it) and look at the water within ~2 m: E fills the canteen (untreated), crouch + hold Q cups your hands: 3-4 quick swallows, untreated. A while later you may get cramps (Ill: untreated water). The gym starts you with an empty canteen.</div>
 <h3>FATIGUE (#396)</h3><button data-fat="95">Fatigue 95</button><button data-fat="100">Spent (100)</button><button data-fat="30">Reset (30)</button><button id="og-coffee">+2 coffee</button>

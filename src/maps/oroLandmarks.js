@@ -311,7 +311,7 @@ function canoeGeometry(len = 4.8, beam = 0.86, depth = 0.36) {
 // trim, four-pane windows (the two on the lake side glow warm after dusk, tickCabin), a stovepipe with a cap, a
 // firewood stack under the north eave, an overturned red canoe on the bank and a plank dock on posts out into the lake.
 // Built in metres in the cabin's frame (+z toward the water); the footprint matches the old greybox (8.4 x 7 m walls).
-export const CABIN = { w: 8.0, d: 6.6, wall: 2.9, sill: 0.55, pitch: 35 * Math.PI / 180, over: 0.5, porch: 2.2 };
+export const CABIN = { w: 8.0, d: 6.6, wall: 2.9, sill: 0.55, pitch: 35 * Math.PI / 180, over: 0.5, porch: 2.2, thick: 0.16, doorW: 1.0, doorH: 2.1 };   // #489 thick, door: the walls and the doorway
 
 /** groundAt(x, z): the ground's height in the cabin's frame (metres, relative to its origin); waterY: the lake surface. */
 export function buildRangerCabin({ face = 0, groundAt = () => 0, waterY = -3 } = {}) {
@@ -325,8 +325,13 @@ export function buildRangerCabin({ face = 0, groundAt = () => 0, waterY = -3 } =
   // fieldstone piers and a dark skirt of boards between them (the crawlspace)
   for (const px of [-W / 2 + 0.3, 0, W / 2 - 0.3]) for (const pz of [-D / 2 + 0.3, D / 2 - 0.3]) { const gy = groundAt(px, pz); add(mBox(0.6, y0 - gy + 0.6, 0.6), stone, px, (y0 + gy - 0.6) / 2, pz); }
   add(mBox(W - 0.1, 0.3, D - 0.1), stone, 0, y0 - 0.15, 0);
-  // the walls (one block) and the gable ends (triangles extruded through the depth)
-  add(mBox(W, C.wall, D), wall, 0, y0 + C.wall / 2, 0);
+  // the walls and the gable ends (triangles extruded through the depth)
+  // #489 the walls are four boards-thick slabs with the doorway cut in the lake-side one (the same faces outside), so you can walk in
+  const T = C.thick, DW = C.doorW, DH = C.doorH;
+  add(mBox(W, C.wall, T), wall, 0, y0 + C.wall / 2, -D / 2 + T / 2);
+  for (const sx of [-1, 1]) add(mBox(T, C.wall, D - 2 * T), wall, sx * (W / 2 - T / 2), y0 + C.wall / 2, 0);
+  for (const sx of [-1, 1]) add(mBox(W / 2 - DW / 2, C.wall, T), wall, sx * (W / 4 + DW / 4), y0 + C.wall / 2, D / 2 - T / 2);
+  add(mBox(DW, C.wall - DH, T), wall, 0, y0 + DH + (C.wall - DH) / 2, D / 2 - T / 2);
   const tri = new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(0, yR - yE)]);
   add(new THREE.ExtrudeGeometry(tri, { depth: D, bevelEnabled: false }), wall, 0, yE, -D / 2);
   // corner boards (trim), a bevelled lip at the eaves
@@ -359,9 +364,32 @@ export function buildRangerCabin({ face = 0, groundAt = () => 0, waterY = -3 } =
   for (let k = 1; k <= 3; k++) { const top = y0 - (y0 - gStep) * k / 4; add(mBox(1.6, 0.12, 0.34), plank, 0, top - 0.06, pz1 + 0.17 + (k - 1) * 0.34); }
   add(mBox(1.6, 0.12, 0.9), plank, 0, y0 - 0.06, pz1 - 0.45);
   // the door (centre, lake side) and the windows: front pair (lit after dusk), one per side wall and one at the back
-  add(mBox(1.0, 2.1, 0.08), trim, 0, y0 + 1.05, D / 2 + 0.03);
+  // #489 the door swings in on its hinge (its own mesh, not merged): door.pivot.rotation.y 0 shut .. PI/2 open
+  const doorPivot = new THREE.Group(); doorPivot.name = 'cabin-door'; doorPivot.position.set(-DW / 2, y0, D / 2 - 0.04);
+  { const leaf = new THREE.Mesh(mBox(DW, DH, 0.08), trim); leaf.position.set(DW / 2, DH / 2, 0.07); doorPivot.add(leaf);
+    const knob = new THREE.Mesh(mBox(0.12, 0.12, 0.06), farMaterial(0xc89a20)); knob.position.set(DW / 2 + 0.36, 1.0, 0.13); doorPivot.add(knob);   // brass knob
+    const knobIn = knob.clone(); knobIn.position.z = 0.0; doorPivot.add(knobIn); }
   add(mBox(1.2, 0.12, 0.12), trim, 0, y0 + 2.16, D / 2 + 0.05);
-  add(mBox(0.12, 0.12, 0.06), farMaterial(0xc89a20), 0.36, y0 + 1.0, D / 2 + 0.09);   // brass knob
+  // #489 inside: one greybox room (plank floor and ceiling), a table against the back wall and a shelf on the south wall
+  const inW = W - 2 * T, inD = D - 2 * T, yF = y0 + 0.04;
+  add(mBox(inW, 0.04, inD), plank, 0, y0 + 0.02, 0);
+  add(mBox(inW, 0.08, inD), plank, 0, yE - 0.04, 0);
+  const table = { x: 1.6, z: -D / 2 + T + 0.5, w: 1.4, d: 0.8, h: 0.76 };
+  add(mBox(table.w, 0.06, table.d), plank, table.x, yF + table.h - 0.03, table.z);
+  for (const sx2 of [-1, 1]) for (const sz2 of [-1, 1]) add(mBox(0.07, table.h - 0.06, 0.07), trim, table.x + sx2 * (table.w / 2 - 0.08), yF + (table.h - 0.06) / 2, table.z + sz2 * (table.d / 2 - 0.08));
+  const shelf = { x: W / 2 - T - 0.2, z: -0.6, w: 1.5, d: 0.36, boards: [0.45, 1.0, 1.55] };
+  for (const sy of shelf.boards) add(mBox(shelf.d, 0.04, shelf.w), plank, shelf.x, yF + sy, shelf.z);
+  for (const sz2 of [-1, 1]) add(mBox(shelf.d, 1.75, 0.05), trim, shelf.x, yF + 0.875, shelf.z + sz2 * shelf.w / 2);
+  // the supplies (each its own mesh so it can be taken): on the table a water bottle and a thermos; on the shelf batteries and a first-aid kit
+  const supplyMeshes = [];
+  const supply = (id, mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.name = `supply-${id}`; supplyMeshes.push({ id, mesh, x, y, z }); return mesh; };
+  const topY = yF + table.h;
+  supply('water', new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.26, 8), farMaterial(0x4a90c8, 0, { emissive: 0x10304a })), table.x - 0.35, topY + 0.13, table.z);
+  supply('coffee', new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), farMaterial(0x3c7a4a, 0, { emissive: 0x0e2614 })), table.x + 0.3, topY + 0.15, table.z + 0.05);
+  supply('batteries', new THREE.Mesh(mBox(0.12, 0.08, 0.18), farMaterial(0xd8b030, 0, { emissive: 0x3a2c08 })), shelf.x, yF + shelf.boards[1] + 0.06, shelf.z - 0.35);
+  { const kit = new THREE.Group(); kit.add(new THREE.Mesh(mBox(0.18, 0.14, 0.3), farMaterial(0xc03028, 0, { emissive: 0x3a0806 })));
+    for (const [a, b] of [[0.18, 0.06], [0.06, 0.18]]) { const c = new THREE.Mesh(mBox(0.02, b, a), farMaterial(0xf0f0f0, 0, { emissive: 0x404040 })); c.position.x = -0.1; kit.add(c); }
+    supply('firstAid', kit, shelf.x, yF + shelf.boards[0] + 0.09, shelf.z + 0.3); }
   const windowAt = (x, y, z, ry, w = 0.9, h = 1.2) => {
     const nx = Math.sin(ry), nz = Math.cos(ry);
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); pane.position.set(x + nx * 0.03, y, z + nz * 0.03); pane.rotation.y = ry; parts.push(pane);
@@ -413,7 +441,8 @@ export function buildRangerCabin({ face = 0, groundAt = () => 0, waterY = -3 } =
   add(canoeGeometry(), canoe, cx, cgy + 0.2, cz, 0.12);
   const merged = mergeByMaterial(parts);
   for (const m of merged) g.add(m);
-  g.add(stack);
+  g.add(stack, doorPivot);
+  for (const s of supplyMeshes) g.add(s.mesh);
   // after dusk the lit windows carry across the lake: a warm glow at each lake-side window that ignores the haze
   // (grown with distance so it stays a few render pixels, like the tower's light) and its streak on the water
   const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xf0b040, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 });
@@ -421,7 +450,25 @@ export function buildRangerCabin({ face = 0, groundAt = () => 0, waterY = -3 } =
   const streakMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xc89a20, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, transparent: true, opacity: 0 });   // drawn over the water it lies on
   const streak = new THREE.Sprite(streakMat); streak.position.set(0, waterY + 0.05, zd + 3); streak.center.set(0.5, 1); streak.renderOrder = 5; g.add(streak);
   g.rotation.y = face;
-  return { group: g, glassMat, glowMat, glows, streak, streakMat, dock: { x: dx, z0: zd - 1.2, z1: zEnd, y: deckY } };
+  // #489 What you collide with, in the cabin's own frame (x across, z toward the lake, y up from the cabin's origin):
+  // { x0, x1, y0, y1, z0, z1, kind } where kind 'deck' is walked on (dock, porch, steps, floor), 'wall' stops you.
+  const solids = [], box = (kind, x0, x1, ya, yb, z0, z1) => { solids.push({ kind, x0, x1, y0: ya, y1: yb, z0, z1 }); };
+  const low = Math.min(waterY, groundAt(0, 0)) - 2;
+  box('deck', -W / 2, W / 2, low, yF, -D / 2, D / 2);                                  // the floor (and the crawlspace under it)
+  box('wall', -W / 2, W / 2, low, yE + 3.5, -D / 2, -D / 2 + T);                       // back
+  for (const sx of [-1, 1]) box('wall', sx > 0 ? W / 2 - T : -W / 2, sx > 0 ? W / 2 : -W / 2 + T, low, yE + 3.5, -D / 2, D / 2);
+  box('wall', -W / 2, -DW / 2, low, yE + 3.5, D / 2 - T, D / 2); box('wall', DW / 2, W / 2, low, yE + 3.5, D / 2 - T, D / 2);
+  box('wall', -DW / 2, DW / 2, y0 + DH, yE + 3.5, D / 2 - T, D / 2);                  // over the doorway
+  box('deck', -W / 2, W / 2, low, y0, pz0, pz1);                                       // the porch
+  for (const [a, b] of [[-W / 2, -0.9], [0.9, W / 2]]) box('wall', a, b, y0, y0 + 1.0, pz1 - 0.25, pz1 - 0.05);   // its front rail (the gap at the steps)
+  for (const sx of [-1, 1]) box('wall', sx > 0 ? W / 2 - 0.25 : -W / 2, sx > 0 ? W / 2 : -W / 2 + 0.25, y0, y0 + 1.0, pz0, pz1);   // side rails
+  for (let k = 1; k <= 3; k++) { const top = y0 - (y0 - gStep) * k / 4, z = pz1 + (k - 1) * 0.34; box('deck', -0.8, 0.8, low, top, z, z + 0.34); }
+  box('deck', dx - 1.0, dx + 1.0, low, deckY + 0.06, zd - 1.2, zd - 1.2 + dockLen);   // the dock
+  { const gW = groundAt(-W / 2 - 0.5, -1); box('wall', -W / 2 - 1.05, -W / 2, gW - 1, gW + 1.35, -2.6, 0.5); }   // the woodpile and its posts
+  { const gB = groundAt(-W / 2 - 1.3, 2.2); box('wall', -W / 2 - 1.56, -W / 2 - 1.04, gB - 1, gB + 0.5, 1.94, 2.46); }   // the chopping block
+  table.top = topY; table.y = yF;
+  const door = { pivot: doorPivot, hingeX: -DW / 2, z: D / 2, w: DW, h: DH, y: y0, box: { x0: -DW / 2, x1: DW / 2, y0: y0, y1: y0 + DH, z0: D / 2 - T, z1: D / 2 } };
+  return { group: g, glassMat, glowMat, glows, streak, streakMat, dock: { x: dx, z0: zd - 1.2, z1: zEnd, y: deckY }, solids, door, supplies: supplyMeshes, room: { x0: -inW / 2, x1: inW / 2, z0: -inD / 2, z1: inD / 2, floor: yF, table, shelf } };
 }
 
 /** #475 Each frame: the cabin's windows glow warm from dusk (0 day .. 1 night), so it reads across the water. */
