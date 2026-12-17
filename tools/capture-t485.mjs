@@ -29,19 +29,28 @@ await page.addStyleTag({ content: 'body > div:not(#game-root):not(:has(canvas)) 
 const signs = await page.evaluate(() => window.__game.map.signs?.map?.((s) => ({ x: s.x, z: s.z, here: s.here, boards: s.boards.map((b) => ({ dir: b.dir, lines: b.lines.map((l) => `${l.name} ${Math.round(l.m)} m`), home: b.home })) })) ?? null);
 console.log(JSON.stringify(signs));
 const res = [];
-for (const s of (signs ?? []).filter((s) => s.boards.some((b) => b.home)).sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0)).slice(0, 3)) {
-  const b = s.boards.find((b) => b.home);
-  await page.evaluate(({ s, b }) => {
+const boards = await page.evaluate(() => {
+  const G = window.__game, out = [];
+  G.scene.getObjectByName('trail-signs').traverse((o) => { if (o.name === 'trail-sign-board' && o.userData.home) {
+    o.updateWorldMatrix(true, false);
+    const c = new G.THREE.Vector3(), n = new G.THREE.Vector3(0, 0, 1);
+    o.localToWorld(c.set(0.6, 0, 0)); n.transformDirection(o.matrixWorld);
+    out.push({ text: o.userData.text, x: c.x, y: c.y, z: c.z, nx: n.x, nz: n.z });
+  } });
+  return out;
+});
+console.log(JSON.stringify(boards));
+for (const [i, bd] of boards.entries()) {
+  await page.evaluate((bd) => {
     const G = window.__game; G.gym361.holdClock(16 * 60); G.daylight?.snap?.();
-    // stand 3.2 m out along the home board's arrow, a little to the side, looking back at the board
-    const a = b.dir + 0.5, x = s.x + Math.sin(a) * 3.2, z = s.z + Math.cos(a) * 3.2, H = G.map.heightAt;
+    const x = bd.x + bd.nx * 2.6, z = bd.z + bd.nz * 2.6, H = G.map.heightAt;
     G.player.position.set(x, H(x, z), z); G.player.velocity.set(0, 0, 0);
-    G.player.yaw = Math.atan2(-(s.x - x), -(s.z - z)); G.player.pitch = 0.05;
-  }, { s, b });
-  await page.waitForTimeout(5000);
-  const name = (s.here ?? `junction-${Math.round(s.x)}-${Math.round(s.z)}`).toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  await page.screenshot({ path: `${out}/sign-${name}.png` });
-  res.push({ name, boards: s.boards.map((x) => x.lines.join(' / ')) }); console.log('shot', name);
+    G.player.yaw = Math.atan2(-(bd.x - x), -(bd.z - z)); G.player.pitch = Math.atan2(bd.y - (H(x, z) + 1.6), 2.6);
+  }, bd);
+  await page.waitForTimeout(4000);
+  const name = `board-${i}-${bd.text.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  await page.screenshot({ path: `${out}/${name}.png` });
+  res.push(name); console.log('shot', name);
 }
 writeFileSync(`${out}/signs.json`, JSON.stringify({ all: signs, shot: res }, null, 1));
 await browser.close(); server.kill();
