@@ -105,4 +105,20 @@ export class DisplayAudio {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
     src.connect(bp).connect(g).connect(out); src.start(t0); src.stop(t0 + 0.5);
   }
+  /** #492 The Igopogo's tell: a low surge rolling across the water (a deep swell of filtered noise under a slow 38 Hz throb). */
+  surge({ pan = 0, distance = 30 } = {}) {
+    const ctx = this.ensure(); if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02, vol = Math.max(0.3, 1 - distance / 120), len = 3;
+    let out = ctx.createGain(); out.gain.value = 0.8 * vol; out.connect(ctx.destination);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(out); out = p; }
+    const n = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = n;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(120, t0); lp.frequency.linearRampToValueAtTime(260, t0 + 1.4); lp.frequency.linearRampToValueAtTime(90, t0 + len);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(1.2, t0 + 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    src.connect(lp).connect(g).connect(out); src.start(t0); src.stop(t0 + len);
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = 38;
+    og.gain.setValueAtTime(0.0001, t0); og.gain.exponentialRampToValueAtTime(0.7, t0 + 1); og.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    o.connect(og).connect(out); o.start(t0); o.stop(t0 + len);
+  }
 }

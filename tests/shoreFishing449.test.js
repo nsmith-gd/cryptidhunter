@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ShoreFishing, FISH, NOTHING_BITING, CAUGHT } from '../src/survival/shoreFishing.js';
+import { ShoreFishing, FISH, NOTHING_BITING, CAUGHT, BITE } from '../src/survival/shoreFishing.js';
 import { NUTRITION, Nutrition } from '../src/survival/nutrition.js';
 import { heardAt } from '../src/cryptids/igopogo.js';
 import { CAMPS, heightAt, SIMCOE } from '../src/maps/simcoeLayout.js';
@@ -14,29 +14,23 @@ test('#449 a tap is a tap (fill), not a cast', () => {
   assert.equal(f.release(), 'tap');
 });
 
-test('#449 holding ~8 s lands a fish or Nothing biting, and the fish goes in the pack', () => {
-  const food = {}, f = new ShoreFishing({ food, seed: 7 });
-  const texts = new Set();
-  for (let i = 0; i < 12; i++) { f.press(); const r = hold(f, FISH.hold + 0.5); assert.ok(r?.done); texts.add(r.text); f.release(); }
-  assert.ok(texts.has(CAUGHT) && texts.has(NOTHING_BITING), 'both outcomes over a dozen casts');
-  assert.equal(food.fish, f.caught);
+test('#449/#492 hold E: a cast, a wait, then a bite you strike in time; the fish goes in the pack', () => {
+  const food = {}, f = new ShoreFishing({ food, seed: 7, spots: [{ x: 0, z: 0, r: 3 }] });
+  f.press(); hold(f, 0.5); assert.equal(f.state, 'cast'); assert.equal(f.release(), null);
+  let r = null; for (let t = 0; t < 45 && !r?.bite; t += 1 / 60) r = f.update(1 / 60, true, { x: 0, z: 0 });
+  assert.ok(r?.bite); assert.equal(f.prompt, BITE);
+  assert.equal(f.press().text, CAUGHT); assert.equal(food.fish, 1);
   assert.ok(NUTRITION.foods.fish, 'fish is a food');
   const n = new Nutrition({ player: {}, food: { fish: 1 } });
   assert.equal(n.eat('fish').name, 'Fish');
 });
 
-test('#449 the cast takes about 8 s and is seeded', () => {
-  const f = new ShoreFishing({ food: {}, seed: 3 });
-  f.press(); assert.equal(hold(f, FISH.hold - 0.3), null);
-  const a = new ShoreFishing({ food: {}, seed: 11 }), b = new ShoreFishing({ food: {}, seed: 11 });
-  const run = (x) => Array.from({ length: 6 }, () => { x.press(); const r = hold(x, 9); x.release(); return r.fish; });
-  assert.deepEqual(run(a), run(b));
-});
-
-test('#449 letting go or turning away loses the cast', () => {
+test('#449/#492 seeded; letting go of E keeps the line out; turning away loses it', () => {
+  const run = (seed) => { const f = new ShoreFishing({ food: {}, seed, spots: [{ x: 0, z: 0, r: 3 }] }); f.press(); hold(f, 0.5); f.release(); let t = 0; while (f.state !== 'bite' && t < 60) { f.update(1 / 60, true, { x: 0, z: 0 }, { x: 0, z: -8 }); t += 1 / 60; } return +t.toFixed(2); };
+  assert.equal(run(11), run(11));
   const f = new ShoreFishing({ food: {} });
-  f.press(); hold(f, 2); assert.equal(f.release(), 'lost');
-  f.press(); hold(f, 2); const r = f.update(1 / 60, false, { x: 0, z: 0 }); assert.ok(r.lost);
+  f.press(); hold(f, 2); assert.equal(f.release(), null); assert.equal(f.active, true, 'still out after letting go');
+  const r = f.update(1 / 60, false, { x: 0, z: 0 }); assert.ok(r.lost); assert.equal(f.active, false);
 });
 
 test('#449 the cast makes a little shore noise (0.2, radius 4) the Igopogo can hear', () => {
