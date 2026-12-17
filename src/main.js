@@ -1636,12 +1636,12 @@ function present(dt) {
     atCar: () => !!map.daylight && Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) < (c.hunt.cfg.carRange ?? 8),
     // #466 sat on a camp log (or resting): it only hits you there after its warning tell
     seated: () => !!(campSite?.seat || exhaustion?.sitting),
-    // #466 your torch beam on it (on, in hand, within its reach and ~12 degrees of where you look): it hesitates
+    // #466 your torch beam on it (on, in hand, within its reach and ~15 degrees of where you look): it hesitates
     beamOn: (g) => {
       if (!flashlight?.on || flashlight.held === false || (flashlight.battery ?? 1) <= 0) return false;
       const e = camera.getWorldPosition(_beamEye), f = camera.getWorldDirection(_beamFwd), tx = g.agent.x - e.x, tz = g.agent.z - e.z;
       const ty = groundAt(g.agent.x, g.agent.z) + g.profile.height * 0.6 - e.y, d = Math.hypot(tx, ty, tz);
-      return d < 30 && (f.x * tx + f.y * ty + f.z * tz) / d > Math.cos(THREE.MathUtils.degToRad(12));
+      return d < 30 && (f.x * tx + f.y * ty + f.z * tz) / d > Math.cos(THREE.MathUtils.degToRad(15));
     },
   });
   survival.render();
