@@ -10,7 +10,7 @@ export class Captions {
     this.log = [];                  // { text, bearing, at }
     const css = document.createElement('style');
     css.textContent = `
-#captions { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); display: flex; flex-direction: column;
+#captions { position: fixed; left: 50%; bottom: 196px; transform: translateX(-50%); display: flex; flex-direction: column;
   align-items: center; gap: 4px; pointer-events: none; z-index: 6; }
 #captions .cap { display: flex; align-items: center; gap: 8px; padding: 3px 10px; background: #000b; color: #f1e6c8;
   font: 13px monospace; border: 1px solid #665; transition: opacity .5s; }

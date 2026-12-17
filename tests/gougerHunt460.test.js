@@ -51,7 +51,8 @@ test('stand still: it hits you (knocked downslope by the level), then backs off 
   assert.ok(hit && hit.downZ === -1, 'hit, with the downslope direction');
   assert.equal(r.h.hits, 1);
   r.step(GOUGER_HUNT.recover + 0.5); assert.equal(r.h.phase, 'shadow');
-  assert.ok(r.h.toCharge >= GOUGER_HUNT.interval[0] - 1, 'the next one 40-90 s on');
+  assert.ok(r.h.close, '#467 after its first charge it hunts in close');
+  assert.ok(r.h.toCharge <= GOUGER_HUNT.close.cooldown, '#467 then a short cooldown, not 40-90 s');
 });
 
 test('sidestep as it comes: it holds its line and thunders past', () => {

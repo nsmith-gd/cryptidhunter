@@ -35,7 +35,7 @@ import { buildGymG06 } from './gym/g06.js';   // G06 observation network gym (#1
 import { buildGymG09 } from './gym/g09.js';   // G09 finale rehearsal fixture (#155)
 import { runG00 } from './gym/g00.js';
 import { buildSwampMap } from './maps/swamp.js';
-import { buildOroMedonteMap } from './maps/oroMedonte.js';
+import { buildOroMedonteMap, ORO_GOUGER_AREAS } from './maps/oroMedonte.js';
 import { buildPineBarrensMap } from './maps/pineBarrens.js';
 import { JerseyDevil } from './cryptids/jerseyDevil.js';
 import { TagTrack } from './research/tagging.js';
@@ -116,7 +116,7 @@ import { Survival } from './survival/survival.js';
 import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
 import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
-import { polylineLength, pointAtArc } from './clues/leadSigns.js';
+import { polylineLength, pointAtArc, areaIndexFor } from './clues/leadSigns.js';
 import { StatusModel } from './ui/statusModel.js';
 import { StatusScreen } from './ui/statusScreen.js';
 import { XRControls } from './xr/xrControls.js';
@@ -152,6 +152,13 @@ const keyRemap = new KeyRemap();
 // #336 &dev (the Developer page's entries): a throwaway in-memory career, and the first click commits and starts the trip.
 const gymRun = ['g02', 'g03', 'g04', 'g05', 'g06', 'g07', 'g09'].includes(new URLSearchParams(location.search).get('map')) || new URLSearchParams(location.search).has('dev');
 const runSeed = runSeedFrom(location.search, GYM_SEEDS);   // #459 picked once per page load, kept for the whole run
+// #468 A fresh (random) trip never puts the Gouger in last trip's area: re-roll the seed until it picks another. The
+// seed shown in F4 is the one used, so ?seed=N still replays this trip exactly.
+const GOUGER_AREA_KEY = 'cryptidhunter.gougerArea';
+if (runSeed.from === 'random') {
+  let last = null; try { last = localStorage.getItem(GOUGER_AREA_KEY); } catch { /* no storage */ }
+  for (let k = 0; k < 20 && last && ORO_GOUGER_AREAS[areaIndexFor(runSeed.seed, ORO_GOUGER_AREAS.length)].name === last; k++) runSeed.seed = (runSeed.seed * 7 + 13 + k) % 1000000000 || 1;
+}
 setSeed(runSeed.seed);
 console.info(`[seed] ${getSeed()}  (add ?seed=${getSeed()} to replay this world)`);
 
@@ -672,6 +679,8 @@ function cryptidEvent(type, e) {
   if (type === 'gouger-setup') { displayAudio.play(huntPan()); captions.say('a hoof scrapes the ground, a hard snort', { x: e.x, z: e.z }, 1.2); }
   if (type === 'gouger-dazed') { captions.say('a crack of wood and a grunt', { x: e.x, z: e.z }, 1.5); photo?.toast(`${e.name} slams into the trunk and stands there dazed. Now's your shot.`); }
   if (type === 'gouger-lost') photo?.toast('The grunting stops. It has lost you... for now.');
+  if (type === 'gouger-closes-in') { captions.say('grunting, closer now: it isn\'t hanging back any more', { x: e.x, z: e.z }, 2.5); photo?.toast('It\'s done hanging back. It will come in close and charge the moment it sees you.'); }
+  if (type === 'gouger-not-fooled') captions.say('snuffling, closer: it hasn\'t lost you', { x: e.x, z: e.z }, 2);
   if (type === 'gouger-found') captions.say('a grunt: it has your trail again', { x: e.x, z: e.z }, 2);
   if (type === 'gouger-gives-up') photo?.toast('Behind you it grunts once and crashes off into the trees. You made it.');
 }
@@ -704,6 +713,8 @@ aiDebug.seed = runSeed;   // #459 the F4 panel shows the run seed
 const clues = new ClueSystem(scene);
 clues.viewer = player.position;   // #420 far signs aren't drawn
 if (map.flora) clues.on((ev, c) => { if (ev === 'spawn') map.flora.trample(c.x, c.z); });   // #364 signs flatten the tall cover round them: never hidden in the meadow
+if (map.clearForSign) clues.on((ev, c) => { if (ev === 'spawn' && c.type !== 'scratch' && c.type !== 'branch') map.clearForSign(c.x, c.z); });   // #464 and the ferns, bushes and stones within half a metre go
+clues.place = map.signSpot ?? null;   // #464 a sign on the ground never lands inside a rock
 const clueTrails = new ClueTrails(scene, cryptids, clues, colliders);
 clueTrails.groundKind = map.groundKind ?? null;   // #347 prints only take on soft ground: the trail breaks on rock
 // #341 F3 asks for the path; it's drawn only while the F4 panel is open too (syncDebugPath, each frame).
@@ -726,6 +737,7 @@ const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, pla
   targetOf: (clue) => { const c = cryptids.cryptids.find((k) => k.profile.id === clue.cryptidId); return c?.agent ? { x: c.agent.x, z: c.agent.z } : null; } }) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
+  trailReader.rereading = (clue) => trackReader.reread(clue);   // #468
   trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
 }
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
@@ -862,7 +874,10 @@ const igopogoCtx = igopogo ? { player, heightAt: map.heightAt, onEvent: (type, e
   if (type === 'call') fieldKit?.hear({ kind: 'call', x: e.x, z: e.z, cryptid: 'igopogo', name: 'Igopogo' });
   if (type === 'shoreTrace') { const c = clues.spawn('shoreTrace', { cryptidId: 'igopogo', position: { x: e.at.x, y: 0, z: e.at.z }, rotationY: 0, data: {} }); c.lifetime = 1e9; }
 } } : null;
-if (mapId === 'oromedonte') levelFlow.spawnCryptid({ cryptids, profile: PROFILES.gouger, clueTrails, clues });   // Level 2: the Sidehill Gouger
+if (mapId === 'oromedonte') {   // Level 2: the Sidehill Gouger
+  levelFlow.spawnCryptid({ cryptids, profile: PROFILES.gouger, clueTrails, clues });
+  if (levelFlow.leadPlan?.area) { try { localStorage.setItem(GOUGER_AREA_KEY, levelFlow.leadPlan.area); } catch { /* no storage */ } }   // #468
+}
 else if (mapId !== 'swamp' && !map.noBigfoot) levelFlow.spawnCryptid({ cryptids, profile: PROFILES.bigfoot, clueTrails, clues });
 // #86: any registered species joins the hunt from its data alone: ?cryptid=gouger (repeatable).
 for (const id of new URLSearchParams(location.search).getAll('cryptid')) {
@@ -960,6 +975,7 @@ photo.gradeShot = (entry) => {
     const go = shot?.subject === 'Sidehill Gouger' ? cryptids.cryptids.find((c) => c.profile.id === 'gouger') : null;
     if (go && shot.evidence?.quality) fieldMap.pin({ kind: 'photo', x: player.position.x, z: player.position.z, label: `PHOTO ${tripTime()}` });   // #444 where you took it
     if (go?.hunt && shot.evidence?.quality && !go.hunt.phase && go.p) go.hunt.enter('you photographed it');   // #460 a graded photo enters its territory
+    if (go?.hunt?.active && shot.evidence?.quality && (shot.distance ?? 99) <= go.hunt.cfg.close.trigger + 3) go.hunt.closeIn('you photographed it up close');   // #467
     if (go?.slopeHere) { const s = go.slopeHere(), speed = go.agent.currentSpeed ?? 0; if (s.slope > 0.15 && speed > 0.3) evidence.addGait(go, { slope: s.slope, speed }); }
     return shot;
   };
@@ -1623,6 +1639,8 @@ function present(dt) {
     // crouched and not moving, in tall cover or with a trunk or a rock between you
     hidden: (g) => player.crouching && Math.hypot(player.velocity.x, player.velocity.z) < 0.2
       && (player.inCover || !g.agent.grid.lineClear(g.agent.x, g.agent.z, player.position.x, player.position.z)),
+    // #467 a lit fire (one you built, or the campsite's) it never goes near: { x, z } of the fire, or null
+    fireAt: (x, z, r) => campSite?.litFireNear(x, z, r) ?? (fieldKit?.fires ?? []).find((f) => Math.hypot(f.x - x, f.z - z) < r) ?? null,
     atCar: () => !!map.daylight && Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) < (c.hunt.cfg.carRange ?? 8),
   });
   survival.render();

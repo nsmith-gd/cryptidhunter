@@ -298,6 +298,9 @@ export const SUN_PATH = {
   lightEl: [[0, 17.4], [0.12, 12], [0.48, 8.5], [0.56, 1], [0.6, -1]],
   handover: 0.6,          // the phase the key light swaps from the sun to the moon
   dim: [0.56, 0.64, 0.04], // the key light dips to 4% over [from, to], lowest at the handover
+  // #462 ...and the moon comes up from that dip slowly, over the night's own darkening (to this phase), so the frame only ever
+  // darkens: rising back to full by 0.64 brightened the woods again for a few minutes after the handover (a visible block)
+  moonRise: 0.8,
 };
 /** Monotone cubic through [x, y] knots (no overshoot, so the sun never bobs back up). Pure. */
 export function smoothKnots(K, x) {
@@ -334,7 +337,8 @@ export function sunOnClock(mins, C) {
  *  sun (false once the moon has the key). Before the trip's start returns null (the day grade's own sun). Pure. */
 export function sunAt(p, arc = p) {
   const P = SUN_PATH, [d0, d1, dk] = P.dim;
-  const dim = p <= d0 || p >= d1 ? 1 : (() => { const h = P.handover, t = p < h ? (p - d0) / (h - d0) : (d1 - p) / (d1 - h), s = 1 - t; return dk + (1 - dk) * s * s; })();
+  const d2 = Math.max(d1, P.moonRise ?? d1);   // #462
+  const dim = p <= d0 || p >= d2 ? 1 : (() => { const h = P.handover, t = p < h ? (p - d0) / (h - d0) : (d2 - p) / (d2 - h), s = 1 - t; return dk + (1 - dk) * s * s; })();
   if (p >= P.handover) return { el: null, az: null, dir: null, dim, sun: false };
   const el = smoothKnots(P.el, arc), az = smoothKnots(P.az, arc), e = Math.max(0.5, el) * Math.PI / 180, a = az * Math.PI / 180;
   // #453 gain: the key's intensity times this puts #438's light on level ground from the lower, steadier sun

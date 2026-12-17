@@ -1,0 +1,14 @@
+arena: you {"x":8,"z":297.5} trunk {"x":8.8,"z":299.3} gouger {"x":-6.847536272839644,"z":299.63322915475834}
+walking away from it, its distance each step: 16.3 18.6 21 22.2 21.4 20.5 19.5 18.6 18.3 17.9 17.1 16.2 15.5 15.4 15.4 15.4 15.4 15.3 15.4 15.4 15.3 15.4 15.8 15.9
+closing in: FAIL 14.9 m
+saved 1-it-keeps-coming-in {"phase":"shadow","state":"stalk","d":9.9,"next":999986.7,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+charges on sight: PASS sets up at 10.2 m
+saved 2-the-tell-head-down-snort-stamp {"phase":"setup","state":"threat","d":10.2,"next":null,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+saved 3-after-the-charge {"phase":"recover","state":"stalk","d":16.7,"next":null,"charges":1,"dazes":0,"hits":1,"health":75,"fear":93}
+saved 4-tell-before-you-dodge {"phase":"setup","state":"threat","d":10.9,"next":null,"charges":1,"dazes":0,"hits":1,"health":75,"fear":93}
+saved 5-dodged-behind-the-trunk {"phase":"dazed","state":"dazed","d":8.8,"next":null,"charges":2,"dazes":1,"hits":1,"health":75,"fear":100}
+trunk dodge: PASS dazed
+charges 2, each after a snort-and-stamp tell: PASS (2/2)
+events: 1.93s huff(stamp) @14.9m | 2.53s huff(stamp) @14.8m | 3.13s huff(stamp) @14.8m | 3.33s gouger-closes-in @14.9m | 18.1s huff(stamp) @10.2m | 18.1s gouger-setup @10.2m | 21.62s huff(stamp) @10.2m | 21.62s gouger-charge @10.2m | 22.63s gouger-hit @1.2m | 26.95s huff(stamp) @11m | 26.95s gouger-setup @11m | 30.82s huff(stamp) @12.8m | 30.82s gouger-charge @12.8m | 31.32s gouger-dazed @8.6m
+page errors: none
+note: the 'closing in' check above read 5 real seconds after the walk stopped (under a second of game time on this 1 fps software renderer); the shot taken right after reads 9.9 m (1-it-keeps-coming-in: 11.9 m in its panel as the picture was taken). It trailed at ~22 m before closing in.

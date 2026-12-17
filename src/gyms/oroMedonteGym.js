@@ -360,6 +360,21 @@ if (map.trailMarks) {
   // the main trail's blazes are #431's (map.blazes.marks: { at, yaw }); the shore branch's are map.trailMarks.blazes
   const m431 = (map.blazes?.marks ?? []).filter((q) => !q.post).map((q) => ({ x: q.at.x, z: q.at.z, nx: Math.sin(q.yaw), nz: Math.cos(q.yaw) }));
   const b = m431.find((q) => Math.hypot(q.x - lc.x, q.z - lc.z) > 40 && q.z < lc.z) ?? m431[0] ?? map.trailMarks.blazes[0];
+  // #463 the lit campfire: the lower campsite from the trail's way in, and from 80 m back along the trail (toward the car)
+  // (the campsite from the trail side, 6 m off the fire, looking over it to the log seat and the tent; the far view from the
+  // trail point 60-100 m off (straight line) with the clearest sight of the flames between the trunks, nearest 80 m)
+  { const C = ORO_CAMPS.lower, F = C.fire, fy = H(F.x, F.z) + 0.6;
+    SPOTS.campFire = { name: 'Campsite (fire lit)', x: F.x - C.m.x * 6, z: F.z - C.m.z * 6, look: [(F.x * 2 + C.tent.x) / 3, (F.z * 2 + C.tent.z) / 3], pitch: -0.16 };
+    const blocked = (x, z) => { const ey = H(x, z) + 1.65, d = Math.hypot(F.x - x, F.z - z); let n = 0;
+      for (let t = 2; t < d - 3; t += 0.5) { const k = t / d, px = x + (F.x - x) * k, pz = z + (F.z - z) * k, py = ey + (fy - ey) * k;
+        if (H(px, pz) > py - 0.1 || map.colliders.some((b) => !b.step && py > b.min.y && py < b.max.y && px > b.min.x - 0.05 && px < b.max.x + 0.05 && pz > b.min.z - 0.05 && pz < b.max.z + 0.05)) n++; }
+      return n; };
+    let best = null;
+    for (const T of map.trails) for (const q of T) { const d = Math.hypot(q.x - F.x, q.z - F.z); if (d < 60 || d > 100) continue;
+      const sc = blocked(q.x, q.z) * 10 + Math.abs(d - 80) / 10; if (!best || sc < best.sc) best = { x: q.x, z: q.z, sc, d }; }
+    const a = best ?? back(F, 80);
+    SPOTS.campFire80 = { name: 'Campfire from the trail, 80 m', x: a.x, z: a.z, look: [F.x, F.z], pitch: Math.atan2(fy - (H(a.x, a.z) + 1.65), Math.hypot(F.x - a.x, F.z - a.z)), exact: true };
+    G.gym463 = { far: best }; }
   if (b) { const a = back({ x: b.x + b.nx * 4, z: b.z + b.nz * 4 }, 5); SPOTS.blaze = { name: 'Blaze on a trunk', x: a.x, z: a.z, look: [b.x, b.z], pitch: -0.02, exact: true }; }
 }
 // #425 `gap`: the widest canopy gap in the woods (outside the meadow and the clearings), from 4 m in off its edge,
@@ -417,6 +432,7 @@ G.gym435 = { go: squirrelOnTrunk };
 SPOTS.squirrel = { name: 'Squirrel on trunk', x: map.exit.x, z: map.exit.z, look: [map.exit.x + 1, map.exit.z], go: () => squirrelOnTrunk() };
 export const LOOK_SPOTS = {
   gap: { id: 'bigGap', name: 'Widest canopy gap' },   // #425
+  campfire: { id: 'campFire', name: 'Campsite (fire lit)', fire: true }, campfire80: { id: 'campFire80', name: 'Campfire from the trail, 80 m', fire: true },   // #463
   forkpost: { id: 'forkPost', name: 'Trail fork marker post' }, blaze: { id: 'blaze', name: 'Trail blaze' }, trailstart: { id: 'trailStart', name: 'Trail start (from the car)' },   // #424
   tower: { id: 'tower', name: 'Fire tower (from the trail)' }, towerbase: { id: 'towerBase', name: 'Fire tower gate' },   // #423
   treebase: { id: 'treeBase', name: 'Tree bases: pine and maple (#437)' }, trailedge: { id: 'trailEdge', name: 'Trail edge, looking down (#437)' },
@@ -426,6 +442,52 @@ export const LOOK_SPOTS = {
   squirrel: { id: 'squirrel', name: 'Squirrel on trunk (#435)' },
   ridgeopening: { id: 'clearing_ridge', name: 'Ridge opening' }, stream: { id: SPOTS.streamBank ? 'streamBank' : 'stream', name: 'Stream' }, den: { id: 'den', name: 'Den' },
 };
+// #464 The evidence sampler: every kind of ground sign laid out in two rows on one ground (litter, needles or meadow),
+// fresh in the near row (Gouger print pair, hair, droppings, scuff, grazed grass, and a deer's print) and old behind
+// (the same five), seen from 2.4 m with the eyes on them. Signs are laid when you go there (and cleared when you go again).
+{
+  const tr = map.trails[0], at = (s) => pointAtArc(tr, s), nearConifer = (x, z) => map.conifers.some((c) => Math.hypot(c.x - x, c.z - z) < 3 + c.h * 0.12 + 1.5);
+  const soft = (x, z, tall = false) => map.groundKind(x, z) === 'soil' && (tall || !(map.flora?.coverAt?.(x, z, 0.6) > 0.2)) && !map.colliders.some((b) => !b.step && b.max.y > H(x, z) + 0.3 && x > b.min.x - 0.8 && x < b.max.x + 0.8 && z > b.min.z - 0.8 && z < b.max.z + 0.8);
+  // (tall: the meadow, where laying a sign tramples the grass round it anyway)
+  const room = (x, z, ux, uz, tall = false) => [-1.6, 0, 1.6].every((l) => [-1, 0, 1].every((f) => soft(x - uz * l + ux * f, z + ux * l + uz * f, tall))) && soft(x - ux * 2.4, z - uz * 2.4, tall);
+  const layoutAt = (x, z, ux, uz, name) => ({ name, x: x - ux * 2.4, z: z - uz * 2.4, look: [x, z], pitch: -0.62, exact: true, centre: { x, z, ux, uz } });
+  // litter: just off the trail in the deep woods (the trail look spot's stretch), clear of needle carpets and tall cover
+  for (let s = 175; s < 700 && !SPOTS.samplerLitter; s += 6) {
+    const a = at(s), b = at(s + 2), d = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
+    for (const side of [1, -1]) {
+      const x = a.x + nx * side * 4.5, z = a.z + nz * side * 4.5;
+      if (!nearConifer(x, z) && room(x, z, nx * side, nz * side)) { SPOTS.samplerLitter = layoutAt(x, z, nx * side, nz * side, 'Evidence sampler (leaf litter)'); break; }
+    }
+  }
+  // needles: on the carpet under a big pine or hemlock near the trail, looking toward its trunk
+  const t0 = tr[Math.floor(tr.length * 0.3)] ?? tr[0];
+  for (const c of [...map.conifers].filter((c) => c.h > 9).sort((a, b) => Math.hypot(a.x - t0.x, a.z - t0.z) - Math.hypot(b.x - t0.x, b.z - t0.z)).slice(0, 80)) {
+    let hit = null;
+    for (let k = 0; k < 8 && !hit; k++) { const ux = Math.cos(k * Math.PI / 4), uz = Math.sin(k * Math.PI / 4), x = c.x + ux * 2.6, z = c.z + uz * 2.6; if (room(x, z, -ux, -uz)) hit = layoutAt(x, z, -ux, -uz, 'Evidence sampler (pine needles)'); }
+    if (hit) { SPOTS.samplerNeedles = hit; break; }
+  }
+  // meadow: in the feeding meadow, looking across it
+  { const M = L.meadow; for (let r = 0; r < 20 && !SPOTS.samplerMeadow; r += 2) for (let k = 0; k < 8; k++) { const x = M.x + Math.cos(k) * r, z = M.z + Math.sin(k) * r; if (room(x, z, 1, 0, true)) { SPOTS.samplerMeadow = layoutAt(x, z, 1, 0, 'Evidence sampler (meadow)'); break; } } }
+  const FP = gouger?.profile.clues.footprint ?? { length: 0.2, width: 0.13, uneven: 0.6, pair: true };
+  const ROW = [
+    ['footprint', { ...FP, pair: true, up: 1 }], ['hair', { size: 1 }], ['scat', { size: 1 }], ['scuff', { pebble: true }], ['grazed', { radius: 0.3 }], ['deerTrack', { pair: true, scale: 1.2 }, 'deer'],
+  ];
+  let laid = [];
+  G.gymSampler = (id) => {
+    for (const c of laid) G.clues.remove(c);
+    laid = [];
+    const sp = SPOTS[id]?.centre; if (!sp) return [];
+    const { x, z, ux, uz } = sp, heading = Math.atan2(-ux, -uz);   // the prints' toes point away from you (local -z forward)
+    ROW.forEach(([type, data, who], i) => for0(type, data, who, i - 2.5, -0.5, false));
+    ROW.slice(0, 5).forEach(([type, data, who], i) => for0(type, data, who, i - 2, 0.6, true));
+    function for0(type, data, who, l, f, old) {
+      const px = x - uz * l * 0.46 + ux * f, pz = z + ux * l * 0.46 + uz * f;
+      laid.push(G.clues.spawn(type, { cryptidId: who ?? 'sampler', position: { x: px, y: 0, z: pz }, rotationY: heading, data: { ...data, old }, lifetime: 1e9 }));
+    }
+    return laid;
+  };
+  for (const [k, id] of [['sampler', 'samplerLitter'], ['samplerneedles', 'samplerNeedles'], ['samplermeadow', 'samplerMeadow']]) if (SPOTS[id]) LOOK_SPOTS[k] = { id, name: SPOTS[id].name, sampler: true };
+}
 const LOOK_TIME = { day: 15 * 60 + 30, dusk: 19 * 60 + 15 };   // dusk: the sunset light (#441 7:15 PM on #438's light)
 // #415 &t=HH:MM holds any time of day (18:00 golden hour, 19:00, 19:40 last light, 20:15 just after dark), on a look spot or anywhere.
 const parseT = (v) => { const m = /^(\d{1,2}):?(\d{2})$/.exec(v ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -465,11 +527,22 @@ G.gymLakebedHold = (on, over = 0.9) => {
   addEventListener('keydown', key);
   return true;
 };
+// #463 light the lower campsite's fire and hold it lit (the gym only: how long a fire burns is the game's rule)
+function lightCampFire() {
+  const cs = G.campSite, F = ORO_CAMPS.lower.fire; if (!cs) return null;
+  const ring = cs.rings.reduce((b, r) => (Math.hypot(r.x - F.x, r.z - F.z) < Math.hypot(b.x - F.x, b.z - F.z) ? r : b), cs.rings[0]);
+  if (!ring) return null;
+  ring.lit = true; ring.left = 1e9; ring.fire.group.visible = true;
+  return ring;
+}
+G.gymLightFire = lightCampFire;
 function goLook(spot, { dusk = new URLSearchParams(location.search).has('dusk'), t = LOOK_T } = {}) {
   const L0 = LOOK_SPOTS[spot]; if (!L0 || !SPOTS[L0.id]) return false;
-  holdClock(t ?? (dusk ? LOOK_TIME.dusk : LOOK_TIME.day));
+  if (L0.fire) lightCampFire();
+  holdClock(t ?? (L0.fire ? 20 * 60 + 15 : dusk ? LOOK_TIME.dusk : LOOK_TIME.day));   // #463 the fire spots open at night
   G.gymLakebedHold?.(false);
   teleport(L0.id); player.velocity.set(0, 0, 0);
+  if (L0.sampler) G.gymSampler(L0.id);   // #464
   if (SPOTS[L0.id].under) G.gymLakebedHold(true, SPOTS[L0.id].under);
   G.gymLook = spot;
   return true;
@@ -728,7 +801,7 @@ ${CLIMB_SLIDERS.map((_, j) => `<label><span>${SLIDERS[CLIMB0 + j][0]}</span><spa
 <h3>FATIGUE (#396)</h3><button data-fat="95">Fatigue 95</button><button data-fat="100">Spent (100)</button><button data-fat="30">Reset (30)</button><button id="og-coffee">+2 coffee</button>
 <div class="hint">Set 95 and sprint uphill until spent. Hold N standing still (out of the water) to sit and rest: watch the clock jump. 3 drinks a coffee.</div>
 ${FAT_SLIDERS.map((_, j) => `<label><span>${SLIDERS[FAT0 + j][0]}</span><span id="og-v${FAT0 + j}"></span><input type="range" min="${SLIDERS[FAT0 + j][3]}" max="${SLIDERS[FAT0 + j][4]}" step="${SLIDERS[FAT0 + j][5]}" value="${SLIDERS[FAT0 + j][1][SLIDERS[FAT0 + j][2]]}" data-i="${FAT0 + j}"></label>`).join('')}
-<h3>DUSK CLOCK &amp; LIGHT (#453)</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}<button id="og-timelapse">Sunset timelapse</button><button id="og-real">Real speed: off</button>
+<h3>DUSK CLOCK &amp; LIGHT (#453)</h3>${[[0, 'Paused'], [1, '1×'], [10, '10×'], [60, '60×']].map(([v, n]) => `<button data-clock="${v}">${n}</button>`).join('')}<button id="og-timelapse">Sunset timelapse</button><button data-playdusk="10">Play dusk 10×</button><button data-playdusk="30">Play dusk 30×</button><button id="og-real">Real speed: off</button>
 <label><span>Clock speed (#441, × play speed)</span><span id="og-speed"></span><input type="range" id="og-clockspeed" min="0" max="60" step="0.5" value="0"></label>
 <label><span>Time of day (#441: real minutes into the trip)</span><span id="og-tod"></span><input type="range" id="og-time" min="0" max="${hunt.clockCfg.seconds}" step="5" value="0"></label>
 <div class="hint">#441 Clock speed runs the trip clock (× play speed); the time slider is the trip's real minutes (drag through the whole trip, pauses the clock). #457 Dusk holds for the first 3 real minutes (5:30-5:31 PM), then the clock runs so the light falls evenly: sunset light 7:15 (6.3 min), last light 7:45 (8.7 min), night 8:15 PM (10.5 min), deep night 8:55 (12 min). Shadows creep (re-aimed in tiny steps at most 4 times a second) rather than jump. The Sun rows: the sun's path (#438) and how far it actually moved in the last real minute. #438 Sunset timelapse: 5:30 → 9 PM. F4 shows the Gouger's state.</div>
@@ -771,6 +844,7 @@ panel.addEventListener('click', (e) => {
   if (b.id === 'og-cull' && G.kitCull) { const on = !b.classList.contains('on'); G.kitCull.setEnabled(on); b.classList.toggle('on', on); b.textContent = `Draw near only: ${on ? 'on' : 'off'}`; }   // #420
   if (b.dataset.clock != null) { clock.scale = Number(b.dataset.clock); lapse.on = false; markClock(); }
   if (b.id === 'og-real') { clock.scale = clock.scale === 1 ? 0 : 1; lapse.on = false; markClock(); }   // #453
+  if (b.dataset.playdusk) playDusk(Number(b.dataset.playdusk));   // #462
   if (b.id === 'og-timelapse') { holdClock(C.startMin); clock.scale = lapse.scale; lapse.on = true; markClock(); }   // #438
   if (b.id === 'og-startle' && gouger) gouger.enterFlee({ x: player.position.x, z: player.position.z }, 'gym: startled');
   if (b.id === 'og-tired') { player.stamina = 0.1; player.sinceSprint = 0; }   // #351
@@ -869,6 +943,26 @@ const lightWord = () => { const n = nightAt(hunt.clockMinutes, C); return n == n
 // #438 the sun: elevation and azimuth now, and how fast they move per real minute at the clock's speed (1× when paused).
 // The timelapse runs 5:30 PM → 9:00 PM at 30× (375 trip min a real min: about 34 real seconds), then pauses.
 const lapse = { on: false, scale: 30, stopMin: 21 * 60 };
+// #462 Play dusk: 6:30 PM -> 8:30 PM at 10x or 30x play speed (about a minute / 20 s) with the camera held where it stands
+// (a look spot), so the smoothness of the light can be judged. &play=10|30 starts it on load (after ?look=).
+const duskRun = { on: false, from: 18 * 60 + 30, to: 20 * 60 + 30, pose: null };
+function playDusk(scale) {
+  holdClock(duskRun.from); G.daylight?.snap?.();
+  const p = player; duskRun.pose = { x: p.position.x, y: p.position.y, z: p.position.z, yaw: p.yaw, pitch: p.pitch };
+  lapse.on = false; clock.scale = scale; duskRun.on = true; markClock();
+}
+{
+  const hu = hunt.update.bind(hunt);
+  hunt.update = (dt) => {
+    hu(dt);
+    if (!duskRun.on) return;
+    const q = duskRun.pose; player.position.set(q.x, q.y, q.z); player.velocity.set(0, 0, 0); player.yaw = q.yaw; player.pitch = q.pitch;
+    if (hunt.clockMinutes >= duskRun.to) { holdClock(duskRun.to); duskRun.on = false; markClock(); }
+  };
+  const want = Number(new URLSearchParams(location.search).get('play'));
+  if (want) document.getElementById('overlay')?.addEventListener('click', () => setTimeout(() => playDusk(want), 900), { once: true });
+}
+G.gymPlayDusk = Object.assign(playDusk, { run: duskRun });
 const sunWord = () => {
   const m = hunt.clockMinutes, s = map.sunPath?.(m); if (!s) return '-';
   if (!s.sun) return `set · moon lights the scene${G.daylight ? ` · ${G.daylight.reaims ?? 0} shadow re-aims` : ''}`;
