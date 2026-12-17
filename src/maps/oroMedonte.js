@@ -140,7 +140,8 @@ export const ORO_SIGHT_LANES = [
 ].map((l) => { const dx = ORO_TOWER.x - l.from.x, dz = ORO_TOWER.z - l.from.z, d = Math.hypot(dx, dz); return { ...l, to: { x: l.from.x + dx / d * l.len, z: l.from.z + dz / d * l.len } }; });
 const inSightLane = (x, z) => ORO_SIGHT_LANES.some((l) => distToPolyline(x, z, [l.from, l.to]) < l.half);
 const MARK_SPOTS = [ORO_MARKS.fork.boulder, ORO_MARKS.fork.snag, ORO_MARKS.junction.slab, ...ORO_MARKS.junction.birches, ORO_TOWER, CABIN_AT, { x: CABIN_AT.x - Math.sin(CABIN_AT.face) * 5, z: CABIN_AT.z - Math.cos(CABIN_AT.face) * 5 }];   // #409 the tower and the cabin stand clear
-export const ORO_PLACES = { car: 'Car', lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
+export const ORO_PLACES = { car: 'Trailhead / P',   // #485 the signs (and the map) name the trailhead parking, never the player's car
+  lowerCamp: 'Lower campsite', upperCamp: 'Upper campsite', shore: 'Lake shore', meadow: 'Meadow', den: 'Rock den' };
 // #346 The trail goes on past the lower campsite, through the middle ridge's cliff gap, to the upper campsite (#431 and
 // on to the fire tower); one fork
 // at the junction north of the ridge runs east to the lake shore.

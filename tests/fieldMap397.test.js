@@ -34,7 +34,7 @@ test('the map is drawn from the level: trail, both ridges, the stream, the lake,
     places: [{ id: 'car', name: 'Car', x: -20, z: 300 }, { id: 'lowerCamp', name: 'Lower campsite', x: -120, z: 140 }, { id: 'upperCamp', name: 'Upper campsite', x: 80, z: -210 }, { id: 'meadow', name: 'Meadow', x: -20, z: -170 }] };
   const fm = new FieldMap({ map, player: { yaw: 0 }, input: {}, home: 'car', title: 'ORO-MEDONTE WOODS' });
   const printed = fm.base.getContext().log.text.map((t) => t.s);
-  for (const w of ['NORTH RIDGE', 'MIDDLE RIDGE', 'CLIFFS', 'Bass Lake', 'Lower campsite', 'Upper campsite', 'Meadow', 'PARKING · CAR', 'Hollow Creek'].slice(0, 8)) assert.ok(printed.includes(w), `${w} not on the map: ${printed.join(', ')}`);
+  for (const w of ['NORTH RIDGE', 'MIDDLE RIDGE', 'CLIFFS', 'Bass Lake', 'Lower campsite', 'Upper campsite', 'Meadow', 'TRAILHEAD PARKING', 'Hollow Creek'].slice(0, 8)) assert.ok(printed.includes(w), `${w} not on the map: ${printed.join(', ')}`);
   assert.ok(!printed.some((t) => /you are here/i.test(t)), 'never a you-are-here');
 });
 
