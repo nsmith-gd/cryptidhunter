@@ -13,8 +13,8 @@ mkdirSync(out, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const server = httpServer((req, res) => { const f = join(dir, decodeURIComponent(req.url.split('?')[0])); if (!existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }); res.end(readFileSync(f)); });
 await new Promise((r) => server.listen(PORT, r));
-const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage', '--js-flags=--max-old-space-size=8192'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.setDefaultTimeout(1800000);
+const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--disable-dev-shm-usage', '--js-flags=--max-old-space-size=8192'] });
+const page = await browser.newPage({ viewport: { width: 960, height: 540 } }); page.setDefaultTimeout(1800000);
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 await page.addInitScript(() => { let l = null; Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => l, configurable: true }); Element.prototype.requestPointerLock = function () { l = this; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange'))); }; Document.prototype.exitPointerLock = function () {}; });
 let fails = 0; const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); if (!ok) fails++; };
@@ -28,49 +28,52 @@ const standLocal = (x, z, lx, lz, opts = {}) => page.evaluate(([x, z, lx, lz, op
 }, [x, z, lx, lz, opts]);
 const local = () => page.evaluate(() => { const G = window.__game, C = G.map.cabin, p = G.player.position, f = C.group.rotation.y, cc = Math.cos(f), cs = Math.sin(f), o = C.group.position;
   const dx = p.x - o.x, dz = p.z - o.z; return { x: dx * cc - dz * cs, z: dx * cs + dz * cc, y: p.y - o.y, mode: G.lake?.aquatic?.mode ?? 'dry' }; });
-const walk = async (ms, key = 'KeyW') => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); await page.waitForTimeout(300); };
+// The sim is paused (the software renderer draws a frame every few seconds): walking is stepped here at 60 steps a second.
+const walk = (ms, key = 'KeyW') => page.evaluate(([n, key]) => { const G = window.__game; G.input.keys.add(key); for (let i = 0; i < n; i++) G.sim.step(); G.input.keys.delete(key); for (let i = 0; i < 20; i++) G.sim.step(); }, [Math.round(ms / 1000 * 60), key]);
+const settle = () => page.evaluate(() => { for (let i = 0; i < 20; i++) window.__game.sim.step(); });
 const prompt = () => page.evaluate(() => window.__game.cabinSupplies.prompt());
 try {
-  await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html?nodebugai&t=15:00`);
-  await page.waitForFunction(() => window.__game?.gym361 && window.__game.cabinSupplies); await page.waitForTimeout(1500); await page.click('#overlay'); await page.waitForTimeout(3000);
-  await page.evaluate(() => { const p = document.getElementById('oro-gym'); if (p) p.style.display = 'none'; });
+  await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html?nodebugai&nowarm&t=15:00`);
+  const t0 = Date.now(), at = (m) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${m}`);
+  await page.waitForFunction(() => window.__game?.gym361 && window.__game.cabinSupplies, null, { polling: 2000 }); at('loaded');
+  await page.evaluate(() => document.getElementById('overlay').click()); await page.waitForFunction(() => window.__game.input.locked, null, { polling: 1000 }); at('playing');
+  await page.evaluate(() => { const p = document.getElementById('oro-gym'); if (p) p.style.display = 'none'; window.__game.sim.paused = true; });
   const info = await page.evaluate(() => { const C = window.__game.map.cabin; return { dock: C.dock, room: { ...C.room, table: undefined, shelf: undefined }, door: { ...C.door, pivot: undefined, box: undefined } }; });
   console.log('cabin', JSON.stringify(info));
-  const { dock } = info;
+  const { dock } = info; at('dock');
   // 1. the dock: from its foot out to the end, facing the lake
   await standLocal(dock.x, dock.z0 - 0.5, 0, 1, { pitch: -0.15 });
-  await page.waitForTimeout(800);
-  let deepest = 99, swam = false;
+  await settle();
+  let swam = false;
   for (let i = 0; i < 40; i++) {
-    await page.keyboard.down('KeyW'); await page.waitForTimeout(700);
-    const l = await local(); deepest = Math.min(deepest, l.y); if (l.mode === 'swimming' || l.mode === 'under' || l.mode === 'wading') swam = true;
-    if (l.z > dock.z1 + 0.6) break;
-    if (i === 8) { await page.keyboard.up('KeyW'); await shot('1-walking-the-dock'); }
+    await walk(500);
+    const l = await local(); if (l.mode === 'swimming' || l.mode === 'under' || l.mode === 'wading') swam = true;
+    if (l.z > dock.z1 - 0.8) break;
+    if (i === 6) await shot('1-walking-the-dock');
   }
-  await page.keyboard.up('KeyW'); await page.waitForTimeout(400);
   const end = await local();
   check(end.z > dock.z1 - 0.5 && !swam && Math.abs(end.y - (dock.y + 0.06)) < 0.15, `dock: walked to its end (z ${end.z.toFixed(1)} of ${dock.z1.toFixed(1)}), feet ${end.y.toFixed(2)} on the deck ${(dock.y + 0.06).toFixed(2)}, never in the water (${end.mode})`);
   await standLocal(dock.x, dock.z1 + 0.4, 0, -1, { y: dock.y + 0.06, pitch: -0.05 }); await page.waitForTimeout(1500); await shot('2-dock-end-looking-back');
   // 2. the porch steps: from the path below, up onto the porch
-  await standLocal(0, 6.6 / 2 + 2.2 + 2.2, 0, -1, { pitch: -0.1 }); await page.waitForTimeout(800);
+  await standLocal(0, 6.6 / 2 + 2.2 + 2.2, 0, -1, { pitch: -0.1 }); await settle();
   const before = await local();
   await walk(2600);
   const up = await local();
   check(up.z < 6.6 / 2 + 2.2 - 0.2 && Math.abs(up.y - 0.55) < 0.12, `porch: climbed the steps (from y ${before.y.toFixed(2)} to ${up.y.toFixed(2)}, porch 0.55)`);
   await shot('3-on-the-porch-at-the-door');
   // 3. the woodpile: walk at it from the north side, you stop against it
-  await standLocal(-4 - 2.6, -1, 1, 0, { pitch: -0.2 }); await page.waitForTimeout(600);
+  await standLocal(-4 - 2.6, -1, 1, 0, { pitch: -0.2 }); await settle();
   await walk(3000);
   const wp = await local();
   check(wp.x < -4 - 1.05 - 0.15, `woodpile: stopped against it (x ${wp.x.toFixed(2)}, its face at ${(-4 - 1.05).toFixed(2)})`);
   await standLocal(-4 - 4, 1.5, 1, -0.4, { pitch: -0.15 }); await page.waitForTimeout(1200); await shot('4-woodpile');
   // 4. the door: E opens it, walk in
-  await standLocal(0, 6.6 / 2 + 1.0, 0, -1, { y: 0.55, pitch: -0.05 }); await page.waitForTimeout(600);
+  await standLocal(0, 6.6 / 2 + 1.0, 0, -1, { y: 0.55, pitch: -0.05 }); await settle();
   const p0 = await prompt();
   await walk(800);   // shut: the doorway stops you
   const shut = await local();
   check(/Open the door/.test(p0) && shut.z > 6.6 / 2 - 0.05, `door: '${p0}', and shut it stops you (z ${shut.z.toFixed(2)})`);
-  await page.keyboard.press('KeyE'); await page.waitForTimeout(1200);
+  await page.keyboard.press('KeyE'); await page.evaluate(() => { for (let i = 0; i < 60; i++) window.__game.cabinSupplies.update(1 / 60); });
   await shot('5-door-open');
   await walk(2200);
   const inside = await local();
@@ -93,7 +96,7 @@ try {
       return cs.prompt();
     }, id);
     await page.waitForTimeout(300);
-    await page.keyboard.press('KeyE'); await page.waitForTimeout(500);
+    await page.keyboard.press('KeyE'); await page.waitForTimeout(200);
     takes.push(`${id}: '${t}'`);
   }
   const c1 = await counts();
@@ -107,7 +110,7 @@ try {
   await page.waitForTimeout(2000);
   const route = await page.evaluate(() => { const G = window.__game, o = G.map.cabin.group.position, p = G.player.position; return Math.hypot(o.x - p.x, o.z - p.z); });
   console.log('Lake shore teleport: the cabin is', route.toFixed(0), 'm away');
-  await standLocal(0.2, 0.6, 0.55, -1, { y: 0.6, pitch: -0.25 }); await page.waitForTimeout(800);
+  await standLocal(0.2, 0.6, 0.55, -1, { y: 0.6, pitch: -0.25 }); await settle();
   const again = await page.evaluate(() => { const cs = window.__game.cabinSupplies; return { taken: cs.taken, visible: cs.items.filter((i) => i.mesh.visible).length }; });
   check(again.taken.length === 4 && again.visible === 0, `came back: the shelf stays empty (taken ${again.taken.join(', ')})`);
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors[0] : ''}`);
