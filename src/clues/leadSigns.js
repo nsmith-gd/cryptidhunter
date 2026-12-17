@@ -75,8 +75,9 @@ export function layLead(trail, lead, heading) {
   }
   if (lead.kind === 'hair') {
     // Snagged on a low bush at the trail's edge, at knee height.
-    const x = at.x - lead.dz * 1.6, z = at.z + lead.dx * 1.6;
-    return trail.spawn('hair', { position: { x, y: groundAt(x, z) + 0.55, z }, origin: at, data: { ...(spec.hair ?? {}), bush: true, toTrail: { x: lead.dz * 1.6, z: -lead.dx * 1.6 }, ...base } });   // the trampled patch lies back on the tread
+    // #479 lead.edge: at the tread's edge, its trampled patch centred on it (half of it over the tread)
+    const e = lead.edge ?? 1.6, x = at.x - lead.dz * e, z = at.z + lead.dx * e, back = lead.edge != null ? 0 : 1.6;
+    return trail.spawn('hair', { position: { x, y: groundAt(x, z) + 0.55, z }, origin: at, data: { ...(spec.hair ?? {}), bush: true, toTrail: { x: lead.dz * back, z: -lead.dx * back }, ...base } });   // the trampled patch lies back on the tread
   }
   return trail.spawn('scat', { position: { ...at, y: 0 }, rotationY: heading, origin: at, data: { ...(spec.scat ?? { size: 1.15 }), ...base } });
 }
@@ -244,6 +245,36 @@ export const AREA = {
   startOff: 30,         // m off the trail on the far side where its walk began
   end: 4,               // m: signs stay this far inside a trail's ends
 };
+// #479 Leads a trail walker can't miss (the map's leadSigns.early): all three on the main trail, the first 25-45 m from
+// the car, the other two inside the stretch every trip walks (before the first fork), each on the tread itself (within
+// `tread` m of the centre line). The fresh crossing is still the one toward its area, as far up as that stretch allows.
+export const EARLY = {
+  first: [25, 45],      // m from the car: lead 1
+  walk: 400,            // m: the stretch everyone walks (Oro: the shore branch leaves at ~414 m)
+  gap: 30,              // m at least between two leads
+  tread: 0.5,           // m: a sign sits this close to the centre line (the worn tread is 0.75-1.25 m either side)
+  hairEdge: 0.9,        // m: the hair's bush stands at the tread's edge, its trampled patch round it over the tread
+  avoid: [],            // [[s0, s1]] m stretches of trail no lead sits in (the map's: Oro's rock staircases, which hide a sign beyond them)
+};
+
+/** #479 Stretches of the main trail to keep leads out of: from `before` m short of each rock step on it to `past` m beyond
+ *  (a sign just over a staircase is hidden from below it). steps: [{ trail, s }]. Merged, in order. */
+export function stepRuns(steps, before = 2, past = 10) {
+  const runs = [];
+  for (const s of steps.filter((q) => q.trail === 0).map((q) => q.s).sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last && s - before <= last[1]) last[1] = Math.max(last[1], s + past); else runs.push([s - before, s + past]);
+  }
+  return runs;
+}
+
+/** #479 s, or the nearest arc in [lo, hi] outside every avoided stretch (s itself if there is none). */
+export function clearOfRuns(s, lo, hi, runs = []) {
+  const inside = (v) => runs.some(([a, b]) => v > a && v < b);
+  if (!inside(s)) return s;
+  const cands = runs.flatMap(([a, b]) => [a, b]).concat([lo, hi]).filter((v) => v >= lo && v <= hi && !inside(v));
+  return cands.length ? cands.reduce((b, v) => (Math.abs(v - s) < Math.abs(b - s) ? v : b)) : s;
+}
 
 /** #468 Which of n start areas a run seed picks (its own stream: nothing else shifts it). */
 export function areaIndexFor(seed, n) { return Math.floor(mulberry32(hash32(`${seed >>> 0}:gougerArea`))() * n); }
@@ -274,19 +305,33 @@ export function planAreaRoute(trails, areas, rand, sample = (x, z) => ({ x, z })
   const bed = sample(area.x + Math.cos(ang) * rr, area.z + Math.sin(ang) * rr, 6) ?? { x: area.x, z: area.z };
   // the trail stretch nearest its area (from the area's middle, so each area keeps its own stretch of trail)
   let ti = 0, near = null;
-  trails.forEach((t, i) => { const n = nearestOnLine(t, area.x, area.z); if (!near || n.d < near.d) { near = n; ti = i; } });
+  const E = cfg.early ? { ...EARLY, ...(typeof cfg.early === 'object' ? cfg.early : {}) } : null;
+  if (E) near = nearestOnLine(trails[0], area.x, area.z);   // #479 the main trail only
+  else trails.forEach((t, i) => { const n = nearestOnLine(t, area.x, area.z); if (!near || n.d < near.d) { near = n; ti = i; } });
   const T = trails[ti], L = polylineLength(T), clamp = (s) => Math.max(A.end, Math.min(L - A.end, s));
   const base = ti ? nearestOnLine(trails[0], T[0].x, T[0].z).s : 0;   // a branch: metres from the car to where it leaves the trail
-  const sFresh = clamp(near.s + (rand() * 2 - 1) * A.freshShift);
-  const g1 = span(A.signGap), g2 = span(A.signGap), m = rand();
-  // the other two crossings: both on the car side of the fresh one, both beyond it, or one each side (seeded)
-  const arcs3 = (m < 1 / 3 ? [sFresh - g1 - g2, sFresh - g1] : m < 2 / 3 ? [sFresh + g1 + g2, sFresh + g1] : [sFresh - g1, sFresh + g2]).map(clamp).concat([sFresh]);
+  let arcs3;
+  if (E) {   // #479 lead 1 early; the fresh one toward its area inside the walked stretch; one more between them
+    const s1 = clearOfRuns(span(E.first), E.first[0], E.first[1], E.avoid), walk = Math.min(E.walk, L - A.end);
+    const sF = clearOfRuns(Math.max(s1 + 2 * E.gap, Math.min(walk, near.s + (rand() * 2 - 1) * A.freshShift)), s1 + 2 * E.gap, walk, E.avoid);
+    const s2 = clearOfRuns(s1 + E.gap + rand() * Math.max(0, sF - s1 - 2 * E.gap), s1 + E.gap, sF - E.gap, E.avoid);
+    arcs3 = [s1, s2, sF];
+  } else {
+    const sFresh = clamp(near.s + (rand() * 2 - 1) * A.freshShift);
+    const g1 = span(A.signGap), g2 = span(A.signGap), m = rand();
+    // the other two crossings: both on the car side of the fresh one, both beyond it, or one each side (seeded)
+    arcs3 = (m < 1 / 3 ? [sFresh - g1 - g2, sFresh - g1] : m < 2 / 3 ? [sFresh + g1 + g2, sFresh + g1] : [sFresh - g1, sFresh + g2]).map(clamp).concat([sFresh]);
+  }
   const kinds = [...cfg.kinds];
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
-  const at = (s) => { const p = pointAtArc(T, s), q = sample(p.x, p.z, 1.5) ?? p; return { x: q.x, z: q.z, dx: p.dx, dz: p.dz }; };
+  const at = (s) => {
+    const p = pointAtArc(T, s); let q = sample(p.x, p.z, 1.5) ?? p;
+    if (E && Math.hypot(q.x - p.x, q.z - p.z) > E.tread) q = p;   // #479 on the tread, not nudged off into the brush
+    return { x: q.x, z: q.z, dx: p.dx, dz: p.dz, ...(E ? { edge: E.hairEdge } : {}) };
+  };
   // the order it crossed: the crossing nearest its bed is the last (the fresh one); the others before it, furthest first
   const dBed = (s) => { const p = pointAtArc(T, s); return Math.hypot(p.x - bed.x, p.z - bed.z); };
-  const sLast = arcs3.reduce((a, b) => (dBed(b) < dBed(a) ? b : a));
+  const sLast = E ? arcs3[2] : arcs3.reduce((a, b) => (dBed(b) < dBed(a) ? b : a));
   const order = arcs3.filter((x) => x !== sLast).sort((a, b) => Math.abs(b - sLast) - Math.abs(a - sLast)).concat([sLast]);
   const leads = order.map((s, i) => ({ ...at(s), s: base + s, trailS: s, trail: ti, kind: kinds[i % kinds.length], ...(i === order.length - 1 ? { last: true } : {}) }));
   // its bed's side of the trail at the fresh crossing: it ends on that side, so it began on the other

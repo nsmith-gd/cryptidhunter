@@ -91,13 +91,14 @@ export class ClueSystem {
       const o = ClueSystem.opacity(c);
       // #398 A sign the level walked (it has a story age) looks its age: fresh ones crisp and bright, old ones dull and faint.
       const f = c.head != null ? freshLook(storyAge(c)) : null;
-      const fo = f == null ? 1 : FRESH.opacity[0] + (FRESH.opacity[1] - FRESH.opacity[0]) * f;
+      // #479 a lead sign is the trip's way in: it may look old, but never faint
+      const fo = f == null ? 1 : Math.max(c.data?.lead ? 0.9 : 0, FRESH.opacity[0] + (FRESH.opacity[1] - FRESH.opacity[0]) * f);
       const fc = f == null ? 1 : FRESH.colour[0] + (FRESH.colour[1] - FRESH.colour[0]) * f;
       // #420 only touch the materials when the look actually changed (it drifts slowly with age)
       if (c.look && Math.abs(c.look[0] - o * fo) < 0.004 && Math.abs(c.look[1] - fc) < 0.004) continue;
       c.look = [o * fo, fc];
       c.object.traverse((m) => {
-        const mat = m.material; if (!mat) return;
+        const mat = m.material; if (!mat || m.name === 'trampled') return;   // #479 the trampled patch keeps its full look
         mat.opacity = o * fo * (mat.userData.baseOpacity ?? 1);   // #347 base: a print's blend
         if (f != null && mat.color) { mat.userData.baseColour ??= mat.color.clone(); mat.color.copy(mat.userData.baseColour).multiplyScalar(fc); }
       });

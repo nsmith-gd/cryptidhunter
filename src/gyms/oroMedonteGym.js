@@ -45,7 +45,7 @@ import { WEDGE, wedgeContains } from '../clues/signWedge.js';
 import { findLedge } from '../mantle.js';
 import { nearestIndex, storyAge, ageRead, fmtAge } from '../clues/trailHint.js';
 import { WOODS } from '../wildlife/woodsLife.js';   // #410
-import { pointAtArc } from '../clues/leadSigns.js';
+import { pointAtArc, nearestOnLine } from '../clues/leadSigns.js';
 import { tintPrintPair } from '../clues/clueTypes.js';
 import { addYardLight } from '../maps/oroYardLight.js';   // #372
 
@@ -785,7 +785,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
-<h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-onrock">Prints on rock</button>
+<h3>SIGN TRAIL (#343)</h3><button id="og-route">Show true route</button><button id="og-reroll">Reroll lead signs</button><button id="og-lead">Go to next lead</button><button id="og-leadspots">Show lead spots</button><button id="og-onrock">Prints on rock</button>
 <div class="hint">Blue rings: the 3 lead signs on the hiking trail. Yellow line: where it really walked. Orange line: its game paths (posts: boulder steps, blue = scramble).</div>
 <h3>TRACK READING (#344, #356)</h3><button id="og-fit">Wedge vs true route</button>
 <div class="hint">E on a sign: a wide faint wedge fans out roughly the way it really went (narrower when your last fresh signs agree, wider and dimmer on old signs). This shows the real route beside it and how much of its next stretch the wedge holds.</div>
@@ -868,8 +868,9 @@ panel.addEventListener('click', (e) => {
     G.gymGouger.at(s.x, s.z);
   }
   if (b.id === 'og-route') { signs.route = !signs.route; b.classList.toggle('on', signs.route); showRoute(); }
-  if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); teleport('car'); }
+  if (b.id === 'og-reroll' && gouger) { G.levelFlow.rerollLeads({ cryptid: gouger, cryptids, clueTrails: G.clueTrails, clues: G.clues, rand: makeRng(++signs.rerolls * 7919 + Date.now() % 100000) }); signs.found = 0; refreshRings(); showLeadSpots(); teleport('car'); }
   if (b.id === 'og-lead') goToLead();
+  if (b.id === 'og-leadspots') { signs.spots = !signs.spots; b.classList.toggle('on', signs.spots); showLeadSpots(); }   // #479
   if (b.id === 'og-onrock' && C343) { C343.footprint.onRock = !C343.footprint.onRock; b.classList.toggle('on', C343.footprint.onRock); }   // #347 new prints only
   if (b.id === 'og-fit') { signs.fit = !signs.fit; if (G.trackReader) { G.trackReader.overlay = signs.fit; for (const r of G.trackReader.readings) r.mesh.traverse((m) => { if (m.material) { m.material.depthTest = !signs.fit; m.renderOrder = signs.fit ? 12 : 0; } }); } b.classList.toggle('on', signs.fit); signs.route = signs.fit || signs.route; panel.querySelector('#og-route').classList.toggle('on', signs.route); showRoute(); }
   b.blur();
@@ -908,7 +909,32 @@ function goToLead() {   // stand on the trail 4 m short of the next lead, lookin
   player.position.set(x, H(x, z), z); player.velocity.set(0, 0, 0); player.yaw = face(x, z, c.x, c.z);
   player.pitch = -Math.atan2(H(x, z) + 1.6 - (c.y ?? H(c.x, c.z)), Math.hypot(c.x - x, c.z - z));   // looking at the sign itself
 }
-G.gym343 = { signs, showRoute, goToLead, SIGN_SLIDERS };
+// #479 'Show lead spots': a tall bright post over each lead sign (seen through everything) and its number; the readout
+// gives each one's metres along the trail from the car, and how far its sign sits off the centre line.
+let leadSpots = null, leadSpotsFor = null;
+function leadSpotsText() {
+  const leads = [...(G.levelFlow.leadPlan?.leads ?? [])].sort((a, b) => a.s - b.s);
+  return leads.map((l, i) => { const c = l.clue ?? l, off = nearestOnLine(map.trails[0], c.x, c.z).d;
+    return `${i + 1}: ${Math.round(l.s)} m (${l.kind}${l.last ? ', fresh' : ''}, ${off.toFixed(1)} m off centre)`; }).join(' · ') || 'none';
+}
+function showLeadSpots() {
+  const plan = G.levelFlow.leadPlan;
+  if (leadSpots && leadSpotsFor !== plan) { leadSpots.removeFromParent(); leadSpots = null; }
+  if (!leadSpots && plan) {
+    leadSpots = new THREE.Group(); leadSpots.name = 'gym-lead-spots'; leadSpotsFor = plan;
+    const mat = new THREE.MeshBasicMaterial({ color: 0x40e0ff, depthTest: false, transparent: true, opacity: 0.85 });
+    const ring = new THREE.MeshBasicMaterial({ color: 0xffe040, depthTest: false, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    for (const l of plan.leads) {
+      const c = l.clue ?? l, y = H(c.x, c.z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6, 6), mat); post.position.set(c.x, y + 3, c.z); post.renderOrder = 12;
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.8, 24).rotateX(-Math.PI / 2), ring); r.position.set(c.x, y + 0.08, c.z); r.renderOrder = 12;
+      leadSpots.add(post, r);
+    }
+    G.scene.add(leadSpots);
+  }
+  if (leadSpots) leadSpots.visible = !!signs.spots;
+}
+G.gym343 = { signs, showRoute, goToLead, SIGN_SLIDERS, showLeadSpots };
 /** #344 (gym only) How well the newest reading's cone holds the real route over its length: share of the route inside. */
 export function coneFit(reading, path, cfg = READING) {
   if (reading?.wedge && path?.length) {   // #356 the share of the route's next WEDGE.length metres inside the wedge
@@ -1059,6 +1085,7 @@ function readouts() {
       return `${t.lastGap.toFixed(0)} m between the last two · avg ${avg.toFixed(0)} m (last ${g.length}) · rate ${(C343?.signRate ?? 1).toFixed(2)}×`; })()],   // #378
     ['Underfoot', `${map.groundKind?.(p.x, p.z) ?? '-'} · prints ${C343?.footprint.onRock ? 'everywhere' : 'soil only'}${gTrail() ? ` · ${gTrail().skippedOnRock} missed on rock` : ''}`],   // #347
     ['Lead signs', (G.levelFlow.leadPlan?.leads ?? []).map((l) => `${l.kind} ${Math.round(l.s)} m`).join(' · ') || 'none'],
+    ['Lead spots (along the trail from the car)', leadSpotsText()],   // #479
     ...signAges(),   // #398 behind the F4 debug overlay
     ['Track reading', (() => { const tr = G.trackReader, r = tr?.readings.at(-1); if (!r) return tr?.last ? 'one sign: find another' : 'none'; const f = signs.fit ? coneFit(r, gTrail()?.path) : null;
       return `${r.wedge ? `wedge ${Math.round(r.wedge.angle * 180 / Math.PI)}°${r.wedge.agree ? ` (${r.wedge.agree} agree)` : ''}` : r.contour ? 'contour' : 'straight'} · ${tr.readings.length} kept · lost in ${Math.max(0, (tr.aheadOf ? WEDGE.lostAfter : READING.lostAfter) - tr.since).toFixed(0)} s${f ? (f.onRoute ? ` · fit ${Math.round(f.inside * 100)}% of ${f.metres} m (${f.toward})` : ' · not on its route') : ''}`; })()],

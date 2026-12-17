@@ -113,14 +113,16 @@ function flecks(rx, rz, x, z, y, color, n, size, seed = 0) {
   return out;
 }
 /** Director (#459 follow-up): a lead sign stands out on the ground: the patch where it crossed the trail, trampled and
- *  kicked up (raw dark soil scraped through the tread, pale litter and torn grass flung out along its line), about 1.6 by
- *  1 m, so you spot the sign from 10-15 m up the trail and then look closer. Local -z along its walk; y: its ground. */
+ *  kicked up (raw dark soil scraped through the tread, pale litter and torn grass flung out along its line), about 1.5 m
+ *  across (#479), so you spot the sign from 10-15 m up the trail and then look closer. Local -z along its walk; y: its ground. */
 export function trampledPatch(rand = stream('clueArt'), y = 0) {
   const soil = LITTER[0].clone().lerp(new THREE.Color(0x120c08), 0.35), raw = LITTER[1], pale = new THREE.Color(0xc2b48a), torn = GRASS[4];
-  const parts = [oval(0.55, 0.85, 0, 0, y + 0.012, raw), oval(0.36, 0.6, 0.04, -0.05, y + 0.018, soil)];
-  for (let i = 0; i < 12; i++) {   // flung litter and torn grass, thrown along its line, more at the ends
-    const t = (rand() - 0.5) * 2, side = (rand() - 0.5) * 0.9;
-    parts.push(oval(0.05 + rand() * 0.05, 0.03 + rand() * 0.03, side, t * 0.95, y + 0.022, i % 3 ? pale : torn));
+  // #479 about 1.5 m across (was 1.1 by 1.7), so a walker spots it from 8 m in dusk light: the scraped soil, the darker
+  // churned middle, and a ring of pale litter and torn grass flung out round it
+  const parts = [oval(0.74, 0.8, 0, 0, y + 0.012, raw), oval(0.48, 0.55, 0.04, -0.05, y + 0.018, soil)];
+  for (let i = 0; i < 30; i++) {   // flung litter and torn grass, thrown along its line, more at the ends: big pale flecks that read in shade
+    const t = (rand() - 0.5) * 2, side = (rand() - 0.5) * 1.3;
+    parts.push(oval(0.08 + rand() * 0.08, 0.05 + rand() * 0.05, side, t * 0.82, y + 0.022, i % 4 ? pale : torn));
   }
   const mesh = new THREE.Mesh(mergeGeometries(parts), mat(0xffffff, { vertexColors: true }));
   mesh.rotation.y = (rand() - 0.5) * 0.25;
