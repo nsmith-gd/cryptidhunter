@@ -21,6 +21,7 @@ export const IGOPOGO = {
   cancelLead: 15,            // s before a rise that shore noise can still call it off
   wary: [80, 140],           // extra s of rest after it was disturbed
   rise: 3,                   // s to come up or go down
+  tell: 5,                   // #492 s before every rise: a pale V-wake closing on the spot and a low swell, with a low surge sound
   hearOverWater: 3,          // noise carries this many times further across water than through woods
   hearFloor: 15,             // metres: anything this close to the zone is heard
 };
@@ -118,6 +119,18 @@ export class Igopogo {
     this.mesh = g;
     this.head = head;
     scene.add(g);
+    // #492 The tell: a broad V-wake of churned water running in to where it will rise, over a low swell lifting the water there.
+    const dark = new THREE.MeshBasicMaterial({ color: 0x8090d0, transparent: true, opacity: 0,   // churned water catching the sky (reads by day and moonlight)
+      depthWrite: false, side: THREE.DoubleSide });
+    const tell = new THREE.Group(); tell.name = 'igopogo-tell';
+    for (const sgn of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 7), dark); arm.rotation.x = -Math.PI / 2;
+      const pivot = new THREE.Group(); pivot.rotation.y = sgn * 0.42; arm.position.z = -3.5; pivot.add(arm); tell.add(pivot);
+    }
+    const swell = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x56649a, flatShading: true }));
+    swell.scale.set(2.2, 0.35, 3.2); swell.name = 'igopogo-swell';
+    this.tellMesh = tell; this.swell = swell; this.tellMat = dark; this.tellLevel = 0; this.tells = 0;
+    tell.visible = swell.visible = false; scene.add(tell); scene.add(swell);
     this.update(0, 0);
   }
 
@@ -147,6 +160,28 @@ export class Igopogo {
     this.mesh.position.set(p.x, this.waterY - 2.6 + this.riseLevel * 2.6, p.z);
     this.mesh.rotation.y = (this.heading ?? Math.atan2(zone.x - p.x, zone.z - p.z) + Math.PI) + (ctx ? 0 : t * 0.02);
     this.mesh.visible = this.riseLevel > 0.02;
+    this.updateTell(t, dt, ctx);
+  }
+
+  /** #492 Seconds until it rises (while it's down), else null. */
+  leadTime(t) { return this.schedule.state === 'down' ? this.schedule.next.start - t : null; }
+
+  /** #492 The tell: from IGOPOGO.tell s before a rise, the V-wake closes on the rise spot and the swell lifts there. */
+  updateTell(t, dt, ctx) {
+    const lead = this.leadTime(t), on = lead != null && lead > 0 && lead <= IGOPOGO.tell;
+    if (on && this.tellFor !== this.schedule.next.start) {
+      this.tellFor = this.schedule.next.start; this.tells++;
+      (this.log ??= []).push({ t: +t.toFixed(1), type: 'tell' });
+      ctx?.onEvent?.('tell', { x: this.pos.x, z: this.pos.z, lead });
+    }
+    this.tellLevel += Math.sign((on ? 1 : 0) - this.tellLevel) * Math.min(Math.abs((on ? 1 : 0) - this.tellLevel), dt / 0.8);
+    const k = this.tellLevel, p = this.pos, h = this.heading ?? 0;
+    this.tellMesh.visible = this.swell.visible = k > 0.01 && this.riseLevel < 0.5;
+    if (!this.tellMesh.visible) return;
+    const back = on ? Math.max(0, lead) * 0.9 : 0;   // the wake runs in and arrives as it rises
+    this.tellMesh.position.set(p.x - Math.sin(h) * back, this.waterY + 0.04, p.z - Math.cos(h) * back);
+    this.tellMesh.rotation.y = h; this.tellMat.opacity = 0.55 * k;
+    this.swell.position.set(p.x, this.waterY - 0.35 + 0.3 * k + Math.sin(t * 2.2) * 0.04 * k, p.z); this.swell.rotation.y = h;
   }
 
   /** Shadowing, surfacing where it is, and withdrawal (#133). */

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, TRAILS, ROAD, PARKING, EXIT, planPlacePosts, planCampPads, planTrailMarkers, PLACE_NAMES,
+  SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, FISH_SPOTS, TRAILS, ROAD, PARKING, EXIT, planPlacePosts, planCampPads, planTrailMarkers, PLACE_NAMES,
   planTrees, planRocks, distToPolyline, visibilityReport,
 } from './simcoeLayout.js';
 import { ForestKit } from '../art/forestKit.js';
@@ -378,8 +378,8 @@ export function buildSimcoeMap(scene) {
     for (const im of [stakes, ...Object.values(bands)]) { im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); }
     Object.entries(bands).forEach(([k, im]) => { im.name = `simcoe-trail-bands-${k}`; });
   }
-  // Faint rings on the water where it surfaces (greybox aid, hidden with ?nozones).
-  if (!new URLSearchParams(globalThis.location?.search ?? '').has('nozones')) {
+  // Faint rings on the water where it surfaces (greybox debug aid, ?zones only: #492 players took them for fish rising).
+  if (new URLSearchParams(globalThis.location?.search ?? '').has('zones')) {
     for (const s of SURFACING) {
       const r = new THREE.Mesh(new THREE.RingGeometry(s.r - 0.15, s.r, 40), new THREE.MeshBasicMaterial({ color: 0x5a7a8a, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
       r.rotation.x = -Math.PI / 2; r.position.set(s.x, SIMCOE.waterY + 0.04, s.z); r.name = `surfacing-${s.id}`;
@@ -427,6 +427,9 @@ export function buildSimcoeMap(scene) {
     exit: { x: EXIT.x + 2, z: EXIT.z + 6, name: EXIT.name },
     landmarks,
     camps: CAMPS, observation: OBSERVATION, surfacing: SURFACING,
+    fishSpots: FISH_SPOTS,   // #492 where fish rise (and fishing bites)
+    // #492 the objective, with what to do under it
+    objective: ['OBJECTIVE: Photograph the Igopogo', 'It surfaces out past the Point for a short while at a time. Keep the shore quiet, wait and watch. (Hold E at the water to fish.)'],
     campRings, cairns,   // #494 the Level 2 camp rules (fire, log and bench seats) and the cairns E knocks over
     forestKit: kit.stats,
     // For the paper field map (nav/fieldMap.js): trail lines and named places ('trailhead' is home).
