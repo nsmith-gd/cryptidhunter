@@ -28,7 +28,7 @@ import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
-import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin } from './oroLandmarks.js';   // #409
+import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin, CABIN } from './oroLandmarks.js';   // #409
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater, setLakeSky } from './oroWater.js';   // #365
 
 // Level 2: Oro-Medonte woodland (GDD 6.2 L02, 12 "trailhead, hill loops and recognizable ridges",
@@ -1874,9 +1874,12 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // the ranger cabin on the lake's far shore.
   // #431 you can climb it: a ladder up its east face to a deck you can walk round, with the view over the whole loop
   const tower = buildTowerAt(ORO_TOWER);
-  const cabin = buildRangerCabin({ face: CABIN_AT.face });
-  cabin.group.position.set(CABIN_AT.x, heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, CABIN_AT.z); scene.add(cabin.group);
-  solid(CABIN_AT.x - 4.4, CABIN_AT.z - 4.4, CABIN_AT.x + 4.4, CABIN_AT.z + 4.4, cabin.group.position.y + 5.5);
+  // #475 the cabin is built against the real ground and lake level (its piers, steps and dock posts reach down to them)
+  const cabY = heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, cf = CABIN_AT.face, cc = Math.cos(cf), cs = Math.sin(cf);
+  const cabin = buildRangerCabin({ face: cf, waterY: WX.lakeLevel - cabY, groundAt: (x, z) => heightAt(CABIN_AT.x + x * cc + z * cs, CABIN_AT.z - x * cs + z * cc) - cabY });
+  cabin.group.position.set(CABIN_AT.x, cabY, CABIN_AT.z); scene.add(cabin.group);
+  { const hx = Math.abs(cc) * CABIN.w / 2 + Math.abs(cs) * CABIN.d / 2, hz = Math.abs(cs) * CABIN.w / 2 + Math.abs(cc) * CABIN.d / 2;   // #475 the walls (the porch stays open)
+    solid(CABIN_AT.x - hx, CABIN_AT.z - hz, CABIN_AT.x + hx, CABIN_AT.z + hz, cabY + 6.5); }
 
   return {
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
