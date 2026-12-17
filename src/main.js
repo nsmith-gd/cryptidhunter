@@ -71,6 +71,7 @@ import { AIDebug } from './cryptids/aiDebug.js';
 import { Rocks } from './cryptids/rocks.js';
 import { WoodKnocks } from './cryptids/woodKnock.js';
 import { DisplayAudio } from './cryptids/displayAudio.js';   // #345 the personal-space huff and stamp
+import { HuntStatusLine } from './ui/huntStatusLine.js';   // #480
 import { NoisePip } from './hunt/noisePip.js';               // #345 QUIET / HEARD / STARTLED
 import { ClueSystem } from './clues/clueSystem.js';
 import { ClueTrails } from './clues/clueTrail.js';
@@ -600,6 +601,7 @@ if (escalation) { mothman.level = escalation; chupacabra.level = escalation; }
 // What cryptids do that the player should feel: captions, sound and fear.
 const cryptidEvents = [];   // recent events, for the debug hook / checks
 const displayAudio = new DisplayAudio();
+const huntStatus = new HuntStatusLine();   // #480 "It's circling — move"
 let gougerHit = null;   // #434 (made once the hands exist, below)
 function cryptidEvent(type, e) {
   cryptidEvents.push({ type, name: e.name, distance: e.distance, why: e.why, bluff: e.bluff, t: performance.now() });
@@ -656,7 +658,8 @@ function cryptidEvent(type, e) {
   if (type === 'huff') {
     const dx = e.cryptid.agent.x - player.position.x, dz = e.cryptid.agent.z - player.position.z, d = Math.hypot(dx, dz) || 1;
     const pan = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d;
-    if (e.stamp) { displayAudio.stamp({ pan, distance: d }); captions.say('a hoof stamps, a hard huff', { x: e.x, z: e.z }, 1.2); }
+    if (e.windup) displayAudio.stamp({ pan, distance: Math.min(d, 3) });   // #480 the wind-up's stamps: loud, from its direction (its own caption says so)
+    else if (e.stamp) { displayAudio.stamp({ pan, distance: d }); captions.say('a hoof stamps, a hard huff', { x: e.x, z: e.z }, 1.2); }
     else {
       displayAudio.play({ pan, distance: d }); fear.scare(8, 'warning display');
       photo?.toast(e.cryptid.ladder ? `${e.name} swings side-on, ${Math.round(d)} m away, and rears up on its long downhill legs: huffing, stamping. A warning.`
@@ -680,7 +683,11 @@ function cryptidEvent(type, e) {
   const huntPan = () => { const dx = e.x - player.position.x, dz = e.z - player.position.z, d = Math.hypot(dx, dz) || 1; return { pan: (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d, distance: d }; };
   if (type === 'gouger-hostile') { fear.scare(15, 'threat display'); photo?.toast('It stops side-on, drops its head and paws the ground. You\'re in its territory now.'); setTimeout(() => captions.say('the woods have gone quiet', null, 3), 2500); }
   if (type === 'gouger-grunt') { displayAudio.stamp(huntPan()); captions.say(e.distance < 25 ? 'a low grunt, close' : 'a low grunt somewhere behind you', { x: e.x, z: e.z }, 1.6); }
-  if (type === 'gouger-setup') { displayAudio.play(huntPan()); captions.say('a hoof scrapes the ground, a hard snort', { x: e.x, z: e.z }, 1.2); }
+  if (type === 'gouger-setup') {   // #480 the wind-up: a loud snort from its direction, and the direction cue pulsing red on it
+    const hp = huntPan(); displayAudio.play({ pan: hp.pan, distance: Math.min(hp.distance, 3) });
+    captions.say('a loud snort, a hoof stamps: it\'s lining up a charge', { x: e.x, z: e.z }, e.windup ?? 1.6, { danger: true, track: () => ({ x: e.cryptid.agent.x, z: e.cryptid.agent.z }) });
+  }
+  if (type === 'gouger-circling') huntStatus.show('It\'s circling — move', e.grace);   // #480 its post-hit grace
   if (type === 'gouger-startled') { captions.say('a startled snort, hooves scrambling back', { x: e.x, z: e.z }, 2); photo?.toast(`The flash goes off in its face: ${e.name} rears up and breaks off the charge.`); }
   if (type === 'gouger-bait') photo?.toast('It\'s gone for the bait.');
   if (type === 'gouger-feeding') captions.say('crunching and snuffling at the bait', { x: e.x, z: e.z }, 2);
@@ -1563,6 +1570,7 @@ function simulateOnce(dt, extra = false) {
   campSite?.update(dt);    // #446 before the rest: a log seat keeps you sitting
   exhaustion.update(dt);   // #396
   gougerHit?.update(dt);   // #434
+  huntStatus.update(dt);   // #480
   if (hunt.stage === 'search' || hunt.stage === 'extract') { jerseyDevil?.update(dt); telemetryStep(); }
   terrainInjury?.update(dt);
   attackGlow = Math.max(0, attackGlow - dt);   // #456 the heart's pounding after a hit wears off (sim time: not while paused)
@@ -1800,7 +1808,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { huntStatus, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

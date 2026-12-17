@@ -5,6 +5,7 @@
 // over (top right, under the clock). Check: watch the display, then a charge; step behind the trunk as it sets up and it runs into it, dazed.
 // #467 After that first charge it closes the gap: sliders for its trigger range, the distance it shadows you at, the length
 // of the tell (snort, stamp, head down) and the cooldown between charges.
+// #480 Readouts for the wind-up (its length, the one running now and the last) and the post-hit grace, with sliders.
 // #481 Fighting back: raise the camera (1) and take a photo within 8 m while it winds up or charges and it breaks off;
 // scroll to bait and click to drop one between you and it, and it goes to feed. The panel counts both.
 const G = window.__game, { player, cryptids, map } = G;
@@ -58,12 +59,12 @@ if (H) {
   const SL = [['Charge interval (s, ±25)', mid, 'v', 10, 120, 1], ['Charge speed (m/s)', C.charge, 'speed', 3, 16, 0.5],
     ['Hide to lose it (s)', C, 'hideTime', 0.5, 10, 0.5], ['Lost you for (s)', C, 'lostTime', 3, 60, 1],
     ['Trigger range (m)', C.close, 'trigger', 4, 25, 0.5], ['Shadow distance (m)', C.close, 'keep', 4, 30, 0.5],
-    ['Tell length (s)', C, 'setup', 0.3, 3, 0.1], ['Charge cooldown (s)', C.close, 'cooldown', 1, 30, 0.5],
+    ['Wind-up length (s, #480: 1.5+)', C, 'setup', 0.3, 3, 0.1], ['Post-hit grace (s, #480: 8+)', C, 'grace', 0, 20, 0.5], ['Charge cooldown (s)', C.close, 'cooldown', 1, 30, 0.5],
     ['Fire safe radius (m, #466)', C, 'fireRadius', 4, 30, 1]];
   const el = Object.assign(document.createElement('div'), { id: 'hunt-gym' });
   Object.assign(el.style, { position: 'fixed', top: '64px', right: '10px', zIndex: 14, background: 'rgba(10,8,6,0.82)',
     color: '#e8dcc8', font: '12px monospace', padding: '6px 10px', border: '1px solid #6a4a2a', borderRadius: '4px', width: '420px' });
-  el.innerHTML = `<b style="color:#f0a040">GOUGER HUNT GYM (#460 #467)</b> <span style="color:#998">Esc for the mouse</span><div id="hg-ro" style="white-space:pre;margin:4px 0"></div>
+  el.innerHTML = `<b style="color:#f0a040">GOUGER HUNT GYM (#460 #467 #480)</b> <span style="color:#998">Esc for the mouse</span><div id="hg-ro" style="white-space:pre;margin:4px 0"></div>
 ${SL.map(([n, o, k, a, b, s], i) => `<label style="display:flex;gap:6px;align-items:center"><span style="flex:1">${n}</span><input type="range" data-i="${i}" min="${a}" max="${b}" step="${s}" value="${o[k]}" style="width:120px"><span id="hg-v${i}" style="width:34px">${o[k]}</span></label>`).join('')}
 <button id="hg-charge">Charge now</button> <button id="hg-close">Close in now</button> <button id="hg-reset">Start over (display, 15 m)</button>`;
   document.body.append(el);
@@ -80,6 +81,7 @@ ${SL.map(([n, o, k, a, b, s], i) => `<label style="display:flex;gap:6px;align-it
     ro.textContent = `phase  ${H.phase ?? 'not hostile'}  (${gouger.state})  ${H.close ? 'CLOSING IN' : 'hanging back'}\ndistance  ${d.toFixed(1)} m    next charge  ${H.toCharge != null ? `${H.toCharge.toFixed(1)} s` : '-'}`
       + `\ncharges ${H.charges}  dazed ${H.dazes}  hits ${H.hits}   hidden ${H.hidden.toFixed(1)} / ${C.hideTime} s  not fooled ${H.notFooled}`
       + `\nflash startles ${H.startles ?? 0} (recharge ${(G.flashStartle?.recharge ?? 0).toFixed(1)} s)  baits taken ${H.baitsTaken ?? 0}  bait carried ${G.bait?.carried ?? 0}`
+      + `\nwind-up  ${C.setup.toFixed(1)} s${H.phase === 'setup' ? ` (now ${H.windup.toFixed(1)} s in)` : ''}  last ${H.lastWindup != null ? `${H.lastWindup.toFixed(2)} s` : '-'}    post-hit grace  ${C.grace} s  ${H.grace > 0 ? `CIRCLING ${H.grace.toFixed(1)} s left` : 'over'}`   // #480
       + `\nlast  ${H.log.at(-1) ? `${H.log.at(-1).to}: ${H.log.at(-1).why}` : '-'}`;
   }, 150);
   // Into it as soon as you click into the game (the map and the Gouger are placed by then)

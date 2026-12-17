@@ -582,7 +582,7 @@ function createAnimator(body, bones, stance = null) {
     const charge = charging ? move : 0;
     // #372 the hunch (sidehill2): withers forward and down, the neck carried low off them, the head brought back up so
     // the snout looks ahead out from under the brow; alert lifts it only part way
-    rot('spine', breath + gallopRock * 0.5 - 0.06 * hill * move - HUNCH.spine);
+    rot('spine', breath + gallopRock * 0.5 - 0.06 * hill * move - HUNCH.spine - 0.14 * low);   // #480 the wind-up: forequarters dropped
     rot('chest', -breath * 0.5 - gallopRock * 0.4 + 0.08 * hill * move + HUNCH.chest);   // hunched into the slope
     rot('neck', HUNCH.neck + graze * 0.8 - alert * 0.2 + (run ? 0.15 : 0) * move - toss + Math.sin(t * 0.8) * 0.03 * (1 - move)
       + 0.05 * shortStep + 0.1 * hill * move + 0.3 * charge + 0.45 * low, look * 0.5 * (1 - move) + (dazed ? Math.sin(t * 5) * 0.3 * low : 0));
@@ -593,7 +593,7 @@ function createAnimator(body, bones, stance = null) {
     rot('tail1', 0.15 + (run ? -0.6 : 0) * move + alert * -0.2, swish * 0.4);
     rot('tail2', 0.1, swish * 0.7);
     rot('tail3', 0.05, swish);
-    body.position.y = restY + (run ? Math.abs(Math.sin(phase)) * 0.07 : Math.abs(Math.sin(phase * 2)) * 0.012) * move - 0.022 * shortStep;
+    body.position.y = restY + (run ? Math.abs(Math.sin(phase)) * 0.07 : Math.abs(Math.sin(phase * 2)) * 0.012) * move - 0.022 * shortStep - 0.06 * low;   // #480 crouched low in the wind-up
     stance?.setLean(G.lean + Math.sign(stance.roll) * 0.035 * shortStep, crouchD);   // a small roll onto the short side with the dip
   };
   return s;
