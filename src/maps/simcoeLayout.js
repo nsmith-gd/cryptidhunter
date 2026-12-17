@@ -37,7 +37,12 @@ export function shoreZ(x) {
 /** Ground height (m): lake bed below the water north of the shore, rising land to the south. */
 export function heightAt(x, z) {
   const d = z - shoreZ(x);                                         // + inland, - out in the lake
-  if (d < 0) return Math.max(-3.5, d * 0.22);                      // shelving bed
+  const k = headland(x, z);   // #493
+  const rock = () => {   // granite in ledges: 1.4 m steps with short steep risers
+    const r = k * (9 + 1.4 * Math.sin(z / 6.1 + x / 9) + 0.5 * Math.sin(z / 2.3 + x / 3.1)) / 1.4, f = r - Math.floor(r);
+    return (Math.floor(r) + smooth(0.55, 1, f)) * 1.4;
+  };
+  if (d < 0) return k > 0 ? Math.max(-3.5, d * 0.22, rock()) : Math.max(-3.5, d * 0.22);   // shelving bed
   let h = Math.min(4, d * 0.06) * smooth(0, 10, d);                // beach, then a gentle rise
   // The Point: a granite bluff on the headland, flat on top.
   h += 5.5 * Math.exp(-(((x - 6) / 6.5) ** 2)) * smooth(0.5, 5, d) * (1 - smooth(16, 26, d));
@@ -45,8 +50,31 @@ export function heightAt(x, z) {
   h += 3 * Math.exp(-(((x - 52) / 9) ** 2)) * Math.exp(-(((z - (shoreZ(52) + 9)) / 2.5) ** 2));
   // West dune.
   h += 2.2 * Math.exp(-(((x + 52) / 7) ** 2)) * Math.exp(-(((d - 6) / 3) ** 2));
-  return h;
+  // #493 The shore's ends: a granite headland at each end of the beach, a cliff from the woods out into the lake.
+  return k > 0 ? Math.max(h, rock()) : h;
 }
+
+/** #493 0..1: how much of a headland stands at (x, z). Both ends of the beach (|x| past 76 m) rise as granite cliffs
+ *  from about 50 m inland out to 24 m into the lake, so the beach ends against rock and no edge of the world shows. */
+export function headland(x, z) {
+  const ax = Math.abs(x) + 2 * Math.sin(z / 4.7) + 1.1 * Math.sin(z / 1.9 + x), d = z - shoreZ(x) + 3 * Math.sin(x / 6.3) + 1.4 * Math.sin(x / 2.2);
+  return smooth(HEADLAND.from, HEADLAND.from + 3, ax) * smooth(-HEADLAND.out - 2.5, -HEADLAND.out, d) * (1 - smooth(HEADLAND.inland, HEADLAND.inland + 18, d));
+}
+export const HEADLAND = { from: 76, out: 24, inland: 34 };
+
+/** #493 Beyond the play area the land carries on to the horizon: the same shore and headlands, and behind the camps
+ *  the woods climb a ridge (to ~34 m about 100 m past the south edge). */
+export function farHeightAt(x, z) {
+  const H = SIMCOE.half;
+  const ridge = 34 * smooth(H, H + 100, z) + (z > H ? 3 * Math.sin(x / 23) * Math.sin(z / 17) * smooth(H, H + 30, z) : 0);
+  return heightAt(x, z) + ridge;
+}
+
+/** #493 The swing gate across the gravel road, past the pull-off where the car stays (the road goes on out of the woods). */
+export const ROAD_GATE = { x: 67.4, z: 79.3, width: 5.2 };
+export const ROAD_ON = [{ x: 74, z: 92 }, { x: 78, z: 112 }, { x: 86, z: 150 }, { x: 84, z: 200 }, { x: 92, z: 260 }];
+/** #493 The bench on the Point: on the flat granite top behind the lookout. */
+export const POINT_BENCH = { dx: 0, dz: 3.2, rot: 0.15 };
 
 export const isDry = (x, z) => SIMCOE.waterY - heightAt(x, z) <= SIMCOE.wetDepth;   // #490 the same rule as the map's surfaceAt
 

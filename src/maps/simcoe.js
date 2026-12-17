@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {
   SIMCOE, shoreZ, heightAt, CAMPS, OBSERVATION, SURFACING, FISH_SPOTS, TRAILS, ROAD, PARKING, EXIT, planPlacePosts, planCampPads, planTrailMarkers, PLACE_NAMES,
-  planTrees, planRocks, distToPolyline, visibilityReport,
+  planTrees, planRocks, distToPolyline, visibilityReport, headland, POINT_BENCH,
 } from './simcoeLayout.js';
+import { addEdgeKit, buildEdges, rockCell } from './simcoeEdges.js';
 import { ForestKit } from '../art/forestKit.js';
 import { TerrainPainter } from './terrainPainter.js';
 import { leafLitterTexture, grassTexture, dirtTexture } from '../art/forestTex.js';
@@ -37,6 +38,7 @@ export function buildSimcoeMap(scene) {
   const trees = planTrees(), rocks = planRocks();
   const trails = [...Object.values(TRAILS)];
 
+  const smooth01 = (t) => Math.max(0, Math.min(1, t));
   // ---- terrain: displaced grid, painted per texel ---------------------------------------------
   const paint = new TerrainPainter({ half: H, res: 512, seed: 157 });
   // Channels: grass, moss (= granite here), bank (= beach sand), dirt (= trails, road, camp pads).
@@ -48,9 +50,10 @@ export function buildSimcoeMap(scene) {
     const grass = d + wob < 24 ? 1 - Math.min(1, Math.max(0, (d + wob - 18) / 5)) : 0;   // a grassy strip behind the beach
     const pointRock = Math.exp(-(((x - 6) / 6.5) ** 2)) * (d > 1 && d < 24 ? 1 : 0);
     const slope = Math.abs(heightAt(x + 0.5, z) - heightAt(x - 0.5, z)) + Math.abs(heightAt(x, z + 0.5) - heightAt(x, z - 0.5));
-    const granite = Math.max(pointRock > 0.35 && h > 2.2 ? 1 : 0, slope > 0.55 && h > 1 ? 1 : 0);
-    paint.put(i, j, 'grass', grass * (0.75 + 0.25 * paint.noise(x + 9, z, 0.6)));
-    paint.put(i, j, 'bank', sand);
+    const hk = headland(x, z);   // #493 the headlands at the beach's ends are granite where they meet the beach and the lake
+    const granite = Math.max(pointRock > 0.35 && h > 2.2 ? 1 : 0, slope > 0.55 && h > 1 ? 1 : 0, hk > 0.3 && (d < 6 || slope > 0.4) ? 1 : 0);
+    paint.put(i, j, 'grass', grass * (0.75 + 0.25 * paint.noise(x + 9, z, 0.6)) * (1 - hk));
+    paint.put(i, j, 'bank', sand * (1 - smooth01(hk * 3)));
     if (granite) paint.put(i, j, 'moss', pointRock > 0.35 ? 1 : Math.min(1, 0.75 + 0.5 * paint.noise(x, z + 4, 0.8)));
   }
   for (const t of [...trails, ROAD]) paint.paintPath(t, 'dirt', { width: t === ROAD ? 4.2 : 1.6, edge: 0.4, wobble: 0.35 });
@@ -62,6 +65,15 @@ export function buildSimcoeMap(scene) {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
+  {   // #493 the headland rock cells are drawn by the edges' triplanar land mesh instead
+    const ix = geo.index.array, keep = [];
+    for (let t = 0; t < ix.length; t += 3) {
+      const a = ix[t], b = ix[t + 1], c = ix[t + 2];
+      const x0 = Math.floor(Math.min(pos.getX(a), pos.getX(b), pos.getX(c)) + 1e-6), z0 = Math.floor(Math.min(pos.getZ(a), pos.getZ(b), pos.getZ(c)) + 1e-6);
+      if (!rockCell(x0, z0)) keep.push(a, b, c);
+    }
+    geo.setIndex(keep);
+  }
   geo.computeVertexNormals();
   const groundMat = paint.material({
     base: { map: leafLitterTexture(), tile: 2 }, grass: { map: grassTexture(), tile: 2 }, moss: { map: graniteTexture(), tile: 2 },
@@ -83,9 +95,10 @@ export function buildSimcoeMap(scene) {
 
   // ---- lake -------------------------------------------------------------------------------------
   // Named 'water-deep' so the pixel-water pass (reflections, ripples, moon sheen) picks it up.
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2 * H + 260, 2 * H + 200),
+  // #493 out to the haze on every side (the lake's edge used to show past the beach's ends)
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1000, 800),
     new THREE.MeshStandardMaterial({ color: 0x14283a, roughness: 0.3, metalness: 0, transparent: true, opacity: 0.9 }));
-  water.rotation.x = -Math.PI / 2; water.position.set(0, SIMCOE.waterY, -90); water.name = 'water-deep';
+  water.rotation.x = -Math.PI / 2; water.position.set(0, SIMCOE.waterY, -300); water.name = 'water-deep';
   water.userData.lake = 'simcoe';
   root.add(water);
   // Too deep to wade: a low wall where the lake bed drops past the wade limit (you watch from
@@ -154,19 +167,13 @@ export function buildSimcoeMap(scene) {
     }
     solid(t.x - t.r, t.z - t.r, t.x + t.r, t.z + t.r, y, y + t.h);
   }
-  // A dark tree line beyond the boundary so the edge reads as woods.
-  for (let i = 0; i < 140; i++) {
-    const side = i % 3, t = -H + ((i * 37) % 180) + rng() * 3;
-    const [x, z] = side === 0 ? [t, H + 3 + rng() * 6] : side === 1 ? [-H - 3 - rng() * 6, t] : [H + 3 + rng() * 6, t];
-    if (z < shoreZ(x) + 15) continue;
-    const y = heightAt(Math.max(-H, Math.min(H, x)), Math.max(-H, Math.min(H, z)));
-    const h = rnd(11, 18);
-    kit.add(pick(pineKeys), x, y, z, rng() * 6.28, [h, h, h], null, new THREE.Color(0.7, 0.72, 0.75));
-  }
   const nearTrail = (x, z, pad) => [...trails, ROAD].some((t) => distToPolyline(x, z, t) < pad);
   const nearPlace = (x, z, pad) => CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < pad) || OBSERVATION.some((o) => Math.hypot(x - o.x, z - o.z) < pad - 1)
     || Math.hypot(x - PARKING.x, z - PARKING.z) < pad + 3;
   const inLand = (x, z) => z - shoreZ(x);
+  // #493 the edges: headland boulders and pines, the cedar swamp (west) and blowdown (east), the woods past the boundary
+  const edgeKit = addEdgeKit(kit, { rng, solid, columnar, pineKeys, youngKeys, nearTrail, nearPlace });
+  const onHead = (x, z) => headland(x, z) > 0.05;
   // Understory in the woods: young pines, snags, ferns, bushes, fallen logs (all decorative).
   for (let i = 0, n = 0; i < 5000 && n < 260; i++) {
     const x = rnd(-H + 3, H - 3), z = rnd(-H + 3, H - 3);
@@ -199,23 +206,24 @@ export function buildSimcoeMap(scene) {
   for (let x = -H + 2; x < H - 2; x += rnd(1.2, 3.2)) {
     if (Math.abs(x - 6) < 12) continue;                                    // the Point is bare rock
     const z = shoreZ(x) - rnd(0.3, 2.6);
+    if (onHead(x, z)) continue;
     if (rng() < 0.55) kit.add(`reed:${rng() < 0.7 ? 1 : 0}`, x, heightAt(x, z), z, rng() * 6.28, rnd(0.8, 1.3));
   }
   for (let i = 0, n = 0; i < 4000 && n < 420; i++) {
     const x = rnd(-H + 2, H - 2), d = rnd(4, 14), z = shoreZ(x) + d;
-    if (nearTrail(x, z, 1.1) || nearPlace(x, z, 4) || (Math.abs(x - 6) < 9 && d < 22)) continue;
+    if (nearTrail(x, z, 1.1) || nearPlace(x, z, 4) || (Math.abs(x - 6) < 9 && d < 22) || onHead(x, z)) continue;
     kit.add('grass:1', x, heightAt(x, z), z, rng() * 6.28, rnd(0.7, 1.3), null, new THREE.Color(1.25, 1.12, 0.8));
     n++;
   }
   for (let i = 0, n = 0; i < 400 && n < 14; i++) {
     const x = rnd(-H + 6, H - 6), z = shoreZ(x) + rnd(1.5, 6);
-    if (nearTrail(x, z, 1.4) || nearPlace(x, z, 5) || Math.abs(x - 6) < 10) continue;
+    if (nearTrail(x, z, 1.4) || nearPlace(x, z, 5) || Math.abs(x - 6) < 10 || onHead(x, z)) continue;
     kit.add(rng() < 0.6 ? 'log:0' : 'log:2', x, heightAt(x, z) + 0.12, z, rng() * 6.28, [rnd(1.6, 4), rnd(0.22, 0.4), rnd(0.22, 0.4)], { x: 0, z: rnd(-0.05, 0.05) }, new THREE.Color(1.5, 1.45, 1.35));
     n++;
   }
   for (let i = 0, n = 0; i < 600 && n < 120; i++) {
     const x = rnd(-H + 2, H - 2), z = shoreZ(x) + rnd(-2.5, 1.5);
-    if (nearPlace(x, z, 3)) continue;
+    if (nearPlace(x, z, 3) || onHead(x, z)) continue;
     kit.add('rock:4', x, heightAt(x, z), z, rng() * 6.28, rnd(0.35, 0.9));
     n++;
   }
@@ -234,7 +242,7 @@ export function buildSimcoeMap(scene) {
   // The Point: granite slabs breaking through the bluff's flanks and tumbled into the water.
   for (let k = 0; k < 26; k++) {
     const a = rnd(-Math.PI, 0.25), x = 6 + Math.cos(a) * rnd(5, 9), z = shoreZ(6) + 12 + Math.sin(a) * rnd(8, 15);
-    if (OBSERVATION.some((o) => Math.hypot(x - o.x, z - o.z) < 3.5) || nearTrail(x, z, 1.5)) continue;
+    if (OBSERVATION.some((o) => Math.hypot(x - o.x, z - o.z) < 3.5 || Math.hypot(x - o.x - POINT_BENCH.dx, z - o.z - POINT_BENCH.dz) < 2.6) || nearTrail(x, z, 1.5)) continue;
     const s = rnd(0.9, 2.2);
     kit.add(`rock:${[0, 1, 2][Math.floor(rng() * 3)]}`, x, heightAt(x, z) - 0.25, z, rng() * 6.28, [s * 1.2, s * rnd(0.7, 1.1), s]);
   }
@@ -243,6 +251,7 @@ export function buildSimcoeMap(scene) {
     kit.add('rock:0', x, heightAt(x, z) - 0.2, z, rng() * 6.28, [s * 1.2, s, s]);
   }
   const kitGroup = kit.build(root);
+  const edges = buildEdges(root, { rng, solid, pools: edgeKit.pools });   // #493 the outer land, far canopy, pools, road on and gate
   const swayer = kitGroup.children.find((c) => c.name.startsWith('kit-reed')) ?? kitGroup.children[0];
   if (swayer) swayer.onBeforeRender = () => { kit.wind.value = performance.now() / 1000; };
 
@@ -295,15 +304,18 @@ export function buildSimcoeMap(scene) {
   }
   {
     // A weathered bench on the Point, off to the east side of the lookout, facing the bay.
-    const o = OBSERVATION[0], bx = o.x - 1.2, bz = o.z + 2.6, y = heightAt(bx, bz);
-    const bench = new THREE.Group(); bench.position.set(bx, y, bz); bench.rotation.y = 0.15; root.add(bench);
+    // #493 on the flat granite top just behind the lookout, its feet all on the rock (it sat half off the bluff's edge)
+    const o = OBSERVATION[0], bx = o.x + POINT_BENCH.dx, bz = o.z + POINT_BENCH.dz, rot = POINT_BENCH.rot;
+    const feet = [-0.75, 0.75].flatMap((fx) => [-0.17, 0.17].map((fz) => heightAt(bx + fx * Math.cos(rot) + fz * Math.sin(rot), bz - fx * Math.sin(rot) + fz * Math.cos(rot))));
+    const y = Math.min(...feet), sink = Math.max(...feet) - y;   // stand on the lowest foot; the others sink that much into the rock
+    const bench = new THREE.Group(); bench.position.set(bx, y, bz); bench.rotation.y = rot; bench.name = 'simcoe-point-bench'; root.add(bench);
     const part = (g, m, px, py, pz, rx = 0) => { const mm = new THREE.Mesh(g, m); mm.position.set(px, py, pz); mm.rotation.x = rx; mm.castShadow = mm.receiveShadow = true; bench.add(mm); };
     part(new THREE.BoxGeometry(1.8, 0.07, 0.4), plank, 0, 0.45, 0);
     part(new THREE.BoxGeometry(1.8, 0.3, 0.06), plank, 0, 0.75, 0.2, -0.15);
-    for (const dx of [-0.75, 0.75]) part(new THREE.BoxGeometry(0.08, 0.45, 0.35), wood, dx, 0.22, 0);
+    for (const dx of [-0.75, 0.75]) part(new THREE.BoxGeometry(0.08, 0.45 + sink + 0.08, 0.35), wood, dx, (0.45 - sink - 0.08) / 2, 0);
     solid(bx - 1, bz - 0.4, bx + 1, bz + 0.4, y, y + 0.5);
     // #494 the bench is a seat like a camp log (no fire): sat facing the way its back faces away from, out over the bay
-    campRings.push({ x: bx, z: bz, name: 'the Point bench', bench: true, seats: [{ x: bx, z: bz, face: 0.15 }] });
+    campRings.push({ x: bx, z: bz, name: 'the Point bench', bench: true, seats: [{ x: bx, z: bz, face: rot }] });
   }
   // Parking pull-off: log barriers round the gravel, a trailhead map board and a sodium lamp.
   {
@@ -431,7 +443,7 @@ export function buildSimcoeMap(scene) {
     // #492 the objective, with what to do under it
     objective: ['OBJECTIVE: Photograph the Igopogo', 'It surfaces out past the Point for a short while at a time. Keep the shore quiet, wait and watch. (Hold E at the water to fish.)'],
     campRings, cairns,   // #494 the Level 2 camp rules (fire, log and bench seats) and the cairns E knocks over
-    forestKit: kit.stats,
+    forestKit: kit.stats, edges: { ...edgeKit, pools: edgeKit.pools.length, farTrees: edges.farTrees },   // #493
     // For the paper field map (nav/fieldMap.js): trail lines and named places ('trailhead' is home).
     trails: [...Object.values(TRAILS), ROAD],
     places: [{ id: 'trailhead', name: PLACE_NAMES.trailhead, x: PARKING.x, z: PARKING.z }, ...CAMPS.map((c) => ({ id: c.id, name: PLACE_NAMES[c.id], x: c.x, z: c.z })),
