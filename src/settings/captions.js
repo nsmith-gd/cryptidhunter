@@ -16,11 +16,7 @@ export class Captions {
   font: 13px monospace; border: 1px solid #665; transition: opacity .5s; }
 #captions .dir { position: relative; width: 18px; height: 18px; border: 1px solid #998; border-radius: 50%; }
 #captions .dir i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -9px 0 0 -4px;
-  border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 8px solid #ffd88a; transform-origin: 4px 9px; }
-#captions .cap.danger { border-color: #e04030; color: #ffd0c0; }
-#captions .cap.danger .dir { border-color: #ff5a40; animation: cap-danger .45s ease-in-out infinite alternate; }
-#captions .cap.danger .dir i { border-bottom-color: #ff3a28; }
-@keyframes cap-danger { from { box-shadow: 0 0 0 0 #ff3a2800; background: #ff3a2810; } to { box-shadow: 0 0 10px 3px #ff3a28cc; background: #ff3a2860; } }`;
+  border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 8px solid #ffd88a; transform-origin: 4px 9px; }`;
     document.head.append(css);
     this.el = Object.assign(document.createElement('div'), { id: 'captions' });
     document.body.append(this.el);
@@ -38,28 +34,19 @@ export class Captions {
     return { bearing: b, words: `${far}, ${side}`, distance: d };
   }
 
-  /** Show a caption. at: { x, z } to add a direction cue and distance words (opts.plain: the arrow only, the text says where).
-   *  #480 opts.danger: the arrow pulses red; opts.track() -> { x, z }: the arrow keeps pointing at it as you turn and it moves;
-   *  opts.while() -> bool: it stays up while that holds. */
+  /** Show a caption. at: { x, z } to add a direction cue and distance words (opts.plain: the arrow only, the text says where). */
   say(text, at = null, seconds = 4, opts = {}) {
     const where = at ? this.locate(at.x, at.z) : null;
     this.log.push({ text, bearing: where?.bearing ?? null, at: performance.now() });
     if (this.log.length > 40) this.log.shift();
     if (!this.enabled) return null;
     const row = document.createElement('div');
-    row.className = opts.danger ? 'cap danger' : 'cap';
+    row.className = 'cap';
     row.innerHTML = (where ? `<span class="dir"><i style="transform: rotate(${where.bearing.toFixed(3)}rad)"></i></span>` : '') +
       `<span>[${text}${where && !opts.plain ? ` — ${where.words}` : ''}]</span>`;
     this.el.append(row);
-    if (where && opts.track) {   // #480 keep the arrow on it
-      const arrow = row.querySelector('.dir i');
-      const follow = () => { if (!row.isConnected) return; const q = opts.track(); if (q) arrow.style.transform = `rotate(${this.locate(q.x, q.z).bearing.toFixed(3)}rad)`; requestAnimationFrame(follow); };
-      requestAnimationFrame(follow);
-    }
     while (this.el.children.length > 3) this.el.firstChild.remove();
-    // #480 opts.while() -> bool: the row stays up while it holds (the wind-up's cue lasts the wind-up, whatever the frame rate)
-    const fade = () => { if (opts.while?.() && row.isConnected) { setTimeout(fade, 100); return; } row.style.opacity = '0'; setTimeout(() => row.remove(), 600); };
-    setTimeout(fade, seconds * 1000);
+    setTimeout(() => { row.style.opacity = '0'; setTimeout(() => row.remove(), 600); }, seconds * 1000);
     return row;
   }
 }
