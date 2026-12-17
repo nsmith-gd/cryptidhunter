@@ -227,5 +227,13 @@ export function cullOroKits(scene, camera, { trees = LOD.tree.cull, cover = 80, 
     cull.update(true);
     return cull.lodConfig();
   };
+  // #473 tint each tier (the gym's check): full trees warm, mid cards blue, far cards pink; off restores their colours
+  const TINT = { full: 0xffb060, mid: 0x60a0ff, far: 0xff70c0 }, tinted = new Map();
+  cull.setTint = (on) => {
+    const set = (m, c) => { if (!m?.color) return; if (!tinted.has(m)) tinted.set(m, m.color.getHex()); m.color.setHex(on ? c : tinted.get(m)); };
+    for (const { m } of fullMats) set(m, TINT.full);
+    for (const t of tiers) set(t.mesh.material, TINT[t.tier]);
+    cull.tinted = on;
+  };
   return cull;
 }

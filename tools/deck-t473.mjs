@@ -15,9 +15,9 @@ const server = httpServer((req, res) => { const f = join(dir, decodeURIComponent
 await new Promise((r) => server.listen(PORT, r));
 const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.setDefaultTimeout(1800000);
-page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+page.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); page.on('crash', () => console.log('PAGE CRASH')); browser.on('disconnected', () => console.log('BROWSER GONE'));
 await page.addInitScript(() => { let l = null; Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => l, configurable: true }); Element.prototype.requestPointerLock = function () { l = this; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange'))); }; });
-await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html?nodebugai&t=${t}${Q}`);
+console.log('loading'); await page.goto(`http://localhost:${PORT}/gyms/oro-medonte.html?nodebugai&t=${t}${Q}`); console.log('loaded');
 await page.waitForFunction(() => window.__game?.gym361); await page.waitForTimeout(1500); await page.click('#overlay'); await page.waitForTimeout(3000);
 await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (!el.querySelector('canvas') && el.tagName !== 'CANVAS' && getComputedStyle(el).position === 'fixed' && !el.closest('#forest-lod')) el.style.visibility = 'hidden'; });
 const stand = (spec) => page.evaluate((spec) => {
