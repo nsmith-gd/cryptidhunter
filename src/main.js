@@ -132,6 +132,7 @@ import { FieldMap } from './nav/fieldMap.js';
 import { PlayerPrints } from './nav/playerPrints.js';   // #445
 import { CampSite, CAMPSITE } from './survival/campsite.js';   // #446
 import { buildRestNote } from './survival/restNote.js';   // #488
+import { Cairns } from './maps/cairns.js';   // #494
 import { resolveMap, showMapPicker, TARGET_BY_MAP, MAP_CHOICES, unlockContext } from './hunt/mapSelect.js';
 import { fieldRecords, SPECIES } from './research/fieldRecords.js';
 import { MILESTONE_NAMES } from './research/dossier.js';
@@ -276,7 +277,7 @@ const hunt = new HuntLoop({ scene, player, journal: null, colliders, target: hun
     return manifestText({ evidence: carried.map((i) => i.name),   // what it really is stays unknown until HQ (#99)
       photos: photo.log?.length ?? hunt.shotsTaken,   // #465 this had slipped into the comment above (the manifest said 0 photos)
       targetPhotos: hunt.photos.length, targetShots: hunt.photos, target: huntTarget, leftBehind: leftBehindNow(), kg: +loadout.load.total.toFixed(1),
-      estimate: est && `${est} of evidence plus your photos, valued at base camp` });
+      estimate: est && `${est} of evidence plus your photos, valued at base camp`, vehicle: hunt.vehicle });
   },
   onEnd: (outcome) => {
     // Tag telemetry (#148): the records are yours only if you got out with them; valid intervals are evidence.
@@ -533,6 +534,9 @@ if (map.campRings?.length) campSite = new CampSite({ scene, rings: map.campRings
 // #488 a lit campfire close by rests you faster (and the world runs no more than 3x while you sit, with a note saying so)
 exhaustion.fireNear = () => !!campSite?.litFireNear(player.position.x, player.position.z, CAMPSITE.calm);
 const setRestNote = buildRestNote();
+// #494 Simcoe's cairns: E knocks one over, and it stays down
+const cairns = map.cairns?.length ? new Cairns({ cairns: map.cairns, player, heightAt: map.heightAt, notify: (m) => survival.toast(m) }) : null;
+if (cairns) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && !campSite?.seat && cairns.use()) e.stopImmediatePropagation(); }, true);
 if (campSite) addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && input.locked && campSite.use()) e.stopImmediatePropagation(); }, true);
 exhaustion.slopeAt = map.slopeAt ?? null;   // #407 a spent stumble on a slope can turn an ankle
 survival.exhaustion = exhaustion;
@@ -1520,7 +1524,7 @@ function waterPromptText() {
 function updateWaterPrompt() {
   if (fishBarEl) { fishBarEl.style.display = fishing.active ? '' : 'none'; fishBarEl.firstChild.style.width = `${Math.round(fishing.progress * 100)}%`; }
   if (!waterPromptEl) return;
-  const t = [input.locked ? campSite?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #446 the camp's E too
+  const t = [input.locked ? campSite?.prompt() || cairns?.prompt() : '', waterPromptText()].filter(Boolean).join('\n');   // #494 cairns too   // #446 the camp's E too
   if (waterPromptEl.dataset.t !== t) { waterPromptEl.dataset.t = t; waterPromptEl.innerText = t; waterPromptEl.style.display = t ? '' : 'none'; }
 }
 const fillCanteen = (src) => { const r = survival.hydration.fill(src); survival.toast(r.text); };
@@ -1578,6 +1582,7 @@ function simulateOnce(dt, extra = false) {
   updateCameraWet(dt);   // #358
   updateInterference(dt);
   survival.update(dt);
+  cairns?.update(dt);   // #494
   campSite?.update(dt);    // #446 before the rest: a log seat keeps you sitting
   exhaustion.update(dt);   // #396
   gougerHit?.update(dt);   // #434
@@ -1824,7 +1829,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { gougerTells: () => gougerTells, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, headingArc, clueOutlines, input, scene, camera, renderer, overlay };
+window.__game = { cairns, gougerTells: () => gougerTells, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, headingArc, clueOutlines, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {
