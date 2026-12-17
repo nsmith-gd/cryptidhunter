@@ -94,6 +94,8 @@ import { JournalUI } from './journal/journalUI.js';
 import { TrailReader } from './clues/trailReader.js';
 import { TrackReader } from './clues/trackReading.js';
 import { WEDGE } from './clues/signWedge.js';   // #356
+import { HeadingArc } from './ui/headingArc.js';   // #487
+import { wireOutlines } from './clues/clueOutline.js';   // #487
 import { Mothman, MOTHMAN } from './cryptids/mothman.js';
 import { Chupacabra, CHUPA } from './cryptids/chupacabra.js';
 import { BatteryPickups } from './pickups.js';
@@ -753,9 +755,14 @@ const trackReader = map.leadSigns ? new TrackReader({ scene, clues, journal, pla
   aheadOf: (clue) => trailReader.aheadOf(clue, WEDGE.lookAhead),
   // #459 the read leans toward where the creature that left it is now
   targetOf: (clue) => { const c = cryptids.cryptids.find((k) => k.profile.id === clue.cryptidId); return c?.agent ? { x: c.agent.x, z: c.agent.z } : null; } }) : null;
+// #487 unread signs get a soft pale rim within 8 m (deer prints a cooler one), so they stand out from flowers and moss
+const headingArc = trackReader ? new HeadingArc() : null;
+const clueOutlines = trackReader ? wireOutlines(clues) : null;
 if (trackReader) {
   trailReader.reading = (clue) => trackReader.read(clue).hint;
   trailReader.rereading = (clue) => trackReader.reread(clue);   // #468
+  // #487 the way a read sign points shows as an arc at the top of the screen (no cone on the ground); E again re-shows it
+  trackReader.onHeading = (h) => headingArc.show(h);
   trackReader.onLost = (why) => trailReader.show(why === 'far' ? 'You\'ve wandered off the line: the reading is gone. Find a sign to pick it up again.' : 'Too long since the last sign: you\'ve lost the line.', 5);
 }
 // Paper map and compass (#70): M raises them. No position marker, no beacon, no distance to the
@@ -1731,6 +1738,8 @@ function present(dt) {
   cine?.update(dt);
   trailReader.update(dt);
   trackReader?.update(dt);
+  headingArc?.update(dt, player.yaw);   // #487
+  clueOutlines?.update(dt, player.position);   // #487
   drawFrame();
 }
 const sim = new FixedStepLoop({ simulate, present,
@@ -1808,7 +1817,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { huntStatus, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { huntStatus, flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, headingArc, clueOutlines, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

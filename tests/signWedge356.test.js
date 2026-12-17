@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { WEDGE, wedgeFor, wedgeContains, buildWedgeMesh, angleDiff } from '../src/clues/signWedge.js';
+import { WEDGE, wedgeFor, wedgeContains, angleDiff } from '../src/clues/signWedge.js';
 import { TrackReader } from '../src/clues/trackReading.js';
 import { BUILDERS, CLUE_TYPES } from '../src/clues/clueTypes.js';
 
@@ -55,14 +55,7 @@ test('#356 TrackReader with the true route: a wedge per sign, no line back, word
   tr.update(WEDGE.lostAfter + 1); assert.equal(tr.readings.length, 0);
 });
 
-test('#356 the wedge mesh fans out and fades (no solid end)', () => {
-  const w = wedgeFor({ id: 5, at: { x: 0, z: 0 }, ahead: { x: 0, z: 20 }, age: 0 });
-  const m = buildWedgeMesh(w, flat), col = m.geometry.attributes.color;
-  const n = col.count, rays = 15;
-  assert.equal(col.getW(n - 1 - 7), 0);            // far ring: faded out
-  assert.ok(col.getW(rays * 3 + 7) > 0.1);         // near the sign, on its centre line: visible
-  assert.ok(col.getW(rays * 3) < col.getW(rays * 3 + 7));   // soft sides
-});
+// #487 the wedge is no longer drawn on the ground (the heading arc shows it): its mesh test went with it
 
 test('#356 the torn-up bait spot is a sign with its own look', () => {
   assert.ok(CLUE_TYPES.baitTaken && BUILDERS.baitTaken);

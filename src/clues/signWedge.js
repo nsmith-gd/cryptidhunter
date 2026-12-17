@@ -1,12 +1,11 @@
 // #356 Tracking hints as a rough direction: reading a sign (print, hair, droppings, a torn-up bait spot) lays a wide,
-// faint wedge on the ground fanning out from the sign toward where the cryptid really went next (a point some metres on
+// faint wedge fanning out from the sign toward where the cryptid really went next (a point some metres on
 // along the route it actually walked). It is never a line to an exact spot:
 //   - the wedge is 40-60 degrees across and fades out over its length, with no end mark;
 //   - its centre is nudged off the true way by a fixed per-sign amount (up to 15% of its width);
 //   - older signs give a wider, dimmer wedge; several fresh signs that agree narrow it a little (never under 40).
-import * as THREE from 'three';
-import { DECAL_OFFSET } from '../maps/terrainPainter.js';
-import { markerY, MARKER } from './markerFloor.js';
+// #487 The wedge is no longer drawn on the ground (the director asked many times for the cone of light to go): the
+// heading it works out shows as a thin arc at the top of the screen instead (ui/headingArc.js).
 
 export const WEDGE = {
   length: 22,          // metres it runs on from the sign (fading to nothing)
@@ -84,41 +83,4 @@ export function wedgeContains(w, x, z, cfg = WEDGE) {
   if (d > cfg.length) return false;
   if (d < 0.5) return true;
   return angleDiff(headingOf(dx, dz), w.heading) <= w.angle / 2;
-}
-
-/**
- * The wedge draped on the ground: a fan of rings, alpha falling off with distance and toward its sides.
- * #418 floorAt (markerFloor.js): the top of any rock or outcrop under it, so it lies over them, never inside; signY: the
- * sign's own height (a scuff on a rock top), which the rings at the sign keep above too.
- */
-export function buildWedgeMesh(w, heightAt, cfg = WEDGE, color = 0xf4e6b0, { floorAt = null, signY = null } = {}) {
-  const rings = 12, rays = 14;
-  if (signY != null && signY - heightAt(w.at.x, w.at.z) > 0.5) signY = null;   // hair up in a bush: the marker stays on the ground
-  const pos = [], col = [], idx = [];
-  const c = new THREE.Color(color);
-  for (let i = 0; i <= rings; i++) {
-    const r = 0.6 + (cfg.length - 0.6) * (i / rings), fall = (1 - i / rings) ** 1.4;
-    for (let j = 0; j <= rays; j++) {
-      const s = j / rays - 0.5, a = w.heading + s * w.angle;
-      const x = w.at.x + Math.sin(a) * r, z = w.at.z + Math.cos(a) * r;
-      let y = markerY(x, z, heightAt, floorAt);
-      if (signY != null && r < 2) y = Math.max(y, signY + MARKER.clear);   // at the sign: above the sign itself
-      pos.push(x, y, z);
-      const side = 1 - (Math.abs(s) * 2) ** 3;   // soft sides: no hard edge to read as a line
-      col.push(c.r, c.g, c.b, w.opacity * fall * side * Math.min(1, i / 1.5 + 0.35));
-    }
-  }
-  for (let i = 0; i < rings; i++) for (let j = 0; j < rays; j++) {
-    const a = i * (rays + 1) + j, b = a + rays + 1;
-    idx.push(a, b, a + 1, a + 1, b, b + 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  geo.setIndex(idx);
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-    polygonOffset: true, polygonOffsetFactor: DECAL_OFFSET.factor, polygonOffsetUnits: DECAL_OFFSET.units });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'sign-wedge';
-  return mesh;
 }
