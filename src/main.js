@@ -7,7 +7,7 @@ import { gougerPhotoGrade } from './cryptids/dangerLadder.js';   // #434
 import { warmShaders } from './render/warmShaders.js';   // #433
 import { FADE as FLORA_FADE } from './art/oroFlora.js';   // #420
 import * as THREE from 'three';
-import { tickTower } from './maps/oroLandmarks.js';   // #409
+import { tickTower, tickCabin } from './maps/oroLandmarks.js';   // #409
 import { ORDINARY_SIGN } from './journal/clueEvidence.js';   // #410
 import { WoodsLife, makeWoodsSound, makeWalkable } from './wildlife/woodsLife.js';   // #410
 import { setSeed, runSeedFrom, getSeed, stream } from './core/rng.js';
@@ -1583,6 +1583,7 @@ function simulateOnce(dt, extra = false) {
   if (daylight && hunt.carNight) hunt.carNight((daylight.progress - 0.72) / 0.2);   // #390 dusk for the car: #452 its lamps light only once you are seated (parked, it sits dark)
   updateTowerView(dt);   // #431
   if (map.tower) tickTower(map.tower, camera, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, performance.now() / 1000);   // #409 the tower's stand-in and dusk light
+  if (map.cabin) tickCabin(map.cabin, daylight ? Math.min(1, Math.max(0, (daylight.progress - 0.7) / 0.25)) : 1, camera);   // #475 the cabin's windows light at dusk
   if (hunt.stage !== 'ended') map.wildlife?.update(dt, player);   // #404 squirrels, chipmunks, songbirds, the heron, butterflies
   if (hunt.stage !== 'ended') { woods?.setNight(nightFalls() ?? 0); woods?.update(dt, player); }   // #410 the deer; #421 fewer at dusk, and the odd startle
   if (daylight && map.yardLight) map.yardLight.setNight(Math.min(1, Math.max(0, (daylight.progress - 0.85) / 0.2)));   // #368 the sodium strikes at dusk

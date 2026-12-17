@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { plankTexture, barkTexture } from '../art/pixelTex.js';
+import { battenTexture, shingleTexture, trimTexture, windowTexture, logEndTexture, canoeTexture, stoneTexture } from '../art/rangerCabinTex.js';   // #475
 
 // #409 Wayfinding landmarks on Oro-Medonte (greybox: the art goal dresses them later).
 //   tower   (#402: a fire tower, steel legs, cab and a short radio mast) a ~46 m tower on the north ridge's crest above the meadow (sited by sight lines: seen from the
@@ -274,17 +276,168 @@ function glowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-/** A greybox ranger cabin (pale walls, dark roof, a stovepipe) and a short dock out into the lake, facing `face`. */
-export function buildRangerCabin({ face = 0 } = {}) {
+/** #475 A metre-UV box: each face's UVs run in metres (u across, v up), so a texture with repeat 1/tile lands at its
+ *  real density on any size of box. */
+function mBox(w, h, d) {
+  const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0], uv.getY(k) * dims[f][1]); }
+  return geo;
+}
+/** A far material wearing a pixel texture that tiles every `tile` metres ([u, v] or one number) on metre UVs. */
+function texMat(tex, tile = 1, opts = {}) {
+  const [tu, tv] = Array.isArray(tile) ? tile : [tile, tile], t = tex.clone();
+  t.repeat.set(1 / tu, 1 / tv); t.needsUpdate = true;
+  return farMaterial(0xffffff, FAR.fog, { map: t, ...opts });
+}
+/** An overturned canoe: a faceted hull (8 stations x 7 round), widest amidships, the ends drawn up to a point. */
+function canoeGeometry(len = 4.8, beam = 0.86, depth = 0.36) {
+  const N = 9, R = 7, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, half = Math.pow(Math.sin(Math.PI * s), 0.55) * beam / 2, rise = 0.12 * Math.pow(Math.abs(2 * s - 1), 3);
+    for (let j = 0; j <= R; j++) {
+      const a = Math.PI * j / R, x = Math.cos(a) * half, y = Math.sin(a) * depth * Math.max(0.15, half / (beam / 2)) + rise;
+      pos.push(x, y, (s - 0.5) * len); uv.push(s * len, 1 - Math.abs(2 * j / R - 1));
+    }
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals();   // faceted, never smoothed
+  return flat;
+}
+
+// #475 The ranger cabin: a cream board-and-batten Simcoe-county cabin on fieldstone piers, a steep cedar-shingle gable
+// roof (35 degrees, 0.5 m overhang) whose gable faces the lake and runs on over a plank porch on four posts, oxblood
+// trim, four-pane windows (the two on the lake side glow warm after dusk, tickCabin), a stovepipe with a cap, a
+// firewood stack under the north eave, an overturned red canoe on the bank and a plank dock on posts out into the lake.
+// Built in metres in the cabin's frame (+z toward the water); the footprint matches the old greybox (8.4 x 7 m walls).
+export const CABIN = { w: 8.0, d: 6.6, wall: 2.9, sill: 0.55, pitch: 35 * Math.PI / 180, over: 0.5, porch: 2.2 };
+
+/** groundAt(x, z): the ground's height in the cabin's frame (metres, relative to its origin); waterY: the lake surface. */
+export function buildRangerCabin({ face = 0, groundAt = () => 0, waterY = -3 } = {}) {
   const g = new THREE.Group(); g.name = 'ranger-cabin';
-  const wall = farMaterial(0xcfc4aa), roof = farMaterial(0x4a3e36), wood = farMaterial(0x7a6248);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, 5), wall); body.position.y = 1.6; g.add(body);
-  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 4.2, 2.2, 4, 1), roof); r.rotation.y = Math.PI / 4; r.scale.set(1.05, 1, 0.88); r.position.y = 4.3; g.add(r);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 0.1), roof); door.position.set(0, 1, 2.52); g.add(door);
-  const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2, 0.4), roof); pipe.position.set(1.6, 5, -1); g.add(pipe);
-  const dock = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.25, 12), wood); dock.position.set(0, 0.2, 2.5 + 9); g.add(dock);
-  g.rotation.y = face; g.scale.setScalar(1.4);   // a touch big for a cabin: it has to read across the lake
-  return { group: g };
+  const C = CABIN, W = C.w, D = C.d, y0 = C.sill, yE = y0 + C.wall, halfR = W / 2 + C.over, rise = halfR * Math.tan(C.pitch), yR = yE + (W / 2) * Math.tan(C.pitch);
+  const wall = texMat(battenTexture()), roof = texMat(shingleTexture()), trim = texMat(trimTexture(), 0.25), stone = texMat(stoneTexture(), 0.5);
+  const plank = texMat(plankTexture(1), [1, 0.25]), bark = texMat(barkTexture(0), [0.5, 1]), ends = texMat(logEndTexture(), 1), canoe = texMat(canoeTexture(), [2, 1]);
+  const pipeMat = farMaterial(0x2a2836), glassDay = windowTexture(false);
+  const glassMat = farMaterial(0xffffff, FAR.fog, { map: glassDay, emissive: 0xffffff, emissiveMap: windowTexture(true), emissiveIntensity: 0 });
+  const parts = [], add = (geo, mat, x, y, z, ry = 0, rz = 0, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parts.push(m); return m; };
+  // fieldstone piers and a dark skirt of boards between them (the crawlspace)
+  for (const px of [-W / 2 + 0.3, 0, W / 2 - 0.3]) for (const pz of [-D / 2 + 0.3, D / 2 - 0.3]) { const gy = groundAt(px, pz); add(mBox(0.6, y0 - gy + 0.6, 0.6), stone, px, (y0 + gy - 0.6) / 2, pz); }
+  add(mBox(W - 0.1, 0.3, D - 0.1), stone, 0, y0 - 0.15, 0);
+  // the walls (one block) and the gable ends (triangles extruded through the depth)
+  add(mBox(W, C.wall, D), wall, 0, y0 + C.wall / 2, 0);
+  const tri = new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(0, yR - yE)]);
+  add(new THREE.ExtrudeGeometry(tri, { depth: D, bevelEnabled: false }), wall, 0, yE, -D / 2);
+  // corner boards (trim), a bevelled lip at the eaves
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(mBox(0.16, C.wall, 0.16), trim, sx * (W / 2 - 0.02), y0 + C.wall / 2, sz * (D / 2 - 0.02));
+  // the roof: two shingled slabs from the ridge down past the eaves, front to back over the porch
+  const zBack = -D / 2 - C.over, zFront = D / 2 + C.porch + 0.3, L = zFront - zBack, slab = halfR / Math.cos(C.pitch);
+  for (const sx of [-1, 1]) {
+    const m = add(mBox(slab, 0.16, L), roof, sx * halfR / 2, yR - rise / 2 + 0.12, (zBack + zFront) / 2, 0, -sx * C.pitch);
+    // fascia board along each eave (oxblood, catches a highlight)
+    add(mBox(0.06, 0.22, L), trim, sx * (halfR + 0.02), yR - rise + 0.05, (zBack + zFront) / 2);
+    void m;
+  }
+  add(mBox(0.22, 0.16, L), trim, 0, yR + 0.2, (zBack + zFront) / 2);   // the ridge cap
+  // bargeboards along the lake-side gable
+  for (const sx of [-1, 1]) add(mBox(slab, 0.22, 0.06), trim, sx * halfR / 2, yR - rise / 2 + 0.02, zFront + 0.02, 0, -sx * C.pitch);
+  // the porch: a plank deck on the sill line, four posts, a rail with the gap at the steps, two steps down
+  const pz0 = D / 2, pz1 = D / 2 + C.porch;
+  add(mBox(W, 0.14, C.porch), plank, 0, y0 - 0.07, (pz0 + pz1) / 2);
+  for (const px of [-W / 2 + 0.15, -0.9, 0.9, W / 2 - 0.15]) {
+    const gy = groundAt(px, pz1 - 0.15);
+    add(mBox(0.18, yE - gy + 0.3, 0.18), trim, px, (yE + gy) / 2 + 0.15 - 0.15, pz1 - 0.15);
+    add(mBox(0.5, y0 - gy, 0.5), stone, px, (y0 + gy) / 2 - 0.07, pz1 - 0.15);
+  }
+  for (const [a, b] of [[-W / 2 + 0.15, -0.9], [0.9, W / 2 - 0.15]]) {
+    add(mBox(b - a, 0.1, 0.1), trim, (a + b) / 2, y0 + 0.9, pz1 - 0.15);
+    for (let x = a + 0.4; x < b - 0.2; x += 0.4) add(mBox(0.06, 0.85, 0.06), plank, x, y0 + 0.45, pz1 - 0.15);
+  }
+  for (const sx of [-1, 1]) add(mBox(0.1, 0.1, C.porch - 0.3), trim, sx * (W / 2 - 0.15), y0 + 0.9, (pz0 + pz1) / 2);
+  const gStep = groundAt(0, pz1 + 0.6);
+  for (let k = 1; k <= 3; k++) { const top = y0 - (y0 - gStep) * k / 4; add(mBox(1.6, 0.12, 0.34), plank, 0, top - 0.06, pz1 + 0.17 + (k - 1) * 0.34); }
+  add(mBox(1.6, 0.12, 0.9), plank, 0, y0 - 0.06, pz1 - 0.45);
+  // the door (centre, lake side) and the windows: front pair (lit after dusk), one per side wall and one at the back
+  add(mBox(1.0, 2.1, 0.08), trim, 0, y0 + 1.05, D / 2 + 0.03);
+  add(mBox(1.2, 0.12, 0.12), trim, 0, y0 + 2.16, D / 2 + 0.05);
+  add(mBox(0.12, 0.12, 0.06), farMaterial(0xc89a20), 0.36, y0 + 1.0, D / 2 + 0.09);   // brass knob
+  const windowAt = (x, y, z, ry, w = 0.9, h = 1.2) => {
+    const nx = Math.sin(ry), nz = Math.cos(ry);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); pane.position.set(x + nx * 0.03, y, z + nz * 0.03); pane.rotation.y = ry; parts.push(pane);
+    const ax = Math.cos(ry), az = -Math.sin(ry);   // along the wall
+    add(mBox(w + 0.24, 0.12, 0.1), trim, x + nx * 0.05, y + h / 2 + 0.06, z + nz * 0.05, ry);        // head
+    add(mBox(w + 0.34, 0.08, 0.2), trim, x + nx * 0.08, y - h / 2 - 0.04, z + nz * 0.08, ry);        // sill
+    for (const s of [-1, 1]) add(mBox(0.12, h, 0.1), trim, x + ax * s * (w / 2 + 0.06) + nx * 0.05, y, z + az * s * (w / 2 + 0.06) + nz * 0.05, ry);
+  };
+  const yw = y0 + 1.55;
+  windowAt(-2.3, yw, D / 2, 0); windowAt(2.3, yw, D / 2, 0);
+  windowAt(W / 2, yw, 0.8, Math.PI / 2); windowAt(-W / 2, yw, -0.8, -Math.PI / 2); windowAt(1.6, yw, -D / 2, Math.PI);
+  // the porch's front gable: a header beam on the posts and the gable boarded in above it, with a little loft window
+  add(mBox(W + 0.1, 0.24, 0.22), trim, 0, yE + 0.02, pz1 - 0.15);
+  add(new THREE.ExtrudeGeometry(tri, { depth: 0.12, bevelEnabled: false }), wall, 0, yE + 0.14, pz1 - 0.27);
+  windowAt(0, yE + 1.05, pz1 - 0.15, 0, 0.6, 0.7);
+  // the stovepipe: through the north slope, near the back, a faceted pipe with a rain cap
+  const sx = -1.6, sz = -1.4, ys = yR - (Math.abs(sx)) * Math.tan(C.pitch);
+  add(new THREE.CylinderGeometry(0.13, 0.13, yR + 1.1 - ys, 8), pipeMat, sx, (ys + yR + 1.1) / 2, sz);
+  add(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 8), pipeMat, sx, ys + 0.05, sz);                 // the flashing collar
+  add(new THREE.ConeGeometry(0.28, 0.2, 8), pipeMat, sx, yR + 1.32, sz);                       // the cap
+  // firewood: a stack against the north (-x) wall under the eave, between two posts, and a chopping block
+  const logs = new THREE.CylinderGeometry(0.11, 0.11, 0.42, 6), logMats = [bark, ends, ends];
+  const stack = new THREE.InstancedMesh(logs, logMats, 2 * 11 * 6), M4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  let n = 0;
+  for (let row = 0; row < 2; row++) for (let k = 0; k < 11; k++) for (let lay = 0; lay < 6; lay++) {
+    if (n >= stack.count) break;
+    v.set(-W / 2 - 0.3 - row * 0.44, groundAt(-W / 2 - 0.5, 0) + 0.12 + lay * 0.2, -2.2 + k * 0.23 + (lay % 2) * 0.1);
+    M4.compose(v, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), one); stack.setMatrixAt(n++, M4);
+  }
+  stack.count = n; stack.instanceMatrix.needsUpdate = true; void q;
+  for (const z of [-2.45, 0.35]) add(mBox(0.1, 1.5, 0.1), plank, -W / 2 - 0.95, groundAt(-W / 2 - 0.9, z) + 0.75, z);
+  { const gy = groundAt(-W / 2 - 1.3, 2.2); add(new THREE.CylinderGeometry(0.24, 0.26, 0.5, 8), bark, -W / 2 - 1.3, gy + 0.25, 2.2); }
+  // the dock: from where the bank falls to the deck's height out over the water, on posts; plus a rough path to it
+  const deckY = waterY + 0.45;
+  let zd = D / 2 + C.porch + 1;
+  while (zd < 40 && groundAt(1.6, zd) > deckY) zd += 0.25;
+  const zEnd = zd + 11, dx = 1.6;
+  const dockLen = zEnd - zd + 1.2;
+  add(mBox(2.0, 0.12, dockLen), plank, dx, deckY, zd - 1.2 + dockLen / 2);
+  for (const sx2 of [-1, 1]) add(mBox(0.14, 0.18, dockLen), plank, dx + sx2 * 0.95, deckY - 0.13, zd - 1.2 + dockLen / 2);   // stringers
+  for (let z = zd; z <= zEnd + 0.01; z += 2.2) for (const sx2 of [-1, 1]) {
+    const bot = Math.min(groundAt(dx + sx2 * 0.95, z), waterY - 1.2);
+    add(new THREE.CylinderGeometry(0.1, 0.1, deckY - bot + 0.3, 6), bark, dx + sx2 * 0.95, (deckY + 0.3 + bot) / 2, z);
+  }
+  add(mBox(0.5, 0.25, 0.3), stone, dx, groundAt(dx, zd - 1.4) + 0.05, zd - 1.4);   // a stepping stone at its foot
+  // the canoe: overturned on two short logs on the bank beside the dock's foot
+  const cz = zd - 2.4, cx = dx + 2.4, cgy = groundAt(cx, cz);
+  for (const o of [-1.4, 1.4]) add(new THREE.CylinderGeometry(0.1, 0.1, 1.0, 6), bark, cx, cgy + 0.1, cz + o, 0, Math.PI / 2);
+  add(canoeGeometry(), canoe, cx, cgy + 0.2, cz, 0.12);
+  const merged = mergeByMaterial(parts);
+  for (const m of merged) g.add(m);
+  g.add(stack);
+  // after dusk the lit windows carry across the lake: a warm glow at each lake-side window that ignores the haze
+  // (grown with distance so it stays a few render pixels, like the tower's light) and its streak on the water
+  const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xf0b040, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 });
+  const glows = [[-2.3, yw, D / 2 + 0.2], [2.3, yw, D / 2 + 0.2], [0, yE + 1.05, pz1]].map(([x, y, z]) => { const sp = new THREE.Sprite(glowMat); sp.position.set(x, y, z); sp.userData.base = 0.9; g.add(sp); return sp; });
+  const streakMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xc89a20, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, transparent: true, opacity: 0 });   // drawn over the water it lies on
+  const streak = new THREE.Sprite(streakMat); streak.position.set(0, waterY + 0.05, zd + 3); streak.center.set(0.5, 1); streak.renderOrder = 5; g.add(streak);
+  g.rotation.y = face;
+  return { group: g, glassMat, glowMat, glows, streak, streakMat, dock: { x: dx, z0: zd - 1.2, z1: zEnd, y: deckY } };
+}
+
+/** #475 Each frame: the cabin's windows glow warm from dusk (0 day .. 1 night), so it reads across the water. */
+export function tickCabin(cabin, dusk, camera) {
+  if (!cabin?.glassMat) return;
+  const lit = Math.max(0, Math.min(1, dusk * 1.3 - 0.15));
+  cabin.glassMat.emissiveIntensity = lit;
+  if (!cabin.glowMat) return;
+  cabin.glowMat.opacity = lit * 0.9; cabin.streakMat.opacity = lit * 0.35;
+  const on = lit > 0.01;
+  for (const sp of cabin.glows) sp.visible = on;
+  if (!on || !camera) { cabin.streak.visible = false; return; }
+  const d = camera.position.distanceTo(cabin.group.position), k = Math.max(1, d / 40);   // a few render pixels at any range
+  for (const sp of cabin.glows) sp.scale.setScalar(sp.userData.base * k);
+  cabin.streak.visible = d > 30;   // only seen from across the water (up close the real windows carry it)
+  cabin.streak.scale.set(0.9 * k, Math.min(14, 3 * k), 1);
 }
 
 /** Each frame: the stand-in placement (see FAR) and, at dusk (0 day .. 1 night), the blinking light. */
