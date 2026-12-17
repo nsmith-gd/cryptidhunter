@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isPhotoOf } from './photoCamera.js';
 import { DECAL_OFFSET } from '../maps/terrainPainter.js';
 import { verificationLines } from './camp.js';
 import { buildTrailheadCar } from '../art/trailheadCar.js';
@@ -170,7 +171,7 @@ export class HuntLoop {
   onPhoto({ subject, distance, score = null, source = 'handheld camera' }) {
     if (this.stage !== 'search' && this.stage !== 'extract') return;
     if (source === 'handheld camera') this.shotsTaken++;
-    if (subject !== this.target) { if (source === 'handheld camera') this.missedShots++; return; }
+    if (!isPhotoOf({ subject }, this.target)) { if (source === 'handheld camera') this.missedShots++; return; }   // #465 the album's rule too
     const shot = { subject, distance, score: score ?? 0, source, at: this.elapsed };
     this.photos.push(shot);
     const better = !this.photo || shot.score > this.photo.score || (shot.score === this.photo.score && distance < this.photo.distance);

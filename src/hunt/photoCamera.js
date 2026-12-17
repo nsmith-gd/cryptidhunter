@@ -40,6 +40,10 @@ export function spoilFrame(c, tired) {
 }
 
 const _v = new THREE.Vector3();
+const _box = new THREE.Box3(), _bc = new THREE.Vector3();
+
+/** #465 The one rule for "a photo of this creature", shared by the album, the hunt and the extraction manifest. */
+export function isPhotoOf(entry, name) { return !!entry && !!name && (entry.result ? entry.result === 'HIT' : true) && entry.subject === name; }
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const LOOK_WINDOW = 0.15;  // seconds of view rotation averaged for photo blur
@@ -190,6 +194,7 @@ export class PhotoCamera {
     entry.thumb = later ? null : this.thumbnail();
     entry.frame = this.filmTotal - this.film;
     if (r.subject) entry.evidence = this.recordCreature(r, entry);
+    if (r.subject) this.gradeShot?.(entry);   // #465 a creature's own grade (the Gouger's: distance-led) becomes the score the album and the hunt both use
     this.log.push(entry);
     this.renderFilm();
     console.info(r.subject
@@ -231,8 +236,14 @@ export class PhotoCamera {
       if (dist > PHOTO.range) { if (reason === 'nothing in frame') reason = `${s.name} too far away`; continue; }
       const pts = samplePoints(s, eye);
       const inFrame = pts.filter((p) => this.frustum.containsPoint(p));
-      if (!inFrame.length) continue;
-      const visible = inFrame.filter((p) => this.clearLine(eye, p, s.object3d)).length;
+      let visible = inFrame.filter((p) => this.clearLine(eye, p, s.object3d)).length;
+      // #465 The sample column is a rough stand-in for the body: also look for the model itself (every one of its
+      // meshes), so a creature filling the frame, rearing in its display or side-on at arm's length still counts.
+      if (visible < pts.length) {
+        const mv = this.modelVisibility(eye, s.object3d);
+        if (mv.n && mv.hits / mv.n > visible / pts.length) visible = Math.max(1, Math.round(mv.hits / mv.n * pts.length));
+        if (!inFrame.length && !mv.n) continue;
+      }
       if (!visible) { reason = `${s.name} is in frame but blocked`; continue; }
       // Prefer the subject showing the most of itself, then the nearest.
       if (!best || visible > best.visible || (visible === best.visible && dist < best.distance)) {
@@ -313,6 +324,50 @@ export class PhotoCamera {
   }
 
   /** True if nothing solid sits between the eye and point p (hits on the subject itself are fine). */
+  /** #465 Rays from the lens at the model's box (its centre and points between it and each corner) that reach one of
+   *  the model's own meshes first: { hits, n } over the points in frame. */
+  modelVisibility(eye, root) {
+    _box.setFromObject(root);
+    if (_box.isEmpty()) return { hits: 0, n: 0 };
+    _box.getCenter(_bc);
+    const pts = [_bc.clone()];
+    for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? _box.max.x : _box.min.x, i & 2 ? _box.max.y : _box.min.y, i & 4 ? _box.max.z : _box.min.z).lerp(_bc, 0.45));
+    let hits = 0, n = 0;
+    for (const p of pts) {
+      if (!this.frustum.containsPoint(p)) continue;
+      n++;
+      if (this.firstHit(eye, p, root, 1.5) === 'target') hits++;
+    }
+    return { hits, n };
+  }
+
+  /** What a ray from the eye toward p meets first (to `past` m beyond p): 'target' (part of root), 'blocked' or 'clear'. */
+  firstHit(eye, p, root, past = 0) {
+    const to = _v.subVectors(p, eye), dist = to.length();
+    this.raycaster.set(eye, to.normalize());
+    this.raycaster.far = dist + past;
+    this.raycaster.camera = this.camera;
+    for (const hit of this.raycaster.intersectObjects(this.scene.children, true)) {
+      const o = hit.object;
+      if (isPartOf(o, root)) { if (o.isMesh && o.visible) return 'target'; continue; }
+      if (!this.blocks(hit)) continue;
+      return 'blocked';
+    }
+    return 'clear';
+  }
+
+  /** Whether a ray hit stops the view (the same rules for every sight line the camera tests). */
+  blocks(hit) {
+    const o = hit.object;
+    if (!o.isMesh || (!o.visible && !o.userData.drawnByTwins)) return false;   // #434 a source hidden because twins draw it (#420 kit cull, #433 tiles) still blocks
+    if (o.material?.transparent) return false;              // water, rings, debug lines, fading clues
+    if (o.isSprite || o.material?.depthTest === false) return false; // overlays: labels, meters
+    if (isPartOf(o, this.camera)) return false;
+    // Ground-level flat surfaces (floor, trails, decals) only block if the ray is skimming them.
+    if (hit.point.y < 0.15 && hit.face && hit.face.normal.y > 0.9) return false;
+    return true;
+  }
+
   clearLine(eye, p, target) {
     const to = _v.subVectors(p, eye);
     const dist = to.length();
@@ -320,14 +375,8 @@ export class PhotoCamera {
     this.raycaster.far = dist - 0.05;
     this.raycaster.camera = this.camera;                    // sprites (debug labels) need it to be raycast at all
     for (const hit of this.raycaster.intersectObjects(this.scene.children, true)) {
-      const o = hit.object;
-      if (!o.isMesh || (!o.visible && !o.userData.drawnByTwins)) continue;   // #434 a source hidden because twins draw it (#420 kit cull, #433 tiles) still blocks
-      if (o.material?.transparent) continue;              // water, rings, debug lines, fading clues
-      if (o.isSprite || o.material?.depthTest === false) continue; // overlays: labels, meters
-      if (isPartOf(o, target) || isPartOf(o, this.camera)) continue;
-      // Ground-level flat surfaces (floor, trails, decals) only block if the ray is skimming them.
-      if (hit.point.y < 0.15 && hit.face && hit.face.normal.y > 0.9) continue;
-      return false;
+      if (isPartOf(hit.object, target)) continue;
+      if (this.blocks(hit)) return false;
     }
     return true;
   }
