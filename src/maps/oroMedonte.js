@@ -1760,7 +1760,10 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   const lk = ORO.lake;
   // #358 Water by depth: wading up to WATER.swim, swimming deeper. The marsh pools stay ankle-deep shallows.
-  const surfaceAt = (x, z) => {
+  const decks = [];   // #489 boards over the water you stand on (the cabin's dock): dry footing while your feet are on them
+  const onDeck = (x, z, y) => y != null && decks.some((d) => x >= d.min.x && x <= d.max.x && z >= d.min.z && z <= d.max.z && y >= d.max.y - 0.3);
+  const surfaceAt = (x, z, y) => {
+    if (onDeck(x, z, y)) return 'dry';
     const w = oroWaterAt(x, z);
     if (w) return w.depth > WATER.swim ? 'deep' : 'shallow';
     return MARSH.some((m) => Math.hypot(x - m.x, z - m.z) < m.r) ? 'shallow' : 'dry';
@@ -1785,7 +1788,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   // Shallow water slows you (0.65) and costs more. Slopes are the player's job now (#338: player.slopeHeightAt, SLOPE in
   // player.js): uphill slows you and drains stamina, downhill doesn't, so the cost depends on which way you're going.
   // #358 Wading slows you more the deeper it gets (0.75 at the ankle, 0.5 at the waist); swimming is 0.4.
-  const speedAt = (x, z) => {
+  const speedAt = (x, z, y) => {
+    if (onDeck(x, z, y)) return 1;
     const w = oroWaterAt(x, z);
     if (!w) return surfaceAt(x, z) === 'shallow' ? 0.75 : 1;
     return w.depth > WATER.swim ? 0.4 : 0.75 - 0.25 * Math.min(1, w.depth / 1.0);
@@ -1881,8 +1885,22 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
   const cabY = heightAt(CABIN_AT.x, CABIN_AT.z) - 0.1, cf = CABIN_AT.face, cc = Math.cos(cf), cs = Math.sin(cf);
   const cabin = buildRangerCabin({ face: cf, waterY: WX.lakeLevel - cabY, groundAt: (x, z) => heightAt(CABIN_AT.x + x * cc + z * cs, CABIN_AT.z - x * cs + z * cc) - cabY });
   cabin.group.position.set(CABIN_AT.x, cabY, CABIN_AT.z); scene.add(cabin.group);
-  { const hx = Math.abs(cc) * CABIN.w / 2 + Math.abs(cs) * CABIN.d / 2, hz = Math.abs(cs) * CABIN.w / 2 + Math.abs(cc) * CABIN.d / 2;   // #475 the walls (the porch stays open)
-    solid(CABIN_AT.x - hx, CABIN_AT.z - hz, CABIN_AT.x + hx, CABIN_AT.z + hz, cabY + 6.5); }
+  // #489 colliders that match the model: the cabin's boxes (its own frame, turned to face the lake) as world boxes, each
+  // cut into pieces no more than ~1 m across so the slight turn adds only a few cm; decks are walked on, walls stop you.
+  const cabinWorldBoxes = (b) => {
+    const out = [], nx = Math.max(1, Math.ceil((b.x1 - b.x0) / 1)), nz = Math.max(1, Math.ceil((b.z1 - b.z0) / 1));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const xa = b.x0 + (b.x1 - b.x0) * i / nx, xb = b.x0 + (b.x1 - b.x0) * (i + 1) / nx, za = b.z0 + (b.z1 - b.z0) * j / nz, zb = b.z0 + (b.z1 - b.z0) * (j + 1) / nz;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of [[xa, za], [xb, za], [xa, zb], [xb, zb]]) { const wx = CABIN_AT.x + x * cc + z * cs, wz = CABIN_AT.z - x * cs + z * cc; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
+      out.push(new THREE.Box3(new THREE.Vector3(x0, cabY + b.y0, z0), new THREE.Vector3(x1, cabY + b.y1, z1)));
+    }
+    return out;
+  };
+  cabin.colliders = [];
+  for (const b of cabin.solids) for (const box of cabinWorldBoxes(b)) { colliders.push(box); cabin.colliders.push(box); if (b.kind === 'deck') decks.push(box); }
+  cabin.doorBoxes = cabinWorldBoxes(cabin.door.box); for (const b of cabin.doorBoxes) colliders.push(b);   // shut: the doorway is closed (cabinSupplies.js opens it)
+  cabin.toWorld = (x, y, z) => new THREE.Vector3(CABIN_AT.x + x * cc + z * cs, cabY + y, CABIN_AT.z - x * cs + z * cc);
 
   return {
     tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409

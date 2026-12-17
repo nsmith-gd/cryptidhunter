@@ -219,7 +219,7 @@ export class Player {
     // While walking on the terrain the feet follow it down into a rut instead of dropping in.
     const floor = this.floorAt ? this.floorAt(this.position.x, this.position.z) : groundAt(this.position.x, this.position.z);   // #358 floorAt: the water's surface while you swim
     this.onTerrain = false;
-    if (this.position.y <= floor || (wasOnTerrain && this.velocity.y <= 0 && this.position.y - floor < 0.25)) {
+    if (this.position.y <= floor || (wasOnTerrain && this.velocity.y <= 0 && this.position.y - floor < 0.25 && !this.topBetween(floor))) {   // #489 not down through boards you're stepping onto
       // #357 A jump in the ground under you bigger than a slope gives in one frame (off a stone step onto the soil beside
       // it): the eye glides rather than snapping.
       const dy = floor - this.position.y;
@@ -421,6 +421,18 @@ export class Player {
    * top or the terrain within PLAYER.stepDown) instead of falling, and let the eye glide down. No airtime, so no landing
    * dip and no loss of steering on every stair.
    */
+  /** #489 Is there a collider's top under your feet, above `floor` (a dock or deck reached from the bank)? */
+  topBetween(floor) {
+    const y = this.position.y, r = PLAYER.radius - 0.02;
+    for (const c of this.colliders) {
+      const t = c.max.y;
+      if (t > y + 1e-3 || t <= floor + 1e-3 || t < y - 0.25) continue;
+      if (this.position.x + r < c.min.x || this.position.x - r > c.max.x || this.position.z + r < c.min.z || this.position.z - r > c.max.z) continue;
+      return true;
+    }
+    return false;
+  }
+
   stepDownOnto(floor) {
     const y = this.position.y, r = PLAYER.radius - 0.02;
     let best = floor <= y + 1e-3 && floor >= y - PLAYER.stepDown ? floor : -Infinity;
