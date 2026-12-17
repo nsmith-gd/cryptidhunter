@@ -1,6 +1,6 @@
 import { OK, RUN, FAIL } from './bt.js';
 import { DangerLadder, onEscapeLine } from '../dangerLadder.js';
-import { GougerHunt } from '../gougerHunt.js';   // #460
+import { GougerHunt, GOUGER_HUNT, hitAllowed } from '../gougerHunt.js';   // #460; #466 the fire and seated-hit rules
 
 // Shared data-driven behaviour (GDD 5.2-5.3, #86). Any species without signature rules runs on
 // this: its profile supplies TRAITS (hidden, 0..1) and the ACTIONS its species adapter enables,
@@ -227,8 +227,9 @@ export function utilityBrain(c) {
           c.enterFlee(c.p, hit ? 'hit you: bolts downslope' : 'charge missed: bolts');
           return OK;
         };
-        if (d <= K.hitWithin) return done(true);
+        if (d <= K.hitWithin) return done(hitAllowed(c));   // #466 never inside a lit fire's radius, never a seated player without the tell
         if (c.chargeT > K.maxTime) return done(false);
+        if (c.huntEnv?.fireAt?.(c.agent.x + dx / d * 0.5, c.agent.z + dz / d * 0.5, c.hunt?.cfg.fireRadius ?? GOUGER_HUNT.fireRadius)) return done(false);   // #466 pulls up at the firelight
         const step = Math.min(d, K.speed * c.dt), nx = c.agent.x + dx / d * step, nz = c.agent.z + dz / d * step;
         c.agent.heading = Math.atan2(-dx, -dz); c.agent.currentSpeed = K.speed;
         // committed: the last few metres it follows through whatever the nav grid says (you're standing there)
@@ -247,6 +248,7 @@ export function utilityBrain(c) {
       tick: () => {
         if (ladder) {   // #434 side-on, reared up on its long downhill legs, huffing and stamping
           if (ladder.stage !== 2) { c.rear = 0; return OK; }
+          c.tellAt = c.clock;   // #466 the warning display is the tell (a seated player can only be hit after it)
           const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z, side = c.displaySide ?? 1;
           c.faceToward(c.agent.x - dz * side, c.agent.z + dx * side, c.dt, 6);
           c.rear = Math.min(0.55, (c.rear ?? 0) + c.dt * 2);

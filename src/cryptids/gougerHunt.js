@@ -31,8 +31,21 @@ export const GOUGER_HUNT = {
   gruntEvery: [9, 16],        // s between grunts while it shadows you
   carRange: 8,                // m from the car: it gives up the hunt
   close: { trigger: 12, keep: 10, cooldown: 6, slide: 3, loseChance: 0.6 },   // #467 after the first charge: shadows at `keep` m, charges on sight within `trigger` m, `cooldown` s apart; a hide loses it `loseChance` of the time
-  fireRadius: 9,              // m round a lit fire it never enters (#466 the fire is a safe haven)
+  fireRadius: 12,             // m round a lit fire it never enters (#466 the fire is a safe haven; the hunt gym has a slider)
+  // #466 at the fire: it paces round the edge of the light and snorts, waiting for you to leave
+  pace: { out: 1.5, step: 0.35, speed: 1.6, snort: [3, 6] },
+  hesitate: 0.45,             // #466 your torch on it: its countdown to a charge and its wind-up run at this share (it hesitates, it doesn't stop)
+  tellFresh: 6,               // #466 s: a seated player is only hit if the tell (the setup or the display) played within this
 };
+
+/** #466 Whether a hit may land on you now: never inside a lit fire's radius, and never on a seated player unless its
+ *  warning tell (the setup's snort and stamp, or the display) has just played. c: the CryptidAI; env: its huntEnv. */
+export function hitAllowed(c, env = c.huntEnv, cfg = GOUGER_HUNT) {
+  const p = c.p; if (!p) return true;
+  if (env?.fireAt?.(p.x, p.z, c.hunt?.cfg.fireRadius ?? cfg.fireRadius)) return false;
+  if (env?.seated?.() && !((c.clock ?? 0) - (c.tellAt ?? -1e9) <= (c.hunt?.cfg.tellFresh ?? cfg.tellFresh))) return false;
+  return true;
+}
 
 export class GougerHunt {
   /** c: the CryptidAI. env: { hidden(c) -> you're hidden from it now, atCar() -> you've reached the car }. */
@@ -83,7 +96,7 @@ export class GougerHunt {
     c.releaseLure?.(); c.agent.stop(); c.rear = 0; c.selfMove = false;
     const dx = c.p.x - c.agent.x, dz = c.p.z - c.agent.z;
     this.side = Math.sin(c.agent.heading - Math.atan2(-dx, -dz)) >= 0 ? 1 : -1;
-    this.set('display', why); this.snort = 0;
+    this.set('display', why); this.snort = 0; c.tellAt = c.clock ?? 0;
     c.setState('threat', `threat display: ${why}`);
     c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z });
     c.emit('gouger-hostile', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z, why });
@@ -97,6 +110,11 @@ export class GougerHunt {
     this.t += dt;
     if (!p) return true;
     const dx = p.x - c.agent.x, dz = p.z - c.agent.z, d = Math.hypot(dx, dz) || 1;
+    // #466 your torch beam on it: it hesitates (its countdown and its wind-up slow), but it doesn't stop
+    this.lit = !!this.env.beamOn?.(c);
+    if (this.lit && !this.wasLit) c.emit('gouger-hesitates', { distance: d, x: c.agent.x, z: c.agent.z });
+    this.wasLit = this.lit;
+    const slow = this.lit ? C.hesitate : 1;
     if (this.env.atCar?.()) {   // you made it back: it gives up
       c.selfMove = false; c.rear = 0; this.set('gone', 'you reached the car');
       c.emit('gouger-gives-up', { distance: d, x: c.agent.x, z: c.agent.z });
@@ -125,7 +143,9 @@ export class GougerHunt {
         break;
       }
       case 'shadow': {
-        this.next -= dt;
+        this.next -= dt * slow;
+        if (this.inFire(p.x, p.z)) { this.paceFire(dt, d); this.next = Math.max(this.next, 1.5); break; }   // #466 you're at the fire: it waits at the edge
+        if (this.pacing) { this.pacing = false; this.replan = 0; c.setState('stalk', 'hunting you: shadowing'); }
         this.follow(dt, d, dx, dz);
         if ((this.grunt -= dt) <= 0) { this.grunt = this.rand(C.gruntEvery); c.emit('gouger-grunt', { distance: d, x: c.agent.x, z: c.agent.z }); }
         if (this.close) { if (this.next <= 0 && this.canCharge(d)) this.startSetup(); break; }   // #467 on sight
@@ -133,6 +153,7 @@ export class GougerHunt {
         break;
       }
       case 'approach': {
+        if (this.inFire(p.x, p.z)) { this.toShadow('you reached the fire'); break; }   // #466
         // A clear line at you, in range: it sets up. A trunk or a rock close in front of you (you've put it between you):
         // it sets up anyway and charges into it. Anything else in the way: it works round to a clear line first.
         const block = this.blockedAt(p), shielded = block != null && block < C.approach.shield;
@@ -152,6 +173,7 @@ export class GougerHunt {
         break;
       }
       case 'setup': {   // the tell: stopped square on, head down, scraping
+        if (slow < 1) this.t -= dt * (1 - slow);   // #466 held in your beam it takes longer to commit
         c.agent.stop(); c.faceToward(p.x, p.z, dt, 8);
         if (!this.stamped && this.t >= C.setup * 0.55) { this.stamped = true; c.emit('huff', { distance: d, x: c.agent.x, z: c.agent.z, stamp: true }); }
         if (this.t >= C.setup) {
@@ -193,7 +215,24 @@ export class GougerHunt {
     return true;
   }
 
-  toShadow(why) { const c = this.c; this.set('shadow', why); c.selfMove = false; c.setState('stalk', 'hunting you: shadowing'); this.replan = 0; this.grunt ??= this.rand(this.cfg.gruntEvery); }
+  toShadow(why) { const c = this.c; this.pacing = false; this.set('shadow', why); c.selfMove = false; c.setState('stalk', 'hunting you: shadowing'); this.replan = 0; this.grunt ??= this.rand(this.cfg.gruntEvery); }
+
+  /** #466 You're at a lit fire: it paces round the edge of the light (a little past fireRadius), facing in, snorting now and then. */
+  paceFire(dt, d) {
+    const c = this.c, P = this.cfg.pace, f = this.env.fireAt(c.p.x, c.p.z, this.cfg.fireRadius);
+    if (!f) return;
+    if (!this.pacing) { this.pacing = true; this.snortIn = this.rand(P.snort); c.setState('stalk', 'at the edge of the firelight: waiting'); c.emit('gouger-waits', { distance: d, x: c.agent.x, z: c.agent.z }); }
+    c.agent.speed = P.speed;
+    if ((this.snortIn -= dt) <= 0) { this.snortIn = this.rand(P.snort); c.emit('huff', { distance: d, x: c.agent.x, z: c.agent.z, stamp: (c.rand?.() ?? Math.random()) < 0.4 }); }
+    if ((this.replan -= dt) > 0 && c.agent.hasPath) return;
+    this.replan = 1.2;
+    const r = this.cfg.fireRadius + P.out, a0 = Math.atan2(c.agent.z - f.z, c.agent.x - f.x), dir = this.paceDir ??= (c.rand?.() ?? 0.5) < 0.5 ? -1 : 1;
+    for (let i = 0; i < 6; i++) {   // the next spot round the ring; turn back if the way round is blocked
+      const a = a0 + dir * P.step * (1 + i * 0.5), x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r, s = c.agent.grid.sample?.(x, z, 2);
+      if (s && !this.inFire(s.x, s.z)) { c.agent.setDestination(s.x, s.z); return; }
+    }
+    this.paceDir = -dir;
+  }
 
   /** Keep `keep` m off you, a little to one side, faster when it has fallen behind. */
   follow(dt, d, dx, dz) {
@@ -219,7 +258,7 @@ export class GougerHunt {
   }
 
   startSetup() {
-    const c = this.c; c.agent.stop(); this.set('setup', 'setting up'); this.stamped = false;
+    const c = this.c; c.agent.stop(); this.set('setup', 'setting up'); this.stamped = false; c.tellAt = c.clock ?? 0;   // #466 the tell played
     c.setState('threat', 'setting up a charge: head down, scraping');
     c.emit('huff', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z, stamp: true });   // #467 the tell, from its direction
     c.emit('gouger-setup', { distance: c.playerDistance, x: c.agent.x, z: c.agent.z });
@@ -227,7 +266,7 @@ export class GougerHunt {
 
   startCharge(d, dx, dz) {
     const c = this.c;
-    this.dir = { x: dx / d, z: dz / d }; this.at = { x: c.p.x, z: c.p.z }; this.run = 0; this.charges++;
+    this.dir = { x: dx / d, z: dz / d }; this.at = { x: c.p.x, z: c.p.z }; this.run = 0; this.charges++; c.tellAt = c.clock ?? 0;   // #466 the tell just finished
     c.agent.stop(); c.selfMove = true; this.set('charge', 'charging');
     c.setState('charge', 'charging: a straight line at you'); c.attacks = (c.attacks ?? 0) + 1;
     c.emit('gouger-charge', { distance: d, x: c.agent.x, z: c.agent.z });
@@ -236,6 +275,7 @@ export class GougerHunt {
 
   endCharge(how, d, dx, dz) {
     const c = this.c; c.selfMove = false; c.agent.currentSpeed = 0;
+    if (how === 'hit' && !hitAllowed(c, this.env, this.cfg)) { how = 'pulled up'; c.emit('gouger-pulls-up', { distance: d, x: c.agent.x, z: c.agent.z }); }   // #466
     if (how === 'hit') {
       this.hits++; c.hits = (c.hits ?? 0) + 1;
       const up = c.slopeHere?.(c.p.x, c.p.z) ?? { ux: 0, uz: 0, slope: 0 };
@@ -246,7 +286,7 @@ export class GougerHunt {
       c.emit('gouger-dazed', { distance: d, x: c.agent.x, z: c.agent.z });
     } else {
       if (how === 'missed') c.emit('gouger-miss', { distance: d, x: c.agent.x, z: c.agent.z });
-      this.backOff(how === 'missed' ? 'charged past you' : 'its line was blocked');
+      this.backOff(how === 'missed' ? 'charged past you' : how === 'pulled up' ? 'pulled up short of you' : 'its line was blocked');
     }
   }
 

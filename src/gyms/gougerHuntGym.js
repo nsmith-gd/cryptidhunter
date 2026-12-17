@@ -56,7 +56,8 @@ if (H) {
   const SL = [['Charge interval (s, ±25)', mid, 'v', 10, 120, 1], ['Charge speed (m/s)', C.charge, 'speed', 3, 16, 0.5],
     ['Hide to lose it (s)', C, 'hideTime', 0.5, 10, 0.5], ['Lost you for (s)', C, 'lostTime', 3, 60, 1],
     ['Trigger range (m)', C.close, 'trigger', 4, 25, 0.5], ['Shadow distance (m)', C.close, 'keep', 4, 30, 0.5],
-    ['Tell length (s)', C, 'setup', 0.3, 3, 0.1], ['Charge cooldown (s)', C.close, 'cooldown', 1, 30, 0.5]];
+    ['Tell length (s)', C, 'setup', 0.3, 3, 0.1], ['Charge cooldown (s)', C.close, 'cooldown', 1, 30, 0.5],
+    ['Fire safe radius (m, #466)', C, 'fireRadius', 4, 30, 1]];
   const el = Object.assign(document.createElement('div'), { id: 'hunt-gym' });
   Object.assign(el.style, { position: 'fixed', top: '64px', right: '10px', zIndex: 14, background: 'rgba(10,8,6,0.82)',
     color: '#e8dcc8', font: '12px monospace', padding: '6px 10px', border: '1px solid #6a4a2a', borderRadius: '4px', width: '420px' });
