@@ -1,0 +1,14 @@
+arena: you {"x":8,"z":297.5} trunk {"x":8.8,"z":299.3} gouger {"x":-6.847536272839644,"z":299.63322915475834}
+saved 1-wind-up-7m {"phase":"setup","state":"threat","d":7,"next":null,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+flash during the wind-up: PASS it breaks off | toast: The flash goes off in its face: Sidehill Gouger rears up and breaks off the charge.
+saved 2-startled-rears {"phase":"startled","state":"flee","d":15.7,"next":null,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+saved 3-backing-off {"phase":"startled","state":"flee","d":31.3,"next":null,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+flash recharge after it: 3.1 s before it can startle again
+after the flash it came back to shadowing: {"phase":"shadow","state":"stalk","d":33.6,"next":5.6,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+bait dropped between you and it: PASS it goes for the bait | toast: It's gone for the bait.
+saved 4-gone-for-the-bait {"phase":"bait","state":"feed","d":3.1,"next":null,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+saved 5-feeding-while-you-walk-away {"phase":"bait","state":"feed","d":12.3,"next":null,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23}
+feeding at the bait while you walk away: PASS
+after feeding: {"phase":"shadow","state":"stalk","d":12,"next":999999.6,"charges":0,"dazes":0,"hits":0,"health":100,"fear":23} | bait left on the ground: 0
+events: 3.33s gouger-closes-in @15m | 3.35s gouger-setup @7m | 7.07s gouger-startled @7m | 18.68s gouger-bait @8m | 20.2s gouger-feeding @3.1m
+page errors: none
