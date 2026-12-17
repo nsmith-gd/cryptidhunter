@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DEER_READ } from '../src/wildlife/woodsLife.js';   // #478
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
@@ -63,7 +64,7 @@ const fork = await page.evaluate(() => {
 });
 console.log(JSON.stringify(fork));
 check(!fork.none && fork.d <= 20, `a deer print ${fork.d} m from the fork spot (${fork.within20} within 20 m)`);
-check(fork.hint === 'Deer: prints even on both sides, not your quarry.', `reading it says: "${fork.hint}"`);
+check(fork.hint === DEER_READ, `reading it says: "${fork.hint}"`);
 check(fork.marksAfter === fork.marksBefore, 'it isn\'t pencilled on the map');
 check(fork.meshes === 4, 'an even pair: two cloven hooves side by side');
 check(/lopsided pair, short side uphill/i.test(fork.gouger ?? ''), `a Gouger print still reads lopsided: "${(fork.gouger ?? '').slice(0, 70)}..."`);

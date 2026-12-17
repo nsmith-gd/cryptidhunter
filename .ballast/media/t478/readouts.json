@@ -1,0 +1,25 @@
+{
+ "track": {
+  "prints": 7,
+  "fromCar": 13.8,
+  "at": [
+   -22.7,
+   286.5
+  ]
+ },
+ "near": {
+  "prints": 7,
+  "fromCar": 13.8,
+  "at": [
+   -22.7,
+   286.5
+  ]
+ },
+ "prompt": "Prints on the trail: E to read",
+ "read": {
+  "hint": "Deer: two even hoof halves, the same size on both sides. A Gouger's pair is lopsided, with the short side uphill.",
+  "tips": [
+   "Telling prints apart: a deer's hoof pairs are even, both halves the same size. The Gouger walks the slopes on short uphill legs, so its pairs are lopsided: the short print is always on the uphill side."
+  ]
+ }
+}

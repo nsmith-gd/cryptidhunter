@@ -115,7 +115,7 @@ import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
-import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
+import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers, layTeachingDeerTrack } from './clues/deerTracks.js';
 import { polylineLength, pointAtArc, areaIndexFor } from './clues/leadSigns.js';
 import { StatusModel } from './ui/statusModel.js';
 import { StatusScreen } from './ui/statusScreen.js';
@@ -907,6 +907,7 @@ if (mapId === 'forest' || mapId === 'oromedonte') {
     const r = stream('deer:trail'), T = map.leadSigns.trail, len = polylineLength(T);
     const starts = [0, 1, 2].map(() => { const p = pointAtArc(T, 8 + r() * (len - 16)), sd = r() < 0.5 ? 1 : -1, d = 3 + r() * 5; return { x: p.x - p.dz * d * sd, z: p.z + p.dx * d * sd }; });
     spawnDeerTracks({ ...wild, rand: r, starts, length: [18, 30], data: { scale: 1.5 } });
+    layTeachingDeerTrack(clues, T);   // #478 the same fresh deer track across the trail just past the car, every trip
   }
 }
 // Sponsor survey (#105): flagged stakes with fresh sign at the two survey points.
