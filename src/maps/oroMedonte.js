@@ -28,6 +28,7 @@ import { wander, PolyIndex } from './wander.js';
 import { pointAtArc, polylineLength } from '../clues/leadSigns.js';   // #383, #384
 import { buildWildlife } from '../art/oroWildlife.js';   // #404
 import { GamePaths, pathRibbon, planeMeshHeight } from './gamePaths.js';
+import { addSurveyStation } from './surveyStation.js';   // #476
 import { ORO_TOWER, ORO_CABIN, TOWER_BASE, buildRadioTower, buildRangerCabin, CABIN } from './oroLandmarks.js';   // #409
 import { WATER as WX, creekInfo, creekWaterHalf, shoreR, lakeSD, lakeBed, setupCreek, creekAt, carveCreek, buildLakeMesh, buildCreekMesh, buildCreekStones, buildCreekFoam, creekMouth, mouthFan, tickWater, setLakeSky } from './oroWater.js';   // #365
 
@@ -1870,6 +1871,8 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 
   // #368 the farm yard light over the meadow's south slope: the warm practical a night sighting happens in
   const yardLight = addYardLight(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 } });
+  const station = addSurveyStation(scene, colliders, heightAt, { x: -18, z: -188, toward: { x: -11, z: -195 }, approach: { x: -20, z: -165 }, flora });   // #476 why the lamp is there: a night moth-survey station
+  { const lampNight = yardLight.setNight; yardLight.setNight = (k) => { lampNight(k); station.setNight(k); }; }
   // #409 Wayfinding: the fire tower on the north ridge (its stand-in placement and blinking light tick in main.js) and
   // the ranger cabin on the lake's far shore.
   // #431 you can climb it: a ladder up its east face to a deck you can walk round, with the view over the whole loop
