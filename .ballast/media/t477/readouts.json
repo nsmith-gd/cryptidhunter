@@ -1,0 +1,32 @@
+{
+ "lamp": {
+  "start": 60,
+  "fear": 54.1,
+  "rate": -7.41,
+  "reasons": [
+   "lamplight"
+  ],
+  "easing": "lamplight",
+  "hud": "Light: easing fear (lamplight)"
+ },
+ "fire": {
+  "start": 60,
+  "fear": 54.2,
+  "rate": -6.16,
+  "reasons": [
+   "firelight"
+  ],
+  "easing": "firelight",
+  "hud": "Light: easing fear (firelight)"
+ },
+ "dark": {
+  "start": 45,
+  "fear": 48.2,
+  "rate": 4,
+  "reasons": [
+   "dark"
+  ],
+  "easing": null,
+  "hud": null
+ }
+}

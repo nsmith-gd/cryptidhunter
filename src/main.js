@@ -115,7 +115,7 @@ import { installLeaveGuard } from './hunt/leaveGuard.js';
 import { Survival } from './survival/survival.js';
 import { HYDRATION } from './survival/hydration.js';   // #406 canteen size for the water prompt
 import { EvidenceKit, SETTLEMENT } from './evidence/evidence.js';
-import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers } from './clues/deerTracks.js';
+import { spawnDeerTracks, spawnFoxTracks, spawnOwlFeathers, layTeachingDeerTrack } from './clues/deerTracks.js';
 import { polylineLength, pointAtArc, areaIndexFor } from './clues/leadSigns.js';
 import { StatusModel } from './ui/statusModel.js';
 import { StatusScreen } from './ui/statusScreen.js';
@@ -420,6 +420,9 @@ const fear = new Fear({
   daylit: () => (!!map.daylight && (nightFalls() == null ? hunt.clockMinutes < hunt.clockCfg.endMin : nightFalls() <= 0))   // #341 before dusk no torch isn't darkness
     || (!!nightCycle && map.nightLit?.(nightCycle.u ?? 0)),   // #448 the lake's early dusk and its dawn are light enough to see by
   gloom: () => nightFalls() ?? 1,   // #421 the dark frightens you more as the light fails
+  // #477 a lit campfire (or your field-kit fire, or a map's own fire) calms you like a lamp within about 8 m
+  fires: () => [...(campSite?.rings ?? []).filter((g) => g.lit).map((g) => ({ x: g.x, z: g.z, r: 8 })), ...(fieldKit?.fires ?? []).map((f) => ({ x: f.x, z: f.z, r: 5 })),
+    ...(map.landmarks?.campsite ? [{ x: map.landmarks.campsite.x, z: map.landmarks.campsite.z, r: 5 }] : [])],
   far: map.daylight ? () => Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) / 250 : null,   // #432 ...and the further you are from the car
   screenSway: new URLSearchParams(location.search).has('vr') ? 0 : undefined, // ?vr: no on-screen shake
   getThreats: () => [
@@ -678,6 +681,9 @@ function cryptidEvent(type, e) {
   if (type === 'gouger-hostile') { fear.scare(15, 'threat display'); photo?.toast('It stops side-on, drops its head and paws the ground. You\'re in its territory now.'); setTimeout(() => captions.say('the woods have gone quiet', null, 3), 2500); }
   if (type === 'gouger-grunt') { displayAudio.stamp(huntPan()); captions.say(e.distance < 25 ? 'a low grunt, close' : 'a low grunt somewhere behind you', { x: e.x, z: e.z }, 1.6); }
   if (type === 'gouger-setup') { displayAudio.play(huntPan()); captions.say('a hoof scrapes the ground, a hard snort', { x: e.x, z: e.z }, 1.2); }
+  if (type === 'gouger-startled') { captions.say('a startled snort, hooves scrambling back', { x: e.x, z: e.z }, 2); photo?.toast(`The flash goes off in its face: ${e.name} rears up and breaks off the charge.`); }
+  if (type === 'gouger-bait') photo?.toast('It\'s gone for the bait.');
+  if (type === 'gouger-feeding') captions.say('crunching and snuffling at the bait', { x: e.x, z: e.z }, 2);
   if (type === 'gouger-dazed') { captions.say('a crack of wood and a grunt', { x: e.x, z: e.z }, 1.5); photo?.toast(`${e.name} slams into the trunk and stands there dazed. Now's your shot.`); }
   if (type === 'gouger-lost') photo?.toast('The grunting stops. It has lost you... for now.');
   if (type === 'gouger-closes-in') { captions.say('grunting, closer now: it isn\'t hanging back any more', { x: e.x, z: e.z }, 2.5); photo?.toast('It\'s done hanging back. It will come in close and charge the moment it sees you.'); }
@@ -708,6 +714,7 @@ const noisePip = new NoisePip();   // #345
 const aiDebug = new AIDebug(scene, cryptids, { visible: ['debugai', 'debug'].some((k) => new URLSearchParams(location.search).has(k)),
   others: () => [...(sandbox ? [mothman, chupacabra] : []), ...(jerseyDevil ? [{ name: 'Jersey Devil', state: jerseyDevil.state, level: 9, pathText: `aware ${jerseyDevil.awareness.toFixed(2)} · sees you ${jerseyDevil.visible > 0 ? 'YES' : 'no'}${jerseyDevil.tagWindow ? ' · TAG WINDOW' : ''}` }] : [])] });
 aiDebug.seed = runSeed;   // #459 the F4 panel shows the run seed
+aiDebug.fear = fear;   // #477 and why fear is moving
 
 // Clues: cryptids drop footprints / hair / scratch marks along the route they actually take.
 // F3 (or ?debug in the URL) draws that true route as a yellow line for checking.
@@ -900,6 +907,7 @@ if (mapId === 'forest' || mapId === 'oromedonte') {
     const r = stream('deer:trail'), T = map.leadSigns.trail, len = polylineLength(T);
     const starts = [0, 1, 2].map(() => { const p = pointAtArc(T, 8 + r() * (len - 16)), sd = r() < 0.5 ? 1 : -1, d = 3 + r() * 5; return { x: p.x - p.dz * d * sd, z: p.z + p.dx * d * sd }; });
     spawnDeerTracks({ ...wild, rand: r, starts, length: [18, 30], data: { scale: 1.5 } });
+    layTeachingDeerTrack(clues, T);   // #478 the same fresh deer track across the trail just past the car, every trip
   }
 }
 // Sponsor survey (#105): flagged stakes with fresh sign at the two survey points.
@@ -967,10 +975,21 @@ photo.gradeShot = (entry) => {
   const q = entry.evidence?.quality;
   if (q) { q.base434 = q.Q; q.Q = lim(q.Q); q.notes = g.notes; q.pose = g.pose; }
 };
+// #481 The camera flash as a startle: a flash within 8 m of the Gouger while it winds up or charges breaks the charge off.
+// The flash then needs FLASH_STARTLE.recharge s before it can startle again (photos still take, it just doesn't flinch).
+const FLASH_STARTLE = { recharge: 10 };
+let flashRecharge = 0;
 {
   const snap = photo.snap.bind(photo);
   photo.snap = () => {
     const shot = snap();
+    const gh = shot ? cryptids.cryptids.find((c) => c.hunt)?.hunt : null;
+    if (gh) {
+      const could = ['setup', 'charge'].includes(gh.phase) && Math.hypot(gh.c.agent.x - player.position.x, gh.c.agent.z - player.position.z) <= gh.cfg.startle.within;
+      if (could && flashRecharge > 0) photo.toast(`The flash is still recharging (${Math.ceil(flashRecharge)} s): it doesn't even flinch.`, 'miss');
+      else if (could) gh.startle('your camera flash');
+    }
+    if (shot) flashRecharge = Math.max(flashRecharge, FLASH_STARTLE.recharge);
     if (shot) evidence.photographed(shot, photo);
     // #130: the Gouger caught walking across a slope is distinctive-locomotion evidence.
     const go = shot?.subject === 'Sidehill Gouger' ? cryptids.cryptids.find((c) => c.profile.id === 'gouger') : null;
@@ -1581,6 +1600,7 @@ function simulateOnce(dt, extra = false) {
   flashlight.update(dt);
   batteries.update(dt);
   bait.update(dt);
+  flashRecharge = Math.max(0, flashRecharge - dt);   // #481
   cryptids.update(dt);
   howler?.update(dt);
   oyt?.update(dt, { player, cams: trailCams.cams.map((c) => ({ x: c.group.position.x, z: c.group.position.z })), camp: fieldCamp?.tent ? { x: fieldCamp.tent.x, z: fieldCamp.tent.z } : null });
@@ -1643,6 +1663,8 @@ function present(dt) {
     // #467 a lit fire (one you built, or the campsite's) it never goes near: { x, z } of the fire, or null
     fireAt: (x, z, r) => campSite?.litFireNear(x, z, r) ?? (fieldKit?.fires ?? []).find((f) => Math.hypot(f.x - x, f.z - z) < r) ?? null,
     atCar: () => !!map.daylight && Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) < (c.hunt.cfg.carRange ?? 8),
+    // #481 your bait on the ground (it leaves you for one within reach), and eating it up
+    baits: () => bait.lures(), eatBait: (b) => bait.consume(b),
     // #466 sat on a camp log (or resting): it only hits you there after its warning tell
     seated: () => !!(campSite?.seat || exhaustion?.sitting),
     // #466 your torch beam on it (on, in hand, within its reach and ~15 degrees of where you look): it hesitates
@@ -1773,7 +1795,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // Test/debug hook (used by automated captures).
 // Gym G00 (#77): ?map=gym&seed=N&simpaused, then __gym.run() replays the bench script.
 if (map.gym === 'G00') window.__gym = { run: (opts) => runG00(window.__game, opts) };
-window.__game = { steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
+window.__game = { flashStartle: { get recharge() { return flashRecharge; }, cfg: FLASH_STARTLE }, steady, menuPaused: () => menuPaused, bodyLevel, BODY_SOUND, gameAudio, nightCycle, campSite, seenPin, playerPrints, fishing, lookLake, hush, ladders, kitCull, oroTiles, shaderWarm, gougerHit, woods, gougerSounds, exhaustion, cameraDepth, scramble, ledge, mantle, noisePip, tagTrack, jerseyDevil, tags, oyt, dogman, interference, howler, daylight, terrainInjury, igopogo, lake, power, dread, buildDreadAudio, sponsorSurvey,scent, equipment, equipmentPanel, fieldKit, fieldCamp, weather, expedition, evidenceArchive, supplier, ITEMS, THREE, bars, evidence, profiler, profilerPanel, settings, keyRemap, gamepad, captions, settingsPanel, fieldMap, vr, xr, pauseState, status, statusScreen, survival, sim, seed: getSeed(), shop, viewmodel, water, pixels, cine, atmosphere, rocks, escalation, cryptidEvents, textCard, story, reputation, camp, loadout, nightVision, knocks, trailCams, audioLures, synthWhoop, fear, night, levelFlow, HUNT, aiDebug, sandbox, hunt, photo, bait, map, mapId, player, huntFailure, noiseRing, flashlight, batteries, mothman, chupacabra, cryptids, cryptidProfiles: PROFILES, clues, clueTrails, journal, clueFinder, journalUI, trailReader, trackReader, input, scene, camera, renderer, overlay };
 // Gyms G02–G04 (#108): ?map=g02|g03|g04 (&blind, &simpaused). HUD: links to every gym, Reset (reload
 // the same fixture and seed), Run script, Blind. window.__gym.run() plays the scripted checks.
 if (GYM_RUNS[map.gym]) {

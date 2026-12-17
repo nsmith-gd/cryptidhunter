@@ -52,6 +52,7 @@ export class JournalUI {
       if (e.code === 'KeyJ' && !e.repeat) this.setOpen(!this.open);
     });
     journal.on((ev, entry) => {
+      if (ev === 'tip') { this.showToast('New tip in your journal (J): telling deer prints from the Gouger\'s'); this.render(); return; }   // #478
       if (ev !== 'record') return;
       const n = journal.entries.length;
       const v = journal.verdict();
@@ -79,7 +80,8 @@ export class JournalUI {
     const lead = !t && this.finder.disturbed;   // #479 a lead sign close by, before it's in reach
     this.prompt.style.display = (t || lead) && !this.open ? 'block' : 'none';
     if (lead) this.prompt.textContent = LEAD_NOTICE.text;
-    if (t) this.prompt.textContent = `[E] ${t.read ? 'Read again:' : 'Examine'} ${({ scratch: 'scratch marks', hair: 'hair', footprint: 'footprint', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' })[t.type] ?? t.type}`;
+    if (t?.data?.teach && !t.read) this.prompt.textContent = 'Prints on the trail: E to read';   // #478 the trailhead deer track
+    else if (t) this.prompt.textContent = `[E] ${t.read ? 'Read again:' : 'Examine'} ${({ scratch: 'scratch marks', hair: 'hair', footprint: 'footprint', branch: 'snapped branch', scat: 'droppings', deerTrack: 'hoof prints', foxTrack: 'paw prints', owlFeather: 'feather', wingDust: 'dusty scales', shoreTrace: 'flattened reeds' })[t.type] ?? t.type}`;
     this.hint.textContent = `[J] Journal (${this.journal.entries.length})`;
     // Ages tick while the journal is open.
     if (this.open && (this.refreshTimer -= dt) <= 0) { this.refreshTimer = 1; this.render(); }
@@ -101,6 +103,7 @@ export class JournalUI {
       `<li><span class="type">${e.label}</span>: ${e.description}${e.hint ? `<br><i>${e.hint}</i>` : ''}<br><span class="age">${formatAge(j.ageOf(e))} · logged ${formatAge(j.time - e.foundAt).replace(' old', ' ago')}</span></li>`).join('');
     this.panel.innerHTML = `<h2>FIELD JOURNAL</h2><p class="sub">Pine Hollow · ${j.entries.length} clue${j.entries.length === 1 ? '' : 's'} logged</p>
       <div class="verdict">${verdict}</div>
+      ${j.tips?.length ? `<div class="tips" style="margin:-4px 0 12px;padding:6px 10px;border:1px dashed #8a7048">${j.tips.map((t) => `<b>Tip:</b> ${t.text}`).join('<br>')}</div>` : ''}
       ${this.dossier ? `<div class="dossier" style="margin:-4px 0 12px;padding:6px 10px;border:1px solid #8a7048;background:#efe3c4">${this.dossier()}</div>` : ''}
       ${items ? `<ol reversed>${items}</ol>` : '<p class="empty">No clues logged.</p>'}
       ${this.album ? '<div id="j-album"></div>' : ''}

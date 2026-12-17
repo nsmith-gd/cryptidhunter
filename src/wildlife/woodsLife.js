@@ -31,7 +31,9 @@ export const WOODS = {
 // ahead (probed every `probe.step` m out to `probe.far`) that leads out of the spot it was stuck in.
 export const UNSTICK = { radius: 1.2, slack: 1.4, after: [0.5, 2], back: 0.6, backFor: 0.6, forget: 15, avoid: 0.6, probe: { step: 0.25, far: 5 }, walkFor: [5, 10] };
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-export const DEER_READ = 'Deer: prints even on both sides, not your quarry.';
+export const DEER_READ = "Deer: two even hoof halves, the same size on both sides. A Gouger's pair is lopsided, with the short side uphill.";   // #478
+/** #478 The one-time journal tip on your first deer read. */
+export const DEER_TIP = "Telling prints apart: a deer's hoof pairs are even, both halves the same size. The Gouger walks the slopes on short uphill legs, so its pairs are lopsided: the short print is always on the uphill side.";
 
 /** #439 The deer's model lives with the other Oro wildlife models now (oroWildlife.js). */
 export { deerModel };

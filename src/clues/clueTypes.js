@@ -338,7 +338,13 @@ export function buildScat(data, rand = stream('clueArt')) {
 export function buildDeerTrack(data = {}) {
   const g = new THREE.Group();
   if (data.scale) g.scale.setScalar(data.scale);
-  const m = mat(EVIDENCE.deer, { opacity: EVIDENCE.deerOpacity });   // #464 plausible but duller than the Gouger's
+  // #478 data.fresh (the teaching track at the trailhead): crisp, dark and wet, pressed into a damp dent, so it stands out
+  // clearly on the pale trail tread
+  const m = data.fresh ? mat(0x1e140b, { opacity: 1 }) : mat(EVIDENCE.deer, { opacity: EVIDENCE.deerOpacity });   // #464 plausible but duller than the Gouger's
+  if (data.fresh) {
+    const dent = new THREE.Mesh(unitDisc, mat(0x4a3826, { opacity: 0.9 }));
+    dent.rotation.x = -Math.PI / 2; dent.scale.set(0.42, 0.2, 1); dent.position.y = 0.008; dent.name = 'deer-dent'; g.add(dent);
+  }
   // #410 data.pair: an even pair, left and right hoof side by side and the same size (a deer's plain sign; the Gouger's
   // pairs are lopsided, the uphill one short)
   for (const foot of data.pair ? [-0.11, 0.11] : [0]) for (const side of [-1, 1]) {

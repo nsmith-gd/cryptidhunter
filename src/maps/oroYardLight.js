@@ -53,6 +53,8 @@ export function addYardLight(scene, colliders, heightAt, { x, z, toward, height 
   light.position.set(hx, hy - 0.15, hz); light.target.position.set(cx, cy, cz);
   light.castShadow = true; light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.0015;
   g.add(light, light.target);
+  // #477 fear reads a spot lamp by its pool on the ground (where you stand in its light), not by the bulb, once it's lit
+  light.userData.pool = { x: cx, z: cz, r: radius }; light.userData.night = 0;
   const pool = poolDecal(heightAt, cx, cz, radius);
   const coneLen = hy - cy - 0.3;
   // #374 (critic: in game the cone was missing) set by its look on screen at the game's exposure (1): #c89a20 at
@@ -69,6 +71,7 @@ export function addYardLight(scene, colliders, heightAt, { x, z, toward, height 
   /** k: 0 by day .. 1 at night. The sodium lamp strikes at dusk. */
   const setNight = (k) => {
     const lit = k > 0.05;
+    light.userData.night = k;   // #477
     // #446 the light stays in the scene (visible) whether it's on or off: hiding it changed the scene's light count, and
     // three.js recompiled every lit shader at once the moment it struck at dusk (a freeze of a second or more, ~66
     // programs). Off, it is dark and its shadow map isn't redrawn.
