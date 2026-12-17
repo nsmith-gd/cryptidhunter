@@ -77,15 +77,16 @@ test('E at the ring builds a fire: costs a few minutes of daylight, uses a match
   assert.ok(toasts.some((t) => /fire catches/.test(t)));
 });
 
-test('the fire burns down; no matches, no fire', () => {
+test('#466 the fire stays lit for the whole trip; no matches, no second fire', () => {
   const { player, cs } = rig();
   player.position.set(0, 0, 0.9);
   cs.matches = 1; cs.use();
   while (cs.building) cs.update(1 / 60);
   assert.ok(cs.rings[0].lit);
-  for (let t = 0; t < (CAMPSITE.burnMinutes + 1) / 0.25; t += 1) cs.update(1);
-  assert.equal(cs.rings[0].lit, false);
-  assert.equal(cs.light.intensity, 0);
+  for (let t = 0; t < 4 * 60 * 60; t += 1) cs.update(1);   // hours of trip time
+  assert.equal(cs.rings[0].lit, true, 'it never burns out');
+  assert.ok(cs.light.intensity > 0);
+  cs.rings[0].lit = false;   // (were it out) no matches left: no fire
   assert.match(cs.prompt(), /no matches/);
   cs.use(); assert.equal(cs.building, null);
 });

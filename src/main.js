@@ -446,6 +446,7 @@ bars.watch = () => {
 // Survival (#68, GDD S01/S02): energy + food (Z eats) and body temperature + wetness. Heat:
 // the campfire, safe interiors (cabin, tent) and the van. Tutorial values: impairing, never lethal.
 let fieldKit = null;   // #87 field kit, built once the camera and evidence kit exist (below)
+const _beamEye = new THREE.Vector3(), _beamFwd = new THREE.Vector3();   // #466
 let campSite = null;   // #446 the campsites' log seats and fire rings (built below, with the rest)
 let fieldCamp = null;  // #104 tent, sleep and camp (built with the field kit)
 // Rain (#104): ?rain or ?rain=0.5, or the map's environment.rain. Shelter: your tent, a bivy, the
@@ -1642,6 +1643,15 @@ function present(dt) {
     // #467 a lit fire (one you built, or the campsite's) it never goes near: { x, z } of the fire, or null
     fireAt: (x, z, r) => campSite?.litFireNear(x, z, r) ?? (fieldKit?.fires ?? []).find((f) => Math.hypot(f.x - x, f.z - z) < r) ?? null,
     atCar: () => !!map.daylight && Math.hypot(player.position.x - HUNT.exit.x, player.position.z - HUNT.exit.z) < (c.hunt.cfg.carRange ?? 8),
+    // #466 sat on a camp log (or resting): it only hits you there after its warning tell
+    seated: () => !!(campSite?.seat || exhaustion?.sitting),
+    // #466 your torch beam on it (on, in hand, within its reach and ~15 degrees of where you look): it hesitates
+    beamOn: (g) => {
+      if (!flashlight?.on || flashlight.held === false || (flashlight.battery ?? 1) <= 0) return false;
+      const e = camera.getWorldPosition(_beamEye), f = camera.getWorldDirection(_beamFwd), tx = g.agent.x - e.x, tz = g.agent.z - e.z;
+      const ty = groundAt(g.agent.x, g.agent.z) + g.profile.height * 0.6 - e.y, d = Math.hypot(tx, ty, tz);
+      return d < 30 && (f.x * tx + f.y * ty + f.z * tz) / d > Math.cos(THREE.MathUtils.degToRad(15));
+    },
   });
   survival.render();
   setVignette(exhaustion.vignette);   // #405 tiredness: dark edges closing in from fatigue 60

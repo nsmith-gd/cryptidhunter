@@ -19,9 +19,12 @@ export const CAMPSITE = {
   calm: 8,            // m: a lit fire calms dread (and the dark's fear) within this
   buildMinutes: 6,    // daylight it costs to gather wood and build the fire
   buildSeconds: 2.5,  // real seconds the building takes (the world runs faster meanwhile)
-  burnMinutes: 90,    // trip minutes a fire burns before it's embers
+  burnMinutes: Infinity,   // #466 once lit it burns for the rest of the trip, with no tending (was 90 trip minutes)
   matches: 3,         // fires the box of matches in the pack can light
   seatEye: 1.05,      // m: eye height sat on a log
+  fireFearFall: 2.5,  // #466 fear per world second off within `safe` m of a lit fire (on top of the seat's), whatever is out there
+  safe: 12,           // #466 m: the fire's safe haven (the Gouger keeps out of it: GOUGER_HUNT.fireRadius)
+  hint: 'Fire keeps it back',   // #466 the first time you sit by a lit fire
   seatFearFall: 1.2,  // fear per world second off while you sit (the world runs ~12x: about 15 a real second, more than the dark adds)
   light: { color: 0xff9448, intensity: 10, distance: 18, decay: 1.3, y: 0.7 },
 };
@@ -208,7 +211,8 @@ export class CampSite {
     if (this.exhaustion) this.exhaustion.onSeat = true;
     this.sat = { fatigue: this.exhaustion?.fatigue?.value ?? null, fear: this.fear?.value ?? null };
     this.log.push({ what: 'sit', at: this.time });
-    this.notify('You sit down on the log. Fatigue and nerves ease, but the day goes by fast while you sit. E to get up.');
+    if (ring.lit && !this.hinted) { this.hinted = true; this.notify(CAMPSITE.hint); }   // #466 once, the first time by a lit fire
+    else this.notify('You sit down on the log. Fatigue and nerves ease, but the day goes by fast while you sit. E to get up.');
     return true;
   }
 
@@ -258,7 +262,12 @@ export class CampSite {
       }
       if (this.input?.down?.(...MOVE_KEYS)) this.standUp();
     }
-    // the fires burn down; the light sits at the nearest lit one and flickers
+    // #466 by a lit fire your nerves settle faster, even with it out there (the dark's fear stops building too)
+    if (this.fear && this.litFireNear(p.position.x, p.position.z, CAMPSITE.safe)) {
+      const r = this.fear.reasons ?? [], dark = r.includes('dark') ? Math.max(0, this.fear.rate ?? 0) : 0;
+      this.fear.value = Math.max(0, this.fear.value - (CAMPSITE.fireFearFall + (this.seat ? 0 : dark)) * dt);
+    }
+    // the fires burn (#466: all night); the light sits at the nearest lit one and flickers
     let near = null, nd = Infinity;
     for (const g of this.rings) {
       if (!g.lit) continue;
