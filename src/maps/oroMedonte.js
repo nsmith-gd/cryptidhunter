@@ -1,4 +1,5 @@
 import { phaseU, sunOnClock } from './cinematicLighting.js';
+import { buildWorldEdge } from './worldEdge.js';   // #474
 import { buildLakeBed } from './oroLakeBed.js';   // #427   // #426
 import * as THREE from 'three';
 import { addYardLight } from './oroYardLight.js';
@@ -1910,8 +1911,11 @@ float runNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
     } }
   cabin.toWorld = (x, y, z) => new THREE.Vector3(CABIN_AT.x + x * cc + z * cs, cabY + y, CABIN_AT.z - x * cs + z * cc);
 
+  // #474 the far hill ring past the boundary (scenery only: no colliders, not walkable; the boundary is unchanged)
+  const worldEdge = buildWorldEdge({ radius: H + 50, square: true, fogColor: duskGrade().fogColor, hazeColor: duskGrade().skyHorizon, baseY: 0 }); scene.add(worldEdge);
+
   return {
-    tower, cabin, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
+    tower, cabin, worldEdge, mapMarks: ORO_MAP_MARKS, hydroCut: ORO_HYDRO_CUT,   // #409
     roads: [{ name: 'LINE 7 SIDEROAD', pts: ORO_ROAD.pts.map((p) => ({ x: p.x, z: Math.min(p.z, ORO.half - 2) })) }],   // #436 the paper map's stub
     stops: road?.stops ?? [], road,   // #436 walking up to the gate: 'Nothing back that way but the drive home.'
     campRings: campFires,   // #446 the fire rings and their log seats (survival/campsite.js)
