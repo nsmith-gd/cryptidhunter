@@ -1313,6 +1313,7 @@ function updateTowerView(dt) {
   const far = 200 + (TOWER_VIEW.far - 200) * k;
   if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
   if (kitCull) kitCull.lift = 1 + (TOWER_VIEW.reach - 1) * k;
+  if (kitCull) kitCull.fogK = 1 - TOWER_VIEW.fog * k;   // #473 the cull's reach follows the deck's thinner haze
   const day = daylight ? 1 - Math.min(1, Math.max(0, (daylight.progress - 0.6) / 0.3)) : 0;   // the glint needs the sun
   if (towerView.glint) { towerView.glint.visible = k > 0.01 && day > 0.05; towerView.glint.material.opacity = k * day * (0.75 + 0.25 * Math.sin(performance.now() / 260)); }
   towerView.fogK = 1 - TOWER_VIEW.fog * k;

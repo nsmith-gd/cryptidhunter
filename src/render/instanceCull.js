@@ -43,16 +43,16 @@ function bucket(it, a, ox, oz) {
 }
 
 export class InstanceCull {
-  constructor(camera, scene = null) { this.camera = camera; this.scene = scene; this.items = []; this.at = null; this.yaw = 0; this.reach = Infinity; this.lift = 1; this.liftAt = 1; this.stats = { instances: 0, drawn: 0, tris: 0, shadowed: 0 }; }
+  constructor(camera, scene = null) { this.camera = camera; this.scene = scene; this.items = []; this.at = null; this.yaw = 0; this.reach = Infinity; this.lift = 1; this.liftAt = 1; this.fogK = 1; this.stats = { instances: 0, drawn: 0, tris: 0, shadowed: 0 }; }
 
   /** Cull `im` (an InstancedMesh) to `radius` metres; `cover` thins it with distance (#416). Returns the twin.
    *  #428 `from`: nothing nearer than this (an impostor tier); `lift`: false keeps the reach on the fire tower (the
    *  faded tiers end where their fade ends). Thinning matches the material's dissolve (lodFade.js), with a margin. */
-  add(im, radius, { cover = false, from = 0, lift = true } = {}) {
+  add(im, radius, { cover = false, from = 0, lift = true, endFade = 0 } = {}) {
     const twin = this.twin(im, '~near', im.castShadow);
     const far = im.castShadow ? this.twin(im, '~far', false) : null;   // #416 the shadowless tier past CULL.shadowR
     const tris = (im.geometry.index ? im.geometry.index.count : im.geometry.attributes.position.count) / 3;
-    this.items.push({ im, twin, far, radius, cover, from, lift, tris, ver: -1, cver: -1 });
+    this.items.push({ im, twin, far, radius, cover, from, lift, endFade, tris, ver: -1, cver: -1 });
     im.userData.drawnByTwins = true;   // #434 hidden but still solid: photo and trail-camera sight lines test it
     this.setEnabled(CULL.enabled);
     return twin;
@@ -82,7 +82,8 @@ export class InstanceCull {
     c.getWorldPosition(p); c.getWorldDirection(d);
     const yaw = Math.atan2(d.x, d.z), turned = Math.abs(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)));
     const changed = this.items.some((it) => it.im.instanceMatrix.version !== it.ver);
-    const fog = this.scene?.fog, reach = fog?.isFogExp2 && fog.density > 0 ? CULL.fogReach / fog.density : Infinity;   // #416
+    // #416; #473 fogK: the haze this frame is drawn with (the fire tower's deck thins it), so the reach follows what you see
+    const fog = this.scene?.fog, reach = fog?.isFogExp2 && fog.density > 0 ? CULL.fogReach / (fog.density * (this.fogK || 1)) : Infinity;
     const fogMoved = Math.abs(Math.min(reach, 1e4) - Math.min(this.reach, 1e4)) > 6;
     const lifted = Math.abs(this.lift - this.liftAt) > 0.05;   // #431 the fire tower's deck stretches the reach
     if (!force && !changed && !fogMoved && !lifted && this.at && Math.hypot(p.x - this.at.x, p.z - this.at.z) < CULL.step && turned < CULL.turn) return;
@@ -94,6 +95,8 @@ export class InstanceCull {
       const { im, twin, far, cover } = it, a = im.instanceMatrix.array, out = twin.instanceMatrix.array, outF = far?.instanceMatrix.array;
       const ca = im.instanceColor?.array, co = twin.instanceColor?.array, cf = far?.instanceColor?.array;
       const radius = Math.min(it.radius * (it.lift ? this.lift : 1), reach), F2 = it.from * it.from, M = CULL.step + 2;
+      // #473 the far tier dissolves over its last metres (dithered), wherever its reach ends: no hard edge to the forest
+      if (it.endFade && im.material?.userData?.lod) { const L = im.material.userData.lod; L.z = Math.max(L.y + 1, radius - it.endFade); L.w = Math.max(L.z + 1, radius - 2); }
       const e = im.matrixWorld.elements, ox = e[12], oz = e[14], R2 = radius * radius, N2 = CULL.near * CULL.near;
       let j = 0, jf = 0, m = 0;
       if (!it.pick || it.pick.length < im.count) it.pick = new Int32Array(im.count);
@@ -188,17 +191,48 @@ export function cullOroKits(scene, camera, { trees = 260, cover = 80, floraFade 
     if (!fades.has(k)) fades.set(k, lodFadeMaterial(mat, lod, thin));
     return fades.get(k);
   };
+  const full = { tree: [], shrub: [] };   // #473 the full trees and shrubs (their fade materials and cull items)
   for (const it of list) {
     const { o } = it;
     let lod = NO_FADE, r = it.r, lift = true;
-    if (it.cls && tiers.length) { const b = LOD[it.cls].mid; lod = [-2, -1, b[0], b[1]]; r = b[1] + LOD.margin; lift = false; }
+    if (it.cls && tiers.length) { const b = LOD[it.cls].mid; lod = [-2, -1, b[0], b[1]]; r = b[1] + LOD.margin; lift = false; full[it.cls].push(o); }
     else if (it.near) { lod = [-2, -1, it.r - END_FADE, it.r]; lift = false; }
     if (it.flora) lift = false;
     const thin = it.thin ? [t0, tk, it.flora ? it.r - 6 : r] : null;
     if (lod !== NO_FADE || thin) o.material = fade(o.material, lod, thin);
     cull.add(o, it.flora ? it.r : r, { cover: it.thin, lift });
   }
-  for (const t of tiers) cull.add(t.mesh, t.tier === 'mid' ? LOD[t.mesh.name.split('-')[1]].far[1] + LOD.margin : trees, { from: Math.max(0, t.from), lift: t.tier === 'far' });
+  for (const t of tiers) cull.add(t.mesh, t.tier === 'mid' ? LOD[t.mesh.name.split('-')[1]].far[1] + LOD.margin : trees, { from: Math.max(0, t.from), lift: t.tier === 'far', endFade: t.tier === 'far' ? LOD.endFade : 0 });
   cull.tiers = tiers;
+  const itemOf = (o) => cull.items.find((x) => x.im === o);
+  const mats = (o) => (Array.isArray(o.material) ? o.material : [o.material]);
+  /** #473 (gym) new LOD bands for a class: { mid: [a, b], far: [c, d] } metres, plus LOD.endFade; live, no rebuild. */
+  cull.setLod = (cls, { mid = LOD[cls].mid, far = LOD[cls].far, endFade = LOD.endFade } = {}) => {
+    LOD[cls].mid = [...mid]; LOD[cls].far = [...far]; LOD.endFade = endFade;
+    for (const o of full[cls]) { for (const m of mats(o)) if (m.userData.lod) { m.userData.lod.z = mid[0]; m.userData.lod.w = mid[1]; } const it = itemOf(o); if (it) it.radius = mid[1] + LOD.margin; }
+    for (const t of tiers) {
+      if (!t.mesh.name.startsWith(`lod-${cls}-`)) continue;
+      const L = t.mesh.material.userData.lod, it = itemOf(t.mesh);
+      if (t.tier === 'mid') { L.set(mid[0], mid[1], far[0], far[1]); if (it) { it.from = Math.max(0, mid[0] - LOD.margin); it.radius = far[1] + LOD.margin; } }
+      else { L.x = far[0]; L.y = far[1]; if (it) { it.from = Math.max(0, far[0] - LOD.margin); it.endFade = endFade; } }
+    }
+    cull.update(true);
+  };
+  /** #473 (gym) tint each tier its own colour: full trees red, mid cards green, far cards blue (shrubs paler). */
+  cull.tint = false;
+  cull.setTint = (on) => {
+    cull.tint = on;
+    const set = (o, rgb) => { for (const m of mats(o)) if (m.userData.tint) m.userData.tint.set(...rgb, on ? 0.55 : 0); };
+    for (const cls of ['tree', 'shrub']) for (const o of full[cls]) set(o, cls === 'tree' ? [0.9, 0.15, 0.1] : [0.9, 0.5, 0.5]);
+    for (const t of tiers) set(t.mesh, t.tier === 'mid' ? (t.mesh.name.includes('tree') ? [0.1, 0.85, 0.15] : [0.5, 0.9, 0.5]) : (t.mesh.name.includes('tree') ? [0.15, 0.3, 0.95] : [0.5, 0.6, 0.95]));
+  };
+  /** #473 (gym) what each tier draws this frame. */
+  cull.tierCounts = () => {
+    const n = (o) => { const it = itemOf(o); return it ? it.twin.count + (it.far?.count ?? 0) : 0; };
+    const out = {};
+    for (const cls of ['tree', 'shrub']) { out[`${cls}-full`] = full[cls].reduce((a, o) => a + n(o), 0); }
+    for (const t of tiers) out[t.mesh.name.replace('lod-', '')] = n(t.mesh);
+    return out;
+  };
   return cull;
 }

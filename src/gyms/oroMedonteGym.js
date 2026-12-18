@@ -20,6 +20,7 @@
 import { PERF_BUDGET, FLY, flyPlan, flySample, perfVerdict, verdictText } from '../render/perfBudget.js';   // #428
 import '../main.js';
 import { CULL } from '../render/instanceCull.js';   // #420
+import { LOD } from '../render/impostors.js';   // #473
 import { nightAt } from '../maps/daylight.js';   // #432
 import { clockAt, elapsedAt, clockPace } from '../hunt/huntLoop.js';   // #441
 import { HitchMeter } from '../render/hitchMeter.js';   // #440
@@ -780,6 +781,7 @@ panel.innerHTML = `<b style="color:#f0b040">ORO-MEDONTE GYM</b> <span class="hin
 <h3>LOOK SPOTS (#361)</h3><select id="og-look"><option value="">Look spots…</option>${Object.entries(LOOK_SPOTS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select> <label style="display:inline"><input type="checkbox" id="og-dusk"> dusk (7 PM)</label>
 <div class="hint">Day spots hold 3:30 PM. F1 hides / shows this panel. H at the car drives out.</div>
 <h3>WILDLIFE (#435)</h3><button data-tp="squirrel">Squirrel on trunk</button><button id="og-pin">Wildlife: pin climbers: off</button><span class="hint"> each press: maple, pine, birch</span>
+<h3>FOREST LOD (#473)</h3><div id="og-lod"></div><label style="display:inline"><input type="checkbox" id="og-lodtint"> tint tiers (red full · green mid cards · blue far cards)</label><br>${['north', 'east', 'south', 'west'].map((d) => `<button data-deck="${d}">Deck ${d}</button>`).join('')}<div class="ro" id="og-lodro"></div><div class="hint">Each band is where one tier hands over to the next (a dithered crossfade over the band). The far cards dissolve over their last metres into the haze. From the deck, turn slowly: no tree should change form.</div>
 <h3>FRAME RATE (#420)</h3><button id="og-cull" class="on">Draw near only: on</button><span class="hint"> compare with off; critter density is the first slider</span>
 <h3>TELEPORT</h3>${Object.entries(SPOTS).sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([id, s]) => `<button data-tp="${id}">${s.name}</button>`).join('')}
 <h3>GOUGER</h3><button id="og-startle">Startle Gouger</button><button id="og-gmeadow">Gouger to meadow</button><button id="og-gnear">Gouger 15 m ahead (#422)</button><button id="og-gnear7">Gouger 7 m ahead</button><button id="og-reveal">Gouger reveal (dusk)</button><button id="og-reveal-day">Gouger reveal (day)</button><button id="og-stalk">Stalk now (#443)</button>
@@ -1181,3 +1183,44 @@ G.gym340 = { SPOTS, clock, gouger, readouts, gougerState };
 }
 // #460 ?hunt: the territorial Gouger, 15 m off and hostile, with its own small panel (gyms/gougerHuntGym.js)
 if (new URLSearchParams(location.search).has('hunt')) import('./gougerHuntGym.js');
+
+// #473 Forest LOD: the bands live, the tier tint, the fire tower's deck each way, and what each tier draws.
+{
+  const K = G.kitCull, box = panel.querySelector('#og-lod'), ro = panel.querySelector('#og-lodro');
+  const ROWS = [['tree', 'mid', 0, 'Tree: full → 4 cards from'], ['tree', 'mid', 1, '… to'], ['tree', 'far', 0, 'Tree: 4 → 2 cards from'], ['tree', 'far', 1, '… to'],
+    ['shrub', 'mid', 0, 'Shrub: full → cards from'], ['shrub', 'mid', 1, '… to'], ['shrub', 'far', 0, 'Shrub: 4 → 2 cards from'], ['shrub', 'far', 1, '… to'], ['end', null, null, 'Far cards fade out over']];
+  const val = (r) => (r[0] === 'end' ? LOD.endFade : LOD[r[0]][r[1]][r[2]]);
+  if (box && K?.setLod) {
+    box.innerHTML = ROWS.map((r, i) => `<label><span>${r[3]}</span><span id="og-lodv${i}">${val(r)} m</span><input type="range" min="${r[0] === 'end' ? 0 : 10}" max="${r[0] === 'end' ? 120 : 300}" step="1" value="${val(r)}" data-lod="${i}"></label>`).join('');
+    box.addEventListener('input', (e) => {
+      const i = e.target.dataset.lod; if (i == null) return; const r = ROWS[i], v = Number(e.target.value);
+      if (r[0] === 'end') LOD.endFade = v; else LOD[r[0]][r[1]][r[2]] = v;
+      for (const cls of ['tree', 'shrub']) K.setLod(cls, { mid: LOD[cls].mid, far: LOD[cls].far, endFade: LOD.endFade });
+      box.querySelector(`#og-lodv${i}`).textContent = `${v} m`;
+    });
+  } else if (box) box.textContent = 'Forest LOD is off on this page (?nolod or ?nocull).';
+  panel.querySelector('#og-lodtint')?.addEventListener('change', (e) => K?.setTint?.(e.target.checked));
+  const DECK = { north: 0, east: -Math.PI / 2, south: Math.PI, west: Math.PI / 2 };
+  /** Stand at the deck's rail looking out one way (the dusk clock is left as it is). */
+  const deck = (dir) => {
+    const d = map.ladders?.[0]?.deck; if (!d) return false;
+    const yaw = DECK[dir], fx = -Math.sin(yaw), fz = -Math.cos(yaw), o = Math.max(0, d.half - 0.7);
+    player.position.set(d.x + fx * o, d.y + 0.05, d.z + fz * o); player.velocity.set(0, 0, 0); player.yaw = yaw; player.pitch = -0.1;
+    return true;
+  };
+  panel.addEventListener('click', (e) => { const b = e.target.closest?.('[data-deck]'); if (b) deck(b.dataset.deck); });
+  const ms = []; let last = 0, shown = 0;
+  const tick = (t) => {
+    if (last) { ms.push(t - last); if (ms.length > 60) ms.shift(); } last = t;
+    if (ro && panel.style.display !== 'none' && K?.tierCounts && t - shown > 250) {
+      shown = t;
+      const avg = ms.reduce((a, b) => a + b, 0) / (ms.length || 1), f = G.frameStats ?? {}, c = K.tierCounts();
+      ro.textContent = `frame ${avg.toFixed(1)} ms (${(1000 / avg).toFixed(0)} fps) · ${f.calls ?? '-'} draws · ${((f.tris ?? 0) / 1e6).toFixed(2)} M tris\n`
+        + `trees: ${c['tree-full']} full · ${c['tree-mid'] ?? 0} mid cards · ${c['tree-far'] ?? 0} far cards (to ${Math.round(K.items.find((x) => x.im.name === 'lod-tree-far')?.im.material.userData.lod.w ?? 0)} m)\n`
+        + `shrubs: ${c['shrub-full']} full · ${c['shrub-mid'] ?? 0} mid · ${c['shrub-far'] ?? 0} far · deck ${G.ladders?.onDeck() ? 'yes' : 'no'}`;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  G.gym473 = { setTint: (on) => { K?.setTint?.(on); const cb = panel.querySelector('#og-lodtint'); if (cb) cb.checked = on; }, deck, LOD };
+}

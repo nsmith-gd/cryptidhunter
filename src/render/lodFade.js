@@ -57,11 +57,12 @@ float lodHash(vec2 xz) { ivec2 q = ivec2(floor(xz * 4.0)); return float(lodHashU
 export function lodFadeMaterial(src, lod = NO_FADE, thin = null) {
   const mat = src.clone();
   const uLod = { value: new THREE.Vector4(...lod) }, uThin = { value: new THREE.Vector3(...(thin ?? [1e5, 0, 1e5])) };
+  const uTint = { value: new THREE.Vector4(1, 1, 1, 0) };   // #473 the gym's tier tint (rgb, amount)
   const before = src.onBeforeCompile, key = src.customProgramCacheKey?.bind(src);
   mat.onBeforeCompile = (sh, r) => {
     if (before && before !== THREE.Material.prototype.onBeforeCompile) before.call(src, sh, r);
     if (!sh.vertexShader.includes('#include <project_vertex>') || !sh.fragmentShader.includes('#include <clipping_planes_fragment>')) return;
-    sh.uniforms.uLod = uLod; sh.uniforms.uThin = uThin;
+    sh.uniforms.uLod = uLod; sh.uniforms.uThin = uThin; sh.uniforms.uTint = uTint;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>${GLSL_COMMON}${GLSL_VERT}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -76,7 +77,7 @@ export function lodFadeMaterial(src, lod = NO_FADE, thin = null) {
         }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>${GLSL_COMMON}
-        uniform vec4 uLod; uniform vec3 uThin;
+        uniform vec4 uLod; uniform vec3 uThin; uniform vec4 uTint;
         float lodBayer(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int m[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[q.x + q.y * 4]) + 0.5) / 16.0; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         {
@@ -87,9 +88,10 @@ export function lodFadeMaterial(src, lod = NO_FADE, thin = null) {
           }
           float lodB = lodBayer(gl_FragCoord.xy);
           if (lodB >= lodLo || lodB < lodHi) discard;
-        }`);
+        }`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);');
   };
-  mat.customProgramCacheKey = () => `${key ? key() : ''}|lodFade1`;
-  mat.userData = { ...src.userData, lod: uLod.value, thin: uThin.value, lodSource: src };
+  mat.customProgramCacheKey = () => `${key ? key() : ''}|lodFade2`;
+  mat.userData = { ...src.userData, lod: uLod.value, thin: uThin.value, tint: uTint.value, lodSource: src };
   return mat;
 }

@@ -54,10 +54,12 @@ test('the fade is added to the material without losing its own shader hooks', ()
   assert.equal(m.userData.lodSource, src);
 });
 
-test('impostor cards: 16 triangles mid, 8 far, lit like a round crown', () => {
+test('impostor cards: 16 triangles mid, 8 far (+2 for the #473 top card), lit like a round crown', () => {
   const tris = (g) => g.index.count / 3;
-  assert.equal(tris(impostorGeometry(TIER_VIEWS.mid)), 16);
-  assert.equal(tris(impostorGeometry(TIER_VIEWS.far)), 8);
+  assert.equal(tris(impostorGeometry(TIER_VIEWS.mid, false)), 16);
+  assert.equal(tris(impostorGeometry(TIER_VIEWS.far, false)), 8);
+  assert.equal(tris(impostorGeometry(TIER_VIEWS.mid)), 18);
+  assert.equal(tris(impostorGeometry(TIER_VIEWS.far)), 10);
   const g = impostorGeometry(TIER_VIEWS.mid), n = g.attributes.normal;
   for (let i = 0; i < n.count; i++) { assert.ok(Math.abs(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) - 1) < 1e-6); assert.ok(n.getY(i) > 0.2, 'normals lean up'); }
   const b = protoBounds([{ geo: new THREE.CylinderGeometry(3, 3, 10).translate(0, 5, 0) }]);
